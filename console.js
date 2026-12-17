@@ -1,0 +1,358 @@
+import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
+
+// Every panel control is judged against simulated plant conditions only. There
+// is no scripted sequence: anything may be pressed at any time, and the PLC
+// either acts or names the interlock that holds it. One console per tower.
+export const pages=['MAIN','ALARM','SEATS','AIR','I/O','MAINT']
+const two=n=>String(Math.floor(n)).padStart(2,'0')
+export const stamp=t=>two(t/3600)+':'+two(t/60%60)+':'+two(t%60)
+export const names={stop:'E-STOP',reset:'RESET STOP',fault:'FAULT RESET',boost:'LAUNCH',return:'OPERATOR DOWN',bars:'RESTRAINTS',weigh:'WEIGH',fill:'FILL',vent:'VENT VALVE',power:'POWER KEY',mode:'MAINT KEY',mdown:'MAINT DOWN',mreset:'MAINT RESET',lights:'WORK LIGHTS',lamp:'LAMP TEST'}
+export const label=k=>names[k]||k.toUpperCase()
+// Gauge scaling. The supply receiver runs near 340 PSI. A full shot charge is 300.
+export const psi={supply:a=>Math.round(a*340),tank:t=>Math.round(t*300)}
+export const lbs=kg=>Math.round(kg*2.20462)
+export const CAR=1840
+const DOCK=.006
+export function initConsole(s){
+ Object.assign(s,{page:0,history:[],historyPage:0,showHistory:false,notice:'',noticeUntil:0,commandTime:0,lastCommand:'',samples:[],sampleAt:0,
+  stopPressed:false,admit:false,checkingRequested:false,exitRequested:false,closingCall:false,
+  autoBoard:true,autoCheck:true,autoExit:true,radio:[],silenced:false,ventOpen:false,lights:true,lampUntil:0,jogTarget:0,
+  cover:{weigh:0,vent:0},coverAt:{weigh:-9,vent:-9},unloadRequested:false,modeKey:'run'})
+ record(s,'CONTROL POWER ON')
+}
+export function record(s,message,alarm=false){
+ s.history.unshift({at:s.time,message,alarm})
+ s.history.length=Math.min(s.history.length,200)
+}
+export function radio(s,from,text){
+ s.radio.unshift({at:s.time,from,text})
+ s.radio.length=Math.min(s.radio.length,30)
+ s.event('radio')
+}
+export function sample(s){
+ if(s.time<s.sampleAt)return
+ s.sampleAt=s.time+.25
+ s.samples.push([s.time,s.air,s.tank])
+ if(s.samples.length>121)s.samples.shift()
+}
+export const allClosed=s=>s.bankSeats.every((b,i)=>proxOK(s,i))
+export const allLocked=s=>s.bankSeats.every((b,i)=>pawlOK(s,i))
+export const allProven=s=>allClosed(s)&&allLocked(s)
+export const provenCount=s=>s.bankSeats.filter((b,i)=>proxOK(s,i)&&pawlOK(s,i)).length
+export const maint=s=>s.key==='maint'
+const lowered=s=>['weighing','weighed','charging','fillhold','armed','delay','vent'].includes(s.phase)
+// Physical inputs and the outputs the PLC drives, as listed on the I/O page.
+export function inputs(s){
+ return [
+  ['I:1/00','CONTROL POWER',s.power],['I:1/01','BOOTH E-STOP OK',!s.stopPressed],
+  ['I:1/02','PLATFORM E-STOP OK',!s.platformStop],['I:1/03','SAFETY RELAYS OK',!s.stop&&!find(s,'relay')?.active],
+  ['I:1/04','ENTRY GATE CLOSED',s.entrance===0],['I:1/05','ENTRY GATE LOCKED',s.entrance===0&&entryLocked(s)],
+  ['I:1/06','EXIT GATE CLOSED',s.exit===0],['I:1/07','CARRIAGE HOME',s.height<DOCK],
+  ['I:1/10','ALL SEATS CLOSED',allClosed(s)],['I:1/11','ALL PAWLS LOCKED',allLocked(s)],
+  ['I:1/12','CREW ALL CLEAR',s.crewClear&&!s.done],['I:1/13','WIND BELOW LIMIT',s.wind<30],
+  ['I:1/14','SUPPLY PRESSURE OK',s.air>.9],s.drop?['I:1/15','TOP BRAKE PRESSURE',!find(s,'brake')]:['I:1/15','LAUNCH VLV CLOSED',!find(s,'valve')?.active]
+ ]
+}
+export function outputs(s){
+ const p=s.phase
+ return [
+  ['O:2/00','RESTRAINT RELEASE',p==='unlocking'||s.bar<.5&&p!=='locking'],['O:2/01','WEIGH LIFT',lowered(s)],
+  ['O:2/02','FILL VALVE',p==='charging'||p==='summit'&&s.drop],['O:2/03','VENT VALVE',s.ventOpen||['vent','lower','settle'].includes(p)],
+  [s.drop?'O:2/04':'O:2/04',s.drop?'LIFT VALVE':'LAUNCH VALVE',p==='flight'&&s.t<.6||p==='lift'],['O:2/05','LAUNCH PERMISSIVE',!!s.ready],
+  ['O:2/06','COMPRESSOR 1',s.comps[0].run],['O:2/07','COMPRESSOR 2',s.comps[1].run]
+ ]
+}
+// Kept for the trend legend and older callers: the launch permissive chain.
+export const conditions=s=>inputs(s).map(([,n,v])=>[n,v])
+function restraintIssue(s){
+ if(s.bar!==1)return 'RESTRAINTS NOT LOCKED'
+ const open=s.bankSeats.findIndex((b,i)=>!proxOK(s,i))
+ if(open>=0)return 'SEAT '+two(open+1)+' NOT CLOSED'
+ const pawl=s.bankSeats.findIndex((b,i)=>!pawlOK(s,i))
+ if(pawl>=0)return 'SEAT '+two(pawl+1)+' PAWL NOT LOCKED'
+ return ''
+}
+function platformIssue(s){
+ if(s.entrance>0)return 'ENTRY GATE OPEN'
+ if(!entryLocked(s))return 'ENTRY GATE NOT LOCKED'
+ if(s.exit>0)return 'EXIT GATE OPEN'
+ if(!s.crewClear)return 'NO ALL CLEAR'
+ return ''
+}
+const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
+// Role-free permissive check. Empty string means the PLC will act.
+export function inhibit(s,k){
+ const p=s.phase,m=maint(s)
+ if(k==='stop'||k==='lights')return ''
+ if(k==='mode')return s.power&&p!=='idle'?'CYCLE ACTIVE':!s.power||m?modeBack(s):s.count?'CAR OCCUPIED':s.called&&!s.done&&(s.gate>0||!s.magnet)?'LOAD IN PROGRESS':''
+ if(k==='power')return s.power&&p!=='idle'?'CYCLE ACTIVE':''
+ if(!s.power)return 'POWER OFF'
+ if(s.time<s.bootUntil)return 'PLC STARTING'
+ if(k==='lamp'||k==='fault')return ''
+ if(k==='reset'){
+  if(!s.stop)return 'NO STOP LATCHED'
+  if(s.stopPressed)return 'BOOTH E-STOP PRESSED'
+  if(s.platformStop)return 'PLATFORM E-STOP PRESSED'
+  if(find(s,'relay')?.active)return 'K2 FEEDBACK FAULT'
+  return p==='idle'?'':'CAR RETURNING'
+ }
+ if(k==='mreset')return m?'':'MAINT KEY REQUIRED'
+ if(s.stop)return 'STOP LATCHED'
+ if(k==='vent'){
+  if(s.ventOpen)return ''
+  return ['idle','weighed','charging','fillhold','armed','vent'].includes(p)&&s.height<.7?'':'CYCLE ACTIVE'
+ }
+ if(k==='mdown'){
+  if(!m)return 'MAINT KEY REQUIRED'
+  return p==='jog'||p==='idle'&&s.height>0?'':s.height<DOCK?'CAR AT HOME':'CYCLE ACTIVE'
+ }
+ if(k==='jogUp'){
+  if(!m)return 'MAINT KEY REQUIRED'
+  if(p!=='idle'&&p!=='jog')return 'CYCLE ACTIVE'
+  if(s.bar!==1)return 'RESTRAINTS NOT LOCKED'
+  return emptyIssue(s)||(s.height>9.1?'JOG LIMIT':'')
+ }
+ if(k==='return'){
+  if(['weighing','weighed','charging','fillhold','armed','delay','lift','summit','vent','jog'].includes(p))return ''
+  if(p==='idle'&&(s.height>0&&s.height<.7||s.tank>0))return ''
+  return p==='idle'?'NO CYCLE ACTIVE':['flight','bounce'].includes(p)?'CANNOT STOP IN FLIGHT':'NOT AVAILABLE'
+ }
+ if(k==='bars'){
+  if(p==='checking'||p==='recall')return 'CREW ON PLATFORM'
+  if(s.bar<.5&&s.entrance>0)return 'ENTRY GATE OPEN'
+  if(p!=='idle')return 'CYCLE ACTIVE'
+  if(s.height>DOCK)return find(s,'home')?'CARRIAGE NOT HOME':'CAR NOT AT STATION'
+  if(s.bar>.5)return s.tank>.004?'TANK NOT VENTED':''
+  if(s.done&&!m)return 'UNLOAD IN PROGRESS'
+  if(s.exit>0)return 'EXIT GATE OPEN'
+  return blocks(s,'lock')
+ }
+ if(k==='weigh'){
+  if(p==='weighing')return 'WEIGH IN PROGRESS'
+  if(p!=='idle'&&p!=='weighed')return 'CYCLE ACTIVE'
+  if(s.done&&!m)return 'CYCLE COMPLETE'
+  if(p==='idle'&&s.height>DOCK)return 'CARRIAGE NOT HOME'
+  return restraintIssue(s)||(m?emptyIssue(s):platformIssue(s))||blocks(s,'weigh')
+ }
+ if(k==='fill'){
+  if(p==='charging')return 'FILL IN PROGRESS'
+  if(p==='armed')return 'TANK AT SETPOINT'
+  if(p==='vent')return 'VENTING'
+  if(p==='fillhold')return 'FILL VALVE NOT RESPONDING'
+  if(p!=='weighed')return 'WEIGH REQUIRED'
+  if(!s.weightValid)return 'WEIGHT NOT VALID'
+  if(s.ventOpen)return 'VENT VALVE OPEN'
+  if(s.air<.9)return 'SUPPLY PRESSURE LOW'
+  return restraintIssue(s)||(m?emptyIssue(s):platformIssue(s))||blocks(s,'fill')
+ }
+ if(k==='boost'){
+  if(p!=='armed')return p==='charging'?'TANK FILLING':['delay','lift','summit','flight','bounce','return'].includes(p)?'CYCLE ACTIVE':'TANK NOT CHARGED'
+  if(s.tank<s.targetTank-.001)return 'TANK BELOW SETPOINT'
+  if(s.ventOpen)return 'VENT VALVE OPEN'
+  return restraintIssue(s)||(m?emptyIssue(s):platformIssue(s))||blocks(s,'launch')
+ }
+ return 'UNAVAILABLE'
+}
+function modeBack(s){
+ if(!s.power)return ''
+ if(s.height>DOCK)return 'CARRIAGE NOT HOME'
+ if(s.bar>0)return 'RELEASE RESTRAINTS'
+ if(s.testRequired>0)return s.testRequired+' TEST CYCLE'+(s.testRequired>1?'S':'')+' DUE'
+ if(s.faults.some(f=>catalog[f.id].key))return 'MAINT RESET REQUIRED'
+ return blocks(s,'run')
+}
+export const reason=(s,k)=>s.role!=='operator'?'BOOTH ONLY':inhibit(s,k)
+export const pending=s=>s.called&&!s.done&&!s.count&&s.group>0&&s.phase==='idle'&&!s.closingCall
+export function stationStatus(s){
+ const p=s.phase
+ if(!s.power)return 'POWER OFF'
+ if(s.time<s.bootUntil)return 'PLC STARTING'
+ if(s.stop)return s.stopPressed?'E-STOP BOOTH':s.platformStop?'E-STOP PLATFORM':p==='idle'?'STOP RESET REQD':'E-STOP RETURN'
+ const named={weighing:'WEIGHING',weighed:s.weightValid?'WEIGHED':'WEIGHT INVALID',charging:'FILLING',fillhold:'FILL FAULT',vent:'VENTING',
+  armed:s.ready?'READY':'LAUNCH INHIBIT',delay:'LAUNCH SEQUENCE',lift:'LIFT',summit:'TOP BRAKE HOLD',flight:'LAUNCH',bounce:'RIDE CYCLE',
+  return:'RETURN',abort:'CONTROLLED DESCENT',lower:'CYCLE CANCEL',settle:'RESIDUAL VENT',jog:'MAINT JOG',locking:'LOCKING',unlocking:'RELEASING',
+  checking:'CREW CHECK',recall:'CREW RETURN',boarding:'BOARDING',exiting:'UNLOADING',opening:'EXIT OPENING',closing:'GATES CLOSING',resetting:'GATES RESET'}
+ if(p!=='idle')return named[p]||p.toUpperCase()
+ if(s.height>DOCK)return maint(s)?'CAR RAISED':'CAR NOT HOME'
+ if(maint(s))return s.bar?'MAINT · LOCKED':'MAINTENANCE'
+ if(s.done)return s.bar?'CYCLE COMPLETE':'UNLOADING'
+ if(s.crewClear)return 'ALL CLEAR'
+ if(s.bar)return 'LOCKED · CHECKS'
+ if(s.count&&s.count===s.group&&!s.gate)return s.settling?'GUESTS SEATING':'LOADED'
+ if(s.called)return 'LOADING'
+ return techNeedsEmpty(s)?'QUEUE HELD':'STATION READY'
+}
+// Booth hints describe the plant, not the next button. Faults name the symptom only.
+export function operatorHint(s){
+ const p=s.phase,f=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)||s.faults[0]
+ if(!s.power)return ['Control power off','Turn the POWER key to ON.']
+ if(s.time<s.bootUntil)return ['PLC starting','Control power cycling. Self test in progress.']
+ if(s.stop){
+  if(s.stopPressed)return ['Emergency stop','Booth E-stop is pressed in. Pull it out to release.']
+  if(s.platformStop)return ['Emergency stop','Platform E-stop pressed. The crew must release it.']
+  if(f?.id==='relay')return ['Emergency stop',short(f)]
+  return ['Emergency stop',p==='idle'?'Release complete. Press RESET STOP, then FAULT RESET.':'Car returning to the station.']
+ }
+ if(f)return ['Fault F'+f.code,f.text+(f.active?' · check the PLC':' · condition cleared, reset to continue')]
+ if(maint(s)){
+  if(p==='jog')return ['Maintenance jog',Math.round(s.height/.3048)+' ft · MAINT DOWN lowers the car.']
+  if(p!=='idle')return ['Maintenance test',stationStatus(s)]
+  return ['Maintenance mode',s.testRequired?s.testRequired+' empty test cycle'+(s.testRequired>1?'s':'')+' required before RUN.':'Crew holds the queue. Turn the MAINT key to RUN to reopen.']
+ }
+ const weight=lbs(s.mass).toLocaleString()+' lb'
+ const hints={
+  weighing:['Weighing','Carriage lifting off the station for the weigh.'],
+  weighed:[s.weightValid?'Weighed · '+weight:'Weight not valid',s.weightValid?'FILL charges the tank for this load. WEIGH repeats the reading.':'Load cells disagree.'],
+  charging:['Filling '+(s.drop?'turbo':'shot')+' tank',psi.tank(s.tank)+' of '+psi.tank(s.targetTank)+' PSI'],
+  fillhold:['Fill stopped','Tank pressure stopped rising.'],vent:['Venting','Tank pressure falling.'],
+  armed:s.ready?['Ready to launch','Hold LAUNCH for one second.']:['Launch inhibited',inhibit(s,'boost')],
+  delay:['Launch sequence','Launch valve opening.'],lift:['Lift','Climbing at 12 mph. The turbo tank charge drives the lift.'],
+  summit:['Top brake holding','Turbo tank recharging. The drop fires automatically.'],flight:['Space Shot','Pneumatic launch.'],
+  bounce:[s.v>0?'Rebound':s.drop?'Turbo Drop':'Descent','Automatic cycle.'],return:['Returning','Car lowering to the station.'],
+  abort:['Controlled descent','Car returning slowly after Operator Down.'],lower:['Cycle cancelled','Car lowering, tank venting. Restraints stay locked.'],
+  settle:['Residual vent','Car settling onto its home switch.'],locking:['Locking restraints',''],unlocking:['Releasing restraints',''],
+  checking:['Crew checking','Attendants checking restraints and belts.'],recall:['Crew returning','Checks interrupted.'],
+  boarding:['Crew loading',Math.floor(s.count)+' of '+s.group+' guests boarding.'],exiting:['Unloading','Guests leaving by the exit.'],
+  opening:['Exit opening',''],closing:['Gates closing',''],resetting:['Gates resetting','Exit closing, entry ready.']
+ }
+ if(p!=='idle')return hints[p]||[stationStatus(s),'']
+ if(s.height>DOCK)return ['Car not home','Carriage resting above its home switch.']
+ if(s.done)return s.bar?['Cycle complete','Turn RESTRAINTS to RELEASE for unloading.']:['Unloading','Crew is unloading the car.']
+ if(s.crewClear)return ['All clear',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':'Lift the WEIGH cover and press WEIGH.']
+ if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
+ if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Turn RESTRAINTS to LOCK when everyone is seated.']
+ if(s.called)return ['Crew loading',s.magnet?'Crew releasing the entry gate.':'Entry gate open for the next group.']
+ return techNeedsEmpty(s)?['Queue held','Maintenance has the crew holding the line.']:['Station ready','Crew loads the next group on their own.']
+}
+function openCover(s,k){
+ s.cover[k]=1;s.coverAt[k]=s.time;s.event('cover')
+}
+export function request(s,k){
+ if(s.role!=='operator')return false
+ // Hinged guards: the first press only lifts the cover, so the button under it stays out.
+ // A second press, with the guard up, works the control.
+ if((k==='weigh'||k==='vent')&&!s.cover[k]){s.lastCommand='lift-'+k;s.commandTime=s.time;openCover(s,k);return true}
+ s.lastCommand=k;s.commandTime=s.time
+ if(k==='weigh'||k==='vent')s.coverAt[k]=s.time
+ const issue=reason(s,k)
+ if(issue){
+  s.notice=label(k)+' · '+issue;s.noticeUntil=s.time+3.5
+  record(s,s.notice)
+  return false
+ }
+ s.notice='';s.noticeUntil=0
+ let msg=label(k)
+ switch(k){
+  case 'stop':
+   s.stopPressed=!s.stopPressed
+   if(s.stopPressed&&!s.stop)s.trip()
+   msg=s.stopPressed?'E-STOP PRESSED · BOOTH':'E-STOP RELEASED · BOOTH'
+   break
+  case 'reset':s.stop=false;s.event('reset');msg='STOP RESET';break
+  case 'fault':{
+   const r=faultReset(s)
+   msg=r.held?'FAULT RESET · '+r.held+' STILL ACTIVE':r.key?'FAULT RESET · MAINT RESET REQD':r.cleared?'FAULT RESET · CLEARED':'FAULT RESET'
+   s.silenced=false;break
+  }
+  case 'mreset':{const n=maintReset(s);msg=n?'MAINT RESET · '+n+' CLEARED':'MAINT RESET';break}
+  case 'power':
+   if(s.power){s.setKey('off');msg='CONTROL POWER OFF'}
+   else{s.setKey(s.modeKey);s.bootUntil=s.time+3.6;s.powerCycled=true;msg='CONTROL POWER ON'}
+   break
+  case 'mode':
+   s.modeKey=s.modeKey==='run'?'maint':'run'
+   if(s.power)s.setKey(s.modeKey)
+   msg='MODE '+s.modeKey.toUpperCase();break
+  case 'lights':s.lights=!s.lights;msg='WORK LIGHTS '+(s.lights?'ON':'OFF');break
+  case 'lamp':s.lampUntil=s.time+2.4;break
+  case 'vent':
+   s.ventOpen=!s.ventOpen
+   if(s.ventOpen&&['charging','fillhold','armed'].includes(s.phase)){s.hold=0;s.mode('vent')}
+   msg='VENT VALVE '+(s.ventOpen?'OPEN':'CLOSED');break
+  case 'mdown':
+   s.jogTarget=0
+   if(s.phase!=='jog')s.mode('jog')
+   break
+  case 'bars':
+   s.checkingRequested=false;s.clear()
+   if(s.bar>.5){
+    // At the end of a ride the crew unloads. Otherwise they keep the riders seated and
+    // recheck after relock, unless the ride is down, when they unload instead.
+    if(!s.done){const out=s.count>0&&rideDown(s);s.reseat=s.count>0&&!out&&!maint(s);s.unloadRequested=out}
+    s.mode('unlocking');msg='RESTRAINT RELEASE';faultEvent(s,'released')
+   }else{
+    // Empty test cycles run with every harness pulled down and belted by the maintenance crew.
+    if(maint(s)&&!s.count)for(const b of s.bankSeats){b.bar=1;b.belt=1;b.miss=''}
+    s.mode('locking');msg='RESTRAINT LOCK'
+   }
+   break
+  case 'weigh':
+   s.peak=s.topSpeed=s.hold=0;s.peakG=s.lowG=1
+   s.mass=CAR+s.riderKg.slice(0,s.count).reduce((a,b)=>a+b,0)
+   s.weightValid=false
+   s.weighStart=s.height;s.mode('weighing');break
+  case 'fill':
+   s.supplyStart=s.air;s.fillStall=null;s.mode('charging');faultEvent(s,'charging');break
+  case 'return':
+   s.hold=0
+   if(['lift','summit'].includes(s.phase)){s.clear();s.done=true;s.mode('abort');msg='OPERATOR DOWN · CONTROLLED DESCENT'}
+   else if(s.phase==='jog'){s.jogTarget=s.height;msg='OPERATOR DOWN · JOG STOP'}
+   else if(s.phase==='idle'&&s.height>0){s.mode('settle');msg='OPERATOR DOWN · RESIDUAL VENT'}
+   else{s.mode('lower');s.weightValid=false;msg='OPERATOR DOWN · CYCLE CANCELLED'}
+   break
+  case 'boost':
+   if(s.hold<1)return false
+   s.hold=0
+   if(!faultEvent(s,'launch')){s.notice='LAUNCH · '+blocks(s,'launch');s.noticeUntil=s.time+3.5;return false}
+   s.delay=.75+Math.random()*1.65;s.mode(s.drop?'lift':'delay');msg=s.drop?'DISPATCH · LIFT':'LAUNCH'
+   break
+ }
+ record(s,msg)
+ return true
+}
+// Touchscreen softkeys that are not page tabs. Returns the operator message.
+export function touchKey(s,k){
+ if(s.role!=='operator'||!s.power||s.time<s.bootUntil)return ''
+ const m=maint(s)
+ const say=(text,ok=true)=>{s.notice=text;s.noticeUntil=s.time+3.5;record(s,text);return ok?text:''}
+ if(k==='ack'){for(const f of s.faults)f.acked=true;s.silenced=true;return say('ALARMS ACKNOWLEDGED')}
+ if(k==='silence'){s.silenced=true;return 'HORN SILENCED'}
+ if(k==='hist'){s.showHistory=!s.showHistory;s.historyPage=0;return 'VIEW'}
+ if(k==='compReset'){
+  const hot=s.comps.filter(c=>c.ovl)
+  if(!hot.length)return say('COMP RESET · NO OVERLOAD',false)
+  for(const [i,c] of s.comps.entries()){
+   if(!c.ovl)continue
+   if(c.temp>180){say('COMP '+(i+1)+' RESET FAILED · '+Math.round(c.temp)+'°F',false);continue}
+   c.ovl=false;settle(s,'comp',i);say('COMP '+(i+1)+' OVERLOAD RESET')
+  }
+  return 'ok'
+ }
+ if(!m)return say('MAINT KEY REQUIRED',false)
+ if(k==='comp1'||k==='comp2'){const c=s.comps[k==='comp1'?0:1];c.on=!c.on;return say('COMPRESSOR '+k.slice(-1)+(c.on?' ENABLED':' DISABLED'))}
+ if(k==='jogUp'){
+  const issue=inhibit(s,'jogUp')
+  if(issue)return say('JOG UP · '+issue,false)
+  s.jogTarget=Math.min(9.15,(s.phase==='jog'?s.jogTarget:s.height)+1.524)
+  if(s.phase!=='jog')s.mode('jog')
+  return say('JOG UP · TARGET '+Math.round(s.jogTarget/.3048)+' FT')
+ }
+ if(k==='lcCal'){
+  if(s.phase!=='weighed')return say('LC CAL · CAR NOT LIFTED',false)
+  if(s.count)return say('LC CAL · CAR OCCUPIED',false)
+  const f=find(s,'weigh')
+  if(f&&f.cause==='cell'){f.cause='fixed';f.active=false;s.testRequired+=1}
+  s.cells=[1,1,1,1].map(()=>CAR/4);s.weightValid=true;s.mass=CAR
+  return say('LOAD CELLS ZEROED · '+lbs(CAR)+' LB TARE')
+ }
+ if(k==='valveTest'){
+  if(s.drop)return say('VALVE TEST · TOWER 1 ONLY',false)
+  if(s.phase!=='idle'||s.tank>0)return say('VALVE TEST · TANK NOT EMPTY',false)
+  const f=find(s,'valve')
+  if(f&&!f.repaired)return say('VALVE TEST FAIL · NO POSITION FEEDBACK',false)
+  if(f)f.active=false
+  s.event('vent')
+  return say('VALVE TEST PASS')
+ }
+ return ''
+}

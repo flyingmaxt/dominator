@@ -1,0 +1,355 @@
+import {correction} from './boarding.js'
+import {measure,bit,fitGesture} from './inspection.js'
+import {gateFraction} from './drag.js'
+import {layout,Walker,route,inReach,homePose} from './platform.js'
+const id=k=>document.getElementById(k)
+const num=i=>String(i+1).padStart(2,'0')
+export function platform(getSim,view,blocked,io,sound){
+ const canvas=document.querySelector('canvas')
+ let pan=null,joy=null,step=0,lastSeat=-1,lastNote=0,note=''
+ const body=Object.assign(new Walker(),{zoom:1})
+ let active=false,zoom=1,hover='',held='',cursor=null,focused=false
+ const get=()=>active?body:null
+ const bubble=id('hover')
+ function tip(msg){note=msg;lastNote=getSim().time+1.7}
+ function leave(){
+  if(!active||blocked()||getSim().pull)return
+  zoom=1;focused=false
+  const s=getSim()
+  if(!s.runningDesk){
+   body.cancel();body.goal=null;body.lookGoal=s.post;lastSeat=-1
+   body.path=s.crewClear?[]:route(body,s.post)
+   return
+  }
+  body.to(-1);tip('Returning to the operator desk.')
+ }
+ function focus(){
+  if(!active||blocked())return
+  if(!getSim().runningDesk)return
+  if(!inReach(body)){leave();return}
+  focused=!focused
+  body.to(-1)
+  if(focused)body.lookGoal={...homePose,pitch:.565}
+  zoom=focused?(canvas.clientWidth/canvas.clientHeight>1.44?.83:.97):1
+ }
+ id('deskFocus').onclick=focus;id('home').onclick=leave
+ function approach(i){
+  const w=get()
+  if(!w||blocked()||getSim().pull||getSim().task!=='inspect'||getSim().runningDesk)return
+  if(getSim().verified[i]){tip('Seat '+num(i)+' already checked.');return}
+  zoom=1;focused=false;lastSeat=-1;lastNote=0;w.to(i)
+ }
+ function next(){
+  let s=getSim(),w=get()
+  if(!w||blocked()||s.task!=='inspect'||s.runningDesk)return
+  let i=s.verified.findIndex(v=>!v)
+  if(i>=0)approach(i)
+ }
+ function beginPart(i,part,point,key){
+  const w=get(),s=getSim()
+  if(!w||s.runningDesk||blocked()||s.pull||s.task!=='inspect')return false
+  if(i<0||!w.canReach(i)){tip('Walk closer to a seat.');return false}
+  if(!s.beginPull(i,part,point,key)){
+   const fix=correction(s.bankSeats[i])
+   if(fix){tip(fix==='lower'?'Lower the harness first.':'Fasten the belt first.');return false}
+   tip('Seat '+num(i)+' · '+(part==='bar'?'Harness':'Belt')+' already checked.')
+   return false
+  }
+  w.lookGoal=null
+  if(w.goal?.seat!==i)w.goal=null
+  w.target=i;lastSeat=i;lastNote=0
+  hover='';bubble.hidden=true;zoom=w.zoom
+  return true
+ }
+ function tension(e){
+  const pull=getSim().pull
+  if(!pull||!pan?.check)return
+  const dx=e.clientX-pan.x,dy=e.clientY-pan.y
+  const t=pull.fix?fitGesture(pull.fix,dx,dy,pan.stroke):measure(pull.part,dx,dy,canvas.clientHeight)
+  getSim().tension(t.amount,t.side)
+ }
+ function finishPart(){
+  const s=getSim(),p=s.pull
+  if(!p)return
+  const ok=s.endPull()
+  if(p.fix){
+   if(ok&&p.fix==='lower'&&!body.goal&&body.pitch<.27){
+    body.lookGoal={yaw:body.yaw,pitch:.44}
+   }
+   tip(ok?p.fix==='lower'?'Harness down · Lift the loose buckle to the slot.':'Buckle latched · Now check both parts.':p.fix==='lower'?'Pull the bar all the way down.':'Lift the loose buckle straight up to the slot.')
+   return
+  }
+  if(!ok){tip('Short pull · Try again and pull to the stop.');return}
+  if(s.verified[p.i])tip(s.checked===12?'Return to the gate · B':'Seat '+num(p.i)+' checked.')
+  else tip(p.part==='bar'?'Harness checked · Tug the yellow belt.':'Belt checked · Pull the harness up.')
+ }
+ function hold(el,fn){
+  el.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();el.setPointerCapture(e.pointerId);fn()}
+  el.oncontextmenu=e=>e.preventDefault()
+ }
+ const pins=layout.map(p=>{
+  const el=document.createElement('button');el.className='pin';el.textContent=num(p.seat)
+  el.setAttribute('aria-label','Inspect seat '+num(p.seat));id('pins').append(el)
+  el.onclick=()=>approach(p.seat)
+  return el
+ })
+ id('mapdots').innerHTML=layout.map(p=>'<circle cx="'+p.x*1.23+'" cy="'+p.z*1.23+'" r=".313" stroke="#101820" stroke-width=".08" fill="#ffbe49"/>').join('')
+ const dots=[...id('mapdots').children]
+ dots.forEach((el,i)=>el.onclick=()=>approach(i))
+ id('toDesk').onclick=id('back').onclick=leave;id('nextSeat').onclick=next
+ function pick(e){
+  const s=getSim()
+  if(!get()||blocked()||body.path.length||s.pull)return null
+  return view?.pick(e.clientX,e.clientY,!s.runningDesk,s.task==='inspect')
+ }
+ const swingGuide=id('swingGuide')
+ function showArc(arc){
+  if(!arc){swingGuide.hidden=true;return}
+  swingGuide.hidden=false
+  const s=getSim(),end=arc[s.count||s.gate===1&&!s.gripping?0:arc.length-1]
+  swingGuide.querySelector('polyline').setAttribute('points',arc.map(p=>p.x+','+p.y).join(' '))
+  swingGuide.querySelector('circle').setAttribute('cx',end.x)
+  swingGuide.querySelector('circle').setAttribute('cy',end.y)
+ }
+ function mouseover(e){
+  const h=pick(e)
+  hover=h?.key||''
+  bubble.hidden=!h
+  const swing=h?.key==='swing'&&getSim().canGrab
+  showArc(swing?view.gateArc():null)
+  canvas.style.cursor=swing?'grab':h?'pointer':pan?'grabbing':'grab'
+  if(!h)return
+  const b=canvas.getBoundingClientRect(),s=getSim()
+  const name=h.label
+  if(h.key.startsWith('lcd-')&&nearby()){bubble.hidden=true;return}
+  if(h.i!=null){
+   const checked=s.checks[h.i]&bit[h.key],fix=correction(s.bankSeats[h.i])
+   canvas.style.cursor=checked?'default':body.canReach(h.i)?'grab':'pointer'
+   bubble.textContent='Seat '+num(h.i)+' · '+(!body.canReach(h.i)?'Approach':fix==='lower'?'Lower harness ↓':fix?'Lift buckle ↑':checked?'Already checked':h.key==='bar'?'Pull harness ↑':'Tug belt ↓')
+  }else bubble.textContent=nearby()?h.key==='swing'&&!swing?s.magnet?'Magnet locked':'Boarding in progress':name:'Walk closer · B'
+  // Keep the grip and buckle socket clear while hovering near a seat.
+  const gap=h.i!=null?40:13
+  bubble.style.left=Math.min(b.width-bubble.offsetWidth-8,Math.max(8,e.clientX-b.left+gap))+'px'
+  bubble.style.top=Math.max(7,e.clientY-b.top-39)+'px'
+ }
+ const nearby=()=>getSim().runningDesk?inReach(body):getSim().near
+ function operate(k){
+  const s=getSim()
+  if(s.runningDesk){io.action(k);return}
+  if(!s.near){leave();tip('Returning to the gate.');return}
+  if(!s.action(k)){sound('deny');tip(s.hint[1]);return}
+  lastNote=0
+  if(k==='signal'){
+   body.path=[];body.goal=null;body.lookGoal={yaw:Math.atan2(-body.x,body.z),pitch:-.24,tracking:true}
+  }
+ }
+ id('magnet').onclick=()=>operate('magnet')
+ id('signal').onclick=()=>operate('signal')
+ hold(id('swing'),()=>operate('swing'))
+ id('swing').onlostpointercapture=id('swing').onpointercancel=id('swing').onpointerup=()=>getSim().pushing=false
+ function release(){
+  if(pan?.check)getSim().endPull(true)
+  getSim().pushing=false;getSim().gripping=false
+  showArc(null)
+  if(held==='boost')io.release()
+  pan=null;held=''
+ }
+ canvas.addEventListener('pointerdown',e=>{
+  if(!get()||blocked()||e.button!==0||pan||getSim().pull)return
+  io.init()
+  const hit=pick(e)
+  canvas.setPointerCapture(e.pointerId)
+  pan={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,key:hit?.key}
+  if(hit?.i!=null){
+   pan.key=null;pan.seat=hit.i
+   pan.check=body.canReach(hit.i)&&beginPart(hit.i,hit.key,hit.point)
+   if(pan.check){
+    canvas.style.cursor='grabbing'
+    const fix=getSim().pull.fix
+    if(fix)pan.stroke=view.travel(hit.i,fix,hit.point)
+   }else if(body.canReach(hit.i))pan.seat=null
+   return
+  }
+  if(!hit||!nearby())return
+  held=hit.key
+  if(held==='boost')operate(held)
+  if(held==='swing'&&getSim().grab()){
+   pan.arc=view.gateArc();pan.start=getSim().gate
+   showArc(pan.arc);bubble.hidden=true;cursor=null;canvas.style.cursor='grabbing'
+   body.lookGoal=null;body.goal=null;body.cancel()
+   lastNote=0;zoom=body.zoom
+  }
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(!get()||blocked())return
+  cursor=e
+  if(!pan){mouseover(e);return}
+  if(e.pointerId!==pan.id||body.holding)return
+  if(pan.check){tension(e);return}
+  let x=e.clientX-pan.x,y=e.clientY-pan.y
+  if(pan.arc){
+   pan.drag=true
+   getSim().moveGate(gateFraction(pan.arc,pan.start,x,y))
+   return
+  }
+  if(!pan.drag&&Math.hypot(x,y)<7)return
+  if(held==='boost')io.release()
+  getSim().pushing=false;held=hover='';bubble.hidden=true;pan.drag=true
+  body.turn(x*.0053*body.zoom,y*.0045*body.zoom)
+  focused=false;pan.x=e.clientX;pan.y=e.clientY
+ })
+ canvas.addEventListener('pointerup',e=>{
+  if(!pan||pan.id!==e.pointerId)return
+  if(pan.check){
+   tension(e);finishPart();cursor=e
+  }else if(pan.seat!=null&&!pan.drag&&!body.canReach(pan.seat)){
+   approach(pan.seat)
+  }else if(pan.arc){
+   getSim().moveGate(gateFraction(pan.arc,pan.start,e.clientX-pan.x,e.clientY-pan.y))
+   cursor=e
+  }else if(!pan.drag&&pan.key&&pick(e)?.key===pan.key){
+   if(!nearby())leave()
+   else if(held&&held!=='boost')operate(held)
+  }
+  release()
+  if(e.pointerType==='touch'){cursor=null;hover='';bubble.hidden=true}
+ })
+ canvas.addEventListener('pointercancel',release)
+ canvas.addEventListener('pointerleave',()=>{if(!pan)showArc(null);cursor=null;hover='';bubble.hidden=true})
+ canvas.addEventListener('lostpointercapture',release)
+ canvas.addEventListener('wheel',e=>{
+  if(!active||blocked())return
+  e.preventDefault();if(pan?.arc||getSim().pull)return;zoom=Math.min(1.14,Math.max(.5,zoom*Math.exp(e.deltaY*.0012)))
+ },{passive:false})
+ canvas.addEventListener('contextmenu',e=>{if(active)e.preventDefault()})
+ const stick=id('stick')
+ function drag(e){
+  if(!get()||e.pointerId!==joy)return
+  const a=stick.getBoundingClientRect(),x=e.clientX-a.x-a.width/2,y=e.clientY-a.y-a.height/2
+  const h=Math.max(a.width*.32,Math.hypot(x,y))
+  get().stickX=x/h;get().stickY=-y/h
+  stick.firstElementChild.style.transform='translate('+x/h*32+'px,'+y/h*32+'px)'
+ }
+ stick.onpointerdown=e=>{joy=e.pointerId;stick.setPointerCapture(joy);drag(e)}
+ stick.onpointermove=drag
+ stick.onlostpointercapture=()=>{joy=null;if(get())get().stickX=get().stickY=0;stick.firstElementChild.style.transform=''}
+ function reset(){
+  if(!get())return
+  get().keys.clear();get().stickX=get().stickY=0;get().cancel();getSim().endPull(true);release();cursor=null;hover="";bubble.hidden=true
+ }
+ window.addEventListener('blur',reset)
+ window.addEventListener('keyup',e=>{if(!get())return;get().keys.delete(e.code);if(getSim().pull?.key===e.code)finishPart();if(e.code==='KeyG')getSim().pushing=false})
+ function key(e){
+  const w=get();if(!w||blocked()||pan?.arc||getSim().pull)return
+  if(['KeyW','KeyS','KeyD','KeyA','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft'].includes(e.code))w.keys.add(e.code)
+  if(e.code==='KeyQ')focus()
+  const s=getSim()
+  if(s.runningDesk){
+   const k={KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault'}[e.code]
+   if(k){if(inReach(w))io.action(k);else tip('Approach the console or press B.')}
+  }else{
+   const k={KeyM:'magnet',KeyG:'swing',KeyC:'signal'}[e.code]
+   if(k)operate(k)
+   if(e.code==='KeyF'||e.code==='KeyT')beginPart(w.target,e.code==='KeyF'?'bar':'belt',null,e.code)
+   if(e.code==='KeyN')next()
+  }
+  if(e.code==='KeyB')leave()
+  e.preventDefault()
+ }
+ function update(dt){
+  const w=get(),s=getSim()
+  if(!w)return
+  if(blocked()){reset();return}
+  if(s.pull){
+   if([...w.keys].some(k=>k!=='ShiftLeft')||w.stickX||w.stickY){s.endPull(true);release()}
+   else return
+  }
+  if(pan?.arc)return
+  if(w.lookGoal?.tracking){
+   w.lookGoal.pitch=-Math.atan2(s.height+.32,Math.hypot(w.x,w.z))
+   if(!s.crewClear)w.lookGoal=s.post
+  }
+  let time=dt
+  while(time>0){
+   let d=Math.min(time,1/90)
+   w.update(d,s)
+   time-=d
+  }
+  body.zoom+=(zoom-body.zoom)*(1-Math.exp(-dt*13))
+  if(!nearby()&&held){release()}
+  if(w.z<5.6&&focused){focused=false;zoom=1}
+  if(cursor&&!pan)mouseover(cursor)
+  if(w.steps-step>.63||step>w.steps){step=w.steps;sound('step')}
+ }
+ function render(){
+  const s=getSim(),w=get();if(!w)return
+  const inside=s.runningDesk,err=io.error()
+  document.body.classList.toggle('inside',inside)
+  id("pullState").hidden=inside||s.task!=="inspect"
+  if(inside){
+   const [title,hint]=s.hint
+   id('walktitle').textContent=err?'Control unavailable':title
+   id('walktip').textContent=err||s.time<lastNote&&note||(!inReach(w)?'Walk to the desk or press B.':io.guided()?hint:'')
+   id('walktip').hidden=!id('walktip').textContent
+   id('home').hidden=inReach(w)&&!focused&&Math.abs(Math.atan2(Math.sin(w.yaw+.185),Math.cos(w.yaw+.185)))<.3&&Math.abs(w.pitch-homePose.pitch)<.25
+   id('deskFocus').hidden=!inReach(w)
+   id('deskFocus').textContent=focused?'Zoom out · Q':'Lean in · Q'
+   return
+  }
+  id('walktip').hidden=false
+  const a=s.task,ok=a==='inspect',complete=s.checked===12
+  id('walktitle').textContent=s.gripping?'Gate in hand · '+Math.round(s.gate*100)+'% open':s.hint[0]
+  const remembered=lastSeat>=0&&w.canReach(lastSeat)&&!w.path.length&&s.checks[lastSeat]&&s.time<lastNote
+  const pull=s.pull,aim=pull?.i??(remembered?lastSeat:w.target),mask=s.checks[aim]||0
+  id('pullState').hidden=!ok||aim<0
+  if(ok){
+   id('walktitle').textContent=(aim>=0?'Seat '+num(aim)+'  ·  ':'')+s.checked+' / 12 checked'
+   const fix=correction(s.bankSeats[aim])
+   id('hCheck').textContent=fix==='lower'?'↓ Lower':fix?'Harness down':(mask&1?'✓ ':'↑ ')+'Harness'
+   id('bCheck').textContent=fix==='lower'?'Loose belt':fix?'↑ Buckle':(mask&2?'✓ ':'↓ ')+'Belt'
+   for(const [k,el] of [['bar',id('hCheck')],['belt',id('bCheck')]]){
+    el.className=mask&bit[k]?'proved':pull?.part===k?'pulling':''
+    el.style.setProperty('--travel',(pull?.part===k?100*pull.amount:0)+'%')
+   }
+  }
+  id('walktip').textContent=pull?pull.taut?'At the stop · Release to confirm.':pull.part==='bar'?'Pull the harness upward.':'Tug the webbing down or to the side.':s.gripping?'Drag along the arc. Let go to leave the gate in place.':w.path.length?'Walking · Use movement keys to take over.':s.time<lastNote?note:ok?aim<0?'Approach a seat or select Next seat.':mask===1?'Grab the yellow belt and tug down.':mask===2?'Grab the harness and pull up.':'Pull up on the harness and tug down on the yellow belt.':s.hint[1]
+  const need=ok&&aim>=0?correction(s.bankSeats[aim]):''
+  if(need&&!w.path.length&&(pull||s.time>=lastNote)){
+   id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging yellow belt up to the metal slot.'
+  }
+  id('magnet').hidden=s.gripping||!['release','latch'].includes(a)||!s.near
+  id('magnet').textContent=s.magnet?'Release magnet · M':'Lock magnet · M'
+  id('swing').hidden=!['open','close'].includes(a)||!s.near
+  id('swing').style.setProperty('--part',100*(a==='open'?s.entrance:1-s.entrance)+'%')
+  id('swing').textContent=a==='open'?'Hold G to open':'Hold G to close'
+  id('signal').hidden=a!=='signal'||!s.near
+  id('gateMark').setAttribute('transform','translate('+s.post.x+' '+s.post.z+')')
+  id('nextSeat').hidden=complete||!ok
+  id('actions').style.pointerEvents=pull?'none':''
+  id('toDesk').textContent='Gate · B'
+  id('toDesk').hidden=s.near&&!ok&&Math.cos(w.yaw-s.post.yaw)>.87
+  id('actions').hidden=[...id('actions').children].every(el=>el.hidden)
+  id('me').setAttribute('transform','translate('+w.x+' '+w.z+') rotate('+w.yaw*180/Math.PI+')')
+  pins.forEach((el,i)=>{
+   const p=layout[i],p2=view?.project(p)
+   const front=p.side===0?w.z>p.z:p.side===1?w.x>p.x:p.side===2?w.z<p.z:w.x<p.x
+   const visible=ok&&!pull&&!(w.canReach(i)&&s.bankSeats[i].belt<1)&&front&&p2&&p2.x>12&&p2.y>26&&p2.x<canvas.clientWidth-12&&p2.y<canvas.clientHeight-16
+   el.hidden=!visible
+   if(visible){
+    el.style.transform='translate('+(p2.x-16)+'px,'+(p2.y-16)+'px)'
+    el.className='pin'+(s.verified[i]?' ok':s.checks[i]?' partial':w.target===i?' aim':'')
+    el.textContent=s.verified[i]?'✓':num(i)
+   }
+   dots[i].setAttribute('fill',s.verified[i]?'#65ecab':s.checks[i]?'#70cdff':w.target===i?'#fff':'#ffb94c')
+  })
+ }
+ return {key,update,render,reset,leave,get,spawn(){
+  const s=getSim();Object.assign(body,new Walker(),{zoom:1},s.runningDesk?{}:s.post);s.body=body;lastNote=0;lastSeat=-1;step=0;cursor=null
+ },hardware:()=>({hover,held}),begin(){
+  active=true;step=body.steps;lastNote=0;zoom=1;focused=false
+  document.body.classList.add('walk','inside');view?.camera('walk')
+ },end(){
+  if(getSim().walker)return false
+  reset();active=false;canvas.style.cursor='';document.body.classList.remove('walk','inside');return true
+ }}
+}

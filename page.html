@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominator • Dorney Park | Ride Operator</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eef3f6;background:#161c22;--mono:Menlo,Consolas,monospace;--accent:#fac65a;--green:#81f5ba}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:560px;user-select:none;-webkit-user-select:none}
+button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #29adff;outline-offset:2px}svg{width:17px;height:17px}
+[hidden]{display:none!important}
+header,.brand,nav,.tools,nav button,.counter,.switch,.switch button,.views,.views button,.status h2,.row,.crewbar,.crewbar button,.toolbar,.toolbar button,.keyset{display:flex;align-items:center}
+header{min-height:62px;background:#141b23;border-bottom:1px solid #000;gap:2.25vw;padding:0 1.75vw;box-shadow:0 2px 8px #0003;z-index:3}
+.brand{font:bold italic 24px Arial,sans-serif;font-weight:1000;letter-spacing:-1.25px;gap:8px}
+.brand svg{height:34px;width:32px}
+.brand small{font:650 10px Arial;letter-spacing:1.8px;margin-left:10px;color:#bec8d1;border-left:1px solid #ffffff30;padding:4px 0 4px 16px}
+.switch,.views{padding:4px;border-radius:9px;background:#070c1299;border:1px solid #ffffff21;gap:2px}
+.switch button,.views button{border-radius:6px;padding:8px 14px;justify-content:center;font-size:13px;gap:8px;font-weight:600;color:#c6d1d9;white-space:nowrap}
+.switch button:before{content:'';width:9px;height:9px;border-radius:50%;background:#fc494e;box-shadow:inset 0 1px 2px #fff8,0 0 6px #ff323233}
+.switch button+button:before{background:#14d39f}
+.switch button[aria-pressed=true]{background:#384452;color:#fff;box-shadow:inset 0 1px #ffffff26}
+nav{margin-left:auto;gap:18px}.counter{gap:8px;color:#adbbc9;font-size:12px}.counter b{color:#fff;font:600 14px var(--mono)}
+.tools{gap:6px;padding-left:14px;border-left:1px solid #ffffff2c}
+nav button,.toolbar button{padding:8px;border-radius:6px;gap:7px;color:#e0e7ed;font-weight:550;font-size:13px}
+nav button:hover,.views button:hover,.toolbar button:hover,.switch button:hover{background:#ffffff1a}
+.workspace{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(426px,min(46vw,71vh),820px);min-height:0}
+main{position:relative;isolation:isolate;overflow:hidden;min-height:0;background:#5a7085}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+main:before,main:after{position:absolute;content:'';inset:0;pointer-events:none}
+main:before{background:linear-gradient(#0d151d4f,transparent 23%,transparent 70%,#09121b91)}
+main[data-mode=booth]:after,main[data-mode=operator]:after{border:8px solid #1c252cc9;box-shadow:inset 0 0 0 3px #91999f,inset 0 0 0 6px #151e24c4,inset 0 0 39px #1829354a;background:linear-gradient(117deg,#fff0 13%,#fff1 13.2%,transparent 26%,#fff1 26.4%,transparent 31%,transparent 74%,#fff1 74.1%,#fff0 77%)}
+.glass{position:absolute;background:#101a25e8;border:1px solid #ffffff40;box-shadow:0 3px 12px #0002;backdrop-filter:blur(9px);border-radius:10px}
+.status{top:24px;left:24px;padding:13px 17px;pointer-events:none}
+.status h2{font-size:17px;letter-spacing:-.25px;gap:10px;margin:0;line-height:1.35;font-weight:660}
+.status p{font-size:13px;color:#dce5ec;margin:4px 0 0}
+.dot{width:8px;height:8px;background:currentColor;border-radius:50%;box-shadow:0 0 9px currentColor;color:var(--green)}
+.stats{right:24px;top:24px;padding:6px 13px;min-width:141px;pointer-events:none}
+.stats .row{gap:8px;font-size:12px;color:#c8d0d9;line-height:29px}
+.stats .row+.row{border-top:1px solid #ffffff21}
+.row b{margin-left:auto;color:white;font:600 14px var(--mono)}.stats small{width:24px;font-size:11px;color:#cbd4dc}
+.views{bottom:24px;left:50%;transform:translateX(-50%);z-index:2}
+.views button{padding:9px 13px}
+.views button[aria-pressed=true]{background:#f6f8fa;color:#182329;box-shadow:0 2px 8px #0003}
+#look{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);border-radius:22px;padding:10px 18px;z-index:3;white-space:nowrap;font-weight:600}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#10171eb3;backdrop-filter:blur(5px);z-index:4}
+#overlay button{background:white;color:#13202b;border-radius:8px;font-weight:700;padding:13px 23px}
+aside{background:linear-gradient(132deg,#36414c,#252d35 30%,#171e25 99%);border-left:2px solid #05090d;box-shadow:inset 1px 0 #697681,inset 6px 1px 15px #0e141c55;display:flex;align-items:center;justify-content:center;padding:0 1.5vw}
+.console{width:100%;display:flex;flex-direction:column;gap:clamp(10px,2vh,22px)}
+.toolbar{justify-content:space-between;gap:6px}
+.toolbar strong,.crewtitle{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:650;color:#c2cfdb}
+.toolbar button{padding:5px 0 5px 7px}
+#auto span{background:#58646f;padding:3px;width:29px;border-radius:12px;box-shadow:inset 0 2px 3px #1117}
+#auto span:after{content:'';display:block;width:11px;height:11px;border-radius:50%;background:#fff;transition:transform .18s}
+#auto[aria-pressed=true] span{background:#138464}#auto[aria-pressed=true] span:after{transform:translateX(12px)}
+ .plate{position:relative;aspect-ratio:1.349;border-radius:6px;overflow:hidden;box-shadow:0 2px 0 #69717a,0 5px 0 #474c51,0 8px 0 #131920,0 12px 17px #0008}
+.plate canvas{cursor:default}
+.plate button{position:absolute;touch-action:none;border-radius:30%}
+.plate button:hover{background:#ffffff0c}
+.crewbox{margin-top:6px;background:#182028;border:1px solid #455160;box-shadow:inset 0 1px 4px #0006;border-radius:8px;padding:12px 14px 14px}
+.crewbox .row{justify-content:space-between;margin-bottom:10px}.crewbox small{color:#b9c8d4;font-size:12px}
+.crewbar{gap:9px}.crewbar button{flex:1;justify-content:center;gap:8px;padding:12px 2px;background:linear-gradient(#455562,#2b3642);border:1px solid #0d141b;box-shadow:inset 0 1px #ffffff47,0 2px 0 #0c1016;border-radius:5px;letter-spacing:1.1px;font-weight:650;font-size:12px}
+.crewbar button svg{width:16px;height:16px}
+.crewbar button.next{background:linear-gradient(#ffe18c,#ffbb47);color:#271e11}
+.crewbar button:hover{filter:brightness(1.15)}.crewbar button:active{transform:translateY(2px)}
+dialog{color:#f7f8fa;background:#202933;border:1px solid #ffffff30;border-radius:14px;width:min(93vw,495px);padding:22px 25px;box-shadow:0 20px 100px #0009;user-select:text}
+dialog::backdrop{background:#08111bbc;backdrop-filter:blur(4px)}
+dialog h2{margin:0;font-size:22px}dialog p,dialog li{line-height:1.46;color:#d6dce3;font-size:14px}dialog ol{padding-left:20px}dialog li{margin-bottom:7px}dialog b{color:white}dialog small{display:block;color:#b5c1cc;line-height:1.5}
+dialog a{color:#a6ddff}dialog button{background:var(--accent);color:#15191a;width:100%;border-radius:6px;padding:11px;font-weight:700;margin-top:14px}
+@media(max-width:1110px){
+.brand small{display:none}.views button{font-size:12px;padding:9px}.stats{min-width:105px;padding:4px 8px}.stats .row{font-size:10px;line-height:22px;gap:4px}.row b{font-size:12px}.status{padding:10px 12px;max-width:55%}.status h2{font-size:15px}.status p{font-size:12px}.counter{gap:4px}nav{gap:10px}.tools{gap:1px;padding-left:6px}
+}
+@media(max-height:660px){header{min-height:49px}.console{gap:8px}.crewbox{padding:8px 10px}.crewbar button{padding:9px 2px}.toolbar button{padding:1px}.crewbox .row{margin-bottom:6px}}
+@media(max-width:935px){.counter,.views svg{display:none}.views button{padding:8px}.stats{right:17px}.status{left:17px}.tools span{display:none}}
+@media(max-width:825px) or (max-aspect-ratio:1/1){
+ body{min-height:740px}header{min-height:50px;gap:1.4vw;padding:0 2vw}.brand{font-size:17px;gap:4px}.brand svg{width:22px}.switch button{padding:6px;font-size:11px;gap:4px}.tools button{padding:5px}#full,.counter,.brand small{display:none}
+ .workspace{display:flex;flex-direction:column}aside{padding:8px 0 11px;border-left:0;border-top:2px solid #13171b}
+ .console{width:min(94vw,47vh,520px);gap:8px}.crewbox{padding:6px 9px 9px}.crewbar button{font-size:11px;padding:9px 1px}.toolbar button{font-size:12px;padding:1px 0}.crewbox .row{margin-bottom:5px}.crewtitle,.toolbar strong{font-size:10px}.crewbox small{font-size:10px}
+ .views{bottom:16px}.views button{font-size:11px;padding:6px 8px}.status,.stats{top:16px}.status p{font-size:11px;margin-top:2px}.status h2{font-size:13px}.status{padding:7px 10px}.stats .row{line-height:17px}.stats small{font-size:9px}
+ #look{font-size:11px;bottom:56px;padding:6px 12px}
+}
+@media(max-width:525px){.brand{font-size:0}.brand svg{width:24px}.tools{padding:0;border:0}.switch{padding:2px}nav{gap:0}.switch button:before{width:7px;height:7px}.tools button{padding:4px}.tools svg{width:15px}.views button{padding:6px}.views{gap:0}.console{width:min(94vw,50vh)}}
+@media(max-width:870px) and (min-width:826px){.workspace{grid-template-columns:minmax(0,1fr) 412px}.status{padding:8px 9px}.status p{font-size:11px}}
+@media(min-width:826px) and (max-height:606px) and (min-aspect-ratio:1/1){.console{max-width:408px}.crewbox{margin-top:3px}.toolbar strong{font-size:10px}}
+#walk{flex:1.25}
+.crewbar{gap:5px}
+.crewbar button{font-size:clamp(10px,.82vw,13px);letter-spacing:.064em;gap:5px;white-space:nowrap}
+#zoomPanel{margin-left:auto;padding:5px 8px;border:1px solid #ffffff26;font-size:11px}
+body.big .workspace{grid-template-columns:1fr min(71vw,92vh)}
+body.big .console{gap:9px}body.big .crewbox{padding:7px 10px}
+body.big .crewbar button{padding:8px 2px}body.big .stats{display:none}
+body.big .views svg{display:none}body.big .views button{padding:7px}
+body.big .status{max-width:85%}
+@media(max-width:980px){#zoomPanel{display:none}.crewbar svg{display:none}}
+@media(max-height:700px){body.big .workspace{grid-template-columns:1fr min(62vw,81vh)}}
+@media(max-aspect-ratio:1/1){#zoomPanel{display:none}}
+#field{display:none}
+body.walk .workspace{display:flex}
+.walk aside,.walk main:after,.walk .views,.walk .stats,.walk .status,.walk #look{display:none}
+.walk .switch{pointer-events:none;opacity:.55}
+.walk #field{display:block;position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+#field button,#map{pointer-events:auto}
+#overlay{z-index:9}
+#field .glass{padding:13px 15px}
+#task{left:18px;top:17px;max-width:calc(100% - 213px)}
+#task strong{display:block;font-size:17px}
+#task small{display:block;line-height:1.45;margin-top:4px;color:#d4dfe6;font-size:13px}
+#map{right:18px;top:17px;width:159px;cursor:pointer}
+#map svg{width:100%;height:auto;display:block}
+#map button{width:100%;padding:7px 0 0;color:var(--accent);border-top:1px solid #ffffff40;font-size:12px;font-weight:600}
+#field #actions{left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:7px;white-space:nowrap}
+#actions button{padding:12px 15px;border-radius:6px;background:#364454;font-size:13px;font-weight:600}
+#actions button:hover{filter:brightness(1.18)}
+#actions #tug{background:linear-gradient(90deg,#76e3b5 var(--part,0%),#ffca62 0);color:#0e1b27;min-width:166px;touch-action:none}
+#actions #tug:disabled{color:#c8d0d6;background:#263341;cursor:default}
+#reticle{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #0008;border-radius:50%;background:#fff;box-shadow:0 0 4px #0004;transform:translate(-50%,-50%)}
+#field .pin{position:absolute;left:0;top:0;width:32px;height:32px;background:#1a2536eb;border:2px solid #ffc359;color:#fff3c6;box-shadow:0 1px 6px #0009;border-radius:50%;font:700 13px var(--mono);touch-action:none}
+#field .pin.ok{background:#175837;border-color:#7dffc6;color:#fff}
+#field .pin.aim{background:#ffc052;color:#161c22;border-color:white;outline:4px solid #ffbf3959}
+#stick{display:none;position:absolute;left:22px;bottom:92px;width:104px;height:104px;background:#16223094;border:2px solid #fff6;border-radius:50%;touch-action:none;pointer-events:auto}
+#stick i{position:absolute;inset:30%;background:#e8f2f8bf;border-radius:50%;box-shadow:0 2px 5px #0007}
+#field #keys{position:absolute;bottom:20px;left:18px;text-shadow:0 1px 2px #000;font:600 12px var(--mono);line-height:1.6}
+@media(pointer:coarse),(max-width:845px){#stick{display:block}#keys{display:none}}
+@media(max-width:680px){
+ .walk{min-height:400px}
+ #field #map{width:116px;padding:7px;top:9px;right:9px}
+ #task{left:9px;top:9px;max-width:calc(100% - 145px)}
+ #field #task{padding:10px}
+ #task strong{font-size:14px}#task small{font-size:11px}
+ #field #actions{bottom:12px;gap:5px}
+ #actions button{padding:12px 9px;font-size:12px}#actions #tug{min-width:132px}
+ #stick{bottom:88px;left:15px;width:92px;height:92px}
+}
+body.walk main{flex:1;min-width:0;width:100%}
+#field .pin.aim{opacity:.82}
+#field .pin.grip{opacity:.15}
+@media(max-width:890px){.crewbar svg{display:none}}
+.views{max-width:96%}
+.views button{padding:9px 11px}
+@media(max-width:1100px){.views button{padding:8px 7px}.views svg{display:none}}
+@media(max-width:525px){.views button{font-size:11px;padding:7px 5px}}
+@media(max-width:356px){.views button{padding:7px 4px;font-size:10px}}
+@media(max-height:620px) and (min-width:826px){.views button{font-size:11px;padding:7px 5px}}
+.inside .switch{pointer-events:auto;opacity:1}
+#cameraToggle{border:1px solid #ffffff30;padding:6px 11px}
+#cameraToggle:disabled{opacity:.45;cursor:default}
+#hover{position:absolute;z-index:5;padding:7px 11px;border-radius:5px;color:white;font-weight:600;background:#101923f5;box-shadow:0 2px 7px #0004}
+#deskNav{display:none}
+.inside #deskNav{display:flex;flex-direction:column;align-items:flex-end;gap:7px;position:absolute;right:18px;bottom:19px}
+#deskNav button{font-size:13px;font-weight:600;letter-spacing:.01em;background:#101a25e8;border:1px solid #ffffff42;border-radius:7px;min-width:105px;padding:10px 13px;box-shadow:0 2px 9px #0002}
+#deskNav button:hover{background:#354656}
+#deskNav .call{background:#ffcb64;color:#152033}
+.inside #field #map,.inside #field #actions,.inside #field #pins,.inside #field #reticle{display:none}
+#field #task{box-shadow:0 3px 12px #0002}
+.inside #task{max-width:min(330px,54%)}
+.inside #keys{padding:9px 12px;border-radius:7px;background:#111c28cc;color:#f6f8fa}
+#field #stick{pointer-events:auto}
+@media(max-width:1060px){.inside #keys{display:none}}
+@media(max-aspect-ratio:6/5){.inside #deskNav{top:17px;bottom:auto;right:12px}.inside #keys{display:none}}
+@media(max-width:720px){
+ #cameraToggle{font-size:11px;padding:5px}
+ .inside #deskNav{top:10px;right:9px}
+ #deskNav button{font-size:11px;min-width:76px;padding:7px 9px}
+ .inside #stick{bottom:14px}
+ .inside #task{max-width:60%}
+ .inside #field #task{padding:9px}
+ .walk{min-height:300px}
+}
+@media(max-width:422px){.brand{display:none}header{gap:1vw}.tools button{padding:4px}.switch button{font-size:10px;padding:6px 4px}}
+@media(max-width:355px){#sound{display:none}}
+@media(max-height:490px) and (orientation:landscape){
+ .inside #field #task{top:7px;left:7px;padding:7px;max-width:25%}
+ .inside #task strong{font-size:12px}.inside #task small{font-size:10px}
+ .inside #stick{width:68px;height:68px;bottom:10px}
+ .inside #deskNav{right:9px;bottom:10px;top:auto}
+ .walk{min-height:270px}
+}
+#roles{width:min(94vw,466px);padding:clamp(18px,3vw,30px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35}
+#roles::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
+#roles h2{font-size:30px;letter-spacing:-.8px;margin:7px 0 19px}
+.eyebrow{font:700 11px var(--mono);letter-spacing:2px;color:#ffd377}
+#roles .switch{pointer-events:auto;opacity:1;gap:5px}
+#roles .switch button{margin:0;padding:11px 5px;font-size:14px;background:transparent;color:#abbbcb}
+#roles .switch button[aria-pressed=true]{background:#34485b;color:white}
+#roles [data-job]{display:flex;align-items:center;text-align:left;gap:16px;border:1px solid #ffffff26;background:#ffffff09;padding:18px;color:white;font-size:18px;border-radius:10px}
+#roles [data-job]:is(:hover,:focus-visible){background:#42556a55;border-color:#ffc55b}
+#roles svg{width:29px;height:29px;flex:none;color:#ffcb61}
+#roles small{font-weight:400;font-size:13px;margin-top:5px;color:#c3d0df}
+#roles .note{font-size:12px;margin:17px 0 0}
+#job{border-left:3px solid #ed5458;padding:4px 10px;font-size:13px;font-weight:600}
+#newShift{background:#334353;border-radius:6px;font-weight:650;padding:7px 11px;white-space:nowrap}
+#actions :is(#magnet,#signal,#swing){background:linear-gradient(90deg,#76e3b5 var(--part,0%),#ffca62 0);color:#0e1b27;touch-action:none}
+#actions #signal{background:#77f8ba}
+.views{overflow-x:auto}
+#mode{cursor:pointer}
+@media(max-width:1100px){header{gap:1vw}.counter{display:none}}
+@media(max-width:680px){#job{font-size:11px;max-width:105px;padding:0 6px}#newShift{padding:6px;font-size:11px}#field #actions{bottom:9px}#field #stick{bottom:82px}.views button{font-size:10px;padding:6px 4px}}
+@media(max-height:520px){#roles{padding:16px}#roles h2{font-size:23px;margin:4px 0 8px}#roles [data-job]{padding:9px;margin-top:7px}#roles .note{margin-top:9px}}
+#swingGuide{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 1px 2px #182133)}
+#swingGuide svg{display:block;width:100%;height:100%}
+#field #linePanel{margin-top:10px;padding-top:9px;border-top:1px solid #ffffff2a}
+#lineInfo{color:#dfebf4;font-size:12px;line-height:1.35;font-weight:550;font-variant-numeric:tabular-nums}
+#lineRail{height:3px;background:#ffffff24;border-radius:2px;overflow:hidden;margin:7px 0 10px}
+#lineRail i{display:block;height:100%;background:#78e3b8}
+.lineButtons{display:flex;gap:6px;flex-wrap:wrap}
+.lineButtons button{flex:1;background:#384b5d;font-size:12px;border:1px solid #ffffff1a;padding:7px 9px;border-radius:5px;white-space:nowrap;font-weight:650}
+.lineButtons button:is(:hover,[aria-pressed=true]){background:#ffcb64;color:#18202e}
+.watching #field>:not(#task){display:none!important}
+.watching #task{max-width:min(88%,315px)}
+@media(max-width:600px){#field #linePanel{margin-top:6px;padding-top:5px}.lineButtons button{padding:6px;font-size:11px}#lineInfo{font-size:11px}}
+#pullState{display:flex;gap:6px;margin-top:10px}
+#pullState span{padding:7px 10px;border-radius:4px;flex:1;background:#354455;color:#fff;font-weight:650;font-size:13px;text-align:center;white-space:nowrap}
+#pullState .pulling{background:linear-gradient(90deg,#986016 var(--travel),#26364a 0);outline:1px solid #ffc65e}
+#pullState .proved{background:#16543e;color:#abffce}
+#field .pin.partial{border-color:#8bd4ff;background:#1e4460;color:white}
+#field #task:has(#pullState:not([hidden])){max-width:min(302px,calc(100% - 172px))}
+@media(max-width:520px){#pullState span{font-size:11px;padding:5px;white-space:normal}#field #task:has(#pullState:not([hidden])){max-width:calc(100% - 133px)}}
+#plc{border:1px solid #748391;padding:6px 10px;white-space:nowrap}
+#radio{left:14px;right:14px;bottom:78px;max-width:330px;padding:10px 12px 11px;z-index:3;font-size:12px}
+#radio .radiohead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px}
+#radio .radiohead b{font-size:11px;letter-spacing:.12em;color:#ffd77a;white-space:nowrap}
+#radio small{color:#b9c8d4;font-size:11px;text-align:right}
+#radioLog{list-style:none;margin:0 0 8px;padding:0;min-height:4.1em;font:500 11.5px/1.35 var(--mono);color:#e8f0f5}
+#radioLog li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#radioLog li:first-child{white-space:normal}
+#radioLog li b{color:#8fe3b8;margin-right:7px}
+#radioLog li.maint b{color:#ffcf6b}
+#radioLog li+li{opacity:.6}
+.radiokeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:5px}
+.radiokeys button{padding:7px 2px;background:linear-gradient(#455562,#2b3642);border:1px solid #0d141b;border-radius:5px;font-size:11px;font-weight:650;white-space:nowrap;box-shadow:inset 0 1px #ffffff40,0 2px 0 #0c1016}
+.radiokeys button:hover{filter:brightness(1.18)}.radiokeys button:active{transform:translateY(2px)}
+body.inside #keys{display:none}
+.walk #radio{display:none!important}
+#taskRadio{display:none;margin-top:9px;padding-top:8px;border-top:1px solid #ffffff26}
+.inside #taskRadio{display:block}
+#taskRadioLine{margin:0 0 7px;font:500 11.5px/1.35 var(--mono);color:#e8f0f5;max-width:300px}
+#taskRadioLine b{color:#8fe3b8;margin-right:6px}#taskRadioLine.maint b{color:#ffcf6b}
+#taskRadio .radiokeys button{padding:6px 2px;font-size:10.5px}
+@media(max-width:680px){#radio{bottom:60px}}
+#radio .radiohead small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media(max-height:620px){#radioLog{min-height:0;margin-bottom:5px}#radioLog li+li{display:none}#radio{padding:7px 9px}}
+.faultpick{display:flex;gap:8px;align-items:center;margin:12px 2px 2px;font-size:13px;color:#dce5ec;cursor:pointer}
+.faultpick small{color:#93a3b1}
+#hints{padding:6px 10px;font-size:12px;font-weight:600}
+#readout{position:fixed;inset:0;z-index:11;display:grid;place-items:center;background:#050a10aa;backdrop-filter:blur(3px);overflow:auto}
+.lcdUnit{width:min(96vw,83vh,735px);padding:clamp(10px,2.3vh,20px);background:linear-gradient(152deg,#404348,#1f2226);border:1px solid #74787c;border-radius:13px;box-shadow:0 8px 38px #000a,inset 0 2px 1px #ffffff36}
+.lcdHeader{display:flex;align-items:center;justify-content:space-between;font:600 14px var(--mono);letter-spacing:.09em;margin-bottom:12px}
+.lcdHeader button,#quick button{padding:8px;background:#353b43;border:1px solid #70747b;border-radius:4px;box-shadow:inset 0 1px #ffffff20,0 2px 1px #0008;font:600 12px var(--mono)}
+#displayCase{position:relative;border:6px solid #131618;border-radius:4px;overflow:hidden;aspect-ratio:640/416;box-shadow:0 1px 0 #fff4}
+#displayCase canvas{cursor:default}
+#bigTargets,#lcdTargets{position:absolute;inset:0}
+#lcdTargets{left:9.52%;top:31.2%;width:45.67%;height:39.7%}
+#bigTargets button,#lcdTargets button{position:absolute;border-radius:0}
+#bigTargets button:hover,#lcdTargets button:hover{background:#0001;box-shadow:inset 0 0 0 2px #112724}
+#quick{display:grid;grid-template-columns:repeat(5,1fr);margin-top:13px;gap:6px}
+#quick button{min-width:0;font-size:clamp(9px,1.55vh,13px);padding:10px 1px;touch-action:none}
+#quick button:active{background:#191c21;transform:translateY(2px)}
+#quick button.lit{background:#cfc5a2;color:#202120}
+#quick button[data-cmd=stop]{background:#912f2e}
+#lcdFeedback{font-size:13px;color:#e5ebec;line-height:1.3;min-height:2.55em;padding-top:10px}
+@media(max-height:535px){.lcdUnit{width:min(96vw,72vh);min-width:340px}.lcdHeader{margin:0 0 3px;font-size:11px}#quick{margin-top:4px}#quick button{padding:4px 0}#lcdFeedback{font-size:11px;padding-top:4px}}
+@media(max-width:620px){#plc{font-size:10px;padding:6px 4px}.tools{gap:1px}#job{max-width:84px;font-size:10px}}
+</style></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 36 38"><path fill="#f54b4c" d="M0 14 10 2l10 12h-6v19H6V14Z"/><path fill="#19c6aa" d="M16 24 26 36l10-12h-6V5h-8v19Z"/></svg>DOMINATOR<small>DORNEY PARK</small></div>
+<span id="job">Shift selection</span>
+<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand terminal · H">PLC · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
+<div class="workspace">
+<main data-mode="operator">
+<canvas aria-label="Dominator. Drag to look, use WASD to walk, click the 3D controls or press B to approach the desk."></canvas>
+<div class="glass status" role="status"><h2><i class="dot"></i><span id="title">Ready to load</span></h2><p id="hint">Turn LOAD to board 12 riders.</p></div>
+<div class="stats glass"><div class="row">Height<b id="height">0</b><small>ft</small></div><div class="row">Speed<b id="speed">0</b><small>mph</small></div><div class="row">G-force<b id="force">1.0</b><small>G</small></div></div>
+<button id="look" class="glass" hidden>Look up ↑</button>
+<div class="views glass"><button data-icon="operator" aria-pressed="true">Operator</button><button data-icon="crew" aria-pressed="false">Crew</button><button data-icon="follow" aria-pressed="false">Follow</button><button data-icon="tower" aria-pressed="false">Tower</button><button data-icon="rider" aria-pressed="false">Rider</button><button data-icon="booth" aria-pressed="false">Booth</button><button data-icon="queue" aria-pressed="false">Queue</button></div>
+<section id="field">
+ <div class="glass" id="task"><strong id="walktitle"></strong><small id="walktip"></small><div id="pullState" hidden><span id="hCheck">↑ Harness</span><span id="bCheck">↓ Belt</span></div><div id="taskRadio"><p id="taskRadioLine"></p><div class="radiokeys"><button data-maint id="taskMaint" title="Phone the maintenance shop">Call maintenance</button></div></div><div id="linePanel"><div id="lineInfo"></div><div id="lineRail"><i></i></div><div class="lineButtons"><button id="watchLine">Watch queue</button><button id="fastLine">6× speed</button></div></div></div>
+ <div id="deskNav"><button id="home">Desk · B</button><button id="deskFocus">Lean in · Q</button></div>
+ <div id="swingGuide" hidden><svg width="100%" height="100%"><polyline fill="none" stroke="#ffdb80" stroke-width="3" stroke-dasharray="4 7" stroke-linecap="round"/><circle r="8" stroke="#ffe48c" stroke-width="2" fill="#242b3599"/></svg></div>
+ <div id="hover" hidden></div>
+ <div id="reticle"></div>
+ <div id="pins"></div>
+ <div id="map" class="glass"><svg viewBox="-5.6 -5.6 11.2 11.2"><circle id="gateMark" r=".62" fill="#24bd9a" stroke="#9fffd8" stroke-width=".09"/><path d="M-4.94 4.94V-4.94H4.94V4.94Z" fill="#ffffff0a" stroke="#a4b4c7" stroke-width=".1"/><path d="M-1.35-1.12H1.35V1.12H-1.35Z" fill="#5d7585"/><g id="mapdots"></g><path id="me" d="M0-.55 .36.38 0 .22 -.36.38Z" stroke="#122130" stroke-width=".08" fill="#fff"/></svg><button id="back">Return to gate</button></div>
+ <div id="stick"><i></i></div>
+ <div id="keys">W A S D &nbsp; Move<br>Drag &nbsp; Look around</div>
+ <div id="actions" class="glass"><button id="magnet">Release magnet · M</button><button id="swing">Hold G to open</button><button id="signal">All clear · C</button><button id="nextSeat">Next seat · N</button><button id="toDesk">Gate · B</button></div>
+</section>
+<div id="radio" class="glass" hidden><div class="radiohead"><b>MAINTENANCE</b><small id="attendant">Crew standing by</small></div><ol id="radioLog"></ol>
+<div class="radiokeys"><button data-maint id="radioMaint" title="Phone the maintenance shop">Call maintenance · T</button></div></div>
+<div id="overlay" hidden><button id="resume">Resume simulation</button></div>
+</main>
+<aside><div class="console">
+<div class="toolbar"><strong id="side">Red tower · Space Shot</strong><button id="zoomPanel" title="Enlarge panel">Enlarge</button></div>
+<section class="plate" aria-label="S&S tower panel">
+<canvas id="terminal" role="img" aria-label="Operator terminal"></canvas><div id="lcdTargets"></div>
+</section>
+</div></aside>
+</div>
+<div id="readout" hidden role="dialog" aria-labelledby="lcdName">
+ <div class="lcdUnit">
+ <div class="lcdHeader"><strong id="lcdName">PLC &nbsp; / &nbsp; TOWER 1</strong><button id="closeLCD">Close · H</button></div>
+ <div id="displayCase"><canvas id="closeView" width="640" height="416" role="img"></canvas><div id="bigTargets"></div></div>
+ <div id="quick"></div>
+ <div id="lcdFeedback" role="status"></div>
+ </div>
+</div>
+<dialog id="roles"  aria-labelledby="choose">
+ <div class="eyebrow">DORNEY PARK &nbsp; / &nbsp; DOMINATOR</div>
+ <h2 id="choose">Choose your shift</h2>
+ <div class="switch"><button aria-pressed="true">Space Shot ↑</button><button aria-pressed="false">Turbo Drop ↓</button></div>
+ <button data-job="operator" data-icon="operator"><span>Booth operator<small>The crew loads and checks on their own. You lock, weigh, fill, launch and fix what breaks.</small></span></button>
+ <button data-job="attendant" data-icon="gates"><span>Load attendant<small>Work the gate, check 12 restraints and signal the booth.</small></span></button>
+ <label class="faultpick"><input type="checkbox" id="faultsOn" checked> Random faults and breakdowns <small>(booth operator)</small></label>
+ <small class="note">Your teammate handles the other job. Starting a shift resets both towers and your counters.</small>
+ <button id="cancelShift">Resume current shift</button>
+</dialog>
+<dialog id="help"><h2>Working a shift</h2>
+<p>Choose one tower and one job. A simulated teammate works the other position, and the second tower has its own crew. <b>New shift</b> lets you change jobs and starts both sides over. Move with <b>WASD</b> or the stick, drag to look, press <b>B</b> to return to your station and <b>P</b> to pause.</p>
+<p><b>Booth operator</b> · Six Flags style: the load attendants work independently of you. They open and latch the entry gate, board the next group, check every restraint and belt, press ALL CLEAR on their pedestal and unload at the end of the ride. You never call a group and never radio them. Lean in with <b>Q</b> and press <b>H</b> to enlarge the PLC.</p>
+<p><b>Panel</b> · Nothing is scripted. Every control can be operated at any time, and the PLC either acts or shows the interlock holding it. RESTRAINTS (<b>R</b>) locks or releases. Wait for CREW ALL CLEAR on the PLC. WEIGH (<b>V</b>) sits under a hinged clear guard: the first press lifts the guard and the second weighs. The guard drops closed after a few seconds. FILL (<b>F</b>) charges the tank to the setpoint for that weight. Hold LAUNCH (<b>Space</b>) for one second. OPERATOR DOWN (<b>O</b>) cancels before dispatch: the car lowers and the tank vents, and the restraints stay locked until it is empty. On a Turbo Drop lift it brings the car down slowly. At the end of a ride, release the restraints and the crew unloads. If you release before a ride, the riders stay seated and the crew rechecks after you relock. If the ride is down (wind, a launch valve or brake fault, or maintenance waiting for an empty car), they unload instead.</p>
+<p><b>Restraints</b> · Mechanical ratcheting shoulder bars with a pawl on each seat, plus the fixed belt. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC sees two switches per seat: <b>CLSD</b> (past minimum closed) and <b>LOCK</b> (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only get their ALL CLEAR.</p>
+<p><b>Turbo Drop</b> · The panel reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, which meters air into the cylinder to lift the car slowly. At the top a brake holds the car while the turbo tank recharges, then the drop fires on its own with no second button.</p>
+<p><b>Faults</b> · Sensors, valves, compressors, gates and the weather fail at random. The alarm names the symptom, never the cause. Read the PLC: <b>ALARM</b> lists active faults, <b>SEATS</b> shows each seat's closed and pawl switches, <b>AIR</b> shows compressors, valves and pressures, and <b>I/O</b> shows every input and output bit. Fix the cause, then press FAULT RESET (<b>Z</b>). The crew deals with the platform on its own. They re-latch a gate whose lock light stays out and push down a bar that is not closed. A dragging pawl usually frees when you release and relock. Other faults need a technician: press <b>T</b> or Call maintenance to phone the shop. The technician either repairs the fault or tells you what to do, and for bench work has the crew hold the line until the car is empty. The flashing lamp and horn mean unacknowledged alarms. ACK on the ALARM page silences them.</p>
+<p><b>Maintenance</b> · With the car empty, turn the MAINT key. The crew holds the queue. The MAINT page offers 5 ft jogs (restraints locked, car empty), compressor enable, load cell zero with the car lifted, and a launch valve test. MAINT DOWN lowers a raised car. The keyed FAULT RESET clears faults that need maintenance. VENT opens the tank vent under its own guard. Empty test cycles use the normal buttons. Repairs to safety items require test cycles before the key will return to RUN. E presses or pulls the E-stop and X resets it at rest. Outside the enlarged display, 1–7 select cameras.</p>
+<p><b>Load attendant</b> · When the station opens, turn the gate magnet off with the switch or <b>M</b>. Grab the handle or railing and drag along the dotted arc toward the upper left. You can reverse direction or let go partway. Release at full open for boarding. Once everyone is seated, drag down and right to close and switch the magnet back on. Holding <b>G</b> or the gold button also moves the gate. Guests pull their own harnesses and fasten their belts. Wait for the operator to select LOCK.</p>
+<p>Walk to each seat or use <b>N</b> or a map dot to approach. If a harness is raised, grab it and drag it down. If a belt hangs loose, lift its buckle straight up to the metal slot. Release at the latch. Empty seats also need securing. Grab the harness and drag upward to the stop, then release. Tug the yellow belt down or sideways and release. Check both parts at all 12 seats, return to the green mark with <b>B</b> and press the all-clear button or <b>C</b>.</p>
+<p><small>This is a game. The console follows this <a href="https://themeparkreview.com/forum/uploads/monthly_2012_03/3-IMG_2309.JPG.3413c85ceb3da1726a02e13264929722.JPG" target="_blank" rel="noopener">Maliboomer photo</a>, which shows WEIGH under a hinged guard, FILL, LAUNCH, OPERATOR DOWN, FAULT RESET, a keyed maintenance group and shot and supply tank gauges. PLC screens, fault behaviour, pressures and procedures are game approximations. The <a href="https://media.qrtiger.com/files/2026/06/dp-26-0016-guest-accessibility-guide-2026.pdf#page=25" target="_blank" rel="noopener">park guide</a> describes the shoulder harness and belt. Never use this as operating guidance.</small></p>
+<button id="close">Back to ride</button></dialog>
+<script>/*BUNDLE*/</script></body></html>

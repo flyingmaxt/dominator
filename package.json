@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.160.1"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node verify.mjs"
+  }
+}
