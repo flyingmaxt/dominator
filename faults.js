@@ -1,3 +1,4 @@
+import {layout} from './platform.js'
 import {record,radio} from './console.js'
 
 // Plant faults for the booth operator. Each one changes what the PLC reads
@@ -50,23 +51,28 @@ export const find=(s,id,seat)=>s.faults.find(f=>f.id===id&&(seat==null||f.seat==
 export const short=f=>'F'+f.code+' '+f.text
 export function raise(s,id,extra={}){
  const old=find(s,id,extra.seat)
- if(old){old.active=true;return old}
+ if(old){
+  if(!old.active){old.active=true;old.at=s.time;old.acked=false;s.silenced=false;record(s,short(old)+' RECURRED',true);s.event('alarm')}
+  return old
+ }
  const f={id,...extra,active:true,acked:false,at:s.time}
  f.code=typeof catalog[id].code==='function'?catalog[id].code(f):catalog[id].code
  f.text=catalog[id].text(f)
- s.faults.unshift(f)
+ s.faults.unshift(f);s.silenced=false
+ if(id==='prox'&&f.cause==='harness'&&s.bar===1)s.bankSeats[f.seat].bar=.86
  s.faultCool=s.time+170
  record(s,short(f),true)
  s.event('alarm')
  return f
 }
-function remove(s,f){s.faults=s.faults.filter(x=>x!==f)}
+function remove(s,f){s.faults=s.faults.filter(x=>x!==f);record(s,'F'+f.code+' CLEARED',true)}
 // The condition behind a fault has gone. Latched faults still wait for FAULT RESET.
 export function settle(s,id,seat){
  const f=find(s,id,seat)
  if(!f||!f.active)return
  f.active=false
- if(!catalog[id].latch){remove(s,f);record(s,'F'+f.code+' CLEARED')}
+ if(catalog[f.id].latch)record(s,'F'+f.code+' NORMAL · RESET DUE',true)
+ if(!catalog[id].latch){remove(s,f)}
 }
 export function blocks(s,what){
  const f=s.faults.find(f=>catalog[f.id].inhibit?.includes(what))
@@ -102,6 +108,13 @@ function chance(s,p){
 }
 // Moments in the cycle where hardware is exercised and can misbehave.
 export function faultEvent(s,name){
+ if(s.run&&s.scenario&&s.scenario.trigger===name){
+  const {id,info}=s.scenario;s.scenario=null;raise(s,id,info)
+  if(id==='weigh')s.weightValid=false
+  return true
+ }
+ if(s.role==='attendant'&&name==='locked'&&chance(s,.11))raise(s,'prox',{cause:'harness',seat:Math.floor(Math.random()*12)})
+ if(s.role!=='operator'&&name!=='latched')return true
  if(name==='locked'){
   const old=find(s,'prox')
   if(old){if(old.clearOnLock)settle(s,'prox',old.seat);return true}
@@ -137,13 +150,18 @@ export function faultEvent(s,name){
  }
  return true
 }
-const weights=[[.38,.12,.12,.38],[.12,.38,.38,.12],[.38,.38,.12,.12],[.12,.12,.38,.38]]
-// Load cell readings while the car is lifted for the weigh. Riders bias the side they sit on.
+// Approximate reactions on four supporting corners from each occupied seat.
 export function weighCells(s,kg){
- const sides=[0,0,0,0]
- s.bankSeats.forEach((b,i)=>{if(i<s.count)sides[i<4?0:i<6?1:i<10?2:3]+=s.riderKg?.[i]??0})
- const car=(kg-sides.reduce((a,b)=>a+b,0))/4
- s.cells=[0,1,2,3].map(j=>car+sides.reduce((a,v,k)=>a+v*weights[k][j],0)/1+(Math.random()-.5)*3)
+ const riders=s.riderKg.slice(0,s.count)
+ const tare=kg-riders.reduce((sum,v)=>sum+v,0)
+ s.cells=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([x,z])=>{
+  let load=tare/4
+  riders.forEach((mass,i)=>{
+   const seat=layout[s.places?.[i]??i]
+   load+=mass*(1+x*seat.x/2.5)*(1+z*seat.z/2.5)/4
+  })
+  return load+(Math.random()-.5)*1.4
+ })
  const f=find(s,'weigh')
  if(f?.active)s.cells[f.cell]*=f.cause==='cell'?.31:.58+Math.random()*.2
 }
@@ -166,7 +184,7 @@ function tech(s){
    if(s.key==='maint'&&s.count===0&&!t.toldDown){t.toldDown=true;radio(s,'Maint','Car is empty, but I need it sitting on the station. Bring it down with Operator Down or MAINT DOWN.')}
    t.until=s.time+.5;return
   }
-  t.stage='working';t.until=s.time+22+Math.random()*18
+  t.stage='working';t.until=s.time+(s.parkDay?({valve:175,brake:98,weigh:90,prox:74,pawl:85}[t.job.id]||55):22)+Math.random()*18
   if(r.needs==='empty')radio(s,'Maint','Car is clear. Starting now. Keep the ride in MAINT.')
   return
  }
@@ -174,7 +192,7 @@ function tech(s){
   const r=repairs[t.job.id],f=t.job
   if(r.needs==='empty'&&s.key!=='maint'){t.stage='waiting';radio(s,'Maint','Mode changed. Stopping work. Put it back in MAINT.');return}
   f.active=false;f.cause='fixed'
-  if(f.id==='prox'||f.id==='pawl'){remove(s,f);record(s,'F'+f.code+' CLEARED')}
+  if(f.id==='prox'||f.id==='pawl'){remove(s,f)}
   if(f.id==='weigh')f.repaired=true
   if(f.id==='valve'){f.repaired=true;f.active=true}
   s.testRequired+=r.tests
@@ -191,13 +209,16 @@ export function callTech(s){
 export function faultTick(s,dt){
  const air=s.air
  for(const [i,c] of s.comps.entries()){
+  const running=c.run
   c.run=s.power&&c.on&&!c.ovl&&air<(c.run?.999:.962+i*.012)
+  if(c.run&&!running){s.event('motor');record(s,'COMP '+(i+1)+' START')}
+  if(!c.run&&running)record(s,'COMP '+(i+1)+' STOP')
   c.temp+=((c.ovl?95:c.run?212:96)-c.temp)*dt*(c.ovl?.032:.02)
-  if(c.run){c.hours+=dt/3600;if(chance(s,.0011*dt)){c.ovl=true;c.run=false;c.temp=252;raise(s,'comp',{unit:i,seat:i})}}
+  if(c.run){c.hours+=dt/3600;if(s.role==='operator'&&chance(s,.0011*dt)){c.ovl=true;c.run=false;c.temp=252;raise(s,'comp',{unit:i,seat:i})}}
  }
  // Gusts ride on a slowly wandering base. A front occasionally pushes past the limit.
  s.windBase+=(Math.random()-.5)*dt*1.4+(9-s.windBase)*dt*.01
- if(!s.windFront&&chance(s,.00035*dt))s.windFront={start:s.time,length:70+Math.random()*80,peak:32+Math.random()*8}
+ if(s.role==='operator'&&!s.parkDay&&!s.windFront&&chance(s,.00035*dt))s.windFront={start:s.time,length:70+Math.random()*80,peak:32+Math.random()*8}
  let front=0
  if(s.windFront){
   const u=(s.time-s.windFront.start)/s.windFront.length
@@ -205,17 +226,23 @@ export function faultTick(s,dt){
   if(u>=1)s.windFront=null
  }
  const gust=Math.sin(s.time*.37)*1.6+Math.sin(s.time*1.13+1)*1.1+Math.sin(s.time*2.9)*.6
- s.wind=Math.max(0,s.windBase+front+gust)
+ s.wind=Math.max(0,s.sharedWind!=null?s.sharedWind+front:s.windBase+front+gust)
  s.windHigh=s.wind>30?s.windHigh+dt:0
  s.windLow=s.wind<25?s.windLow+dt:0
- if(s.windHigh>3&&s.faultRate)raise(s,'wind')
+ if(s.windHigh>3&&s.faultRate&&!find(s,'wind')?.active)raise(s,'wind')
  if(s.windLow>20)settle(s,'wind')
  if(s.platformStop&&s.time>s.platformRelease){
   s.platformStop=false;settle(s,'platformStop');record(s,'PLATFORM E-STOP RELEASED')
  }
  // The attendant sees the gate lock light stay out and re-closes and re-latches the gate.
- if(find(s,'gate')&&!s.gateCheck)s.gateCheck=s.time+5+Math.random()*5
- if(s.gateCheck&&s.time>s.gateCheck){s.gateCheck=0;settle(s,'gate');s.event('latch')}
- if(s.power&&s.run&&s.phase==='idle'&&s.height<.006&&!s.stop&&chance(s,.00012*dt)){s.trip();raise(s,'relay')}
+ if(s.runningDesk&&find(s,'gate')&&!s.gateCheck)s.gateCheck=s.time+5+Math.random()*5
+ if(s.gateCheck){
+  const left=s.gateCheck-s.time
+  if(left<1.8&&left>0){
+   s.magnet=false;s.gate=.21*Math.sin(Math.PI*left/1.8)**2
+  }
+  if(left<=0){s.gate=0;s.magnet=true;s.gateCheck=0;settle(s,'gate');s.event('latch')}
+ }
+ if(s.role==='operator'&&s.power&&s.run&&s.phase==='idle'&&s.height<.006&&!s.stop&&chance(s,.00012*dt)){s.trip();raise(s,'relay')}
  tech(s)
 }

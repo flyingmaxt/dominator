@@ -24,10 +24,10 @@ float wFbm(vec3 p){float n=0.,a=.5;for(int i=0;i<4;i++){n+=wNoise(p)*a;p=p*2.03+
 export function skyMaterial(forEnvironment=false){
  return new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,fog:false,
-  uniforms:{sun:{value:SUN.clone()},time:{value:0}},
+  uniforms:{daylight:{value:1},sun:{value:SUN.clone()},time:{value:0}},
   defines:forEnvironment?{ENV:1}:{},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-  fragmentShader:`varying vec3 d;uniform vec3 sun;uniform float time;
+  fragmentShader:`varying vec3 d;uniform vec3 sun;uniform float daylight;uniform float time;
   float rnd(vec2 a){vec3 p=fract(a.xyx*vec3(.1031,.103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(i),rnd(i+vec2(1,0)),f.x),mix(rnd(i+vec2(0,1)),rnd(i+1.),f.x),f.y);}
   void main(){
@@ -49,9 +49,11 @@ export function skyMaterial(forEnvironment=false){
    vec3 cloud=mix(vec3(.66,.71,.79),vec3(1.,.99,.96),smoothstep(.55,.82,n));
    cloud+=vec3(1.,.9,.72)*edge*.35*pow(mu,3.);
    c=mix(c,cloud,cover*.94);
+   c=mix(vec3(.055,.095,.185)+vec3(.14,.11,.09)*pow(1.-hp,5.),c,daylight);
+   c+=vec3(.48,.13,.022)*4.*daylight*(1.-daylight)*pow(1.-hp,6.);
    c=pow(c,vec3(2.2));
    #ifndef ENV
-    c+=vec3(1.,.95,.86)*(smoothstep(.99955,.99978,mu)*22.+pow(mu,900.)*1.6)*(1.-cover);
+    c+=daylight*vec3(1.,.95,.86)*(smoothstep(.99955,.99978,mu)*22.+pow(mu,900.)*1.6)*(1.-cover);
    #else
     c+=vec3(1.,.95,.86)*smoothstep(.9985,.9995,mu)*6.;
    #endif

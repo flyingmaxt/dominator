@@ -4,7 +4,11 @@ Open Dominator.html (dist/Dominator.html in the source) in a modern browser with
 
 ## Start a shift
 
-Pick Space Shot for the red launch or Turbo Drop for the green lift and drop. Choose the booth or the platform. The simulation runs the complementary job and both jobs on the other tower. Only the tower you work contributes to your counts. New shift opens the selection screen. Choosing a job starts both towers over and resets the counters. Resume keeps the current shift.
+Pick Space Shot for the red launch or Turbo Drop for the green lift and drop. Work in the booth, check seats on the platform or ride as a guest. The other positions are staffed by the simulation. Guest view follows the front of the queue to a seat and out again. In Rider view you can also choose any of the 12 seats.
+
+The default shift starts in AUTO with equipment faults off. Expand **Park hours, crowds & weather** for opening tests, last riders, attendance, gusts, assistance practice or a closed second tower. The opening booth scenario starts in MAINT. Complete an empty manual cycle, release restraints and turn the key to RUN. In the last-riders scenario arrivals stop at 22:00 and each queue drains. These hours are game settings.
+
+**Shift log** compares both towers. Use it to hold admissions, change jobs at an empty station, switch towers while both are clear, or adjust speed, captions, camera movement, immersive view and the monitor. The height graph covers 90 seconds. CSV exports include approximately four minutes of simulation at 60 Hz plus phase changes. Positive velocity is upward. New shift resets both towers and their counters. Resume keeps the current shift.
 
 Drag to look, scroll to zoom, and use WASD or the touch stick to move. Press B to walk back to your post and P to pause.
 
@@ -24,23 +28,31 @@ Choose **Watch queue** to follow the lead guest. Drag to orbit and scroll to zoo
 
 ## Booth operator
 
-The two consoles share a booth whose upper glass is raked back over the desks, so you can follow the car all the way up the tower from your seat. Click the controls in first person or use the shortcuts. Q leans in and B returns to the console. The separate camera monitor tracks the car.
+The two consoles share a booth whose upper glass is raked back over the desks, so you can follow the car all the way up the tower from your seat. Click the controls in first person or use the shortcuts. Q leans in and B returns to the console. The separate camera monitor has fixed and tracking modes.
 
-### Six Flags style operation
+### AUTO and MANUAL
 
-The load attendants work independently of you, and you never call a group or radio them. They open and re-latch the entry gate, board the next group, check every restraint and belt, press **ALL CLEAR** on their pedestal and unload at the end of the ride. Nothing on the panel is scripted. Every control works at any time, and the PLC either acts or shows the interlock holding it.
+The attendants work independently. They open and latch the gate, board the group, check each restraint and belt, press ALL CLEAR on their pedestal and unload the group. The booth has a maintenance phone. There is no need to call for a group.
 
-1. RESTRAINTS (R) locks. Wait for CREW ALL CLEAR on the PLC.
-2. WEIGH (V) sits under a hinged clear guard. The first press only lifts the guard, and the button under it does not move. The second press weighs: the carriage lifts clear of the station, about 2 ft in the game, and is weighed. The guard drops closed after a few seconds. WEIGH needs every seat closed and every pawl locked, both gates locked and the all-clear.
-3. FILL (F) charges the tank to the setpoint for the measured load.
-4. Hold LAUNCH (Space) for one second.
-5. At the dock, RESTRAINTS (R) releases and the crew unloads and boards the next group.
+1. Select AUTO or MANUAL on the desk or with **M** while docked. The RUN/MAINT key is separate.
+2. Select **RESTRAINTS (R)** to lock after boarding. Wait for **CREW ALL CLEAR**.
+3. Press the green **WEIGH (V)** button once. Four simulated hydraulic posts lift the carriage about 2 ft. Four load readings determine a pressure target.
+4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on **LAUNCH (Space)**. Empty maintenance tests use manual commands.
+5. Once home with the tank empty, select **RESTRAINTS (R)** to release.
 
 If you release the restraints before a ride, the riders stay seated and the crew rechecks once you relock. If the ride is down when you release, they unload instead. Down means high wind, a launch valve or brake fault, or a technician waiting for an empty car.
 
 **Turbo Drop:** the gauge reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, and LAUNCH starts the slow lift as the tank meters air into the cylinder. At the top, a brake holds the car while the turbo tank recharges. Then the drop fires on its own, with no second button.
 
-**OPERATOR DOWN (O)** cancels before dispatch. The car lowers back onto the station and the tank vents. The restraints stay locked until the tank is empty. During a Turbo Drop lift it brings the car down under control. It cannot stop a car in flight.
+**OPERATOR DOWN (O)** cancels the program. An interrupted ride earns no cycle.
+
+| When pressed | What happens in the game |
+| --- | --- |
+| During weighing | The posts lower promptly. |
+| While filling or charged | The carriage lowers as air vents. The restraints stay locked until the tank is empty, even after touchdown. |
+| After the launch sequence starts | The model completes any fast stroke to its next reversal, then lowers very slowly. |
+
+A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to return if needed and start again with WEIGH once the fault is clear.
 
 **Other controls:**
 
@@ -70,7 +82,7 @@ Click a tab on the 3D screen or press H for a larger view. With the terminal enl
 
 ### Faults and maintenance
 
-With **Random faults and breakdowns** ticked on the shift screen, the plant fails at random. At the normal rate that is about one fault every few cycles. The alarm names the symptom, never the cause. Use the SEATS, AIR and I/O pages to find it.
+Choose **Occasional** or **Frequent** faults for random incidents, or select a named scenario. The attendant can practice gate re-latching and short restraints. The booth adds a sticky pawl, seat sensor and rejected weigh. Strong gusts can hold dispatch independently of fault settings. The alarm names the symptom, never the cause. Use the SEATS, AIR and I/O pages to find it.
 
 **Faults you can expect:**
 
@@ -99,11 +111,11 @@ Cameras offers an optional flat control panel and seven views. Press 1–7 for O
 4. After both parts are latched, grab the black harness or either silver handle and drag up to the stop. Release, then tug the belt down or sideways and release. Either check can come first. Each completed check stays marked if you walk away. Short pulls and clicks do not count. Keyboard users can hold and release F for the harness or T for the belt. If the selected part needs securing, the first hold secures it. Hold again to check it.
 5. Return to the green map marker with B or walk there. Press the green All Clear button or C. Your view follows the car while you stay at the post. Drag to take over the view. The simulated operator dispatches and releases the bars on return.
 
-The first load has one or two randomly selected guests needing help. Later groups can finish unaided. A guest can stop partway through lowering their harness or leave the belt loose. The timing, gestures and frequencies are game design choices.
+Enable assistance practice to guarantee one or two missed closures on the first load. In ordinary play, groups can finish unaided. A guest can stop partway through lowering their harness or leave the belt loose. The timing, gestures and frequencies are game design choices.
 
 ## Site reconstruction
 
-[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) provided the wider context. Pennsylvania’s [2018–20](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2018_2020/MapServer) and [2021–23](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023/MapServer) imagery informed the angled queue, five grouped canopies, two offset shelters and building footprint. The Queue camera shows this reconstruction. Trees, fabric, perspective and image resolution obscure individual rails and gate positions. Those connections, the use and interior of the building and the exact staffing pattern are estimates. The manual gate and electromagnetic lock follow the player's description. The all-clear button and exit controls are game design choices. The surrounding midway is stylized.
+[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) provided the wider context. Pennsylvania’s [2018–20](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2018_2020/MapServer) and [2021–23](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023/MapServer) imagery informed the angled queue, five grouped canopies, two offset shelters and building footprint. The Queue camera shows this reconstruction. Trees, fabric, perspective and image resolution obscure individual rails and gate positions. Those connections, the use and interior of the building and the exact staffing pattern are estimates. The manual gate and electromagnetic lock follow the player's description. The all-clear button and exit controls are game design choices. The surrounding midway is stylized. Approximate landmark positions use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Sources and limits
 
@@ -111,9 +123,9 @@ This is an independent game for entertainment only. It does not provide operatin
 
 - [Dorney Park’s ride description](https://www.sixflags.com/dorneypark/attractions/dominator) supplies the ride profile references for a 160 ft launch and 175 ft lift. A 240 Hz model simulates acceleration, rebounds and a controlled return. Speeds, forces, delays and load compensation are game estimates.
 - [Canobie Coaster’s off-ride footage](https://www.youtube.com/watch?v=V89_vTTRKnI&t=114s) and [William Brach’s gallery](https://brachphotography.com/parks/dorneypark/dominator/) informed the gondola, four-seat and two-seat faces, white fencing, striped canopies and tower colors. The [Dorney guest accessibility guide, page 25](https://media.qrtiger.com/files/2026/06/dp-26-0016-guest-accessibility-guide-2026.pdf#page=25) describes the shoulder harness and belt.
-- This [Maliboomer panel photo](https://themeparkreview.com/forum/uploads/monthly_2012_03/3-IMG_2309.JPG.3413c85ceb3da1726a02e13264929722.JPG) from [Theme Park Review](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/) is the sole layout reference for this console. Visible features include the hood, two pressure dials, red stop section, right column of pushbuttons and restraint selector. The screen is hidden, some markings are obscured and the left side is cropped. The guarded WEIGH, FILL, LAUNCH, OPERATOR DOWN and FAULT RESET buttons and the keyed maintenance group follow it. The display, obscured labels, gauge scale and the mapping to the two Dominator towers are simulator adaptations. Fault behaviour, pressures, the Turbo Drop fill-at-station sequence and the maintenance procedure are game approximations drawn from enthusiast and secondary descriptions of S&S tower operation, not a park manual.
+- The player supplied a **StratosFear Screamer** panel photograph from Alabama Adventure. It informed the layout, gauges and control rows. The [Theme Park Review account of Maliboomer](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/) informed the cycle modes, weigh posts and three DOWN responses. See [REALISM.md](REALISM.md) for evidence and limits.
 - [S&S Service Bulletin 200117 (2018), via ADIPS technical bulletin 449](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf) covers S&S Double Shot, Space Shot, Turbo Drop and Combo towers built 1996–2004. It says they were built with a single hydraulic shoulder restraint and a fixed belt, and it requires an upgrade to a mechanical "bumpy rod" ratchet, a new seat with a redundant mechanical system, or an added lap belt. The game models the mechanical ratchet with a minimum-closed switch and a pawl switch per seat. Which option Dorney chose was not found.
-- [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The lift mechanism and load cells are game assumptions. No source showing pegs or posts under the carriage was found.
+- [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The exact post layout and load sensors at Dorney remain unverified.
 
 The monochrome terminal is original to the game. The [PanelView Standard manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711-um014_-en-p.pdf) and [FactoryTalk View Machine Edition guide](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/viewme-um004_-en-e.pdf#page=100) informed the general alarm history, acknowledgment and terminal conventions. These references do not establish how a park configured a specific console.
 
@@ -149,4 +161,6 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - main.js connects the controls, gauges, audio and two simulations.
 - soak.mjs runs a scripted operator with random faults for hours of simulated time and reports any stall: `node soak.mjs [fault rate] [hours]`.
 - HANDOFF.md is the developer handoff: design decisions, sources and unverified assumptions.
-- verify.mjs tests both sides, concurrent operation, frame rates, the independent crew, the guarded WEIGH, stops, Operator Down, crew rechecks and reseat, forced faults including pawl faults, the maintenance phone, maintenance repairs, jogs, keyed resets and test cycles.
+- day.js manages park scenarios. trace.js records motion for the graph and CSV exports.
+- program-tests.mjs exercises the playable Shift on both towers, including AUTO, MANUAL, phase-dependent DOWN, repeat dispatches in all roles, queue overflow, opening and closing.
+- verify.mjs tests both sides, concurrent operation, frame rates, the independent crew, the optional legacy WEIGH guard, stops, Operator Down, crew rechecks and reseat, forced faults including pawl faults, the maintenance phone, maintenance repairs, jogs, keyed resets and test cycles.

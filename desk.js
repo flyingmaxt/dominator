@@ -1,10 +1,11 @@
 import {terminal,screenKey} from './terminal.js'
+import {entryLocked} from './faults.js'
 import {inhibit} from './console.js'
 import * as T from 'three'
 
 const pi=Math.PI
 const unit=x=>Math.max(0,Math.min(x,1))
-const tip={power:'Control power key · OFF / ON',mode:'Maintenance key · RUN / MAINT',vent:'Tank vent valve · CLOSE / OPEN',mdown:'Maintenance down (keyed)',mreset:'Maintenance fault reset (keyed)',stop:'Emergency stop',reset:'Reset stop',return:'Operator down',fill:'Fill',weigh:'Weigh',boost:'Hold to launch',bars:'Restraints · Release / Lock',lights:'Work lights · OFF / ON',lamp:'Lamp test',fault:'Fault reset'}
+const tip={program:'System mode · AUTO / MANUAL · M',power:'Control power key · OFF / ON',mode:'Maintenance key · RUN / MAINT',vent:'Tank vent valve · CLOSE / OPEN',mdown:'Maintenance down (keyed)',mreset:'Maintenance fault reset (keyed)',stop:'Emergency stop',reset:'Reset stop',return:'Operator down',fill:'Fill',weigh:'Weigh',boost:'Hold to launch',bars:'Restraints · Release / Lock',lights:'Work lights · OFF / ON',lamp:'Lamp test',fault:'Fault reset'}
 function paper(w,h,fn){
  const el=document.createElement('canvas');el.width=w;el.height=h
  const c=el.getContext('2d');fn?.(c,w,h)
@@ -47,16 +48,15 @@ function ring(r,t){
  return ringCache.get(key)
 }
 // Position and label data are shared by both views of the same cabinet.
-// Layout follows the Maliboomer console: keys at the top, a keyed maintenance
-// group, the red stop zone, the dispatch column and the restraint selector.
+// StratosFear reference, with additional game service controls at upper left.
 export const controls=[
- ['power',-485,337,'POWER','selector'],['mode',-320,337,'MAINT','lock'],
- ['vent',-122,337,'VENT','guard'],['mdown',43,337,'DOWN','lock'],['mreset',184,337,'FAULT RESET','lock'],
- ['reset',354,337,'RESET','white'],['stop',519,337,'EMERGENCY','red'],
- ['fault',505,143,'FAULT RESET','red'],['return',505,0,'OPERATOR DOWN','amber'],
- ['boost',505,-131,'LAUNCH','green'],['fill',505,-264,'FILL','amber'],['weigh',505,-390,'WEIGH','green'],
- ['lights',-506,-352,'WORK LIGHTS','selector'],['lamp',-313,-352,'LAMP TEST','white'],
- ['bars',244,-352,'RESTRAINTS','selector']
+ ['mode',-548,355,'MAINT KEY','lock'],['mreset',-412,355,'KEY RESET','lock'],
+ ['mdown',-548,216,'MAINT DOWN','lock'],['vent',-412,216,'VENT','guard'],
+ ['lights',-548,72,'WORK LIGHTS','selector'],['fault',-412,72,'FAULT RESET','red'],
+ ['reset',-490,-127,'STOP RESET','red'],['power',-245,-127,'POWER','selector'],
+ ['program',0,-127,'SYSTEM MODE','selector'],['return',245,-127,'OPERATOR DOWN','amber'],['stop',490,-127,'EMERGENCY STOP','red'],
+ ['bars',-490,-344,'RESTRAINTS','selector'],['weigh',-245,-344,'WEIGH','green'],['fill',0,-344,'FILL','amber'],
+ ['boost',245,-344,'LAUNCH','green'],['lamp',490,-344,'LAMP TEST','white']
 ]
 const scaleColors={
  white:['#4a5663','#d0d9df','#fcffff','#ffffff'],green:['#043a25','#108044','#43ff7a','#d2ffae'],
@@ -101,43 +101,24 @@ const glass=basic(paper(256,256,c=>{
 function surface(drop){
  const {map}=paper(2500,1840,(c,w,h)=>{
   c.scale(2,2);c.translate(625,460)
-  c.fillStyle=gradient(c.createLinearGradient(-315,-460,372,457),[[0,'#fbf8ea'],[.53,'#e4e1d4'],[1,'#cbc7b9']])
+  c.fillStyle=gradient(c.createLinearGradient(-315,-460,372,457),[[0,'#e2e4e3'],[.52,'#b9bfc1'],[1,'#9ca5aa']])
   c.fillRect(-625,-460,1250,920)
-  const ink='#191a1e'
-  function zone(x,y,w,h,col){
-   c.beginPath();c.roundRect(x,y,w,h,14)
-   if(col){c.fillStyle=col;c.fill()}
-   c.lineWidth=4;c.strokeStyle=ink;c.stroke()
+  const label=(str,x,y,w,size=22)=>text(c,str,x,y,size,'#11191f','bold',w,'Arial Narrow,Arial')
+  function plate(x,y,w,h,clr='#f2f3f1'){
+   c.fillStyle='#495057';c.fillRect(x-w/2-1,y-h/2+2,w+3,h+2)
+   c.fillStyle=clr;c.fillRect(x-w/2,y-h/2,w,h)
   }
-  zone(-590,-432,360,192)
-  zone(-218,-432,481,192)
-  zone(279,-432,312,192,'#ca4246')
-  zone(411,-219,180,652)
-  zone(-592,263,172,170)
-  zone(-401,263,177,170)
-  zone(-206,263,327,170)
-  zone(139,263,254,170)
-  const label=(str,x,y,w=142,size=22)=>text(c,str,x,y,size,ink,'bold',w,'Arial Narrow,Arial')
-  label('TOWER '+(drop?2:1),-42,351,267,45)
-  label('MAINTENANCE',22,-255,282,20)
   for(const [k,x,y,str] of controls){
-   c.fillStyle=gradient(c.createRadialGradient(x,-y,32,x+10,-y+6,83),[[0,'#32261877'],[1,'#31170000']])
-   c.fillRect(x-85,-y-85,190,180)
-   if(y===337){
-    label(str,x,-414,134,19)
-    if(k==='reset'||k==='stop')label('STOP',x,-263,130,20)
-   }else if(x===505){
-    if(k==='return'){label('OPERATOR',x,-86,147,18);label('DOWN',x,-66,135,18)}
-    else label(str,x,-y-61,158,19)
-   }else label(str,x,413,k==='bars'?197:121,21)
+   const small=y>0
+   plate(x,-y,small?121:197,small?127:179,k==='stop'?'#dc443e':'#f4f4ef')
+   label(str,x,-y-(small?48:70),small?112:184,small?16:22)
+   const marks={power:'OFF        ON',program:'MAN      AUTO',bars:'RELEASE    LOCK',lights:'OFF       ON',mode:'RUN   MAINT',vent:'SHUT    OPEN'}[k]
+   if(marks)label(marks,x,-y+(small?50:71),small?111:183,small?15:20)
   }
-  label('OFF       ON',-485,-283,128,16)
-  label('RUN    MAINT',-320,-283,132,16)
-  label('CLOSE    OPEN',-122,-283,140,16)
-  label('MAINT',43,-283,90,16);label('KEYED',184,-283,90,16)
-  label('RELEASE',183,286,79,17);label('LOCK',308,286,69,17)
-  label('OFF       ON',-506,285,138,17)
-  label(drop?'TURBO TANK':'SHOT TANK',261,-6,189,22);label('SUPPLY TANK',261,227,202,22)
+  for(const [y,name] of [[-417,'SUPPLY TANK'],[-196,drop?'TURBO TANK':'SHOT TANK']]){
+   plate(475,y,199,32);label(name,475,y,175,20)
+  }
+  label('DOMINATOR     /     T'+(drop?2:1)+'    ·    '+(drop?'TURBO DROP':'SPACE SHOT'),0,232,410,19)
   for(let i=0;i<58000;i++){
    c.fillStyle=i%2?'#37445416':'#ffffff4a'
    c.fillRect(Math.random()*1250-625,Math.random()*920-460,.55+Math.random()*1.4,.7)
@@ -198,8 +179,8 @@ export function operator800T(h,frame,{x,y,size=1,kind,color='white',dynamic=[]})
   const radius=stop?29:mushroom?55:35,z=stop?78:mushroom?77:pilot?47:52
   if(stop){
    disk(head,rubber,0,0,38,37,41)
-   disk(head,chrome,0,0,64,63,23)
-   rim(head,chrome,0,0,72,52,10)
+   disk(head,enamel(0xd91620),0,0,64,63,23)
+   rim(head,enamel(0x9a1014),0,0,72,52,10)
    disk(head,alloy,0,0,75,48,5)
    rim(head,chrome,0,0,78,29,3)
   }else if(mushroom){
@@ -248,7 +229,7 @@ export function attendantPanel(h,panel){
   const first=last<0||s.time<last,dt=Math.max(0,Math.min(.1,s.time-last));last=s.time
   const mix=first?1:1-Math.exp(-dt*22)
   magnet.head.rotation.z+=((s.magnet?-.62:.62)-magnet.head.rotation.z)*mix
-  const locked=s.magnet&&s.entrance===0
+  const locked=entryLocked(s)
   lamp.lensFace.material=lensMats.amber[locked?1:0];lamp.halo.material.opacity=locked?.34:0
   if(s.crewClear&&!wasClear)pressedAt=s.time
   wasClear=s.crewClear
@@ -307,26 +288,20 @@ export function createDesk(booth,drop,helpers){
  const displayFace=paper(640,416)
  const screen=basic(displayFace.map)
  const bezelMat=enamel(0x34383b,.57)
- pad(frame,rubber,-225,-10,9,704,450,18,9)
- pad(frame,bezelMat,-225,-10,24,685,432,28,10)
- pad(frame,black,-225,-10,39,613,397,12,4)
- const lcd=face(frame,screen,-225,-10,46,582,375);targets.push(lcd);dynamic.push(lcd)
- const screenGlare=face(frame,glass.clone(),-225,-10,47,582,375)
- screenGlare.material.opacity=.16
- // Folded sunshield. Its tapered side cheeks expose the lower corners.
- pad(frame,alloy,-225,211,75,718,13,153,5)
- box(frame,black,-225,202,84,694,5,130)
- for(let d of [-1,1]){
-  const shape=new T.Shape()
-  shape.moveTo(0,-231);shape.lineTo(-157,200);shape.lineTo(0,200);shape.closePath()
-  const wall=new T.ExtrudeGeometry(shape,{depth:9,bevelEnabled:true,bevelSize:2,bevelThickness:1,bevelSegments:2})
-  mesh(frame,wall,alloy,-229+d*350,0,2).rotation.y=pi/2
-  rod(frame,chrome,5,[-225+d*350,-230,5],[-225+d*350,205,157])
- }
- rod(frame,chrome,6,[-580,210,154],[130,210,154])
- target('off',-471,342,4,48,55)
+ pad(frame,rubber,0,207,9,674,464,18,9)
+ pad(frame,bezelMat,0,207,24,661,449,28,10)
+ pad(frame,black,0,193,39,591,379,12,4)
+ const title=paper(1024,60,c=>{
+  c.fillStyle='#24292d';c.fillRect(0,0,1024,60)
+  text(c,'Allen-Bradley',150,30,35,'white','bold',260)
+  text(c,'PanelView 600',869,30,31,'#e4e6e6','italic',260)
+ })
+ face(frame,basic(title.map),0,405,40,601,34)
+ const lcd=face(frame,screen,0,193,46,560,364);targets.push(lcd);dynamic.push(lcd)
+ const screenGlare=face(frame,glass.clone(),0,193,47,560,364)
+ screenGlare.material.opacity=.11
  for(let j=0;j<2;j++){
-  const y=110-j*233,x=261
+  const y=83+j*221,x=475
   cast(x,y,245)
   disk(frame,rubber,x,y,4,96,7);disk(frame,chrome,x,y,9,94,11)
   rim(frame,chrome,x,y,15,86,8);disk(frame,black,x,y,14,81,3)
@@ -337,7 +312,7 @@ export function createDesk(booth,drop,helpers){
   const cover=disk(frame,glass,x,y,24,79,1);cover.castShadow=false
  }
  for(const [key,x,y,label,type] of controls){
-  const lock=type==='lock',sel=type==='selector'||lock||type==='guard',stop=key==='stop',size=stop?.76:y===337?.74:x===505?.72:.78
+  const lock=type==='lock',sel=type==='selector'||lock||type==='guard',stop=key==='stop',size=y>0?.63:stop?.98:.94
   cast(x,y,stop?160:157*size)
   cast(x+13,y-13,stop?147:136*size)
   const kind=stop?'stop':key==='return'?'mushroom':key==='power'?'key':lock?'lock':sel?'selector':'push'
@@ -345,7 +320,7 @@ export function createDesk(booth,drop,helpers){
   // Hinged clear guard. Side cheeks carry a hinge pin along the top edge and the
   // cover swings up and back from it. The first press lifts it.
   let cover=null
-  if(key==='weigh'||key==='vent'){
+  if(key==='vent'){
    for(let d of [-1,1]){
     pad(base,chrome,d*61,-4,50,8,112,96,3)
     disk(base,chrome,d*61,52,96,9,10).rotation.y=pi/2
@@ -361,7 +336,7 @@ export function createDesk(booth,drop,helpers){
   hover.visible=false
   buttons.push({key,type,head,lensFace,halo,hover,sel,cover})
   target(key,x,y,sel?53:stop?67:41,114,104)
-  target(key,x,y+(y===337?71:x===505?59:-60),4,139,29)
+  target(key,x,y+(y>0?48:70),4,y>0?117:180,26)
  }
  batch(frame,dynamic,false)
  // The cabinet occludes the wall but the hardware uses its own contact shadows.
@@ -391,7 +366,7 @@ export function createDesk(booth,drop,helpers){
   }
   // Pushbutton lamps show the PLC permissive for that function. LAMP TEST lights all.
   const flash=s.time%1<.55,test=s.power&&s.time<(s.lampUntil||0)
-  const lit={weigh:!inhibit(s,'weigh')&&s.phase!=='weighed',fill:s.phase==='fillhold'?flash:!inhibit(s,'fill'),boost:!!s.ready,return:['abort','lower','settle'].includes(s.phase),
+  const lit={weigh:!inhibit(s,'weigh')&&s.phase!=='weighed',fill:s.sequence?s.phase==='charging':s.phase==='fillhold'?flash:!inhibit(s,'fill'),boost:s.sequence?flash&&s.ready:!!s.ready,return:s.slowDown||['abort','lower','settle'].includes(s.phase),
    reset:s.stop&&!inhibit(s,'reset')&&flash,fault:s.faults.length>0&&(s.faults.some(f=>!f.acked)?flash:true),lamp:false}
   const recent=k=>k===s.lastCommand&&s.time-s.commandTime<.35
   for(const b of buttons){
@@ -402,7 +377,7 @@ export function createDesk(booth,drop,helpers){
     cover.rotation.x+=(goal-cover.rotation.x)*Math.min(1,mix*.55)
    }
    if(sel){
-    const dest={power:s.power?-.7:.7,mode:(s.modeKey||'run')==='maint'?-.7:.7,vent:s.ventOpen?-.7:.7,lights:s.lights?-.7:.7,
+    const dest={program:s.program==='auto'?-.7:.7,power:s.power?-.7:.7,mode:(s.modeKey||'run')==='maint'?-.7:.7,vent:s.ventOpen?-.7:.7,lights:s.lights?-.7:.7,
      mdown:recent('mdown')||s.phase==='jog'&&s.jogTarget===0?-.62:0,mreset:recent('mreset')?-.62:0}[key]??(s.bar>.5?-.69:.69)
     head.rotation.z+=(dest-head.rotation.z)*mix
    }else{
@@ -428,7 +403,7 @@ export function createDesk(booth,drop,helpers){
    return {key:hit?'lcd-'+hit.id:'zoomLCD',label:hit?.title||'Enlarge PLC · H'}
   }
   const key=r.object.userData.key
-  const guarded=(key==='weigh'||key==='vent')&&!current.cover?.[key]
+  const guarded=key==='vent'&&!current.cover?.[key]
   return {key,label:guarded?'Lift '+(key==='weigh'?'WEIGH':'VENT')+' cover':key==='stop'&&current.stopPressed?'Release stop':tip[key]}
  }
  return {root,frame,hit,update,monitor}

@@ -24,7 +24,7 @@ export function planBoarding(n,first,random=Math.random){
 export function seatGuests(s){
  const age=s.time-s.arrival
  for(let i=0;i<s.group;i++){
-  const b=s.bankSeats[i]
+  const b=s.bankSeats[s.places?.[i]??i]
   if(!b.waiting)continue
   const t=(age-(s.reboarding?i*.08:s.manifest.finish[i])-b.pause)/b.speed
   if(t<=0)continue
@@ -33,7 +33,7 @@ export function seatGuests(s){
   b.thread=skip?0:smooth((t-1.46)/.44)*(1-smooth((t-2.73)/.46))
   const bar=smooth((t-.34)/1.08)*(short?.55:1)
   const belt=skip?0:smooth((t-1.98)/.75)
-  if(bar===1&&b.bar<1)s.event('ratchet')
+  if(Math.floor(bar*8)>Math.floor(b.bar*8))s.event('detent')
   if(belt===1&&b.belt<1)s.event('snap')
   b.bar=bar;b.belt=belt
   if(t>(skip?1.91:3.21))b.waiting=false
@@ -51,3 +51,30 @@ export function autoRepair(s){
  if(prev!==correction(b))s.event(prev==='lower'?'ratchet':'snap')
 }
 export const readInputs=bank=>bank.map(b=>b.bar===1?'VERIFY':'NO VERIFY')
+
+// Party members prefer adjacent seats on the same face. Keep queue order
+// separate from the physical seat index throughout the entire ride.
+export function allocateSeats(s,first=false){
+ const bank=planBoarding(s.group,first)
+ if(!s.places){
+  const faces=[[0,1,2,3],[4,5],[6,7,8,9],[10,11]]
+  s.places=[]
+  for(let rank=0;rank<s.group;){
+   let n=1
+   while(rank+n<s.group&&s.passengers[rank+n]?.party===s.passengers[rank]?.party)n++
+   const choices=faces.filter(f=>f.length>=n)
+   const face=choices.length?choices[Math.floor(Math.random()*choices.length)]:faces.find(f=>f.length)
+   const seats=face.splice(0,n)
+   s.places.push(...seats);rank+=seats.length
+  }
+  s.ranks=Array.from({length:12},(_,i)=>s.places.indexOf(i))
+ }
+ s.bankSeats=newBank()
+ s.places.forEach((seat,i)=>{
+  const b=s.bankSeats[seat]=bank[i],rider=s.passengers[i]
+  b.fit=Math.round((rider.kg-60)/8)*.012
+  b.releaseDelay=Math.random()*.35
+  b.checkTime=.24*Math.random()+(rider.assistance?.46:0)
+  if(rider.assistance)b.pause+=.85
+ })
+}

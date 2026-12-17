@@ -45,7 +45,7 @@ export const paths=[path(false),path(true)]
 export class Line{
  constructor(drop){
   this.path=paths[Number(drop)]
-  this.drop=drop;this.people=[];this.nextId=0;this.timer=0;this.buffer=0;this.staged=0
+  this.drop=drop;this.people=[];this.nextId=0;this.timer=0;this.buffer=0;this.staged=0;this.clock=0;this.demand=1;this.overflow=[];this.departed=0;this.party=0;this.remaining=0
  }
  ready(n){return this.staged>=n}
  get front(){return this.people[0]?.d??this.path.total}
@@ -60,11 +60,17 @@ export class Line{
   while(this.buffer>=h){
    this.buffer-=h
    const people=this.people
-   this.timer-=h
-   if(this.timer<=0&&people.length<limit&&(!people.length||people.at(-1).d<this.path.total-1.22)){
+   this.clock+=h;this.timer-=h*this.demand
+   if(this.demand&&this.timer<=0&&this.overflow.length<64){
     const id=this.nextId++
-    people.push({id,d:this.path.total,v:1.55,pace:1.48+.22*Math.sin(id*2.35+(this.drop?2:.48))})
-    this.timer=id<14?1.03+.23*Math.sin(id*2.93+(this.drop?.8:0)):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
+    if(!this.remaining){this.party++;this.remaining=1+Math.floor(Math.random()*4)}
+    this.remaining--
+    const clearance=Math.random()
+    this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,pace:1.48+.22*Math.sin(id*2.35+(this.drop?2:.48))})
+    this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+(this.drop?.8:0)):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
+   }
+   if(people.length<limit&&this.overflow.length&&(!people.length||people.at(-1).d<this.path.total-1.22)){
+    people.push(this.overflow.shift())
    }
    // Keep the next group behind the last admitted guest until they move off.
    let stop=boarding==null?0:Math.min(n*spacing,Math.max(0,(n-1)*1.02*1.97+spacing-boarding*1.97))

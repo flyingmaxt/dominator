@@ -245,7 +245,7 @@ export function platform(getSim,view,blocked,io,sound){
   if(e.code==='KeyQ')focus()
   const s=getSim()
   if(s.runningDesk){
-   const k={KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault'}[e.code]
+   const k={KeyM:'program',KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault'}[e.code]
    if(k){if(inReach(w))io.action(k);else tip('Approach the console or press B.')}
   }else{
    const k={KeyM:'magnet',KeyG:'swing',KeyC:'signal'}[e.code]
@@ -317,7 +317,7 @@ export function platform(getSim,view,blocked,io,sound){
   if(need&&!w.path.length&&(pull||s.time>=lastNote)){
    id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging yellow belt up to the metal slot.'
   }
-  id('magnet').hidden=s.gripping||!['release','latch'].includes(a)||!s.near
+  id('magnet').hidden=s.gripping||!['release','latch','relatch'].includes(a)||!s.near
   id('magnet').textContent=s.magnet?'Release magnet · M':'Lock magnet · M'
   id('swing').hidden=!['open','close'].includes(a)||!s.near
   id('swing').style.setProperty('--part',100*(a==='open'?s.entrance:1-s.entrance)+'%')

@@ -107,6 +107,7 @@ export function site(p,{box,cyl,rod,group,face,textMat,mesh,pad,ball,rand,shade,
   for(let d of [-1,1])rail([[x+d*.91,6.05],[x+d*.91,9.45]])
   const exit=group(p,x-.92,0,8.16)
   cyl(exit,white,0,.95,0,.035,2.35)
+  face(exit,textMat('ALTERNATE ACCESS','#114e83','white'),0,1.52,0,1.32,.23)
   face(exit,textMat('EXIT','#106849','white'),0,1.85,0,.85,.26).rotation.y=pi
  }
  for(let v of [-3.84,.01]){
@@ -152,5 +153,10 @@ export function site(p,{box,cyl,rod,group,face,textMat,mesh,pad,ball,rand,shade,
   ctx.textAlign='center';ctx.font='italic 1000 157px Arial';ctx.fillStyle='#173a8c';ctx.fillText('DOMINATOR',w/2,184,1080)
   ctx.fillStyle='#018981';ctx.fillText('↓',132,174);ctx.fillStyle='#ca293b';ctx.fillText('↑',w-132,174)
  },1536,256)
+ const rule=group(sign,0,0,.34)
+ cyl(rule,white,0,.95,0,.043,1.9)
+ box(rule,0xefbd43,0,1.219,0,.64,.055,.07)
+ face(rule,textMat('48 IN MINIMUM','#0c324b','white'),0,1.44,.05,1.2,.27)
+ face(rule,textMat('SECURE LOOSE ITEMS','#0c324b','white'),0,1.74,.05,1.2,.21)
  face(sign,logo,0,3.49,.33,7.75,1.18)
 }

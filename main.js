@@ -1,6 +1,7 @@
+import {startDay,clock,toggleTower,scenario} from './day.js'
 import {controls} from './desk.js'
 import {terminal,regions} from './terminal.js'
-import {reason,record,touchKey} from './console.js'
+import {reason,record,touchKey,filling} from './console.js'
 import {inReach} from './platform.js'
 import {platform} from './walk'
 import {Shift} from './shift'
@@ -31,8 +32,8 @@ const parts=[...controls]
 for(const [key,x,y,label] of parts){
  const el=document.createElement('button')
  el.id='hw-'+key
- const w=139
- el.style.cssText='left:'+((625+x-w/2)/12.5)+'%;top:'+((460-y-65)/9.2)+'%;width:'+(w/12.5)+'%;height:14.13%'
+ const w=y>0?121:197
+ el.style.cssText='left:'+((625+x-w/2)/12.5)+'%;top:'+((460-y-(y>0?63:90))/9.2)+'%;width:'+(w/12.5)+'%;height:'+((y>0?127:180)/9.2)+'%'
  el.title=label
  el.setAttribute('aria-label',label)
  $('.plate').append(el)
@@ -172,8 +173,31 @@ function riderLevel(){
  const mode=$('main').dataset.mode
  return mode==='rider'?.16:mode==='follow'?.09:['tower','queue','crew'].includes(mode)?.05:.035
 }
+let captionUntil=0
+const cues={flight:'Air release',dock:'Carriage seated',summit:'Top brake engages',lift:'Lift begins',charging:'Tank filling',weighing:'Hydraulic lift',latch:'Gate latch',snap:'Buckle clicks',alarm:'Alarm horn',vent:'Air venting',abort:'Controlled descent',lower:'Posts lowering'}
+function rideSound(i,k){
+ const s=states[i]
+ if(cues[k]&&id('captions').checked){
+  set(id('caption'),'T'+(i+1)+' · '+cues[k]);id('caption').hidden=false;captionUntil=sim.time+2
+ }
+ if(i===active)sound(k)
+ if(!enabled||!audio||!['flight','summit','dock','charging','lift','vent','lower','abort','weighing'].includes(k))return
+ const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain(),pan=audio.createStereoPanner()
+ const launch=k==='flight',distance=Math.hypot(i===active?5:12,s.height)
+ const t=audio.currentTime+distance/343,duration=launch?2.2:k==='dock'?.28:1.35
+ source.buffer=white
+ filter.type='bandpass';filter.frequency.setValueAtTime(launch?(s.drop?480:780):k==='dock'?130:1650,t)
+ filter.frequency.exponentialRampToValueAtTime(launch?110:420,t+duration)
+ pan.pan.value=(i?1:-1)*(i===active?.18:.74)
+ gain.gain.setValueAtTime((launch?1.25:.34)/(1+distance/24),t)
+ gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+ source.connect(filter).connect(gain).connect(pan).connect(outside);source.start(t);source.stop(t+duration)
+ if(i!==active&&launch&&s.count)scream(Math.ceil(s.count*.55),.042,.18,1.95,1,1250)
+}
 function sound(k){
  if(!audio||!enabled)return
+ if(k==='motor'){tone(38,.77,.07,0,116);noise(.25,420,.13)}
+ if(k==='detent'){tone(480+Math.random()*65,.043,.068,0,117);noise(.036,2500,.13)}
  if(k==='ratchet'){for(let j=0;j<4;j++){noise(.064,2700,.23,j*.045);tone(433-37*j,.064,.09,j*.045,158)}}
  if(k==='snap'){noise(.052,6600,.37);noise(.062,2500,.36,.041);tone(937,.056,.085,.03,448)}
  if(k==='grasp'){noise(.096,1200,.17);tone(152,.07,.037,0,70)}
@@ -211,10 +235,10 @@ function sound(k){
  if(k==='jog'){noise(.4,900,.12);tone(90,.6,.06,0,120)}
 }
 let active=0,guided=true,look=false,faultsOn=true,nextBeep=0
-const states=[false,true].map((d,i)=>new Shift(d,k=>{if(active===i)sound(k)}))
+const states=[false,true].map((d,i)=>new Shift(d,k=>rideSound(i,k)))
 let sim=states[0],view
 try{view=world($('canvas'))}catch(e){overlay.hidden=false;overlay.innerHTML='<p>Open in a WebGL-capable browser to see the ride.</p>';console.error(e)}
-const blocked=()=>paused||help.open||roles.open
+const blocked=()=>paused||help.open||roles.open||id('log').open
 function clearPress(){held=false;sim.hold=0}
 let pending=0,started=false,watching=false,fast=false
 const selectors=[...roles.querySelectorAll('.switch button')]
@@ -233,13 +257,30 @@ id('cancelShift').onclick=()=>roles.close()
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  watching=fast=false;document.body.classList.remove('watching')
  initSound();roles.close();foot.reset();clearPress();active=pending;started=true
- faultsOn=id('faultsOn').checked
- states.forEach((_,i)=>states[i]=new Shift(!!i,k=>{if(active===i)sound(k)},i===active?b.dataset.job:'staff'))
- if(b.dataset.job==='operator'&&faultsOn)states[active].faultRate=1
+ faultsOn=id('risk').value
+ states.forEach((_,i)=>states[i]=new Shift(!!i,k=>rideSound(i,k),i===active?b.dataset.job:'staff'))
+ const current=states[active],other=states[1-active]
+ current.program=id('programPick').value
+ states.forEach((s,i)=>Object.defineProperty(s,'neighbor',{value:states[1-i]}))
+ startDay(states,+id('startHour').value,+id('crowd').value,id('weather').value)
+ other.closed=id('neighbor').value==='closed'
+ current.tutorial=id('training').checked
+ current.faultRate=Number(faultsOn)||0
+ if(current.role==='staff')current.faultRate=0
+ else scenario(current,faultsOn)
+ document.body.classList.toggle('guest',current.role==='staff')
+ id('seatChoice').value=current.role==='staff'?'-1':'1'
+ id('timeScale').value='1';radioStamp='';nextBeep=0;warning=''
+ document.body.classList.remove('immersive');id('immersive').checked=false
  sim=states[active];errorUntil=gaugeTime=0;gauges.length=0;previous=0
  id('job').textContent=(active?'Turbo Drop':'Space Shot')+'  /  '+(sim.runningDesk?'Operator':'Load attendant')
  id('job').style.borderColor=active?'#27ccaf':'#f45456'
- view?.select(active);foot.spawn();firstPerson();paint();sound('click')
+ view?.select(active);foot.spawn();firstPerson()
+ if(sim.role==='staff'){
+  id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / Guest'
+  foot.end();cams[4].click()
+ }
+ paint();sound('click')
  if(paused)pause()
 }
 let warning=''
@@ -270,8 +311,99 @@ id('cameraToggle').onclick=()=>{
  }else firstPerson()
 }
 const readout=id('readout')
+id('programPick').onchange=()=>{
+ set(id('programInfo'),id('programPick').value==='auto'?'Lock restraints and wait for all-clear. WEIGH starts the automatic cycle.':'Lock and wait for all-clear. Press WEIGH, FILL and LAUNCH in sequence.')
+}
+id('risk').onchange=()=>{
+ const booth=['sensor','weigh','pawl'].includes(id('risk').value)
+ const button=roles.querySelector('[data-job=attendant]')
+ button.disabled=booth;button.style.opacity=booth?'.45':'1'
+ const guest=roles.querySelector('[data-job=staff]')
+ guest.disabled=!!Number.isNaN(+id('risk').value);guest.style.opacity=guest.disabled?'.45':'1'
+}
+id('program').onclick=()=>press('program')
+id('seatChoice').add(new Option('Follow guest',-1))
+id('seatChoice').onchange=()=>id('seatChoice').blur()
+for(let i=0;i<12;i++)id('seatChoice').add(new Option('Seat '+pad(i+1)+' · '+['Front','Right','Rear','Left'][i<4?0:i<6?1:i<10?2:3],i))
+id('seatChoice').value=1
+const log=id('log')
+function postFree(s){
+ return s.phase==='idle'&&!s.count&&!s.done&&!s.bar&&!s.stop&&!s.pull&&!s.gripping&&!s.tech&&!s.faults.length&&s.run&&!s.testRequired
+}
+function profile(){
+ const canvas=id('heightChart'),ctx=canvas.getContext('2d')
+ ctx.fillStyle='#111a23';ctx.fillRect(0,0,880,200)
+ ctx.font='21px monospace'
+ for(const y of [0,80,160]){
+  const top=168-y*.88
+  ctx.fillStyle='#adbdca';ctx.fillText(y+' ft',8,top+6)
+  ctx.fillStyle='#35414e';ctx.fillRect(102,top,758,1)
+ }
+ for(const [i,s] of states.entries()){
+  ctx.beginPath()
+  for(const [time,,h] of s.trace.chronological()){
+   if(time<s.time-90)continue
+   ctx.lineTo(860-(s.time-time)*758/90,168-h/.3048*.88)
+  }
+  ctx.strokeStyle=i?'#48d7bc':'#ff676c';ctx.lineWidth=4;ctx.stroke()
+ }
+}
+for(const i of [0,1])id('trace'+i).onclick=()=>{
+ const url=URL.createObjectURL(new Blob([states[i].trace.csv()],{type:'text/csv'}))
+ const a=document.createElement('a')
+ a.href=url;a.download=(i?'Turbo-Drop':'Space-Shot')+'-simulation.csv';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function report(){
+ profile()
+ set(id('parkTime'),clock(sim))
+ const data=[
+  ['Status',s=>s.closed?'Closed':s.stop?'Stopped':s.phase],
+  ['Cycles',s=>s.cycles],['Riders',s=>s.riders],['Waiting',s=>s.line.people.length+s.line.overflow.length],['Left during hold',s=>s.line.departed],
+  ['Mean wait',s=>s.stats.served?Math.round(s.stats.wait/s.stats.served)+' s':'—'],
+  ['Riders per hour',s=>s.time>60?Math.round(s.riders*3600/s.time):'—'],
+  ['Boarding / checking',s=>[s.stats.seconds.boarding,s.stats.seconds.checking].map(t=>Math.round(t||0)+' s').join(' / ')],
+  ['Last interval',s=>s.stats.interval?Math.round(s.stats.interval)+' s':'—'],
+  ['Held / service',s=>Math.round(s.stats.downtime)+' s'],['Test cycles',s=>s.testCycles],
+  ['Wind',s=>Math.round(s.wind)+' mph']]
+ id('metrics').replaceChildren(...data.map(([title,read])=>{
+  const tr=document.createElement('tr')
+  for(const v of [title,...states.map(read)])tr.insertCell().textContent=v
+  return tr
+ }))
+ for(const [i,s] of states.entries()){
+  const b=id('gate'+i)
+  b.textContent=(s.closed?'Open':'Close')+' T'+(i+1)+' queue'
+  b.disabled=s.closing||s.opening
+  b.onclick=()=>{toggleTower(s);report()}
+ }
+ id('relief').disabled=!postFree(sim)||sim.role==='staff'
+ id('transfer').disabled=!states.every(postFree)||sim.role==='staff'
+ set(id('reliefNote'),'Change jobs at an empty station after unloading. Both stations must be empty to swap towers. Closing a queue lets the current group finish.')
+}
+id('shiftLog').onclick=()=>{if(!blocked()){report();log.showModal();suspend()}}
+log.onclose=suspend
+id('logClose').onclick=()=>log.close()
+id('immersive').onchange=()=>document.body.classList.toggle('immersive',id('immersive').checked)
+function relief(swap){
+ const job=sim.role
+ if(watching)observe(false)
+ foot.reset();sim.body=null;sim.pushing=false
+ if(swap){
+  const next=states[1-active]
+  next.faultRate=sim.faultRate;sim.faultRate=0;sim.role='staff'
+  active=1-active;sim=next;sim.role=job
+ }else sim.role=job==='operator'?'attendant':'operator'
+ if(sim.role!=='operator'&&sim.scenario&&!['gate','prox'].includes(sim.scenario.id))sim.scenario=null
+ id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / '+(sim.runningDesk?'Operator':'Load attendant')
+ id('job').style.borderColor=active?'#27ccaf':'#f45456'
+ log.close();errorUntil=0;fast=false;radioStamp='';gauges.length=0
+ view?.select(active);foot.spawn();firstPerson();paint()
+}
+id('relief').onclick=()=>relief(false)
+id('transfer').onclick=()=>relief(true)
 function zoomLCD(on){
- if(on&&(blocked()||!sim.runningDesk||watching))return
+ if(on&&(blocked()||sim.role!=='operator'||watching))return
  if(on&&foot.get()&&!inReach(foot.get())){foot.leave();return}
  clearPress();foot.reset()
  readout.hidden=!on
@@ -327,8 +459,8 @@ function paintLCD(){
  set(id('lcdFeedback'),sim.noticeUntil>sim.time?sim.notice:guided?sim.hint[1]:sim.hint[0])
  for(const b of id('quick').children){
   const k=b.dataset.cmd
-  b.classList.toggle('lit',!reason(sim,k)&&!['stop','fault','mode','vent'].includes(k)||k==='fault'&&sim.faults.length>0)
-  set(b,k==='stop'&&sim.stopPressed?'PULL E-STOP':(k==='weigh'||k==='vent')&&!sim.cover[k]?'LIFT '+b.dataset.name:k==='vent'?(sim.ventOpen?'CLOSE VENT':'OPEN VENT'):k==='mode'?(sim.modeKey==='maint'?'KEY → RUN':'KEY → MAINT'):b.dataset.name)
+  b.classList.toggle('lit',!reason(sim,k)&&!['stop','fault','mode','vent','program','lights'].includes(k)||k==='fault'&&sim.faults.length>0)
+  set(b,k==='program'?(sim.run?sim.program.toUpperCase():'TEST'):k==='stop'&&sim.stopPressed?'PULL E-STOP':k==='vent'&&!sim.cover[k]?'LIFT '+b.dataset.name:k==='vent'?(sim.ventOpen?'CLOSE VENT':'OPEN VENT'):k==='mode'?(sim.modeKey==='maint'?'KEY → RUN':'KEY → MAINT'):b.dataset.name)
  }
 }
 const graphicsModes=['auto','high','balanced','fast'],graphicsNames={auto:'Graphics · Auto',high:'Graphics · High',balanced:'Graphics · Balanced',fast:'Graphics · Fast'}
@@ -341,14 +473,15 @@ id('graphics').onclick=()=>{
 }
 id('zoomPanel').onclick=()=>{id('zoomPanel').textContent=document.body.classList.toggle('big')?'Restore':'Enlarge'}
 function press(k){
- if(blocked()||!sim.runningDesk)return
+ if(blocked()||sim.role!=='operator')return
  initSound()
+ if(k==='phone'){callMaint();return}
  if(k==='zoomLCD'){zoomLCD(true);return}
  if(k.startsWith('lcd-')){touch(k.slice(4));return}
- sound(['bars','power','mode','vent','lights','mdown','mreset'].includes(k)&&!((k==='vent')&&!sim.cover.vent)?'key':(k==='weigh'&&!sim.cover.weigh)?'':'click')
+ sound(['program','bars','power','mode','vent','lights','mdown','mreset'].includes(k)&&!((k==='vent')&&!sim.cover.vent)?'key':'click')
  errorUntil=0;warning=''
  if(k!=='boost')clearPress()
- if(k==='boost'&&sim.ready){held=true;sim.noticeUntil=0;return}
+ if(k==='boost'&&sim.ready&&(!sim.run||sim.program==='manual')){held=true;sim.noticeUntil=0;return}
  if(!sim.action(k)){errorUntil=sim.time+3;warning=sim.notice;sound('deny')}
  paint()
 }
@@ -362,7 +495,7 @@ function bind(el,k){
  }else el.onclick=()=>press(k)
 }
 for(const [k] of parts)bind(id('hw-'+k),k)
-for(const [k,name] of Object.entries({stop:'E-STOP',reset:'RESET STOP',fault:'FAULT RESET',return:'OP DOWN',bars:'RESTRAINTS',weigh:'WEIGH',fill:'FILL',boost:'LAUNCH',vent:'VENT',mode:'MAINT KEY'})){
+for(const [k,name] of Object.entries({program:'MODE',lights:'LIGHTS',stop:'E-STOP',reset:'RESET STOP',fault:'FAULT RESET',return:'OP DOWN',bars:'RESTRAINTS',weigh:'WEIGH',fill:'FILL',boost:'LAUNCH',vent:'VENT',mode:'MAINT KEY'})){
  const b=document.createElement('button')
  b.dataset.cmd=k;b.dataset.name=b.textContent=name;bind(b,k);id('quick').append(b)
 }
@@ -385,16 +518,16 @@ document.onfullscreenchange=()=>updateButton('full','full',document.fullscreenEl
 window.addEventListener('blur',clearPress)
 document.addEventListener('visibilitychange',()=>{foot.reset();clearPress();previous=0})
 window.addEventListener('keydown',e=>{
- if(e.altKey||e.metaKey||e.ctrlKey||help.open||roles.open)return
+ if(e.altKey||e.metaKey||e.ctrlKey||help.open||roles.open||log.open||e.target.tagName==='SELECT')return
  const k=e.key.toUpperCase()
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
- if(k==='H'&&sim.runningDesk){zoomLCD(readout.hidden);return}
+ if(k==='H'&&sim.role==='operator'){zoomLCD(readout.hidden);return}
  if(!readout.hidden){
   if(k==='P'){zoomLCD(false);pause();return}
   if(k==='ESCAPE'){zoomLCD(false);return}
   if(/^[1-6]$/.test(k)){touch('page'+(Number(k)-1));return}
-  if(!['R','V','F',' ','E','X','O','Z'].includes(k))return
+  if(!['M','R','V','F',' ','E','X','O','Z'].includes(k))return
  }
  if(k==='T'&&sim.role==='operator'&&!watching){callMaint();return}
  if(k==='P')pause()
@@ -403,7 +536,7 @@ window.addEventListener('keydown',e=>{
  else if(foot.get())foot.key(e)
  else if('1234567'.includes(k)&&k.length===1)cams[Number(k)-1].click()
  else {
-  const action={R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault'}[k]
+  const action={M:'program',R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault'}[k]
   if(action){e.preventDefault();press(action)}
  }
 })
@@ -446,9 +579,19 @@ function paintRadio(){
 const gauges=[];let gaugeTime=0
 function paint(){
  let [title,hint]=sim.hint,err=errorUntil>sim.time
+ id('program').hidden=sim.role!=='operator'
+ set(id('program'),sim.run?sim.program.toUpperCase():'SERVICE')
+ id('program').dataset.auto=sim.program==='auto'&&sim.run
+ id('program').disabled=!sim.run
+ id('seatChoice').hidden=$('main').dataset.mode!=='rider'
+ if(sim.time>captionUntil||!id('captions').checked)id('caption').hidden=true
+ if(sim.role==='staff'){
+  title=sim.opening?'Opening test':sim.closed?'Closed':sim.count||sim.phase==='boarding'?sim.done?'Exit platform':sim.phase==='idle'?'At the station':sim.phase.toUpperCase():'In line'
+  hint='Drag to look around · Shift log changes speed'
+ }
  const line=sim.line
  const staged=Math.min(sim.group,line.staged)
- id('linePanel').hidden=!sim.awaiting&&!watching
+ id('linePanel').hidden=(!sim.awaiting||sim.closed)&&!watching
  id('fastLine').hidden=!sim.awaiting
  set(id('lineInfo'),line.front>.05?'First guest · '+Math.ceil(line.front)+' m to gate':staged+' of '+sim.group+' at the gate')
  $('#lineRail i').style.width=100*(1-line.front/line.path.total)+'%'
@@ -486,7 +629,7 @@ function loop(now){
  let dt=previous?Math.min((now-previous)/1000,.35):0;previous=now
  if(!blocked()){
   foot.update(dt)
-  const advance=fast&&sim.awaiting&&!sim.gripping&&!sim.pushing?6:1
+  const advance=fast&&sim.awaiting&&!sim.gripping&&!sim.pushing?6:+id('timeScale').value
   states.forEach((s,i)=>s.tick(dt*advance,held&&active===i))
   if(!sim.awaiting){
    fast=false
@@ -494,9 +637,9 @@ function loop(now){
   }
   if(!sim.ready)held=false
   if(wind){
-   const now=audio.currentTime,travelling=Math.abs(sim.v),inside=!!(foot.get()||['operator','booth'].includes($('main').dataset.mode))&&sim.runningDesk
+   const now=audio.currentTime,travelling=Math.abs(sim.v),inside=!!(foot.get()||['operator','booth'].includes($('main').dataset.mode))&&sim.runningDesk&&!watching
    const rider=$('main').dataset.mode==='rider'&&sim.runningDesk
-   const filling=sim.phase==='charging',hiss=filling?.21:.012
+   const hiss=filling(sim)?.04+.17*Math.min(1,(sim.flow||0)*4):.012+.001*sim.wind
    wind.gain.setTargetAtTime(hiss+travelling*(rider?.028:inside?.005:.014),now,.135)
    rumble.gain.setTargetAtTime(.012+travelling*.011+(sim.phase==='lift'?.14:0),now,.15)
    const running=sim.comps?sim.comps.filter(c=>c.run).length:sim.power&&sim.air<.995?2:0
@@ -508,7 +651,7 @@ function loop(now){
   }
   if(now-uiTime>42){paint();uiTime=now}
  }
- if(!blocked()||now-lastDraw>500){view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided})
+ if(!blocked()||now-lastDraw>500){view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked,track:id('monitor').value==='track'})
   if(watching){
    set(id('walktitle'),(active?'Turbo Drop':'Space Shot')+' queue')
    id('walktip').hidden=false
@@ -517,5 +660,5 @@ function loop(now){
   lastDraw=now}
  requestAnimationFrame(loop)
 }
-if(new URLSearchParams(location.search).has('debug'))window.__dom={view,states,get sim(){return sim},set look(v){look=v},foot,draw:()=>view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided})}
+if(new URLSearchParams(location.search).has('debug'))window.__dom={view,states,get sim(){return sim},set look(v){look=v},foot,draw:()=>view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked,track:id('monitor').value==='track'})}
 firstPerson();paint();showRoles();requestAnimationFrame(loop)

@@ -200,20 +200,27 @@ export function world(canvas){
   })
   const mat=new T.MeshStandardMaterial({roughness:.7})
   for(const [geo,set] of sets){
-   const m=set.mesh=new T.InstancedMesh(geo,mat,set.count*limit*2)
+   const m=set.mesh=new T.InstancedMesh(geo,mat,set.count*(limit*2+22))
    m.castShadow=m.receiveShadow=true;m.frustumCulled=false
    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
    scene.add(m)
   }
   return states=>{
    for(const {mesh} of sets.values())mesh.count=0
-   for(const s of states)for(const person of s.line.people){
-    const {id,d,v}=person,{x,z,heading}=s.line.path.at(d),t=s.time
+   // Midway traffic shares the queue rig and instanced draw calls.
+   const time=states[0].time
+   const passers=Array.from({length:22},(_,i)=>{
+    const direction=i%2?1:-1,progress=(time*(1.07+.17*(i%3))+i*17.3)%66-33
+    return {id:2000+i,d:-progress,v:1.12,spot:{x:progress*direction,z:13.3+.67*(i%4),heading:direction*pi/2}}
+   })
+   for(const s of states)for(const person of (s.drop?s.line.people:[...s.line.people,...passers])){
+    if(s.line.hideFront&&person===s.line.people[0])continue
+    const {id,d,v}=person,{x,z,heading}=person.spot||s.line.path.at(d),t=s.time
     const stride=Math.min(1,v/1.22)*Math.sin(-d*5.4)
     dress(rig,id+(s.drop?17:0))
     rig.position.set(x-.29*Math.sin(heading),-.173+.032*Math.abs(stride),z-.29*Math.cos(heading))
     rig.rotation.y=heading
-    rig.userData.torso.rotation.set(.045+.008*Math.sin(t*2.51+id*1.73),.098*Math.sin(.935*t+id),0)
+    rig.userData.torso.rotation.set((!v&&id%4===1?-.08:.045)+.008*Math.sin(t*2.51+id*1.73),.098*Math.sin(.935*t+id),0)
     poseLimbs(rig,t,id,1,stride,0,1)
     rig.updateMatrixWorld(true)
     for(const {o,set} of parts){
@@ -272,7 +279,7 @@ export function world(canvas){
  // Central cylinders, cables, continuous guide rails, repeating steel bays.
  cyl(base,color,0,29,0,.417,58)
  let controls
- const bars=[],riders=[],gates=[],belts=[]
+ const bars=[],riders=[],gates=[],belts=[],rams=[],sheaves=[]
  for(let i=0;i<4;i++){
   let a=side(base,i),b=side(car,i)
   cyl(a,white,.73,29,.73,.112,58);cyl(a,0xffcb26,0,29,.565,.135,58)
@@ -284,7 +291,22 @@ export function world(canvas){
    box(a,0xabbac5,.73,y+.08,.73,.26,.18,.26)
   }
   box(a,white,0,57.9,.88,1.94,.31,.21)
-  for(let x of [-.35,.35])cyl(a,steel,x,57.47,.68,.295,.125).rotation.z=pi/2
+  for(let x of [-.35,.35]){
+   const pulley=group(a,x,57.47,.68)
+   sheaves.push(pulley)
+   cyl(pulley,steel,0,0,0,.295,.125).rotation.z=pi/2
+   box(pulley,gold,.067,.16,0,.012,.23,.042)
+   cyl(a,dark,x,28.7,.972,.013,57.4)
+   cyl(a,dark,x,28.7,.388,.013,57.4)
+  }
+  // One telescoping support per face. The number and placement are illustrative.
+  const ram=group(a,0,0,1.41);rams.push(ram)
+  cyl(a,navy,0,.148,1.41,.146,.295)
+  cyl(a,steel,0,.29,1.41,.16,.043)
+  cyl(ram,steel,0,.312,0,.089,.2)
+  cyl(ram,dark,0,.412,0,.14,.031)
+  box(b,steel,0,.455,1.41,.37,.055,.38)
+  for(const u of [-.12,.12])cyl(a,steel,u,.042,1.41,.026,.084)
   const wide=i%2===0,half=wide?1.43:.802,dep=wide?1.27:1.54
   const shell=group(b,0,0,dep-1.27)
   shell.scale.x=half/1.14
@@ -481,15 +503,40 @@ export function world(canvas){
   let b=group(base,x,0,-4.85)
   cyl(b,steel,0,1.77,0,.045,3.54);cyl(b,dark,0,3.44,0,.21,.092);ball(b,white,0,3.36,0,.18,.1,.18)
  }
- const worker=attendant(base)
- batch(booth,[desk.root,operator]);batch(base,[booth,worker,controls.ctrl,...gates.map(a=>a[0])]);batch(car,[...bars,...riders,...belts])
+ const worker=attendant(base),tech=attendant(base,true)
+ const fixture=new T.MeshStandardMaterial({color:0xf2eee1,emissive:0xffedc5})
+ box(booth,fixture,1.15,2.52,.6,1.04,.044,.16)
+ const work=place(booth,new T.PointLight(0xffedd0,4.8,3.45,1.8),1.15,2.34,.62)
+ const deckLamp=place(base,new T.PointLight(0xfff1dc,0,11,1.6),0,4,2.95)
+ const beacon=new T.MeshBasicMaterial({color:0xff3225})
+ ball(base,beacon,0,60.88,0,.17,.17,.17)
+ const closure=group(base,drop?2.6:-1.12,1.27,drop?-.73:-5.08)
+ if(drop){closure.position.x=5.08;closure.rotation.y=-pi/2}
+ face(closure,textMat('QUEUE CLOSED','#a31e2a','#ffffff'),0,0,0,1.52,.35)
+ const bin=group(base,drop?4.55:-4.55,0,2.42)
+ bin.rotation.y=drop?-pi/2:pi/2
+ box(bin,0x234467,0,.64,0,1.59,1.28,.35)
+ for(let row=0;row<3;row++)for(let col=0;col<4;col++)box(bin,0x112638,col*.39-.585,.24+row*.34,.18,.364,.31,.03)
+ face(bin,textMat('LOOSE ITEMS','#f8db77','#17303c'),0,1.19,.18,1.3,.14)
+ const bags=Array.from({length:12},(_,i)=>pad(bin,[red,gold,0x449a99][i%3],(i%4)*.39-.585,.207+Math.floor(i/4)*.34,.213,.245,.2,.134,.034))
+ const phone=group(booth,.28,1.04,.39)
+ phone.rotation.y=.35
+ pad(phone,dark,0,0,0,.173,.24,.09,.02)
+ for(let j=0;j<12;j++)box(phone,steel,.006+j%3*.02,.034-Math.floor(j/3)*.024,.053,.015,.017,.01)
+ pad(phone,navy,-.052,0,.092,.046,.22,.049,.019)
+ for(let d of [-1,1])pad(phone,dark,-.052,d*.086,.071,.065,.058,.083,.017)
+ face(phone,textMat('MAINT','#eeeeee','#202020'),.024,.088,.052,.081,.023)
+ const handset=box(phone,hitMat,0,0,.086,.19,.27,.12)
+ desk.handset=handset
+
+ batch(booth,[desk.root,operator,handset]);batch(base,[booth,...bags,worker,tech,closure,...rams,...sheaves,controls.ctrl,...gates.map(a=>a[0])]);batch(car,[...bars,...riders,...belts])
  for(let [gate] of gates)batch(gate)
  for(let a of bars)batch(a,inspectionTargets)
- for(let r of riders)batch(r,[...r.userData.thighs,...r.userData.arms])
- return {x0,base,car,bars,riders,gates,worker,booth,belts,desk,operator,controls,inspectionTargets}
+ for(let r of riders)batch(r,[r.userData.torso,...r.userData.thighs,...r.userData.arms])
+ return {x0,base,car,tech,bags,rams,sheaves,work,fixture,deckLamp,closure,bars,riders,gates,worker,booth,belts,desk,operator,controls,inspectionTargets}
  }
- function attendant(root){
-  const g=group(root),hips=group(g,0,.913,0),body=group(hips),skin=0xc48356,polo=0x1474c2,khaki=0xc5ae83
+ function attendant(root,maintenance=false){
+  const g=group(root),hips=group(g,0,.913,0),body=group(hips),skin=0xc48356,polo=maintenance?0xd2731b:0x1474c2,khaki=0xc5ae83
   mesh(hips,pelvisGeo,khaki,0,.014,0,.357,.223,.235)
   pad(hips,0x302925,0,.098,0,.363,.05,.246,.018)
   pad(hips,dark,.2,.114,0,.077,.146,.104,.015);cyl(hips,dark,.217,.216,0,.008,.106)
@@ -498,7 +545,7 @@ export function world(canvas){
   cyl(body,0x093463,0,.55,0,.116,.05)
   pad(body,white,-.09,.424,.132,.111,.053,.012,.006)
   box(body,navy,-.09,.42,.14,.081,.013,.003)
-  face(body,textMat('CREW','#165fa0','white'),0,.408,-.132,.32,.09).rotation.y=pi
+  face(body,textMat(maintenance?'MAINT':'CREW',maintenance?'#a24f0b':'#165fa0','white'),0,.408,-.132,.32,.09).rotation.y=pi
   const head=group(body,0,.69,0);head.scale.setScalar(.84)
   ball(head,skin,0,0,0,.122,.155,.132)
   ball(head,skin,0,-.07,.04,.085,.07,.094)
@@ -579,17 +626,17 @@ export function world(canvas){
  const buffer=new T.WebGLRenderTarget(480,300,{depthBuffer:true})
  buffer.texture.colorSpace=T.SRGBColorSpace
  let feedTime=-1,feedSide=-1
- function liveFeed(s,k,player){
+ function liveFeed(s,k,player,track){
   const st=stations[k],other=stations[1-k]
   const monitor=st.desk.monitor
   if(!player||!s.power||player.z<4.6||Math.cos(player.yaw-.5)<-.15){return}
   if(!monitor.material.map){monitor.material.map=buffer.texture;monitor.material.needsUpdate=true}
   if(s.time>=feedTime&&s.time-feedTime<(s.height>0?.066:.12)&&feedSide===k)return
   feedTime=s.time;feedSide=k
-  const elevated=smooth(s.height/10)
+  const elevated=track?smooth(s.height/10):0
   const horizontal=k===0?-1:1
   const xx=st.x0
-  const high=s.height
+  const high=track?s.height:0
   // Look diagonally across the car to give a clear view of the far seat bank.
   feedCamera.position.set(xx+horizontal*(2.36+elevated*3.2),high+3.46+elevated*.85,-6.5-elevated*.76)
   feedCamera.lookAt(xx,high+1.84,0)
@@ -660,18 +707,51 @@ export function world(canvas){
  }
  const roofs=group(scene)
  site(remote,{box,cyl,rod,group,face,textMat,mesh,pad,ball,rand,shade,decal,roofs,bushAt,treeAt})
- // A continuous coaster skyline and Giant Wheel
- const curve=new T.CatmullRomCurve3([[-87,2,-25],[-64,25,-31],[-37,3,-32],[-20,13,-33],[2,3,-32],[17,9,-30],[32,4,-23],[46,18,-15],[49,4,14],[36,12,30],[0,3,48],[-24,16,42],[-54,3,38],[-85,8,21]].map(p=>V(...p)),true)
- for(let u of [-.59,.59,0]){
-  const path=new T.CatmullRomCurve3(curve.getSpacedPoints(260).slice(0,-1).map((v,i)=>{const t=curve.getTangentAt(i/260);return v.add(V(t.z*u,u?0:-.51,-t.x*u))}),true)
-  mesh(remote,new T.TubeGeometry(path,500,u?.087:.211,6,true),0xed3325,0,0,0)
+ // Approximate landmark offsets from OpenStreetMap, rotated into the station frame.
+ // Track elevations, intermediate valleys and trains are artistic reconstructions.
+ function parkPoint(e,n,y){return V(.75*(e+4)+.66*(n+2),y,.66*(e+4)-.75*(n+2))}
+ const trains=[]
+ function skyline(nodes,paint,spine){
+  const curve=new T.CatmullRomCurve3(nodes.map(args=>parkPoint(...args)),true)
+  const length=curve.getLength(),samples=Math.ceil(length/2)
+  for(let u of [-.59,.59,0]){
+   const path=new T.CatmullRomCurve3(curve.getSpacedPoints(samples).slice(0,-1).map((v,i)=>{const t=curve.getTangentAt(i/samples);return v.add(V(t.z*u,u?0:-.51,-t.x*u))}),true)
+   mesh(remote,new T.TubeGeometry(path,samples,u?.087:.211,5,true),paint,0,0,0)
+  }
+  for(let i=0;i<samples;i++){
+   const p=curve.getPointAt(i/samples),t=curve.getTangentAt(i/samples)
+   rod(remote,paint,.12,[p.x+t.z*.71,p.y,p.z-t.x*.71],[p.x-t.z*.71,p.y,p.z+t.x*.71],true)
+   if(i%4===0)for(let j of [-1,1])rod(remote,spine,.205,[p.x+j*1.66*t.z,-.28,p.z-j*1.66*t.x],[p.x,p.y-.5,p.z])
+  }
+  for(let i=0;i<6;i++){
+   const wagon=group(scene)
+   box(wagon,gold,0,.52,0,1.68,.9,2.22)
+   for(const u of [-.43,.43])box(wagon,dark,u,1.2,-.32,.57,.87,.38)
+   trains.push({wagon,curve,offset:i*2.48/length,length})
+  }
  }
- for(let i=0;i<340;i++){
-  let p=curve.getPointAt(i/340),t=curve.getTangentAt(i/340)
-  rod(remote,0xcc3820,.126,[p.x+t.z*.71,p.y,p.z-t.x*.71],[p.x-t.z*.71,p.y,p.z+t.x*.71],true)
-  if(i%7===0)for(let j of [-1,1])rod(remote,0x99a5ae,.185,[p.x+j*1.66*t.z,-.28,p.z-j*1.66*t.x],[p.x,p.y-.5,p.z])
+ skyline([[-153,25,4],[-126,47,5],[-63,105,61],[-17,143,4],[55,199,37],[89,211,6],[105,192,22],[88,184,10],[40,186,4],[-7,158,30],[-49,122,4],[-88,88,20],[-107,72,4],[-125,54,13],[-150,38,4]],0xc5232d,0x9ca4ad)
+ skyline([[143,142,6],[115,115,29],[88,89,3],[102,70,20],[121,93,6],[104,106,14],[127,122,7]],0x5b9757,0x5b4779)
+ const demon=group(remote);demon.position.copy(parkPoint(8,110,0));demon.rotation.y=-1.21
+ for(const x of [-2,2])for(const z of [-2,2]){
+  box(demon,steel,x,19,z,.36,38,.36)
+  for(let j=0;j<9;j++)rod(demon,steel,.15,[x,4*j,z],[-x,4*j+4,z])
  }
- const wheelStand=group(remote,-28,0,-14),wheel=group(scene,-28,14.9,-14),pods=[]
+ box(demon,0x3d607b,0,37,0,5.5,1.8,5.5)
+ for(const x of [-1,1]){
+  rod(demon,steel,.18,[x,35,2.4],[x,8,2.4])
+  rod(demon,steel,.18,[x,8,2.4],[x,2,9])
+  rod(demon,steel,.18,[x,2,9],[x,2,32])
+ }
+ for(const [e,n,w,d,roof] of [[-2,31,15,12,0x394e62],[42,9,11,7,0xb33b29],[-24,-31,28,19,0x557b75],[56,-4,19,18,0xc89454],[-65,-3,11,21,0x3f745e],[27,-75,19,16,0xbd6047]]){
+  const house=group(remote);house.position.copy(parkPoint(e,n,0))
+  house.rotation.y=.62
+  box(house,0xe0d4b6,0,2,0,w,4,d)
+  box(house,roof,0,4.2,0,w+1,.6,d+1)
+  for(let j=-w/2+1;j<w/2;j+=2)box(house,0x385464,j,1.96,d/2,1.4,2,.18)
+ }
+ const wheelStand=group(remote),wheel=group(scene),pods=[]
+ wheelStand.position.copy(parkPoint(85,-130,0));wheel.position.copy(parkPoint(85,-130,14.9))
  wheelStand.rotation.y=wheel.rotation.y=.41
  for(let j of [-1,1])for(let u of [-1,1])rod(wheelStand,white,.31,[u*6,0,j*3.6],[0,14.9,j*1.8])
  cyl(wheelStand,steel,0,14.9,0,.63,4.4).rotation.x=pi/2
@@ -691,8 +771,8 @@ export function world(canvas){
   for(let k=0;k<8;k++)rand()
   flora.tree(x,-.27,z,h*1.32,i%5)
  }
- for(let j=0;j<18;j++){
-  let a=j*2.4,r=64+j*1.5
+ for(let j=0;j<12;j++){
+  let a=j*2.4,r=176+j*2.5
   let p=group(remote,r*Math.cos(a),0,r*Math.sin(a));p.rotation.y=-a
   let h=5+j%4
   box(p,0xb6b7b5,0,h/2,0,10,h,18);box(p,white,0,h,0,10.36,.38,18.36)
@@ -777,6 +857,7 @@ export function world(canvas){
  }
  weather(concrete,{scale:.5,amount:.08,macro:.12,rough:.06,grime:[.5,.47,.42]})
  const sway=flora.build(remote)
+ let breeze=0,lastBreeze=0
  batch(remote,[],true)
  let angle=0,elev=0,zoom=1,mode='operator',width=0,height=0,drag,active=0,sizeScale=1,lastFrame=0
  const ahead=V(),focus=V()
@@ -811,7 +892,9 @@ export function world(canvas){
     const key=r.object.userData.key
     return {key,label:{magnet:'Gate magnet · M',signal:'All clear · C',swing:'Grab and drag the gate'}[key]}
    }
-   return stations[active].desk.hit(ray)
+   const desk=stations[active].desk
+   if(ray.intersectObject(desk.handset,false)[0]?.distance<2.35)return {key:'phone',label:'Call maintenance · T'}
+   return desk.hit(ray)
   },
   travel(i,fix,where){
    const st=stations[active],bar=st.bars[i],belt=st.belts[i]
@@ -839,18 +922,57 @@ export function world(canvas){
   const scale=post.scale()
   if(w!==width||h!==height||scale!==sizeScale){width=w;height=h;sizeScale=scale;const ratio=Math.min(1.8,devicePixelRatio,Math.sqrt(1650000/(w*h)))*scale;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h}
   const sim=states[active],x=stations[active].x0,y=sim.height,t=sim.time
+  const followGuest=mode==='rider'&&hardware.seat===-1
+  const seatIndex=followGuest?sim.places?.[0]??0:hardware.seat
+  const inLine=followGuest&&!sim.places
+  sim.line.hideFront=inLine;states[1-active].line.hideFront=false
   drawCrowd(states)
   roofs.visible=mode!=='queue'&&mode!=='line'
+  for(const {wagon,curve,offset,length} of trains){
+   const u=(t*12/length+1-offset)%1
+   wagon.position.copy(curve.getPointAt(u));wagon.lookAt(curve.getPointAt((u+.001)%1))
+  }
   wheel.rotation.z=t*.048;pods.forEach(p=>p.rotation.z=-t*.048)
-  sky.material.uniforms.time.value=t;sway(performance.now()/1000)
+  const daylight=sim.daylight??1,hour=sim.hour??11
+  SUN.set(-Math.cos((hour-7)*.23),.14+.88*daylight,.54).normalize()
+  sky.material.uniforms.sun.value.copy(SUN)
+  sky.material.uniforms.daylight.value=daylight
+  sun.intensity=.12+3.38*daylight;sun.color.setRGB(1,.65+.23*daylight,.41+.38*daylight)
+  fill.intensity=.16+.22*daylight
+  scene.fog.color.setRGB(.028+.52*daylight,.05+.61*daylight,.097+.70*daylight)
+  if(t<lastBreeze){breeze=0;lastBreeze=0}
+  breeze+=(t-lastBreeze)*(.66+Math.min(2,sim.wind/24));lastBreeze=t
+  sky.material.uniforms.time.value=breeze;sway(breeze)
   stations.forEach(({car,gates,bars,riders,worker,booth,belts,desk,operator,controls},k)=>{
    let s=states[k],p=s.crew
+   const {work,fixture,deckLamp,tech,rams,sheaves,closure,bags}=stations[k]
+   bags.forEach((bag,i)=>bag.visible=!!s.passengers[i]?.bag&&i<s.count)
+   work.intensity=s.lights?4.8:0;fixture.emissiveIntensity=s.lights?2:0
+   deckLamp.intensity=18*(1-daylight)
+   closure.visible=s.closed||s.closing||s.opening
+   for(const ram of rams){
+    const shaft=ram.children[0]
+    shaft.scale.y=.2+s.posts;shaft.position.y=.312+s.posts*.5
+    ram.children[1].position.y=.412+s.posts
+   }
+   for(const wheel of sheaves)wheel.rotation.x=-s.height/.295
+   tech.visible=!!s.tech
+   if(s.tech){
+    const moving=s.tech.stage==='enroute',onSite=1-smooth((s.tech.until-t)/13)
+    const working=s.tech.stage==='working'
+    const path=moving?onSite:1
+    tech.pose({x:(k?1:-1)*(7.7-4.25*path),z:7.2-4*path,angle:(k?-1:1)*2.34,swing:moving?Math.sin(t*7):0,stride:1,reach:working?.55+.32*Math.sin(t*3):0,wave:0},t)
+   }
+   if(s.crewClear&&s.phase==='idle'&&s.cool<.8){
+    p.reach=Math.sin(pi*s.cool/.8)*.85
+    p.angle=s.post.angle+pi*smooth((s.cool-.6)/.2)
+   }
    worker.pose(p,t);worker.visible=s.runningDesk
    controls.update(s)
    operator.visible=s.role!=='operator'
    if(operator.visible){
-    const interacting=s.hold>0||['locking','unlocking','weighing'].includes(s.phase)&&s.t<.65
-    operator.pose({x:1.32,z:1.43,angle:pi+.185,swing:0,wave:0,reach:interacting?.82:.28+.06*Math.sin(t)},t)
+    const interacting=s.time-s.commandTime<.45||s.hold>0||['locking','unlocking','weighing'].includes(s.phase)&&s.t<.65
+    operator.pose({x:1.32,z:1.43,angle:pi+.185+(interacting?({weigh:.3,bars:.5,boost:-.33}[s.lastCommand]||0):Math.sin(t*.58)*.18),swing:0,wave:0,reach:interacting?.82:.28+.06*Math.sin(t)},t)
    }
    booth.visible=true;desk.root.visible=true
    desk.update(s,states,k===active?hardware:null)
@@ -860,38 +982,43 @@ export function world(canvas){
    bars.forEach((arm,i)=>{
     const hand=grip?.i===i?grip:null
     const slot=s.bankSeats[i],fix=hand?.fix
-    const close=slot.bar+(fix==='lower'?(1-slot.bar)*hand.amount:0)
+    const raw=slot.bar+(fix==='lower'?(1-slot.bar)*hand.amount:0)
+    const close=raw*(1-(slot.fit||0))
     const clip=slot.belt+(fix==='buckle'?(1-slot.belt)*hand.amount*(Math.abs(hand.side)>.28?.86:1):0)
     const bar=hand?.part==='bar'&&!fix?hand.amount*.046:p.seat===i?.041*p.barPull:0
     arm.rotation.x=(close-1)*1.34-bar
     const belt=belts[i]
-    belt.userData.deform(hand?.part==='belt'&&!fix?hand.amount:p.seat===i?p.beltPull:0,hand?.side||0,bar,clip,fix==='buckle'?hand.side:0)
-    let r=riders[i],q=Math.min(1,Math.max(0,s.count-i)),walk=1-smooth(q),step=Math.sin(q*4)*walk
-    const exiting=s.phase==='exiting',boarding=s.phase==='boarding',l=layout[i],path=exiting?r.userData.exit:r.userData.entry
+    belt.userData.deform(hand?.part==='belt'&&!fix?hand.amount:p.seat===i?p.beltPull:0,hand?.side||0,bar+(slot.fit||0)*close,clip,fix==='buckle'?hand.side:0)
+    const rank=s.ranks?.[i]??i,access=s.access&&rank===s.group-1
+    let r=riders[i],q=rank<0?0:Math.min(1,Math.max(0,s.count-rank)),walk=1-smooth(q),step=Math.sin(q*4)*walk
+    const exiting=s.phase==='exiting',boarding=s.phase==='boarding',l=layout[i],path=exiting||access?r.userData.exit:r.userData.entry
     let moving=false,along=1
-    const queued=boarding&&i<s.group&&s.t<i*1.02
-    const ticket=s.passengers[i]?.id??i
+    const occupied=rank>=0&&rank<s.group,queued=boarding&&occupied&&!access&&s.t<rank*1.02
+    const ticket=s.passengers[rank]?.id??i
     dress(r,ticket+(s.drop?17:0))
-    const waitDistance=queued?Math.min(i*spacing,Math.max(0,(i*1.02-(boarding?s.t:0))*1.97)):0
-    if((boarding||exiting)&&i<s.group){
-     let t=s.t-(exiting?s.group-i-1:i)*1.02
+    const waitDistance=queued?Math.min(rank*spacing,Math.max(0,(rank*1.02-(boarding?s.t:0))*1.97)):0
+    if((boarding||exiting)&&occupied){
+     let t=s.t-(exiting?s.group-rank-1:rank)*1.02
      const len=path.total/1.97
      if(exiting){q=1-smooth(t/.8);along=1-T.MathUtils.clamp((t-.8)/len,0,1)}
      else{along=T.MathUtils.clamp(t/len,0,1);q=smooth((t-len)/.8)}
      moving=along<1&&along>0;walk=1-q;step=Math.sin(along*path.total*5.4)*walk
     }
     if(queued){
-     q=0;walk=1;along=0;step=waitDistance<i*spacing?Math.sin(-waitDistance*5.4):0
+     q=0;walk=1;along=0;step=waitDistance<rank*spacing?Math.sin(-waitDistance*5.4):0
     }
-    r.visible=(queued||q>0||moving||along===1&&i<s.group&&(boarding||exiting))&&!(mode==='rider'&&k===active&&i===1)
+    r.visible=(queued||q>0||moving||along===1&&occupied&&(boarding||exiting))
     const position=queued?s.line.path.at(waitDistance):path.at(along),a=l.side*pi/2
     if(queued)position.x-=stations[k].x0
+    r.userData.torso.visible=!(mode==='rider'&&k===active&&i===seatIndex)
+    r.userData.torso.scale.z=1+((s.passengers[rank]?.kg||74)-74)*.004
     const breath=s.time*2.51+ticket*1.73
     const blink=(s.time+i*1.621)%(3.21+i*.095)
     r.userData.torso.rotation.y=queued?.098*Math.sin(.935*s.time+ticket):0
-    r.userData.torso.rotation.x=.008*Math.sin(breath)+.045*walk+.026*Math.tanh(s.g-1)+slot.thread*.255+slot.reach*.044
+    const shifting=s.faults.some(f=>f.id==='weigh'&&f.cause==='rider'&&f.active)&&rank===0
+    r.userData.torso.rotation.x=(shifting?.12*Math.sin(t*4):0)+.008*Math.sin(breath)+.045*walk+.026*Math.tanh(s.g-1)+slot.thread*.255+slot.reach*.044
     for(const eye of r.userData.eyes)eye.scale.y=.009*(.07+.93*smooth(Math.abs(blink-.09)/.08))
-    let theta=position.heading-a
+    let theta=position.heading-a+(access&&boarding?pi:0)
     r.rotation.y=walk*(1-smooth((along-.88)/.12))*Math.atan2(Math.sin(theta),Math.cos(theta))
     r.position.z=walk*(position.x*Math.sin(a)+position.z*Math.cos(a)-l.depth)-.29*(Math.cos(r.rotation.y)-q)
     r.position.y=walk*(.062+.032*Math.abs(step)-.235*smooth((Math.max(Math.abs(position.x),Math.abs(position.z))-4.88)/1.98))
@@ -941,8 +1068,24 @@ export function world(canvas){
    cam.fov=Math.min(79,44*Math.max(1,1.24/cam.aspect))*zoom
    cam.lookAt(Math.sin(a)*10,2.02+10*Math.tan(look?Math.atan(y/9.1):elev),7.38-Math.cos(a)*10)
   }else if(mode==='rider'){
-   cam.fov=(82+4*Math.min(1,Math.abs(sim.v)/22))*zoom;cam.position.set(x-.354,y+1.65-.022*Math.tanh(sim.g-1),1.71)
-   cam.lookAt(x-.354+Math.sin(angle)*10,y+1.65-10*Math.tan(elev),1.71+Math.cos(angle)*10)
+   const seat=layout[seatIndex??1]
+   let a=seat.side*pi/2+angle
+   const eye=pos(seat.side,seat.u,seat.depth+.439)
+   cam.fov=(82+(hardware.steady?0:4*Math.min(1,Math.abs(sim.v)/22)))*zoom
+   cam.position.set(x+eye.x,y+1.65-(hardware.steady?0:.031*Math.tanh(sim.g-1)),eye.z)
+   if(inLine){
+    const pt=sim.line.path.at(sim.line.front)
+    cam.position.set(pt.x,1.46,pt.z);a=pt.heading+angle
+   }else if(followGuest&&['boarding','exiting','resetting'].includes(sim.phase)){
+    const out=sim.phase!=='boarding',path=passengerRoute(sim.drop,out,seat)
+    const elapsed=sim.phase==='resetting'?Infinity:sim.t-(out?(sim.group-1)*1.02+.8:0)
+    const u=Math.min(1,Math.max(0,elapsed*1.97/path.total))
+    const pt=path.at(out?1-u:u)
+    const blend=out?smooth(u*6):1-smooth((u-.84)/.16)
+    a+=Math.atan2(Math.sin(pt.heading-a+angle),Math.cos(pt.heading-a+angle))*blend
+    cam.position.lerp(V(x+pt.x,1.59,pt.z),blend)
+   }
+   cam.lookAt(cam.position.x+Math.sin(a)*10,cam.position.y-10*Math.tan(elev),cam.position.z+Math.cos(a)*10)
   }else if(mode==='crew'){
    let p=sim.crew,theta=Math.atan2(p.x,p.z)+angle+.715
    cam.fov=44;cam.position.set(x+Math.sin(theta)*5.81*zoom,1.84+elev*3,Math.cos(theta)*5.81*zoom)
@@ -962,14 +1105,14 @@ export function world(canvas){
   const jolt=Math.min(1,Math.abs(sim.g-1)/3),buzz=Math.min(1,Math.abs(sim.v)/22)
   const thump=(sim.phase==='flight'||sim.phase==='bounce'&&sim.drop)&&sim.t<.5?1-sim.t/.5:0
   const amp=player||mode==='operator'||mode==='booth'?.0035*thump:mode==='rider'?.009*jolt+.004*buzz:mode==='tower'?.015*jolt:.012*jolt+.004*buzz
-  if(amp>1e-5){
-   const q=performance.now()/1000
+  if(!hardware.steady&&amp>1e-5){
+   const q=sim.time
    cam.position.x+=amp*(Math.sin(q*37.1)+.6*Math.sin(q*53.7+1.3))
    cam.position.y+=amp*(Math.sin(q*41.3+.7)+.5*Math.sin(q*67.1))
    cam.position.z+=amp*(Math.sin(q*31.9+2.1)+.4*Math.sin(q*71.3))
    if(mode==='rider')cam.rotateZ(amp*1.4*Math.sin(q*29.3))
   }
-  cam.updateProjectionMatrix();liveFeed(sim,active,player);sky.position.copy(cam.position)
+  cam.updateProjectionMatrix();liveFeed(sim,active,player,hardware.track);sky.position.copy(cam.position)
   // Shadow coverage follows the view: tight at the platform, park-wide from the tower camera.
   cam.getWorldDirection(ahead)
   if(player){const r=sim.runningDesk?15:11;focus.copy(cam.position).addScaledVector(ahead,r*.55).setY(.5);followShadow(sun,focus,r)}
@@ -981,6 +1124,6 @@ export function world(canvas){
   else followShadow(sun,focus.set(x,y*.5,0),13+y*.5)
   const now=performance.now(),ms=lastFrame?now-lastFrame:0;lastFrame=now
   post.render(ms,now/1000)
-  if(!player&&sim.runningDesk)panelView(sim,active)
+  if(!player&&sim.role==='operator')panelView(sim,active)
  }}
 }

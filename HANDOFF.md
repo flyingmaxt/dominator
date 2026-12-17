@@ -1,6 +1,14 @@
 # Handoff: Dominator ride-operator simulator
 
-Updated 2026-12-17 by Claude Code (Opus 5.5). Read this before editing. README.md is the player-facing guide. This file is for the next agent.
+Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
+
+## Current version
+
+- The player chose a StratosFear Screamer or Maliboomer reference and explicitly requested hydraulic weigh posts. The desk now follows the supplied StratosFear photo. WEIGH takes one press. VENT retains a cover. The optional guardWeigh flag is only for the legacy guard regression.
+- The new shift screen defaults to AUTO. Program selection is independent of the RUN/MAINT key. Shift defaults to manual for direct operator construction. AI uses the same interlocks and compressor model. A successful WEIGH arms the sequence. DOWN cancels it, with a prompt return while weighing, a locked vent during fill, or a slow return after launch. Never infer a completed ride from docking alone.
+- Use startDay for the full playable configuration. The staff role drives both positions and is the basis of Guest view. Use places[rank] and ranks[seat] for each load. The visible queue has 46 slots per side, with additional parties in an overflow buffer. A renderer instance must be reserved for every visible guest.
+- Run npm test and node soak.mjs 2 4. Both the program tests and soak accept SEED for replay. Run AUTO=1 node soak.mjs 2 4 to exercise the automatic version of the scripted booth operator. Inspect the booth, PLC, attendant and Guest view with debug and high quality after rendering changes. Check both monitor options. Build the single-file distribution after changes.
+- Inherited history below is retained for context. These instructions supersede earlier requests about omitted posts, guards and the layout.
 
 ## What this is
 
@@ -20,7 +28,7 @@ Run all of these from `outputs/Dominator/`.
 
 ```bash
 node build.cjs          # esbuild bundle -> dist/Dominator.html and identical preview.html
-node verify.mjs         # full test suite (npm test); about 2 minutes; exits non-zero on failure
+npm test                # verify.mjs and program-tests.mjs
 node soak.mjs 2 4       # scripted operator, faults at 2x rate, 4 sim-hours per tower; prints STUCK on a stall
 node serve.cjs          # static server on :8765
 ```
@@ -34,12 +42,7 @@ Open `http://localhost:8765/?debug&quality=high` to get `window.__dom` with thes
 - `foot` (`foot.get()` returns `{x,z,yaw,pitch,zoom}` and you can assign to it)
 - `draw`
 
-After editing, ship like this:
-
-```bash
-node build.cjs && node verify.mjs && cp dist/Dominator.html ../Dominator.html
-cd .. && rm "Dominator - Source.zip" && zip -q "Dominator - Source.zip" Dominator/{boarding,console,desk,drag,faults,inspection,main,platform,queue,shift,sim,site,terminal,walk,world,look,foliage}.js Dominator/{ESBUILD-LICENSE.md,README.md,HANDOFF.md,AGENTS.md,THREE-LICENSE.txt,verify.mjs,soak.mjs,build.cjs,serve.cjs,page.html,package-lock.json,package.json}
-```
+In the GitHub repository, commit the generated dist/Dominator.html with the source and tests. On the original local machine only, copy dist/Dominator.html to ../Dominator.html and archive all tracked source and license files, including day.js, trace.js, program-tests.mjs and REALISM.md.
 
 ## Architecture
 
@@ -59,14 +62,14 @@ cd .. && rm "Dominator - Source.zip" && zip -q "Dominator - Source.zip" Dominato
 - `faults.js`: the fault catalog and plant model.
   - Each catalog entry has: code, text, latch, key, inhibit list.
   - Functions: `raise`, `settle`, `faultReset`, `maintReset`, `faultEvent` (hooks: locked, released, charging, …), `faultTick` (compressors, wind, gate re-latch, platform E-stop, relay) and the technician state machine (enroute, then waiting, then working).
-  - `faultRate` is 0 by default. main.js sets it to 1 when "Random faults" is ticked.
+  - `faultRate` is 0 by default. main.js sets it to .12 or 1 for random faults, or calls scenario for a named fault.
 - `boarding.js`, `inspection.js`, `queue.js`: guest boarding plans, the crew inspection route and queue paths.
 
 **Rendering and UI:**
 
 - `world.js`: scene, towers, cars, station, attendant pedestal.
 - `desk.js`:
-  - `createDesk`: the booth console, using the Maliboomer panel layout.
+  - `createDesk`: the booth console, using the StratosFear Screamer reference.
   - `operator800T`: shared Allen-Bradley 800T-style 30 mm operator builder.
   - `attendantPanel`: the platform pedestal, which uses the same 800T parts.
 - `terminal.js`: the PanelView-style monochrome PLC screen. Pages: MAIN, ALARM, SEATS, AIR, I/O, MAINT.
@@ -75,7 +78,7 @@ cd .. && rm "Dominator - Source.zip" && zip -q "Dominator - Source.zip" Dominato
 - `main.js`: app shell, HUD, sounds, keyboard, the maintenance phone UI.
 - `page.html`: markup, CSS and the in-game guide. `build.cjs` inlines everything into it.
 
-## This session (Dec 2026), in order
+## Earlier Claude Code changes (historical)
 
 1. **Realism pass and PLC rewrite** (earlier rounds, shipped). Free operation (any control at any time; the PLC acts or shows the interlock), random faults and a technician, a working MAINT mode with jogs, test cycles and a keyed reset, a Turbo Drop panel (TURBO TANK, fill at the station, auto-drop after the top-brake recharge), the GUIDE switch removed, an animated hinged WEIGH and VENT guard, and raked booth glass.
 2. **Latest round**, requested by the user:
@@ -105,21 +108,9 @@ cd .. && rm "Dominator - Source.zip" && zip -q "Dominator - Source.zip" Dominato
      - Dead `holdLoad` state removed.
    - The Turbo Drop refill test was made exact. It now hooks `s.mode('bounce')` instead of 0.1 s sampling, which had been flaky.
 
-## Facts, sources and what's unverified
+## Evidence and assumptions
 
-**Confirmed:**
-
-- [S&S Service Bulletin 200117 (2018), via ADIPS bulletin 449](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf). It covers S&S DS/SS/TD/TSC towers, serials 007–200, built 1996–2004. Dominator opened in 1999, so it is in range.
-  - The towers originally had a single hydraulic shoulder restraint plus a fixed belt.
-  - The bulletin mandates one of three upgrades: new seats with a redundant mechanical "bumpy rod" system, a dual mechanical bumpy-rod restraint (which can measure the minimum closed position of the pawl), or an added lap belt.
-  - The user says Dorney's are ratcheting, which is consistent with the mechanical options. That is why there is no PSI.
-- [Parkvault freefall series, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article: the car is lifted slightly off the ground and weighed before the launch.
-- [Maliboomer panel photo (Theme Park Review)](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/) is the only console layout reference.
-
-**Unverified (game assumptions; say so if asked):**
-
-- **Pegs or posts that push the gondola up to weigh it.** The user believes the real ride has them. No source found shows the mechanism. They were deliberately NOT modelled; the car just rises 0.66 m (`height` .66 in weighing). On 2026-12-17 the user decided to skip the pegs. Do not add them unless the user asks again.
-- Four load cells and their behaviour; which restraint upgrade Dorney installed; whether both switches exist on Dorney's seats; the PLC screen design (original, PanelView-inspired); fault types and rates; pressures and timings; the maintenance procedure.
+See [REALISM.md](REALISM.md) for references and limitations. No Dorney-specific operating documentation has been verified.
 
 ## Conventions
 
@@ -132,9 +123,3 @@ cd .. && rm "Dominator - Source.zip" && zip -q "Dominator - Source.zip" Dominato
   - a verify test that forces it with `raise(s,id,{…})`.
 - After any sim change, run `verify.mjs` and at least one `soak.mjs 2 4`. Soak found the last two real bugs.
 - UI changes: check them in the browser at `?debug&quality=high` (the attendant pedestal, the booth desk, the PLC pages) and include screenshots.
-
-## Possible next steps
-
-- Model the crew pushing down a `prox:harness` bar visibly in the 3D scene. Today it settles silently during the check.
-- The attendant role could get the same random platform faults (gate re-latch by hand, pushing down a bar).
-- `stationStatus` and `hint` strings in console.js are the main player guidance. Keep them in step with any procedure change.

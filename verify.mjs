@@ -318,8 +318,8 @@ import {regions,screenKey} from './terminal.js'
 const desk=s=>({
  cmd:k=>assert(s.action(k),[k,s.phase,s.task,s.notice].join(' ')),
  no:(k,re)=>{assert(!s.action(k),k+' should be held');if(re)assert.match(s.notice,re)},
- // Lift the guard when it is down, then weigh.
- weigh(){if(!s.cover.weigh)assert(s.action('weigh'));assert(s.action('weigh'),s.notice);until(s,()=>s.phase==='weighed')},
+ // With the optional legacy guard, lift it when down, then weigh.
+ weigh(){if(s.guardWeigh&&!s.cover.weigh)assert(s.action('weigh'));assert(s.action('weigh'),s.notice);until(s,()=>s.phase==='weighed')},
  launch(){assert(s.action('fill'),s.notice);reach(s,'armed');s.tick(1.1,true);until(s,()=>s.done&&s.phase==='idle')}
 })
 
@@ -331,6 +331,7 @@ for(const drop of [false,true]){
  until(s,()=>s.task==='lower')
  assert(s.count>0&&s.magnet&&!s.gate&&s.called)
  no('fill',/WEIGH REQUIRED/)
+ s.guardWeigh=true
  // Lifting the guard is not a press: the button under it never registers.
  cmd('weigh');assert(s.cover.weigh);assert.equal(s.lastCommand,'lift-weigh');no('weigh',/RESTRAINT/)
  cmd('bars');until(s,()=>s.phase==='checking');assert(!s.action('signal'))
@@ -393,7 +394,7 @@ for(const drop of [false,true]){
  // Control power cycle: the PLC boots before it accepts anything.
  cmd('power');assert(!s.power);no('bars',/POWER OFF/);cmd('power');assert(s.power);no('bars',/PLC STARTING/);s.tick(4)
  cmd('lamp');assert(s.lampUntil>s.time)
- cmd('weigh');assert(s.cover.weigh);s.tick(7);assert(!s.cover.weigh)
+ s.guardWeigh=true;cmd('weigh');assert(s.cover.weigh);s.tick(7);assert(!s.cover.weigh)
  until(s,()=>s.gate>0);no('mode')
  until(s,()=>s.task==='lower');no('mode',/OCCUPIED/)
  // A bar short of minimum closed. It ratchets, so the crew pushes it down on their check.

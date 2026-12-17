@@ -1,5 +1,5 @@
 import {pages,stamp,stationStatus,inputs,outputs,psi,lbs,maint,inhibit,provenCount} from './console.js'
-import {catalog,proxOK,pawlOK} from './faults.js'
+import {entryLocked,catalog,proxOK,pawlOK} from './faults.js'
 
 // A monochrome operator terminal in the style of a late-1990s ride PLC.
 // The same rectangles drive the 3D cabinet, the side panel and the enlarged view.
@@ -49,14 +49,14 @@ export function drawPanel(c,s){
  const titles=['CYCLE STATUS','ALARMS','RESTRAINTS','PNEUMATICS','I/O STATUS','MAINTENANCE']
  box(0,0,640,48)
  write('T'+(s.drop?2:1)+' '+titles[p],12,25,330,29,'left',paper)
- const mode=s.stop?'STOP':maint(s)?'MAINT':'RUN'
+ const mode=s.stop?'STOP':maint(s)?'MAINT':s.program.toUpperCase()
  if(s.stop&&flash||mode==='MAINT'){box(372,6,112,36,paper);write(mode,428,25,104,28,'center',ink)}
  else write(mode,428,25,104,28,'center',paper)
  write(stamp(s.time),629,25,140,27,'right',paper)
  const tankName=s.drop?'TURBO':'SHOT'
  if(p===0){
   const n=provenCount(s)
-  const rows=[['STATE',stationStatus(s)],['GATES',s.exit?'EXIT OPEN':s.entrance?'ENTRY OPEN':s.magnet?'ENTRY LOCKED':'ENTRY UNLOCK'],
+  const rows=[['STATE',stationStatus(s)],['GATES',s.exit?'EXIT OPEN':s.entrance?'ENTRY OPEN':entryLocked(s)?'ENTRY LOCKED':s.magnet?'UNPROVEN':'ENTRY UNLOCK'],
    ['RESTR',(s.bar>.99?'LOCKED ':s.bar>0?'MOVING ':'RELEASED ')+n+'/12'],['CREW',s.crewClear&&!s.done?'ALL CLEAR':'--'],
    ['WEIGHT',s.mass?lbs(s.mass).toLocaleString()+(s.weightValid?' LB':' LB ?'):'----- LB'],[tankName,psi.tank(s.tank)+(s.mass?' / '+psi.tank(s.targetTank):'')+' PSI'],
    ['SUPPLY',psi.supply(s.air)+' PSI'],['WIND',Math.round(s.wind)+' MPH'+(s.wind>25?' HIGH':'')]]
@@ -131,7 +131,8 @@ export function drawPanel(c,s){
    write('COMP '+(i+1),x+10,y,120,21,'left',col);write(state,x+180,y,70,21,'center',col);write(Math.round(k.temp)+'°F',x+310,y,90,20,'right',col)
   })
   const ph=s.phase
-  const valves=[['FILL',ph==='charging'||ph==='summit'&&s.drop],['VENT',s.ventOpen||['vent','lower','settle'].includes(ph)],[s.drop?'LIFT':'LAUNCH',ph==='lift'||ph==='flight'&&s.t<.6],s.drop?['BRAKE',ph==='summit']:['WEIGH',['weighing','weighed','charging','fillhold','armed','delay','vent'].includes(ph)]]
+  const out=outputs(s)
+  const valves=[['FILL',out[2][2]],['VENT',out[3][2]],[s.drop?'LIFT':'LAUNCH',out[4][2]],s.drop?['BRAKE',ph==='summit']:['WEIGH',out[1][2]]]
   valves.forEach(([n,on],i)=>{
    const x=8+i*158,y=167
    frame(x,y,150,30,2);if(on)box(x+3,y+3,144,24)

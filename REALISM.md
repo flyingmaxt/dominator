@@ -1,0 +1,58 @@
+# Dominator realism and evidence
+
+This build uses the 2026 public guest guidance as its reference season. Earlier imagery, reports about other S&S towers and the player's observations fill gaps. The game is for entertainment. Its simulated controls, alarms, timings and recovery sequences cannot be used to operate a ride.
+
+## What the sources support
+
+| Reference | What it establishes | What remains uncertain |
+| --- | --- | --- |
+| [Dorney Park, Dominator](https://www.sixflags.com/dorneypark/attractions/dominator) | 200 ft structure, Space Shot to 160 ft, Turbo Drop to 175 ft, faster-than-free-fall description, rebounds and a 48 in minimum | The heights are profile targets. They do not specify the position of a particular seat, instantaneous speed, force or the time history. |
+| [Dorney Park 2026 guest accessibility guide](https://media.qrtiger.com/files/2026/06/dp-26-0016-guest-accessibility-guide-2026.pdf#page=25), pp. 18, 20, 25–26 | Shoulder harness, between-the-legs belt, alternate access via the exit and guest restrictions, including loose articles | The alternate-access path, how often it is used and how items are stored are approximations. The game omits strobe effects. |
+| Player's photo of StratosFear Screamer at Alabama Adventure | Central PanelView display, stacked pressure dials, rectangular metal panel, two main control rows and right-hand stop | Used for the desk design. Unreadable legends, auxiliary controls, cabinet dimensions, phone and camera are interpreted. No readable Dorney-specific panel was established. |
+| [Theme Park Review, The Control Panel Enthusiast Thread](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/), sfmman2000, March 14, 2012 | The supplied sequence describes Maliboomer. It includes a green WEIGH control, hydraulic posts, a load-based charge, AUTO and MANUAL, and distinct consequences of DOWN during weigh, fill and launch. The thread also shows StratosFear hardware. | This first-person account concerns another ride. The game's precise delays, button mappings, vent rate and slow return speed are choices for play. |
+| [S&S tower overview](https://www.s-s.com/towers) and Parkvault on [Space Shot](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and [Turbo Drop](https://parkvault.net/2020/11/09/turbo-drops-and-taller-towers-part-9-of-our-freefall-series/) | Pneumatic ride family, load compensation, cylinder and cable concept, lift, summit brake, recharge and drop | The separate air plants, effective pressure curves, damping, top hold, sheaves and travel are model assumptions. No measured tank volumes, valve curves or cycle traces were available. |
+| [S&S Service Bulletin 200117 via ADIPS](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf), 2018 | Several restraint upgrades for a range of 1996–2004 towers | The bulletin alone cannot identify the installed Dorney modification. Ratchets follow the player's report. CLSD and LOCK switches are a game convention. |
+| [OpenStreetMap around Dominator](https://www.openstreetmap.org/#map=17/40.5780/-75.5325), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL | Relative positions and directions of nearby landmarks | Track profiles, terrain, trees, train paths and night lighting are stylized. See README for the earlier imagery and photo references. |
+
+No park operating manual, synchronized multi-angle recording, accelerometer data, authenticated control audio or surveyed station plan was available for this reconstruction.
+
+## Progress against the 110-item roadmap
+
+The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.
+
+| Items | In this build | Remaining work |
+| --- | --- | --- |
+| 1–10 · Logic and feedback | Both towers can cycle repeatedly with the same plant, seated loads, crew and interlock logic. Gate proof, valve indication, summit fill, rejected readings, work lights and neighboring ride sound are connected. Regression tests use the playable Shift class. | Expand browser automation to cover every control surface and graphics level. |
+| 11–20 · References | Current guide, source register, station imagery and the supplied desk and operating account. | Calibrate footage and station geometry, verify sightlines, staffing, actual panels and restraint configuration. |
+| 21–30 · Motion | Finite force onset, pressure-dependent motion, load-sensitive rebound, a motion-dependent handoff to descent, separate slow recovery, height plot and 60 Hz CSV. | Fit multiple measured launches, lifts, summit waits, drops, reversals, docking and force traces. Emergency-stop behavior is simplified. |
+| 31–40 · Pneumatics | Four extending posts, corner reactions from actual seat locations, separate physical and measured mass, disturbances, target charge, pressure-limited receiver flow, compressor heat and duty, and shared weather. | No detailed gas-temperature, cylinder-volume or exhaust model. Independent supply systems are assumed. |
+| 41–50 · Console | StratosFear-inspired console, selector, working service controls and lamps, damped dials, actuator feedback, alarm events, six display pages and two camera modes. | Actual controller scan timing, physical button forces, key removal and authentic terminal screens are unknown. |
+| 51–60 · Restraints and gates | Variable fit, audible detents, buckle and tug gestures, recoil, visible short-bar corrections, gate re-latching, staggered release and exit paths. | The webbing and passengers use animation. Complete contact dynamics, gate inertia, measured latch travel and verified exit hardware remain open. |
+| 61–70 · Crew and guests | Independent checks, operator and technician figures, varied check time, attendant scenarios, parties, seat gaps and optional assistance practice. | Exact staffing, control-by-control hand contact, crowd collision avoidance, conversations and refusals remain open. |
+| 71–80 · Park day | Time, arrivals, light loads, overflow, queue preference, exit boarding, storage props, test cycles, closing, one-sided operation, gusts, relief between loads and throughput statistics. | No live occupied-car handoff, full height-screening interaction, item retrieval sequence or measured attendance model. |
+| 81–90 · Faults | Adjustable frequency and named incidents, load and switch symptoms, alarm history, phone, technician, job-dependent service durations, empty tests and queue attrition. | Long-term component wear, complex fault cascades, full platform-stop choreography, diagnosis dialogue and extended outage scenes are incomplete. |
+| 91–100 · Site | Animated sheaves and posts, nearby park landmarks, passing guests, moving trains, daylight, station and booth lighting. | Surveyed details, exact markings, panoramic matching, measured seasonal sun and authentic night lighting remain open. |
+| 101–110 · Sound and viewpoint | Synthesized tower-specific effects, muffled booth, distance-delayed neighbor transients, captions, guest journey, 12 seat choices, force response and reduced-motion view. | Authentic recordings, acoustic reflections, individual reactions and fully independent accessibility toggles remain open. |
+
+## Comparing a real cycle
+
+Choose the tower and open **Shift log → Carriage height & ride data** after a ride. Save the CSV before starting a new shift. Each row contains simulation seconds, phase, height above dock in metres, upward velocity in metres per second, apparent vertical load in g, tank and receiver pressures in psi, occupancy, physical mass, accepted mass and post extension. The export samples every four physics steps and on phase changes. It retains roughly four minutes.
+
+For an off-ride comparison, track one point on the carriage from a stationary viewpoint. Use multiple fixed tower features for perspective calibration. Align the first visible movement, compare successive peaks and troughs, and record the uncertainty in frame timing and image scale. Only compare peak loads to instrumented measurements. A match to the advertised heights alone is insufficient.
+
+## Example simulated cycles
+
+For a reproducible comparison, start each side separately as a staff Shift with AUTO, startDay at 11, demand 1, fair weather and the program-tests.mjs random generator reset to 45317 for each run. Both first groups in this example had 12 riders. Times are seconds from WEIGH. Heights are measured from the game dock. These are simulated values throughout, including the summit hold and first rebound.
+
+| Event | Space Shot | Turbo Drop |
+| --- | ---: | ---: |
+| Weight captured | 2.40 s | 2.40 s |
+| Start fill | 3.25 s | 3.25 s |
+| Tank at target | 7.34 s | 7.31 s |
+| First upward stroke after weighing | 9.67 s | 8.32 s |
+| Highest point | 159.9 ft at 12.98 s | 175.0 ft at 23.11 s |
+| Downward stroke | 12.98 s | 27.10 s |
+| First trough | 34.9 ft at 16.54 s | 37.7 ft at 30.93 s |
+| Rebound crest | 105.3 ft at 20.01 s | 111.7 ft at 34.55 s |
+| Home | 34.26 s | 49.08 s |
+| Maximum speed | 49.9 mph | 39.6 mph |

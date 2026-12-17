@@ -1,5 +1,9 @@
 // Scripted booth operator with random faults on. Fails if the ride sticks.
 // Usage: node soak.mjs [fault rate multiplier, default 4] [hours of sim time, default 2]
+// Set SEED to replay an incident. AUTO=1 exercises automatic dispatch.
+let seed=Number(process.env.SEED??Date.now())>>>0
+console.log('Soak seed',seed)
+Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const dir=new URL('./',import.meta.url).href
 const {Shift}=await import(dir+'shift.js')
 const {inhibit,touchKey,maint}=await import(dir+'console.js')
@@ -7,6 +11,7 @@ const {find}=await import(dir+'faults.js')
 const rate=Number(process.argv[2]||4),hours=Number(process.argv[3]||2)
 for(const drop of [false,true]){
  const s=new Shift(drop,()=>{});s.faultRate=rate
+ if(process.env.AUTO==='1')s.program='auto'
  const seen={},log=[];let lastCycle=0,lastProgress=0,wait=0,holdFor=0,stuck=null
  const press=k=>{const ok=s.action(k);if(!ok&&s.notice)log.push(s.time.toFixed(0)+' '+s.notice);return ok}
  const total=()=>s.cycles+s.testCycles
@@ -37,6 +42,8 @@ for(const drop of [false,true]){
   if(maint(s)){
    if(s.tech?.stage==='waiting'&&['weighed','armed','fillhold','charging'].includes(s.phase))press('return')
    if(tech||s.tech)continue
+   // A problem on an empty test must also be cleared by release and relock.
+   if(idle&&s.bar===1&&(find(s,'pawl')?.cause==='sticky'||find(s,'prox')?.cause==='harness')){press('bars');continue}
    if(s.testRequired>0){
     if(idle&&!s.bar&&!s.done)press('bars')
     else if(idle&&s.bar===1&&!s.done)press('weigh')
@@ -44,7 +51,6 @@ for(const drop of [false,true]){
     else if(s.phase==='weighed')press('fill')
     else if(s.ready)holdFor=1.2
     else if(idle&&s.done&&s.bar)press('bars')
-    else if(s.phase==='weighed'&&find(s,'weigh'))touchKey(s,'lcCal')
     continue
    }
    if(idle&&s.bar)press('bars')
@@ -57,6 +63,13 @@ for(const drop of [false,true]){
    if(!inhibit(s,'mode'))press('mode')
    continue
   }
+  // Restart a cancelled automatic program only from the dock.
+  if(s.program==='auto'&&!s.sequence&&['weighed','armed','fillhold'].includes(s.phase)){
+   if(s.phase==='weighed'&&find(s,'weigh')?.cause==='rider')press('weigh')
+   else press('return')
+   continue
+  }
+  if(s.sequence)continue
   // Normal run.
   if(idle&&s.done&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
   if(idle&&s.task==='lower'){press('bars');continue}
