@@ -11,6 +11,8 @@ const grid=(k,options)=>'<div class="toolgrid">'+options.map(v=>button(k,v,v)).j
 const heading=text=>'<h3>'+text+'</h3>'
 const info=text=>'<p>'+text+'</p>'
 const num=n=>String(n).padStart(2,'0')
+// The air model runs in °C. The rack shows °F like the compressor readings.
+const f=c=>(c*9/5+32).toFixed(1)+' °F'
 const seats=(op,ok)=>'<div class="seatgrid">'+Array.from({length:12},(_,i)=>button(op,num(i+1),i,ok(i)?'marked':'')).join('')+'</div>'
 const memory=['ledger','hours','cycles','wear','locks','valves','overheat','maxTemp','compressors']
 const key=s=>'dominator-service-v1-'+Number(s.drop)
@@ -102,7 +104,7 @@ export function stationBook(get,io){
    value=Math.floor(s.time*4)
    const c=s.plc,a=s.pneumatics
    $('plant').innerHTML=heading('Control rack')+row('Scan · 60 Hz',c.scans)+row('Safety relay',c.k2?'ON':'OFF')+row('Terminal',c.link?'LINKED':'NO LINK')+row('Input word',c.inputs.toString(2).padStart(5,'0'))+row('Output word',c.out.toString(2).padStart(7,'0'))+row('Seat contacts',c.closed.toString(2).padStart(12,'0'))+row('Lock contacts',c.locked.toString(2).padStart(12,'0'))+
-   heading('Air plant')+row('Ambient',a.ambient.toFixed(1)+' °C')+row('Receiver',a.receiver.toFixed(1)+' °C')+row(s.drop?'Turbo tank':'Shot tank',a.tank.toFixed(1)+' °C')+row('Full charge equivalents',a.used.toFixed(2))+
+   heading('Air plant')+row('Ambient',f(a.ambient))+row('Receiver',f(a.receiver))+row(s.drop?'Turbo tank':'Shot tank',f(a.tank))+row('Full charge equivalents',a.used.toFixed(2))+
    s.comps.map((c,i)=>row('Compressor '+(i+1),Math.round(c.temp)+' °F · '+a.starts[i]+' starts')).join('')+
    heading('Output changes')+c.edges.slice(0,5).map(e=>row(e.at.toFixed(2)+' s',e.bits.toString(2).padStart(7,'0'))).join('')
   }
