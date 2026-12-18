@@ -1,4 +1,4 @@
-import {Simulator,inspect} from './sim.js'
+import {Simulator,inspect,checkOrder} from './sim.js'
 import assert from 'node:assert/strict'
 const frames=[24,30,60,120,144]
 function reach(s,p){
@@ -256,6 +256,13 @@ for(const drop of [true,false]){
  assert(path.length)
  // Every step of the route is open ground, so it leaves through the crew gate.
  ;[a.zone.stand,...path].forEach((p,k,all)=>{const q=all[k+1];if(q)for(let t=0;t<=1;t+=.02)assert(crewOpen(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t,drop))})
+ // The crew's restraint check starts at the nearest seat on their own side
+ // and walks round the car, never through it.
+ const check=inspect(12,[a.zone.inner.x,a.zone.inner.z],a.zone.side),order=[]
+ for(let t=0;t<check.duration;t+=.02){const p=check.at(t);assert(!(Math.abs(p.x)<2.5&&Math.abs(p.z)<2.25));if(p.seat>=0&&p.seat!==order.at(-1))order.push(p.seat)}
+ assert.deepEqual(order,checkOrder(a.zone.side))
+ const near=k=>Math.hypot(layout[k].x-a.zone.inner.x,layout[k].z-a.zone.inner.z)
+ assert(layout.every((_,k)=>near(order[0])<=near(k)+1e-9))
  console.log('Shift boundaries passed',drop?'green':'red')
 }
 

@@ -1,4 +1,5 @@
 import {correction} from './boarding.js'
+import {checkOrder} from './sim.js'
 import {measure,bit,fitGesture} from './inspection.js'
 import {gateFraction} from './drag.js'
 import {layout,Walker,inReach,homePose,inPen} from './platform.js'
@@ -53,7 +54,7 @@ export function platform(getSim,view,blocked,io,sound){
  function next(){
   let s=getSim(),w=get()
   if(!w||blocked()||s.task!=='inspect'||s.runningDesk)return
-  let i=s.verified.findIndex(v=>!v)
+  const i=checkOrder(s.zone?.side??0).find(k=>!s.verified[k])??-1
   if(i>=0)approach(i)
  }
  function beginPart(i,part,point,key){

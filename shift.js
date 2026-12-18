@@ -662,7 +662,9 @@ export class Shift extends Simulator{
     this.checkingRequested=false
     this.clear();this.manual=true
     // Checks start and end at the crew gate: booth side first, all the way round.
-    this.route=inspect(12,[this.zone.inner.x,this.zone.inner.z],4,this.bankSeats)
+    // Start with the seats on the crew's own side, nearest first, and walk
+    // round the car from there, never across it.
+    this.route=inspect(12,[this.zone.inner.x,this.zone.inner.z],this.zone.side,this.bankSeats)
     this.mode('checking')
    }
   }

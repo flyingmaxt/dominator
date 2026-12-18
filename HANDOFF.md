@@ -69,6 +69,14 @@ The user's request: "can you make the camera showing other side to be more reali
 - **CCTV.** `liveFeed` uses a fixed camera bracketed to the far corner light pole (Space Shot −x, Turbo Drop +x), aimed at the hidden seat banks (`cctv` in world.js). The tracking mode and the Monitoring selector are gone. The overlay shows 'PLATFORM' and the park time instead of height and speed.
 - **Verified:** `npm test`; soaks `node soak.mjs 2 4`, `AUTO=1 node soak.mjs 1 2`, `ISSUES=3 SEED=7 node soak.mjs 1 2` and `SEED=2274221666 AUTO=1 node soak.mjs 1 2`, all with no STUCK and no crew in the restricted area while operating; a headless browser run of the full attendant flow and the fence block on the moved pen; booth screenshots of both towers showing the attendant's thumbs up and the new monitor feeds.
 
+### Follow-up: restraint check starts on the crew's own side
+
+The user's report: "why is the operator walking through the tower to check restraints on op side, they should start at restraints closest to them". The AI attendant's check route (`inspect` in sim.js) always started at side 0, the booth side. Once the safe zone moved beside the load gate, its first leg ran straight from the pen through the car and tower.
+
+- `inspect(12,home,this.zone.side,bank)` in shift.js now starts on the crew's own side. `checkOrder(side)` in sim.js gives the order: that side's seats nearest end first, then round the car past each corner. Space Shot checks 6–11 then 0–5; Turbo Drop checks 4–11 then 0–3.
+- The player's **Next seat · N** (walk.js `next`) uses the same order.
+- **Verified:** verify.mjs ("Shift boundaries") now samples the whole AI check route on both towers. It asserts that the route never enters the car's footprint, that the seats are visited in `checkOrder` order, and that the first seat is the nearest one. The old route spent 310 samples (Space Shot) and 127 (Turbo Drop) inside the car. `npm test` passes, and `node soak.mjs 1 2` and `AUTO=1 ISSUES=3 SEED=7 node soak.mjs 1 2` pass with no STUCK and dispatchedAgainstStop 0.
+
 ### Standing rules from the user (do not regress)
 
 - The load attendant is independent. They run the gates, boarding, checks, ENABLE and unloading. The operator never radios them and never tells them to load (Six Flags practice).

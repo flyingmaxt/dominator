@@ -6,6 +6,11 @@ function waypoint(i,u,r){
  let a=i*PI/2
  return [u*Math.cos(a)+r*Math.sin(a),r*Math.cos(a)-u*Math.sin(a)]
 }
+// Seats in checking order from the given side of the car: that side first,
+// nearest end first, then round the car past each corner.
+export function checkOrder(side){
+ return [0,1,2,3].flatMap(j=>{const s=(side+j)%4;return Array.from({length:rows[s]},(_,k)=>starts[s]+k)})
+}
 export function inspect(n,home=[-2.56,2.55],first=0,bank=null){
  let segments=[],start=0,pos=home,angle=first?first*PI/2:2.39,checked=0,distance=0
  function visit(end,face,seat=-1){
