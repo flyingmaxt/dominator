@@ -12,6 +12,7 @@ export const codes={
  weatherDispatch:{points:12,title:'Dispatched during a weather hold'},
  weatherSlow:{points:2,title:'Kept loading after a weather hold was called'},
  abandoned:{points:3,title:'Left the post before relief arrived'},
+ restraintEarly:{points:4,title:'Restraints locked before every guest was seated'},
  unacknowledged:{points:0,title:'Hand signal not acknowledged'}
 }
 export function noteConduct(s,code,detail='',role){

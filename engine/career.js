@@ -150,10 +150,12 @@ export function planShift(c){
  const first=train||certified[Math.floor(r()*certified.length)]
  let second=train&&certified.length?certified[Math.floor(r()*certified.length)]:train||certified[Math.floor(r()*certified.length)]
  // Rotations normally move you to the other position on the same tower.
- const sameTower=certified.find(p=>posts[p].tower===posts[first].tower&&p!==first)
+ const sameTower=certified.find(p=>posts[p].ride===posts[first].ride&&posts[p].tower===posts[first].tower&&p!==first)
  if(!train&&sameTower)second=sameTower
  const rotations=[{post:first,minutes:30,training:first===train},{post:second,minutes:30,training:second===train}]
  if(kind==='open'&&c.lead)rotations[0]={post:path.find(p=>posts[p].role==='operator'&&c.certs[p])||first,minutes:30,training:false,opening:true}
+ // A shift stays on one ride: both rotations are worked on the same page.
+ if(posts[rotations[1].post].ride!==posts[rotations[0].post].ride)rotations[1]={...rotations[0],opening:false}
  const notes=[]
  // A neighbouring unit of the same ride down for the day.
  const units=rideOf(first)?.units||[]

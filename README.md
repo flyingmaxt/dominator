@@ -206,6 +206,17 @@ Riders reach for the handles as the harness comes down. One hand moves to the bu
 
 [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) provided the wider context. Pennsylvania’s [2018–20](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2018_2020/MapServer) and [2021–23](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023/MapServer) imagery informed the angled queue, five grouped canopies, two offset shelters and building footprint. The Queue camera shows this reconstruction. Trees, fabric, perspective and image resolution obscure individual rails and gate positions. Those connections, the use and interior of the building and the exact staffing pattern are estimates. The manual gate and electromagnetic lock follow the player's description. The all-clear button and exit controls are game design choices. The surrounding midway is stylized. Approximate landmark positions use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
+## Demon Drop
+
+The second ride, at `dist/DemonDrop.html` (the root `index.html` links both). Demon Drop is an Intamin first-generation Freefall: four riders per car in over-the-shoulder harnesses, a 131 ft tower, a 60 ft drop and 55 mph at the bottom of the pull-out curve. The simulated car reaches about 54.5 mph there.
+
+- **Operator.** The console beside the platform has E-STOP (X), FAULT RESET (F), ENTRY GATE (M), EXIT GATE (U), RESTRAINT RELEASE (R), RESTRAINT LOCK (L) and DISPATCH (D), plus the crew ENABLE lamp. Buttons flash when available and stay lit while active. The status display shows sensed signals only: section occupancy, gates, ENABLE, each seat's LOCK and CLSD switches, wind and faults. DISPATCH needs every seat locked and closed, both gates locked, ENABLE held, the transfer clear, no wind hold and no fault. The maintenance phone (T) is the only call.
+- **Attendant.** Decide at the 48 in marker (I rides, R too short). After the lock, check all four seats (1–4), empty seats included: each check pushes the harness to the last click and sends loose articles to the bin. Then give the thumbs up (H) and hold ENABLE (C) until the car moves. Show the closed fist (J) only after fixing an issue. Stop (S) drops ENABLE. There is no radio between the posts.
+- **The cycle.** Six cars run nose to tail. A dispatched car rolls backwards into the tower, is lifted, slides out over the drop track, hangs two to five seconds and falls. It brakes on its back, is righted, dips under the brake run and waits in the return line. Each section holds one car.
+- **Faults.** A car can stop short of the drive wheels at the end of the brake run, which holds everything behind it until maintenance pushes it on. A harness switch can read open with the harness down. Wind over the limit holds the lift.
+- **Views.** Post (your console or the platform), Tower, and Ride, from seat 1 of the car furthest along.
+- **Career.** Demon Drop adds two posts to the shared career. Clocking in for a shift on the other ride opens that ride's page.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.
@@ -259,6 +270,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - riders.js plans each load's guest incidents and resolves them at the seat, after the all-clear and at unload. It keeps the platform feed and the crew's hand signals.
 - rider-pose.js follows the restraint hinge, belt and rider motion in seat coordinates.
 - people-tests.mjs checks animation continuity, hand contact and the first-person inspection arm.
+- rides/demon-drop/: sim.js (cars, sections, physics, station, simulated crew), queue.js, day.js, shift.js, view.js (three.js), main.js (console, platform panel, career) and page.html. dd-tests.mjs covers it.
 - people.js skins and poses the bundled MakeHuman people. people/ holds the generated data. Regenerate it with tools/people.py (see HANDOFF.md).
 - page.html defines the responsive layout, camera panel viewport and guide.
 - main.js connects the controls, gauges, audio and two simulations.

@@ -9,7 +9,7 @@ import {smooth} from './sim.js'
 import {SUN,skyMaterial,environment,weather,grassTexture,pavingTexture,worldMapped,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
-import {poseRider,tongue} from './rider-pose.js'
+import {poseRider,tongue} from '../../engine/rider-pose.js'
 import {walkoffProgress} from './riders.js'
 const pi=Math.PI, tau=2*pi, white=0xeff2ed, navy=0x123159, steel=0x8d9eaa, dark=0x18212b, red=0xef3317, gold=0xffb50b
 const V=(...a)=>new T.Vector3(...a)

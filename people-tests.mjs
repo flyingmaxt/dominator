@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Texture,TextureLoader,Vector3} from 'three'
 import {Person,crewPose,lookFor,variants} from './engine/people.js'
-import {poseRider} from './rides/dominator/rider-pose.js'
+import {poseRider} from './engine/rider-pose.js'
 import {smooth} from './rides/dominator/sim.js'
 
 TextureLoader.prototype.load=()=>new Texture()

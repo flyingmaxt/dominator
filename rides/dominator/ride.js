@@ -15,5 +15,6 @@ export const dominator=addRide({
  path:['att0','att1','op0','op1'],
  // The pace the simulated crew holds with a full queue, in seconds per dispatch.
  targetInterval:165,
- minHeight:48
+ minHeight:48,
+ page:'Dominator.html'
 })

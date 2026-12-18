@@ -1,7 +1,9 @@
 import {Vector3} from 'three'
-import {smooth} from './sim.js'
-import {lookFor,standPose,walkPose,idle,blendHands} from '../../engine/people.js'
+import {lookFor,standPose,walkPose,idle,blendHands} from './people.js'
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 
+// Seat space for an over-the-shoulder harness seat: hips over the pan near
+// y .95, the harness hinge at (0, 1.69, .105), legs hanging forward (+z).
 const V=(...a)=>new Vector3(...a),pi=Math.PI
 // Solve the two arm segments about an outward elbow pole. Targets use
 // the same hinge and belt transforms as the seat hardware, in seat space.

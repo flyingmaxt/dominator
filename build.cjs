@@ -1,5 +1,11 @@
 const fs=require('fs'),esbuild=require('esbuild')
-let code=esbuild.buildSync({entryPoints:['rides/dominator/main.js'],loader:{'.mp3':'dataurl'},bundle:true,minify:true,write:false,target:'es2020'}).outputFiles[0].text
-let page=fs.readFileSync('page.html','utf8').replace('/*BUNDLE*/',()=> '/*\n'+fs.readFileSync('THREE-LICENSE.txt','utf8')+'*/\n'+code.replace(/<\/script/gi,'<\\/script'))
-fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/Dominator.html',page)
-fs.writeFileSync('preview.html',page)
+// One single-file page per ride. Both share the engine and the career save.
+const license='/*\n'+fs.readFileSync('THREE-LICENSE.txt','utf8')+'*/\n'
+function page(entry,template,out){
+ const code=esbuild.buildSync({entryPoints:[entry],loader:{'.mp3':'dataurl'},bundle:true,minify:true,write:false,target:'es2020'}).outputFiles[0].text
+ const html=fs.readFileSync(template,'utf8').replace('/*BUNDLE*/',()=>license+code.replace(/<\/script/gi,'<\\/script'))
+ fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/'+out,html)
+ return html
+}
+fs.writeFileSync('preview.html',page('rides/dominator/main.js','page.html','Dominator.html'))
+page('rides/demon-drop/main.js','rides/demon-drop/page.html','DemonDrop.html')

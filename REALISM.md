@@ -40,6 +40,24 @@ The morning inspection, nightly report, hand signal acknowledgments, crew rotati
 - **Height check.** The 48 in minimum is Dorney's published requirement. How the marker reads, the one-inch descriptions and the consequences of a wrong call are game design.
 - **Demand curve.** Quiet after opening, an early-afternoon peak, a dinner dip and an evening bump. This is a plausible shape, not measured attendance.
 
+## Demon Drop: what is sourced and what is assumed
+
+Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and fan pages could not be opened from the build environment, so these facts come from search summaries of those pages.
+
+| Fact | Source | Use |
+|---|---|---|
+| Intamin first-generation Freefall, opened at Cedar Point in 1983, moved to Dorney Park, opened July 8, 2010; listed as operating | Wikipedia (Demon Drop) | Guide text |
+| 131 ft tower, 60 ft drop, 55 mph, 48 in minimum | Wikipedia infobox and mirrors | Geometry, speed check, height marker |
+| 4 riders per vehicle; 6 vehicles | Wikipedia infobox (Coasterpedia gives 8 for the generic model) | Seats and car count |
+| Over-the-shoulder harnesses | Ride descriptions | Seats |
+| Boards at ground level, moves backwards to the rear base of the tower, lifted to the top, slides forward and hangs over the drop track, released | Cedar Point fan wiki, Pointbuzz forum, park descriptions | Cycle sequence |
+| Riders end on their backs; fin brakes; the car is righted, drops under the track and rolls back to the station | Pointbuzz forum, fan wiki | Brake run and return |
+| Sensors make each car clear an area before the next is released | Fan wiki ("103 sensors") | One car per section |
+| A car can stop short of the drive wheels at the end of the runout | Pointbuzz forum | Short-stop fault |
+| Lift in about six seconds | Fan wiki | Lift speed (6 m/s cap) |
+
+Assumptions, all game design: the layout (station in front of the tower under the pull-out curve, return line under the brake run, queue switchbacks); the curve radius (chosen so the speed at the bottom matches the published 55 mph); brake rate and length; the two-to-five-second hang; the righting time; one platform for unload and load; the console, its buttons and the status display; gate and lock procedure; the wind limit; the fault list and repair times; and the paint. If you know the real console or station procedure, it should replace these.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

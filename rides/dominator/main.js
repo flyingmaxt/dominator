@@ -1,4 +1,4 @@
-import './ride.js'
+import '../index.js'
 import {careerScreens} from '../../engine/careerui.js'
 import {stationBook} from './station.js'
 import {acknowledge} from './operations.js'
@@ -333,7 +333,7 @@ function startShift(job,over={}){
  if(paused)pause()
 }
 const book=stationBook(()=>sim,{blocked,phone:callMaint,enabled:()=>enabled})
-const careerMode=careerScreens({startShift,takePost,postFree,getSim:()=>sim,roles})
+const careerMode=careerScreens({startShift,takePost,postFree,getSim:()=>sim,roles,ride:'dominator'})
 let warning=''
 const foot=platform(()=>sim,view,()=>blocked()||watching,{
  init:initSound,release:clearPress,guided:()=>guided,

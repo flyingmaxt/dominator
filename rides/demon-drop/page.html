@@ -1,0 +1,182 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demon Drop · Ride crew</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eef3f6;background:#161c22;--mono:Menlo,Consolas,monospace;--accent:#fac65a;--green:#81f5ba}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:560px;user-select:none;-webkit-user-select:none}
+button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #29adff;outline-offset:2px}svg{width:17px;height:17px}
+[hidden]{display:none!important}
+header,.brand,nav,.tools,nav button,.counter,.switch,.switch button,.views,.views button,.status h2,.row,.crewbar,.crewbar button,.toolbar,.toolbar button,.keyset{display:flex;align-items:center}
+header{min-height:62px;background:#141b23;border-bottom:1px solid #000;gap:2.25vw;padding:0 1.75vw;box-shadow:0 2px 8px #0003;z-index:3}
+.brand svg{height:34px;width:32px}
+.brand small{font:650 10px Arial;letter-spacing:1.8px;margin-left:10px;color:#bec8d1;border-left:1px solid #ffffff30;padding:4px 0 4px 16px}
+dialog{color:#f7f8fa;background:#202933;border:1px solid #ffffff30;border-radius:14px;width:min(93vw,495px);padding:22px 25px;box-shadow:0 20px 100px #0009;user-select:text}
+dialog::backdrop{background:#08111bbc;backdrop-filter:blur(4px)}
+dialog h2{margin:0;font-size:22px}dialog p,dialog li{line-height:1.46;color:#d6dce3;font-size:14px}dialog ol{padding-left:20px}dialog li{margin-bottom:7px}dialog b{color:white}dialog small{display:block;color:#b5c1cc;line-height:1.5}
+dialog a{color:#a6ddff}dialog button{background:var(--accent);color:#15191a;width:100%;border-radius:6px;padding:11px;font-weight:700;margin-top:14px}
+#career,#review{width:min(95vw,620px);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,28px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35;color:#e8f1f6}
+#career::backdrop,#review::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
+#career h2,#review h2{font-size:26px;letter-spacing:-.6px;margin:6px 0 4px}
+#career h3,#review h3{font-size:11px;color:#ffcb6d;letter-spacing:1.15px;text-transform:uppercase;margin:20px 0 8px}
+#career p,#review p{font-size:13px;line-height:1.5;color:#c7d6e2;margin:6px 0}
+.card{border:1px solid #ffffff26;background:#ffffff09;border-radius:10px;padding:14px 16px;margin-top:10px}
+.card strong{font-size:17px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+.facts div{background:#ffffff0c;border-radius:7px;padding:8px 10px;font-size:12px;color:#aebfcf}
+.facts b{display:block;font-size:15px;color:white;margin-top:2px}
+.rows div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid #acbfd11f;color:#c6d6e2}
+.rows b{color:white;text-align:right}
+.score{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;text-align:center}
+.score div{background:#ffffff0c;border-radius:7px;padding:8px 2px;font-size:11px;color:#aebfcf}
+.score b{display:block;font-size:20px;color:white}
+#career .go,#review .go,#careerOpen{background:#ffca68;color:#141a21;font-weight:700;border-radius:8px;padding:12px;width:100%;margin-top:12px}
+#careerOpen{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0 0 14px;gap:3px}
+#roles #careerOpen small{font-weight:500;color:#3a3020;font-size:12px;margin:0}
+#career .quiet,#review .quiet{background:#314353;color:#e8f1f6;border-radius:8px;padding:9px 12px;margin-top:10px}
+#career input{width:100%;padding:10px;border-radius:7px;border:1px solid #ffffff40;background:#0d1720;color:white;font-size:15px;margin-top:6px}
+.warnline{color:#ffb4a8!important}
+#careerHud{font:600 12px var(--mono);color:#ffd377;border:1px solid #ffd37755;border-radius:6px;padding:5px 9px;white-space:nowrap}
+#careerHud.due{background:#ffca68;color:#141a21}
+#roles{width:min(94vw,466px);padding:clamp(18px,3vw,30px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35}
+#roles::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
+#roles h2{font-size:30px;letter-spacing:-.8px;margin:7px 0 19px}
+.eyebrow{font:700 11px var(--mono);letter-spacing:2px;color:#ffd377}
+#roles .switch{pointer-events:auto;opacity:1;gap:5px}
+#roles .switch button{margin:0;padding:11px 5px;font-size:14px;background:transparent;color:#abbbcb}
+#roles .switch button[aria-pressed=true]{background:#34485b;color:white}
+#roles [data-job]{display:flex;align-items:center;text-align:left;gap:16px;border:1px solid #ffffff26;background:#ffffff09;padding:18px;color:white;font-size:18px;border-radius:10px}
+#roles [data-job]:is(:hover,:focus-visible){background:#42556a55;border-color:#ffc55b}
+#roles svg{width:29px;height:29px;flex:none;color:#ffcb61}
+#roles small{font-weight:400;font-size:13px;margin-top:5px;color:#c3d0df}
+#roles .note{font-size:12px;margin:17px 0 0}
+.prefs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.prefs label,#log label{font-weight:600;font-size:12px;color:#d6e0e9;display:block}
+select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px inherit;padding:9px;border-radius:6px;width:100%;margin-top:5px}
+#roles summary{color:#afd8ed;font-weight:600;cursor:pointer;font-size:13px}
+#roles .switch{pointer-events:auto;opacity:1;gap:5px}
+#roles .switch button{margin:0;padding:11px 5px;font-size:14px;background:transparent;color:#abbbcb}
+#roles .switch button[aria-pressed=true]{background:#34485b;color:white}
+#roles [data-job]{display:flex;align-items:center;text-align:left;gap:16px;border:1px solid #ffffff26;background:#ffffff09;padding:18px;color:white;font-size:18px;border-radius:10px}
+#roles [data-job]:is(:hover,:focus-visible){background:#42556a55;border-color:#ffc55b}
+#roles svg{width:29px;height:29px;flex:none;color:#ffcb61}
+#roles small{font-weight:400;font-size:13px;margin-top:5px;color:#c3d0df}
+#roles .note{font-size:12px;margin:17px 0 0}
+#job{border-left:3px solid #ed5458;padding:4px 10px;font-size:13px;font-weight:600}
+#newShift{background:#334353;border-radius:6px;font-weight:650;padding:7px 11px;white-space:nowrap}
+nav{margin-left:auto;display:flex;align-items:center;gap:16px}.counter{display:flex;gap:6px;color:#adbbc9;font-size:12px}.counter b{color:#fff;font:600 14px var(--mono)}
+.tools{display:flex;align-items:center;gap:6px;padding-left:12px;border-left:1px solid #ffffff2c}.tools button{padding:8px;border-radius:6px;font-weight:550;font-size:13px;color:#e0e7ed}.tools button:hover{background:#ffffff1a}
+#newShift{background:#334353;font-weight:650;padding:7px 11px}#job{border-left:3px solid #ed5458;padding:4px 10px;font-size:13px;font-weight:600}
+.brand{color:#fff;display:flex;align-items:center;gap:6px}.brand i{color:#e93b2f;font-style:normal}
+header{min-height:58px;gap:20px}
+nav a{color:#bfd0de;font-size:13px;text-decoration:none;padding:8px;border-radius:6px}nav a:hover{background:#ffffff1a}
+.workspace{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,30vw,440px);min-height:0}
+main{position:relative;overflow:hidden;min-height:0;background:#5a7085}
+main canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.glass{position:absolute;background:#101a25e8;border:1px solid #ffffff40;box-shadow:0 3px 12px #0002;backdrop-filter:blur(9px);border-radius:10px}
+.status{top:18px;left:18px;padding:12px 16px;pointer-events:none;max-width:min(420px,60%)}
+.status h2{font-size:16px;margin:0}.status p{font-size:13px;color:#dce5ec;margin:4px 0 0}
+.stats{right:18px;top:18px;padding:6px 12px;min-width:132px;pointer-events:none}
+.stats .row{display:flex;gap:8px;font-size:12px;color:#c8d0d9;line-height:27px}.stats .row+.row{border-top:1px solid #ffffff21}
+.row b{margin-left:auto;color:white;font:600 14px var(--mono)}.stats small{width:26px;font-size:11px;color:#cbd4dc}
+.views{bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px}
+.views button{border-radius:6px;padding:8px 13px;font-size:13px;font-weight:600;color:#c6d1d9}
+.views button[aria-pressed=true]{background:#f6f8fa;color:#182329}
+#feed{left:18px;bottom:70px;width:min(360px,44%);max-height:30%;overflow:hidden;margin:0;padding:8px 12px;list-style:none;font-size:12px;color:#dbe6ee}
+#feed li{padding:3px 0;border-bottom:1px solid #ffffff14}#feed li b{color:#ffd377}
+aside{background:linear-gradient(132deg,#36414c,#252d35 30%,#171e25 99%);border-left:2px solid #05090d;overflow:auto;padding:16px}
+aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2cfdb;margin:14px 0 8px}
+.panel{background:linear-gradient(#59626b,#3b434b);border-radius:8px;padding:14px;box-shadow:0 3px 0 #1a1f25,inset 0 1px #ffffff40;display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px}
+.pb{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 9.5px Arial;letter-spacing:.4px;color:#f2f2f2;text-align:center;line-height:1.15}
+.pb i{display:block;width:50px;height:50px;border-radius:50%;border:5px solid #c9cdd1;box-shadow:0 3px 0 #22272c,inset 0 -4px 6px #0007;background:var(--c,#444)}
+.pb i{filter:brightness(.42) saturate(.7)}
+.pb.on i{filter:none;box-shadow:0 3px 0 #22272c,0 0 16px var(--c),inset 0 -4px 6px #0005}
+.pb.flash i{animation:flash 1s steps(1) infinite}
+@keyframes flash{50%{filter:none;box-shadow:0 3px 0 #22272c,0 0 16px var(--c),inset 0 -4px 6px #0005}}
+.pb:active i{transform:translateY(2px)}
+.pb.estop i{width:62px;height:62px;background:radial-gradient(circle at 40% 35%,#ff6b5c,#c4140a 60%);border-color:#f2c230;filter:none}
+.pb small{font:600 9px var(--mono);color:#c8ced4}
+.hmi{background:#071017;border:2px solid #2a3540;border-radius:6px;padding:10px;font:600 11px var(--mono);color:#9fe8c0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.hmi .full{grid-column:1/-1}.hmi .off{color:#38515f}.hmi .bad{color:#ff8a7a}.hmi .warn{color:#ffd377}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seat{background:#1b242d;border:1px solid #455160;border-radius:7px;padding:8px 6px;font-size:11px;color:#c8d4de;text-align:center;min-height:86px;display:flex;flex-direction:column;gap:4px;align-items:center}
+.seat b{font-size:15px;color:white}.seat.done{border-color:#4bd193}.seat.issue{border-color:#ffd377}
+.seat button,.crewbtn{background:linear-gradient(#ffe18c,#ffbb47);color:#271e11;border-radius:5px;padding:6px 8px;font-weight:700;font-size:11px;width:100%}
+.seat button:disabled,.crewbtn:disabled{background:#3a4652;color:#8796a3;cursor:default}
+.crewrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.crewbtn.hold.on{background:#4bd193}
+#radioLog{list-style:none;padding:0;margin:0;font-size:12px;color:#d6e0e9}#radioLog li{padding:4px 0;border-bottom:1px solid #ffffff14}
+.note2{font-size:12px;color:#b9c8d4;line-height:1.45}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#10171eb3;z-index:4}
+#overlay button{background:white;color:#13202b;border-radius:8px;font-weight:700;padding:13px 23px}
+@media(max-aspect-ratio:1/1){.workspace{grid-template-columns:1fr;grid-template-rows:55vh auto}aside{border-left:0;border-top:2px solid #05090d}}
+</style></head><body>
+<header><div class="brand">DEMON <i>DROP</i><small>DORNEY PARK</small></div>
+<span id="job">Shift selection</span>
+<nav><div id="careerHud" hidden></div><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><a href="Dominator.html">Dominator ↗</a><button id="speed" title="Simulation speed">1×</button><button id="help">Guide</button><button id="pause">Pause</button></div></nav></header>
+<div class="workspace">
+<main>
+<canvas id="scene" aria-label="Demon Drop. Drag to look around."></canvas>
+<div class="glass status" role="status"><h2 id="title">Choose a shift</h2><p id="hint"></p></div>
+<div class="glass stats"><div class="row">Car<b id="carNo">–</b><small></small></div><div class="row">Height<b id="height">0</b><small>ft</small></div><div class="row">Speed<b id="speedo">0</b><small>mph</small></div></div>
+<ol class="glass" id="feed" aria-live="polite" hidden></ol>
+<div class="glass views"><button data-view="post" aria-pressed="true">Post</button><button data-view="tower" aria-pressed="false">Tower</button><button data-view="ride" aria-pressed="false">Ride</button></div>
+<div id="overlay" hidden><button id="resume">Resume</button></div>
+</main>
+<aside>
+<section id="opPanel">
+ <h3>Operator console</h3>
+ <div class="panel">
+  <button class="pb estop" data-cmd="estop"><i></i>E-STOP<small>X</small></button>
+  <button class="pb" data-cmd="reset" style="--c:#4b8dff"><i></i>FAULT RESET<small>F</small></button>
+  <button class="pb" data-cmd="entry" style="--c:#4bd17a"><i></i>ENTRY GATE<small>M</small></button>
+  <button class="pb" data-cmd="exit" style="--c:#4b9dff"><i></i>EXIT GATE<small>U</small></button>
+  <button class="pb" data-cmd="release" style="--c:#ffd030"><i></i>RESTRAINT RELEASE<small>R</small></button>
+  <button class="pb" data-cmd="lock" style="--c:#ffd030"><i></i>RESTRAINT LOCK<small>L</small></button>
+  <button class="pb" data-cmd="dispatch" style="--c:#38f07a"><i></i>DISPATCH<small>D</small></button>
+  <div class="pb" id="enableLamp" style="--c:#ffffff"><i></i>ENABLE<small>crew</small></div>
+ </div>
+ <h3>Status display</h3>
+ <div class="hmi" id="hmi"></div>
+ <h3>Maintenance phone</h3>
+ <button class="crewbtn" id="callMaint">Call maintenance · T</button>
+ <ol id="radioLog"></ol>
+</section>
+<section id="attPanel" hidden>
+ <h3>Car at the platform</h3>
+ <div class="seats" id="seats"></div>
+ <div id="markerBox" hidden><h3>Height marker</h3><p class="note2" id="markerText"></p><div class="crewrow"><button class="crewbtn" id="admit">Rides · I</button><button class="crewbtn" id="refuse">Too short · R</button></div></div>
+ <h3>Hand signals to the operator</h3>
+ <div class="crewrow"><button class="crewbtn" id="thumbs">Thumbs up · H</button><button class="crewbtn" id="fist">Closed fist · J</button></div>
+ <div class="crewrow"><button class="crewbtn" id="stopSig">Stop · S</button><button class="crewbtn hold" id="enable">Hold ENABLE · C</button></div>
+ <p class="note2">Check every seat, the empty ones too: push the harness down to the last click and pull up on it, and send loose articles to the bin. Then give the thumbs up and hold ENABLE until the car leaves.</p>
+</section>
+</aside>
+</div>
+<dialog id="roles" aria-labelledby="choose">
+ <div class="eyebrow">DORNEY PARK &nbsp; / &nbsp; DEMON DROP</div>
+ <h2 id="choose">Choose your shift</h2>
+ <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
+ <div class="prefs">
+  <label>Start time<select id="startHour"><option value="11">11:00 · Morning</option><option value="15">15:00 · Afternoon</option><option value="19.6">19:36 · Sunset</option><option value="21.9">21:54 · Last rides</option></select></label>
+  <label>Attendance<select id="crowd"><option value="1">Typical</option><option value=".55">Quiet</option><option value="1.6">Busy</option></select></label>
+  <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Strong gusts</option><option value="rain">Rain</option><option value="storm">Thunderstorms · lightning hold</option></select></label>
+  <label>Faults<select id="risk"><option value="0">Off</option><option value=".5">Occasional</option><option value="3">Frequent</option></select></label>
+ </div>
+ <div class="postlist" style="display:grid;gap:10px">
+  <button data-job="operator"><span>Operator<small>Run the console: gates, restraints and dispatch on the attendant's signal.</small></span></button>
+  <button data-job="attendant"><span>Load attendant<small>Check four harnesses, mind the height marker, signal the operator.</small></span></button>
+  <button data-job="staff"><span>Watch the crew<small>Both posts run themselves. Try the Ride view.</small></span></button>
+ </div>
+ <small class="note">The console and procedure are a game reconstruction. See the guide for what is known about the ride and what is assumed.</small>
+ <button id="cancelShift">Resume current shift</button>
+</dialog>
+<dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
+<dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
+<dialog id="guide"><h2>Demon Drop</h2>
+ <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Four riders sit side by side in over-the-shoulder harnesses. The car rolls backwards from the platform into the rear of the tower, is lifted to the top, slides forward over the drop track and hangs there a moment before it is released: about 60 ft of free fall, then a curve that lays the riders on their backs, fin brakes, and a section that rights the car, drops it under the track and rolls it back to the station.</p>
+ <p><b>Operator.</b> Release the restraints and unlock the EXIT when a car comes back. Lock the EXIT and unlock the ENTRY when it is empty. Lock the ENTRY once the group is seated, then RESTRAINT LOCK. Wait for the attendant's thumbs up and ENABLE, then DISPATCH. Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: unload, and do not dispatch.</p>
+ <p><b>Attendant.</b> Mind the height marker, then check all four seats once the restraints lock, empty seats included. Give the thumbs up only when every seat is checked, and hold ENABLE until the car moves. Show a closed fist after you fix an issue. Stop (crossed arms) drops ENABLE.</p>
+ <p><b>Assumptions.</b> Published facts used: 131 ft tower, 60 ft drop, 55 mph, four riders per car, six vehicles, 48 in minimum, over-the-shoulder harnesses, fin brakes, sensors that keep cars a section apart. The console, the station layout, timings, the number of sections and the fault list are reconstructions.</p>
+ <button onclick="this.closest('dialog').close()">Close</button>
+</dialog>
+<script>/*BUNDLE*/</script></body></html>

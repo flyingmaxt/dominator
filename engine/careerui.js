@@ -1,7 +1,7 @@
 // Career screens and the clock: the next scheduled shift, clock in, rotation
 // timing, clock out and the evaluation. Rules live in career.js; the ride's
 // own text (park, crew, teaser) comes from its addRide() definition.
-import {rides,posts,path,newCareer,planShift,snapshot,scoreRotation,fileShift,titleOf,rate,standing,longDate,weatherNames,nextTraining,signOff,restoreCareer,rating} from './career.js'
+import {rides,rideOf,posts,path,newCareer,planShift,snapshot,scoreRotation,fileShift,titleOf,rate,standing,longDate,weatherNames,nextTraining,signOff,restoreCareer,rating} from './career.js'
 import {noteConduct} from './conduct.js'
 import {clock} from './park.js'
 
@@ -14,7 +14,10 @@ const hhmm=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60
 const crowdName=c=>c>=1.3?'Very busy':c>=1.05?'Busy':c>=.8?'Typical':'Quiet'
 const kindName={open:'Opening',mid:'Mid shift',close:'Closing'}
 
-export function careerScreens({startShift,takePost,postFree,getSim,roles}){
+// ride is the id of the ride this page runs. A shift on another ride's post
+// opens that ride's page, which clocks in on arrival (#clock-in).
+// dayDone(s) says the unit has closed for the day, so a rotation can end.
+export function careerScreens({startShift,takePost,postFree,getSim,roles,ride,dayDone}){
  const dialog=id('career'),body=id('careerBody'),review=id('review'),hud=id('careerHud')
  let c=load(),live=null
  function load(){try{return restoreCareer(localStorage.getItem(KEY))}catch{return null}}
@@ -54,7 +57,7 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
   html+='<h3>Positions</h3><div class="rows">'+path.map(k=>{
    const t=c.training[k]||[],passed=t.filter(x=>x>=signOff.overall).length
    return '<div><span>'+esc(posts[k].name)+'</span><b>'+(c.certs[k]?'Certified':k===train?'Training · '+passed+' of '+signOff.shifts:'Not yet')+'</b></div>'
-  }).join('')+'<div><span>Lead ride operator</span><b>'+(c.lead?'Promoted':'All four positions and six strong shifts')+'</b></div></div>'
+  }).join('')+'<div><span>Lead ride operator</span><b>'+(c.lead?'Promoted':'Every position and six strong shifts')+'</b></div></div>'
   if(c.discipline.length)html+='<h3>Discipline record</h3><div class="rows">'+c.discipline.slice(0,6).map(d=>'<div><span>'+esc(d.date)+' · '+esc(d.text)+'</span><b>'+esc(d.level)+'</b></div>').join('')+'</div>'
   if(c.shifts.length)html+='<h3>Recent shifts</h3><div class="rows">'+c.shifts.slice(0,8).map(s=>'<div><span>'+esc(s.date)+' · '+kindName[s.kind]+' · '+esc(s.rating)+'</span><b>'+s.overall+' · '+money(s.pay)+'</b></div>').join('')+'</div>'
   if(c.notes.length)html+='<p>'+esc(c.notes[0])+'</p>'
@@ -71,7 +74,8 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
  })
  dialog.oncancel=e=>{e.preventDefault();dialog.close();roles.showModal()}
  function clockIn(){
-  const p=c.plan,r=p.rotations[0],post=posts[r.post]
+  const p=c.plan,r=p.rotations[0],post=posts[r.post],there=rideOf(r.post)
+  if(ride&&there&&there.id!==ride&&there.page){save();location.href=there.page+'#clock-in';return}
   dialog.close()
   startShift(post.role,{tower:post.tower,startHour:p.start,crowd:p.crowd*(p.neighborDown?1.2:1),weather:p.weather,neighbor:p.neighborDown?'closed':'open',
    risk:post.role==='operator'?'.12':'.12',guests:'normal',program:'auto',tutorial:false,expert:false,hints:r.training?true:undefined,
@@ -86,7 +90,7 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
   return out
  }
  // The station is in a state a relief can take over, or the unit has closed.
- const handover=s=>postFree(s)||s.closing&&s.closed&&!s.count&&s.phase==='idle'&&!s.done&&!s.bar
+ const handover=s=>postFree(s)||(dayDone?dayDone(s):s.closing&&s.closed&&!s.count&&s.phase==='idle'&&!s.done&&!s.bar)
  function step(){
   if(!live)return
   const s=getSim(),r=live.plan.rotations[live.rot],left=r.minutes*60-(s.time-live.start)
@@ -133,6 +137,11 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
  id('reviewBody').addEventListener('click',e=>{if(e.target.closest('[data-r]')){review.close();open()}})
  review.oncancel=e=>{e.preventDefault();review.close();open()}
  teaser()
+ // Arriving from another ride's page to start a scheduled shift here.
+ if(location.hash==='#clock-in'){
+  history.replaceState(null,'',location.pathname+location.search)
+  if(c?.status==='active'&&c.plan&&rideOf(c.plan.rotations[0].post)?.id===ride)setTimeout(clockIn)
+ }
  return {
   step,open,
   get active(){return !!live},
