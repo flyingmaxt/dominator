@@ -14,10 +14,15 @@
 //    track, upright again, and rolls back to the station;
 //  - a car may not enter the lift until the previous car has completed its
 //    descent;
-//  - the operator holds a DISPATCH ENABLE button while pressing each car's
-//    dispatch button.
-// Everything else is a game assumption: exact dimensions, speeds, the gates,
-// the restraint lock and release, the status display and the fault list.
+//  - the operator console (a photograph of the real panel): keyed OPERATION
+//    MODE and PARK RIDE ENABLE, ACKNOWLEDGE, EMERGENCY RESET, a PanelView Plus
+//    1000 touch screen with PANELVIEW ENABLE, E-STOP LOCKOUT and ESTOP, RIDE
+//    START / STOP, STATION START / STOP, DISPATCH CAR 1-3 and CAR 1-3
+//    RESTRAINT RELEASE. There is no gate or restraint-lock button on it.
+// Everything else is a game assumption: exact dimensions, speeds, what each
+// button does beyond its label, that CAR 1 is the front load position, that
+// the attendant works the gates, that the harnesses lock themselves as a
+// ratchet when pulled down, the screen pages and the fault list.
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {demonDrop} from './ride.js'
@@ -83,10 +88,13 @@ export class DemonDrop{
  constructor({role='operator',cars=6,faultRate=0}={}){
   this.role=role;this.faultRate=faultRate
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
-  this.closed=false;this.tech=null;this.power=true;this.estop=false
+  this.closed=false;this.tech=null;this.power=true
+  // Console state. A shift starts with the ride running.
+  this.estop=false;this.lockout=false;this.tripped=false;this.parkEnable=true;this.mode='auto'
+  this.rideOn=true;this.stationOn=true;this.alarm=false
   this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
-  this.entry=false;this.exit=false;this.dispatchEnable=false;this.signal=null;this.signalAt=-9
+  this.entry=false;this.exit=false;this.signal=null;this.signalAt=-9
   this.binItems=[];this.faults=[];this.wind=9;this.windHold=false
   this.group=SEATS;this.lastDispatch=null;this.dispatchLine=0;this.commandAt=-9
   this.crew={slot:-1,seat:-1,task:'',until:0}
@@ -96,12 +104,15 @@ export class DemonDrop{
   for(let i=0;i<cars;i++){
    const x=i<SLOTS?geo.slots[i]:geo.holdX+(i-SLOTS)*geo.pitch
    this.cars.push({id:i,sec:'track',x,v:0,d:0,mode:i<SLOTS?'held':'return',slot:i<SLOTS?i:-1,
-    seats:Array.from({length:SEATS},seat),hold:0,stuck:false,loaded:false})
+    seats:Array.from({length:SEATS},seat),hold:0,stuck:false,loaded:false,releaseUntil:-9})
   }
   this.line=null
   this.onEvent=null
  }
- get run(){return this.power&&!this.estop}
+ // Control power: the park key on and no emergency stop latched.
+ get run(){return this.power&&this.parkEnable&&!this.tripped}
+ get rideRun(){return this.run&&this.rideOn}
+ get stationRun(){return this.run&&this.stationOn}
  event(name){this.events.push(name);if(this.events.length>40)this.events.shift();this.onEvent?.(name)}
  // The cars standing in the load positions, by position.
  get stationCars(){return [0,1,2].map(k=>this.cars.find(c=>c.mode==='held'&&c.slot===k)||null)}
@@ -111,7 +122,7 @@ export class DemonDrop{
  // A car has completed its descent once it is level on the runout, in the fin brakes.
  descending(){return this.cars.some(c=>c.sec==='drop'&&c.d<geo.fall+geo.curve+geo.brakeFrom-geo.runStart)}
 
- // ---- What the sensors report. The status display shows only these.
+ // ---- What the sensors report. The PanelView shows only these.
  get sensed(){
   const st=this.stationCars
   return {
@@ -121,66 +132,84 @@ export class DemonDrop{
    base:this.waiting.length,lift:this.occupied('lift'),top:this.occupied('top'),
    drop:this.occupied('drop'),transfer:this.occupied('right'),
    returnCount:this.cars.filter(c=>c.mode==='return').length,
-   entry:this.entry,exit:this.exit,enable:this.dispatchEnable,wind:this.wind,windHold:this.windHold,
-   estop:this.estop,power:this.power,fault:this.faults.find(f=>f.active)?.id||null
+   entry:this.entry,exit:this.exit,wind:this.wind,windHold:this.windHold,
+   estop:this.estop,lockout:this.lockout,tripped:this.tripped,parkEnable:this.parkEnable,mode:this.mode,
+   ride:this.rideOn,station:this.stationOn,alarm:this.alarm,
+   fault:this.faults.find(f=>f.active)?.id||null
   }
  }
  // Dispatch permissives for the car in position k, from sensed signals only.
  permissives(k){
   const n=this.sensed
   return {
-   power:this.run,car:n.slots[k],
+   power:this.run,auto:n.mode==='auto',ride:n.ride,station:n.station,car:n.slots[k],
    ahead:n.slots.slice(0,k).every(x=>!x),
    restraints:n.slots[k]&&n.locked[k].every(Boolean)&&n.closed[k].every(Boolean),
-   gates:!n.entry&&!n.exit,enable:n.enable,
-   wind:!n.windHold,fault:!n.fault
+   gates:!n.entry&&!n.exit,
+   wind:!n.windHold,fault:!n.fault,ack:!n.alarm
   }
  }
  canDispatch(k){return Object.values(this.permissives(k)).every(Boolean)}
  anyDispatch(){return [0,1,2].some(k=>this.canDispatch(k))}
+ // A car's harnesses are held open for a moment after RESTRAINT RELEASE.
+ releasing(c){return !!c&&this.time<c.releaseUntil}
 
- // ---- Operator commands. Each returns true when accepted.
+ // ---- Operator console. Each command returns true when accepted.
  command(k,arg){
-  const st=this.held,ok=v=>{if(!v&&this.role==='operator')this.denied++;return v}
-  if(k==='estop'){this.estop=true;record(this,'E-STOP',true);this.event('estop');return true}
-  if(k==='reset'){
-   if(this.estop&&!this.cars.some(c=>c.v>.05&&c.sec!=='drop')){this.estop=false;record(this,'E-STOP RESET');return true}
-   const f=this.faults.find(f=>f.active&&f.resettable)
-   if(f){f.active=false;record(this,'FAULT RESET '+f.id.toUpperCase());return true}
-   return ok(false)
-  }
-  if(k==='entry'||k==='exit'){
-   if(!this.run)return ok(false)
-   this[k]=!this[k];record(this,(k==='entry'?'ENTRY':'EXIT')+(this[k]?' UNLOCKED':' LOCKED'));this.event('gate');return true
-  }
-  if(k==='lock'){
-   if(!this.run||!st.length)return ok(false)
-   for(const c of st)for(const x of c.seats)if(!x.locked){
-    // The ratchet holds the harness wherever it is now.
-    x.locked=true;x.closed=x.bar>.97
-    if(x.p&&x.sit<1&&this.role==='operator'&&!this._early){this._early=true;noteConduct(this,'restraintEarly','car '+(c.id+1),'operator')}
+  const ok=v=>{if(!v&&this.role==='operator')this.denied++;return v}
+  const trip=why=>{this.tripped=true;this.rideOn=false;this.stationOn=false;record(this,why,true);this.event('estop')}
+  switch(k){
+   case 'estop':
+    // A maintained mushroom: push to stop, pull to release. Releasing it does not reset.
+    this.estop=!this.estop
+    if(this.estop)trip('ESTOP');else record(this,'ESTOP PULLED OUT')
+    return true
+   case 'lockout':
+    this.lockout=!this.lockout
+    if(this.lockout)trip('E-STOP LOCKOUT ON');else record(this,'E-STOP LOCKOUT OFF')
+    return true
+   case 'reset':
+    if(!this.tripped||this.estop||this.lockout||!this.parkEnable)return ok(false)
+    this.tripped=false;record(this,'EMERGENCY RESET');return true
+   case 'ack':
+    if(!this.alarm)return ok(false)
+    this.alarm=false;record(this,'ALARM ACKNOWLEDGED');return true
+   case 'parkKey':
+    this.parkEnable=!this.parkEnable
+    if(!this.parkEnable){this.rideOn=false;this.stationOn=false}
+    record(this,'PARK RIDE ENABLE '+(this.parkEnable?'ON':'OFF'));return true
+   case 'mode':
+    this.mode=this.mode==='auto'?'manual':'auto';record(this,'OPERATION MODE '+this.mode.toUpperCase());return true
+   case 'rideStart':
+    if(!this.run||this.rideOn)return ok(false)
+    this.rideOn=true;record(this,'RIDE START');this.event('start');return true
+   case 'rideStop':
+    if(!this.rideOn)return ok(false)
+    this.rideOn=false;record(this,'RIDE STOP');return true
+   case 'stationStart':
+    if(!this.run||this.stationOn)return ok(false)
+    this.stationOn=true;record(this,'STATION START');this.event('start');return true
+   case 'stationStop':
+    if(!this.stationOn)return ok(false)
+    this.stationOn=false;record(this,'STATION STOP');return true
+   case 'release':{
+    const c=this.stationCars[arg??0]
+    if(!this.run||!c)return ok(false)
+    for(const x of c.seats){x.locked=false;x.closed=false;x.checked=false;x.issue=null}
+    c.releaseUntil=this.time+2.5
+    if(!this.held.some(o=>o.seats.some(x=>x.p&&!x.p.rode&&x.locked)))this.signal=null
+    record(this,'CAR '+((arg??0)+1)+' RESTRAINT RELEASE');this.event('release');return true
    }
-   if(this.faultRate&&Math.random()<.04*this.faultRate){
-    const c=st[Math.floor(Math.random()*st.length)],i=Math.floor(Math.random()*SEATS)
-    c.seats[i].closed=false;this.raise('prox',{car:c.id,seat:i})
+   case 'dispatch':{
+    const pos=arg??0
+    if(!this.canDispatch(pos))return ok(false)
+    if(this.role==='operator'){
+     if(this.weatherHold)noteConduct(this,'weatherDispatch','','operator')
+     if(this.signal==='stop')noteConduct(this,'stopIgnored','','operator')
+     else if(this.signal!=='clear')noteConduct(this,'noAllClear','car '+(pos+1),'operator')
+    }
+    this.dispatch(this.stationCars[pos]);return true
    }
-   record(this,'RESTRAINTS LOCK');this.event('lock');return true
-  }
-  if(k==='release'){
-   if(!this.run||!st.length)return ok(false)
-   for(const c of st)for(const x of c.seats){x.locked=false;x.closed=false;x.checked=false;x.issue=null}
-   this._early=false;this.signal=null
-   record(this,'RESTRAINTS RELEASE');this.event('release');return true
-  }
-  if(k==='dispatch'){
-   const pos=arg??0
-   if(!this.canDispatch(pos))return ok(false)
-   if(this.role==='operator'){
-    if(this.weatherHold)noteConduct(this,'weatherDispatch','','operator')
-    if(this.signal==='stop')noteConduct(this,'stopIgnored','','operator')
-    else if(this.signal!=='clear')noteConduct(this,'noAllClear','position '+(pos+1),'operator')
-   }
-   this.dispatch(this.stationCars[pos]);return true
   }
   return ok(false)
  }
@@ -197,8 +226,14 @@ export class DemonDrop{
   }
   c.loaded=false
   // The all clear covers the cars it was given for. Once the last leaves, it is spent.
-  if(!this.held.length){this.signal=null;this._early=false;this._premature=false}
+  if(!this.held.length){this.signal=null;this._premature=false}
   record(this,'DISPATCH CAR '+(c.id+1));this.event('dispatch')
+ }
+ // The attendant opens and closes the platform gates by hand.
+ gate(kind){
+  if(kind!=='entry'&&kind!=='exit')return false
+  this[kind]=!this[kind];record(this,(kind==='entry'?'ENTRY':'EXIT')+' GATE '+(this[kind]?'OPEN':'CLOSED'));this.event('gate')
+  return true
  }
 
  // ---- The attendant: seat checks and hand signals.
@@ -207,7 +242,9 @@ export class DemonDrop{
   const c=this.stationCars[k],x=c?.seats[i]
   if(!x)return null
   // An empty seat rides with its harness down and locked.
-  if(!x.p){x.bar=1;x.closed=x.locked;x.checked=x.locked;return x.locked?'Empty seat, harness down and locked':'Empty seat, harness pulled down'}
+  if(this.releasing(c))return null
+  // An empty seat rides with its harness pulled down to the last click.
+  if(!x.p){const was=x.locked&&x.bar>.97;x.bar=1;x.locked=true;x.closed=true;x.checked=true;return was?'Empty seat, harness down and locked':'Empty seat, harness pulled down and locked'}
   if(x.sit<1||x.p.rode)return null
   if(!x.locked)return 'Harness is not locked yet'
   let found=''
@@ -229,7 +266,6 @@ export class DemonDrop{
   this.signal=kind;this.signalAt=this.time;this.event('signal')
   return true
  }
- setEnable(on){this.dispatchEnable=!!on&&this.run}
 
  // ---- Faults.
  raise(id,extra={}){
@@ -240,13 +276,15 @@ export class DemonDrop{
    prox:'Harness switch on car '+((extra.car??0)+1)+' seat '+((extra.seat??0)+1)+' reads open with the harness down.',
    wind:'Wind over the limit. The lift holds.'}[id]
   f.text=text
+  this.alarm=true
   record(this,'FAULT '+id.toUpperCase(),true);this.event('alarm')
   this.callTech()
  }
- // Maintenance works one fault at a time, oldest first.
+ // Maintenance works one fault at a time, oldest first, a stuck car before all else.
  callTech(){
   if(this.tech)return false
-  const f=this.faults.find(f=>f.active&&f.id!=='wind')
+  // A car stuck short of the drive wheels holds the whole ride: it goes first.
+  const open=this.faults.filter(f=>f.active&&f.id!=='wind'),f=open.find(f=>f.id==='short')||open[0]
   if(!f)return false
   radio(this,'Maint','Maintenance on the way: '+f.text)
   this.tech={f,until:this.time+(f.id==='short'?240:150)+Math.random()*120}
@@ -282,7 +320,8 @@ export class DemonDrop{
  moveCars(h){
   const free=sec=>!this.cars.some(c=>c.sec===sec)
   for(const sec of ['right','drop','top','lift'])for(const c of this.cars.filter(c=>c.sec===sec)){
-   if(!this.run&&sec!=='drop'){c.v=0;continue}
+   // The drop finishes on its own; everything else stops with the ride.
+   if(!this.rideRun&&sec!=='drop'){c.v=0;continue}
    if(sec==='lift'){
     const L=geo.top-geo.lowY
     c.v=Math.min(6,c.v+3*h,Math.sqrt(2*2*Math.max(0,L-c.d))+.05)
@@ -295,7 +334,7 @@ export class DemonDrop{
      c.v=0;c.hold+=h
      // The hang over the drop track varies so riders cannot count it down.
      c.holdFor??=2+Math.random()*3
-     if(c.hold>=c.holdFor&&free('drop')&&this.run){c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;this.event('release')}
+     if(c.hold>=c.holdFor&&free('drop')&&this.rideRun){c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;this.event('release')}
     }
    }else if(sec==='drop'){
     const {fall,R}=geo,curveEnd=fall+geo.curve
@@ -347,7 +386,7 @@ export class DemonDrop{
    const want=goal
    goal=Math.max(goal,min)
    const gap=c.x-goal
-   if(!this.run){c.v=0;return}
+   if(!this.stationRun){c.v=0;return}
    c.v=Math.min(.9,c.v+.6*h,Math.sqrt(2*.6*Math.max(0,gap))+.02)
    if(gap<=.004){c.x=goal;c.v=0}else c.x=Math.max(goal,c.x-c.v*h)
    // Arrived in its load position.
@@ -356,7 +395,7 @@ export class DemonDrop{
    }
    // At the foot of the tower: the lift takes it when the previous car has
    // completed its descent and nothing is in the lift or at the top.
-   if(c.mode==='go'&&i===0&&Math.abs(c.x-geo.liftX)<.01&&!this.occupied('lift')&&!this.occupied('top')&&!this.descending()&&!this.windHold){
+   if(c.mode==='go'&&i===0&&this.rideRun&&Math.abs(c.x-geo.liftX)<.01&&!this.occupied('lift')&&!this.occupied('top')&&!this.descending()&&!this.windHold){
     c.sec='lift';c.d=0;c.v=0
    }
   })
@@ -364,27 +403,41 @@ export class DemonDrop{
  // ---- Station: guests out, guests in.
  stationStep(h){
   const held=this.held
-  for(const c of held)for(const x of c.seats){
-   if(!x.p)continue
-   if(x.p.rode&&!x.locked){
-    x.bar=Math.max(0,x.bar-h/1.2)
-    if(x.bar<.05&&this.exit){x.leave+=h/6;if(x.leave>=1){x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
-   }else if(!x.p.rode){
-    if(this.marker?.p===x.p)continue
-    // Walk from the entry gate to the seat, climb in and settle.
-    x.sit=Math.min(1,x.sit+h/x.sitTime)
-    if(x.sit>=1&&!x.locked)x.bar=Math.min(1,x.bar+h/(1.4+x.p.fear))
+  for(const c of held){
+   const open=this.releasing(c)
+   for(const x of c.seats){
+    // Released harnesses swing up.
+    if(!x.locked&&(open||!x.p||x.p.rode))x.bar=Math.max(0,x.bar-h/1.2)
+    if(!x.p)continue
+    // In a weather hold, guests in a released car get off.
+    if(!x.p.rode&&this.weatherHold&&!x.locked&&x.sit>=1)x.p.rode=true
+    if(x.p.rode&&!x.locked){
+     if(x.bar<.05&&this.exit){x.leave+=h/6;if(x.leave>=1){x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
+    }else if(!x.p.rode){
+     if(this.marker?.p===x.p)continue
+     // Walk from the entry gate to the seat, climb in, pull the harness down.
+     x.sit=Math.min(1,x.sit+h/x.sitTime)
+     if(x.sit>=1&&!open&&x.bar<x.fit){
+      x.bar=Math.min(x.fit,x.bar+h/(1.4+x.p.fear))
+      // The ratchet catches from the first click; the switch reads closed only at the last.
+      if(x.bar>.45&&!x.locked){x.locked=true}
+      x.closed=x.locked&&x.bar>.97
+      if(x.locked&&x.bar>=x.fit&&x.fit>.97&&this.faultRate&&!this.faults.some(f=>f.id==='prox'&&f.active)&&Math.random()<.01*this.faultRate){x.closed=false;this.raise('prox',{car:c.id,seat:c.seats.indexOf(x)})}
+     }
+    }
    }
   }
   // Boarding: each empty car in position takes the next group.
-  if(this.entry&&this.run&&this.line&&!this.closed){
+  if(this.entry&&this.line&&!this.closed){
    for(const c of this.stationCars){
-    if(!c||c.loaded||c.seats.some(x=>x.p||x.locked))continue
+    if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c))continue
     const n=Math.min(this.group,SEATS)
     if(!this.line.ready(n))break
     const guests=this.line.take(n)
     guests.forEach((p,i)=>{
      const x=c.seats[i];x.p=p;x.sit=0;x.bar=0;x.checked=false;x.issue=null
+     // Some guests stop pulling the harness a click or two short.
+     x.fit=Math.random()<.25?.86+Math.random()*.08:1
      x.sitTime=(3+.75*i+1.2*c.slot)/1.1+3+3*p.fear
      p.rode=false;p.stored=false;p.boardedAt=this.time
      this.stats.served++;this.stats.wait+=Math.max(0,this.line.clock-p.joined)
@@ -419,10 +472,23 @@ export class DemonDrop{
  ai(h){
   const crew=this.crew,held=this.held
   const toSend=held.filter(c=>c.seats.some(x=>x.p&&!x.p.rode))
-  const seated=toSend.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked))&&held.every(c=>c.seats.every(x=>x.locked))&&!this.boarding&&!this.entry
+  const back=held.filter(c=>c.seats.some(x=>x.p?.rode))
+  const lineReady=this.line&&this.line.ready(Math.min(this.group,SEATS))
+  const empty=held.filter(c=>!c.seats.some(x=>x.p)&&!c.seats.some(x=>x.locked)&&!this.releasing(c))
+  this.crewWait=Math.max(0,(this.crewWait||0)-h)
   if(this.role!=='attendant'){
    if(this.marker&&this.time-this.marker.at>2.5)this.decideHeight()
+   const gate=k=>{this.gate(k);this.crewWait=.8+Math.random()*.6}
+   if(!this.crewWait&&crew.task!=='check'){
+    // Exit open while released riders get off; entry open while an open car waits for a group.
+    const leaving=back.some(c=>c.seats.some(x=>x.p?.rode&&!x.locked))
+    if(leaving&&!this.exit)return gate('exit')
+    if(!back.length&&this.exit)return gate('exit')
+    if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold)return gate('entry')
+    if(this.entry&&(!empty.length||!lineReady||this.weatherHold)&&!this.boarding&&!this.marker)return gate('entry')
+   }
    // Walk the cars seat by seat, then the thumbs up to the operator.
+   const seated=toSend.length&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
    if(seated&&!this.weatherHold&&this.signal!=='clear'){
     if(crew.task!=='check'){crew.task='check';crew.until=this.time+.6}
     if(this.time>=crew.until){
@@ -438,38 +504,27 @@ export class DemonDrop{
    }else if(crew.task==='check'&&!seated){crew.task='';crew.seat=-1}
   }
   this.aiWait=Math.max(0,(this.aiWait||0)-h)
-  if(this.role!=='operator'&&!this.aiWait&&this.run){
+  if(this.role!=='operator'&&!this.aiWait){
    const act=(k,a)=>{this.command(k,a);this.aiWait=.9+Math.random()*.8}
-   const back=held.filter(c=>c.seats.some(x=>x.p?.rode))
-   // A returned car: release, let them off.
-   if(back.length&&held.some(c=>c.seats.some(x=>x.locked)&&c.seats.some(x=>x.p?.rode)))return act('release')
-   if(back.length&&!this.exit)return act('exit')
-   if(!back.length&&this.exit)return act('exit')
+   if(this.alarm)return act('ack')
+   if(!this.run)return
+   if(!this.rideOn)return act('rideStart')
+   if(!this.stationOn)return act('stationStart')
+   const pos=c=>this.stationCars.indexOf(c)
+   // A returned car: release its harnesses so the riders can get off.
+   const locked=back.find(c=>c.seats.some(x=>x.locked&&x.p?.rode))
+   if(locked)return act('release',pos(locked))
    if(back.length)return
-   // In a weather hold a loaded car does not leave: the riders come off.
-   if(this.weatherHold&&toSend.length){
-    if(this.entry)return act('entry')
-    if(held.some(c=>c.seats.some(x=>x.locked)))return act('release')
-    for(const c of toSend)for(const x of c.seats)if(x.p)x.p.rode=true
-    return
-   }
-   const empty=held.filter(c=>!c.seats.some(x=>x.p))
-   const lineReady=this.line&&this.line.ready(Math.min(this.group,SEATS))
+   // In a weather hold a loaded car does not leave: release it and the riders come off.
+   if(this.weatherHold){const c=toSend.find(c=>c.seats.some(x=>x.locked));if(c)return act('release',pos(c));return}
    // An empty car left locked from the last round opens for the next group.
-   if(!toSend.length&&!this.entry&&!this.closed&&!this.weatherHold&&lineReady&&held.some(c=>c.seats.some(x=>x.locked)))return act('release')
-   // Open the entry while any car in position is empty and guests are waiting.
-   if(!this.entry&&empty.length&&!this.closed&&!this.weatherHold&&lineReady&&!held.some(c=>c.seats.some(x=>x.locked)))return act('entry')
-   if(this.entry&&(!empty.length||!lineReady)&&!this.boarding&&!this.marker)return act('entry')
-   if(!this.entry&&toSend.length&&!this.boarding&&!this.marker&&held.some(c=>c.seats.some(x=>!x.locked))&&toSend.every(c=>c.seats.every(x=>!x.p||x.bar>=1)))return act('lock')
-   // Hold DISPATCH ENABLE and send each loaded car in turn, front first.
-   if(this.signal==='clear'&&!this.weatherHold&&toSend.length){
-    this.dispatchEnable=true
-    const k=[0,1,2].find(k=>this.stationCars[k]&&toSend.includes(this.stationCars[k]))
+   const stale=held.find(c=>!c.seats.some(x=>x.p)&&c.seats.some(x=>x.locked))
+   if(stale&&!toSend.length&&lineReady&&!this.closed)return act('release',pos(stale))
+   // On the all clear, send each car front first.
+   if(this.signal==='clear'&&toSend.length){
+    const k=[0,1,2].find(k=>this.stationCars[k])
     if(k!=null&&this.canDispatch(k)){this.aiWait=1.1;return act('dispatch',k)}
-    // An empty car in front of a loaded one goes round empty.
-    const front=[0,1,2].find(k=>this.stationCars[k])
-    if(front!=null&&front<k&&!this.stationCars[front].seats.some(x=>x.p)&&this.stationCars[front].seats.every(x=>x.locked&&x.closed)&&this.canDispatch(front))return act('dispatch',front)
-   }else if(this.role==='attendant'||this.role==='staff')this.dispatchEnable=false
+   }
   }
  }
 }

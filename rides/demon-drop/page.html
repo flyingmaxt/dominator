@@ -69,7 +69,7 @@ nav{margin-left:auto;display:flex;align-items:center;gap:16px}.counter{display:f
 .brand{color:#fff;display:flex;align-items:center;gap:6px}.brand i{color:#e93b2f;font-style:normal}
 header{min-height:58px;gap:20px}
 nav a{color:#bfd0de;font-size:13px;text-decoration:none;padding:8px;border-radius:6px}nav a:hover{background:#ffffff1a}
-.workspace{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,30vw,440px);min-height:0}
+.workspace{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,38vw,600px);min-height:0}
 main{position:relative;overflow:hidden;min-height:0;background:#5a7085}
 main canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 .glass{position:absolute;background:#101a25e8;border:1px solid #ffffff40;box-shadow:0 3px 12px #0002;backdrop-filter:blur(9px);border-radius:10px}
@@ -106,7 +106,7 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 .crewbtn{background:linear-gradient(#ffe18c,#ffbb47);color:#271e11;border-radius:5px;padding:6px 8px;font-weight:700;font-size:11px;width:100%}
 .crewbtn:disabled{background:#3a4652;color:#8796a3;cursor:default}
 .crewrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.crewbtn.hold.on{background:#4bd193}
+.crewbtn.hold.on,.crewbtn.on{background:#4bd193}
 #radioLog{list-style:none;padding:0;margin:0;font-size:12px;color:#d6e0e9}#radioLog li{padding:4px 0;border-bottom:1px solid #ffffff14}
 .note2{font-size:12px;color:#b9c8d4;line-height:1.45}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;background:#10171eb3;z-index:4}
@@ -128,21 +128,7 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 <aside>
 <section id="opPanel">
  <h3>Operator console</h3>
- <div class="panel">
-  <button class="pb estop" data-cmd="estop"><i></i>E-STOP<small>X</small></button>
-  <button class="pb" data-cmd="reset" data-lamp="reset" style="--c:#4b8dff"><i></i>FAULT RESET<small>F</small></button>
-  <button class="pb" data-cmd="entry" data-lamp="entry" style="--c:#4bd17a"><i></i>ENTRY GATE<small>M</small></button>
-  <button class="pb" data-cmd="exit" data-lamp="exit" style="--c:#4b9dff"><i></i>EXIT GATE<small>U</small></button>
-  <button class="pb" data-cmd="release" data-lamp="release" style="--c:#ffd030"><i></i>RESTRAINT RELEASE<small>R</small></button>
-  <button class="pb" data-cmd="lock" data-lamp="lock" style="--c:#ffd030"><i></i>RESTRAINT LOCK<small>L</small></button>
-  <button class="pb" id="enableBtn" data-lamp="enable" style="--c:#ffffff"><i></i>DISPATCH ENABLE<small>hold E</small></button>
-  <span></span>
-  <button class="pb" data-cmd="dispatch" data-pos="0" data-lamp="dispatch0" style="--c:#38f07a"><i></i>DISPATCH 1<small>1</small></button>
-  <button class="pb" data-cmd="dispatch" data-pos="1" data-lamp="dispatch1" style="--c:#38f07a"><i></i>DISPATCH 2<small>2</small></button>
-  <button class="pb" data-cmd="dispatch" data-pos="2" data-lamp="dispatch2" style="--c:#38f07a"><i></i>DISPATCH 3<small>3</small></button>
- </div>
- <h3>Status display</h3>
- <div class="hmi" id="hmi"></div>
+ <div id="consoleMount"></div>
  <h3>Maintenance phone</h3>
  <button class="crewbtn" id="callMaint">Call maintenance · T</button>
  <ol id="radioLog"></ol>
@@ -151,10 +137,12 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
  <h3>Cars in the station</h3>
  <div class="cars" id="seats"></div>
  <div id="markerBox" hidden><h3>Height marker</h3><p class="note2" id="markerText"></p><div class="crewrow"><button class="crewbtn" id="admit">Rides · I</button><button class="crewbtn" id="refuse">Too short · R</button></div></div>
+ <h3>Platform gates</h3>
+ <div class="crewrow"><button class="crewbtn" id="gateEntry">Open entry gates · G</button><button class="crewbtn" id="gateExit">Open exit gates · U</button></div>
  <h3>Hand signals to the operator</h3>
  <div class="crewrow"><button class="crewbtn" id="thumbs">Thumbs up · H</button><button class="crewbtn" id="fist">Closed fist · J</button></div>
  <div class="crewrow"><button class="crewbtn" id="stopSig">Stop · S</button></div>
- <p class="note2">Check every seat in every car, the empty ones too: push the harness down to the last click and pull up on it, and send loose articles to the bin. Then give the operator the thumbs up. The operator holds DISPATCH ENABLE and sends the cars, front first.</p>
+ <p class="note2">Check every seat in every car, the empty ones too: push the harness down to the last click and pull up on it, and send loose articles to the bin. Then give the operator the thumbs up. The operator sends the cars, car 1 first.</p>
 </section>
 </aside>
 </div>
@@ -169,8 +157,8 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
   <label>Faults<select id="risk"><option value="0">Off</option><option value=".5">Occasional</option><option value="3">Frequent</option></select></label>
  </div>
  <div class="postlist" style="display:grid;gap:10px">
-  <button data-job="operator"><span>Operator<small>Run the console: gates, restraints, and hold DISPATCH ENABLE to send each car on the attendant's signal.</small></span></button>
-  <button data-job="attendant"><span>Load attendant<small>Check twelve harnesses in three cars, mind the height marker, signal the operator.</small></span></button>
+  <button data-job="operator"><span>Operator<small>Run the real Demon Drop console: ride and station start, restraint release and dispatch for each car, on the attendant's signal.</small></span></button>
+  <button data-job="attendant"><span>Load attendant<small>Work the gates, check twelve harnesses in three cars, mind the height marker, signal the operator.</small></span></button>
   <button data-job="staff"><span>Watch the crew<small>Both posts run themselves. Try the Ride view.</small></span></button>
  </div>
  <small class="note">The console and procedure are a game reconstruction. See the guide for what is known about the ride and what is assumed.</small>
@@ -180,9 +168,9 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide"><h2>Demon Drop</h2>
  <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Six cars of four riders in over-the-shoulder harnesses. The station loads three cars at once. Each car rolls backwards to the foot of the tower and waits; it is lifted only after the car before it has finished its descent. At the top it moves out onto the drop track, hangs, and falls 60 ft before the curve lays the riders on their backs. Fin brakes stop it, the end section swings it to 45 degrees, and it rolls backwards down a ramp and comes upright on the track back to the station.</p>
- <p><b>Operator.</b> When cars come back, RESTRAINT RELEASE and unlock the EXIT. When they are empty, lock the EXIT and unlock the ENTRY. Lock the ENTRY once every group is seated, then RESTRAINT LOCK. Wait for the attendant's thumbs up. Then hold DISPATCH ENABLE (E) and press each car's DISPATCH, front car first (1, 2, 3). Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: unload, and do not dispatch.</p>
- <p><b>Attendant.</b> Mind the height marker, then check every seat in all three cars once the restraints lock, empty seats included (K, or click a seat). Give the thumbs up only when all twelve are checked. Show a closed fist after you fix an issue. Stop (crossed arms) warns the operator off.</p>
- <p><b>Sources.</b> Published facts: 131 ft tower, 60 ft fall then 33 ft more while levelling out, six cars of four, 48 in minimum, three cars loaded at a time, the backwards roll to the tower, the lift interlock, the 45 degree return ramp, and a held dispatch enable with a dispatch button for each car. The other console buttons, the station layout, timings, colours and the fault list are reconstructions. REALISM.md lists the sources.</p>
+ <p><b>Operator.</b> The console follows a photo of the real Demon Drop desk. Open the shift with PARK RIDE ENABLE on (K) and OPERATION MODE in AUTO (O). Then RIDE START (Z) runs the lift, top and swing section, and STATION START (V) runs the station track. When cars come back, press that car's RESTRAINT RELEASE (Q, W, E for cars 1, 2, 3) so the riders can get off. The attendant works the gates. Guests pull their own harnesses down and the ratchets lock. When the attendant gives the thumbs up, press DISPATCH CAR 1, then CAR 2, then CAR 3 (1, 2, 3). Car 1 is the front position. ACKNOWLEDGE (A) silences an alarm and must be pressed before any dispatch. ESTOP (X) or E-STOP LOCKOUT (L) stops everything. Pull the ESTOP out and turn the lockout off, then press EMERGENCY RESET (F), then RIDE START and STATION START again. The PanelView screen responds only while PANELVIEW ENABLE is held (hold P, or click it for five seconds). Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: release the cars, unload them, and do not dispatch.</p>
+ <p><b>Attendant.</b> Open the EXIT gate (U) while riders leave. Open the ENTRY gate (G) to let the next groups in, and close it once all three cars are seated. Mind the height marker. Then check every seat in all three cars, empty seats included (K, or click a seat), pulling each harness to the last click. Give the thumbs up only when all twelve are checked. Show a closed fist after you fix an issue. Stop (crossed arms) warns the operator off.</p>
+ <p><b>Sources.</b> Published facts: 131 ft tower, 60 ft fall then 33 ft more while levelling out, six cars of four, 48 in minimum, three cars loaded at a time, the backwards roll to the tower, the lift interlock and the 45 degree return ramp. The console layout and labels come from a photo of the real operator desk. How each control behaves, the station layout, timings, colours and the fault list are reconstructions. REALISM.md lists the sources and assumptions.</p>
  <button onclick="this.closest('dialog').close()">Close</button>
 </dialog>
 <script>/*BUNDLE*/</script></body></html>

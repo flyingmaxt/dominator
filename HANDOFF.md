@@ -2,7 +2,44 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop rebuilt from references
+## Latest session — the real Demon Drop console
+
+The player sent a photo of the real Demon Drop operator desk and said the 3D structure does not look like the ride. This session rebuilt the console to match the photo. The 3D overhaul is handed to Codex below.
+
+### The console (done)
+
+- `rides/demon-drop/console.js` (new): `consoleHTML`/`consoleCSS` for the desk as photographed. `lamps(s)` gives each lamp's on/flash state. `panelView(root,{enabled})` is the PanelView Plus 1000: login screen, then Main, Cars (per seat LOCK/CLSD and the missing permissives) and Alarms. It takes touches only while PANELVIEW ENABLE is held. The desk has no gate or restraint-lock buttons, so none are added.
+- `rides/demon-drop/sim.js`: console state `estop` (maintained), `lockout`, `tripped`, `parkEnable`, `mode`, `rideOn`, `stationOn`, `alarm`. `run` = power, park key and not tripped. `rideRun` drives the lift, top and swing section; `stationRun` drives the station track. A released car always finishes its drop. Commands: `estop`, `lockout`, `reset`, `ack`, `parkKey`, `mode`, `rideStart`, `rideStop`, `stationStart`, `stationStop`, `release` (per car, k) and `dispatch` (per car, k). The gates are the attendant's: `gate('entry'|'exit')`. Harnesses are guest-pulled ratchets: they lock past the first click, and the switch reads closed only at the last; a quarter of guests stop a click or two short until the attendant's check. `setEnable`, `lock` and the DISPATCH ENABLE are gone. Maintenance takes a short-stopped car before other faults. Only one harness-switch fault is active at a time.
+- `rides/demon-drop/main.js` + `page.html`: keys O, K (keys), A (ack), F (reset), X (estop), L (lockout), Z/C (ride), V/B (station), 1/2/3 (dispatch car 1/2/3), Q/W/E (release car 1/2/3), P (hold PanelView enable), T (phone). Attendant: G/U (gates), K (next check), H/J/S (signals), I/R (height). The guide text is rewritten.
+- `rides/demon-drop/view.js`: the 3D desk at the operator stand is now white with the green sheet drawn on a canvas like the photo, and 12 lamp lenses follow `lamps()`.
+- REALISM.md lists the photo as a source and every behavioural assumption (the photo shows labels, not behaviour).
+
+### Verification
+
+`npm test` passes. `dd-tests.mjs` is rewritten for the real console: the operator procedure (ride stop, station stop and MANUAL each block dispatch; car 1 first; release before riders leave), ESTOP and lockout latching until EMERGENCY RESET, the park key, the no-all-clear write-up, the attendant's gates and twelve checks, missed loose articles, a weather hold and the short-stop fault. In headless Chromium: the console in each lamp state, the PanelView login, Main and Cars pages, and the emergency stop. No page errors.
+
+### Codex brief: make Demon Drop look like the real ride
+
+The player's words: "this doesn't look like demon drop at all… please enhance everything to look super realistic." The Dominator (`rides/dominator/view.js`) is the quality bar they liked. Change only `rides/demon-drop/view.js` (and new helpers it imports). Do not change the sim, the console, the camera post positions' purpose or the tests.
+
+What the real ride has, from public photos and descriptions (check each against photos before modelling; list anything you assume in REALISM.md):
+
+1. **Tower.** About 131 ft. An open steel lattice tower, square in plan, with the lift inside it and the drop track on the front face. Model it from real member sizes: main legs, horizontal girts at each level, diagonal bracing in every panel, gusset plates and bolt groups at the nodes. Today it reads as flat boxes. Use bevelled or extruded profiles (wide-flange and angle sections) rather than plain cubes. Add the stair or caged ladder, platforms at intervals, cable trays, conduit and the lights at the top.
+2. **Top.** The machine house and the transfer at the top where the car moves out onto the drop track. Add hoist machinery visible through openings, handrails, the beacon, and signage if photos show it.
+3. **Drop track and curve.** A pair of rails on the tower face that bend into the pull-out curve and runout. Model rail profiles, track ties, the backbone truss under the curve and the support portals with base plates and anchor bolts.
+4. **Cars.** Four seats side by side, over-the-shoulder harnesses, a big wheel carriage behind the seat back, the brake fin under the car and side panels. Use real proportions, a painted metal look (clearcoat, slight roughness variation) and rubber wheels. Seat and harness shapes should be rounded, not boxed.
+5. **Station and queue.** The load platform with three positions, gates, the canopy, railings, the operator desk on its stand, and the exit path. Add floor markings, grates, edge yellow and wear.
+6. **Paint and colours.** Not verified. Ask the player for photos before choosing; one report says Dorney repainted the ride. Until then keep the current scheme and make it easy to change in one place.
+7. **Materials and light.** Physically based materials with roughness, metalness and normal detail (procedural canvas textures are fine; no downloaded assets without a licence check). Weathering: rust streaks at bolted joints, grime at the base, faded paint. Match the Dominator's sky, shadows and tone mapping.
+8. **Performance.** Keep `batch()` instancing for static steel. Anything that moves stays out of it with `userData.keep`. Hold 60 fps at the default graphics level in Chromium with software GL showing no errors.
+
+Checks: `node build.cjs`; `npm test`; screenshots from `?debug` with `__dd.view.setMode('free')` and `__dd.view.free=[x,y,z,tx,ty,tz,fov]` of the tower base, mid tower, top, curve, runout, swing section, ramp, station and the operator view, by day and night. Compare them side by side with real photos. The operator view must still show all three load positions past the desk.
+
+Do not run unvetted third-party npm packages. Keep commits on `codex/dominator-realism` and merge to `main` only once the tests pass.
+
+## Previous session — Demon Drop rebuilt from references
+
+(The console described here was replaced by the real desk in the latest session; `setEnable`, `lock` and DISPATCH ENABLE no longer exist.)
 
 The first Demon Drop build ran one car through a single-car station. This session searched for references (REALISM.md lists them) and rebuilt the ride around them: a three-car station, per-car DISPATCH with a held DISPATCH ENABLE (a ride operator's description), cars waiting at the tower base, the lift interlock on the previous descent, 60 ft of fall plus a 33 ft curve, and the swing-and-ramp return to the lower track. The 3D structure is new: a braced wide-flange tower with lift rails inside and the drop track on its front face, caged ladder, top deck and machine house with a beacon, a truss-backed curve and runout on portal frames, fin-brake calipers, the swinging end section with its cylinder, the 45 degree ramp, the lower track with drive tyres, the station deck with gates at each car, and new cars (wheel box with three wheels per corner, brake fins, side panels, roof, floor wheels).
 

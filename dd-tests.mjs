@@ -1,5 +1,5 @@
-// Demon Drop: the cycle, the station of three load positions, the operator's
-// held DISPATCH ENABLE, interlocks, write-ups, a weather hold and a fault.
+// Demon Drop: the cycle, the station of three load positions, the real
+// console's controls, interlocks, write-ups, a weather hold and a fault.
 import assert from 'node:assert/strict'
 let seed=21
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -56,91 +56,103 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  console.log('Quiet-morning crew passed ·',s.cycles,'cars.')
 }
 
-// The player operator: gates, restraints, and DISPATCH ENABLE held for each car.
+// The player operator on the real console: the simulated attendant works the
+// gates and checks; the operator releases and dispatches each car.
+const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker&&!s.entry&&s.held.every(c=>c.seats.every(x=>x.locked))
 {
  const s=newShift({role:'operator',hour:13,crowd:1.2})
  assert.equal(s.held.length,3,'three cars in the load positions')
- assert(!s.command('dispatch',0),'no dispatch with an empty, unlocked car')
+ assert(!s.command('dispatch',0),'no dispatch with an empty, open car')
  assert.equal(s.denied,1)
- s.command('entry')
- assert(run(s,150,s=>s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker),'three groups board')
- s.command('entry')
- s.command('lock')
- assert(run(s,90,s=>s.signal==='clear'),'attendant checks twelve seats and gives the thumbs up')
- assert(s.checkedAll())
- assert(!s.canDispatch(0),'no dispatch without DISPATCH ENABLE held')
- assert(!s.command('dispatch',0))
- s.setEnable(true)
- assert(!s.canDispatch(1),'the front car goes first')
+ assert(run(s,200,s=>s.signal==='clear'),'attendant boards three groups, checks twelve seats, gives the thumbs up')
+ assert(s.checkedAll()&&ready(s))
+ assert(!s.canDispatch(1),'car 1 goes first')
+ // Ride stop and station stop each block dispatch; start brings it back.
+ s.command('rideStop');assert(!s.canDispatch(0));s.command('rideStart')
+ s.command('stationStop');assert(!s.canDispatch(0));s.command('stationStart')
+ // OPERATION MODE in MANUAL blocks dispatch.
+ s.command('mode');assert(!s.canDispatch(0));s.command('mode')
  assert(s.command('dispatch',0))
  const first=s.cars.find(c=>c.mode==='go')
- assert(s.command('dispatch',1)&&s.command('dispatch',2),'second and third cars on the same all clear')
- s.setEnable(false)
+ assert(s.command('dispatch',1)&&s.command('dispatch',2),'cars 2 and 3 on the same all clear')
  assert.equal(s.held.length,0)
  assert(run(s,200,s=>first.sec==='drop'),'the first car reaches the drop')
  // Keep the station cycling until the first group comes back.
  const cycle=s=>{
-  const back=s.held.find(c=>c===first)
-  if(back&&first.seats.some(x=>x.p?.rode))return true
-  const held=s.held,riders=held.flatMap(c=>c.seats).filter(x=>x.p)
-  if(held.length===3&&!riders.length&&!s.entry&&!held.some(c=>c.seats.some(x=>x.locked)))s.command('entry')
-  if(held.length===3&&held.every(c=>c.loaded)&&!s.boarding&&!s.marker&&s.entry)s.command('entry')
-  if(held.length===3&&!s.entry&&riders.length&&!s.boarding&&riders.every(x=>x.bar>=1)&&held.some(c=>c.seats.some(x=>!x.locked)))s.command('lock')
-  if(s.signal==='clear'){s.setEnable(true);for(const k of [0,1,2])s.command('dispatch',k)}
-  if(!s.held.length)s.setEnable(false)
+  if(s.held.includes(first)&&first.seats.some(x=>x.p?.rode))return true
+  for(const k of [0,1,2]){const c=s.stationCars[k];if(c&&c.seats.some(x=>x.locked)&&!c.seats.some(x=>x.p&&!x.p.rode))s.command('release',k)}
+  if(s.signal==='clear')for(const k of [0,1,2])s.command('dispatch',k)
  }
  assert(run(s,1200,cycle),'riders come back around')
  assert(first.seats.every(x=>x.locked),'they come back locked in')
- s.command('release');s.command('exit')
- assert(run(s,60,s=>!first.seats.some(x=>x.p)),'unloaded through the exit')
+ assert(!run(s,20,s=>!first.seats.some(x=>x.p)),'nobody gets off a locked car')
+ s.command('release',s.stationCars.indexOf(first))
+ assert(run(s,60,s=>!first.seats.some(x=>x.p)),'released, the riders leave through the exit gate')
  assert.equal(conductPoints(s),0)
  console.log('Operator procedure passed.')
 }
 
-// Dispatching before the all clear, and locking before everyone is seated, are written up.
+// The emergency stop: ESTOP and the lockout both latch until EMERGENCY RESET,
+// and the ride and station must be started again.
 {
  const s=newShift({role:'operator',hour:13,crowd:1.2})
- s.command('entry')
- run(s,60,s=>s.held.some(c=>c.loaded))
- s.command('lock')
- assert(s.conduct.some(e=>e.code==='restraintEarly'),'early lock written up')
- assert(s.held.some(c=>c.seats.some(x=>x.p&&!x.closed)),'a harness locked short reads not closed')
- s.command('release')
- run(s,120,s=>s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker)
- s.command('entry');s.command('lock')
- // Push every harness home by hand and send the front car without the thumbs up.
- for(const c of s.held)for(const x of c.seats){x.bar=1;x.closed=true}
- s.setEnable(true)
- assert(s.command('dispatch',0))
- assert(s.conduct.some(e=>e.code==='noAllClear'),'dispatch without the all clear written up')
- console.log('Early lock and all-clear write-ups passed.')
+ run(s,200,s=>s.signal==='clear')
+ s.command('estop')
+ assert(s.tripped&&!s.rideOn&&!s.stationOn&&!s.canDispatch(0))
+ assert(!s.command('reset'),'no reset with the ESTOP pushed in')
+ s.command('estop');s.command('lockout')
+ assert(!s.command('reset'),'no reset with the lockout on')
+ s.command('lockout')
+ assert(!s.command('rideStart'),'no start before reset')
+ assert(s.command('reset')&&!s.tripped)
+ assert(!s.canDispatch(0),'still stopped after reset')
+ assert(s.command('rideStart')&&s.command('stationStart'))
+ assert(s.canDispatch(0))
+ // PARK RIDE ENABLE off drops control power.
+ s.command('parkKey');assert(!s.run&&!s.canDispatch(0));s.command('parkKey');s.command('rideStart');s.command('stationStart')
+ assert(s.canDispatch(0))
+ console.log('Emergency stop, lockout and park key passed.')
 }
 
-// The player attendant: twelve checks, then the thumbs up; the operator sends the cars.
+// Dispatching before the all clear is written up.
+{
+ const s=newShift({role:'operator',hour:13,crowd:1.2})
+ assert(run(s,200,s=>ready(s)&&s.held.every(c=>c.seats.every(x=>x.closed))&&s.crew.task==='check'),'loaded and locked')
+ assert(s.command('dispatch',0))
+ assert(s.conduct.some(e=>e.code==='noAllClear'),'dispatch without the all clear written up')
+ console.log('All-clear write-up passed.')
+}
+
+// The player attendant: gates, twelve checks, then the thumbs up.
 {
  const s=newShift({role:'attendant',hour:13,crowd:1.2})
- const locked=s=>s.held.length===3&&s.held.every(c=>c.loaded&&c.seats.every(x=>x.locked))&&!s.boarding
- assert(run(s,240,s=>{if(s.marker)s.decideHeight();return locked(s)}),'operator locks the groups in')
+ s.gate('entry')
+ assert(run(s,200,s=>{if(s.marker)s.decideHeight();return s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker}),'three groups board')
+ s.gate('entry')
+ assert(run(s,30,s=>s.held.every(c=>c.seats.every(x=>!x.p||x.locked&&x.bar>=x.fit))),'guests pull their harnesses down')
+ assert(s.held.every(c=>c.seats.filter(x=>x.p).every(x=>x.locked)),'the ratchet catches')
  assert(!s.checkedAll())
- // A thumbs up now is premature.
  s.handSignal('clear')
  assert(s.conduct.some(e=>e.code==='prematureClear'))
  s.signal=null
- for(const k of [0,1,2])for(let i=0;i<4;i++)assert(s.check(k,i),'position '+(k+1)+' seat '+(i+1)+' checked')
- assert(s.checkedAll())
+ for(const k of [0,1,2])for(let i=0;i<4;i++)assert(s.check(k,i),'car '+(k+1)+' seat '+(i+1)+' checked')
+ assert(s.checkedAll()&&s.held.every(c=>c.seats.every(x=>x.closed)),'every harness down to the last click')
  assert(s.handSignal('clear'))
- assert(run(s,30,s=>s.cycles>=3),'operator holds DISPATCH ENABLE and sends all three cars')
+ assert(run(s,30,s=>s.cycles>=3),'the operator sends all three cars')
  console.log('Attendant procedure passed.')
 }
 
 // A loose article not caught is written up; one sent to the bin is not.
 {
  const s=newShift({role:'attendant',hour:13,crowd:1.2,issueRate:6})
- run(s,300,s=>{if(s.marker)s.decideHeight();return s.held.length===3&&s.held.every(c=>c.loaded&&c.seats.every(x=>x.locked))&&!s.boarding&&s.held.some(c=>c.seats.some(x=>x.p?.item))})
- const all=s.held.flatMap((c,k)=>c.seats.map((x,i)=>[s.stationCars.indexOf(c),i,x]))
+ s.gate('entry')
+ run(s,300,s=>{if(s.marker)s.decideHeight();return s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker})
+ s.gate('entry')
+ run(s,30,s=>s.held.every(c=>c.seats.every(x=>!x.p||x.locked&&x.bar>=x.fit)))
+ const all=s.held.flatMap(c=>c.seats.map((x,i)=>[s.stationCars.indexOf(c),i,x]))
  const loose=all.filter(([,,x])=>x.p?.item&&!x.p.stored).length
  assert(loose>0,'a guest boards with a loose item')
- for(const [k,i,x] of all)if(!x.p?.item)s.check(k,i);else x.checked=true
+ for(const [k,i,x] of all)if(!x.p?.item)s.check(k,i);else{x.checked=true;x.bar=1;x.closed=true}
  s.handSignal('clear')
  run(s,30,s=>s.cycles>=3)
  assert.equal(s.conduct.filter(e=>e.code==='missedLoose').length,loose,'each missed item written up')
@@ -172,7 +184,7 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  assert(stuck&&stuck.sec==='drop')
  run(s,30)
  assert(!s.cars.some(c=>c.sec==='drop'&&c!==stuck),'no other car is released onto the brake run')
- assert(run(s,500,s=>!s.faults.some(f=>f.id==='short'&&f.active)),'maintenance clears it')
+ assert(run(s,800,s=>!s.faults.some(f=>f.id==='short'&&f.active)),'maintenance clears it')
  assert(s.radio.some(r=>r.from==='Maint'))
  console.log('Short-stop fault passed.')
 }

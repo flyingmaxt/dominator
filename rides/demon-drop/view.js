@@ -347,10 +347,40 @@ export function view(canvas){
  const srail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(stand,galv,[x0,standY+h,z0],[x1,standY+h,z1],.045,.045,{round:true,prof:metal,shadow:false});for(const [x,z] of [[x0,z0],[x1,z1]])beam(stand,galv,[x,standY,z],[x,standY+1.1,z],.055,.055,{round:true,prof:metal})}
  srail(20.75,3.8,22.45,3.8);srail(22.45,2.2,22.45,3.8);srail(20.75,2.2,22.45,2.2)
  const desk=new T.Group();desk.position.set(20.95,standY,2.85);desk.rotation.y=pi*.92;stand.add(desk)
- B(desk,0x2c3138,0,.5,0,.5,1,.95)
- const panelTop=B(desk,0x3a4048,-.04,1.05,0,.62,.08,1.05);panelTop.rotation.z=.3
- const lamps=[]
- for(let i=0;i<8;i++){const l=new T.Mesh(new T.CylinderGeometry(.034,.034,.03,12),new T.MeshStandardMaterial({color:0x333333,emissive:0x000000}));l.position.set(-.06+(i%2)*.12,1.1+.012-(i%2)*.035,-.36+Math.floor(i/2)*.2+(i%2)*.06);l.rotation.z=.3;l.userData.keep=true;desk.add(l);lamps.push(l)}
+ // The console: a white desk with the green control sheet, as photographed.
+ B(desk,0xe6e3da,0,.5,0,.62,1,1.15,{r:.6,m:.05})
+ const deskTop=new T.Group();deskTop.position.set(-.02,1.03,0);deskTop.rotation.z=.18;desk.add(deskTop)
+ B(deskTop,0xe9e7df,0,-.02,0,.7,.05,1.2,{r:.6,m:.05})
+ const sheet=canvasTex(1050,620,(g,w,h)=>{
+  g.fillStyle='#e9e7df';g.fillRect(0,0,w,h)
+  const rr=(x,y,ww,hh,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x*w,y*h,ww*w,hh*h,18);g.fill()}
+  rr(.01,.04,.98,.92,'#3f9a4c');rr(.03,.06,.24,.3,'#d23a2c');rr(.73,.06,.24,.3,'#f2d43a')
+  rr(.31,.08,.38,.6,'#efede6');g.fillStyle='#161616';g.fillRect(.325*w,.14*h,.015*w,.48*h);g.fillRect(.66*w,.14*h,.015*w,.48*h)
+  rr(.35,.11,.3,.54,'#c9cbcd');g.fillStyle='#2b5aa7';g.fillRect(.36*w,.13*h,.28*w,.035*h)
+  g.fillStyle='#0d1015';g.fillRect(.385*w,.2*h,.23*w,.4*h)
+  g.fillStyle='#e3262b';g.font='italic bold 52px Georgia, serif';g.textAlign='center';g.fillText('Demon',.49*w,.36*h);g.fillText('DROP',.52*w,.47*h)
+  g.fillStyle='#111';g.font='bold 15px Arial';
+  const t=(txt,x,y)=>txt.split('\n').forEach((l,i)=>g.fillText(l,x*w,(y+i*.03)*h))
+  t('OPERATION\nMODE',.09,.1);t('PARK RIDE\nENABLE',.2,.1);t('ACKNOWLEDGE',.09,.48);t('EMERGENCY\nRESET',.2,.45)
+  t('E-STOP\nLOCKOUT',.8,.1);t('ESTOP',.92,.1);t('RIDE START',.8,.34);t('RIDE STOP',.92,.34);t('STATION\nSTART',.8,.52);t('STATION\nSTOP',.92,.52)
+  ;[['DISPATCH\nCAR 3',.07],['DISPATCH\nCAR 2',.18],['DISPATCH\nCAR 1',.29],['PANELVIEW\nENABLE',.5],['CAR 3\nRELEASE',.7],['CAR 2\nRELEASE',.81],['CAR 1\nRELEASE',.92]].forEach(([l,x])=>t(l,x,.75))
+  // Chrome bezels.
+  const bez=(x,y,r,c)=>{g.fillStyle='#b9bdc1';g.beginPath();g.arc(x*w,y*h,r,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(x*w,y*h,r*.68,0,7);g.fill()}
+  bez(.09,.22,22,'#c8cbce');bez(.2,.22,22,'#c8cbce');bez(.09,.6,24,'#1d6b31');bez(.2,.6,24,'#1d6b31')
+  bez(.8,.43,24,'#1d6b31');bez(.92,.43,24,'#6b1612');bez(.8,.64,24,'#1d6b31');bez(.92,.64,24,'#6b1612')
+  for(const x of [.07,.18,.29])bez(x,.88,32,'#1d6b31');bez(.5,.88,22,'#151515');for(const x of [.7,.81,.92])bez(x,.88,24,'#7a4210')
+  g.fillStyle='#f0c419';g.fillRect(.77*w,.17*h,.06*w,.1*h);bez(.8,.22,20,'#c22a1e');bez(.92,.22,24,'#c8201c')
+ })
+ const sheetMesh=new T.Mesh(new T.PlaneGeometry(1.05,.62),new T.MeshStandardMaterial({map:sheet,roughness:.5}))
+ sheetMesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)))
+ sheetMesh.position.y=.007;sheetMesh.userData.keep=true;deskTop.add(sheetMesh)
+ // Lamp lenses over the illuminated buttons: [state index, x, y] on the sheet.
+ const lampAt=[[0,.09,.6],[1,.2,.6],[2,.8,.43],[3,.92,.43],[4,.8,.64],[5,.92,.64],[6,.07,.88],[6,.18,.88],[6,.29,.88],[7,.7,.88],[7,.81,.88],[7,.92,.88]]
+ const lampColor=[0x30ff60,0x30ff60,0x30ff60,0xff3020,0x30ff60,0xff3020,0x30ff60,0xffa030]
+ const lamps=lampAt.map(([k,u,v])=>{
+  const l=new T.Mesh(new T.CylinderGeometry(k===6?.026:.018,k===6?.026:.018,.012,14),new T.MeshStandardMaterial({color:0x333333,emissive:0x000000}))
+  l.position.set((.5-v)*.62,.012,(u-.5)*1.05);l.userData.keep=true;l.userData.k=k;deskTop.add(l);return l
+ })
  // Height marker at the load area.
  const marker=new T.Group();marker.position.set(12.0,0,-3.25);world.add(marker)
  B(marker,0xffffff,0,.65,0,.1,1.3,.1);B(marker,0xe3262b,0,48*.0254,.14,.06,.04,.34)
@@ -606,11 +636,12 @@ export function view(canvas){
   crewPose(crewFig,{x:cx,z:cz,angle:0,reach:checking?.8:0,signal:sig==='fist'?'lock':sig==='clear'?'clear':sig==='stop'?'stop':'',signalT:t-s.signalAt,seat:-1},t)
   opFig.root.visible=role!=='operator'||mode!=='post'
   opFig.root.position.set(spots.console[0]+.1,standY,spots.console[1]);opFig.root.rotation.y=-pi/2-.3
-  crewPose(opFig,{reach:t-s.commandAt<.6||s.dispatchEnable?.7:.25,seat:-1},t)
+  crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)
   // Gates swing in onto the platform when unlocked; console lamps.
   for(const {g,kind} of gates){const open=kind==='entry'?s.entry:s.exit;g.rotation.y=lerp(g.rotation.y,open?(kind==='entry'?-1.25:1.25):0,Math.min(1,dt*6))}
   const lit=s.lampStates||[]
-  lamps.forEach((l,i)=>{const on=lit[i];l.material.emissive.setHex(on?[0xff3020,0x2070ff,0x30ff60,0x3080ff,0xffd030,0xffd030,0x30ff60,0xffffff][i]:0);l.material.emissiveIntensity=on?2:0})
+  const blink=t%1<.5
+  lamps.forEach(l=>{const k=l.userData.k,on=k===0||k===1||k===6?lit[k]&&blink:lit[k];l.material.emissive.setHex(on?lampColor[k]:0);l.material.emissiveIntensity=on?2.2:0})
   camera(s,role)
   post.render(ms,now/1000)
  }
