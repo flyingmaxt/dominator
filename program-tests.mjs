@@ -40,9 +40,9 @@ function assist(s){
   assert(!entryLocked(s));act(s,'magnet');gate();act(s,'swing')
   wait(s,()=>s.task==='latch');panel();act(s,'magnet')
  }
- // Closed fist from the safe zone, where the booth can see it.
+ // No closed fist on a normal load: the booth locks once the gate shows locked.
  const show=()=>{assert(inView(b,s.drop));act(s,'hand');s.tick(1.5)}
- wait(s,()=>s.task==='lower');show()
+ wait(s,()=>s.task==='lower');assert(!s.action('hand'))
  wait(s,()=>s.task==='inspect')
  for(let i=0;i<12;i++){
   b.to(i);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)

@@ -238,7 +238,7 @@ export function operatorHint(s){
  if(s.crewClear&&!s.clearHeld)return ['ENABLE not held','The attendant must hold ENABLE at their panel.']
  if(s.crewClear)return ['All clear · thumbs up',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
  if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
- if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']
+ if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:s.relock?['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']:entryLocked(s)?['Load gate locked','Turn RESTRAINTS to LOCK.']:['Car loaded','Waiting for the load gate to lock.']
  if(s.called)return ['Crew loading',s.magnet?'Crew unlocking the load gate.':'Load gate unlocked for the next group.']
  return techNeedsEmpty(s)?['Queue held','Maintenance has the crew holding the line.']:['Station ready','Crew loads the next group on their own.']
 }

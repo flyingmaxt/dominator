@@ -376,9 +376,10 @@ export function crewPose(person,p,t){
   const open=signal==='release'?.5-.5*Math.cos(Math.max(0,signalT-.45)*Math.PI*2.2):0
   arms.R={hand:hang.lerp(up,k),fdir:V(0,1,0),palm:V(0,0,1),elbow:V(-.9,-.35,-.1),fingers:blendHands('fist','open',open)}
  }else if(signal==='clear'){
-  // Thumbs up, held up and out to the side so it stands clear of the body.
-  const up=V(-.5*s,shoulderY+.04*s,.16*s)
-  arms.R={hand:hang.lerp(up,k),pinky:V(0,-1,.1),palm:V(.6,0,-.8),elbow:V(-.6,-.8,0),fingers:"thumbsup"}
+  // Thumbs up with the arm straight up overhead, so the booth sees it over
+  // the fences and the car.
+  const up=V(-.24*s,shoulderY+.62*s,.04*s)
+  arms.R={hand:hang.lerp(up,k),pinky:V(0,-1,0),palm:V(.6,0,-.8),elbow:V(-1,0,-.1),fingers:"thumbsup"}
  }else if(signal==='stop'){
   // Both forearms crossed above the head.
   arms.L={hand:V(-.06*s,shoulderY+.3*s,.12).lerp(V(-.06*s,person.height+.1,.12),k),elbow:V(.9,.1,.2),fingers:'open'}

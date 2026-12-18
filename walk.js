@@ -54,7 +54,7 @@ export function platform(getSim,view,blocked,io,sound){
  function next(){
   let s=getSim(),w=get()
   if(!w||blocked()||s.task!=='inspect'||s.runningDesk)return
-  const i=checkOrder(s.zone?.side??0).find(k=>!s.verified[k])??-1
+  const i=checkOrder(s.zone?.side??0,s.zone?.dir??1).find(k=>!s.verified[k])??-1
   if(i>=0)approach(i)
  }
  function beginPart(i,part,point,key){
@@ -370,7 +370,7 @@ export function platform(getSim,view,blocked,io,sound){
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
   id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)
-  id('hand').hidden=!(a==='lower'&&!s.playerHand||s.crewClear&&!s.done&&s.phase==='idle'&&s.playerHand!=='clear')
+  id('hand').hidden=!(a==='lower'&&s.relock&&!s.playerHand||s.crewClear&&!s.done&&s.phase==='idle'&&s.playerHand!=='clear')
   id('hand').textContent=a==='lower'?'Closed fist · LOCK · H':'Thumbs up · ALL CLEAR · H'
   if(q&&!pull){id('walktitle').textContent=q.title;id('walktip').textContent=q.tip}
   else if(s.guestNote&&s.time<(s.guestNoteUntil||0)){id('walktip').textContent='Deal with the guest first.'}

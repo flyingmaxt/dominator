@@ -129,16 +129,16 @@ Enable assistance practice to guarantee one or two missed closures on the first 
 - **Unloading.** A dizzy guest takes longer to leave, and the crew walks them to the exit bench.
 - **Attitude.** Guests complain about the wait, question the ride and tell the crew to hurry up.
 
-The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits beside the load gate where the booth can see past the car (on Space Shot about 2 m along the far fence from the gate, on Turbo Drop right beside it):
+The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits beside the load gate where the booth can see past the car and the booth's CCTV monitor (on Space Shot about 2 m along the far fence from the gate, on Turbo Drop just past the queue lane on the far side of the gate):
 
-- **Closed fist:** everyone is seated. Lock the restraints.
-- **Thumbs up:** all clear, given while the attendant holds ENABLE on the panel. Weigh and dispatch.
+- **Closed fist:** lock the restraints. Only needed after an issue (a RELEASE or a STOP). On a normal load the operator locks the restraints once the HMI shows the load gate locked.
+- **Thumbs up, arm straight up overhead:** all clear, given while the attendant holds ENABLE on the panel. Weigh and dispatch.
 - **Fist opening and closing:** a guest has to come off. Release the restraints, and they climb out and leave through the exit.
 - **Both arms crossed overhead:** STOP. Cancel the cycle now with DOWN. This one is the game's assumption; the other three are Dorney practice.
 
 The booth acts on a signal only once it can see it. If it does not answer a STOP in time, the attendant presses the platform E-stop. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
 
-As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up while you hold ENABLE. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the thumbs up while you hold ENABLE, and the closed fist when the booth has to lock again after an issue. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
 
 ### Load attendant procedure
 
@@ -149,7 +149,7 @@ The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GAT
 3. The riders leave. When all have left, close the unload gate, return to the panel, turn UNLOAD GATE to LOCK and LOAD GATE to UNLOCK (**U**, **M**).
 4. Walk to the load gate, open it and let the group board.
 5. When everyone is through, close the gate, return to the panel and turn LOAD GATE to LOCK.
-6. Give the closed fist (**H**). The operator locks the restraints and you check every seat.
+6. The operator locks the restraints once the load gate shows locked, and you check every seat, starting with the nearest. After an issue (a guest taken off or a STOP), give the closed fist (**H**) so the booth locks again.
 7. Leave through your crew gate, hold ENABLE (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ENABLE: the car will not launch, and a launch countdown already running is cancelled.
 
 The AI attendant follows the same steps when you play the booth.

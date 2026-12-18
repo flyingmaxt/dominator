@@ -159,10 +159,10 @@ for(const drop of [false,true]){
  assert(m.action('swing'));m.tick(2);assert(!m.magnet);assert.equal(m.gate,0)
  assert.equal(m.task,'latch');assert(!m.action('magnet'))
  assert(walkTo(m,b,m.zone.stand));assert(m.action('magnet'));until(m,()=>m.task==='lower')
- // The booth locks only on the attendant's closed fist, seen from the safe zone.
- toLoad(m,b);m.tick(5);assert.equal(m.task,'lower');assert(!m.action('hand'))
- Object.assign(b,viewSpot(m));assert(penned(b,drop));assert(m.action('hand'));until(m,()=>m.task==='inspect')
- assert(m.feed.some(f=>/closed fist: LOCK RESTRAINTS/.test(f.text)))
+ // A normal load needs no closed fist: the booth locks once the load gate
+ // shows locked, and the attendant has no lock signal to give.
+ assert(!m.relock);assert(!m.action('hand'));until(m,()=>m.task==='inspect')
+ assert(!m.feed.some(f=>/closed fist: LOCK RESTRAINTS/.test(f.text)))
  toLoad(m,b)
  assert(!m.action('signal'));assert(!m.verify(1))
  assert(m.bankSeats.slice(0,9).some(b=>b.miss))
@@ -258,9 +258,9 @@ for(const drop of [true,false]){
  ;[a.zone.stand,...path].forEach((p,k,all)=>{const q=all[k+1];if(q)for(let t=0;t<=1;t+=.02)assert(crewOpen(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t,drop))})
  // The crew's restraint check starts at the nearest seat on their own side
  // and walks round the car, never through it.
- const check=inspect(12,[a.zone.inner.x,a.zone.inner.z],a.zone.side),order=[]
+ const check=inspect(12,[a.zone.inner.x,a.zone.inner.z],a.zone.side,null,a.zone.dir),order=[]
  for(let t=0;t<check.duration;t+=.02){const p=check.at(t);assert(!(Math.abs(p.x)<2.5&&Math.abs(p.z)<2.25));if(p.seat>=0&&p.seat!==order.at(-1))order.push(p.seat)}
- assert.deepEqual(order,checkOrder(a.zone.side))
+ assert.deepEqual(order,checkOrder(a.zone.side,a.zone.dir))
  const near=k=>Math.hypot(layout[k].x-a.zone.inner.x,layout[k].z-a.zone.inner.z)
  assert(layout.every((_,k)=>near(order[0])<=near(k)+1e-9))
  console.log('Shift boundaries passed',drop?'green':'red')
@@ -596,10 +596,10 @@ for(const drop of [false,true]){
   twelveGuests(s)
   const fit=s.issues.find(i=>i.kind==='fit');fit.marginal=false;s.bankSeats[fit.seat].fitStop=.82
   const group=s.group,removedKg=fit.p.kg
-  // The crew locks LOAD GATE at their panel and, from that stand in the safe
-  // zone, shows the booth a closed fist.
+  // The crew locks LOAD GATE at their panel. A normal load needs no closed
+  // fist: the booth locks once the gate shows locked.
   until(s,()=>s.task==='lower');assert(inView(s.crewPos,drop));assert(!restricted(s.crewPos))
-  until(s,()=>seen(s,'lock'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'lock');assert.match(operatorHint(s)[0],/LOCK/)
+  s.tick(2);assert(!s.handSignal);assert.equal(s.crew.signal,'');assert.deepEqual(operatorHint(s),['Load gate locked','Turn RESTRAINTS to LOCK.'])
   assert(s.action('bars'));until(s,()=>s.crewSignal==='release')
   assert.notEqual(operatorHint(s)[0],'Attendant signal · RELEASE')
   until(s,()=>seen(s,'release'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'release')
@@ -610,7 +610,10 @@ for(const drop of [false,true]){
   until(s,()=>s.riderStats.removed===1&&s.phase==='idle')
   assert.equal(s.group,group-1);assert.equal(s.count,group-1);assert(!s.riderKg.includes(removedKg)||s.riderKg.length===group-1)
   assert.equal(s.walkoffs.length,1)
-  until(s,()=>seen(s,'lock'));assert(s.action('bars'))
+  // After the issue the booth waits for the closed fist before locking again.
+  assert(s.relock);until(s,()=>s.task==='lower');assert.match(operatorHint(s)[1],/closed fist/i)
+  until(s,()=>seen(s,'lock'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'lock');assert.match(operatorHint(s)[0],/LOCK/)
+  assert(s.action('bars'));s.tick(.05);assert(!s.relock)
   until(s,()=>s.crewClear);assert(allProven(s));until(s,()=>seen(s,'clear'));assert.equal(s.crew.signal,'clear')
   assert(s.action('weigh'));until(s,()=>s.phase==='weighed')
   assert.equal(s.mass,CAR+s.riderKg.reduce((a,b)=>a+b,0))
@@ -620,7 +623,7 @@ for(const drop of [false,true]){
   const s=new Shift(drop);s.faultRate=0;s.forceIssue='late'
   twelveGuests(s)
   const late=s.issues.find(i=>i.kind==='late');Object.assign(late,{what:'phone',after:.1,notice:.6});late.p.item='pocket phone'
-  until(s,()=>seen(s,'lock'));assert(s.action('bars'))
+  until(s,()=>s.task==='lower');assert(!s.handSignal);assert(s.action('bars'))
   until(s,()=>seen(s,'clear'));assert(s.action('weigh'))
   until(s,()=>s.crewSignal==='stop');assert(seen(s,'stop'))
   assert.match(operatorHint(s)[0],/STOP/)

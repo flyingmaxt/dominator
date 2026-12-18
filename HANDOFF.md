@@ -77,6 +77,16 @@ The user's report: "why is the operator walking through the tower to check restr
 - The player's **Next seat · N** (walk.js `next`) uses the same order.
 - **Verified:** verify.mjs ("Shift boundaries") now samples the whole AI check route on both towers. It asserts that the route never enters the car's footprint, that the seats are visited in `checkOrder` order, and that the first seat is the nearest one. The old route spent 310 samples (Space Shot) and 127 (Turbo Drop) inside the car. `npm test` passes, and `node soak.mjs 1 2` and `AUTO=1 ISSUES=3 SEED=7 node soak.mjs 1 2` pass with no STUCK and dispatchedAgainstStop 0.
 
+### Follow-up: EXIT LOCKED, overhead thumbs up, closed fist only after an issue
+
+The user's request: "on hmi change "EXIT CLOSED" to "EXIT LOCKED" matching load one. also have the operator put arm straight up with thumbs up for all clear sign, not this halfway up hand. also they dont need to show the restraint signals unless there is an issue."
+
+- **HMI** (terminal.js MAIN page): the box under ENTRY LOCK now reads EXIT LOCKED and shows input I:1/16 EXIT GATE LOCKED (closed and magnet on), not I:1/06 EXIT GATE CLOSED.
+- **Thumbs up** (people.js `crewPose`, signal 'clear'): the signalling arm goes straight up overhead with the thumbs up.
+- **Closed fist only after an issue.** New flag `s.relock`: set when a RELEASE or STOP signal is raised (riders.js `signal`, shift.js RELEASE and STOP), cleared when the restraints start locking and at station reset. On a normal load there is no lock signal: the AI desk locks 1.2 s after task 'lower' (load gate locked), the booth hint reads "Load gate locked · Turn RESTRAINTS to LOCK.", and the attendant's H has no fist to give. With `relock` set, the old behaviour applies: the crew shows the closed fist and the booth waits for it. The RELEASE signal (fist opening and closing) was already issue-only. soak.mjs's scripted booth follows the same rule.
+- **Turbo Drop pen moved again.** Checking the booth view by projection showed the previous Turbo Drop spot (booth side of the load gate) was behind the booth's CCTV monitor. My earlier sight-line check had only tested the car. The pen is now just past the queue lane on the far side of the gate (u 1.25…2.7, `zone.dir` −1: mirrored so its crew gate is on the end nearer the load gate). The attendant's head projects to about x 914 of 1400, between the car (right edge ≈ 870) and the monitor (left edge ≈ 1005). Space Shot's pen is unchanged and was checked the same way. `inspect(...,dir)` and `checkOrder(side,dir)` now take a direction round the car, so Turbo Drop checks 5, 4, 3…0, 11, 10, 9…6 (nearest first) and still never crosses the car.
+- **Verified:** `npm test` (the attendant, guest-fit and phone tests now cover a normal load with no fist and the fist after a RELEASE); soaks `node soak.mjs 2 4`, `ISSUES=3 SEED=7 AUTO=1 node soak.mjs 1 2`, `SEED=2274221666 AUTO=1 node soak.mjs 1 2` and `ISSUES=3 SEED=8 node soak.mjs 1 2` had no STUCK and no crew in the restricted area. The two ISSUES=3 runs each counted `dispatchedAgainstStop: 1` on Turbo Drop: the open item below, still not investigated; booth screenshots of both towers show the overhead thumbs up and EXIT LOCKED on the HMI.
+
 ### Standing rules from the user (do not regress)
 
 - The load attendant is independent. They run the gates, boarding, checks, ENABLE and unloading. The operator never radios them and never tells them to load (Six Flags practice).
@@ -147,7 +157,7 @@ The user's report: "why is the operator walking through the tower to check restr
 
 - Frame rate with about 140 skinned people has not been measured on a real GPU, only in software rendering. If it's slow, skip posing for distant crowd members, or fall back to fewer passers-by.
 - Fingers now have three joints and their own knuckle axes. Up close, a tight fist still shows some linear-blend thinning at the knuckles.
-- **Soak: launch past a guest STOP.** `SEED=2274221666 AUTO=1 node soak.mjs 1 2` counted `dispatchedAgainstStop: 1` on Turbo Drop after the latest change. The same seed gave 0 before, and `ISSUES=3` with SEED=7 and 8 showed 1 on Space Shot once in an earlier round. It looks like timing between the soak's scripted booth operator and a late guest STOP, but it has not been investigated. Replay with that seed and trace the STOP signal against the dispatch.
+- **Soak: launch past a guest STOP.** `SEED=2274221666 AUTO=1 node soak.mjs 1 2` counted `dispatchedAgainstStop: 1` on Turbo Drop after the ENABLE/pen change, and the ISSUES=3 runs with SEED=7 (AUTO) and SEED=8 did the same after the closed-fist change. The same seed gave 0 before, and `ISSUES=3` with SEED=7 and 8 showed 1 on Space Shot once in an earlier round. It looks like timing between the soak's scripted booth operator and a late guest STOP, but it has not been investigated. Replay with that seed and trace the STOP signal against the dispatch.
 - The phone, hat and item props are simple boxes and cylinders.
 - Socks render pale lavender from the shoe proxies.
 - A small blue fleck sometimes shows at a collar.

@@ -121,6 +121,7 @@ const gesture={lock:'closed fist: LOCK RESTRAINTS',clear:'thumbs up: ALL CLEAR',
 export const signalText=kind=>gesture[kind]
 function signal(s,kind,seat,text){
  s.crewSignal=kind;s.signalSeat=seat;s.signalAt=s.time
+ if(kind==='release'||kind==='stop')s.relock=true
  feed(s,text,{seat})
 }
 // Where the attendant signals the booth from: their stand in the safe zone,
@@ -136,7 +137,9 @@ export function wantedSignal(s,ai){
  if(s.crewSignal)return s.crewSignal
  if(!ai)return s.playerHand
  if(s.stop||!s.run||s.done)return ''
- if(s.phase==='idle'&&s.task==='lower')return 'lock'
+ // The closed fist is only needed after an issue (a RELEASE or STOP): on a
+ // normal load the booth locks once the load gate shows locked.
+ if(s.phase==='idle'&&s.task==='lower'&&s.relock)return 'lock'
  // The thumbs-up holds until the car leaves the station.
  if(s.crewClear&&['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)&&s.height<.3)return 'clear'
  return ''

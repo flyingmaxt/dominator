@@ -8,10 +8,10 @@ function waypoint(i,u,r){
 }
 // Seats in checking order from the given side of the car: that side first,
 // nearest end first, then round the car past each corner.
-export function checkOrder(side){
- return [0,1,2,3].flatMap(j=>{const s=(side+j)%4;return Array.from({length:rows[s]},(_,k)=>starts[s]+k)})
+export function checkOrder(side,dir=1){
+ return [0,1,2,3].flatMap(j=>{const s=((side+dir*j)%4+4)%4,ks=Array.from({length:rows[s]},(_,k)=>starts[s]+k);return dir>0?ks:ks.reverse()})
 }
-export function inspect(n,home=[-2.56,2.55],first=0,bank=null){
+export function inspect(n,home=[-2.56,2.55],first=0,bank=null,dir=1){
  let segments=[],start=0,pos=home,angle=first?first*PI/2:2.39,checked=0,distance=0
  function visit(end,face,seat=-1){
   const fromBar=bank?.[seat]?.bar??1,fromBelt=bank?.[seat]?.belt??1
@@ -22,17 +22,18 @@ export function inspect(n,home=[-2.56,2.55],first=0,bank=null){
   start+=duration;pos=end;angle=face;distance+=length
  }
  for(let j=0;j<4;j++){
-  const side=(first+j)%4
-  let face=PI+(first+j)*PI/2
-  for(let k=0;k<rows[side];k++){
+  const side=((first+dir*j)%4+4)%4
+  let face=PI+(first+dir*j)*PI/2
+  for(let q=0;q<rows[side];q++){
+   const k=dir>0?q:rows[side]-1-q
    let seat=starts[side]+k
-   if(seat>=n)break
+   if(seat>=n)continue
    let p=waypoint(side,layout[seat].u,layout[seat].depth+1.215)
    visit(p,face);visit(p,face,seat)
   }
-  visit(waypoint(side,2.87,2.68),face+PI/4)
+  visit(waypoint(side,dir*2.87,2.68),face+dir*PI/4)
  }
- visit(home,first?3*PI+first*PI/2:2.39+2*PI)
+ visit(home,first?PI+(first+dir*4)*PI/2:2.39+2*PI)
  return {duration:start+.8,at(t){
   let seg=segments.find(x=>t<x.end)
   if(!seg)return {x:home[0],z:home[1],angle:first?PI+first*PI/2:2.39,seat:-1,checked:n,reach:0,swing:0,wave:smooth((t-start)*2)}

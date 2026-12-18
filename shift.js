@@ -158,7 +158,7 @@ export class Shift extends Simulator{
    close:['All aboard · '+percentage,load('Drag the handle down and right to close.')||'Attendant closing the load gate.'],
    latch:['Load gate closed',panel('Turn LOAD GATE to LOCK · M')||'Attendant locking the load gate at the panel.'],
    settling:['Guests settling in','Waiting for the last riders to finish.'],
-   lower:['Load gate locked',att?seen(this,'lock')?'Closed fist seen. Operator locking restraints.':panel('Show the booth a closed fist to lock · H'):'Attendant signalling LOCK.'],
+   lower:['Load gate locked',att?!this.relock?'Waiting for the operator to lock the restraints.':seen(this,'lock')?'Closed fist seen. Operator locking restraints.':panel('Show the booth a closed fist to lock · H'):this.relock?'Attendant signalling LOCK.':'Operator locking restraints.'],
    inspect:[this.checked+' / 12 checked',att?pen?'Go through your gate onto the platform and check every seat · N':'Secure any open harnesses and belts before checking.':'Attendant starting restraint checks.'],
    signal:['All 12 seats checked',att?panel('Hold ENABLE · C, and give the booth a thumbs up · H'):'Attendant returning to the safe zone.'],
    charge:['Platform clear',att?'Keep holding ENABLE until the car launches.':'Operator preparing the ride.']
@@ -336,7 +336,7 @@ export class Shift extends Simulator{
   }
   if(k==='remove'){
    g.stage='remove';g.blocks=true
-   this.crewSignal='release';this.signalSeat=i;this.signalAt=this.time
+   this.crewSignal='release';this.signalSeat=i;this.signalAt=this.time;this.relock=true
    feed(this,'Guest coming off · signal RELEASE to the booth',{seat:i})
    return true
   }
@@ -348,14 +348,14 @@ export class Shift extends Simulator{
  handSignalKey(){
   if(!inView(this.body,this.drop))return false
   const pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
-  if(this.task==='lower'){this.playerHand='lock';return true}
+  if(this.task==='lower'&&this.relock){this.playerHand='lock';return true}
   if(this.crewClear&&!this.done&&pre&&this.height<.3){this.playerHand='clear';return true}
   return false
  }
  // The attendant's STOP hand signal to the booth.
  stopSignal(){
   if(this.role!=='attendant'||this.crewSignal==='stop'||!['weighing','weighed','charging','armed','delay','lift'].includes(this.phase))return false
-  this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time
+  this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time;this.relock=true
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
   if(late){late.stage='stop';late.blocks=true;this.signalSeat=late.seat;this.riderStats.stops++}
   feed(this,'Signal STOP to the booth')
@@ -599,9 +599,12 @@ export class Shift extends Simulator{
    this.admit=this.reboarding=this.checkingRequested=this.exitRequested=this.closingCall=false
    if(this.key==='maint')this.group=0
    this.weightValid=false;this.weighStart=0;this.supplyStart=undefined;record(this,'STATION RESET')
-   this.gate=0;this.called=false;this.magnet=true;this.arrival=null;this.bankSeats=newBank();this.riderKg=[];this.places=this.ranks=null;this.access=false
+   this.gate=0;this.called=false;this.magnet=true;this.arrival=null;this.relock=false;this.bankSeats=newBank();this.riderKg=[];this.places=this.ranks=null;this.access=false
   }
   if(old==='locking'&&this.phase==='idle')this.manual=true
+  // Locking the restraints answers any closed fist that was owed.
+  if(this.phase==='locking')this.relock=false
+  this.lowerSince=this.task==='lower'&&this.phase==='idle'?this.lowerSince??this.time:null
   if(this.phase!=='idle'||this.stop||!this.run){this.pushing=false;return}
   if(this.done){
    if(this.cool>.85&&this.bar){if(aiDesk&&!inhibit(this,'bars'))request(this,'bars',true)}
@@ -664,13 +667,13 @@ export class Shift extends Simulator{
     // Checks start and end at the crew gate: booth side first, all the way round.
     // Start with the seats on the crew's own side, nearest first, and walk
     // round the car from there, never across it.
-    this.route=inspect(12,[this.zone.inner.x,this.zone.inner.z],this.zone.side,this.bankSeats)
+    this.route=inspect(12,[this.zone.inner.x,this.zone.inner.z],this.zone.side,this.bankSeats,this.zone.dir)
     this.mode('checking')
    }
   }
   if(aiDesk){
    if(a==='hold'&&seen(this,'release',1.6)&&this.bar&&!inhibit(this,'bars'))request(this,'bars',true)
-   if(a==='lower'&&seen(this,'lock',1)&&!inhibit(this,'bars'))request(this,'bars',true)
+   if(a==='lower'&&(this.relock?seen(this,'lock',1):this.time-this.lowerSince>1.2)&&!inhibit(this,'bars'))request(this,'bars',true)
    if(a==='charge'&&this.secured&&seen(this,'clear',.8)&&!inhibit(this,'weigh'))request(this,'weigh',true)
   }
  }

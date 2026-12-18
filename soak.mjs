@@ -7,7 +7,7 @@ Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const dir=new URL('./',import.meta.url).href
 const {Shift}=await import(dir+'shift.js')
 const {inhibit,touchKey,maint}=await import(dir+'console.js')
-const {find}=await import(dir+'faults.js')
+const {find,entryLocked}=await import(dir+'faults.js')
 const {seen:sees}=await import(dir+'riders.js')
 const {restricted}=await import(dir+'platform.js')
 const rate=Number(process.argv[2]||4),hours=Number(process.argv[3]||2)
@@ -82,8 +82,9 @@ for(const drop of [false,true]){
   if(s.sequence)continue
   // Normal run.
   if(idle&&s.done&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
-  // A closed fist: lock the restraints. A thumbs up while holding ENABLE: weigh.
-  if(idle&&s.task==='lower'&&sees(s,'lock',.5)){press('bars');continue}
+  // Lock once the load gate shows locked (a closed fist first after an issue).
+  // A thumbs up while holding ENABLE: weigh.
+  if(idle&&s.task==='lower'&&(s.relock?sees(s,'lock',.5):entryLocked(s))){press('bars');continue}
   if(idle&&s.bar===1&&!s.done&&s.crewClear&&sees(s,'clear',.5)&&!inhibit(s,'weigh')){press('weigh');continue}
   if(idle&&s.bar===1&&!s.done&&s.crewClear&&find(s,'pawl')?.cause==='sticky'){press('bars');continue}
   if(s.phase==='weighed'&&find(s,'weigh')?.cause==='rider'){press('weigh');continue}

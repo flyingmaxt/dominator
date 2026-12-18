@@ -381,7 +381,8 @@ export function world(canvas){
   if(i===(drop?1:2)){
    // The load gate and, beside it, the crew's own gate into their safe zone.
    const z0=zone.gate.u-zone.gate.half,z1=zone.gate.u+zone.gate.half
-   rail(-4.94,z0);rail(z1,-.64);rail(1.04,4.94)
+   if(zone.dir>0){rail(-4.94,z0);rail(z1,-.64);rail(1.04,4.94)}
+   else{rail(-4.94,-.64);rail(1.04,z0);rail(z1,4.94)}
    leafGate(-.64,1.04,'in',-1)
    const gate=gates.at(-1)[0]
    for(let u of [-.64,1.04]){let lane=group(a,u,-.11,5.68);lane.rotation.y=pi/2;fence(lane,0,0,1.49,white)}
@@ -400,7 +401,7 @@ export function world(canvas){
    for(let j of [-1,1])box(a,gold,-.74+j*.38,.011,3.86,.043,.012,.79)
    for(let j of [-1,1])box(a,gold,-.74,.011,3.86+j*.38,.79,.012,.043)
    face(a,textMat('LOAD','#33413c','white'),-.74,.019,3.86,.57,.165).rotation.x=-pi/2
-   leafGate(z0,z1,'staff',-1)
+   leafGate(z0,z1,'staff',-zone.dir)
    // The safe zone: a fenced stand beside the load gate, outside the
    // restricted area. Grating deck, side rails and the attendant pedestal.
    const wide=zone.hi-zone.lo,mid=(zone.hi+zone.lo)/2,deep=zone.back-4.94

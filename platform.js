@@ -46,15 +46,19 @@ export function local(p,side){
 }
 export function crewZone(drop){
  const m=drop?-1:1,side=loadSide(drop),P=(u,r)=>pos(side,u,r)
- // Beside the load gate, outside the perimeter fence, at the end of the fence
- // the booth can see past the car (Space Shot: past the car's far corner;
- // Turbo Drop: on the booth side of the gate). The panel is on the fence
- // side, facing out, so the attendant at it faces the platform and the booth.
- const lo=drop?-2.45:-3.9,hi=lo+1.45,g=hi-.4
- const stand=P(lo+.73,5.51),panel=P(lo+.4,5.11),inner=P(g,4.3)
- return {m,side,lo,hi,back:6.02,
+ // Beside the load gate, outside the perimeter fence, on a stretch the booth
+ // can see past both the car and the booth's CCTV monitor (Space Shot: past
+ // the car's far corner; Turbo Drop: just past the queue lane, on the far side
+ // of the gate from the booth). The crew gate is on the end nearer the load
+ // gate (dir 1: the high-u end, dir -1: the low-u end). The panel is on the
+ // fence side, facing out, so the attendant at it faces the platform and the
+ // booth.
+ const dir=drop?-1:1,lo=drop?1.25:-3.9,hi=lo+1.45,near=dir>0?hi:lo,far=dir>0?lo:hi
+ const g=near-dir*.4,pu=far+dir*.4,su=far+dir*.73
+ const stand=P(su,5.51),panel=P(pu,5.11),inner=P(g,4.3)
+ return {m,side,dir,lo,hi,back:6.02,
   gate:{u:g,half:.37,...P(g,4.94)},
-  panel:{...panel,u:lo+.4,r:5.11},
+  panel:{...panel,u:pu,r:5.11},
   stand:{...stand,angle:Math.atan2(panel.x-stand.x,panel.z-stand.z)},
   inner:{...inner,angle:Math.atan2(-inner.x,-inner.z)},outer:P(g,5.4),
   exit:{x:m*-2.17,z:4.36,angle:Math.atan2(-m,.4)}}
