@@ -8,6 +8,7 @@ const dir=new URL('./',import.meta.url).href
 const {Shift}=await import(dir+'shift.js')
 const {inhibit,touchKey,maint}=await import(dir+'console.js')
 const {find}=await import(dir+'faults.js')
+const {seen:sees}=await import(dir+'riders.js')
 const rate=Number(process.argv[2]||4),hours=Number(process.argv[3]||2)
 for(const drop of [false,true]){
  const s=new Shift(drop,()=>{});s.faultRate=rate;s.issueRate=Number(process.env.ISSUES??1)
@@ -70,15 +71,17 @@ for(const drop of [false,true]){
    else press('return')
    continue
   }
-  // Watch the attendant through the glass: STOP cancels the cycle, RELEASE frees the bars.
-  if(s.crewSignal==='stop'&&['weighing','weighed','charging','armed','fillhold'].includes(s.phase)&&s.time-s.signalAt>.8){press('return');continue}
-  if(s.crewSignal==='release'&&idle&&s.bar&&!inhibit(s,'bars')&&s.time-s.signalAt>1){press('bars');continue}
+  // Watch the attendant through the glass. Hand signals only count once seen:
+  // arms crossed overhead cancels the cycle, an opening and closing fist frees the bars.
+  if(sees(s,'stop',.8)&&['weighing','weighed','charging','armed','fillhold'].includes(s.phase)){press('return');continue}
+  if(sees(s,'release',1)&&idle&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
   if(s.crewSignal)continue
   if(s.sequence)continue
   // Normal run.
   if(idle&&s.done&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
-  if(idle&&s.task==='lower'){press('bars');continue}
-  if(idle&&s.bar===1&&!s.done&&s.crewClear&&!inhibit(s,'weigh')){press('weigh');continue}
+  // A closed fist: lock the restraints. A thumbs up with the ALL CLEAR: weigh.
+  if(idle&&s.task==='lower'&&sees(s,'lock',.5)){press('bars');continue}
+  if(idle&&s.bar===1&&!s.done&&s.crewClear&&sees(s,'clear',.5)&&!inhibit(s,'weigh')){press('weigh');continue}
   if(idle&&s.bar===1&&!s.done&&s.crewClear&&find(s,'pawl')?.cause==='sticky'){press('bars');continue}
   if(s.phase==='weighed'&&find(s,'weigh')?.cause==='rider'){press('weigh');continue}
   if(s.phase==='weighed'&&!inhibit(s,'fill')){press('fill');continue}

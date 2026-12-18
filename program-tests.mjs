@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Shift} from './shift.js'
 import {Line,limit} from './queue.js'
 import {Walker,route} from './platform.js'
+import {viewSpot,inView} from './riders.js'
 import {correction} from './boarding.js'
 import {outputs,inputs} from './console.js'
 import {startDay,scenario} from './day.js'
@@ -27,12 +28,17 @@ function ready(drop,auto=true){
 function assist(s){
  const b=s.body
  wait(s,()=>s.task==='release')
+ b.path=route(b,s.post);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)
  act(s,'magnet');act(s,'swing');wait(s,()=>s.task==='close')
  act(s,'swing');wait(s,()=>s.task==='latch');act(s,'magnet')
  if(s.task==='relatch'){
   assert(!entryLocked(s));act(s,'magnet');act(s,'swing')
   wait(s,()=>s.task==='latch');act(s,'magnet')
  }
+ // Closed fist where the booth can see it: the booth locks the restraints.
+ const show=()=>{b.path=route(b,viewSpot(s));for(let j=0;j<900&&b.path.length;j++)b.update(.01,s);assert(inView(b));act(s,'hand');s.tick(1.5)}
+ wait(s,()=>s.task==='lower');assert(!s.action('hand'));show()
+ b.path=route(b,s.post);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)
  wait(s,()=>s.task==='inspect')
  for(let i=0;i<12;i++){
   b.to(i);for(let j=0;j<550;j++)b.update(.01,s)
@@ -41,7 +47,9 @@ function assist(s){
   pull('bar');pull('belt')
  }
  b.path=route(b,s.post);for(let j=0;j<550;j++)b.update(.01,s)
- act(s,'signal')
+ act(s,'signal');s.tick(3);assert.equal(s.phase,'idle')
+ // Thumbs up in view of the booth before it weighs.
+ show()
 }
 for(const drop of [false,true]){
  const line=new Line(drop)

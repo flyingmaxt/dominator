@@ -41,7 +41,7 @@ const lines={
 }
 
 export function initRiders(s){
- Object.assign(s,{issueRate:s.issueRate??0,issues:[],walkoffs:[],feed:[],crewSignal:'',crewHoldPose:null,crewHold:0,
+ Object.assign(s,{issueRate:s.issueRate??0,issues:[],walkoffs:[],feed:[],crewSignal:'',crewHoldPose:null,crewHold:0,handSignal:'',shownAt:null,playerHand:'',
   binItems:[],riderStats:{removed:0,items:0,stops:0,missedStops:0,platformStops:0,dispatchedAgainstStop:0}})
 }
 // heard: only the platform hears it. Otherwise anyone watching the platform can see it.
@@ -108,11 +108,47 @@ export function removeRider(s,issue){
  return true
 }
 
-// The attendant's two hand signals to the booth. 'release': restraints up for a
-// guest who has to leave. 'stop': cancel the cycle now.
+// Dorney hand signals from the load attendant to the booth. There is no radio:
+// the operator acts on what they see through the glass.
+//  lock     a closed fist: lock the restraints
+//  clear    thumbs up: all clear (with the ALL CLEAR button on the platform)
+//  release  a fist opening and closing: release the restraints
+//  stop     both arms crossed overhead: stop the cycle
+// The car hides most of the platform from the booth, so the attendant first
+// walks to the front of the platform, in the operator's view.
+const gesture={lock:'closed fist: LOCK RESTRAINTS',clear:'thumbs up: ALL CLEAR',release:'fist opening and closing: RELEASE RESTRAINTS',stop:'both arms crossed overhead: STOP'}
+export const signalText=kind=>gesture[kind]
 function signal(s,kind,seat,text){
  s.crewSignal=kind;s.signalSeat=seat;s.signalAt=s.time
  feed(s,text,{seat})
+}
+// Where the attendant stands to be seen from the booth: in front of the car,
+// on the booth's side. Station-local, like the rest of the platform.
+export function viewSpot(s){return {x:s.drop?-.9:.9,z:3.45}}
+// The car blocks the booth's view of the back and far side of the platform.
+export function inView(p){return !!p&&p.z>2.4&&p.z<4.6&&Math.abs(p.x)<4.4}
+// True once the booth has seen this signal for at least `after` seconds.
+export function seen(s,kind,after=0){return s.handSignal===kind&&s.shownAt!=null&&s.time-s.shownAt>=after}
+// The signal the attendant is giving, or about to give.
+export function wantedSignal(s,ai){
+ if(s.crewSignal)return s.crewSignal
+ if(!ai)return s.playerHand
+ if(s.stop||!s.run||s.done)return ''
+ if(s.phase==='idle'&&s.task==='lower')return 'lock'
+ // The thumbs-up holds until the car leaves the station.
+ if(s.crewClear&&['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)&&s.height<.3)return 'clear'
+ return ''
+}
+// Called each step: track which signal is up and when the booth first saw it.
+export function updateSignals(s,ai,crewAt){
+ if(!ai&&s.playerHand==='lock'&&(s.bar||s.task!=='lower'))s.playerHand=''
+ if(!ai&&s.playerHand==='clear'&&(!s.crewClear||s.done||s.height>.3||!['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)))s.playerHand=''
+ const want=wantedSignal(s,ai)
+ if(want!==s.handSignal){s.handSignal=want;s.shownAt=null}
+ if(!want||s.shownAt!=null||!inView(crewAt))return
+ s.shownAt=s.time
+ const seat=['release','stop'].includes(want)&&s.signalSeat>=0?' · Seat '+two(s.signalSeat):''
+ feed(s,(ai?'Attendant · ':'You signal the booth · ')+gesture[want]+seat,{seat:s.signalSeat??-1})
 }
 
 // Called from the crew's restraint check when the attendant reaches a seat.
@@ -130,7 +166,7 @@ export function atSeat(s,seat,pose){
   }
   issue.stage='remove';issue.blocks=true
   feed(s,pick(lines.fitNo),{who:'Attendant',heard:true,seat});feed(s,pick(lines.fitGuest),{who:'Seat '+two(seat),heard:true,seat})
-  stopCheck(s,pose,'release',seat,'Attendant at seat '+two(seat)+' · arms crossed, then palms down: RELEASE RESTRAINTS')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
   return -1
  }
  if(issue.kind==='item'){
@@ -149,14 +185,14 @@ export function atSeat(s,seat,pose){
   }
   issue.stage='remove';issue.blocks=true
   feed(s,pick(lines.refuseOut),{who:'Seat '+two(seat),heard:true,seat})
-  stopCheck(s,pose,'release',seat,'Attendant at seat '+two(seat)+' · arms crossed, then palms down: RELEASE RESTRAINTS')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
   return -1
  }
  if(issue.kind==='scared'){
   feed(s,pick(lines.scared),{who:'Seat '+two(seat),heard:true,seat})
   feed(s,pick(lines.scaredCrew),{who:'Attendant',heard:true,seat})
   issue.stage='remove';issue.blocks=true
-  stopCheck(s,pose,'release',seat,'Attendant at seat '+two(seat)+' · arms crossed, then palms down: RELEASE RESTRAINTS')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
   return -1
  }
  if(issue.stage==='recheck'){
@@ -211,10 +247,12 @@ export function updateRiders(s,old){
   if(issue.kind==='late'&&issue.stage==='out'&&s.time>=issue.seen&&s.role!=='attendant'){
    issue.stage='stop';issue.blocks=true;s.riderStats.stops++
    feed(s,pick(lines.stopCrew),{who:'Attendant',heard:true,seat:issue.seat})
-   signal(s,'stop',issue.seat,'Attendant · both arms crossed overhead: STOP · Seat '+two(issue.seat)+' '+(issue.what==='belt'?'belt unbuckled':issue.what==='phone'?'phone out':'hat off'))
+   signal(s,'stop',issue.seat,'Attendant sees seat '+two(issue.seat)+' '+(issue.what==='belt'?'belt unbuckled':issue.what==='phone'?'phone out':'hat off')+' · signalling STOP')
    // Last line of defence: if the car is about to go, the attendant hits the platform E-stop.
    issue.estopAt=s.time+(['armed','delay','lift'].includes(p)?.7:5.5)
   }
+  // The booth's time to answer runs from when it can first see the signal.
+  if(issue.kind==='late'&&issue.stage==='stop'&&!seen(s,'stop'))issue.estopAt=Math.max(issue.estopAt,s.time+(['armed','delay','lift'].includes(p)?.7:5.5))
   if(issue.kind==='late'&&issue.stage==='stop'){
    if(['flight','bounce'].includes(p)||p==='lift'&&s.height>1.5){
     // Too late: the cycle went while the attendant was signalling stop.
@@ -255,8 +293,9 @@ export function updateRiders(s,old){
 }
 // What the booth sees, for the operator's hint line.
 export function boothSignal(s){
- if(s.crewSignal==='release')return ['Attendant signal · RELEASE','Seat '+two(s.signalSeat)+' · Arms crossed, then palms down. A guest has to come off. Release the restraints.']
- if(s.crewSignal==='stop')return ['Attendant signal · STOP','Arms crossed overhead at seat '+two(s.signalSeat)+'. Cancel the cycle with DOWN.']
+ if(seen(s,'release'))return ['Attendant signal · RELEASE','Fist opening and closing · seat '+two(s.signalSeat)+'. A guest has to come off. Turn RESTRAINTS to RELEASE.']
+ if(seen(s,'stop'))return ['Attendant signal · STOP','Arms crossed overhead · seat '+two(s.signalSeat)+'. Cancel the cycle with DOWN.']
+ if(seen(s,'lock')&&!s.bar)return ['Attendant signal · LOCK','Closed fist. Turn RESTRAINTS to LOCK.']
  return null
 }
 // Body width for the renderer: oversize guests are visibly larger.

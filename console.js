@@ -1,4 +1,4 @@
-import {boothSignal} from './riders.js'
+import {boothSignal,seen} from './riders.js'
 import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
 
 // Human and automated commands share the same plant permissives.
@@ -195,8 +195,8 @@ export function operatorHint(s){
  const p=s.phase,f=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)||s.faults[0]
  if(!s.power)return ['Control power off','Turn the POWER key to ON.']
  if(s.time<s.bootUntil)return ['PLC starting','Control power cycling. Self test in progress.']
- const seen=!s.stop&&boothSignal(s)
- if(seen)return seen
+ const sign=!s.stop&&boothSignal(s)
+ if(sign)return sign
  if(s.stop){
   if(s.stopPressed)return ['Emergency stop','Booth E-stop is pressed in. Pull it out to release.']
   if(s.platformStop)return ['Emergency stop','Platform E-stop pressed. The crew must release it.']
@@ -231,9 +231,10 @@ export function operatorHint(s){
  if(p!=='idle')return hints[p]||[stationStatus(s),'']
  if(s.height>DOCK)return ['Car not home','Carriage resting above its home switch.']
  if(s.done)return s.bar?['Cycle complete','Turn RESTRAINTS to RELEASE for unloading.']:['Unloading','Crew is unloading the car.']
- if(s.crewClear)return ['All clear',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
+ if(s.crewClear&&!seen(s,'clear'))return ['ALL CLEAR input on','Wait for the attendant\'s thumbs up before you weigh.']
+ if(s.crewClear)return ['All clear · thumbs up',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
  if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
- if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Turn RESTRAINTS to LOCK when everyone is seated.']
+ if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']
  if(s.called)return ['Crew loading',s.magnet?'Crew releasing the entry gate.':'Entry gate open for the next group.']
  return techNeedsEmpty(s)?['Queue held','Maintenance has the crew holding the line.']:['Station ready','Crew loads the next group on their own.']
 }

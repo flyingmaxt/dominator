@@ -53,6 +53,10 @@ export function route(a,b){
  return q
 }
 const delta=a=>Math.atan2(Math.sin(a),Math.cos(a))
+// Distance outside the car's footprint. After the ALL CLEAR the attendant keeps
+// clear of the car, but may walk the platform edge to signal the booth.
+export const clearance=p=>Math.max(Math.abs(p.x)-2.57,Math.abs(p.z)-2.30)
+const keepsClear=(a,b)=>clearance(b)>=.6||clearance(b)>=clearance(a)
 export class Walker{
  constructor(){
   Object.assign(this,booth,homePose,{lookGoal:null,steps:0,bob:0,path:[],keys:new Set(),stickX:0,stickY:0,goal:null,target:-1,progress:0,holding:false,pressId:-1,departed:false})
@@ -95,7 +99,7 @@ export class Walker{
  update(dt,sim){
   const key=n=>Number(this.keys.has(n)),move=(x,z)=>{
    const old={x:this.x,z:this.z}
-   if(sim.role==='attendant'&&sim.crewClear)return 0
+   if(sim.role==='attendant'&&sim.crewClear&&!keepsClear(old,{x:this.x+x,z:this.z+z}))return 0
    if(sim.role==='attendant'&&this.z+z>4.59)z=0
    if(sim.runningDesk){
     if(this.x+x<-.08)x=0
@@ -114,7 +118,8 @@ export class Walker{
   }else if(this.path.length){
    const p=this.path[0],a=Math.atan2(p.x-this.x,this.z-p.z),d=dist(this,p)
    const amount=Math.min(dt*(this.z>4.3?1.9:2.72),d)
-   if(sim.role==='attendant'?p.z>4.6||sim.crewClear:p.z<5.58&&!sim.walker&&!sim.canWalk){this.path=[];this.goal=null;this.lookGoal=null;return}
+   const step={x:this.x+(p.x-this.x)*Math.min(1,amount/Math.max(d,1e-6)),z:this.z+(p.z-this.z)*Math.min(1,amount/Math.max(d,1e-6))}
+   if(sim.role==='attendant'?p.z>4.6||sim.crewClear&&!keepsClear(this,step):p.z<5.58&&!sim.walker&&!sim.canWalk){this.path=[];this.goal=null;this.lookGoal=null;return}
    if(d>.03){
     // Blend toward the hardware during the last step around a corner.
     const focus=this.goal&&this.path.length===1?clamp((1.12-d)/.99,0,1):0

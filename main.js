@@ -554,7 +554,7 @@ window.addEventListener('keydown',e=>{
  else if(foot.get())foot.key(e)
  else if('1234567'.includes(k)&&k.length===1)cams[Number(k)-1].click()
  else {
-  const guestKey=sim.role==='attendant'&&{I:'talk',R:'remove',X:'stopSignal'}[k]
+  const guestKey=sim.role==='attendant'&&{I:'talk',R:'remove',X:'stopSignal',H:'hand'}[k]
   if(guestKey){sim.action(guestKey);return}
   const action={M:'program',R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault',L:'lights',J:'mdown',U:'vent'}[k]
   if(action){e.preventDefault();press(action)}

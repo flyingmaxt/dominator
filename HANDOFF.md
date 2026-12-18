@@ -6,6 +6,45 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 
 Codex's last session (lamps, rider incidents, MakeHuman people) ran out of usage before it reached GitHub. Claude rebuilt that work on top of `codex/dominator-realism` (2afd9ae) and merged everything to `main`. The user's request, in their words: buttons flash when an action is available and stay solid while it happens; people that look much more realistic (third-party models allowed); realistic rider problems such as oversized guests whose restraints won't close, loose articles and rude guests; the full passenger experience as realistic as possible for operators; and the PLC showing only what a real PLC would show.
 
+### Follow-up: hands and Dorney hand signals
+
+The user's request: "the hands on the people look really odd, can you fix them so they animate right and also grip the harness. also dorney signal is thumbs up for all clear, a closed fist for lock restraints shown to operator, and a opening and closing fist for open restraints ... make sure the operator can see that though so they walk where it is in view to show that signal."
+
+- **Why hands looked odd.** The two-bone IK in `Person.aim` turned each limb's rest front toward the pole. That is right for knees, but elbows point back, so every IK arm was rolled 180°: palms faced out and the hand flared off the wrist. `aim` now turns an arm's back toward its pole. Relaxed and IK hands then take an explicit orientation (`relaxHand`, `handTurn`), and `turnHand` rolls the forearm about its own axis for 85% of the wrist turn, so the wrist never wrings.
+- **Finger bones** (tools/people.py, rebuilt data). There are now 39 bones. Per side: `f2`–`f5` (index to little finger, knuckle) with `f2t`–`f5t` (middle joint, carries the tip), plus `thumb` and `thumbtip`. MakeHuman `fingerN-1` maps to `fN`, `fingerN-2/3` to `fNt`, `finger1-1` to `thumb` and `finger1-2/3` to `thumbtip`. Each finger needs its own pivot: one shared pivot left the tips floating off the fingers. The converter also exports per hand: `curl.L/R` (knuckle axis, signed so a positive angle curls toward the palm, using the slight bend MakeHuman's rest pose already has), `thumbcurl.L/R`, `palm.L/R` (middle knuckle) and `thumbtip.L/R`.
+- **Hand API** (people.js):
+  - `hands` presets: relaxed, open, grip, fist, thumbsup and phone. `blendHands(a,b,k)` mixes two.
+  - An arm in `pose()` takes `fingers` (a preset name or an object `{f,t,th,tt,up}`).
+  - An arm with `palm` plus one of `pinky`, `fdir` or `thumbDir` gets that exact hand orientation. With `grip:true`, `hand` is the centre of the bar inside the curled fingers, not the wrist.
+- **Riders grip the handles** (world.js `poseRider`). The handle centre is (±0.208, -0.339, 0.524) in harness-arm space; its axis is (0, -0.95, 0.31), turned with the bar. The palm faces the rider and the thumb is on top, closing as the harness comes down. Held items use the phone curl.
+- **Signals** (riders.js):
+  - `s.handSignal` is the signal being given: lock, clear, release or stop. `s.shownAt` is when the booth first saw it, or null. `seen(s,kind,after)` gates everything.
+  - `viewSpot(s)` is (±0.9, 3.45): in front of the car on the booth side, chosen from booth-view screenshots to clear the window post. `inView(p)` is z 2.4–4.6, |x| < 4.4.
+  - `wantedSignal(s,ai)`: the AI crew shows lock on task 'lower', and clear from ALL CLEAR until the car leaves the station. release and stop come from `crewSignal`. The player attendant's lock and clear come from `s.playerHand`, set by the H key (`action('hand')`, which is refused out of view).
+  - `boothSignal` feeds the operator hint only once a signal is seen. The platform E-stop deadline for an unanswered STOP runs from when the booth can see it.
+- **Crew walking** (shift.js `walkCrew`). The AI crew walks at 1.45 m/s along `route()` (platform.js) between the post, the end of a check and the view spot. A signal counts once the crew has stopped there (`crewPath` empty). The restraint check starts only from the post. `crew` returns walk poses, and the signal with `signalT` for the raise.
+- **Booth, AI and bot:**
+  - The AI desk locks only after seeing the fist, weighs only after seeing the thumbs up, and answers RELEASE and STOP once seen. soak.mjs does the same.
+  - Operator hints say to wait for the fist and the thumbs up.
+- **Crew gestures** (`crewPose`). The world turns the attendant to face the booth for these.
+  - Closed fist: raised beside the head, palm to the booth.
+  - Thumbs up: arm out to the side at head height.
+  - Release: the raised fist opens and closes about once a second.
+  - STOP: forearms crossed overhead (kept; the user did not mention it).
+  - The old ALL CLEAR arm wave is now a press of the pedestal button.
+- **Walker** (platform.js). After ALL CLEAR the attendant may still move while staying 0.6 m clear of the car (`clearance`), so they can reach the front to give the thumbs up. Before, they were frozen in place.
+- **UI** (walk.js, page.html, main.js): the "Hand signal · H" button and key, with the label switching between closed fist and thumbs up, plus guide text for both jobs.
+- **Tests:**
+  - verify.mjs checks that the AI crew walks into view before LOCK, RELEASE and the thumbs up are seen, and that the player's fist is refused at the post and accepted in view.
+  - program-tests' `assist` walks the attendant to the front for the fist and for the thumbs up after ALL CLEAR.
+- **Verified for this follow-up:**
+  - `npm test` passes.
+  - Soaks with no stuck rides: `node soak.mjs 2 4`, `AUTO=1 node soak.mjs 1 2`, `ISSUES=3` with seeds 7 and 8, and `AUTO=1` with seeds 11, 12, 13 and 2274221666.
+  - Booth-view screenshots showed each of the four signals visible through the glass, Space Shot side.
+  - Close-up previews checked the fist, thumbs up, open hand, the bar grip and relaxed standing and walking hands.
+  - A browser run of the attendant job checked the H key: refused at the post, then the booth locked once the fist was shown from the front.
+  - Turbo Drop's view spot mirrors the Space Shot one and was checked only geometrically.
+
 ### Standing rules from the user (do not regress)
 
 - The load attendant is independent. They run the gates, boarding, checks, ALL CLEAR and unloading. The operator never radios them and never tells them to load (Six Flags practice).
@@ -35,13 +74,13 @@ Codex's last session (lamps, rider incidents, MakeHuman people) ran out of usage
    - `atSeat` hooks the crew's check in shift.js and returns hold seconds, or -1 to stop the check and signal RELEASE.
    - `updateRiders` runs after the plant every step. If the booth ignores a STOP, the attendant presses the platform E-stop: 0.7 s after the signal if the car is armed, otherwise 5.5 s.
    - `removeRider` takes the guest out of the load, and they walk off through the exit (`s.walkoffs`).
-   - **Hand signals** (`s.crewSignal`): 'release' is arms crossed, then swept out palms down. 'stop' is both arms crossed overhead. The attendant turns to face the booth window to signal.
+   - **Hand signals** (`s.crewSignal`): 'release' and 'stop'. They are now shown as Dorney signals from the front of the platform. See the follow-up above.
    - The AI desk answers both signals. A cancelled cycle drops the ALL CLEAR latch.
    - `s.feed` entries carry `heard`. The operator's feed shows only entries without it, meaning what the booth can see. The attendant and staff see everything.
    - Attendant keys: I talks to the guest, R signals RELEASE, X signals STOP. Buttons appear from `guestPrompt`.
 4. **People** (people.js, people/data.js and tools/people.py, all new).
    - **Source:** MakeHuman CC0 assets, read from the packed files in the npm package `ara3d-data@1.3.1` (CC0 1.0). Only the data files were read; none of the package's code was run, and don't run it.
-   - **Converter:** applies MakeHuman macro targets, fits the body, hair, eye and brow proxies, and folds the skeleton to 19 bones. It bakes clothing into the body texture, with recolouring, sleeve and shorts cuts and a fill for gaps at the waist. It writes one 2048×1024 WebP atlas per body and quantized geometry into people/data.js (about 6.5 MB). The intermediate people.bin and *.webp files are gitignored.
+   - **Converter:** applies MakeHuman macro targets, fits the body, hair, eye and brow proxies, and folds the skeleton to 39 bones (19 body bones plus 10 finger bones per hand; see the follow-up above). It bakes clothing into the body texture, with recolouring, sleeve and shorts cuts and a fill for gaps at the waist. It writes one 2048×1024 WebP atlas per body and quantized geometry into people/data.js (about 6.5 MB). The intermediate people.bin and *.webp files are gitignored.
    - **Decoding gotcha:** in targets.pack, both the vertex indices and the xyz offsets are delta-encoded, so decode them with cumulative sums. Without that, every body comes out the same shape.
    - **Heights** are compressed to about 1.50–1.90 m. `girth` adds normal inflation for the large builds.
    - **Bodies:** 17 in total. 0–11 are guests, 12–13 are large guests, 14–15 are crew in navy polos, and 16 is maintenance in orange.
@@ -50,7 +89,7 @@ Codex's last session (lamps, rider incidents, MakeHuman people) ran out of usage
      - `setVariant` swaps the body in place, for a new ticket in the same seat.
      - `hold(kind)` puts a prop in the right hand: phone, bottle, hat, bag and so on.
      - `pose()` takes FK angles or two-bone IK targets in character space (feet at y=0, facing +Z). `rest[i]` is a Vector3: use `.y`, never `[1]`. That indexing produced NaN limbs once.
-     - Helpers: `walkPose`, `standPose`, `crewPose` (walk, reach, bar and belt pulls, ALL CLEAR wave, signals) and `lookFor(id,p)`, which uses a large build for guests of 93 kg or more or flagged oversize, so the same body appears from the queue to the seat.
+     - Helpers: `walkPose`, `standPose`, `crewPose` (walk, reach, bar and belt pulls, ALL CLEAR button press, Dorney signals) and `lookFor(id,p)`, which uses a large build for guests of 93 kg or more or flagged oversize, so the same body appears from the queue to the seat.
    - **world.js:**
      - `crowd()` pools Persons per variant for the queue and passers-by. Ground level outside the platform is y = -0.235.
      - `poseRider` blends seated and standing in seat space. The Person root is at (0, -0.062·walk, 0.29), with the hip joints at seat-space y 0.946, z 0.31.
@@ -75,7 +114,7 @@ Codex's last session (lamps, rider incidents, MakeHuman people) ran out of usage
 ### Open items and ideas
 
 - Frame rate with about 140 skinned people has not been measured on a real GPU, only in software rendering. If it's slow, skip posing for distant crowd members, or fall back to fewer passers-by.
-- Hands use the open MakeHuman rest pose. There are no finger curls on the harness grips.
+- Finger curls use one axis per hand across the knuckles. Up close, a tight fist still shows some linear-blend thinning at the knuckles.
 - The phone, hat and item props are simple boxes and cylinders.
 - Socks render pale lavender from the shoe proxies.
 - A small blue fleck sometimes shows at a collar.

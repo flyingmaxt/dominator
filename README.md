@@ -129,9 +129,18 @@ Enable assistance practice to guarantee one or two missed closures on the first 
 - **Unloading.** A dizzy guest takes longer to leave, and the crew walks them to the exit bench.
 - **Attitude.** Guests complain about the wait, question the ride and tell the crew to hurry up.
 
-The booth and the platform only talk by hand signal. **RELEASE**, arms crossed and then swept out palms down, means a guest has to come off. Release the restraints, and they climb out and leave through the exit. **STOP**, both arms crossed overhead, means cancel the cycle now. Press DOWN. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
+The booth and the platform only talk by hand signal, using Dorney's signals. The car hides most of the platform from the booth, so the attendant first walks to the front of the platform, where the operator can see them through the glass, and faces the booth:
 
-As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** signals RELEASE to the booth for a guest who has to come off. **X** signals STOP. Rates, lines and timings are game estimates.
+- **Closed fist:** everyone is seated. Lock the restraints.
+- **Thumbs up:** all clear, given after the attendant presses ALL CLEAR on the pedestal. Weigh and dispatch.
+- **Fist opening and closing:** a guest has to come off. Release the restraints, and they climb out and leave through the exit.
+- **Both arms crossed overhead:** STOP. Cancel the cycle now with DOWN. This one is the game's assumption; the other three are Dorney practice.
+
+The booth acts on a signal only once it can see it. If it does not answer a STOP in time, the attendant presses the platform E-stop. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
+
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up after ALL CLEAR. Every signal counts only from the front of the platform, in the booth's view. After ALL CLEAR you can still walk there, as long as you keep at least 0.6 m from the car. Rates, lines and timings are game estimates.
+
+Seated riders close their hands round the harness handles once the harness comes down. Hands have per-finger knuckle and middle-joint bones, so the crew can show a fist, a thumbs up and an open hand.
 
 ## Site reconstruction
 

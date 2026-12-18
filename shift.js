@@ -5,8 +5,8 @@ import {bit,inspectionState} from './inspection.js'
 import {Line} from './queue.js'
 import {Simulator,inspect,smooth} from './sim.js'
 import {updateDay} from './day.js'
-import {station,dist} from './platform.js'
-import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed} from './riders.js'
+import {station,dist,route} from './platform.js'
+import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed,updateSignals,wantedSignal,viewSpot,inView,seen} from './riders.js'
 
 const dt=1/240
 // One human position per shift. The platform crew works independently of the
@@ -109,8 +109,10 @@ export class Shift extends Simulator{
   if(this.phase==='checking')return ['Restraint checks',this.checked===12?'Attendant returning to the gate.':this.checked+' of 12 checked · Waiting for the all-clear.']
   if(this.phase==='armed'&&!this.ready)return ['Dispatch held',inhibit(this,'boost')]
   if(this.phase==='armed')return ['Ready to dispatch','Operator at the panel · Stay at the gate.']
-  if(this.crewSignal==='stop')return ['Attendant · STOP signal','Arms crossed overhead at the booth. Waiting for the operator to cancel the cycle.']
-  if(this.crewSignal==='release')return ['Attendant · RELEASE signal','A guest has to come off. Waiting for the operator to release the restraints.']
+  if(this.crewSignal&&!inView(this.body))return ['Booth can\'t see you','Walk to the front of the platform, in view of the booth, to signal '+(this.crewSignal==='stop'?'STOP':'RELEASE')+'.']
+  if(this.crewSignal==='stop')return ['Attendant · STOP signal','Arms crossed overhead in view of the booth. Waiting for the operator to cancel the cycle.']
+  if(this.crewSignal==='release')return ['Attendant · RELEASE signal','Fist opening and closing in view of the booth. Waiting for the operator to release the restraints.']
+  if(att&&this.phase==='idle'&&this.crewClear&&!this.done&&!seen(this,'clear'))return ['Thumbs up',inView(this.body)?'Give the booth a thumbs up · H':'Walk to the front of the platform where the booth can see you, then thumbs up · H']
   if(this.phase!=='idle')return super.hint
   if(this.done)return this.bar?['Back at station','Operator releasing restraints.']:['Unloading','Stand by for the exit gate.']
   const percentage=Math.round(100*this.entrance)+'% open'
@@ -122,7 +124,7 @@ export class Shift extends Simulator{
    close:['All aboard · '+percentage,att?'Drag the handle down and right to close.':'Attendant closing the gate.'],
    latch:['Gate closed',att?'Turn MAGNET on to secure the gate · M':'Waiting for the magnetic latch.'],
    settling:['Guests settling in','Waiting for the last riders to finish.'],
-   lower:['Gate secured',att?'Waiting for the operator to lock restraints.':'Operator locking restraints.'],
+   lower:['Gate secured',att?seen(this,'lock')?'Closed fist seen. Operator locking restraints.':inView(this.body)?'Show the booth a closed fist to lock · H':'Walk to the front of the platform, where the booth can see you, then a closed fist · H':'Attendant signalling LOCK.'],
    inspect:[this.checked+' / 12 checked',att?'Secure any open harnesses and belts before checking.':'Attendant starting restraint checks.'],
    signal:['All 12 seats checked',att?this.near?'Signal ALL CLEAR · C':'Return to the gate · B':'Waiting for the all-clear.'],
    charge:['Platform clear',att?'Operator weighing and filling.':'Operator preparing the ride.']
@@ -221,6 +223,7 @@ export class Shift extends Simulator{
   if(this.role==='attendant'){
    if(k==='talk'||k==='remove')return this.guestAction(k)
    if(k==='stopSignal')return this.stopSignal()
+   if(k==='hand')return this.handSignalKey()
    if(!this.near||this.gripping)return false
    if(k==='magnet'&&['release','latch','relatch'].includes(this.task)){this.switchMagnet();return true}
    if(k==='swing'&&['open','close'].includes(this.task)){this.pushing=true;return true}
@@ -282,9 +285,19 @@ export class Shift extends Simulator{
   if(k==='remove'){
    g.stage='remove';g.blocks=true
    this.crewSignal='release';this.signalSeat=i;this.signalAt=this.time
-   feed(this,'You cross your arms, then palm down: RELEASE RESTRAINTS',{seat:i})
+   feed(this,'Guest coming off · signal RELEASE to the booth',{seat:i})
    return true
   }
+  return false
+ }
+ // The player attendant's hand signal: a closed fist when everyone is seated
+ // (lock the restraints), a thumbs up after the ALL CLEAR button. The booth
+ // only acts on what it can see.
+ handSignalKey(){
+  if(!inView(this.body))return false
+  const pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
+  if(this.task==='lower'){this.playerHand='lock';return true}
+  if(this.crewClear&&!this.done&&pre&&this.height<.3){this.playerHand='clear';return true}
   return false
  }
  // The attendant's STOP hand signal to the booth.
@@ -293,7 +306,7 @@ export class Shift extends Simulator{
   this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
   if(late){late.stage='stop';late.blocks=true;this.signalSeat=late.seat;this.riderStats.stops++}
-  feed(this,'You cross both arms overhead: STOP')
+  feed(this,'Signal STOP to the booth')
   return true
  }
  // The booth phone to the maintenance shop. The platform crew needs no calls:
@@ -304,10 +317,38 @@ export class Shift extends Simulator{
  }
  get crew(){
   if(['checking','recall'].includes(this.phase))return super.crew
-  if(this.crewHoldPose&&this.crewSignal==='release')return {...this.crewHoldPose,signal:'release',seat:this.signalSeat}
-  const {x,z,angle}=this.post
-  const reach=['open','close','release','latch'].includes(this.task)||this.gateCheck?smooth(this.cool*2):0
-  return {x:x+Math.sin(angle)*.39*reach,z:z+Math.cos(angle)*.39*reach,angle:angle+(this.crewClear?Math.PI:0),reach,swing:0,seat:-1,wave:this.crewClear&&!this.done&&!this.crewSignal?1-smooth(this.height/.66):0,signal:this.crewSignal}
+  const c=this.crewPos||this.post,{angle}=this.post
+  // A moment at the seat with the guest before setting off to signal.
+  if(this.crewSignal==='release'&&this.crewHoldPose&&this.time-this.signalAt<1.2)return {...this.crewHoldPose,signal:'',seat:this.signalSeat}
+  if(this.crewPath?.length)return {x:c.x,z:c.z,angle:c.angle,reach:0,swing:Math.sin(this.crewWalked*5.1),stride:1,sideways:0,seat:-1,wave:0,signal:''}
+  const atPost=dist(c,this.post)<.05
+  const reach=atPost&&(['open','close','release','latch'].includes(this.task)||this.gateCheck)?smooth(this.cool*2):0
+  const shown=this.shownAt!=null?this.handSignal:''
+  return {x:c.x+Math.sin(angle)*.39*reach,z:c.z+Math.cos(angle)*.39*reach,angle:atPost?angle:c.angle,reach,swing:0,seat:-1,wave:0,signal:shown,signalT:shown?this.time-this.shownAt:0}
+ }
+ // The crew walks the platform between the post, the restraint checks and the
+ // front of the platform, where the booth can see their hand signals.
+ walkCrew(){
+  if(['checking','recall'].includes(this.phase)){
+   const c=super.crew;this.crewPos={x:c.x,z:c.z,angle:c.angle};this.crewPath=[];this.crewGoal='';return
+  }
+  this.crewPos??={x:this.post.x,z:this.post.z,angle:this.post.angle}
+  const want=wantedSignal(this,true),goal=want?viewSpot(this):this.post,key=want?'view':'post'
+  if(key!==this.crewGoal){
+   this.crewGoal=key
+   this.crewPath=dist(this.crewPos,goal)<.05?[]:route(this.crewPos,goal)
+   if(!this.crewPath.length&&dist(this.crewPos,goal)>=.05)this.crewPath=[{...goal}]
+  }
+  if(this.crewSignal==='release'&&this.time-this.signalAt<1.2)return
+  let step=1.45*dt
+  while(step>1e-6&&this.crewPath.length){
+   const n=this.crewPath[0],dx=n.x-this.crewPos.x,dz=n.z-this.crewPos.z,d=Math.hypot(dx,dz)
+   if(d>1e-4)this.crewPos.angle=Math.atan2(dx,dz)
+   const m=Math.min(step,d)
+   this.crewPos.x+=d?dx/d*m:0;this.crewPos.z+=d?dz/d*m:0
+   this.crewWalked=(this.crewWalked||0)+m;step-=m
+   if(m>=d)this.crewPath.shift()
+  }
  }
  // Operator-side plant behaviour layered over the base cycle.
  plant(old){
@@ -409,11 +450,13 @@ export class Shift extends Simulator{
    }
   }
   // The AI operator watches the attendant: STOP cancels the cycle, RELEASE frees the bars.
-  if(aiDesk&&this.crewSignal==='stop'&&['weighing','weighed','charging','armed','fillhold','delay','lift'].includes(this.phase)&&this.time-this.signalAt>1.1)request(this,'return',true)
+  if(aiDesk&&seen(this,'stop',1.1)&&['weighing','weighed','charging','armed','fillhold','delay','lift'].includes(this.phase))request(this,'return',true)
   super.update(!this.sequence&&(aiDesk?this.ready&&this.cool>1.1&&!this.crewSignal:this.program==='manual'||!this.run?pressed:false))
   sample(this)
   this.plant(old)
   updateRiders(this,old)
+  if(op)this.walkCrew()
+  updateSignals(this,op,op?(this.crewPath?.length?null:this.crewPos):this.body)
   // Cancelling a cycle drops the PLC's ALL CLEAR latch. The crew must signal again.
   if(old==='lower'&&this.phase==='idle'&&!this.done&&this.crewClear)this.clear()
   this.trace?.update(this)
@@ -512,7 +555,7 @@ export class Shift extends Simulator{
   if(this.cool<1.12)return
   if(op){
    if(a==='release'||a==='latch')this.switchMagnet()
-   if(a==='inspect'&&(this.autoCheck||this.checkingRequested)){
+   if(a==='inspect'&&(this.autoCheck||this.checkingRequested)&&!this.crewPath?.length&&dist(this.crewPos||this.post,this.post)<.05){
     this.checkingRequested=false
     this.clear();this.manual=true
     this.route=inspect(12,[this.post.x,this.post.z],this.post.side,this.bankSeats)
@@ -520,9 +563,9 @@ export class Shift extends Simulator{
    }
   }
   if(aiDesk){
-   if(a==='hold'&&this.crewSignal==='release'&&this.bar&&this.time-this.signalAt>1.6&&!inhibit(this,'bars'))request(this,'bars',true)
-   if(a==='lower'&&!inhibit(this,'bars'))request(this,'bars',true)
-   if(a==='charge'&&this.secured&&!inhibit(this,'weigh'))request(this,'weigh',true)
+   if(a==='hold'&&seen(this,'release',1.6)&&this.bar&&!inhibit(this,'bars'))request(this,'bars',true)
+   if(a==='lower'&&seen(this,'lock',1)&&!inhibit(this,'bars'))request(this,'bars',true)
+   if(a==='charge'&&this.secured&&seen(this,'clear',.8)&&!inhibit(this,'weigh'))request(this,'weigh',true)
   }
  }
 }

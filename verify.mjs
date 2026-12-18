@@ -131,6 +131,7 @@ for(const drop of [false,true]){
 
 import {readInputs,correction,planBoarding} from './boarding.js'
 import {Shift} from './shift.js'
+import {viewSpot,inView,seen} from './riders.js'
 import {measure,fitGesture} from './inspection.js'
 function until(s,condition){
  for(let i=0;i<2400&&!condition();i++)s.tick(.1)
@@ -146,7 +147,12 @@ for(const drop of [false,true]){
  assert(!m.action('magnet'));assert(m.action('swing'))
  until(m,()=>m.task==='close');assert(!m.action('bars'))
  assert(m.action('swing'));m.tick(2);assert(!m.magnet);assert.equal(m.gate,0)
- assert(m.action('magnet'));until(m,()=>m.task==='inspect')
+ assert(m.action('magnet'));until(m,()=>m.task==='lower')
+ // The booth locks only on the attendant's closed fist, and only sees it from the front.
+ m.tick(5);assert.equal(m.task,'lower');assert(!m.action('hand'))
+ Object.assign(b,viewSpot(m));assert(m.action('hand'));until(m,()=>m.task==='inspect')
+ assert(m.feed.some(f=>/closed fist: LOCK RESTRAINTS/.test(f.text)))
+ Object.assign(b,m.post)
  assert(!m.action('signal'));assert(!m.verify(1))
  assert(m.bankSeats.slice(0,9).some(b=>b.miss))
  assert(m.bankSeats.slice(9).every(b=>b.bar===0&&b.belt===0))
@@ -190,6 +196,8 @@ for(const drop of [false,true]){
  assert(!m.action('signal'));assert(!m.secured)
  b.path=route(b,m.post);for(let j=0;j<550;j++)b.update(.01,m)
  assert(m.action('signal'));assert(m.secured);assert(!m.action('boost'))
+ m.tick(4);assert.equal(m.phase,'idle')
+ Object.assign(b,viewSpot(m));assert(m.action('hand'))
  until(m,()=>m.cycles===1);until(m,()=>!m.called)
  assert(m.bankSeats.every(b=>!b.bar&&!b.belt));assert.equal(m.riders,9);assert(m.checks.every(v=>v===0))
  const other=new Shift(drop,()=>{},'staff')
@@ -538,8 +546,12 @@ for(const drop of [false,true]){
   twelveGuests(s)
   const fit=s.issues.find(i=>i.kind==='fit');fit.marginal=false;s.bankSeats[fit.seat].fitStop=.82
   const group=s.group,removedKg=fit.p.kg
-  until(s,()=>s.task==='lower');assert(s.request?.call||true)
+  until(s,()=>s.task==='lower');assert(!seen(s,'lock'));assert(!inView(s.crewPos))
+  // The crew walks round to the front of the car and shows a closed fist.
+  until(s,()=>seen(s,'lock'));assert(inView(s.crewPos));assert.equal(s.crew.signal,'lock');assert.match(operatorHint(s)[0],/LOCK/)
   assert(s.action('bars'));until(s,()=>s.crewSignal==='release')
+  assert.notEqual(operatorHint(s)[0],'Attendant signal · RELEASE')
+  until(s,()=>seen(s,'release'));assert(inView(s.crewPos));assert.equal(s.crew.signal,'release')
   assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='CREW ALL CLEAR')[2])
   assert.match(operatorHint(s)[0],/RELEASE/);assert.match(inhibit(s,'weigh'),/NOT CLOSED/)
   assert.equal(lampState(s,'weigh'),'off')
@@ -547,8 +559,8 @@ for(const drop of [false,true]){
   until(s,()=>s.riderStats.removed===1&&s.phase==='idle')
   assert.equal(s.group,group-1);assert.equal(s.count,group-1);assert(!s.riderKg.includes(removedKg)||s.riderKg.length===group-1)
   assert.equal(s.walkoffs.length,1)
-  until(s,()=>s.task==='lower');assert(s.action('bars'))
-  until(s,()=>s.crewClear);assert(allProven(s))
+  until(s,()=>seen(s,'lock'));assert(s.action('bars'))
+  until(s,()=>s.crewClear);assert(allProven(s));until(s,()=>seen(s,'clear'));assert.equal(s.crew.signal,'clear')
   assert(s.action('weigh'));until(s,()=>s.phase==='weighed')
   assert.equal(s.mass,CAR+s.riderKg.reduce((a,b)=>a+b,0))
  }
@@ -557,9 +569,9 @@ for(const drop of [false,true]){
   const s=new Shift(drop);s.faultRate=0;s.forceIssue='late'
   twelveGuests(s)
   const late=s.issues.find(i=>i.kind==='late');Object.assign(late,{what:'phone',after:.1,notice:.6});late.p.item='pocket phone'
-  until(s,()=>s.task==='lower');assert(s.action('bars'))
-  until(s,()=>s.crewClear);assert(s.action('weigh'))
-  until(s,()=>s.crewSignal==='stop')
+  until(s,()=>seen(s,'lock'));assert(s.action('bars'))
+  until(s,()=>seen(s,'clear'));assert(s.action('weigh'))
+  until(s,()=>s.crewSignal==='stop');assert(seen(s,'stop'))
   assert.match(operatorHint(s)[0],/STOP/)
   if(respond){
    assert(s.action('return'));until(s,()=>s.phase==='idle'&&!s.crewSignal)

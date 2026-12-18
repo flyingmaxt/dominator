@@ -8,7 +8,7 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {smooth} from './sim'
 import {SUN,skyMaterial,environment,weather,grassTexture,pavingTexture,worldMapped,pipeline,followShadow} from './look.js'
 import {foliage} from './foliage.js'
-import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from './people.js'
+import {Person,walkPose,standPose,crewPose,lookFor,crewVariant,blendHands} from './people.js'
 import {walkoffProgress} from './riders.js'
 const pi=Math.PI, tau=2*pi, white=0xeff2ed, navy=0x123159, steel=0x8d9eaa, dark=0x18212b, red=0xef3317, gold=0xffb50b
 const V=(...a)=>new T.Vector3(...a)
@@ -111,7 +111,7 @@ export function world(canvas){
   if(w>.995){
    const look=o.look||0
    if(o.moving)walkPose(fig,o.phase,1,{lean:o.lean,look})
-   else standPose(fig,o.t,o.ticket,{lean:o.lean,look,arms:held?{R:{hand:V(-.17*s,shoulderY-.46*s,.24),elbow:V(-.6,-.6,-.3)},L:{swing:.02,out:.02}}:undefined})
+   else standPose(fig,o.t,o.ticket,{lean:o.lean,look,arms:held?{R:{hand:V(-.17*s,shoulderY-.46*s,.24),elbow:V(-.6,-.6,-.3),fingers:'phone'},L:{swing:.02,out:.02}}:undefined})
    return
   }
   const thigh=fig.at('thigh.L').sub(fig.rest[0])
@@ -125,7 +125,10 @@ export function world(canvas){
    // Seated palm: resting forward, then on the handles as the harness comes down.
    const j=d>0?1:0,dd=j?1:-1,b=o.slot,attach=b?.thread||0
    const palm=V(.253*dd,1.007+.018*Math.sin(o.ticket+o.t),.631)
-   const handle=V(.214*dd,-.36,.54).applyAxisAngle(axisX,(o.bar-1)*1.34).add(V(0,1.69,.105))
+   // The steel handle on each side of the harness: centre and axis in seat space.
+   const turn=(o.bar-1)*1.34
+   const handle=V(.208*dd,-.339,.524).applyAxisAngle(axisX,turn).add(V(0,1.69,.105))
+   const on=Math.max(b?.reach||0,smooth((o.bar-.9)*10)*.98)*(1-attach)*(1-w)
    palm.lerp(handle,Math.max(b?.reach||0,smooth((o.bar-.9)*10)*.98))
    if(attach){
     const clip=tongue(b.belt).add(V(.035*dd,.763,.659))
@@ -134,9 +137,12 @@ export function world(canvas){
    palm.sub(off)
    hangHand.set(d*.2*s,shoulderY-.62*s,fig.rest[0].z+.05)
    arms[k]={hand:palm.lerp(hangHand,w),elbow:V(d*.6,-.5,-.6)}
+   // Hands closed round the handles: palm toward the rider, thumb on top.
+   if(on>.5)Object.assign(arms[k],{grip:true,pinky:V(0,-.95,.31).applyAxisAngle(axisX,turn),palm:V(-.3*dd,0,-1).applyAxisAngle(axisX,turn),fingers:blendHands('relaxed','grip',smooth((on-.5)*4))})
+   else arms[k].fingers=attach?'grip':'relaxed'
   }
   // A phone up to film, a hat pulled off, or a loose article on the lap.
-  if(o.raise){arms.R={hand:V(-.07*s,shoulderY+.08*s,.42*s),elbow:V(-.7,-.6,-.1)}}
+  if(o.raise){arms.R={hand:V(-.07*s,shoulderY+.08*s,.42*s),elbow:V(-.7,-.6,-.1),fingers:'phone'}}
   fig.pose({hips,pitch:-.06*(1-w),lean:o.lean,look:o.look||0,nod:o.raise?-.15:.05,legs,arms})
  }
  // Queue guests and midway traffic: skinned people pooled per body variant, so a
@@ -167,7 +173,7 @@ export function world(canvas){
     const phone=!speed&&ticket%5===1
     fig.hold(phone?'phone':person.item&&person.item!=='pocket phone'&&person.item!=='hat'?person.item:null)
     if(speed>.05)walkPose(fig,-d*5.4,speed)
-    else standPose(fig,t,id,phone?{look:0,nod:.42,arms:{R:{hand:V(-.09,fig.rest[3].y-.2,.3),elbow:V(-.6,-.7,-.3)},L:{swing:.02,out:.02}}}:{})
+    else standPose(fig,t,id,phone?{look:0,nod:.42,arms:{R:{hand:V(-.09,fig.rest[3].y-.2,.3),elbow:V(-.6,-.7,-.3),fingers:'phone',palm:V(.3,.5,-1)},L:{swing:.02,out:.02}}}:{})
    }
    for(const [k,list] of pool)for(let i=used.get(k)||0;i<list.length;i++)list[i].root.visible=false
   }

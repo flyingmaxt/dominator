@@ -2,6 +2,7 @@ import {correction} from './boarding.js'
 import {measure,bit,fitGesture} from './inspection.js'
 import {gateFraction} from './drag.js'
 import {layout,Walker,route,inReach,homePose} from './platform.js'
+import {inView} from './riders.js'
 const id=k=>document.getElementById(k)
 const num=i=>String(i+1).padStart(2,'0')
 export function platform(getSim,view,blocked,io,sound){
@@ -150,9 +151,18 @@ export function platform(getSim,view,blocked,io,sound){
   if(!s.action(k)){sound('deny');const q=s.guestPrompt;tip(q?q.tip:k==='stopSignal'?'STOP is for a cycle in progress.':'No guest problem within reach.');return}
   sound('click');lastNote=0
  }
+ // Dorney hand signals: a closed fist to lock, a thumbs up after the ALL CLEAR.
+ // The booth only sees them from the front of the platform.
+ function signalBooth(){
+  const s=getSim()
+  if(s.runningDesk)return
+  if(!s.action('hand')){sound('deny');tip(inView(body)?'No hand signal needed right now.':'The booth can\'t see you here. Walk to the front of the platform.');return}
+  sound('click');lastNote=0
+ }
  id('talk').onclick=()=>guest('talk')
  id('remove').onclick=()=>guest('remove')
  id('stopSig').onclick=()=>guest('stopSignal')
+ id('hand').onclick=()=>signalBooth()
  id('magnet').onclick=()=>operate('magnet')
  id('signal').onclick=()=>operate('signal')
  hold(id('swing'),()=>operate('swing'))
@@ -262,6 +272,7 @@ export function platform(getSim,view,blocked,io,sound){
    if(k)operate(k)
    const g={KeyI:'talk',KeyR:'remove',KeyX:'stopSignal'}[e.code]
    if(g)guest(g)
+   if(e.code==='KeyH')signalBooth()
    if(e.code==='KeyF'||e.code==='KeyT')beginPart(w.target,e.code==='KeyF'?'bar':'belt',null,e.code)
    if(e.code==='KeyN')next()
   }
@@ -338,6 +349,8 @@ export function platform(getSim,view,blocked,io,sound){
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
   id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)
+  id('hand').hidden=!(a==='lower'&&!s.playerHand||s.crewClear&&!s.done&&s.phase==='idle'&&s.playerHand!=='clear')
+  id('hand').textContent=a==='lower'?'Closed fist · LOCK · H':'Thumbs up · ALL CLEAR · H'
   if(q&&!pull){id('walktitle').textContent=q.title;id('walktip').textContent=q.tip}
   else if(s.guestNote&&s.time<(s.guestNoteUntil||0)){id('walktip').textContent='Deal with the guest first.'}
   id('gateMark').setAttribute('transform','translate('+s.post.x+' '+s.post.z+')')
