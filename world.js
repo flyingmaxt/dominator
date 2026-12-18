@@ -443,7 +443,7 @@ export function world(canvas){
  }
  const worker=attendant(base),tech=attendant(base,true)
  const fixture=new T.MeshStandardMaterial({color:0xf2eee1,emissive:0xffedc5})
- box(booth,fixture,1.15,2.52,.6,1.04,.044,.16)
+ // The desk work light is an unseen source: a visible fixture here would sit in the raked glass and block the view up the tower.
  const work=place(booth,new T.PointLight(0xffedd0,4.8,3.45,1.8),1.15,2.34,.62)
  const deckLamp=place(base,new T.PointLight(0xfff1dc,0,11,1.6),0,4,2.95)
  const beacon=new T.MeshBasicMaterial({color:0xff3225})
