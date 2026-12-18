@@ -1,5 +1,6 @@
-// Career mode: a persistent seasonal job on the two Dominator towers.
-// DOM-free so the Node tests can drive it. main.js owns storage and screens.
+// Career mode: a persistent seasonal job at the park. Rides join with
+// addRide(); each brings its posts and training order. DOM-free so the Node
+// tests can drive it. careerui.js owns storage and screens.
 //
 // The structure follows how seasonal ride crews are commonly run: new hires
 // train on one position at a time with a trainer, are signed off after
@@ -8,14 +9,27 @@
 // weights are game values, not any park's actual policy.
 import {codes} from './conduct.js'
 
-export const posts={
- att0:{tower:0,role:'attendant',name:'Load attendant · Space Shot',short:'Attendant T1'},
- att1:{tower:1,role:'attendant',name:'Load attendant · Turbo Drop',short:'Attendant T2'},
- op0:{tower:0,role:'operator',name:'Booth operator · Space Shot',short:'Operator T1'},
- op1:{tower:1,role:'operator',name:'Booth operator · Turbo Drop',short:'Operator T2'}
+// The rides on the career, in hiring order. A ride definition carries:
+//  id, name, park, crew (who you work for), teaser,
+//  units: names of its towers, trains or stations, by index,
+//  posts: {key:{tower,role:'attendant'|'operator',name,short}}, where tower is
+//         the unit index the post is on,
+//  path: the training order of its posts,
+//  targetInterval: seconds per dispatch a full queue should see.
+// Post keys are global, so a later ride prefixes its own (for example 'xy.op0').
+export const rides=[]
+export const posts={}
+// Training order across every ride. Each position needs two passing supervised shifts.
+export const path=[]
+export function addRide(ride){
+ if(rides.some(r=>r.id===ride.id))return ride
+ for(const k of Object.keys(ride.posts))if(posts[k])throw Error('Duplicate career post '+k)
+ rides.push(ride)
+ for(const [k,p] of Object.entries(ride.posts))posts[k]={...p,ride:ride.id}
+ path.push(...ride.path)
+ return ride
 }
-// Training order. Each position needs two passing supervised shifts.
-export const path=['att0','att1','op0','op1']
+export const rideOf=post=>rides.find(r=>r.id===posts[post]?.ride)||null
 export const signOff={shifts:2,overall:75,safety:100}
 export const leadRule={shifts:6,overall:85}
 const rates={trainee:15,attendant:15.5,operator:16.25,lead:17.5}
@@ -27,7 +41,7 @@ export const discipline=[
  {at:12,level:'Written warning'},
  {at:6,level:'Documented coaching'}
 ]
-// The pace the simulated crew holds with a full queue, in seconds per dispatch.
+// Fallback pace for a ride that names none, in seconds per dispatch.
 export const targetInterval=165
 
 const pad=n=>String(n).padStart(2,'0')
@@ -96,14 +110,11 @@ export function newCareer(name,season=2027,seed=Date.now()){
   discipline:[],shifts:[],totals:{shifts:0,hours:0,riders:0,cycles:0,earned:0,safeStreak:0,bestStreak:0},
   plan:null,notes:[]}
 }
-export function titleOf(c){
- if(c.lead)return titles.lead
- if(c.certs.op0||c.certs.op1)return titles.operator
- if(c.certs.att0||c.certs.att1)return titles.attendant
- return titles.trainee
-}
+const holds=(c,role)=>Object.keys(c.certs).some(p=>c.certs[p]&&posts[p]?.role===role)
+const grade=c=>c.lead?'lead':holds(c,'operator')?'operator':holds(c,'attendant')?'attendant':'trainee'
+export const titleOf=c=>titles[grade(c)]
 export function rate(c){
- const base=c.lead?rates.lead:c.certs.op0||c.certs.op1?rates.operator:c.certs.att0||c.certs.att1?rates.attendant:rates.trainee
+ const base=rates[grade(c)]
  return base+.25*Math.floor(c.totals.shifts/20)
 }
 export const nextTraining=c=>path.find(p=>!c.certs[p])||null
@@ -144,8 +155,10 @@ export function planShift(c){
  const rotations=[{post:first,minutes:30,training:first===train},{post:second,minutes:30,training:second===train}]
  if(kind==='open'&&c.lead)rotations[0]={post:path.find(p=>posts[p].role==='operator'&&c.certs[p])||first,minutes:30,training:false,opening:true}
  const notes=[]
- const neighborDown=r()<.08
- if(neighborDown)notes.push((posts[first].tower?'Space Shot':'Turbo Drop')+' is down for maintenance today. Expect a longer line on your tower.')
+ // A neighbouring unit of the same ride down for the day.
+ const units=rideOf(first)?.units||[]
+ const neighborDown=units.length>1&&r()<.08
+ if(neighborDown)notes.push(units.find((u,i)=>i!==posts[first].tower)+' is down for maintenance today. Expect a longer line on yours.')
  if(weather==='storm')notes.push('Storms are in the forecast. Park Ops calls lightning holds on the booth phone.')
  if(weather==='gusts')notes.push('High winds forecast. The anemometer will hold the ride above the limit.')
  if(crowd>=1.2)notes.push('Heavy attendance expected. Keep dispatch intervals tight and the Fast Lane merge moving.')
@@ -180,9 +193,10 @@ export function scoreRotation(s,before,post,extra={}){
  // Pace: the spacing of full-queue dispatches, or, when guests waited and
  // little went out, the cycles run against the time the queue was ready.
  const ready=extra.busySeconds||0
- let efficiency=pace?clamp(100*targetInterval/pace,0,110):null
+ const target=rideOf(post)?.targetInterval??targetInterval
+ let efficiency=pace?clamp(100*target/pace,0,110):null
  if(ready>240){
-  const output=clamp(100*d('cycles')*targetInterval/ready,0,110)
+  const output=clamp(100*d('cycles')*target/ready,0,110)
   efficiency=efficiency==null?output:Math.min(efficiency,output)
  }
  const parts=[[safety,.4],[procedure,.2],[service,.2]]
@@ -234,7 +248,7 @@ export function fileShift(c,plan,results){
   out.changes.push(after)
  }
  if(after==='Termination'){c.status='terminated';out.changes.push('Employment ended. Your record is kept.')}
- // Lead: experienced on all four positions with consistently strong shifts.
+ // Lead: certified on every position with consistently strong shifts.
  if(!c.lead&&path.every(p=>c.certs[p])){
   const recent=c.shifts.slice(0,leadRule.shifts-1).map(s=>s.overall).concat(out.overall)
   if(recent.length>=leadRule.shifts&&recent.every(x=>x>=leadRule.overall)&&c.points===0){c.lead=true;out.changes.push('Promoted · Lead Ride Operator')}

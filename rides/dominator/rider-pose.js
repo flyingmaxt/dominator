@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {smooth} from './sim.js'
-import {lookFor,standPose,walkPose,idle,blendHands} from './people.js'
+import {lookFor,standPose,walkPose,idle,blendHands} from '../../engine/people.js'
 
 const V=(...a)=>new Vector3(...a),pi=Math.PI
 // Solve the two arm segments about an outward elbow pole. Targets use

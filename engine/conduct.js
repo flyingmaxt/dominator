@@ -7,7 +7,7 @@ export const codes={
  slowStop:{points:4,title:'Slow response to a STOP signal'},
  missedLoose:{points:8,title:'Dispatched with a loose article or open belt'},
  prematureClear:{points:3,title:'All clear given before every seat was checked'},
- heightAdmit:{points:8,title:'Admitted a guest under the 48 in minimum'},
+ heightAdmit:{points:8,title:'Admitted a guest under the height minimum'},
  heightRefused:{points:0,title:'Turned away a guest who met the height minimum'},
  weatherDispatch:{points:12,title:'Dispatched during a weather hold'},
  weatherSlow:{points:2,title:'Kept loading after a weather hold was called'},

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {Shift} from './shift.js'
-import {startDay} from './day.js'
-import {startPost,rounds,announce,acknowledge} from './operations.js'
-import {jobs,work} from './workshop.js'
-import {encounterTypes} from './passengers.js'
-import {inhibit,lampState,touchKey} from './console.js'
-import {raise} from './faults.js'
-import {regions} from './terminal.js'
+import {Shift} from './rides/dominator/shift.js'
+import {startDay} from './rides/dominator/day.js'
+import {startPost,rounds,announce,acknowledge} from './rides/dominator/operations.js'
+import {jobs,work} from './rides/dominator/workshop.js'
+import {encounterTypes} from './rides/dominator/passengers.js'
+import {inhibit,lampState,touchKey} from './rides/dominator/console.js'
+import {raise} from './rides/dominator/faults.js'
+import {regions} from './rides/dominator/terminal.js'
 
 let seed=3087
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

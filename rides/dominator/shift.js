@@ -1,5 +1,6 @@
+import {dominator} from './ride.js'
 import {admitParty,resolveParty,heightLook} from './passengers.js'
-import {noteConduct} from './conduct.js'
+import {noteConduct} from '../../engine/conduct.js'
 import {newShop,wear,journal} from './workshop.js'
 import {newController,scan} from './controller.js'
 import {newAir,airStep} from './air.js'
@@ -382,7 +383,7 @@ export class Shift extends Simulator{
   if(this.role!=='attendant'||!this.body)return null
   if(this.encounter&&this.near){
    const e=this.encounter
-   if(e.kind==='height')return {seat:-1,title:'At the 48 in marker · '+heightLook(e.p.heightIn),tip:'Rides · I    Too short · R',keys:['talk','remove']}
+   if(e.kind==='height')return {seat:-1,title:'At the '+dominator.minHeight+' in marker · '+heightLook(e.p.heightIn,dominator.minHeight),tip:'Rides · I    Too short · R',keys:['talk','remove']}
    return {seat:-1,title:e.question,tip:e.action+' · I',keys:['talk']}
   }
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')

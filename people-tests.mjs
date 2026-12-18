@@ -1,9 +1,9 @@
 // Exercise the actual skinned rig and seat targets without creating a WebGL context.
 import assert from 'node:assert/strict'
 import {Texture,TextureLoader,Vector3} from 'three'
-import {Person,crewPose,lookFor,variants} from './people.js'
-import {poseRider} from './rider-pose.js'
-import {smooth} from './sim.js'
+import {Person,crewPose,lookFor,variants} from './engine/people.js'
+import {poseRider} from './rides/dominator/rider-pose.js'
+import {smooth} from './rides/dominator/sim.js'
 
 TextureLoader.prototype.load=()=>new Texture()
 const V=(...v)=>new Vector3(...v)

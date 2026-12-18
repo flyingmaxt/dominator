@@ -3,7 +3,7 @@
 // hair, eyes and brows) on a 49-bone skeleton with two forearm twist helpers. Poses are set every frame from angles
 // and two-bone IK targets, so the existing walk, seat and check logic drives them.
 import * as T from 'three'
-import {info,bin,atlases} from './people/data.js'
+import {info,bin,atlases} from '../people/data.js'
 
 const raw=Uint8Array.from(atob(bin),c=>c.charCodeAt(0))
 const names=info.bones,parents=info.parents

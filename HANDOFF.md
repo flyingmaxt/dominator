@@ -2,7 +2,35 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — career mode, park day, attendant calls, performance
+## Latest session — shared park engine split
+
+Ahead of a second ride, the code is split into a shared engine and the Dominator. No behaviour changed: the same tests, soaks and browser checks pass, and saved careers still load (same storage key, same post keys).
+
+### Layout
+
+- `engine/` — shared by every ride. Must not import from `rides/`.
+  - `career.js`: the career rules, now with a ride registry. `addRide(def)` adds a ride's posts and training order to the exported `posts`, `path` and `rides`; `rideOf(post)` finds a post's ride. A definition has `id`, `name`, `park`, `crew`, `teaser`, `units` (tower/train/station names by index), `posts` (`{key:{tower,role,name,short}}`, `tower` being the unit index), `path` and `targetInterval`. Post keys are global, so a new ride prefixes them (`'xy.op0'`). Titles and pay now follow the role of any certified post rather than hard-coded keys, the "neighbour down" note only happens on rides with more than one unit, and pace is scored against the post's ride `targetInterval`.
+  - `careerui.js`: the career screens; ride text (park, crew, teaser) comes from the registered rides.
+  - `park.js`: `clock`, `hourly`, `planStorm`, `startPark(states,hour,demand,weather,options,hooks)` and `updatePark(s,other,hooks)`: arrivals, queue dispersal on holds, wind, lightning holds (Park Ops phone call, attendant feed, event log), closing time. A ride adds its own steps with `hooks.open(s)` and `hooks.step(s,other)`. The state contract is listed at the top of the file.
+  - `line.js`: `route(nodes,corner)` builds a rounded walking route; `Line(path,{fastSide})` is the queue with overflow and Fast Lane merge. A ride overrides `holdBack(boarding,n)` if its boarding needs the front of the line held back.
+  - `guests.js`: `profile(id,party)` traits and `heightLook(inches,min)`.
+  - `messages.js`: `record` (event log), `radio` (booth phone) and `feed` (platform). `rides/dominator/console.js` and `riders.js` re-export them so existing imports work.
+  - `conduct.js`, `people.js` (data stays in `people/`), `look.js`, `foliage.js`: moved unchanged, except the height write-up now reads "under the height minimum" with the inches and minimum in the detail.
+- `rides/dominator/` — every other module, plus `pa/` and `main.js` (the build entry in `build.cjs`). New: `ride.js` registers the Dominator with the career and holds `minHeight: 48`, used by the height encounter. `day.js` is now a thin adapter: its hooks add the opening test run, group sizes and the last group, duties and wind faults on top of `engine/park.js`, with the same exports as before. `queue.js` keeps the Dominator's two routes and the boarding hold-back as a `Line` subclass.
+- Root: `page.html`, `index.html`, build and serve scripts, tests and soak.
+
+### Adding a second ride
+
+1. Create `rides/<ride>/` with its own sim, view and a `ride.js` that calls `addRide` with prefixed post keys.
+2. Build its day on `startPark`/`updatePark` with its own hooks, and its queue on `route` and `Line`.
+3. Use `record`/`radio`/`feed` from `engine/messages.js` and `noteConduct` for write-ups, so the career scores it the same way.
+4. The app shell is still `rides/dominator/main.js`, and `page.html` is Dominator's page. A second ride needs either its own entry and page (simplest: a second `build.cjs` target) or a park-level shell that picks the ride; career shifts across two rides also need `careerui.js`'s `startShift`/`takePost` to route by `rideOf(post)`. That shell is the next piece of shared work.
+
+### Verification
+
+`npm test` now starts with `engine-tests.mjs`, which loads only `engine/`, registers a made-up one-unit ride, runs a storm day with a hold and lift and closing time through the hooks, and certifies a career on it. All existing suites pass unchanged, the three soaks had no stalls and no dispatch against STOP, and in headless Chromium hiring, clock-in and both role views rendered without page errors.
+
+## Previous session — career mode, park day, attendant calls, performance
 
 The user asked for the attendant's own decisions, a performance pass, cleanup, a realistic park day and a persistent career mode. Everything below about schedules, scoring, discipline and pay is game design and is labelled as such in README.md and REALISM.md.
 
@@ -259,6 +287,7 @@ A three.js single-page simulator of Dorney Park's Dominator, an S&S twin tower. 
 - On the original machine, the paths below apply. `outputs/Dominator/` is this folder.
 - `outputs/Dominator.html` is the shipped single-file build, a copy of `dist/Dominator.html`.
 - `outputs/Dominator - Source.zip` is the shipped source. Rebuild it from the file list below whenever source changes.
+- Since the engine split, source lives in `engine/` (shared) and `rides/dominator/` (this ride). Module names below are unchanged; find them in one of those two folders.
 - `work/before-plc/` and `work/before-realism/` (under `make/`) are backups from before the last two big rounds. Don't edit them.
 
 ## Commands

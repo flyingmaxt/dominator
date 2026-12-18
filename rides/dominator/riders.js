@@ -5,7 +5,7 @@
 // The booth operator never hears the platform. They see the attendant's hand
 // signals through the glass and the PLC's seat switches. The attendant hears the
 // guests. s.feed keeps both, flagged so each role is shown only what it would perceive.
-import {noteConduct} from './conduct.js'
+import {noteConduct} from '../../engine/conduct.js'
 import {smooth} from './sim.js'
 import {raise} from './faults.js'
 import {crewZone,inPen} from './platform.js'
@@ -47,11 +47,8 @@ export function initRiders(s){
   binItems:[],riderStats:{removed:0,items:0,stops:0,missedStops:0,platformStops:0,dispatchedAgainstStop:0}})
 }
 // heard: only the platform hears it. Otherwise anyone watching the platform can see it.
-export function feed(s,text,{who='',heard=false,seat=-1}={}){
- s.feed.unshift({at:s.time,text,who,heard,seat})
- s.feed.length=Math.min(s.feed.length,40)
- s.event?.('feed')
-}
+import {feed} from '../../engine/messages.js'
+export {feed}
 const rankOf=(s,issue)=>s.passengers.indexOf(issue.p)
 export const issueAt=(s,seat,kinds)=>s.issues.find(i=>i.seat===seat&&i.stage!=='done'&&(!kinds||kinds.includes(i.kind)))
 export const holding=s=>s.issues.find(i=>i.stage!=='done'&&i.blocks)

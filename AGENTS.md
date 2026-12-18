@@ -4,5 +4,6 @@ Read HANDOFF.md first. It covers the layout, the build, test and ship commands, 
 
 - Build: `node build.cjs`. Test: `npm test`. Stress test: `node soak.mjs 2 4`.
 - In the GitHub repo, commit the rebuilt `dist/Dominator.html` with the source change. Only in the original local workspace, also copy it to `../Dominator.html` and rebuild `../Dominator - Source.zip` (see HANDOFF.md).
-- Keep sim code (sim.js, shift.js, console.js, faults.js, day.js, career.js, conduct.js, queue.js) free of DOM access so the Node tests run. Career screens belong in careerui.js.
+- Layout: `engine/` is the shared park engine (career, conduct, park day and weather, queue line, guest traits, message logs, people, look, foliage). `rides/dominator/` is everything Dominator-specific, including `main.js`, the build entry. Code in `engine/` must never import from `rides/`; a ride passes its own behaviour in through hooks (`startPark`/`updatePark` hooks, `Line.holdBack`, `addRide`). `engine-tests.mjs` loads the engine with a made-up ride and no Dominator code to keep that true.
+- Keep sim code free of DOM access so the Node tests run: everything in `engine/` except `careerui.js`, `people.js`, `look.js` and `foliage.js`, and in `rides/dominator/` sim.js, shift.js, console.js, faults.js, day.js, queue.js, passengers.js, riders.js and ride.js. Career screens belong in `engine/careerui.js`.
 - Do not edit `dist/` by hand. In the local workspace, leave the `../../work/` backups alone.

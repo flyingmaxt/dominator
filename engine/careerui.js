@@ -1,10 +1,12 @@
 // Career screens and the clock: the next scheduled shift, clock in, rotation
-// timing, clock out and the evaluation. Rules live in career.js.
-import {posts,path,newCareer,planShift,snapshot,scoreRotation,fileShift,titleOf,rate,standing,longDate,weatherNames,nextTraining,signOff,restoreCareer,rating} from './career.js'
+// timing, clock out and the evaluation. Rules live in career.js; the ride's
+// own text (park, crew, teaser) comes from its addRide() definition.
+import {rides,posts,path,newCareer,planShift,snapshot,scoreRotation,fileShift,titleOf,rate,standing,longDate,weatherNames,nextTraining,signOff,restoreCareer,rating} from './career.js'
 import {noteConduct} from './conduct.js'
-import {clock} from './day.js'
+import {clock} from './park.js'
 
 const id=k=>document.getElementById(k)
+// The Dominator's original key, kept so existing saves still load.
 const KEY='dominator-career-v1'
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
 const money=n=>'$'+n.toFixed(2)
@@ -19,7 +21,7 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
  function save(){try{if(c)localStorage.setItem(KEY,JSON.stringify(c));else localStorage.removeItem(KEY)}catch{}}
  function teaser(){
   const t=id('careerTeaser')
-  if(!c)t.textContent='A season on the towers: training, sign-offs, rotations and evaluations.'
+  if(!c)t.textContent=rides[0]?.teaser||'A season on the ride crew: training, sign-offs, rotations and evaluations.'
   else if(c.status!=='active')t.textContent=c.name+' · employment ended'
   else{const p=c.plan||planShift(c);save();t.textContent=c.name+' · '+titleOf(c)+' · next: '+longDate(p.date)+', '+hhmm(p.start)}
  }
@@ -27,8 +29,8 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
  id('careerOpen').onclick=open
  function paint(){
   if(!c){
-   body.innerHTML='<div class="eyebrow">DORNEY PARK &nbsp; / &nbsp; DOMINATOR</div><h2 id="careerTitle">Seasonal ride crew</h2>'+
-   '<p>You are hired for the season on the two Dominator towers. Train one position at a time with a trainer beside you, get signed off after two passing shifts, then rotate between positions every half hour like a real crew.</p>'+
+   body.innerHTML='<div class="eyebrow">'+esc(rides.map(r=>r.park).filter((x,i,a)=>a.indexOf(x)===i).join(' · ')).toUpperCase()+' &nbsp; / &nbsp; '+esc(rides.map(r=>r.name).join(' · ')).toUpperCase()+'</div><h2 id="careerTitle">Seasonal ride crew</h2>'+
+   '<p>You are hired for the season on '+esc(rides.map(r=>r.crew).join(' and '))+'. Train one position at a time with a trainer beside you, get signed off after two passing shifts, then rotate between positions every half hour like a real crew.</p>'+
    '<p>Every shift is scored on safety, procedure, guest service and dispatch pace. Safety events are written up and add points. Points lead to coaching, warnings, retraining and, at the limit, termination. Clean shifts retire points.</p>'+
    '<p>Your record is kept in this browser only.</p>'+
    '<h3>Your name</h3><input id="careerName" maxlength="32" placeholder="Crew member" autocomplete="off">'+
@@ -83,7 +85,7 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles}){
   for(let t=start;t<start+length;t+=50+r()*190)out.push(Math.round(t))
   return out
  }
- // The station is in a state a relief can take over, or the tower has closed.
+ // The station is in a state a relief can take over, or the unit has closed.
  const handover=s=>postFree(s)||s.closing&&s.closed&&!s.count&&s.phase==='idle'&&!s.done&&!s.bar
  function step(){
   if(!live)return

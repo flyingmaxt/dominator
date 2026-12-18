@@ -3,10 +3,10 @@
 let seed=7
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const dir=new URL('./',import.meta.url).href
-const {Shift}=await import(dir+'shift.js')
-const {startDay,hourly,planStorm}=await import(dir+'day.js')
-const {resolveParty,heightLook}=await import(dir+'passengers.js')
-const {conductPoints}=await import(dir+'conduct.js')
+const {Shift}=await import(dir+'rides/dominator/shift.js')
+const {startDay,hourly,planStorm}=await import(dir+'rides/dominator/day.js')
+const {resolveParty,heightLook}=await import(dir+'rides/dominator/passengers.js')
+const {conductPoints}=await import(dir+'engine/conduct.js')
 const assert=(ok,msg)=>{if(!ok){console.error('FAIL',msg);process.exit(1)}}
 
 assert(hourly(14)>hourly(10)*2,'afternoon peak is well above opening')

@@ -1,10 +1,10 @@
 // Exercise the same button commands and station clocks as the game.
 import assert from 'node:assert/strict'
-import {Shift} from './shift.js'
-import {Walker} from './platform.js'
-import {startDay} from './day.js'
-import {inputs,outputs,lampState,stationStatus,allProven} from './console.js'
-import {raise} from './faults.js'
+import {Shift} from './rides/dominator/shift.js'
+import {Walker} from './rides/dominator/platform.js'
+import {startDay} from './rides/dominator/day.js'
+import {inputs,outputs,lampState,stationStatus,allProven} from './rides/dominator/console.js'
+import {raise} from './rides/dominator/faults.js'
 
 let seed=6077
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

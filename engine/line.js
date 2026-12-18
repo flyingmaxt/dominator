@@ -1,24 +1,19 @@
-import {profile} from './passengers.js'
-import {feeder} from './platform.js'
-
-// Distances run backwards from the waiting mark, so removing a group never
-// moves the next person discontinuously. All coordinates here are world metres.
+// A ride queue: the main line, an overflow that waits to enter it, and a short
+// Fast Lane that merges at the load gate. Distances run backwards from the
+// waiting mark, so removing a group never moves the next person
+// discontinuously. All coordinates are world metres. A ride supplies the
+// route and, if its boarding needs it, overrides holdBack().
+import {profile} from './guests.js'
 export const spacing=.94
 export const limit=46
-export function lotPoint(u,v){
- const c=Math.cos(.997),s=Math.sin(.997)
- return [15.7+c*u-s*v,-7.9+s*u+c*v]
-}
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-function path(drop){
- const v=drop?.01:-3.84
- const nodes=[drop?[12.16,-.19]:[-5.51,-6.84],...feeder(drop).slice(1),
-  ...[[7.5,v+1.16],[7.5,v],[-7.5,v],[-7.5,v-1.16],[9.65,v-1.16],[13,v-1.16],[17,v-1.16]].map(p=>lotPoint(...p))]
+// A walking route through corner nodes (world x,z metres), with each turn
+// rounded inside the rails. corner(i,n) is the largest cut at node i of n.
+export function route(nodes,corner=()=>.64){
  const points=[nodes[0]]
- // Round each turn inside the rails. The two hairpins have a 1.16 m lane pitch.
  for(let i=1;i<nodes.length-1;i++){
   const a=nodes[i-1],b=nodes[i],c=nodes[i+1]
-  const cut=Math.min(i>=nodes.length-7?.575:.64,.49*length(a,b),.49*length(b,c))
+  const cut=Math.min(corner(i,nodes.length),.49*length(a,b),.49*length(b,c))
   const toward=p=>b.map((x,j)=>x+(p[j]-x)*cut/length(p,b))
   const l=toward(a),r=toward(c)
   for(let j=0;j<=12;j++){
@@ -42,15 +37,21 @@ function path(drop){
   return {x,z,heading:Math.atan2(a[0]-b[0],a[1]-b[1])}
  }}
 }
-export const paths=[path(false),path(true)]
 export class Line{
- constructor(drop){
-  this.path=paths[Number(drop)]
-  this.drop=drop;this.people=[];this.nextId=0;this.timer=0;this.buffer=0;this.staged=0;this.clock=0;this.demand=1;this.overflow=[];this.departed=0;this.party=0;this.remaining=0
+ // path: a route(). fastSide: metres the Fast Lane stands beside the main
+ // lane, signed to the outside of the queue.
+ constructor(path,{fastSide=1.05}={}){
+  this.path=path;this.fastSide=fastSide
+  this.people=[];this.nextId=0;this.timer=0;this.buffer=0;this.staged=0;this.clock=0;this.demand=1;this.overflow=[];this.departed=0;this.party=0;this.remaining=0
   // Fast Lane: a short parallel lane that merges at the load gate. share is the
   // fraction of arrivals holding a Fast Lane pass.
   this.fast=[];this.fastShare=0;this.fastTimer=6;this.fastServed=0
+  // Offsets the opening arrivals so two neighbouring lines do not march in step.
+  this.phase=0
  }
+ // Where the front of the line waits while n guests board; boarding is the
+ // ride's boarding progress, or null when nobody is boarding.
+ holdBack(boarding,n){return boarding==null?0:n*spacing}
  // Merge ratio at the gate: about one Fast Lane guest for every three in the
  // main line, never more than four a load.
  fastQuota(n){
@@ -61,7 +62,7 @@ export class Line{
  ready(n){return this.staged>=n-this.fastQuota(n)}
  // Where a Fast Lane guest stands: beside the main lane, offset to the outside.
  fastSpot(d){
-  const p=this.path.at(Math.max(0,d)),side=this.drop?-1.05:1.05
+  const p=this.path.at(Math.max(0,d)),side=this.fastSide
   return {x:p.x+Math.cos(p.heading)*side,z:p.z-Math.sin(p.heading)*side,heading:p.heading}
  }
  get front(){return this.people[0]?.d??this.path.total}
@@ -86,7 +87,7 @@ export class Line{
     this.remaining--
     const clearance=Math.random()
     this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,...profile(id,this.party)})
-    this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+(this.drop?.8:0)):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
+    this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+this.phase):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
    }
    this.fastTimer-=h*this.demand*this.fastShare
    if(this.demand&&this.fastShare&&this.fastTimer<=0&&this.fast.length<4){
@@ -102,8 +103,7 @@ export class Line{
    if(people.length<limit&&this.overflow.length&&(!people.length||people.at(-1).d<this.path.total-1.22)){
     people.push(this.overflow.shift())
    }
-   // Keep the next group behind the last admitted guest until they move off.
-   let stop=boarding==null?0:Math.min(n*spacing,Math.max(0,(n-1)*1.02*1.97+spacing-boarding*1.97))
+   let stop=this.holdBack(boarding,n)
    this.staged=0
    for(const p of people){
     const gap=Math.max(0,p.d-stop)

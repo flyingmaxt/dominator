@@ -1,4 +1,4 @@
-import {Simulator,inspect,checkOrder} from './sim.js'
+import {Simulator,inspect,checkOrder} from './rides/dominator/sim.js'
 import assert from 'node:assert/strict'
 const frames=[24,30,60,120,144]
 function reach(s,p){
@@ -62,7 +62,7 @@ for(const drop of [false,true]){
  }
 }
 console.log('E-stop and reset recovery passed across both cycles.')
-const {rows,layout,Walker,open,booth,route}=await import('./platform.js')
+const {rows,layout,Walker,open,booth,route}=await import('./rides/dominator/platform.js')
 assert.deepEqual(rows,[4,2,4,2])
 for(const p of [booth,...layout.map(i=>i.goal)])for(const q of [booth,...layout.map(i=>i.goal)])assert(route(p,q).length)
 for(let drop of [false,true]){
@@ -94,7 +94,7 @@ for(let drop of [false,true]){
 }
 
 // Keep the same body throughout approach, platform work, return and launch.
-const {inReach,homePose}=await import('./platform.js')
+const {inReach,homePose}=await import('./rides/dominator/platform.js')
 for(const drop of [false,true]){
  const s=new Simulator(drop)
  const body=new Walker()
@@ -129,16 +129,16 @@ for(const drop of [false,true]){
  console.log('Continuous booth walk and launch passed',drop?'green':'red')
 }
 
-import {readInputs,correction,planBoarding} from './boarding.js'
-import {Shift} from './shift.js'
-import {viewSpot,inView,seen} from './riders.js'
-import {restricted,inPen as penned,crewRoute,crewOpen,pos} from './platform.js'
+import {readInputs,correction,planBoarding} from './rides/dominator/boarding.js'
+import {Shift} from './rides/dominator/shift.js'
+import {viewSpot,inView,seen} from './rides/dominator/riders.js'
+import {restricted,inPen as penned,crewRoute,crewOpen,pos} from './rides/dominator/platform.js'
 // Put the test attendant at their panel in the safe zone, or at a gate.
 const toPanel=(m,b)=>Object.assign(b,{x:m.zone.stand.x,z:m.zone.stand.z,path:[]})
 const toLoad=(m,b)=>Object.assign(b,{x:m.post.x,z:m.post.z,path:[]})
 const toExit=(m,b)=>Object.assign(b,{x:m.zone.exit.x,z:m.zone.exit.z,path:[]})
 function walkTo(m,b,spot){b.go(spot);for(let j=0;j<1200&&b.path.length;j++)b.update(.01,m);return Math.hypot(b.x-spot.x,b.z-spot.z)<.05}
-import {measure,fitGesture} from './inspection.js'
+import {measure,fitGesture} from './rides/dominator/inspection.js'
 function until(s,condition){
  for(let i=0;i<2400&&!condition();i++)s.tick(.1)
  assert(condition(),JSON.stringify([s.role,s.task,s.phase,s.hint,s.gate,s.checked,s.cycle]))
@@ -266,8 +266,8 @@ for(const drop of [true,false]){
  console.log('Shift boundaries passed',drop?'green':'red')
 }
 
-import {Line,paths,spacing,limit} from './queue.js'
-import {gateFraction} from './drag.js'
+import {Line,paths,spacing,limit} from './rides/dominator/queue.js'
+import {gateFraction} from './rides/dominator/drag.js'
 const arc=Array.from({length:49},(_,i)=>({x:652-132*(i/48)**2,y:496-185*Math.sin(i/48*Math.PI*.5)}))
 for(let i=0;i<=48;i++)for(let j=0;j<=48;j++){
  const f=gateFraction(arc,i/48,arc[j].x-arc[i].x,arc[j].y-arc[i].y)
@@ -319,7 +319,7 @@ for(const drop of [false,true]){
 }
 
 // Sample the very same rail segments and posts that the scene builder places.
-import {site} from './site.js'
+import {site} from './rides/dominator/site.js'
 import * as T from 'three'
 {
  const rails=[],posts=[]
@@ -369,9 +369,9 @@ for(const height of [85,132,228]){
 }
 
 // Free booth operation, including commands attempted out of sequence.
-import {inhibit,touchKey,maint,CAR,inputs,allProven,provenCount,lampState,stationStatus} from './console.js'
-import {raise,find,settle} from './faults.js'
-import {regions,screenKey} from './terminal.js'
+import {inhibit,touchKey,maint,CAR,inputs,allProven,provenCount,lampState,stationStatus} from './rides/dominator/console.js'
+import {raise,find,settle} from './rides/dominator/faults.js'
+import {regions,screenKey} from './rides/dominator/terminal.js'
 const desk=s=>({
  cmd:k=>assert(s.action(k),[k,s.phase,s.task,s.notice].join(' ')),
  no:(k,re)=>{assert(!s.action(k),k+' should be held');if(re)assert.match(s.notice,re)},
@@ -519,7 +519,7 @@ for(const drop of [false,true]){
 }
 
 // Exercise the actual PanelView raster with a minimal pixel probe in Node.
-import {drawPanel,seatBoxes,width as lcdWidth,height as lcdHeight} from './terminal.js'
+import {drawPanel,seatBoxes,width as lcdWidth,height as lcdHeight} from './rides/dominator/terminal.js'
 assert.deepEqual([lcdWidth,lcdHeight],[320,240])
 for(const drop of [false,true]){
  const s=new Shift(drop)
@@ -586,8 +586,8 @@ console.log('PanelView native pixels, touch cells, power and both restraint cont
 
 // Guest problems. The PLC sees only seat switches and the ENABLE input; the booth
 // sees the attendant's hand signals.
-import {operatorHint} from './console.js'
-import {proxOK} from './faults.js'
+import {operatorHint} from './rides/dominator/console.js'
+import {proxOK} from './rides/dominator/faults.js'
 const twelveGuests=s=>until(s,()=>s.issues.length&&s.phase==='boarding')
 for(const drop of [false,true]){
  // A guest who does not fit: the harness stops short, the crew signals RELEASE.

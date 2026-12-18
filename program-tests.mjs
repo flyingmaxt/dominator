@@ -1,13 +1,13 @@
 // Regression checks against the live Shift implementation.
 import assert from 'node:assert/strict'
-import {Shift} from './shift.js'
-import {Line,limit} from './queue.js'
-import {Walker} from './platform.js'
-import {viewSpot,inView} from './riders.js'
-import {correction} from './boarding.js'
-import {outputs,inputs} from './console.js'
-import {startDay,scenario} from './day.js'
-import {raise,entryLocked} from './faults.js'
+import {Shift} from './rides/dominator/shift.js'
+import {Line,limit} from './rides/dominator/queue.js'
+import {Walker} from './rides/dominator/platform.js'
+import {viewSpot,inView} from './rides/dominator/riders.js'
+import {correction} from './rides/dominator/boarding.js'
+import {outputs,inputs} from './rides/dominator/console.js'
+import {startDay,scenario} from './rides/dominator/day.js'
+import {raise,entryLocked} from './rides/dominator/faults.js'
 // Keep fault and crowd regressions reproducible. Override with SEED for another run.
 let seed=Number(process.env.SEED??45317)>>>0
 console.log('Program test seed',seed)

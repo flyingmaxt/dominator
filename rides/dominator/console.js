@@ -20,15 +20,8 @@ export function initConsole(s){
   cover:{weigh:0,vent:0},coverAt:{weigh:-9,vent:-9},unloadRequested:false,modeKey:'run'})
  record(s,'CONTROL POWER ON')
 }
-export function record(s,message,alarm=false){
- s.history.unshift({at:s.time,message,alarm})
- s.history.length=Math.min(s.history.length,200)
-}
-export function radio(s,from,text){
- s.radio.unshift({at:s.time,from,text})
- s.radio.length=Math.min(s.radio.length,30)
- s.event('radio')
-}
+import {record,radio} from '../../engine/messages.js'
+export {record,radio}
 export function sample(s){
  if(s.time<s.sampleAt)return
  s.sampleAt=s.time+.25

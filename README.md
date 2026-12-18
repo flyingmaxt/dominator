@@ -232,6 +232,8 @@ npm test
 npm run build
 ```
 
+Source is in two folders. `engine/` is the shared park engine: career, write-ups, the park day and weather, the queue line, guest traits, people and graphics. `rides/dominator/` holds everything specific to the Dominator, and its `main.js` is the build entry. The engine never imports ride code, so a second ride can reuse it; `engine-tests.mjs` checks that with a made-up ride. The module notes below give each file's name within those folders.
+
 The build creates dist/Dominator.html and an identical preview.html. Three.js is bundled under its MIT license. To preview over HTTP, run `node serve.cjs` and open http://localhost:8765. Adding `?debug` exposes `window.__dom` for stepping the simulation and timing frames from the console.
 
 - console.js holds the PLC permissives and interlocks, executes panel and touch-screen commands, and logs events and samples the two tanks.

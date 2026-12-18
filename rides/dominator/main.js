@@ -1,4 +1,5 @@
-import {careerScreens} from './careerui.js'
+import './ride.js'
+import {careerScreens} from '../../engine/careerui.js'
 import {stationBook} from './station.js'
 import {acknowledge} from './operations.js'
 import {startDay,clock,toggleTower,scenario} from './day.js'
@@ -8,9 +9,9 @@ import {terminal,regions,width as lcdWidth,height as lcdHeight} from './terminal
 import {touchKey,filling} from './console.js'
 import {ISSUE_RATES} from './riders.js'
 import {inReach} from './platform.js'
-import {platform} from './walk'
-import {Shift} from './shift'
-import {world} from './world'
+import {platform} from './walk.js'
+import {Shift} from './shift.js'
+import {world} from './world.js'
 const $=s=>document.querySelector(s),id=s=>document.getElementById(s)
 const icons={
  queue:'M3 5h18v14H3zM3 10h13M8 14h13',

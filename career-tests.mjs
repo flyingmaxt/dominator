@@ -1,8 +1,9 @@
 // Career rules: calendar, training sign-off, discipline, pay and scoring.
 const dir=new URL('./',import.meta.url).href
-const C=await import(dir+'career.js')
-const {Shift}=await import(dir+'shift.js')
-const {noteConduct}=await import(dir+'conduct.js')
+await import(dir+'rides/dominator/ride.js')
+const C=await import(dir+'engine/career.js')
+const {Shift}=await import(dir+'rides/dominator/shift.js')
+const {noteConduct}=await import(dir+'engine/conduct.js')
 const assert=(ok,msg)=>{if(!ok){console.error('FAIL',msg);process.exit(1)}}
 const D=(y,m,d)=>new Date(Date.UTC(y,m-1,d,12))
 
