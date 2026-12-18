@@ -241,23 +241,23 @@ body.inside #keys{display:none}
 .faultpick{display:flex;gap:8px;align-items:center;margin:12px 2px 2px;font-size:13px;color:#dce5ec;cursor:pointer}
 .faultpick small{color:#93a3b1}
 #hints{padding:6px 10px;font-size:12px;font-weight:600}
-#readout{position:fixed;inset:0;z-index:11;display:grid;place-items:center;background:#050a10aa;backdrop-filter:blur(3px);overflow:auto}
-.lcdUnit{width:min(96vw,83vh,735px);padding:clamp(10px,2.3vh,20px);background:linear-gradient(152deg,#404348,#1f2226);border:1px solid #74787c;border-radius:13px;box-shadow:0 8px 38px #000a,inset 0 2px 1px #ffffff36}
-.lcdHeader{display:flex;align-items:center;justify-content:space-between;font:600 14px var(--mono);letter-spacing:.09em;margin-bottom:12px}
-.lcdHeader button,#quick button{padding:8px;background:#353b43;border:1px solid #70747b;border-radius:4px;box-shadow:inset 0 1px #ffffff20,0 2px 1px #0008;font:600 12px var(--mono)}
-#displayCase{position:relative;border:6px solid #131618;border-radius:4px;overflow:hidden;aspect-ratio:640/416;box-shadow:0 1px 0 #fff4}
-#displayCase canvas{cursor:default}
+#readout{position:fixed;inset:0;z-index:11;display:grid;place-items:center;background:#05090ecd;backdrop-filter:blur(4px)}
+.lcdUnit{position:relative;width:min(96vw,108dvh,1030px);aspect-ratio:185/152;container-type:inline-size;background:linear-gradient(123deg,#353a40,#25292e 60%,#202327);border-radius:2%;box-shadow:inset 2px 3px 3px #ffffff38,inset -2px -3px 4px #000b,0 0 0 4px #111418,0 10px 18px #0009}
+.lcdHeader{position:absolute;top:6%;left:6%;right:6%;display:flex;align-items:center;gap:1.3cqw;font:700 3cqw Arial,sans-serif;color:#e4e6e8;letter-spacing:-.06em}
+.lcdHeader strong{border-radius:50%;display:grid;place-items:center;width:5cqw;height:5cqw;color:white;background:#326995;font:bold italic 2.35cqw Arial,sans-serif}
+.lcdHeader i{margin-left:auto;font:italic 2.7cqw Arial,sans-serif;letter-spacing:-.025em}
+#closeLCD{position:fixed;top:8px;right:10px;z-index:2;width:36px;height:36px;font:28px/1 Arial,sans-serif;color:#eee;border-radius:50%;background:#13171c}
+#closeLCD:hover{background:#444}
+#displayCase{position:absolute;left:50%;top:50.4%;transform:translate(-50%,-50%);width:62.16%;aspect-ratio:115/87;background:black;box-shadow:0 0 0 .85cqw #060709,0 0 0 1.65cqw #1a1d21,0 .3cqw .3cqw 1.75cqw #ffffff26,0 -.3cqw .3cqw 1.75cqw #0009}
+#displayCase canvas{cursor:default;image-rendering:pixelated}
 #bigTargets,#lcdTargets{position:absolute;inset:0}
-#lcdTargets{left:28.06%;top:9.96%;width:43.88%;height:38.38%}
 #bigTargets button,#lcdTargets button{position:absolute;border-radius:0}
-#bigTargets button:hover,#lcdTargets button:hover{background:#0001;box-shadow:inset 0 0 0 2px #112724}
-#quick{display:grid;grid-template-columns:repeat(6,1fr);margin-top:13px;gap:6px}
-#quick button{min-width:0;font-size:clamp(9px,1.55vh,13px);padding:10px 1px;touch-action:none}
-#quick button:active{background:#191c21;transform:translateY(2px)}
-#quick button.lit{background:#cfc5a2;color:#202120}
-#quick button[data-cmd=stop]{background:#912f2e}
-#lcdFeedback{font-size:13px;color:#e5ebec;line-height:1.3;min-height:2.55em;padding-top:10px}
-@media(max-height:535px){.lcdUnit{width:min(96vw,72vh);min-width:340px}.lcdHeader{margin:0 0 3px;font-size:11px}#quick{margin-top:4px}#quick button{padding:4px 0}#lcdFeedback{font-size:11px;padding-top:4px}}
+#bigTargets button:active,#lcdTargets button:active{background:#0002;box-shadow:inset 2px 2px #0009}
+@media(max-width:650px),(max-height:510px){
+ .lcdUnit{width:min(96vw,113dvh);aspect-ratio:1.12}
+ #displayCase{width:89%;top:53%}
+ .lcdHeader{top:3%}
+}
 @media(max-width:620px){#plc{font-size:10px;padding:6px 4px}.tools{gap:1px}#job{max-width:84px;font-size:10px}}
 body.guest .workspace{display:flex}
 body.guest main{flex:1}
@@ -286,17 +286,17 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 #seatChoice{position:absolute;right:18px;bottom:85px;width:139px;z-index:4}
 #program{font:700 12px var(--mono);letter-spacing:.06em;border:1px solid #ffffff4a;background:#ffffff0c}
 #program[data-auto=true]{color:#88edbb;border-color:#46b18a}
-#quick button[data-cmd=weigh].lit{background:#89edb6}
+
 .immersive :is(#task,#keys,#map,#pins,#deskNav,.stats,.status,#radio,#reticle){display:none!important}
 @media(max-width:1320px){.counter{display:none}.brand small{display:none}}
 @media(max-width:980px){#job{display:none}.brand{font-size:18px}.tools{gap:0;padding-left:0}nav button{padding:7px 5px}}
 @media(max-width:760px){.brand{font-size:0}.brand svg{width:25px}header{padding:4px;min-height:46px}.tools{flex-wrap:wrap;border:0}nav button,#program,#newShift,#plc{padding:5px;font-size:11px}.views{max-width:98%}}
-@media(max-width:480px){.brand{display:none}.tools{justify-content:center}nav{margin:auto}.lcdUnit #quick{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:480px){.brand{display:none}.tools{justify-content:center}nav{margin:auto}}
 </style></head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 36 38"><path fill="#f54b4c" d="M0 14 10 2l10 12h-6v19H6V14Z"/><path fill="#19c6aa" d="M16 24 26 36l10-12h-6V5h-8v19Z"/></svg>DOMINATOR<small>DORNEY PARK</small></div>
 <span id="job">Shift selection</span>
-<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand terminal · H">PLC · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
+<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand PanelView 600 · H">HMI · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
 <div class="workspace">
 <main data-mode="operator">
 <canvas aria-label="Dominator. Drag to look, use WASD to walk, click the 3D controls or press B to approach the desk."></canvas>
@@ -327,12 +327,11 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 </section>
 </div></aside>
 </div>
-<div id="readout" hidden role="dialog" aria-labelledby="lcdName">
+<div id="readout" hidden role="dialog" aria-label="PanelView 600" aria-modal="true">
+ <button id="closeLCD" aria-label="Close HMI" title="Close HMI · H or Esc">×</button>
  <div class="lcdUnit">
- <div class="lcdHeader"><strong id="lcdName">PLC &nbsp; / &nbsp; TOWER 1</strong><button id="closeLCD">Close · H</button></div>
- <div id="displayCase"><canvas id="closeView" width="640" height="416" role="img"></canvas><div id="bigTargets"></div></div>
- <div id="quick"></div>
- <div id="lcdFeedback" role="status"></div>
+  <div class="lcdHeader" aria-hidden="true"><strong>AB</strong>Allen-Bradley<i>PanelView 600</i></div>
+  <div id="displayCase"><canvas id="closeView" width="320" height="240" role="img"></canvas><div id="bigTargets"></div></div>
  </div>
 </div>
 <dialog id="roles"  aria-labelledby="choose">
@@ -376,13 +375,13 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 <button id="logClose">Return to shift</button></dialog>
 <dialog id="help"><h2>Working a shift</h2>
 <p>Choose one tower and one job. A simulated teammate works the other position, and the second tower has its own crew. <b>New shift</b> lets you change jobs and starts both sides over. Move with <b>WASD</b> or the stick, drag to look, press <b>B</b> to return to your station and <b>P</b> to pause.</p>
-<p><b>Booth operator</b> · The load attendants work independently of you. They open and latch the entry gate, board the next group, check every restraint and belt, press ALL CLEAR on their pedestal and unload at the end of the ride. You never call a group and never radio them. Lean in with <b>Q</b> and press <b>H</b> to enlarge the PLC.</p>
+<p><b>Booth operator</b> · The load attendants work independently of you. They open and latch the entry gate, board the next group, check every restraint and belt, press ALL CLEAR on their pedestal and unload at the end of the ride. You never call a group and never radio them. Lean in with <b>Q</b> and press <b>H</b> to enlarge the PanelView 600. Use 1–6 for screens. Press H again to return to the physical controls. The keyboard shortcuts still work while enlarged.</p>
 <p><b>Guest view</b> follows the first guest from the line to the carriage and back out. Choose a seat in Rider view to stay with that seat. Drag to look around. Shift log offers time compression, reduced camera motion, captions, a fixed or tracking monitor, independent queue closures and changes of post between loads. The time options and 22:00 closing are game scenarios.</p>
 <p><b>System mode · M</b> Switch between AUTO and MANUAL at the station, separately from the maintenance key. Lock the restraints with <b>R</b> and wait for crew ALL CLEAR. Press green <b>WEIGH (V)</b> once. Hydraulic posts lift the car and the measured load sets the tank target. In AUTO the program fills and dispatches. In MANUAL press <b>FILL (F)</b>, then hold <b>LAUNCH (Space)</b> for one second. At the dock, release with <b>R</b>. An early release keeps the riders aboard for another check unless the ride is down.</p>
 <p><b>Operator Down · O</b> During weighing the posts lower promptly. During filling the posts lower while the tank vents, with restraints locked until empty. Once the launch sequence begins, DOWN requests a very slow return. The simulated car finishes any fast stroke before descending. An interrupted ride earns no cycle. A fault can cancel automatic dispatch. Clear the fault and return to the station before restarting.</p>
-<p><b>Restraints</b> · Mechanical ratcheting shoulder bars with a pawl on each seat, plus the fixed belt. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC sees two switches per seat: <b>CLSD</b> (past minimum closed) and <b>LOCK</b> (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only get their ALL CLEAR.</p>
+<p><b>Restraints</b> · Mechanical ratcheting shoulder bars with a pawl on each seat, plus the fixed belt. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC sees two switches per seat: <b>CLSD</b> (past minimum closed) and <b>LOCK</b> (pawl engaged). On MAIN and SEATS a red box turns green when both switches are proven. The crew signals ALL CLEAR separately after checking all seats and belts.</p>
 <p><b>Turbo Drop</b> · The panel reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, which meters air into the cylinder to lift the car slowly. At the top a brake holds the car while the turbo tank recharges, then the drop fires on its own with no second button.</p>
-<p><b>Faults</b> · Choose occasional or frequent faults, or select an incident to practice. Strong gusts can hold dispatch even with equipment faults off. The alarm names the symptom, never the cause. Read the PLC: <b>ALARM</b> lists active faults, <b>SEATS</b> shows each seat's closed and pawl switches, <b>AIR</b> shows compressors, valves and pressures, and <b>I/O</b> shows every input and output bit. Fix the cause, then press FAULT RESET (<b>Z</b>). The crew deals with the platform on its own. They re-latch a gate whose lock light stays out and push down a bar that is not closed. A dragging pawl usually frees when you release and relock. Other faults need a technician: press <b>T</b> or Call maintenance to phone the shop. The technician either repairs the fault or tells you what to do, and for bench work has the crew hold the line until the car is empty. The flashing lamp and horn mean unacknowledged alarms. ACK on the ALARM page silences them.</p>
+<p><b>Faults</b> · Choose occasional or frequent faults, or select an incident to practice. Strong gusts can hold dispatch even with equipment faults off. The alarm names the symptom, never the cause. Use the HMI. <b>ALARM</b> lists active faults, <b>SEATS</b> shows each seat's closed and pawl switches, <b>AIR</b> shows compressors, valves and pressures, and <b>I/O</b> shows every input and output bit. Fix the cause, then press FAULT RESET (<b>Z</b>). The crew deals with the platform on its own. They re-latch a gate whose lock light stays out and push down a bar that is not closed. A dragging pawl usually frees when you release and relock. Other faults need a technician: press <b>T</b> or Call maintenance to phone the shop. The technician either repairs the fault or tells you what to do, and for bench work has the crew hold the line until the car is empty. The flashing lamp and horn mean unacknowledged alarms. ACK on the ALARM page silences them.</p>
 <p><b>Maintenance</b> · With the car empty, turn the MAINT key. The crew holds the queue. The MAINT page offers 5 ft jogs (restraints locked, car empty), compressor enable, load cell zero with the car lifted, and a launch valve test. MAINT DOWN lowers a raised car. The keyed FAULT RESET clears faults that need maintenance. VENT opens the tank vent under its own guard. Empty test cycles use the normal buttons. Repairs to safety items require test cycles before the key will return to RUN. E presses or pulls the E-stop and X resets it at rest. Outside the enlarged display, 1–7 select cameras.</p>
 <p><b>Load attendant</b> · When the station opens, turn the gate magnet off with the switch or <b>M</b>. Grab the handle or railing and drag along the dotted arc toward the upper left. You can reverse direction or let go partway. Release at full open for boarding. Once everyone is seated, drag down and right to close and switch the magnet back on. Holding <b>G</b> or the gold button also moves the gate. Guests pull their own harnesses and fasten their belts. Wait for the operator to select LOCK.</p>
 <p>Walk to each seat or use <b>N</b> or a map dot to approach. If a harness is raised, grab it and drag it down. If a belt hangs loose, lift its buckle straight up to the metal slot. Release at the latch. Empty seats also need securing. Grab the harness and drag upward to the stop, then release. Tug the yellow belt down or sideways and release. Check both parts at all 12 seats, return to the green mark with <b>B</b> and press the all-clear button or <b>C</b>.</p>

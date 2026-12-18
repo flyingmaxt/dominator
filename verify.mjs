@@ -459,3 +459,69 @@ for(const drop of [false,true]){
  cmd('mode');assert(!maint(s));until(s,()=>s.count>0)
  console.log('Maintenance repair, jog, keyed reset and test cycles passed',drop?'green':'red')
 }
+
+// Exercise the actual PanelView raster with a minimal pixel probe in Node.
+import {drawPanel,seatBoxes,width as lcdWidth,height as lcdHeight} from './terminal.js'
+assert.deepEqual([lcdWidth,lcdHeight],[320,240])
+for(const drop of [false,true]){
+ const s=new Shift(drop)
+ const render=()=>{
+  const pixels=new Uint32Array(lcdWidth*lcdHeight)
+  const desc=drawPanel({
+   fillRect(x,y,w,h){
+    assert([x,y,w,h].every(Number.isInteger))
+    assert(x>=0&&y>=0&&x+w<=lcdWidth&&y+h<=lcdHeight)
+    const rgb=parseInt(this.fillStyle.slice(1),16)
+    for(let j=y;j<y+h;j++)pixels.fill(rgb,j*lcdWidth+x,j*lcdWidth+x+w)
+   }
+  },s)
+  return {desc,pixels}
+ }
+ function checkColors(unproven){
+  for(const page of [0,2]){
+   s.page=page
+   const {pixels,desc}=render()
+   assert(desc.includes(String(12-unproven.length).padStart(2,'0')+' OF 12'))
+   seatBoxes(s).forEach(({x,y},i)=>{
+    assert.equal(pixels[(y+3)*lcdWidth+x+3],unproven.includes(i)?0xff0000:0x00ff00,'Seat '+(i+1))
+   })
+  }
+ }
+ const all=Array.from({length:12},(_,i)=>i)
+ checkColors(all)
+ for(const b of s.bankSeats)b.bar=1
+ checkColors(all)
+ s.bar=1
+ // Both hardware signals qualify the seat before crew clearance.
+ assert.equal(s.crewClear,false)
+ checkColors([])
+ for(const i of all){
+  for(const [id,cause] of [['prox','sensor'],['pawl','switch']]){
+   raise(s,id,{seat:i,cause})
+   checkColors([i])
+   settle(s,id,i)
+   checkColors([])
+  }
+ }
+ for(const key of ['run','maint']){
+  s.key=key
+  for(let page=0;page<6;page++){
+   s.page=page
+   render()
+   const occupied=new Set()
+   for(const k of regions(s)){
+    assert(!(k.x%20||k.w%20||k.y%30||k.h%30))
+    for(let y=k.y;y<k.y+k.h;y+=30)for(let x=k.x;x<k.x+k.w;x+=20){
+     assert(x>=0&&x<320&&y>=0&&y<240)
+     assert(!occupied.has(y*320+x));occupied.add(y*320+x)
+     assert.equal(screenKey(s,x+19,y+29).id,k.id)
+    }
+   }
+  }
+ }
+ s.key='off'
+ assert(!regions(s).length&&!render().pixels.some(Boolean))
+ s.key='run';s.bootUntil=s.time+3.6
+ assert(!regions(s).length&&render().desc.includes('TESTING'))
+}
+console.log('PanelView native pixels, touch cells, power and both restraint contacts on all 12 seats passed.')

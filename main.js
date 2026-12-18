@@ -1,7 +1,7 @@
 import {startDay,clock,toggleTower,scenario} from './day.js'
-import {controls} from './desk.js'
-import {terminal,regions} from './terminal.js'
-import {reason,record,touchKey,filling} from './console.js'
+import {controls,lcdWindow} from './desk.js'
+import {terminal,regions,width as lcdWidth,height as lcdHeight} from './terminal.js'
+import {touchKey,filling} from './console.js'
 import {inReach} from './platform.js'
 import {platform} from './walk'
 import {Shift} from './shift'
@@ -311,6 +311,12 @@ id('cameraToggle').onclick=()=>{
  }else firstPerson()
 }
 const readout=id('readout')
+// Orthographic camera in world.js, with the desk scaled in model units.
+const panelW=1.23/.000965,panelH=.912/.000965
+Object.assign(id('lcdTargets').style,{
+ left:(50-50*lcdWindow.w/panelW)+'%',top:(50-100*(lcdWindow.y+lcdWindow.h/2)/panelH)+'%',
+ width:100*lcdWindow.w/panelW+'%',height:100*lcdWindow.h/panelH+'%'
+})
 id('programPick').onchange=()=>{
  set(id('programInfo'),id('programPick').value==='auto'?'Lock restraints and wait for all-clear. WEIGH starts the automatic cycle.':'Lock and wait for all-clear. Press WEIGH, FILL and LAUNCH in sequence.')
 }
@@ -410,7 +416,7 @@ function zoomLCD(on){
  document.querySelector('header').inert=on
  $('.workspace').inert=on
  if(on){paint();id('closeLCD').focus({preventScroll:true})}
- else id('closeLCD').blur()
+ else {clearPress();id('plc').focus({preventScroll:true})}
 }
 id('plc').onclick=()=>zoomLCD(true)
 id('closeLCD').onclick=()=>zoomLCD(false)
@@ -436,10 +442,10 @@ function zones(parent,rows,zoom){
  function add(x,y,w,h,title,fn){
   const button=document.createElement('button')
   button.setAttribute('aria-label',title)
-  button.style.cssText='left:'+x/6.4+'%;top:'+y/4.16+'%;width:'+w/6.4+'%;height:'+h/4.16+'%'
+  Object.assign(button.style,{left:100*x/lcdWidth+'%',top:100*y/lcdHeight+'%',width:100*w/lcdWidth+'%',height:100*h/lcdHeight+'%'})
   button.onclick=fn;parent.append(button)
  }
- if(zoom)add(0,0,640,416,'Expand operator terminal',()=>zoomLCD(true))
+ if(zoom)add(0,0,lcdWidth,lcdHeight,'Expand operator terminal',()=>zoomLCD(true))
  for(const {id,x,y,w,h,title} of rows)add(x,y,w,h,title,()=>press('lcd-'+id))
 }
 let lastScreen=null,lastVersion=-1
@@ -453,14 +459,6 @@ function paintLCD(){
   id('closeView').getContext('2d').drawImage(v.canvas,0,0)
   const rows=regions(sim)
   zones(id('lcdTargets'),rows,true);zones(id('bigTargets'),rows,false)
- }
- if(readout.hidden)return
- set(id('lcdName'),'PLC  /  TOWER '+(active+1)+'  ·  '+(active?'TURBO DROP':'SPACE SHOT'))
- set(id('lcdFeedback'),sim.noticeUntil>sim.time?sim.notice:guided?sim.hint[1]:sim.hint[0])
- for(const b of id('quick').children){
-  const k=b.dataset.cmd
-  b.classList.toggle('lit',!reason(sim,k)&&!['stop','fault','mode','vent','program','lights'].includes(k)||k==='fault'&&sim.faults.length>0)
-  set(b,k==='program'?(sim.run?sim.program.toUpperCase():'TEST'):k==='stop'&&sim.stopPressed?'PULL E-STOP':k==='vent'&&!sim.cover[k]?'LIFT '+b.dataset.name:k==='vent'?(sim.ventOpen?'CLOSE VENT':'OPEN VENT'):k==='mode'?(sim.modeKey==='maint'?'KEY → RUN':'KEY → MAINT'):b.dataset.name)
  }
 }
 const graphicsModes=['auto','high','balanced','fast'],graphicsNames={auto:'Graphics · Auto',high:'Graphics · High',balanced:'Graphics · Balanced',fast:'Graphics · Fast'}
@@ -495,10 +493,6 @@ function bind(el,k){
  }else el.onclick=()=>press(k)
 }
 for(const [k] of parts)bind(id('hw-'+k),k)
-for(const [k,name] of Object.entries({program:'MODE',lights:'LIGHTS',stop:'E-STOP',reset:'RESET STOP',fault:'FAULT RESET',return:'OP DOWN',bars:'RESTRAINTS',weigh:'WEIGH',fill:'FILL',boost:'LAUNCH',vent:'VENT',mode:'MAINT KEY'})){
- const b=document.createElement('button')
- b.dataset.cmd=k;b.dataset.name=b.textContent=name;bind(b,k);id('quick').append(b)
-}
 id('look').onpointerdown=e=>{id('look').setPointerCapture(e.pointerId);look=true}
 id('look').onlostpointercapture=id('look').onpointerup=id('look').onpointercancel=()=>look=false
 id('look').oncontextmenu=e=>e.preventDefault()

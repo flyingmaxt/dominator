@@ -1,4 +1,4 @@
-import {terminal,screenKey} from './terminal.js'
+import {terminal,screenKey,width as lcdWidth,height as lcdHeight} from './terminal.js'
 import {entryLocked} from './faults.js'
 import {inhibit} from './console.js'
 import * as T from 'three'
@@ -49,6 +49,8 @@ function ring(r,t){
 }
 // Position and label data are shared by both views of the same cabinet.
 // StratosFear reference, with additional game service controls at upper left.
+// Keep the touch surface aligned with the physical 115 by 87 mm window.
+export const lcdWindow={w:348,h:263,y:205}
 export const controls=[
  ['mode',-548,355,'MAINT KEY','lock'],['mreset',-412,355,'KEY RESET','lock'],
  ['mdown',-548,216,'MAINT DOWN','lock'],['vent',-412,216,'VENT','guard'],
@@ -285,21 +287,26 @@ export function createDesk(booth,drop,helpers){
   let p=group(frame,x,y,7);p.rotation.z=.1*x+.1*y
   for(let a of [0,pi/2])box(p,black,0,0,0,11,2,1).rotation.z=a
  }
- const displayFace=paper(640,416)
- const screen=basic(displayFace.map)
- const bezelMat=enamel(0x34383b,.57)
- pad(frame,rubber,0,207,9,674,464,18,9)
- pad(frame,bezelMat,0,207,24,661,449,28,10)
- pad(frame,black,0,193,39,591,379,12,4)
- const title=paper(1024,60,c=>{
-  c.fillStyle='#24292d';c.fillRect(0,0,1024,60)
-  text(c,'Allen-Bradley',150,30,35,'white','bold',260)
-  text(c,'PanelView 600',869,30,31,'#e4e6e6','italic',260)
+ const displayFace=paper(lcdWidth,lcdHeight)
+ displayFace.map.magFilter=T.NearestFilter
+ const screen=basic(displayFace.map,{toneMapped:false})
+ const bezelMat=enamel(0x272b30,.7)
+ const {w:sw,h:sh,y:sy}=lcdWindow
+ pad(frame,rubber,0,207,9,568,468,18,10)
+ pad(frame,bezelMat,0,207,24,560,460,28,10)
+ pad(frame,rubber,0,sy,38,sw+19,sh+19,8,3)
+ pad(frame,black,0,sy,42,sw+9,sh+9,6,2)
+ const title=paper(1024,72,c=>{
+  c.fillStyle='#252a30';c.fillRect(0,0,1024,72)
+  circle(c,39,36,27,'#3772a1')
+  text(c,'AB',39,36,26,'white','bold italic',42)
+  text(c,'Allen-Bradley',214,36,37,'white','bold',259)
+  text(c,'PanelView 600',876,36,34,'#e4e6e6','italic',255)
  })
- face(frame,basic(title.map),0,405,40,601,34)
- const lcd=face(frame,screen,0,193,46,560,364);targets.push(lcd);dynamic.push(lcd)
- const screenGlare=face(frame,glass.clone(),0,193,47,560,364)
- screenGlare.material.opacity=.11
+ face(frame,basic(title.map),0,392,40,518,36)
+ const lcd=face(frame,screen,0,sy,46,sw,sh);targets.push(lcd);dynamic.push(lcd)
+ const screenGlare=face(frame,glass.clone(),0,sy,47,sw,sh)
+ screenGlare.material.opacity=.095
  for(let j=0;j<2;j++){
   const y=83+j*221,x=475
   cast(x,y,245)
@@ -399,8 +406,8 @@ export function createDesk(booth,drop,helpers){
   const r=ray.intersectObjects(targets,false)[0]
   if(!r||r.distance>2.05)return null
   if(r.object===lcd){
-   const hit=screenKey(current,r.uv.x*640,(1-r.uv.y)*416)
-   return {key:hit?'lcd-'+hit.id:'zoomLCD',label:hit?.title||'Enlarge PLC · H'}
+   const hit=screenKey(current,r.uv.x*lcdWidth,(1-r.uv.y)*lcdHeight)
+   return {key:hit?'lcd-'+hit.id:'zoomLCD',label:hit?.title||'Enlarge HMI · H'}
   }
   const key=r.object.userData.key
   const guarded=key==='vent'&&!current.cover?.[key]

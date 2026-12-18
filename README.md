@@ -69,16 +69,16 @@ A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to 
 
 The shoulder bars are mechanical ratcheting restraints with a lock pawl on each seat, plus the fixed belt. No lock pressure is shown. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC reads two switches per seat: CLSD (past minimum closed) and LOCK (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only receive their ALL CLEAR.
 
-### PLC
+### PanelView 600 HMI
 
-Click a tab on the 3D screen or press H for a larger view. With the terminal enlarged, 1–6 select pages.
+Touch a screen button on the desk or press **H** for a close-up. In the close-up, keys 1–6 select pages. Press H or Esc to return to the panel. Physical controls stay on the desk and their keyboard shortcuts still work.
 
-- **MAIN** shows the state, gates, restraints, crew, weight, tank and supply PSI, wind, a tower elevation with the car and the cycle counters.
-- **ALARM** lists active faults by code, four to a page, tagged UNACK, ACTIVE, KEY RST or RESET. ACK silences the horn, and HISTORY shows the event log.
-- **SEATS** shows each seat's CLSD and LOCK switches, the restraint release solenoid and the closed and locked totals. It does not show the crew's checks.
-- **AIR** shows supply and tank pressure against the setpoint, compressor state and motor temperature, valve positions and a 30-second trend. COMP RESET restarts a tripped compressor once it cools below 180°F.
-- **I/O** lists every input and output bit with its address.
-- **MAINT** shows counters in RUN. In MAINT it offers 5 ft jogs, compressor enables, load cell zero and the launch valve test.
+- **MAIN** shows the 12 numbered restraint boxes, gate and all-clear indications, measured weight and tank and supply pressures. A green box means the seat's closed switch and pawl switch both prove. Red means at least one is missing. Manual checks and the crew's ALL CLEAR remain separate.
+- **ALARM** shows four active alarms at a time. ACK acknowledges alarms, SILENCE mutes the horn and HISTORY shows logged alarm events. Use the arrows to page.
+- **SEATS** enlarges the same 4/2/4/2 layout. After locking, an unproven seat shows OPEN or NO LOCK. A switch can fail even when a bar looks closed.
+- **AIR** shows actual and target pressures, compressor states and temperatures, valve commands and a 30-second trend. Cyan tracks supply and yellow tracks ride tank pressure. COMP RESET restarts a tripped compressor once cool.
+- **I/O** shows the controller's addressed inputs and outputs.
+- **MAINT** shows counters and load cells in RUN. In MAINT it offers 5 ft jogs, compressor enables, load cell zero and a Space Shot launch valve test.
 
 ### Faults and maintenance
 
@@ -127,7 +127,7 @@ This is an independent game for entertainment only. It does not provide operatin
 - [S&S Service Bulletin 200117 (2018), via ADIPS technical bulletin 449](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf) covers S&S Double Shot, Space Shot, Turbo Drop and Combo towers built 1996–2004. It says they were built with a single hydraulic shoulder restraint and a fixed belt, and it requires an upgrade to a mechanical "bumpy rod" ratchet, a new seat with a redundant mechanical system, or an added lap belt. The game models the mechanical ratchet with a minimum-closed switch and a pawl switch per seat. Which option Dorney chose was not found.
 - [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The exact post layout and load sensors at Dorney remain unverified.
 
-The monochrome terminal is original to the game. The [PanelView Standard manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711-um014_-en-p.pdf) and [FactoryTalk View Machine Edition guide](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/viewme-um004_-en-e.pdf#page=100) informed the general alarm history, acknowledgment and terminal conventions. These references do not establish how a park configured a specific console.
+The [PanelView Standard manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711-um014_-en-p.pdf) describes the color palette, custom application screens, startup tests and the touch-only PanelView 600 (pp. 18, 48, 67, 239, 267–268). The game uses a 320 × 240 color raster, 20 × 30 pixel touch cells and original bitmap lettering. The supplied photo shows the enclosure. The ride-specific screens are a reconstruction.
 
 ## Editing and testing
 

@@ -1,207 +1,213 @@
-import {pages,stamp,stationStatus,inputs,outputs,psi,lbs,maint,inhibit,provenCount} from './console.js'
-import {entryLocked,catalog,proxOK,pawlOK} from './faults.js'
+import {pages,stamp,stationStatus,inputs,outputs,psi,lbs,maint,provenCount} from './console.js'
+import {catalog,proxOK,pawlOK} from './faults.js'
+import {lettering} from './panel-font.js'
 
-// A monochrome operator terminal in the style of a late-1990s ride PLC.
-// The same rectangles drive the 3D cabinet, the side panel and the enlarged view.
-// Coordinates are pixels of the 640 x 416 display.
-const keys=(labels,y,h,offset=0,width=640)=>labels.map(([id,title,on],j)=>{
- const w=width/labels.length
- return {id,title,on,x:offset+j*w,y,w,h}
-})
+// PanelView Standard 600 Color, touch-only. 2711-UM014G, pp. 18, 48, 239.
+// The operator application is a reconstruction. All three views use this raster.
+export const width=320,height=240
+const cell=(id,title,col,row,span,on=false)=>({id,title,x:col*20,y:row*30,w:span*20,h:30,on})
 export function regions(s){
  if(!s.power||s.time<s.bootUntil)return []
- const rows=keys(pages.map((page,i)=>['page'+i,page,s.page===i]),354,62)
- if(s.page===1)rows.push(...keys([['ack','ACK'],['silence','SILENCE'],['hist',s.showHistory?'ACTIVE':'HISTORY'],['prev','▲'],['next','▼']],258,48))
- if(s.page===3)rows.push({id:'compReset',title:'COMP RESET',on:s.comps.some(c=>c.ovl),x:486,y:236,w:150,h:68})
+ const cols=[0,3,6,9,11,13,16]
+ const keys=pages.map((title,i)=>cell('page'+i,title,cols[i],7,cols[i+1]-cols[i],s.page===i))
+ if(s.page===1)keys.push(cell('ack','ACK',0,5,3),cell('silence','SILENCE',3,5,4),
+  cell('hist',s.showHistory?'ACTIVE':'HISTORY',7,5,5),cell('prev','▲',12,5,2),cell('next','▼',14,5,2))
+ if(s.page===3)keys.push(cell('compReset','COMP RESET',11,5,5))
  if(s.page===5&&maint(s)){
-  rows.push(...keys([['jogUp','JOG UP 5 FT'],['comp1','COMP 1 '+(s.comps[0].on?'ON':'OFF'),s.comps[0].on],['comp2','COMP 2 '+(s.comps[1].on?'ON':'OFF'),s.comps[1].on]],170,64))
-  rows.push(...keys([['lcCal','LC ZERO'],['valveTest','VALVE TEST'],['ack','ACK']],238,64))
+  keys.push(cell('jogUp','JOG UP 5 FT',0,4,6),cell('comp1','COMP 1 '+(s.comps[0].on?'ON':'OFF'),6,4,5),
+   cell('comp2','COMP 2 '+(s.comps[1].on?'ON':'OFF'),11,4,5),cell('lcCal','LC ZERO',0,5,6),cell('ack','ACK',11,5,5))
+  if(!s.drop)keys.push(cell('valveTest','VALVE TEST',6,5,5))
  }
- return rows
+ return keys
 }
 export function screenKey(s,x,y){
  return regions(s).find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)
 }
-const ft=m=>Math.round(m/.3048)
+const black='#000000',white='#ffffff',navy='#000080',silver='#c0c0c0',gray='#808080'
+const green='#00ff00',red='#ff0000',yellow='#ffff00',cyan='#00ffff',maroon='#800000'
+const number=n=>String(n).padStart(2,'0')
+const labels=['','ALARMS','RESTRAINTS','AIR SYSTEM','I/O STATUS','MAINTENANCE']
+const timeAt=(s,time)=>stamp(((s.startHour||0)*3600+time)%86400)
+
+// Keep the same 4/2/4/2 order as the platform map. The green indication is
+// electrical proof, independent of the attendant's manual tug checks.
+export function seatBoxes(s){
+ const large=s.page===2
+ const w=large?50:32,h=large?33:30,step=w+3
+ const cx=large?160:98,x0=cx-2*step+2
+ const left=large?5:3,right=2*cx-left-w
+ const spots=[[x0,35],[x0+step,35],[x0+step*2,35],[x0+step*3,35],
+  [right,105-h-2],[right,107],[x0+step*3,175-h],[x0+step*2,175-h],
+  [x0+step,175-h],[x0,175-h],[left,107],[left,105-h-2]]
+ return spots.map(([x,y],i)=>({x,y,w,h,closed:proxOK(s,i),locked:pawlOK(s,i)}))
+}
 export function drawPanel(c,s){
- const ink='#112724',paper='#c1cfb9',shade='#94a990',band='#afc1a9',p=s.page
- const words=[]
- const flash=s.time%1<.6
- function box(x,y,w,h,color=ink){c.fillStyle=color;c.fillRect(x,y,w,h)}
- function frame(x,y,w,h,t=2){box(x,y,w,t);box(x,y+h-t,w,t);box(x,y,t,h);box(x+w-t,y,t,h)}
- function write(str,x,y,w,size=29,align='left',color=ink){
-  str=String(str);words.push(str)
-  c.fillStyle=color;c.textBaseline='middle';c.textAlign=align
-  c.font='bold '+size+'px Menlo, Consolas, monospace'
-  c.fillText(str,x,y,w)
+ const words=[],write=lettering(c,words),p=s.page,flash=s.time%1<.5
+ function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ function edge(x,y,w,h,a,b){
+  box(x,y,w,1,a);box(x,y,1,h,a);box(x,y+h-1,w,1,b);box(x+w-1,y,1,h,b)
  }
- box(0,0,640,416,s.power?paper:'#252e2e')
+ function field(x,y,w,h,color=black){
+  box(x,y,w,h,color);edge(x,y,w,h,gray,white);edge(x+1,y+1,w-2,h-2,black,gray)
+ }
+ box(0,0,width,height,s.power?silver:black)
  if(!s.power)return 'Control power off'
  if(s.time<s.bootUntil){
-  const u=1-(s.bootUntil-s.time)/3.6
-  box(0,0,640,48);write('SYSTEM START',320,25,600,30,'center',paper)
-  write('PLC-5 CPU      RUN',60,110,520,26);write('SAFETY RELAYS  '+(u>.4?'OK':'TEST'),60,150,520,26)
-  write('I/O RACKS 1-3  '+(u>.65?'OK':'SCAN'),60,190,520,26);write('HMI           '+(u>.85?'OK':'LOAD'),60,230,520,26)
-  frame(60,280,520,34);box(64,284,512*Math.min(1,u),26)
-  for(let y=0;y<416;y+=4)box(0,y,640,1,'#071c2210')
-  return 'System starting'
+  box(0,0,width,height,black)
+  const step=Math.max(0,Math.floor((3.6-s.bootUntil+s.time)/.6))
+  ;['ALLEN-BRADLEY COMPANY','PANELVIEW 600','TESTING VERIFICANDO PRUFEN','VERIFICATION AUTOTEST',[1,2,24,30,32,34][step]??34].forEach((msg,i)=>write(msg,0,82+i*18,320,8,white))
+  return words.join(' ')
  }
- const titles=['CYCLE STATUS','ALARMS','RESTRAINTS','PNEUMATICS','I/O STATUS','MAINTENANCE']
- box(0,0,640,48)
- write('T'+(s.drop?2:1)+' '+titles[p],12,25,330,29,'left',paper)
+ const alarm=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)||s.faults[0]
  const mode=s.stop?'STOP':maint(s)?'MAINT':s.program.toUpperCase()
- if(s.stop&&flash||mode==='MAINT'){box(372,6,112,36,paper);write(mode,428,25,104,28,'center',ink)}
- else write(mode,428,25,104,28,'center',paper)
- write(stamp(s.time),629,25,140,27,'right',paper)
  const tankName=s.drop?'TURBO':'SHOT'
- if(p===0){
+ const tower=s.drop?'T2':'T1'
+ box(0,0,320,29,navy)
+ write(tower+' '+(p===0?(s.drop?'TURBO DROP':'SPACE SHOT'):labels[p]),7,14,216,12,white,'left')
+ box(226,3,91,23,s.stop?red:black)
+ write(mode,226,14,91,12,s.stop?white:yellow)
+ if(p===0||p===2){
+  const large=p===2,cx=large?160:98,w=large?204:116
+  const seats=seatBoxes(s)
   const n=provenCount(s)
-  const rows=[['STATE',stationStatus(s)],['GATES',s.exit?'EXIT OPEN':s.entrance?'ENTRY OPEN':entryLocked(s)?'ENTRY LOCKED':s.magnet?'UNPROVEN':'ENTRY UNLOCK'],
-   ['RESTR',(s.bar>.99?'LOCKED ':s.bar>0?'MOVING ':'RELEASED ')+n+'/12'],['CREW',s.crewClear&&!s.done?'ALL CLEAR':'--'],
-   ['WEIGHT',s.mass?lbs(s.mass).toLocaleString()+(s.weightValid?' LB':' LB ?'):'----- LB'],[tankName,psi.tank(s.tank)+(s.mass?' / '+psi.tank(s.targetTank):'')+' PSI'],
-   ['SUPPLY',psi.supply(s.air)+' PSI'],['WIND',Math.round(s.wind)+' MPH'+(s.wind>25?' HIGH':'')]]
-  rows.forEach(([a,b],j)=>{
-   const y=50+j*32
-   if(j%2===0)box(0,y,412,31,band)
-   write(a,8,y+17,110,22);write(b,404,y+17,280,23,'right')
-  })
-  box(412,49,3,258)
-  // Tower elevation with the carriage marker.
-  const top=60,bottom=296,scale=(bottom-top)/(s.drop?62:56)
-  box(462,top-4,4,bottom-top+8);box(498,top-4,4,bottom-top+8)
-  for(let f=0;f<=200;f+=50){const y=bottom-f*.3048*scale;box(452,y,10,2);write(String(f),448,y,40,15,'right')}
-  const cy=bottom-s.height*scale
-  box(456,cy-12,52,14);box(462,cy-2,40,4,paper)
-  write(ft(s.height)+' FT',632,84,118,24,'right');write(Math.round(Math.abs(s.v)*2.23694)+' MPH',632,118,118,24,'right')
-  write((s.g).toFixed(1)+' G',632,152,118,24,'right')
-  write(maint(s)?'TEST':'CYC',530,206,60,18);write(String(maint(s)?s.testCycles:s.cycles),632,206,90,22,'right')
-  write('RIDERS',530,236,80,18);write(String(s.riders),632,236,90,22,'right')
-  write('ON BD',530,266,80,18);write(String(Math.floor(s.count)),632,266,90,22,'right')
+  field(1,30,cx*2-2,150)
+  for(const [i,{x,y,w,h,closed,locked}] of seats.entries()){
+   const ok=closed&&locked
+   box(x,y,w,h,ok?green:red)
+   edge(x,y,w,h,white,gray)
+   const missing=large&&!ok&&s.bar===1
+   write(number(i+1),x,y+Math.floor(h/2)-(missing?5:0),w,12,ok?black:white)
+   if(missing)write(closed?'NO LOCK':'OPEN',x,y+25,w,6,white)
+  }
+  const x=cx-w/2
+  box(x,71,w,68,navy)
+  edge(x,71,w,68,silver,gray)
+  write('RESTRAINTS',x,83,w,8,white)
+  write(number(n)+' OF 12',x,104,w,12,n===12?green:yellow)
+  const bad=seats.findIndex(b=>!b.closed||!b.locked)
+  const released=outputs(s)[0][2]
+  const detail=bad<0?'VERIFIED':released?'RELEASED':s.phase==='locking'?'LOCKING':
+   large&&n===11?'NO. '+number(bad+1)+(seats[bad].closed?' NOT LOCKED':' NOT CLOSED'):'NOT VERIFIED'
+  write(detail,x,125,w,8,n===12?green:white)
+  if(!large){
+   const bits=inputs(s)
+   for(const [i,[name,ok]] of [['ENTRY LOCK',bits[5][2]],['EXIT CLOSED',bits[6][2]],['ALL CLEAR',bits[10][2]]].entries()){
+    const y=32+i*22
+    field(198,y,119,21,ok?green:gray)
+    write(name,198,y+10,119,8,black)
+   }
+   for(const [i,[name,value]] of [['WT LB',s.weightValid&&s.mass?lbs(s.mass):'----'],[tankName,psi.tank(s.tank)],['SUPPLY',psi.supply(s.air)]].entries()){
+    const y=100+i*26
+    write(name,199,y+12,49,8,black,'left')
+    field(249,y,68,24)
+    write(value,253,y+12,i?37:59,12,yellow,'right')
+    if(i)write('PSI',294,y+12,19,6,white)
+   }
+  }
  }else if(p===1){
   const list=s.showHistory?s.history.filter(r=>r.alarm):s.faults
-  const pagesN=Math.max(1,Math.ceil(list.length/4))
-  s.historyPage=Math.min(s.historyPage,pagesN-1)
-  const unack=s.faults.filter(f=>!f.acked).length
-  write(s.showHistory?'ALARM HISTORY':'ACTIVE '+s.faults.length+'   UNACK '+unack,10,68,420,22)
-  write('PG '+(s.historyPage+1)+'/'+pagesN,630,68,140,22,'right')
-  box(4,84,632,2)
-  if(!list.length)write(s.showHistory?'NO ALARMS RECORDED':'NO ACTIVE ALARMS',320,170,600,26,'center')
-  list.slice(s.historyPage*4,s.historyPage*4+4).forEach((f,i)=>{
-   const y=88+i*42
+  const total=Math.max(1,Math.ceil(list.length/4)),index=Math.min(s.historyPage,total-1)
+  write(s.showHistory?'ALARM HISTORY':'ACTIVE ALARMS',6,40,210,8,black,'left')
+  write((index+1)+' / '+total,222,40,90,8,black,'right')
+  field(1,49,318,100)
+  if(!list.length)write(s.showHistory?'NO ALARMS RECORDED':'NO ACTIVE ALARMS',4,98,312,8,white)
+  list.slice(index*4,index*4+4).forEach((f,i)=>{
+   const y=52+i*23
+   const inverted=!s.showHistory&&!f.acked&&flash
+   const color=inverted?white:f.active?yellow:cyan
+   if(inverted)box(4,y,312,22,maroon)
    const tag=s.showHistory?'':!f.acked?'UNACK':f.active?'ACTIVE':catalog[f.id].key?'KEY RST':'RESET'
-   const invert=!s.showHistory&&!f.acked&&flash
-   if(invert)box(4,y+2,632,38)
-   const col=invert?paper:ink
-   write(stamp(f.at),10,y+21,120,19,'left',col)
-   if(s.showHistory)write(f.message,138,y+21,494,19,'left',col)
-   else{write('F'+f.code,138,y+21,70,20,'left',col);write(f.text,212,y+21,330,19,'left',col);write(tag,632,y+21,88,16,'right',col)}
+   write(timeAt(s,f.at),7,y+5,52,6,color,'left')
+   if(!s.showHistory)write('F'+f.code+'   '+tag,66,y+5,244,6,color,'left')
+   write(s.showHistory?f.message:f.text,7,y+16,306,6,white,'left')
   })
- }else if(p===2){
-  // Seat map in car order: four sides of 4, 2, 4 and 2 seats.
-  const spots=[[132,58],[226,58],[320,58],[414,58],[520,128],[520,192],[414,250],[320,250],[226,250],[132,250],[28,192],[28,128]]
-  // Only what the PLC can sense: each bar past minimum closed (CLSD) and its pawl
-  // engaged (LOCK). Crew checks and belts are not wired to the PLC.
-  spots.forEach(([x,y],i)=>{
-   const closed=proxOK(s,i),pawl=pawlOK(s,i),locked=s.bar>.99,miss=locked&&!(closed&&pawl)
-   const invert=miss&&flash,col=invert?paper:ink
-   box(x,y,90,52,invert?ink:band);frame(x,y,90,52,3)
-   write(String(i+1).padStart(2,'0'),x+10,y+16,40,20,'left',col)
-   write(closed?'CLSD':'----',x+82,y+16,66,17,'right',col)
-   write(pawl?'LOCK':'----',x+82,y+38,66,17,'right',col)
-  })
-  frame(132,122,372,118,2)
-  const release=s.phase==='unlocking'||s.bar<.5&&s.phase!=='locking'
-  write('RELEASE SOL  '+(release?'ON':'OFF'),318,146,340,22,'center')
-  write('CLOSED '+s.bankSeats.filter((b,i)=>proxOK(s,i)).length+'/12   LOCKED '+s.bankSeats.filter((b,i)=>pawlOK(s,i)).length+'/12',318,178,340,20,'center')
-  write('CLSD = MIN CLOSED  LOCK = PAWL',318,210,340,16,'center')
  }else if(p===3){
-  function meter(y,name,value,goal,max){
-   write(name,10,y+16,92,21)
-   frame(104,y,370,32,2)
-   box(107,y+3,364*Math.min(1,value/max),26)
-   if(goal){const x=107+364*Math.min(1,goal/max);box(x-1,y-6,3,44)}
-   write(value+(goal?'/'+goal:'')+' PSI',632,y+16,150,21,'right')
-  }
-  meter(56,'SUPPLY',psi.supply(s.air),0,400)
-  meter(98,tankName,psi.tank(s.tank),s.mass?psi.tank(s.targetTank):0,300)
-  s.comps.forEach((k,i)=>{
-   const x=i*320,y=148,state=k.ovl?'OVLD':k.run?'RUN':k.on?'STBY':'OFF'
-   if(k.ovl&&flash){box(x+4,y-14,312,28)}
-   const col=k.ovl&&flash?paper:ink
-   write('COMP '+(i+1),x+10,y,120,21,'left',col);write(state,x+180,y,70,21,'center',col);write(Math.round(k.temp)+'°F',x+310,y,90,20,'right',col)
-  })
-  const ph=s.phase
   const out=outputs(s)
-  const valves=[['FILL',out[2][2]],['VENT',out[3][2]],[s.drop?'LIFT':'LAUNCH',out[4][2]],s.drop?['BRAKE',ph==='summit']:['WEIGH',out[1][2]]]
-  valves.forEach(([n,on],i)=>{
-   const x=8+i*158,y=167
-   frame(x,y,150,30,2);if(on)box(x+3,y+3,144,24)
-   write(n+(on?' OPEN':' SHUT'),x+75,y+16,140,17,'center',on?paper:ink)
+  for(const [i,[name,v,max]] of [['SUPPLY',psi.supply(s.air),400],[tankName,psi.tank(s.tank),300]].entries()){
+   const y=33+i*24
+   write(name,5,y+10,52,8,black,'left')
+   field(59,y,169,21)
+   box(62,y+3,Math.min(163,Math.round(163*v/max)),15,cyan)
+   if(i&&s.weightValid&&s.mass)box(61+Math.round(162*s.targetTank),y+2,2,17,red)
+   write(v+' PSI',231,y+11,84,8,black,'right')
+  }
+  for(const [i,k] of s.comps.entries()){
+   const y=82+i*22
+   write('COMP '+(i+1),5,y+10,54,8,black,'left')
+   field(60,y,87,20,k.ovl?red:k.run?green:gray)
+   write(k.ovl?'OVERLOAD':k.run?'RUNNING':k.on?'STANDBY':'OFF',60,y+10,87,8,k.ovl?white:black)
+   write(Math.round(k.temp)+'°F',153,y+10,64,8,black,'left')
+  }
+  write('SET POINT',223,89,96)
+  field(221,98,96,24)
+  write((s.mass&&s.weightValid?psi.tank(s.targetTank):'---')+' PSI',221,110,96,8,yellow)
+  const valves=[['FILL',out[2][2]],['VENT',out[3][2]],[s.drop?'LIFT':'LAUNCH',out[4][2]],s.drop?['BRAKE',s.phase==='summit']:['WEIGH',out[1][2]]]
+  valves.forEach(([name,on],i)=>{
+   field(2+i*79,126,78,21,on?green:gray);write(name,2+i*79,136,78)
   })
-  box(12,220,462,1,shade);box(12,302,462,1,shade)
+  field(2,150,216,30)
   for(let ch=1;ch<=2;ch++){
-   c.beginPath();c.strokeStyle=ink;c.lineWidth=3;c.setLineDash(ch===1?[8,5]:[])
-   for(const [time,air,tank] of s.samples)c.lineTo(472-(s.time-time)*15.33,301-(ch===1?air*.85:tank*.75)*80)
-   c.stroke()
+   let prev
+   for(const sample of s.samples){
+    const x=214-Math.round((s.time-sample[0])*6.97)
+    const y=176-Math.round(sample[ch]*(ch===1?23:20))
+    if(x>4)box(x,Math.min(prev??y,y),2,1+Math.abs((prev??y)-y),ch===1?cyan:yellow)
+    prev=y
+   }
   }
-  c.setLineDash([])
-  write('30 S TREND  — '+tankName+'  - - SUPPLY',14,210,460,14)
  }else if(p===4){
-  const all=[...inputs(s),...outputs(s)]
-  all.forEach(([addr,name,on],i)=>{
-   const x=i<11?0:322,y=50+(i%11)*23.4
-   if(i%2===0)box(x,y,318,22,band)
-   write(addr,x+6,y+12,72,14);write(name,x+80,y+12,196,15)
-   box(x+284,y+2,28,19,on?ink:paper);frame(x+284,y+2,28,19,2)
-   write(on?'1':'0',x+298,y+12,20,15,'center',on?paper:ink)
-  })
-  box(319,49,2,258)
- }else{
-  if(!maint(s)){
-   write('KEY IN RUN · FUNCTIONS LOCKED',320,72,600,22,'center')
-   const c0=s.comps[0],c1=s.comps[1]
-   ;[['RIDE CYCLES',String(14382+s.cycles)],['TEST CYCLES',String(s.testCycles)],['TESTS DUE',String(s.testRequired)],
-    ['COMP 1 HOURS',c0.hours.toFixed(1)],['COMP 2 HOURS',c1.hours.toFixed(1)],['LOAD CELLS',s.cells.map(v=>Math.round(v*2.20462)).join(' ')]].forEach(([a,b],j)=>{
-    const y=100+j*34
-    if(j%2===0)box(0,y,640,33,band)
-    write(a,10,y+17,240,21);write(b,630,y+17,380,21,'right')
-   })
-  }else{
-   write('TESTS DUE '+s.testRequired,10,68,250,22)
-   write('CAR '+ft(s.height)+' FT',320,68,200,22,'center')
-   write('TEST CYC '+s.testCycles,630,68,220,22,'right')
-   write('LC '+s.cells.map(v=>Math.round(v*2.20462)).join(' ')+' LB',320,106,620,19,'center')
-   write('JOG NEEDS LOCKED RESTRAINTS · EMPTY CAR',320,140,620,16,'center')
+  const io=[...inputs(s),...outputs(s)]
+  for(const [i,[address,name,on]] of io.entries()){
+   const x=i<11?0:160,y=31+(i%11)*13
+   field(x+2,y,15,13,on?green:gray)
+   write(on?'1':'0',x+3,y+6,13,6)
+   write(address,x+20,y+6,37,6,navy,'left')
+   const short=name.replace('PRESSURE','PRESS').replace('RESTRAINT','RESTR').replace('PLATFORM','PLAT').replace('PERMISSIVE','PERM').replace('CARRIAGE','CAR').replace('ENTRY GATE','ENTRY').replace('LAUNCH VLV','LAUNCH')
+   write(short,x+60,y+6,100,6,black,'left')
   }
+ }else{
+  const counters=[['RIDE CYCLES',s.cycles],['TEST CYCLES',s.testCycles],['TESTS DUE',s.testRequired],
+   ...s.comps.map((k,i)=>['COMP '+(i+1)+' HOURS',k.hours.toFixed(1)])]
+  if(maint(s)){
+   write('CARRIAGE  '+Math.round(s.height/.3048)+' FT',4,45,162)
+   write('TESTS DUE   '+s.testRequired,169,45,144)
+  }else counters.forEach(([name,v],i)=>{
+   write(name,12,44+i*21,170,8,black,'left')
+   field(184,34+i*21,124,20);write(v,189,44+i*21,111,8,yellow,'right')
+  })
+  const y=maint(s)?73:148
+  write('LOAD CELLS  LB',0,y,320)
+  s.cells.forEach((v,i)=>{
+   field(i*80+2,y+8,76,22)
+   write(lbs(v),i*80+2,y+19,76,8,yellow)
+  })
  }
- const alarm=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)
- const notice=s.noticeUntil>s.time?s.notice:''
- const banner=notice||(alarm?'F'+alarm.code+' '+alarm.text:'')
- const strong=!!notice||alarm&&(!alarm.acked?flash:true)
- const status=[s.ready?'LAUNCH PERMISSIVE':inhibit(s,'boost')&&s.phase==='armed'?'INHIBIT · '+inhibit(s,'boost'):stationStatus(s),
-  'ACK CLEARS FLASHING · FAULT RESET CLEARS',s.bar>.99?'RESTRAINTS PROVEN '+provenCount(s)+'/12':'RESTRAINTS RELEASED',
-  'COMP RESET BELOW 180°F',' 1 = ON     0 = OFF',maint(s)?'MAINTENANCE MODE ACTIVE':'TURN MAINT KEY FOR FUNCTIONS'][p]
- box(0,308,640,43,strong?ink:shade)
- write(banner||status,320,331,624,24,'center',strong?paper:ink)
- for(const r of regions(s)){
-  const {x,y,w,h,title,on,id}=r
+ const msg=s.noticeUntil>s.time?s.notice:''
+ const fault=alarm&&p!==1
+ const state=msg|| (fault?'F'+alarm.code+' '+alarm.text:stationStatus(s))
+ const urgent=s.stop||fault&&!msg
+ box(0,181,320,28,urgent?(!alarm?.acked&&flash?red:maroon):navy)
+ write(state,4,195,312,state.length<=25?12:8,urgent?white:yellow)
+ for(const {x,y,w,h,title,on,id} of regions(s)){
   const selected=on||s.commandTime+.18>s.time&&s.lastCommand===id
-  box(x+2,y+2,w-4,h-4)
-  box(x+5,y+5,w-10,h-10,selected?ink:'#d3dfc9')
-  if(!selected){box(x+6,y+h-9,w-12,4,shade);box(x+w-9,y+7,4,h-15,shade)}
-  write(title,x+w/2,y+h/2+2,w-16,id.startsWith('page')?24:20,'center',selected?paper:ink)
+  const annunciator=id==='page1'&&alarm&&!selected
+  const face=annunciator?red:selected?yellow:silver
+  box(x,y,w,h,black);box(x+1,y+1,w-2,h-2,face)
+  for(let j=1;j<3;j++)edge(x+j,y+j,w-2*j,h-2*j,selected?gray:white,selected?white:gray)
+  write(title,x+3,y+15+Number(selected),w-6,['▲','▼'].includes(title)?12:8,annunciator?white:black)
  }
- for(let y=0;y<416;y+=4)box(0,y,640,1,'#071c2210')
  return words.join(' ')
 }
 const cache=new WeakMap()
 export function terminal(s){
  let v=cache.get(s)
  if(!v){
-  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=416
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height
   cache.set(s,v={canvas,version:0,mark:'',desc:''})
  }
- const mark=[Math.floor(s.time*5),s.power,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key].join('|')
+ // A different seat can lose proof in the same scan that another recovers.
+ const contacts=s.bankSeats.reduce((bits,_,i)=>bits*4+2*proxOK(s,i)+Number(pawlOK(s,i)),0)
+ const mark=[Math.floor(s.time*5),s.phase,s.program,s.power,s.bootUntil,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key,contacts,s.crewClear,s.stop,s.lastCommand].join('|')
  if(mark!==v.mark){v.mark=mark;v.desc=drawPanel(v.canvas.getContext('2d'),s);v.version++}
  return v
 }

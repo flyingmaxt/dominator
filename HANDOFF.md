@@ -72,7 +72,7 @@ In the GitHub repository, commit the generated dist/Dominator.html with the sour
   - `createDesk`: the booth console, using the StratosFear Screamer reference.
   - `operator800T`: shared Allen-Bradley 800T-style 30 mm operator builder.
   - `attendantPanel`: the platform pedestal, which uses the same 800T parts.
-- `terminal.js`: the PanelView-style monochrome PLC screen. Pages: MAIN, ALARM, SEATS, AIR, I/O, MAINT.
+- `terminal.js`: the 320 × 240 color PanelView 600 simulation, shared by the 3D panel, side view and enlarged HMI. Use panel-font.js for raster lettering. All softkeys occupy whole 20 × 30 pixel cells. MAIN and SEATS turn a seat green only when proxOK and pawlOK are both true. Crew inspection flags are separate. verify.mjs probes the rendered colors and touch alignment.
 - `site.js`: booth building with raked glass, canopies, scenery.
 - `platform.js`, `look.js`, `foliage.js`, `walk.js` (first-person movement and key map), `drag.js`.
 - `main.js`: app shell, HUD, sounds, keyboard, the maintenance phone UI.
