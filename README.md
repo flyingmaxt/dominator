@@ -34,8 +34,8 @@ The two consoles share a booth whose upper glass is raked back over the desks, s
 
 The attendants work independently. They open and latch the gate, board the group, check each restraint and belt, press ALL CLEAR on their pedestal and unload the group. The booth has a maintenance phone. There is no need to call for a group.
 
-1. Select AUTO or MANUAL on the desk or with **M** while docked. The RUN/MAINT key is separate.
-2. Select **RESTRAINTS (R)** to lock after boarding. Wait for **CREW ALL CLEAR**.
+1. Turn the SYSTEM MODE selector or press **M** while docked. The white mark points left for MANUAL and right for AUTO. The RUN/MAINT key is separate.
+2. Turn **RESTRAINTS (R)** to LOCK after boarding. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for **CREW ALL CLEAR**.
 3. Press the green **WEIGH (V)** button once. Four simulated hydraulic posts lift the carriage about 2 ft. Four load readings determine a pressure target.
 4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on the green **BOOST (Space)** button to launch. Empty maintenance tests use manual commands.
 5. Once home with the tank empty, select **RESTRAINTS (R)** to release.
@@ -44,7 +44,7 @@ If you release the restraints before a ride, the riders stay seated and the crew
 
 **Turbo Drop:** the gauge reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, and BOOST starts the slow lift as the tank meters air into the cylinder. At the top, a brake holds the car while the turbo tank recharges. Then the drop fires on its own, with no second button.
 
-**OPERATOR DOWN (O)** cancels the program. An interrupted ride earns no cycle.
+The amber mushroom button **OPERATOR DOWN (O)** cancels the program. An interrupted ride earns no cycle.
 
 | When pressed | What happens in the game |
 | --- | --- |

@@ -177,7 +177,7 @@ function riderLevel(){
  return mode==='rider'?.16:mode==='follow'?.09:['tower','queue','crew'].includes(mode)?.05:.035
 }
 let captionUntil=0
-const cues={flight:'Air release',dock:'Carriage seated',summit:'Top brake engages',lift:'Lift begins',charging:'Tank filling',weighing:'Hydraulic lift',latch:'Gate latch',snap:'Buckle clicks',alarm:'Alarm horn',vent:'Air venting',abort:'Controlled descent',lower:'Posts lowering'}
+const cues={flight:'Air release',dock:'Carriage seated',summit:'Top brake engages',lift:'Lift begins',charging:'Tank filling',weighing:'Hydraulic lift',latch:'Gate latch',locking:'Restraint locks click',unlocking:'Restraint locks release',snap:'Buckle clicks',alarm:'Alarm horn',vent:'Air venting',abort:'Controlled descent',lower:'Posts lowering'}
 function rideSound(i,k){
  const s=states[i]
  if(cues[k]&&id('captions').checked){
@@ -216,7 +216,16 @@ function sound(k){
  if(k==='summit'||k==='return'||k==='abort'){noise(.88,3200,.27);tone(84,.67,.23,0,41)}
  if(k==='ready'||k==='dock'){tone(665,.27,.17);tone(895,.3,.18,.145)}
  if(k==='tick'){tone(1130,.1,.037);noise(.22,1800,.28);tone(200,.13,.19,0,86)}
- if(['closing','opening','locking','unlocking','weighing'].includes(k)){noise(1.63,3200,.17);tone(91,1.15,.12,0,150)}
+ // The pawls snap over a tooth on lock and spring back on release.
+ // Keep the short metallic strike separate from the hydraulic lift sound.
+ if(k==='locking'||k==='unlocking'){
+  const lock=k==='locking',delay=lock?.085:.055
+  noise(.032,lock?5100:6400,.48,delay)
+  tone(lock?810:1090,.048,.095,delay,410)
+  noise(.051,2300,.32,delay+.024)
+  tone(lock?235:310,.082,.18,delay+.024,112)
+ }
+ if(['closing','opening','weighing'].includes(k)){noise(1.63,3200,.17);tone(91,1.15,.12,0,150)}
  if(k==='charging'){noise(1.2,6200,.17);tone(79,1.8,.12,0,197)}
  if(k==='flight'){
   noise(2.35,2400,.84);noise(2.9,390,1.1);tone(112,1.75,.65,0,32)
@@ -484,7 +493,9 @@ function press(k){
  // first, then use the same button to request a return to the station.
  if(k==='return'&&sim.modeKey==='maint'&&sim.height>0&&
    (sim.phase==='idle'||sim.phase==='jog'&&sim.height===sim.jogTarget))k='mdown'
- sound(['program','bars','power','mode','vent','lights','mdown','mreset'].includes(k)&&!((k==='vent')&&!sim.cover.vent)?'key':'click')
+ const rotary=k==='bars'||k==='program'
+ const keyed=['power','mode','lights','mreset'].includes(k)||k==='vent'&&sim.cover.vent
+ sound(rotary?'detent':keyed?'key':'click')
  errorUntil=0;warning=''
  if(k!=='boost')clearPress()
  if(k==='boost'&&sim.ready&&(!sim.run||sim.program==='manual')){held=true;sim.noticeUntil=0;return}

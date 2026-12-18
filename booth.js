@@ -157,18 +157,13 @@ export function mount(h,frame,dynamic,key,x,y){
  }else if(key==='stop'){
   lathe(head,ruby,[11.5,5],[12,17],[13.5,21],[21.6,24],[22.5,25],[22.5,33.5],[22.2,35],[21.5,36],[20.7,36.5],[19.9,36.6])
   cap(head,lettering,20.2,36.65);depth=36.65
- }else if(key==='bars'){
+ }else if(key==='bars'||key==='program'){
+  // Both selectors have the same two-position lever. The short end carries
+  // the index, pointing up at the legend before the head is rotated.
   lathe(head,phenolic,[15,9],[15,15],[14,17],[12,18],[0,18])
   pad(head,phenolic,0,-4,22,11,38,14,4)
   pad(head,phenolic,0,-10,27,9,28,9,3).rotation.x=-.2
-  box(head,ivory,0,9,29.1,1.65,8,.5);depth=32
- }else if(key==='program'){
-  lathe(head,phenolic,[14,9],[14,14],[13.6,15],[0,15])
-  for(const [x,y] of [[-8,0],[0,8],[8,0],[0,-8],[0,0]]){
-   mesh(head,disc,nickel,x,y,15.1,2.7,2.7,1)
-   mesh(head,disc,slot,x,y,15.2,1.6,1.6,1)
-  }
-  box(head,ivory,0,11.8,15.3,1.5,3,.5);depth=15.3
+  pad(head,ivory,0,8.6,29.1,2.7,10,.65,.3);depth=32
  }else if(sel){
   lathe(base,satin,[15.8,9],[15.6,12],[13.3,14],[12.6,15],[12.6,21],[11.6,23],[10,23.5],[9,23.5])
   lathe(head,nickel,[9.4,23],[9.1,24],[8.6,24.5],[0,24.5])
@@ -177,14 +172,21 @@ export function mount(h,frame,dynamic,key,x,y){
  }else if(key==='reset'){
   lathe(head,phenolic,[14.9,8],[14.9,18],[14.4,19],[13.6,20],[11.7,20],[11.3,19])
   materials=red;lensFace=cap(head,red[0],11.6,19.6);depth=20
+ }else if(key==='return'){
+  // Spring-return illuminated mushroom. The narrow neck slides inside the
+  // fixed collar and the flared skirt and lens move together.
+  lathe(base,phenolic,[13,9],[13,11],[12,11.6],[10,11.6])
+  materials=[amber,brightAmber]
+  lensFace=lathe(head,amber,[10.6,6],[10.6,17],[11,18.5],[12,19.5],
+   [19.6,22],[21.1,23.2],[21.7,24.6],[21.7,29.5],[21.3,31.2],
+   [20.2,32.5],[18.4,33.4],[16.6,33.8],[0,33.8])
+  cap(head,amberGlass,16.6,33.9);depth=33.9
  }else{
-  const lamp=key==='lamp'
-  materials=lamp?[ivory,flat(null,{color:0xffffff})]:[amber,brightAmber]
-  lensFace=lathe(head,materials[0],[14.7,7],[15.8,12],[15.8,21],[15.2,24],[13.3,26],[10,27],[0,27.45])
-  if(!lamp)cap(head,amberGlass,12,27.55)
+  materials=[ivory,flat(null,{color:0xffffff})]
+  lensFace=lathe(head,ivory,[14.7,7],[15.8,12],[15.8,21],[15.2,24],[13.3,26],[10,27],[0,27.45])
   depth=27.45
  }
- const r=key==='stop'?23:19
+ const r=key==='stop'?23:key==='return'?22:19
  if(!rims.has(r))rims.set(r,new T.TorusGeometry(r,.52,6,48))
  const hover=mesh(head,rims.get(r),ivory,0,0,depth+.4);hover.visible=false
  return {key,head,sel,lensFace,materials,hover,depth:depth*scale+3}
