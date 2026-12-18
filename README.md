@@ -35,10 +35,12 @@ The two consoles share a booth whose upper glass is raked back over the desks, s
 The attendants work independently, from their own safe zone beside the load gate: a small fenced pen with its own crew gate and the attendant panel, placed where the booth can see it. They unlock the gates from the panel, unload and board the group, check each restraint and belt, then step back into the safe zone, hold ENABLE and give the thumbs up. The booth has a maintenance phone. There is no need to call for a group.
 
 1. Turn the SYSTEM MODE selector or press **M** while docked. The white mark points left for MANUAL and right for AUTO. The RUN/MAINT key is separate.
-2. Turn **RESTRAINTS (R)** to LOCK after boarding. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for the attendant's thumbs up.
+2. Turn **RESTRAINTS (R)** to LOCK during or after boarding, even while the load gate is open or unlatched. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for the attendant's thumbs up.
 3. Press the green **WEIGH (V)** button once. Four simulated hydraulic posts lift the carriage about 2 ft. Four load readings determine a pressure target.
 4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on the green **BOOST (Space)** button to launch. Empty maintenance tests use manual commands.
 5. Once home with the tank empty, select **RESTRAINTS (R)** to release.
+
+You can try a control at any time from your panel. If a command is blocked, the simulator explains why and discards the press. Selecting LOCK engages the pawls. Riders still have to lower each harness. Locking an empty car holds the next group until you release it. Both gates must prove locked and the crew must hold ENABLE before a passenger cycle can start. You can change AUTO/MANUAL while guests board, the crew checks seats or the car unloads.
 
 If you release the restraints before a ride, the riders stay seated and the crew rechecks once you relock. If the ride is down when you release, they unload instead. Down means high wind, a launch valve or brake fault, or a technician waiting for an empty car.
 
@@ -131,7 +133,7 @@ Enable assistance practice to guarantee one or two missed closures on the first 
 
 The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits beside the load gate where the booth can see past the car and the booth's CCTV monitor (on Space Shot about 2 m along the far fence from the gate, on Turbo Drop just past the queue lane on the far side of the gate):
 
-- **Closed fist:** lock the restraints. Only needed after an issue (a RELEASE or a STOP). On a normal load the operator locks the restraints once the HMI shows the load gate locked.
+- **Closed fist:** lock the restraints. Only needed after an issue (a RELEASE or a STOP). On a normal load the booth can lock during boarding. The simulated operator waits for the load gate lock.
 - **Thumbs up, arm straight up overhead:** all clear, given while the attendant holds ENABLE on the panel. Weigh and dispatch.
 - **Fist opening and closing:** a guest has to come off. Release the restraints, and they climb out and leave through the exit.
 - **Both arms crossed overhead:** STOP. Cancel the cycle now with DOWN. This one is the game's assumption; the other three are Dorney practice.
@@ -149,7 +151,7 @@ The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GAT
 3. The riders leave. When all have left, close the unload gate, return to the panel, turn UNLOAD GATE to LOCK and LOAD GATE to UNLOCK (**U**, **M**).
 4. Walk to the load gate, open it and let the group board.
 5. When everyone is through, close the gate, return to the panel and turn LOAD GATE to LOCK.
-6. The operator locks the restraints once the load gate shows locked, and you check every seat, starting with the nearest. After an issue (a guest taken off or a STOP), give the closed fist (**H**) so the booth locks again.
+6. You can reverse the load gate switch while the gate is closed before clearance. The operator locks the restraints once the load gate shows locked, and you check every seat, starting with the nearest. After an issue (a guest taken off or a STOP), give the closed fist (**H**) so the booth locks again.
 7. Leave through your crew gate, hold ENABLE (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ENABLE: the car will not launch, and a launch countdown already running is cancelled.
 
 The AI attendant follows the same steps when you play the booth.

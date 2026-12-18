@@ -154,7 +154,7 @@ export function platform(getSim,view,blocked,io,sound){
  function operate(k){
   const s=getSim()
   if(s.runningDesk){io.action(k);return}
-  if(!s.action(k)){sound('deny');tip(s.hint[1]);return}
+  if(!s.action(k)){sound('deny');tip(k==='swing'?s.hint[1]:s.panelIssue(k)||s.hint[1]);return}
   lastNote=0
  }
  // Guest problems: talk, take a guest off (RELEASE signal), or STOP the cycle.
@@ -356,16 +356,17 @@ export function platform(getSim,view,blocked,io,sound){
   if(need&&!w.path.length&&(pull||s.time>=lastNote)){
    id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging yellow belt up to the metal slot.'
   }
-  const pen=s.inPen,pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)
-  id('magnet').hidden=s.gripping||!['release','latch','relatch'].includes(a)||!pen
+  const pen=s.inPen
+  for(const key of ['magnet','exitMagnet','signal']){
+   id(key).hidden=!pen
+   if(pen)id(key).classList.toggle('inhibited',!!s.panelIssue(key))
+  }
   id('magnet').textContent=s.magnet?'Unlock LOAD GATE · M':'Lock LOAD GATE · M'
-  id('exitMagnet').hidden=!['unlockExit','lockExit'].includes(a)||!pen
   id('exitMagnet').textContent=s.exitMagnet?'Unlock UNLOAD GATE · U':'Lock UNLOAD GATE · U'
   const exitSwing=['openExit','closeExit'].includes(a)&&s.atExit
   id('swing').hidden=!(['open','close'].includes(a)&&s.near||exitSwing)
   id('swing').style.setProperty('--part',100*(exitSwing?a==='openExit'?s.exitGate:1-s.exitGate:a==='open'?s.entrance:1-s.entrance)+'%')
   id('swing').textContent=(a==='open'||a==='openExit'?'Hold G to open':'Hold G to close')+(exitSwing?' unload gate':'')
-  id('signal').hidden=!pen||!(a==='signal'||s.crewClear&&!s.done&&pre)
   id('signal').textContent=s.clearHeld?'Holding ENABLE · C':'Hold ENABLE · C'
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')

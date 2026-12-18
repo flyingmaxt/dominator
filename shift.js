@@ -3,7 +3,7 @@ import {initFaults,faultTick,faultEvent,find,settle,raise,weighCells,callTech,bl
 import {newBank,allocateSeats,planBoarding,seatGuests,correction,autoRepair} from './boarding.js'
 import {bit,inspectionState} from './inspection.js'
 import {Line} from './queue.js'
-import {Simulator,inspect,smooth} from './sim.js'
+import {Simulator,inspect,smooth,restraintSeconds,restraintTravel} from './sim.js'
 import {updateDay} from './day.js'
 import {station,dist,crewZone,crewRoute,inPen,local} from './platform.js'
 import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed,updateSignals,inView,seen} from './riders.js'
@@ -24,13 +24,12 @@ export class Shift extends Simulator{
   initConsole(this);initFaults(this);initRiders(this)
   this.program=role==='operator'?'manual':'auto'
   this.stats={dispatches:0,interval:0,last:null,downtime:0,wait:0,served:0,seconds:{}}
-  this.valveTravel=0;this.posts=0;this.closed=false
+  this.loadingMotion=null;this.valveTravel=0;this.posts=0;this.closed=false
  }
  trip(){this.sequence=false;this.slowDown=false;return super.action('stop')}
  mode(p){
   const old=this.phase
   if(p==='abort')this.interrupted=true
-  if(p==='unlocking')this.releasing=this.bankSeats.map(b=>[b.bar,b.belt])
   super.mode(p)
   if(['idle','vent','abort','lower','fillhold'].includes(p))this.sequence=false
   if(p==='idle')this.slowDown=false
@@ -44,6 +43,47 @@ export class Shift extends Simulator{
    abort:'CONTROLLED DESCENT',lower:'CAR LOWERING',settle:'RESIDUAL VENT'}
   if(words[p]&&old!==p)record(this,words[p])
   if(p==='boarding')faultEvent(this,'boarding')
+ }
+ // During loading the pawls can move while the boarding clock and gate keep running.
+ get restraintMotion(){
+  return this.loadingMotion?.motion||(['locking','unlocking'].includes(this.phase)?this.phase:null)
+ }
+ get lockSelected(){return this.restraintMotion?this.restraintMotion==='locking':this.bar>.5}
+ moveRestraints(motion){
+  if(motion==='locking')this.relock=false
+  else this.releasing=this.bankSeats.map(b=>[b.bar,b.belt])
+  if(!this.run||this.done||this.phase!=='boarding'&&!this.gate&&this.magnet){
+   this.mode(motion);return
+  }
+  this.loadingMotion={motion,start:this.time}
+  this.event(motion)
+ }
+ advanceLoadingMotion(){
+  const {motion,start}=this.loadingMotion
+  const elapsed=this.time-start
+  this.bar=restraintTravel(motion,elapsed)
+  if(motion==='unlocking')this.releaseSeats(elapsed)
+  if(elapsed<restraintSeconds)return
+  this.loadingMotion=null;this.event('click')
+  if(motion==='locking'){
+   this.manual=true;faultEvent(this,'locked')
+  }else if(this.reseat){
+   // Keep the manifest, seat assignments and fit limits, including guests still walking.
+   this.reseat=false
+   for(let i=0;i<this.group;i++){
+    const b=this.bankSeats[this.places?.[i]??i]
+    b.waiting=true;b.resumeAt=this.time-this.arrival
+   }
+  }
+ }
+ releaseSeats(elapsed){
+  this.bankSeats.forEach((b,i)=>{
+   const [bar,belt]=this.releasing[i]
+   const u=Math.max(0,elapsed-(b.releaseDelay||0))
+   b.belt=belt*(1-smooth(u/.34))
+   b.bar=bar*(1-smooth((u-.34)/1.11))
+   b.reach=b.thread=0
+  })
  }
  get runningDesk(){return this.role!=='attendant'}
  get canWalk(){return false}
@@ -69,10 +109,11 @@ export class Shift extends Simulator{
  }
  // The ride is in operation from ENABLE until the car is back and stopped:
  // the restricted area stays empty.
+ get stationPhase(){
+  return ['idle','boarding','exiting','resetting','checking','recall','locking','unlocking','opening','closing'].includes(this.phase)
+ }
  get inOperation(){
-  const p=this.phase
-  if(!['idle','boarding','exiting','resetting','checking','recall','locking','unlocking','opening','closing'].includes(p))return true
-  return p==='idle'&&(this.height>.006||this.crewClear&&!this.done)
+  return !this.stationPhase||this.phase==='idle'&&(this.height>.006||this.crewClear&&!this.done)
  }
  get atExit(){return this.body&&dist(this.zone.exit,this.body)<.7}
  get inPen(){return inPen(this.body,this.drop)}
@@ -99,12 +140,14 @@ export class Shift extends Simulator{
    return this.exitGate<1?'openExit':'unloading'
   }
   if(this.crewSignal)return 'hold'
+  if(!this.count&&(this.bar||this.loadingMotion)&&!this.closingCall)return ''
   if(!this.called)return 'call'
   if(find(this,'gate')&&this.count&&this.magnet&&!this.gateCheck)return 'relatch'
   if(this.closingCall)return 'cancel'
   if(!this.count&&this.group)return this.magnet?'release':this.gate===1?'waiting':'open'
   if(this.gate)return 'close'
   if(!this.magnet)return 'latch'
+  if(this.loadingMotion||this.unloadRequested)return ''
   if(this.settling)return 'settling'
   if(!this.bar)return 'lower'
   if(!this.crewClear)return this.checked===12?'signal':'inspect'
@@ -166,6 +209,7 @@ export class Shift extends Simulator{
  }
  clear(){
   super.clear()
+  this.clearKey=this.clearHeld=false
   Object.assign(this,inspectionState())
  }
  beginPull(i,part,point=null,key=null){
@@ -264,6 +308,23 @@ export class Shift extends Simulator{
    this.event('latch');this.pushing=false;this.cool=0
   }
  }
+ // The panel stays live in the pen. Gate switches may be reversed while closed.
+ panelIssue(k){
+  if(!this.inPen)return 'Return to the attendant panel in the safe zone.'
+  if(this.stop||!this.run)return 'Station controls stopped.'
+  if(k==='signal'){
+   if(this.task==='signal'||this.crewClear&&!this.done&&['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase))return ''
+   return 'ENABLE requires locked gates and all twelve seat checks before dispatch.'
+  }
+  if(this.height>.006||this.crewClear&&!this.done)return 'Gate controls locked during operation.'
+  if(k==='magnet'){
+   if(this.gate)return 'Close the load gate before locking it.'
+   if(this.phase!=='idle'||this.done||!this.exitMagnet||this.exitGate)return 'Load gate unavailable during boarding, unloading or a cycle.'
+   return ''
+  }
+  if(this.exit)return 'Close the unload gate before locking it.'
+  return this.done&&['idle','unlocking','resetting'].includes(this.phase)?'':'Unload gate available after the car returns.'
+ }
  action(k){
   if(this.role==='operator')return request(this,k)
   if(k==='boost'&&this.ready&&this.hold>=1)return request(this,k,true)
@@ -273,13 +334,17 @@ export class Shift extends Simulator{
    if(k==='hand')return this.handSignalKey()
    if(k==='signalUp'){this.clearKey=false;return true}
    if(this.gripping)return false
-   const a=this.task,pen=this.inPen
-   if(k==='magnet'&&pen&&['release','latch','relatch'].includes(a)){this.switchMagnet();return true}
-   if(k==='exitMagnet'&&pen&&['unlockExit','lockExit'].includes(a)){this.switchExit();return true}
+   const a=this.task
+   if(['magnet','exitMagnet','signal'].includes(k)){
+    if(this.panelIssue(k))return false
+    if(k==='magnet')this.switchMagnet()
+    else if(k==='exitMagnet')this.switchExit()
+    else if(a==='signal')this.signal()
+    else this.clearKey=true
+    return true
+   }
    if(k==='swing'&&this.near&&['open','close'].includes(a)){this.pushing=true;return true}
    if(k==='swing'&&this.atExit&&['openExit','closeExit'].includes(a)){this.exitPushing=true;return true}
-   if(k==='signal'&&pen&&a==='signal'){this.signal();return true}
-   if(k==='signal'&&pen&&this.crewClear&&!this.done&&['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)){this.clearKey=true;return true}
    return false
   }
   return false
@@ -505,7 +570,7 @@ export class Shift extends Simulator{
    // The bar ratchets, so the attendant simply pushes it further down while it stays locked.
    settle(this,'prox',prox.seat)
   }
-  if(this.unloadRequested&&this.phase==='idle'&&this.height<.006&&!this.bar){
+  if(this.unloadRequested&&this.phase==='idle'&&this.height<.006&&!this.bar&&!this.loadingMotion&&!this.gate&&this.magnet){
    if(this.count&&!this.done){this.done=true;this.exitRequested=true;this.cool=0;this.reseat=false}
    this.unloadRequested=false
   }
@@ -553,6 +618,7 @@ export class Shift extends Simulator{
   // The station resets only once the crew has closed and locked the unload gate.
   if(this.phase==='resetting'&&(this.exitGate>0||!this.exitMagnet))this.t=0
   super.update(!this.sequence&&(aiDesk?this.ready&&this.cool>1.1&&!this.crewSignal:this.program==='manual'||!this.run?pressed:false))
+  if(this.loadingMotion)this.advanceLoadingMotion()
   sample(this)
   this.plant(old)
   updateRiders(this,old)
@@ -580,21 +646,14 @@ export class Shift extends Simulator{
   if(old==='checking'&&this.phase==='idle'&&this.crewClear)this.crewClear=false
   if(this.clearHeld&&!this.heldBefore&&!aiDesk)this.event('clear')
   this.heldBefore=this.clearHeld
-  if(old==='unlocking'){
-   this.bankSeats.forEach((b,i)=>{
-    const [bar,belt]=this.releasing[i]
-    const u=Math.max(0,(this.phase==='idle'?1.8:this.t)-(b.releaseDelay||0))
-    b.belt=belt*(1-smooth(u/.34))
-    b.bar=bar*(1-smooth((u-.34)/1.11))
-   })
-  }
+  if(old==='unlocking')this.releaseSeats(this.phase==='idle'?restraintSeconds:this.t)
   if(old==='unlocking'&&this.phase==='idle'&&this.reseat){
    this.reseat=false;this.reboarding=true;this.arrival=this.time
    if(this.parkDay||this.places)allocateSeats(this)
    else this.bankSeats=planBoarding(this.group,false)
    applyFit(this)
   }
-  if(this.arrival!=null&&this.manifest&&!this.manifest.exit&&this.settling)seatGuests(this)
+  if(!this.done&&this.restraintMotion!=='unlocking'&&!this.unloadRequested&&this.arrival!=null&&this.manifest&&!this.manifest.exit&&this.settling)seatGuests(this)
   if(old==='resetting'&&this.phase==='idle'){
    this.admit=this.reboarding=this.checkingRequested=this.exitRequested=this.closingCall=false
    if(this.key==='maint')this.group=0
@@ -602,8 +661,6 @@ export class Shift extends Simulator{
    this.gate=0;this.called=false;this.magnet=true;this.arrival=null;this.relock=false;this.bankSeats=newBank();this.riderKg=[];this.places=this.ranks=null;this.access=false
   }
   if(old==='locking'&&this.phase==='idle')this.manual=true
-  // Locking the restraints answers any closed fist that was owed.
-  if(this.phase==='locking')this.relock=false
   this.lowerSince=this.task==='lower'&&this.phase==='idle'?this.lowerSince??this.time:null
   if(this.phase!=='idle'||this.stop||!this.run){this.pushing=false;return}
   if(this.done){

@@ -1,5 +1,10 @@
 import {Walker,layout,rows,starts,passengerRoute} from './platform.js'
 // Both the renderer and restraint feedback sample this inspection route.
+export const restraintSeconds=1.8
+export function restraintTravel(motion,t){
+ const fraction=smooth(t/restraintSeconds)
+ return motion==='locking'?fraction:1-fraction
+}
 export const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 const G=9.80665,dt=1/240,PI=Math.PI,home=[-2.56,2.55],dropHome=[-4.12,2.45]
 function waypoint(i,u,r){
@@ -221,7 +226,7 @@ export class Simulator{
   }
   if(p==='resetting'){if(t>=1.6){this.done=false;finish()}return}
   if(p==='opening'||p==='closing'){this.gate=p==='opening'?smooth(t/1.4):1-smooth(t/1.4);if(t>=1.4)finish();return}
-  if(p==='locking'||p==='unlocking'){this.bar=p==='locking'?smooth(t/1.8):1-smooth(t/1.8);if(t>=1.8)finish();return}
+  if(p==='locking'||p==='unlocking'){this.bar=restraintTravel(p,t);if(t>=restraintSeconds)finish();return}
   if(p==='checking'){
    const checked=this.route.at(t).checked
    if(this.checked!==checked){this.checked=checked;this.verified[this.route.at(t).seat>=0?this.route.at(t).seat:checked-1]=true;this.event('tick')}

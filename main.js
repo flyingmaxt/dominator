@@ -350,7 +350,7 @@ for(let i=0;i<12;i++)id('seatChoice').add(new Option('Seat '+pad(i+1)+' · '+['F
 id('seatChoice').value=1
 const log=id('log')
 function postFree(s){
- return s.phase==='idle'&&!s.count&&!s.done&&!s.bar&&!s.stop&&!s.pull&&!s.gripping&&!s.tech&&!s.faults.length&&s.run&&!s.testRequired
+ return s.phase==='idle'&&!s.loadingMotion&&!s.count&&!s.done&&!s.bar&&!s.stop&&!s.pull&&!s.gripping&&!s.tech&&!s.faults.length&&s.run&&!s.testRequired
 }
 function profile(){
  const canvas=id('heightChart'),ctx=canvas.getContext('2d')
@@ -617,7 +617,6 @@ function paint(){
  id('program').hidden=sim.role!=='operator'
  set(id('program'),sim.run?sim.program.toUpperCase():'SERVICE')
  id('program').dataset.auto=sim.program==='auto'&&sim.run
- id('program').disabled=!sim.run
  id('seatChoice').hidden=$('main').dataset.mode!=='rider'
  if(sim.time>captionUntil||!id('captions').checked)id('caption').hidden=true
  if(sim.role==='staff'){

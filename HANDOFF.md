@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — character motion
+## Latest session — flexible station controls
+
+The user wants to press any panel control and have the simulator decide whether the action is possible. The timing and allowed combinations below are gameplay choices based on the user's description. Actual Dominator PLC logic remains unverified.
+
+- In the booth, select RESTRAINTS with **R** while the entry gate is open, moving or closed with its magnet off. LOCK and RELEASE also work while riders are boarding. An empty car locked before admission holds the group until RELEASE. If a ride-down condition calls for an unload during boarding, the crew secures the load gate before starting the exit sequence.
+- In `shift.js`, `moveRestraints` uses `loadingMotion` during boarding or with an unsecured load gate. The independent timer preserves the boarding clock, manifest, guest assignments, fit limits and crew gate motion. `boarding.js` respects each seat's `resumeAt` after a release. The usual secured-gate and end-of-cycle paths still use the locking and unlocking phases. Both paths share travel timing in `sim.js`. Read `restraintMotion` and `lockSelected` for the selector and I/O. A lock command alone cannot prove a seat closed.
+- `console.js` checks each request when pressed. A denied command gives a reason and never queues. Reset lights acknowledge accepted commands. AUTO/MANUAL can change during station work, including boarding, restraint travel, inspection and unloading. WEIGH still starts the automatic sequence. Passenger cycles still require proven gates, closed and locked seats, and crew ENABLE. Release clears checks and ENABLE. Active inspection, movement, E-stop and residual tank pressure still prevent release.
+- In the attendant pen, `walk.js` keeps both magnets and ENABLE visible and clickable, with unavailable actions dimmed. `Shift.panelIssue` gives the reason for a refusal. A closed load gate can be unlocked and relocked before clearance. The unload switch can be reversed at the dock during unloading with the gate closed. The AI booth still follows the usual gate-first sequence. Hand signals and the PanelView's separation from crew and passenger knowledge are unchanged.
+- `npm test` includes `flow-tests.mjs` on both towers. It exercises an empty lock, mid-boarding release and relock, overlapping gate travel, a closed unlatched gate, premature presses, a manual cancellation, AUTO dispatch, ride-down unloading and attendant switch reversals. The player guide and in-game instructions cover the new options. Rebuild the offline game with `node build.cjs`.
+
+Verification included high-quality Chromium views of the booth and attendant controls and four simulated hours per tower in each mode with seed 2322096168 and fault multiplier 2. MANUAL completed 75 Space Shot and 76 Turbo Drop passenger cycles. AUTO completed 68 and 65. Neither run got stuck. **Known issue** — the AUTO Turbo Drop run counted one dispatch after a late guest STOP. The same seeded AUTO run on the preceding commit `22009f4` produced identical results, including this incident. The existing STOP timing investigation below remains open.
+
+## Previous session — character motion
 
 - Kept Claude’s 17 MakeHuman models, the generated mesh pack and the ride logic. Changes here are visual. The STOP timing issue recorded below is still open.
 - `people.js` adds a runtime twist helper on each forearm to the 49 source bones. Each helper shares the existing skin weights. The eyelid poses share vertex attributes across guests of the same build. No asset regeneration is needed.

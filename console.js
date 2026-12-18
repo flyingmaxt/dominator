@@ -13,7 +13,7 @@ export const lbs=kg=>Math.round(kg*2.20462)
 export const CAR=1840
 const DOCK=.006
 export function initConsole(s){
- Object.assign(s,{program:'manual',sequence:false,slowDown:false,guardWeigh:false,page:0,history:[],historyPage:0,showHistory:false,notice:'',noticeUntil:0,commandTime:0,lastCommand:'',samples:[],sampleAt:0,
+ Object.assign(s,{program:'manual',sequence:false,slowDown:false,guardWeigh:false,page:0,history:[],historyPage:0,showHistory:false,notice:'',noticeUntil:0,commandTime:0,lastCommand:'',resetAt:-1,maintResetAt:-1,samples:[],sampleAt:0,
   stopPressed:false,admit:false,checkingRequested:false,exitRequested:false,closingCall:false,
   autoBoard:true,autoCheck:true,autoExit:true,radio:[],silenced:false,ventOpen:false,lights:true,lampUntil:0,jogTarget:0,
   cover:{weigh:0,vent:0},coverAt:{weigh:-9,vent:-9},unloadRequested:false,modeKey:'run'})
@@ -58,7 +58,7 @@ export function inputs(s){
 export function outputs(s){
  const p=s.phase
  return [
-  ['O:2/00','RESTRAINT RELEASE',p==='unlocking'||s.bar<.5&&p!=='locking'],['O:2/01','WEIGH LIFT',lowered(s)],
+  ['O:2/00','RESTRAINT RELEASE',!s.lockSelected],['O:2/01','WEIGH LIFT',lowered(s)],
   ['O:2/02','FILL VALVE',filling(s)],['O:2/03','VENT VALVE',s.ventOpen||['vent','lower','settle'].includes(p)||p==='abort'&&s.tank>0],
   [s.drop?'O:2/04':'O:2/04',s.drop?'LIFT VALVE':'LAUNCH VALVE',driving(s)],['O:2/05','LAUNCH PERMISSIVE',!!s.ready],
   ['O:2/06','COMPRESSOR 1',s.comps[0].run],['O:2/07','COMPRESSOR 2',s.comps[1].run]
@@ -87,12 +87,13 @@ const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
 export function inhibit(s,k){
  const p=s.phase,m=maint(s)
  if(k==='stop'||k==='lights')return ''
+ if((k==='mode'||k==='power')&&s.loadingMotion)return 'RESTRAINTS MOVING'
  if(k==='mode')return s.power&&p!=='idle'?'CYCLE ACTIVE':!s.power||m?modeBack(s):s.count?'CAR OCCUPIED':s.called&&!s.done&&(s.gate>0||!s.magnet)?'GATE NOT LOCKED':''
  if(k==='power')return s.power&&p!=='idle'?'CYCLE ACTIVE':''
  if(!s.power)return 'POWER OFF'
  if(s.time<s.bootUntil)return 'PLC STARTING'
  if(k==='lamp'||k==='fault')return ''
- if(k==='program')return !s.run?'RUN MODE REQUIRED':p!=='idle'||s.height>DOCK||s.tank>0?'CHANGE ONLY AT STATION':s.stop?'STOP LATCHED':''
+ if(k==='program')return !s.run?'RUN MODE REQUIRED':!s.stationPhase||s.height>DOCK||s.tank>0?'CHANGE ONLY AT STATION':s.stop?'STOP LATCHED':''
  if(k==='reset'){
   if(!s.stop)return 'NO STOP LATCHED'
   if(s.stopPressed)return 'BOOTH E-STOP PRESSED'
@@ -124,18 +125,19 @@ export function inhibit(s,k){
  }
  if(k==='bars'){
   if(p==='checking'||p==='recall')return 'CREW ON PLATFORM'
-  if(s.bar<.5&&s.entrance>0)return 'ENTRY GATE OPEN'
-  if(p!=='idle')return 'CYCLE ACTIVE'
+  if(s.restraintMotion)return 'RESTRAINTS MOVING'
+  if(p!=='idle'&&p!=='boarding')return 'CYCLE ACTIVE'
   if(s.height>DOCK)return find(s,'home')?'CARRIAGE NOT HOME':'CAR NOT AT STATION'
   if(s.bar>.5)return s.tank>0?'TANK NOT VENTED':''
-  if(s.done&&!m)return 'UNLOAD IN PROGRESS'
-  if(s.exit>0)return 'EXIT GATE OPEN'
+  if((s.done||s.unloadRequested)&&!m)return 'UNLOAD IN PROGRESS'
   return blocks(s,'lock')
  }
  if(k==='weigh'){
   if(s.run&&s.program==='auto'&&s.role==='operator'&&s.faults.some(f=>f.id!=='weigh'||f.cause!=='rider'))return 'CLEAR ALARMS FIRST'
   if(s.ventOpen)return 'VENT VALVE OPEN'
   if(p==='weighing')return 'WEIGH IN PROGRESS'
+  if(s.run&&!s.done&&(p==='boarding'||p==='idle')&&!entryLocked(s))return platformIssue(s)
+  if(s.restraintMotion)return 'RESTRAINTS MOVING'
   if(p!=='idle'&&p!=='weighed')return 'CYCLE ACTIVE'
   if(s.done&&!m)return 'CYCLE COMPLETE'
   if(p==='idle'&&s.height>DOCK)return 'CARRIAGE NOT HOME'
@@ -181,6 +183,7 @@ export function stationStatus(s){
  const named={weighing:'WEIGHING',weighed:s.weightValid?'WEIGHED':'WEIGHT INVALID',charging:'FILLING',fillhold:'FILL FAULT',vent:'VENTING',
   armed:s.ready?'READY':'LAUNCH INHIBIT',delay:'LAUNCH SEQUENCE',lift:'LIFT',summit:'TOP BRAKE HOLD',flight:'LAUNCH',bounce:'RIDE CYCLE',
   return:'RETURN',abort:'CONTROLLED DESCENT',lower:'CYCLE CANCEL',settle:'RESIDUAL VENT',jog:'MAINT JOG',locking:'LOCKING',unlocking:'RELEASING'}
+ if(s.restraintMotion)return named[s.restraintMotion]
  if(named[p])return named[p]
  if(s.height>DOCK)return maint(s)?'CAR RAISED':'CAR NOT HOME'
  if(maint(s))return s.bar?'MAINT · LOCKED':'MAINTENANCE'
@@ -228,17 +231,23 @@ export function operatorHint(s){
   abort:['Controlled descent','Car returning slowly after Operator Down.'],lower:['Cycle cancelled','Car lowering, tank venting. Restraints stay locked.'],
   settle:['Residual vent','Car settling onto its home switch.'],locking:['Locking restraints',''],unlocking:['Releasing restraints',''],
   checking:['Crew checking','Attendants checking restraints and belts.'],recall:['Crew returning','Checks interrupted.'],
-  boarding:[s.access?'Alternate access at exit':'Crew loading',Math.floor(s.count)+' of '+s.group+' guests boarding.'],exiting:['Unloading','Guests leaving by the exit.'],
+  boarding:[s.access?'Alternate access at exit':'Crew loading',s.count+' of '+s.group+' seated. '+(s.bar?'Restraints locked.':'You can select LOCK during boarding.')],exiting:['Unloading','Guests leaving by the exit.'],
   opening:['Exit opening',''],closing:['Gates closing',''],resetting:['Unload complete','Crew closing and locking the unload gate.']
  }
+ if(s.restraintMotion)return hints[s.restraintMotion]
  if(p!=='idle')return hints[p]||[stationStatus(s),'']
  if(s.height>DOCK)return ['Car not home','Carriage resting above its home switch.']
  if(s.done)return s.bar?['Cycle complete','Turn RESTRAINTS to RELEASE for unloading.']:['Unloading','Crew is unloading the car.']
  if(s.clearHeld&&!seen(s,'clear'))return ['ENABLE input on','Wait for the attendant\'s thumbs up before you weigh.']
  if(s.crewClear&&!s.clearHeld)return ['ENABLE not held','The attendant must hold ENABLE at their panel.']
  if(s.crewClear)return ['All clear · thumbs up',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
+ if(!s.count&&s.bar)return ['Empty car locked','Turn RESTRAINTS to RELEASE to let the next group board.']
+ if(s.count&&(s.gate||!entryLocked(s)||s.settling)){
+  const title=s.gate?'Load gate closing':s.settling?'Guests seating':'Load gate unlocked'
+  return [title,s.bar?'Restraints locked. Waiting for the crew checks.':s.relock?'Wait for the attendant’s closed fist.':'You can select LOCK while the crew finishes loading.']
+ }
  if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
- if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:s.relock?['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']:entryLocked(s)?['Load gate locked','Turn RESTRAINTS to LOCK.']:['Car loaded','Waiting for the load gate to lock.']
+ if(s.count&&s.count===s.group)return s.relock?['Car loaded','Wait for the attendant’s closed fist, then turn RESTRAINTS to LOCK.']:['Load gate locked','Turn RESTRAINTS to LOCK.']
  if(s.called)return ['Crew loading',s.magnet?'Crew unlocking the load gate.':'Load gate unlocked for the next group.']
  return techNeedsEmpty(s)?['Queue held','Maintenance has the crew holding the line.']:['Station ready','Crew loads the next group on their own.']
 }
@@ -259,6 +268,8 @@ export function request(s,k,internal=false){
   return false
  }
  s.notice='';s.noticeUntil=0
+ if(k==='reset'||k==='fault')s.resetAt=s.time
+ if(k==='mreset')s.maintResetAt=s.time
  let msg=label(k)
  switch(k){
   case 'program':
@@ -299,12 +310,16 @@ export function request(s,k,internal=false){
    if(s.bar>.5){
     // At the end of a ride the crew unloads. Otherwise they keep the riders seated and
     // recheck after relock, unless the ride is down, when they unload instead.
-    if(!s.done){const out=s.count>0&&rideDown(s);s.reseat=s.count>0&&!out&&!maint(s);s.unloadRequested=out}
-    s.mode('unlocking');msg='RESTRAINT RELEASE';faultEvent(s,'released')
+    if(!s.done){
+     const loaded=s.count>0||s.phase==='boarding'
+     s.unloadRequested=loaded&&rideDown(s)
+     s.reseat=loaded&&!s.unloadRequested&&!maint(s)
+    }
+    s.moveRestraints('unlocking');msg='RESTRAINT RELEASE';faultEvent(s,'released')
    }else{
     // Empty test cycles run with every harness pulled down and belted by the maintenance crew.
     if(maint(s)&&!s.count)for(const b of s.bankSeats){b.bar=1;b.belt=1;b.miss=''}
-    s.mode('locking');msg='RESTRAINT LOCK'
+    s.moveRestraints('locking');msg='RESTRAINT LOCK'
    }
    break
   case 'weigh':
@@ -392,8 +407,8 @@ const running={
  fill:s=>s.phase==='charging'||s.phase==='summit'&&s.refilledAt==null,
  boost:s=>['delay','flight','lift','summit','bounce'].includes(s.phase)&&!s.slowDown,
  return:s=>s.slowDown||['abort','lower','settle'].includes(s.phase)||s.lastCommand==='mdown'&&s.phase==='jog',
- reset:s=>s.time-s.commandTime<.8&&['reset','fault'].includes(s.lastCommand),
- mreset:s=>s.time-s.commandTime<.8&&s.lastCommand==='mreset'
+ reset:s=>s.time-s.resetAt<.8,
+ mreset:s=>s.time-s.maintResetAt<.8
 }
 const available={
  reset:s=>s.stop?!inhibit(s,'reset'):s.faults.some(f=>!f.acked||!f.active&&!catalog[f.id].key),

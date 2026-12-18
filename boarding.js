@@ -26,7 +26,8 @@ export function seatGuests(s){
  for(let i=0;i<s.group;i++){
   const b=s.bankSeats[s.places?.[i]??i]
   if(!b.waiting)continue
-  const t=(age-(s.reboarding?i*.08:s.manifest.finish[i])-b.pause)/b.speed
+  const seatedAt=s.reboarding?i*.08:s.manifest.finish[i]
+  const t=(age-Math.max(seatedAt,b.resumeAt??0)-b.pause)/b.speed
   if(t<=0)continue
   const short=b.miss==='bar',skip=!!b.miss
   b.reach=smooth(t/.38)*(1-smooth((t-1.45)/.45))

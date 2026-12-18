@@ -361,14 +361,13 @@ export function createDesk(booth,drop,helpers){
   const flash=s.time%1<.55,test=s.power&&s.time<(s.lampUntil||0)
   // Show the accepted selector position immediately, even during bar travel.
   // Negative Z rotation turns the upper index right toward AUTO or LOCK.
-  const lockSelected=s.phase==='locking'||(s.phase!=='unlocking'&&s.bar>.5)
   for(const b of buttons){
    const {key,head,lensFace,materials,hover,sel}=b
    hover.visible=hw?.hover===key
    const recent=key===s.lastCommand||key==='reset'&&s.lastCommand==='fault'||key==='return'&&s.lastCommand==='mdown'
    if(sel){
     const dest={program:s.program==='auto'?-.7:.7,power:s.power?-.7:.7,mode:s.modeKey==='maint'?-.7:.7,
-     mreset:recent&&s.time-s.commandTime<.35?-.62:0,bars:lockSelected?-.7:.7}[key]
+     mreset:recent&&s.time-s.commandTime<.35?-.62:0,bars:s.lockSelected?-.7:.7}[key]
     head.rotation.z+=(dest-head.rotation.z)*mix
    }else{
     if(restarting)b.release=0

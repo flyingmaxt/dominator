@@ -86,7 +86,7 @@ export function drawPanel(c,s){
   write(number(n)+' OF 12',x,104,w,12,n===12?green:yellow)
   const bad=seats.findIndex(b=>!b.closed||!b.locked)
   const released=outputs(s)[0][2]
-  const detail=bad<0?'VERIFIED':released?'RELEASED':s.phase==='locking'?'LOCKING':
+  const detail=bad<0?'VERIFIED':released?'RELEASED':s.restraintMotion==='locking'?'LOCKING':
    large&&n===11?'NO. '+number(bad+1)+(seats[bad].closed?' NOT LOCKED':' NOT CLOSED'):'NOT VERIFIED'
   write(detail,x,125,w,8,n===12?green:white)
   if(!large){
