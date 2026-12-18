@@ -31,7 +31,7 @@ export function seatGuests(s){
   const short=b.miss==='bar',skip=!!b.miss
   b.reach=smooth(t/.38)*(1-smooth((t-1.45)/.45))
   b.thread=skip?0:smooth((t-1.46)/.44)*(1-smooth((t-2.73)/.46))
-  const bar=smooth((t-.34)/1.08)*(short?.55:1)
+  const bar=Math.min(b.fitStop??1,smooth((t-.34)/1.08)*(short?.55:1))
   const belt=skip?0:smooth((t-1.98)/.75)
   if(Math.floor(bar*8)>Math.floor(b.bar*8))s.event('detent')
   if(belt===1&&b.belt<1)s.event('snap')
@@ -46,7 +46,7 @@ export function autoRepair(s){
  const p=s.crew,b=s.bankSeats[p.seat]
  if(!b||!p.repair)return
  const prev=correction(b)
- b.bar=p.fromBar+(1-p.fromBar)*p.lower
+ b.bar=Math.min(b.fitStop??1,p.fromBar+(1-p.fromBar)*p.lower)
  if(b.bar===1)b.belt=p.fromBelt+(1-p.fromBelt)*p.buckle
  if(prev!==correction(b))s.event(prev==='lower'?'ratchet':'snap')
 }

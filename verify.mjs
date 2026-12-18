@@ -312,7 +312,7 @@ for(const height of [85,132,228]){
 }
 
 // Free booth operation, including commands attempted out of sequence.
-import {inhibit,touchKey,maint,CAR,inputs,allProven,provenCount} from './console.js'
+import {inhibit,touchKey,maint,CAR,inputs,allProven,provenCount,lampState,stationStatus} from './console.js'
 import {raise,find,settle} from './faults.js'
 import {regions,screenKey} from './terminal.js'
 const desk=s=>({
@@ -525,3 +525,64 @@ for(const drop of [false,true]){
  assert(!regions(s).length&&render().desc.includes('TESTING'))
 }
 console.log('PanelView native pixels, touch cells, power and both restraint contacts on all 12 seats passed.')
+
+// Guest problems. The PLC sees only seat switches and the ALL CLEAR input; the booth
+// sees the attendant's hand signals.
+import {operatorHint} from './console.js'
+import {proxOK} from './faults.js'
+const twelveGuests=s=>until(s,()=>s.issues.length&&s.phase==='boarding')
+for(const drop of [false,true]){
+ // A guest who does not fit: the harness stops short, the crew signals RELEASE.
+ {
+  const s=new Shift(drop);s.faultRate=0;s.forceIssue='fit'
+  twelveGuests(s)
+  const fit=s.issues.find(i=>i.kind==='fit');fit.marginal=false;s.bankSeats[fit.seat].fitStop=.82
+  const group=s.group,removedKg=fit.p.kg
+  until(s,()=>s.task==='lower');assert(s.request?.call||true)
+  assert(s.action('bars'));until(s,()=>s.crewSignal==='release')
+  assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='CREW ALL CLEAR')[2])
+  assert.match(operatorHint(s)[0],/RELEASE/);assert.match(inhibit(s,'weigh'),/NOT CLOSED/)
+  assert.equal(lampState(s,'weigh'),'off')
+  assert(s.action('bars'))
+  until(s,()=>s.riderStats.removed===1&&s.phase==='idle')
+  assert.equal(s.group,group-1);assert.equal(s.count,group-1);assert(!s.riderKg.includes(removedKg)||s.riderKg.length===group-1)
+  assert.equal(s.walkoffs.length,1)
+  until(s,()=>s.task==='lower');assert(s.action('bars'))
+  until(s,()=>s.crewClear);assert(allProven(s))
+  assert(s.action('weigh'));until(s,()=>s.phase==='weighed')
+  assert.equal(s.mass,CAR+s.riderKg.reduce((a,b)=>a+b,0))
+ }
+ // A phone after the all-clear: the crew signals STOP and the operator cancels with DOWN.
+ for(const respond of [true,false]){
+  const s=new Shift(drop);s.faultRate=0;s.forceIssue='late'
+  twelveGuests(s)
+  const late=s.issues.find(i=>i.kind==='late');Object.assign(late,{what:'phone',after:.1,notice:.6});late.p.item='pocket phone'
+  until(s,()=>s.task==='lower');assert(s.action('bars'))
+  until(s,()=>s.crewClear);assert(s.action('weigh'))
+  until(s,()=>s.crewSignal==='stop')
+  assert.match(operatorHint(s)[0],/STOP/)
+  if(respond){
+   assert(s.action('return'));until(s,()=>s.phase==='idle'&&!s.crewSignal)
+   // Cancelling drops the PLC's ALL CLEAR latch, so the crew rechecks and signals again.
+   assert(!s.crewClear);assert.equal(late.stage,'recheck')
+   until(s,()=>s.crewClear);assert.equal(late.stage,'done');assert(!late.p.item);assert(s.binItems.includes('phone'))
+   assert.equal(s.riderStats.platformStops,0)
+  }else{
+   until(s,()=>s.stop);assert(s.platformStop);assert.equal(s.riderStats.missedStops,1)
+   assert(find(s,'platformStop'))
+  }
+ }
+ // The attendant player: talk, take a guest off, and STOP.
+ {
+  const s=new Shift(drop,()=>{},'attendant');s.faultRate=0;s.forceIssue='item'
+  const issue={kind:'item',p:{id:5,kg:80,item:'sunglasses'},seat:3,stage:'pending',item:'sunglasses',refuse:true,leaves:true}
+  s.issues=[issue];s.passengers=[issue.p];s.body={canReach:i=>i===3,path:[]}
+  Object.defineProperty(s,'task',{value:'inspect',configurable:true})
+  assert.equal(s.guestPrompt.keys[0],'talk');assert(!s.beginPull(3,'bar'))
+  assert(s.action('talk'));assert.equal(issue.stage,'remove');assert.deepEqual(s.guestPrompt.keys,['remove'])
+  assert(s.action('remove'));assert.equal(s.crewSignal,'release');assert(!s.action('remove'))
+  assert(s.feed.some(f=>f.heard&&/Let me off/.test(f.text)))
+  assert(!s.action('stopSignal'))
+ }
+}
+console.log('Guest fit, loose article, phone after all clear, missed STOP and attendant guest actions passed.')

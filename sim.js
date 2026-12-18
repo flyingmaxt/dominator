@@ -127,9 +127,12 @@ export class Simulator{
    delay:['Launch armed','Stand by for automatic launch.'],lift:['Lifting car','Ascending to 175 ft.'],summit:['At the summit','Stand by for Turbo Drop.'],
    flight:['Space Shot','Pneumatic launch in progress.'],
    bounce:[this.v>0?'Rebound':this.drop?'Turbo Drop':'Descent','Automatic cycle in progress.'],
-   return:['Returning','Lowering the car to the platform.'],abort:['Returning','Controlled return to the platform.']
+   return:['Returning','Lowering the car to the platform.'],abort:['Returning','Controlled return to the platform.'],
+   lower:['Cycle cancelled','Lowering the car to the platform.'],settle:['Car settling','Waiting for the car to come to rest.'],
+   fillhold:['Tank charged','Holding pressure for dispatch.'],vent:['Venting','Releasing tank pressure.'],jog:['Maintenance jog','Car moving under jog control.'],
+   weighed:['Car weighed','Ready to fill.'],recall:['Crew returning','Checks invalidated.']
   }
-  if(this.phase!=='idle')return hints[this.phase]
+  if(this.phase!=='idle')return hints[this.phase]||[this.phase.toUpperCase(),'']
   if(this.staffGate>0)return ['Closing staff gate','Waiting for the booth gate to close.']
   return ({load:this.done?['Ready to unload','Press UNLOAD to let riders exit.']:['Ready to load','Turn LOAD to board '+this.group+' riders.'],
    gates:this.gate?['Boarding complete','Close the boarding gate with GATES.']:['Gates closed','Open the exit with GATES.'],

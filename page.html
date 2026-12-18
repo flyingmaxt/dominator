@@ -110,6 +110,7 @@ body.walk .workspace{display:flex}
 #field #actions{left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:7px;white-space:nowrap}
 #actions button{padding:12px 15px;border-radius:6px;background:#364454;font-size:13px;font-weight:600}
 #actions button:hover{filter:brightness(1.18)}
+#actions button.warn{background:#8a2f22}
 #actions #tug{background:linear-gradient(90deg,#76e3b5 var(--part,0%),#ffca62 0);color:#0e1b27;min-width:166px;touch-action:none}
 #actions #tug:disabled{color:#c8d0d6;background:#263341;cursor:default}
 #reticle{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #0008;border-radius:50%;background:#fff;box-shadow:0 0 4px #0004;transform:translate(-50%,-50%)}
@@ -230,6 +231,9 @@ body.walk main{flex:1;min-width:0;width:100%}
 .radiokeys button:hover{filter:brightness(1.18)}.radiokeys button:active{transform:translateY(2px)}
 body.inside #keys{display:none}
 .walk #radio{display:none!important}
+#platformFeed{position:absolute;left:18px;bottom:96px;max-width:min(420px,46%);margin:0;padding:9px 12px;list-style:none;font:500 12px/1.4 var(--mono);color:#e8f0f5;pointer-events:none}
+#platformFeed li{margin:2px 0}#platformFeed li b{color:#ffcf6b;margin-right:6px}#platformFeed li.seen b{color:#8fe3b8}#platformFeed li.old{opacity:.55}
+@media (max-width:700px){#platformFeed{left:9px;bottom:120px;max-width:72%;font-size:11px}}
 #taskRadio{display:none;margin-top:9px;padding-top:8px;border-top:1px solid #ffffff26}
 .inside #taskRadio{display:block}
 #taskRadioLine{margin:0 0 7px;font:500 11.5px/1.35 var(--mono);color:#e8f0f5;max-width:300px}
@@ -305,6 +309,7 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 <button id="look" class="glass" hidden>Look up ↑</button>
 <div class="views glass"><button data-icon="operator" aria-pressed="true">Operator</button><button data-icon="crew" aria-pressed="false">Crew</button><button data-icon="follow" aria-pressed="false">Follow</button><button data-icon="tower" aria-pressed="false">Tower</button><button data-icon="rider" aria-pressed="false">Rider</button><button data-icon="booth" aria-pressed="false">Booth</button><button data-icon="queue" aria-pressed="false">Queue</button></div>
 <select id="seatChoice" hidden aria-label="Rider seat"></select><section id="field">
+ <ol class="glass" id="platformFeed" hidden aria-live="polite"></ol>
  <div class="glass" id="task"><strong id="walktitle"></strong><small id="walktip"></small><div id="pullState" hidden><span id="hCheck">↑ Harness</span><span id="bCheck">↓ Belt</span></div><div id="taskRadio"><p id="taskRadioLine"></p><div class="radiokeys"><button data-maint id="taskMaint" title="Phone the maintenance shop">Call maintenance</button></div></div><div id="linePanel"><div id="lineInfo"></div><div id="lineRail"><i></i></div><div class="lineButtons"><button id="watchLine">Watch queue</button><button id="fastLine">6× speed</button></div></div></div>
  <div id="deskNav"><button id="home">Desk · B</button><button id="deskFocus">Lean in · Q</button></div>
  <div id="swingGuide" hidden><svg width="100%" height="100%"><polyline fill="none" stroke="#ffdb80" stroke-width="3" stroke-dasharray="4 7" stroke-linecap="round"/><circle r="8" stroke="#ffe48c" stroke-width="2" fill="#242b3599"/></svg></div>
@@ -314,7 +319,7 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
  <div id="map" class="glass"><svg viewBox="-5.6 -5.6 11.2 11.2"><circle id="gateMark" r=".62" fill="#24bd9a" stroke="#9fffd8" stroke-width=".09"/><path d="M-4.94 4.94V-4.94H4.94V4.94Z" fill="#ffffff0a" stroke="#a4b4c7" stroke-width=".1"/><path d="M-1.35-1.12H1.35V1.12H-1.35Z" fill="#5d7585"/><g id="mapdots"></g><path id="me" d="M0-.55 .36.38 0 .22 -.36.38Z" stroke="#122130" stroke-width=".08" fill="#fff"/></svg><button id="back">Return to gate</button></div>
  <div id="stick"><i></i></div>
  <div id="keys">W A S D &nbsp; Move<br>Drag &nbsp; Look around</div>
- <div id="actions" class="glass"><button id="magnet">Release magnet · M</button><button id="swing">Hold G to open</button><button id="signal">All clear · C</button><button id="nextSeat">Next seat · N</button><button id="toDesk">Gate · B</button></div>
+ <div id="actions" class="glass"><button id="magnet">Release magnet · M</button><button id="swing">Hold G to open</button><button id="signal">All clear · C</button><button id="talk">Talk to guest · I</button><button id="remove" class="warn">Guest off · RELEASE · R</button><button id="stopSig" class="warn">Signal STOP · X</button><button id="nextSeat">Next seat · N</button><button id="toDesk">Gate · B</button></div>
 </section>
 <div id="radio" class="glass" hidden><div class="radiohead"><b>MAINTENANCE</b><small id="attendant">Crew standing by</small></div><ol id="radioLog"></ol>
 <div class="radiokeys"><button data-maint id="radioMaint" title="Phone the maintenance shop">Call maintenance · T</button></div></div>
@@ -339,6 +344,7 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
  <h2 id="choose">Choose your shift</h2>
  <div class="switch"><button aria-pressed="true">Space Shot ↑</button><button aria-pressed="false">Turbo Drop ↓</button></div>
  <div class="prefs">
+  <label>Rider issues<select id="guests"><option value="normal">Normal</option><option value="frequent">Frequent</option><option value="off">Off</option><option value="fit">Practice · doesn't fit</option><option value="item">Practice · loose article</option><option value="late">Practice · phone after all clear</option><option value="scared">Practice · wants off</option></select></label>
   <label>System mode<select id="programPick"><option value="auto">Auto</option><option value="manual">Manual</option></select></label>
   <label>Faults<select id="risk"><option value="0">Off</option><option value=".12">Occasional</option><option value="1">Frequent</option><option value="gate">Gate lock</option><option value="prox">Short restraint</option><option value="pawl">Sticky pawl · booth</option><option value="sensor">Seat sensor · booth</option><option value="weigh">Weigh error · booth</option></select></label>
  </div>

@@ -6,6 +6,7 @@ import {Line} from './queue.js'
 import {Simulator,inspect,smooth} from './sim.js'
 import {updateDay} from './day.js'
 import {station,dist} from './platform.js'
+import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed} from './riders.js'
 
 const dt=1/240
 // One human position per shift. The platform crew works independently of the
@@ -16,7 +17,7 @@ export class Shift extends Simulator{
  constructor(drop,event,role='operator'){
   super(drop,event)
   Object.assign(this,inspectionState(),{role,splitWeigh:true,bankSeats:newBank(),arrival:null,gate:0,magnet:true,called:false,pushing:false,post:station(drop),body:null,line:new Line(drop),passengers:[],gripping:false,riderKg:[]})
-  initConsole(this);initFaults(this)
+  initConsole(this);initFaults(this);initRiders(this)
   this.program=role==='operator'?'manual':'auto'
   this.stats={dispatches:0,interval:0,last:null,downtime:0,wait:0,served:0,seconds:{}}
   this.valveTravel=0;this.posts=0;this.closed=false
@@ -36,7 +37,7 @@ export class Shift extends Simulator{
   }
   if(p==='exiting')this.exitRequested=false
   const words={armed:'TANK AT SETPOINT · '+psi.tank(this.targetTank)+' PSI',flight:'LAUNCH VALVE OPEN',lift:'LIFT VALVE OPEN',summit:'TOP BRAKE ON · TURBO FILL',
-   abort:'CONTROLLED DESCENT',checking:'CREW CHECK STARTED',boarding:'BOARDING',exiting:'UNLOAD',lower:'CAR LOWERING',settle:'RESIDUAL VENT'}
+   abort:'CONTROLLED DESCENT',lower:'CAR LOWERING',settle:'RESIDUAL VENT'}
   if(words[p]&&old!==p)record(this,words[p])
   if(p==='boarding')faultEvent(this,'boarding')
  }
@@ -72,6 +73,7 @@ export class Shift extends Simulator{
  get loadingOpen(){return !this.closed&&this.run&&this.power&&!this.stop&&!this.unloadRequested&&!techNeedsEmpty(this)&&!blocks(this,'load')}
  get task(){
   if(this.stop||!this.run||this.phase!=='idle'||this.done)return ''
+  if(this.crewSignal)return 'hold'
   if(!this.called)return 'call'
   if(find(this,'gate')&&this.role==='attendant'&&this.count&&this.magnet)return 'relatch'
   if(this.closingCall)return 'cancel'
@@ -107,6 +109,8 @@ export class Shift extends Simulator{
   if(this.phase==='checking')return ['Restraint checks',this.checked===12?'Attendant returning to the gate.':this.checked+' of 12 checked · Waiting for the all-clear.']
   if(this.phase==='armed'&&!this.ready)return ['Dispatch held',inhibit(this,'boost')]
   if(this.phase==='armed')return ['Ready to dispatch','Operator at the panel · Stay at the gate.']
+  if(this.crewSignal==='stop')return ['Attendant · STOP signal','Arms crossed overhead at the booth. Waiting for the operator to cancel the cycle.']
+  if(this.crewSignal==='release')return ['Attendant · RELEASE signal','A guest has to come off. Waiting for the operator to release the restraints.']
   if(this.phase!=='idle')return super.hint
   if(this.done)return this.bar?['Back at station','Operator releasing restraints.']:['Unloading','Stand by for the exit gate.']
   const percentage=Math.round(100*this.entrance)+'% open'
@@ -131,6 +135,8 @@ export class Shift extends Simulator{
  beginPull(i,part,point=null,key=null){
   if(this.runningDesk||this.task!=='inspect'||this.pull||!this.body?.canReach(i)||!bit[part]||this.body.path.length)return false
   if(this.checks[i]&bit[part])return false
+  const g=this.guestIssue(i)
+  if(g&&(g.kind!=='fit'||g.stage==='remove')){this.guestNote=g;this.guestNoteUntil=this.time+2.5;return false}
   const fix=correction(this.bankSeats[i])
   if(fix&&part!==(fix==='lower'?'bar':'belt'))return false
   this.pull={fix,i,part,point,key,start:this.time,amount:0,side:0,taut:false}
@@ -156,6 +162,14 @@ export class Shift extends Simulator{
   this.recoil={...p,end:this.time}
   if(cancel||!p.taut||this.task!=='inspect'||!this.body.canReach(p.i))return false
   if(p.fix){
+   const b=this.bankSeats[p.i],fit=issueAt(this,p.i,['fit'])
+   if(p.fix==='lower'&&fit&&(b.fitStop??1)<1){
+    fit.pushes=(fit.pushes||0)+1
+    if(fit.marginal&&fit.pushes>1){b.bar=1;b.fitStop=1;fit.stage='done';this.event('ratchet');feed(this,'Breathe out for me... there, it clicked.',{who:'You',heard:true,seat:p.i});return true}
+    b.bar=b.fitStop;this.recoil.amount=0;this.event('ratchet')
+    feed(this,fit.marginal?'It\'s one click short. Ask them to breathe out and push again.':'The harness stops short of the last click. This guest does not fit. Take them off: R signals RELEASE to the booth.',{who:'Seat '+String(p.i+1).padStart(2,'0'),heard:true,seat:p.i})
+    return false
+   }
    this.bankSeats[p.i][p.part]=1
    this.recoil.amount=0
    this.event(p.fix==='lower'?'ratchet':'snap')
@@ -205,6 +219,8 @@ export class Shift extends Simulator{
   if(this.role==='operator')return request(this,k)
   if(k==='boost'&&this.ready&&this.hold>=1)return request(this,k,true)
   if(this.role==='attendant'){
+   if(k==='talk'||k==='remove')return this.guestAction(k)
+   if(k==='stopSignal')return this.stopSignal()
    if(!this.near||this.gripping)return false
    if(k==='magnet'&&['release','latch','relatch'].includes(this.task)){this.switchMagnet();return true}
    if(k==='swing'&&['open','close'].includes(this.task)){this.pushing=true;return true}
@@ -212,6 +228,73 @@ export class Shift extends Simulator{
    return false
   }
   return false
+ }
+ // A guest problem at a seat the attendant player can reach.
+ guestIssue(i){
+  return this.issues.find(x=>x.seat===i&&(x.kind==='item'&&x.stage==='pending'||x.kind==='scared'&&!x.early&&x.stage==='pending'||x.stage==='remove'||x.kind==='late'&&x.stage==='recheck'||x.kind==='fit'&&x.stage==='pending'&&x.pushes))
+ }
+ get guestPrompt(){
+  if(this.role!=='attendant'||!this.body)return null
+  const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
+  if(late)return {seat:late.seat,issue:late,title:'Seat '+String(late.seat+1).padStart(2,'0')+' · '+(late.what==='belt'?'belt unbuckled':late.what==='phone'?'phone out':'hat off'),tip:'Signal STOP to the booth now · X',keys:['stopSignal']}
+  if(this.task!=='inspect'&&this.task!=='hold')return null
+  for(let i=0;i<12;i++){
+   if(!this.body.canReach(i))continue
+   const g=this.guestIssue(i)
+   if(!g)continue
+   const seat='Seat '+String(i+1).padStart(2,'0')
+   if(g.stage==='remove')return {seat:i,issue:g,title:seat+' · guest coming off',tip:this.crewSignal==='release'?'RELEASE signalled. Waiting for the booth.':'Signal RELEASE to the booth · R',keys:this.crewSignal?[]:['remove']}
+   if(g.kind==='item')return {seat:i,issue:g,title:seat+' · holding '+g.item,tip:g.asked?(g.leaves?'Guest refuses. Take them off · R':'Insist: bin or step off · I'):'Loose article. Ask for it · I',keys:g.asked&&g.leaves?['remove']:['talk']}
+   if(g.kind==='scared')return {seat:i,issue:g,title:seat+' · guest wants off',tip:'Reassure them, then take them off · I',keys:['talk']}
+   if(g.kind==='late')return {seat:i,issue:g,title:seat+' · '+(g.what==='belt'?'belt unbuckled':g.what),tip:g.what==='belt'?'Rebuckle the belt · I':'Take it to the bin · I',keys:['talk']}
+   if(g.kind==='fit')return {seat:i,issue:g,title:seat+' · harness short',tip:g.marginal?'Push again: ask them to breathe out.':'Guest does not fit. Take them off · R',keys:g.marginal?[]:['remove']}
+  }
+  return null
+ }
+ guestAction(k){
+  const q=this.guestPrompt
+  if(!q||!q.keys.includes(k))return false
+  const g=q.issue,i=q.seat,who='Seat '+String(i+1).padStart(2,'0')
+  if(k==='talk'){
+   if(g.kind==='item'){
+    if(!g.refuse||g.asked&&!g.leaves){
+     feed(this,'I need the '+g.item+' in the bin, please.',{who:'You',heard:true,seat:i})
+     feed(this,g.refuse?'Ugh. Fine.':'Oh, sorry. Here.',{who,heard:true,seat:i})
+     g.stage='done';delete g.p.item;this.binItems.push(g.item);this.riderStats.items++;this.event('settle');return true
+    }
+    g.asked=true
+    feed(this,'The '+g.item+' has to go in the bin, or you can\'t ride.',{who:'You',heard:true,seat:i})
+    feed(this,g.leaves?'Forget it. I\'m not giving you my '+g.item+'. Let me off.':'I\'m not leaving it in a bin. Everybody else has theirs.',{who,heard:true,seat:i})
+    if(g.leaves)g.stage='remove'
+    return true
+   }
+   if(g.kind==='scared'){
+    feed(this,'No problem at all. We\'ll get you off.',{who:'You',heard:true,seat:i});g.stage='remove';return true
+   }
+   if(g.kind==='late'){
+    if(g.what==='belt')this.bankSeats[i].belt=1
+    else{delete g.p.item;this.binItems.push(g.what);this.riderStats.items++}
+    g.stage='done';g.out=false;this.checks[i]=0;this.verified[i]=false;this.event('snap')
+    feed(this,g.what==='belt'?'Leave that buckled.':'That goes in the bin. Nothing loose up there.',{who:'You',heard:true,seat:i})
+    return true
+   }
+  }
+  if(k==='remove'){
+   g.stage='remove';g.blocks=true
+   this.crewSignal='release';this.signalSeat=i;this.signalAt=this.time
+   feed(this,'You cross your arms, then palm down: RELEASE RESTRAINTS',{seat:i})
+   return true
+  }
+  return false
+ }
+ // The attendant's STOP hand signal to the booth.
+ stopSignal(){
+  if(this.role!=='attendant'||this.crewSignal==='stop'||!['weighing','weighed','charging','armed','delay','lift'].includes(this.phase))return false
+  this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time
+  const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
+  if(late){late.stage='stop';late.blocks=true;this.signalSeat=late.seat;this.riderStats.stops++}
+  feed(this,'You cross both arms overhead: STOP')
+  return true
  }
  // The booth phone to the maintenance shop. The platform crew needs no calls:
  // they load, check, re-latch and unload on their own.
@@ -221,9 +304,10 @@ export class Shift extends Simulator{
  }
  get crew(){
   if(['checking','recall'].includes(this.phase))return super.crew
+  if(this.crewHoldPose&&this.crewSignal==='release')return {...this.crewHoldPose,signal:'release',seat:this.signalSeat}
   const {x,z,angle}=this.post
   const reach=['open','close','release','latch'].includes(this.task)||this.gateCheck?smooth(this.cool*2):0
-  return {x:x+Math.sin(angle)*.39*reach,z:z+Math.cos(angle)*.39*reach,angle:angle+(this.crewClear?Math.PI:0),reach,swing:0,seat:-1,wave:this.crewClear&&!this.done?1-smooth(this.height/.66):0}
+  return {x:x+Math.sin(angle)*.39*reach,z:z+Math.cos(angle)*.39*reach,angle:angle+(this.crewClear?Math.PI:0),reach,swing:0,seat:-1,wave:this.crewClear&&!this.done&&!this.crewSignal?1-smooth(this.height/.66):0,signal:this.crewSignal}
  }
  // Operator-side plant behaviour layered over the base cycle.
  plant(old){
@@ -310,9 +394,28 @@ export class Shift extends Simulator{
   if(old==='delay'&&this.valveFail&&this.t+.02>=this.delay){
    this.valveFail=false;raise(this,'valve');record(this,'LAUNCH ABORTED · VALVE NOT PROVEN OPEN');this.mode('lower')
   }
-  super.update(!this.sequence&&(aiDesk?this.ready&&this.cool>1.1:this.program==='manual'||!this.run?pressed:false))
+  // The attendant pauses the check at a seat with a guest problem, or stops checking
+  // altogether and signals the booth.
+  if(this.phase==='checking'&&!this.stop){
+   if(this.crewHold>0){this.crewHold-=dt;this.t=Math.max(0,this.t-dt)}
+   else{
+    const at=this.route.at(this.t),handled=this.route.handled??=new Set()
+    if(at.seat>=0&&at.barPull>0&&!handled.has(at.seat)){
+     handled.add(at.seat)
+     const hold=atSeat(this,at.seat,at)
+     if(hold<0){const r=this.route;this.clear();this.route=r;this.mode('idle')}
+     else this.crewHold=hold
+    }
+   }
+  }
+  // The AI operator watches the attendant: STOP cancels the cycle, RELEASE frees the bars.
+  if(aiDesk&&this.crewSignal==='stop'&&['weighing','weighed','charging','armed','fillhold','delay','lift'].includes(this.phase)&&this.time-this.signalAt>1.1)request(this,'return',true)
+  super.update(!this.sequence&&(aiDesk?this.ready&&this.cool>1.1&&!this.crewSignal:this.program==='manual'||!this.run?pressed:false))
   sample(this)
   this.plant(old)
+  updateRiders(this,old)
+  // Cancelling a cycle drops the PLC's ALL CLEAR latch. The crew must signal again.
+  if(old==='lower'&&this.phase==='idle'&&!this.done&&this.crewClear)this.clear()
   this.trace?.update(this)
   if(this.sequence&&!aiDesk&&this.faults.length){
    this.sequence=false;record(this,'AUTOMATIC CYCLE HELD')
@@ -327,7 +430,7 @@ export class Shift extends Simulator{
    else if(this.testRequired)request(this,'weigh',true)
    else request(this,'mode',true)
   }
-  if(old==='checking'&&this.phase==='idle'){
+  if(old==='checking'&&this.phase==='idle'&&this.crewClear){
    record(this,'PLATFORM CLEAR')
    if(!aiDesk&&this.crewClear)this.event('clear')
   }
@@ -341,8 +444,9 @@ export class Shift extends Simulator{
   }
   if(old==='unlocking'&&this.phase==='idle'&&this.reseat){
    this.reseat=false;this.reboarding=true;this.arrival=this.time
-   if(this.parkDay)allocateSeats(this)
+   if(this.parkDay||this.places)allocateSeats(this)
    else this.bankSeats=planBoarding(this.group,false)
+   applyFit(this)
   }
   if(this.arrival!=null&&this.manifest&&!this.manifest.exit&&this.settling)seatGuests(this)
   if(old==='resetting'&&this.phase==='idle'){
@@ -391,6 +495,7 @@ export class Shift extends Simulator{
    for(const guest of this.passengers)this.stats.wait+=this.time-guest.joined
    if(this.parkDay)allocateSeats(this,this.tutorial&&this.passengers[0].id===0)
    else this.bankSeats=planBoarding(this.group,this.passengers[0].id===0)
+   planIssues(this)
    this.arrival=this.time
    this.mode('boarding')
    return
@@ -415,6 +520,7 @@ export class Shift extends Simulator{
    }
   }
   if(aiDesk){
+   if(a==='hold'&&this.crewSignal==='release'&&this.bar&&this.time-this.signalAt>1.6&&!inhibit(this,'bars'))request(this,'bars',true)
    if(a==='lower'&&!inhibit(this,'bars'))request(this,'bars',true)
    if(a==='charge'&&this.secured&&!inhibit(this,'weigh'))request(this,'weigh',true)
   }

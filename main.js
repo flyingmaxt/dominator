@@ -3,6 +3,7 @@ import {controls,bounds} from './booth.js'
 import {lcdWindow} from './desk.js'
 import {terminal,regions,width as lcdWidth,height as lcdHeight} from './terminal.js'
 import {touchKey,filling} from './console.js'
+import {ISSUE_RATES} from './riders.js'
 import {inReach} from './platform.js'
 import {platform} from './walk'
 import {Shift} from './shift'
@@ -278,6 +279,10 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  other.closed=id('neighbor').value==='closed'
  current.tutorial=id('training').checked
  current.faultRate=Number(faultsOn)||0
+ const guests=id('guests').value
+ // Both towers' guests behave the same way. Practice picks one problem for every load.
+ states.forEach(s=>{s.issueRate=ISSUE_RATES[guests]??ISSUE_RATES.normal})
+ if(!(guests in ISSUE_RATES))current.forceIssue=guests
  if(current.role==='staff')current.faultRate=0
  else scenario(current,faultsOn)
  document.body.classList.toggle('guest',current.role==='staff')
@@ -549,6 +554,8 @@ window.addEventListener('keydown',e=>{
  else if(foot.get())foot.key(e)
  else if('1234567'.includes(k)&&k.length===1)cams[Number(k)-1].click()
  else {
+  const guestKey=sim.role==='attendant'&&{I:'talk',R:'remove',X:'stopSignal'}[k]
+  if(guestKey){sim.action(guestKey);return}
   const action={M:'program',R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault',L:'lights',J:'mdown',U:'vent'}[k]
   if(action){e.preventDefault();press(action)}
  }
@@ -589,6 +596,21 @@ function paintRadio(){
  set(id('taskMaint'),tech)
  set(id('radioMaint'),sim.tech?tech+' · T':'Call maintenance · T')
 }
+// What reaches this job from the platform. The booth only sees, the attendant also hears.
+let feedStamp=''
+function paintFeed(){
+ const list=(sim.feed||[]).filter(f=>sim.time-f.at<16&&(sim.role!=='operator'||!f.heard)).slice(0,4)
+ const mark=list.map(f=>f.at).join('|')+(watching?'w':'')
+ id('platformFeed').hidden=!list.length||watching
+ if(mark===feedStamp)return
+ feedStamp=mark
+ id('platformFeed').replaceChildren(...list.reverse().map(f=>{
+  const li=document.createElement('li'),who=document.createElement('b')
+  li.className=(f.heard?'':'seen')+(sim.time-f.at>9?' old':'')
+  who.textContent=f.heard?f.who+':':'Seen'
+  li.append(who,f.heard?'“'+f.text+'”':f.text);return li
+ }))
+}
 const gauges=[];let gaugeTime=0
 function paint(){
  let [title,hint]=sim.hint,err=errorUntil>sim.time
@@ -624,7 +646,7 @@ function paint(){
  set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':sim.done?'Crew standing by to unload':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch'].includes(sim.task)?'Crew working the gate':'Crew standing by')
  id('hw-stop').title=sim.stopPressed?'Release emergency stop':'Emergency stop'
  id('hw-stop').setAttribute('aria-label',id('hw-stop').title)
- paintRadio()
+ paintRadio();paintFeed()
  id('look').hidden=!['operator','booth'].includes($('main').dataset.mode)||sim.height<1
  const d=Math.max(0,Math.min(.1,sim.time-gaugeTime))
  gaugeTime=sim.time

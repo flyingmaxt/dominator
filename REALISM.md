@@ -16,6 +16,13 @@ This build uses the 2026 public guest guidance as its reference season. Earlier 
 | [S&S Service Bulletin 200117 via ADIPS](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf), 2018 | Several restraint upgrades for a range of 1996–2004 towers | The bulletin alone cannot identify the installed Dorney modification. Ratchets follow the player's report. CLSD and LOCK switches are a game convention. |
 | [OpenStreetMap around Dominator](https://www.openstreetmap.org/#map=17/40.5780/-75.5325), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL | Relative positions and directions of nearby landmarks | Track profiles, terrain, trees, train paths and night lighting are stylized. See README for the earlier imagery and photo references. |
 
+## Lamps, PLC status and guests
+
+- **Lamps.** A flashing lamp means the PLC will accept the button, and a steady lamp means its function is running. This is a common convention on ride and machine panels. Which functions Dorney's program lights, and when, is unverified.
+- **PLC status.** The status line and HMI only report what a controller can sense: gate switches, the magnet, the per-seat CLSD and LOCK switches, the attendant's ALL CLEAR input and the program step. Guest-side states such as boarding or checking appear only in the platform view and the hints, never on the HMI.
+- **Guests.** The incident types follow the public guest rules on loose articles and the shoulder harness and belt described in the 2026 accessibility guide. The rest is common amusement-ride experience. The frequencies, dialogue and timings are game estimates. The two hand signals stand in for whatever signals Dorney's crews use, which were not found. Both follow the rule that the booth and platform do not use radio for normal operation.
+- **People.** Guests and crew use MakeHuman's CC0 base mesh, morph targets, proxies, skins, hair and clothing, via the CC0 `ara3d-data` package. Body shapes use MakeHuman's macro targets for gender, weight, muscle, height and ancestry, with heights kept between about 1.50 and 1.90 m. Poses are procedural. No motion capture is used.
+
 No park operating manual, synchronized multi-angle recording, accelerometer data, authenticated control audio or surveyed station plan was available for this reconstruction.
 
 ## Progress against the 110-item roadmap

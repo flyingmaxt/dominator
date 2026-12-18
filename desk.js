@@ -1,7 +1,7 @@
 import {controls,bounds,mount} from './booth.js'
 import {terminal,screenKey,width as lcdWidth,height as lcdHeight} from './terminal.js'
 import {entryLocked} from './faults.js'
-import {inhibit} from './console.js'
+import {inhibit,lampState} from './console.js'
 import * as T from 'three'
 
 const pi=Math.PI
@@ -233,7 +233,8 @@ export function attendantPanel(h,panel){
   lamp.lensFace.material=lensMats.amber[locked?1:0];lamp.halo.material.opacity=locked?.34:0
   if(s.crewClear&&!wasClear)pressedAt=s.time
   wasClear=s.crewClear
-  const lit=s.crewClear&&!s.done||s.task==='signal'&&s.time%1.2<.6
+  // Flashes while the crew may signal, steady once ALL CLEAR is latched.
+  const lit=s.power&&(s.crewClear&&!s.done&&!s.stop||s.task==='signal'&&s.time%1<.55)
   clear.lensFace.material=lensMats.green[lit?1:0];clear.halo.material.opacity=lit?.34:0
   const down=s.time-pressedAt<.16&&s.time>=pressedAt
   clear.head.position.z+=((down?-7:0)-clear.head.position.z)*Math.min(1,2*mix)
@@ -353,10 +354,9 @@ export function createDesk(booth,drop,helpers){
    const goal=(.5-(hw?.gauges?.[i]?.reading??[s.tank*.75,s.air*.85][i]))*pi*1.5
    n.rotation.z=goal
   }
-  // Pushbutton lamps show the PLC permissive for that function. LAMP TEST lights all.
+  // Lamps flash when the PLC will accept the button and burn steady while its
+  // function runs. LAMP TEST lights all of them.
   const flash=s.time%1<.55,test=s.power&&s.time<(s.lampUntil||0)
-  const lit={weigh:!inhibit(s,'weigh')&&s.phase!=='weighed',fill:s.sequence?s.phase==='charging':s.phase==='fillhold'?flash:!inhibit(s,'fill'),boost:s.sequence?flash&&s.ready:!!s.ready,return:s.slowDown||['abort','lower','settle'].includes(s.phase),
-   reset:s.stop?!inhibit(s,'reset')&&flash:s.faults.length>0&&(s.faults.some(f=>!f.acked)?flash:true)}
   // Show the accepted selector position immediately, even during bar travel.
   // Negative Z rotation turns the upper index right toward AUTO or LOCK.
   const lockSelected=s.phase==='locking'||(s.phase!=='unlocking'&&s.bar>.5)
@@ -373,7 +373,7 @@ export function createDesk(booth,drop,helpers){
     if(hw?.held===key||recent&&s.time-s.commandTime<.115)b.release=s.time+.105
     const down=key==='stop'?s.stopPressed:s.time<b.release||key==='boost'&&s.hold>0
     head.position.z+=((down?(key==='stop'?-7:-3):0)-head.position.z)*Math.min(1,2*mix)
-    const bright=test||s.power&&(!s.stop||key==='reset')&&lit[key]
+    const state=key==='lamp'?'off':lampState(s,key),bright=test||state==='on'||state==='flash'&&flash
     if(lensFace)lensFace.material=materials[bright?1:0]
    }
   }

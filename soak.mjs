@@ -10,7 +10,7 @@ const {inhibit,touchKey,maint}=await import(dir+'console.js')
 const {find}=await import(dir+'faults.js')
 const rate=Number(process.argv[2]||4),hours=Number(process.argv[3]||2)
 for(const drop of [false,true]){
- const s=new Shift(drop,()=>{});s.faultRate=rate
+ const s=new Shift(drop,()=>{});s.faultRate=rate;s.issueRate=Number(process.env.ISSUES??1)
  if(process.env.AUTO==='1')s.program='auto'
  const seen={},log=[];let lastCycle=0,lastProgress=0,wait=0,holdFor=0,stuck=null
  const press=k=>{const ok=s.action(k);if(!ok&&s.notice)log.push(s.time.toFixed(0)+' '+s.notice);return ok}
@@ -32,12 +32,13 @@ for(const drop of [false,true]){
    if(f.id==='relay'&&idle){press('power');s.tick(1);press('power');wait=5}
    if(f.id==='home'&&idle)press('return')
    if(f.id==='fill'&&s.phase==='fillhold'){if(!s.cover.vent)press('vent');press('vent')}
-   if(['prox','pawl','weigh','valve','brake'].includes(f.id)&&!s.tech&&(f.id!=='prox'||f.cause==='sensor')&&(f.id!=='weigh'||f.cause==='cell')&&(f.id!=='pawl'||f.cause==='switch'))s.callMaint()
+   if(['prox','pawl','weigh','valve','brake'].includes(f.id)&&!s.tech&&!f.repaired&&(f.id!=='prox'||f.cause==='sensor')&&(f.id!=='weigh'||f.cause==='cell')&&(f.id!=='pawl'||f.cause==='switch'))s.callMaint()
   }
   if(s.ventOpen&&s.tank===0&&(idle||s.phase==='weighed')){if(!s.cover.vent)press('vent');press('vent');continue}
   // Maintenance needs the car empty and the key in MAINT.
   const tech=s.tech?.stage==='waiting'||s.tech?.stage==='working'
   const valve=find(s,'valve')
+  if(valve?.repaired&&valve.active&&maint(s)&&idle&&s.bar&&!s.done&&!inhibit(s,'bars')){press('bars');continue}
   if(valve?.repaired&&valve.active&&maint(s)&&idle&&!s.bar){touchKey(s,'valveTest');press('mreset')}
   if(maint(s)){
    if(s.tech?.stage==='waiting'&&['weighed','armed','fillhold','charging'].includes(s.phase))press('return')
@@ -69,6 +70,10 @@ for(const drop of [false,true]){
    else press('return')
    continue
   }
+  // Watch the attendant through the glass: STOP cancels the cycle, RELEASE frees the bars.
+  if(s.crewSignal==='stop'&&['weighing','weighed','charging','armed','fillhold'].includes(s.phase)&&s.time-s.signalAt>.8){press('return');continue}
+  if(s.crewSignal==='release'&&idle&&s.bar&&!inhibit(s,'bars')&&s.time-s.signalAt>1){press('bars');continue}
+  if(s.crewSignal)continue
   if(s.sequence)continue
   // Normal run.
   if(idle&&s.done&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
@@ -85,5 +90,5 @@ for(const drop of [false,true]){
   console.log(name,'STUCK at',s.time.toFixed(0),JSON.stringify({phase:s.phase,task:s.task,key:s.key,bar:s.bar,count:s.count,done:s.done,tech:s.tech&&{stage:s.tech.stage,job:s.tech.job?.id},faults:s.faults.map(f=>[f.id,f.cause,f.active,f.repaired]),test:s.testRequired,unload:s.unloadRequested,stop:s.stop,hint:s.hint,vent:s.ventOpen,tank:s.tank,height:s.height}))
   console.log(log.slice(-12).join('\n'))
   process.exitCode=1
- }else console.log(name,'cycles',s.cycles,'tests',s.testCycles,'riders',s.riders,'faults',JSON.stringify(seen))
+ }else console.log(name,'cycles',s.cycles,'tests',s.testCycles,'riders',s.riders,'faults',JSON.stringify(seen),'guests',JSON.stringify(s.riderStats))
 }

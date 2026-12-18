@@ -32,6 +32,7 @@ const repairs={
 const advice={
  gate:'Entry gate magnet looks fine. The crew re-latches the gate when the lock light stays out.',
  home:'Residual air is holding the car off its home switch. Press Operator Down to vent it.',
+ valve:'The position switch is already replaced. With the car empty and the key in MAINT, release the restraints, run the valve test on the MAINT page, turn MAINT FAULT RESET, then run two test cycles.',
  fill:'Fill valve is sticking. Vent the tank completely, then fill again.',
  wind:'Anemometer reads true. Wait for the wind to drop, then fault reset.',
  relay:'K2 feedback fault. Cycle control power with the POWER key, then reset.',
@@ -169,7 +170,8 @@ function tech(s){
  const t=s.tech
  if(!t||s.time<t.until)return
  if(t.stage==='enroute'){
-  const f=s.faults.find(f=>repairs[f.id]&&(!repairs[f.id].cause||repairs[f.id].cause===f.cause))
+  // A repaired part waiting on its test is not a new job: the tech gives advice instead.
+  const f=s.faults.find(f=>repairs[f.id]&&!f.repaired&&(!repairs[f.id].cause||repairs[f.id].cause===f.cause))
   const other=s.faults.find(f=>advice[f.id])
   if(!f){
    radio(s,'Maint',other?advice[other.id]:'Walked the ride. Nothing wrong that I can find. Heading back.')

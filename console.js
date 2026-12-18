@@ -1,3 +1,4 @@
+import {boothSignal} from './riders.js'
 import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
 
 // Human and automated commands share the same plant permissives.
@@ -84,7 +85,7 @@ const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
 export function inhibit(s,k){
  const p=s.phase,m=maint(s)
  if(k==='stop'||k==='lights')return ''
- if(k==='mode')return s.power&&p!=='idle'?'CYCLE ACTIVE':!s.power||m?modeBack(s):s.count?'CAR OCCUPIED':s.called&&!s.done&&(s.gate>0||!s.magnet)?'LOAD IN PROGRESS':''
+ if(k==='mode')return s.power&&p!=='idle'?'CYCLE ACTIVE':!s.power||m?modeBack(s):s.count?'CAR OCCUPIED':s.called&&!s.done&&(s.gate>0||!s.magnet)?'GATE NOT LOCKED':''
  if(k==='power')return s.power&&p!=='idle'?'CYCLE ACTIVE':''
  if(!s.power)return 'POWER OFF'
  if(s.time<s.bootUntil)return 'PLC STARTING'
@@ -167,6 +168,8 @@ function modeBack(s){
 }
 export const reason=(s,k)=>s.role!=='operator'?'BOOTH ONLY':s.program==='auto'&&s.run&&['boost','fill'].includes(k)?'AUTO · START WITH WEIGH':inhibit(s,k)
 export const pending=s=>s.called&&!s.done&&!s.count&&s.group>0&&s.phase==='idle'&&!s.closingCall
+// Status line from what the PLC can sense: phase it commands, gate switches,
+// magnet, seat switches and the ALL CLEAR input. Guests and crew are invisible to it.
 export function stationStatus(s){
  const p=s.phase
  if(!s.power)return 'POWER OFF'
@@ -175,23 +178,25 @@ export function stationStatus(s){
  if(s.stop)return s.stopPressed?'E-STOP BOOTH':s.platformStop?'E-STOP PLATFORM':p==='idle'?'STOP RESET REQD':'E-STOP RETURN'
  const named={weighing:'WEIGHING',weighed:s.weightValid?'WEIGHED':'WEIGHT INVALID',charging:'FILLING',fillhold:'FILL FAULT',vent:'VENTING',
   armed:s.ready?'READY':'LAUNCH INHIBIT',delay:'LAUNCH SEQUENCE',lift:'LIFT',summit:'TOP BRAKE HOLD',flight:'LAUNCH',bounce:'RIDE CYCLE',
-  return:'RETURN',abort:'CONTROLLED DESCENT',lower:'CYCLE CANCEL',settle:'RESIDUAL VENT',jog:'MAINT JOG',locking:'LOCKING',unlocking:'RELEASING',
-  checking:'CREW CHECK',recall:'CREW RETURN',boarding:'BOARDING',exiting:'UNLOADING',opening:'EXIT OPENING',closing:'GATES CLOSING',resetting:'GATES RESET'}
- if(p!=='idle')return named[p]||p.toUpperCase()
+  return:'RETURN',abort:'CONTROLLED DESCENT',lower:'CYCLE CANCEL',settle:'RESIDUAL VENT',jog:'MAINT JOG',locking:'LOCKING',unlocking:'RELEASING'}
+ if(named[p])return named[p]
  if(s.height>DOCK)return maint(s)?'CAR RAISED':'CAR NOT HOME'
  if(maint(s))return s.bar?'MAINT · LOCKED':'MAINTENANCE'
- if(s.done)return s.bar?s.interrupted?'INTERRUPTED':'CYCLE COMPLETE':'UNLOADING'
- if(s.crewClear)return 'ALL CLEAR'
- if(s.bar)return 'LOCKED · CHECKS'
- if(s.count&&s.count===s.group&&!s.gate)return s.settling?'GUESTS SEATING':'LOADED'
- if(s.called)return 'LOADING'
- return techNeedsEmpty(s)?'QUEUE HELD':'STATION READY'
+ if(s.entrance>0)return 'ENTRY GATE OPEN'
+ if(s.exit>0)return 'EXIT GATE OPEN'
+ if(!s.bar)return s.done?'CYCLE COMPLETE':'RESTRAINTS OPEN'
+ if(s.done)return s.interrupted?'INTERRUPTED':'CYCLE COMPLETE'
+ if(!allProven(s))return 'RESTRAINT NOT PROVEN'
+ if(!entryLocked(s))return 'GATE NOT LOCKED'
+ return s.crewClear?'ALL CLEAR':'WAIT ALL CLEAR'
 }
 // Booth hints describe the plant, not the next button. Faults name the symptom only.
 export function operatorHint(s){
  const p=s.phase,f=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)||s.faults[0]
  if(!s.power)return ['Control power off','Turn the POWER key to ON.']
  if(s.time<s.bootUntil)return ['PLC starting','Control power cycling. Self test in progress.']
+ const seen=!s.stop&&boothSignal(s)
+ if(seen)return seen
  if(s.stop){
   if(s.stopPressed)return ['Emergency stop','Booth E-stop is pressed in. Pull it out to release.']
   if(s.platformStop)return ['Emergency stop','Platform E-stop pressed. The crew must release it.']
@@ -374,4 +379,26 @@ export function touchKey(s,k){
   return say('VALVE TEST PASS')
  }
  return ''
+}
+// Pushbutton lamp convention: flashing means the PLC will accept the button now,
+// steady means the commanded function is running. Returns 'off', 'flash' or 'on'.
+const running={
+ weigh:s=>s.phase==='weighing',
+ fill:s=>s.phase==='charging'||s.phase==='summit'&&s.refilledAt==null,
+ boost:s=>['delay','flight','lift','summit','bounce'].includes(s.phase)&&!s.slowDown,
+ return:s=>s.slowDown||['abort','lower','settle'].includes(s.phase)||s.lastCommand==='mdown'&&s.phase==='jog',
+ reset:s=>s.time-s.commandTime<.8&&['reset','fault'].includes(s.lastCommand),
+ mreset:s=>s.time-s.commandTime<.8&&s.lastCommand==='mreset'
+}
+const available={
+ reset:s=>s.stop?!inhibit(s,'reset'):s.faults.some(f=>!f.acked||!f.active&&!catalog[f.id].key),
+ mreset:s=>!inhibit(s,'mreset')&&s.faults.some(f=>catalog[f.id].key&&!f.active),
+ return:s=>!inhibit(s,'return')&&!s.slowDown
+}
+export function lampState(s,k){
+ if(!s.power||s.time<s.bootUntil)return 'off'
+ if(s.stop&&k!=='reset')return 'off'
+ if(running[k]?.(s))return 'on'
+ if(s.run&&s.program==='auto'&&(k==='fill'||k==='boost'))return 'off'
+ return (available[k]?available[k](s):!inhibit(s,k))?'flash':'off'
 }

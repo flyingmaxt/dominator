@@ -8,6 +8,11 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 - The new shift screen defaults to AUTO. Program selection is independent of the RUN/MAINT key. Shift defaults to manual for direct operator construction. AI uses the same interlocks and compressor model. A successful WEIGH arms the sequence. DOWN cancels it, with a prompt return while weighing, a locked vent during fill, or a slow return after launch. Never infer a completed ride from docking alone.
 - Use startDay for the full playable configuration. The staff role drives both positions and is the basis of Guest view. Use places[rank] and ranks[seat] for each load. The visible queue has 46 slots per side, with additional parties in an overflow buffer. A renderer instance must be reserved for every visible guest.
 - Run npm test and node soak.mjs 2 4. Both the program tests and soak accept SEED for replay. Run AUTO=1 node soak.mjs 2 4 to exercise the automatic version of the scripted booth operator. Inspect the booth, PLC, attendant and Guest view with debug and high quality after rendering changes. Check both monitor options. Build the single-file distribution after changes.
+- **Lamps** come from `lampState(s,key)` in console.js: 'flash' when the PLC would accept the press, 'on' while the function runs, 'off' otherwise. AUTO darkens FILL and BOOST. An E-stop darkens everything but the reset. desk.js only renders the result.
+- **PLC status** (`stationStatus`) may use sensed signals only: phase, gate switches, magnet, CLSD and LOCK per seat and the ALL CLEAR input. Never add guest or crew states (boarding, checking, loading) to anything the PLC or HMI shows.
+- **Rider incidents** live in riders.js. `planIssues` runs once seats are allocated. `atSeat` is called from the crew check and can hold it or stop it with a RELEASE signal. `updateRiders` runs every step after the plant. Booth and platform communicate only by hand signal (`crewSignal`: 'release' or 'stop'). There is no radio. `s.feed` entries carry `heard`. The booth sees only entries without it. `issueRate` defaults to 0 so the scripted tests stay deterministic. main.js and soak.mjs (`ISSUES`) set it. The attendant's keys are I (talk), R (RELEASE) and X (STOP).
+- **People**: people.js wraps the generated people/data.js (a base64 mesh pack plus one WebP atlas per body). `Person` has a 19-bone skeleton, `setVariant` for a new ticket in the same seat, `hold(kind)` for a prop in the right hand, and `pose()` with FK angles or two-bone IK targets. `walkPose`, `standPose` and `crewPose` cover the crowd and crew. `poseRider` in world.js blends seated and standing poses in seat space. `lookFor(id,p)` keeps the same body from the queue to the seat; guests over 93 kg or flagged oversize get a large build.
+- **Regenerating people/**: `npm pack ara3d-data@1.3.1`, extract it into its own folder (data only, CC0), then `python3 -I tools/people.py <extracted>/package/assets`. Needs numpy, scipy and Pillow and takes about two minutes. Don't run any code from that package. In targets.pack, both the vertex indices and the xyz offsets are delta-encoded (cumulative sums). Without that decoding, every body comes out the same shape. `ONLY=0,3` rebuilds just those variants, but it overwrites people.json and data.js with only those, so finish with a full build.
 - Inherited history below is retained for context. These instructions supersede earlier requests about omitted posts, guards and the layout.
 
 ## What this is
@@ -67,7 +72,8 @@ In the GitHub repository, commit the generated dist/Dominator.html with the sour
 
 **Rendering and UI:**
 
-- `world.js`: scene, towers, cars, station, attendant pedestal.
+- `world.js`: scene, towers, cars, station, attendant pedestal, and the posing of riders, queue, crew and walk-offs.
+- `riders.js`: guest incidents, the platform feed and hand signals. `people.js` and `people/`: generated MakeHuman people. `tools/people.py`: the offline converter.
 - `desk.js`:
   - `createDesk`: the booth console, using the StratosFear Screamer reference.
   - `attendantPanel` and `operator800T` build the original platform pedestal.

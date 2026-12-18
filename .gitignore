@@ -2,3 +2,7 @@ node_modules/
 preview.html
 .DS_Store
 *.log
+# Intermediate outputs of tools/people.py. people/data.js carries the same data.
+people/people.bin
+people/*.webp
+__pycache__/

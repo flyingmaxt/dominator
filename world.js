@@ -8,6 +8,8 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {smooth} from './sim'
 import {SUN,skyMaterial,environment,weather,grassTexture,pavingTexture,worldMapped,pipeline,followShadow} from './look.js'
 import {foliage} from './foliage.js'
+import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from './people.js'
+import {walkoffProgress} from './riders.js'
 const pi=Math.PI, tau=2*pi, white=0xeff2ed, navy=0x123159, steel=0x8d9eaa, dark=0x18212b, red=0xef3317, gold=0xffb50b
 const V=(...a)=>new T.Vector3(...a)
 export function world(canvas){
@@ -45,10 +47,6 @@ export function world(canvas){
  const materials=new Map()
  // Lathe-turned body parts: unit width and height, scaled per figure like the boxes they replace.
  const lathe=(pts,seg=20)=>new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(r,y-.5)),seg)
- const torsoGeo=lathe([[0,0],[.38,0],[.42,.06],[.41,.2],[.385,.34],[.41,.5],[.46,.66],[.5,.78],[.49,.87],[.43,.94],[.3,.985],[.13,1],[0,1]])
- const pelvisGeo=lathe([[0,0],[.42,0],[.47,.2],[.5,.55],[.49,.85],[.45,1],[0,1]])
- const thighGeo=new T.CylinderGeometry(.5,.41,1,16),calfGeo=new T.CylinderGeometry(.46,.31,1,14)
- const shoeGeo=new RoundedBoxGeometry(1,1,1,3,.32)
  function mesh(p,geo,c,x,y,z,w=1,h=1,d=1){
   if(!materials.has(c))materials.set(c,c.isMaterial?c:new T.MeshStandardMaterial({color:c,roughness:c===steel?.32:.64,metalness:c===steel?.42:.05}))
   const m=place(p,new T.Mesh(geo,materials.get(c)),x,y,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;return m
@@ -91,123 +89,68 @@ export function world(canvas){
   }
  },512,512)
  concrete.map.wrapS=concrete.map.wrapT=T.RepeatWrapping;concrete.map.repeat.set(6,6);concrete.roughness=.91
- function outfit(id){
-  return {skin:[0x9b5f40,0xd59668,0xf4c198,0x814831,0xeab18b][id%5],shirt:[0xe9bd4e,0x4ca7ab,0xe7edf5,0xeb734e,0x5496d8,0x99ade3][id%6],hair:[0x241913,0x532e1a,0x352416,0xb3814c][id%4],pants:[0x24324a,0x44556b,0x354974][id%3]}
- }
- const palette=Array.from({length:60},(_,i)=>outfit(i))
- const kinds=new Map(Object.entries(palette[0]).map(([k,v])=>[v,k]))
- function makeGuest(r){
-   const {skin,shirt,hair,pants}=palette[0]
-   const torso=group(r,0,.89,.29);torso.scale.y=.97
-   r.userData.torso=torso;r.userData.eyes=[]
-   mesh(torso,torsoGeo,shirt,0,.28,.02,.36,.57,.223)
-   cyl(torso,skin,0,.6,0,.058,.15)
-   // Adult head proportions: about 23 cm crown to chin.
-   const head=group(torso,0,.72,.03);head.scale.setScalar(.82)
-   ball(head,skin,0,0,.008,.122,.162,.136)
-   ball(head,skin,0,-.07,.05,.085,.07,.095)
-   ball(head,hair,0,.079,-.028,.135,.105,.15)
-   ball(head,hair,0,.009,-.071,.133,.14,.104)
-   ball(head,skin,0,-.021,.132,.019,.03,.03)
-   for(let s of [-1,1]){
-    r.userData.eyes.push(ball(head,dark,s*.048,.013,.126,.012,.009,.008))
-    rod(head,hair,.0035,[s*.024,.036,.132],[s*.066,.034,.118])
-    rod(head,0x8a4a3a,.0045,[0,-.06,.125],[s*.032,-.053,.116])
-    ball(head,skin,s*.122,-.01,-.018,.02,.036,.024)
-    let x=.115*s
-    const thigh=group(r,x,.946,.24);(r.userData.thighs??=[]).push(thigh)
-    rod(thigh,pants,.089,[0,0,0],[0,-.056,.455])
-    ball(thigh,pants,0,-.056,.455,.089,.093,.09)
-    let shin=group(thigh,0,-.056,.455);(r.userData.legs??=[]).push(shin)
-    rod(shin,pants,.071,[0,0,0],[0,-.46,.05]);pad(shin,white,0,-.49,.11,.145,.138,.28)
-    pad(shin,dark,0,-.551,.11,.149,.033,.279,.014)
-    const rig=group(r);(r.userData.arms??=[]).push(rig)
-    const upper=group(rig),fore=group(rig)
-    cyl(upper,shirt,0,.075,0,.073,.158)
-    ball(upper,shirt,0,0,0,.073,.071,.072)
-    cyl(upper,skin,0,.225,0,.052,.17)
-    ball(fore,skin,0,0,0,.051,.054,.052)
-    cyl(fore,skin,0,.144,0,.044,.29)
-    ball(fore,skin,0,.302,0,.055,.071,.051)
-    ball(fore,skin,.034*s,.288,.028,.023,.039,.021)
-   }
- }
- // A ticket keeps the same clothing and proportions on the path, ramp and car.
- function dress(r,id){
-  const style=palette[id%palette.length]
-  if(r.userData.ticket===id)return
-  r.userData.ticket=id
-  r.userData.torso.scale.y=.976+.046*Math.sin(id*1.34)
-  r.traverse(o=>{
-   if(!o.isMesh)return
-   const kind=o.userData.kind??=kinds.get(o.material.color.getHex())||'-'
-   if(kind==='-')return
-   const c=style[kind]
-   if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.64,metalness:.05}))
-   o.material=materials.get(c)
-  })
- }
  // Solve the two arm segments about an outward elbow pole. Targets use
  // the same hinge and belt transforms as the seat hardware, in seat space.
  const axisY=V(0,1,0),axisX=V(1,0,0)
- function bone(obj,a,b){
-  const dir=b.clone().sub(a)
-  obj.position.copy(a);obj.scale.y=dir.length()/.302
-  obj.quaternion.setFromUnitVectors(axisY,dir.normalize())
- }
  function tongue(q,side=0){
   return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
  }
- function poseLimbs(r,t,id,walk,step,bar,g,b){
-  r.userData.arms.forEach((rig,j)=>{
-   const d=j?1:-1,attach=b?.thread||0
-   const shoulder=V(.174*d,1.367-.103*attach,.327+.103*attach)
-   const palm=V(.253*d,1.007+.018*Math.sin(id+t),.631)
-   const handle=V(.214*d,-.36,.54).applyAxisAngle(axisX,(bar-1)*1.34).add(V(0,1.69,.105))
-   palm.lerp(handle,Math.max(b?.reach||0,smooth((bar-.9)*10)*.98))
+ // A rider in seat space: seated with the legs hanging and the hands on the
+ // harness, standing and walking on the ramp, or blending between the two while
+ // climbing in and out. Hand targets use the same hinge and belt transforms as the
+ // seat hardware.
+ const seatFoot=V(),standFoot=V(),hangHand=V()
+ function poseRider(r,o){
+  const fig=r.userData.person,w=o.walk,s=fig.height/1.75
+  fig.setVariant(lookFor(o.ticket,o.p))
+  fig.mesh.visible=!o.hidden
+  fig.root.position.set(0,-.062*w,.29)
+  const off=fig.root.position,shoulderY=fig.rest[6].y
+  const held=o.prop
+  fig.hold(held||null)
+  if(w>.995){
+   const look=o.look||0
+   if(o.moving)walkPose(fig,o.phase,1,{lean:o.lean,look})
+   else standPose(fig,o.t,o.ticket,{lean:o.lean,look,arms:held?{R:{hand:V(-.17*s,shoulderY-.46*s,.24),elbow:V(-.6,-.6,-.3)},L:{swing:.02,out:.02}}:undefined})
+   return
+  }
+  const thigh=fig.at('thigh.L').sub(fig.rest[0])
+  const seated=V(0,.946-thigh.y,.31-thigh.z).sub(off)
+  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
+  const legs={},arms={}
+  for(const [k,d] of [['L',1],['R',-1]]){
+   seatFoot.set(d*.13,.47,.78).sub(off)
+   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
+   legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*.08,.7*(1-w),1).normalize(),toe:.25*(1-w)}
+   // Seated palm: resting forward, then on the handles as the harness comes down.
+   const j=d>0?1:0,dd=j?1:-1,b=o.slot,attach=b?.thread||0
+   const palm=V(.253*dd,1.007+.018*Math.sin(o.ticket+o.t),.631)
+   const handle=V(.214*dd,-.36,.54).applyAxisAngle(axisX,(o.bar-1)*1.34).add(V(0,1.69,.105))
+   palm.lerp(handle,Math.max(b?.reach||0,smooth((o.bar-.9)*10)*.98))
    if(attach){
-    const clip=tongue(b.belt).add(V(.035*d,.763,.659))
-    palm.lerp(d>0?clip:V(-.1,1.05,.738),attach)
+    const clip=tongue(b.belt).add(V(.035*dd,.763,.659))
+    palm.lerp(dd>0?clip:V(-.1,1.05,.738),attach)
    }
-   palm.lerp(V(.247*d,.807+.07*step*step,.34+.241*d*step),walk)
-   const dir=palm.clone().sub(shoulder),length=Math.min(.658,dir.length())
-   dir.normalize()
-   palm.copy(shoulder).addScaledVector(dir,length)
-   const pole=V(.43*d,-1,-.72)
-   pole.addScaledVector(dir,-pole.dot(dir)).normalize()
-   const elbow=shoulder.clone().lerp(palm,.5).addScaledVector(pole,Math.sqrt(Math.max(0,.316**2-.25*length**2)))
-   bone(rig.children[0],shoulder,elbow)
-   bone(rig.children[1],elbow,palm)
-  })
-  r.userData.legs.forEach((leg,j)=>{
-   const stride=step*(j?1:-1),thigh=r.userData.thighs[j]
-   thigh.rotation.x=1.36*walk+.45*stride
-   leg.rotation.x=-thigh.rotation.x-.12+.078*Math.sin(t*3+id+j)+.119*(g-1)+.29*stride+walk*.19
-  })
+   palm.sub(off)
+   hangHand.set(d*.2*s,shoulderY-.62*s,fig.rest[0].z+.05)
+   arms[k]={hand:palm.lerp(hangHand,w),elbow:V(d*.6,-.5,-.6)}
+  }
+  // A phone up to film, a hat pulled off, or a loose article on the lap.
+  if(o.raise){arms.R={hand:V(-.07*s,shoulderY+.08*s,.42*s),elbow:V(-.7,-.6,-.1)}}
+  fig.pose({hips,pitch:-.06*(1-w),lean:o.lean,look:o.look||0,nod:o.raise?-.15:.05,legs,arms})
  }
- // Pose one articulated rig for the whole line and reuse its geometry across
- // both queues. Varying colours and transforms cost no extra draw calls.
+ // Queue guests and midway traffic: skinned people pooled per body variant, so a
+ // ticket keeps the same person from the line to the car and back out.
  function crowd(){
-  const rig=new T.Group(),sets=new Map(),parts=[]
-  makeGuest(rig)
-  const ballGeo=new T.SphereGeometry(1,9,7),tubeGeo=new T.CylinderGeometry(1,1,1,9)
-  rig.traverse(o=>{
-   if(!o.isMesh)return
-   const geo=o.geometry===sphere?ballGeo:o.geometry===pipe?tubeGeo:o.geometry
-   if(!sets.has(geo))sets.set(geo,{count:0})
-   const set=sets.get(geo);set.count++
-   parts.push({o,set})
-  })
-  const mat=new T.MeshStandardMaterial({roughness:.7})
-  for(const [geo,set] of sets){
-   const m=set.mesh=new T.InstancedMesh(geo,mat,set.count*(limit*2+22))
-   m.castShadow=m.receiveShadow=true;m.frustumCulled=false
-   m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-   scene.add(m)
+  const pool=new Map(),used=new Map()
+  function take(k){
+   let list=pool.get(k);if(!list)pool.set(k,list=[])
+   const n=used.get(k)||0;used.set(k,n+1)
+   if(n<list.length)return list[n]
+   const fig=new Person(k);scene.add(fig.root);list.push(fig);return fig
   }
   return states=>{
-   for(const {mesh} of sets.values())mesh.count=0
-   // Midway traffic shares the queue rig and instanced draw calls.
+   used.clear()
    const time=states[0].time
    const passers=Array.from({length:22},(_,i)=>{
     const direction=i%2?1:-1,progress=(time*(1.07+.17*(i%3))+i*17.3)%66-33
@@ -216,22 +159,17 @@ export function world(canvas){
    for(const s of states)for(const person of (s.drop?s.line.people:[...s.line.people,...passers])){
     if(s.line.hideFront&&person===s.line.people[0])continue
     const {id,d,v}=person,{x,z,heading}=person.spot||s.line.path.at(d),t=s.time
-    const stride=Math.min(1,v/1.22)*Math.sin(-d*5.4)
-    dress(rig,id+(s.drop?17:0))
-    rig.position.set(x-.29*Math.sin(heading),-.173+.032*Math.abs(stride),z-.29*Math.cos(heading))
-    rig.rotation.y=heading
-    rig.userData.torso.rotation.set((!v&&id%4===1?-.08:.045)+.008*Math.sin(t*2.51+id*1.73),.098*Math.sin(.935*t+id),0)
-    poseLimbs(rig,t,id,1,stride,0,1)
-    rig.updateMatrixWorld(true)
-    for(const {o,set} of parts){
-     const m=set.mesh,i=m.count++
-     m.setMatrixAt(i,o.matrixWorld);m.setColorAt(i,o.material.color)
-    }
+    const ticket=id+(s.drop?17:0),fig=take(lookFor(ticket,person))
+    fig.root.visible=true
+    fig.root.position.set(x,-.235,z);fig.root.rotation.y=heading
+    const speed=Math.min(1,v/1.22)
+    // Some of the line passes the wait on a phone.
+    const phone=!speed&&ticket%5===1
+    fig.hold(phone?'phone':person.item&&person.item!=='pocket phone'&&person.item!=='hat'?person.item:null)
+    if(speed>.05)walkPose(fig,-d*5.4,speed)
+    else standPose(fig,t,id,phone?{look:0,nod:.42,arms:{R:{hand:V(-.09,fig.rest[3].y-.2,.3),elbow:V(-.6,-.7,-.3)},L:{swing:.02,out:.02}}}:{})
    }
-   for(const {mesh} of sets.values()){
-    mesh.instanceMatrix.needsUpdate=true
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
-   }
+   for(const [k,list] of pool)for(let i=used.get(k)||0;i<list.length;i++)list[i].root.visible=false
   }
  }
  // Webbing is pinned to the seat at one end and to the bar at the other.
@@ -406,7 +344,7 @@ export function world(canvas){
    const tag=decal(c=>{c.fillStyle='#17202b';c.fillRect(0,0,256,128);c.fillStyle='#f7faff';c.font='bold 90px Arial';c.textAlign='center';c.fillText(String(id+1).padStart(2,'0'),128,99)},256,128)
    face(seat,tag,0,.61,.601,.28,.099)
    let r=group(seat);riders.push(r);r.userData.entry=passengerRoute(drop,false,l);r.userData.exit=passengerRoute(drop,true,l)
-   makeGuest(r)
+   const fig=new Person(lookFor(id));fig.root.position.z=.29;r.add(fig.root);r.userData.person=fig
   }
   // Platform in four sections with hinged entry gates and perimeter rails.
   function fence(p,x,z,len,tint=steel){
@@ -532,65 +470,16 @@ export function world(canvas){
  batch(booth,[desk.root,operator,handset]);batch(base,[booth,...bags,worker,tech,closure,...rams,...sheaves,controls.ctrl,...gates.map(a=>a[0])]);batch(car,[...bars,...riders,...belts])
  for(let [gate] of gates)batch(gate)
  for(let a of bars)batch(a,inspectionTargets)
- for(let r of riders)batch(r,[r.userData.torso,...r.userData.thighs,...r.userData.arms])
- return {x0,base,car,tech,bags,rams,sheaves,work,fixture,deckLamp,closure,bars,riders,gates,worker,booth,belts,desk,operator,controls,inspectionTargets}
+ return {x0,base,walkers:[],car,tech,bags,rams,sheaves,work,fixture,deckLamp,closure,bars,riders,gates,worker,booth,belts,desk,operator,controls,inspectionTargets}
  }
+ // Crew in uniform: navy polo and khakis on the platform and in the booth, orange for maintenance.
+ let crewCount=0
  function attendant(root,maintenance=false){
-  const g=group(root),hips=group(g,0,.913,0),body=group(hips),skin=0xc48356,polo=maintenance?0xd2731b:0x1474c2,khaki=0xc5ae83
-  mesh(hips,pelvisGeo,khaki,0,.014,0,.357,.223,.235)
-  pad(hips,0x302925,0,.098,0,.363,.05,.246,.018)
-  pad(hips,dark,.2,.114,0,.077,.146,.104,.015);cyl(hips,dark,.217,.216,0,.008,.106)
-  mesh(body,torsoGeo,polo,0,.338,0,.4,.49,.255)
-  cyl(body,skin,0,.58,0,.071,.128)
-  cyl(body,0x093463,0,.55,0,.116,.05)
-  pad(body,white,-.09,.424,.132,.111,.053,.012,.006)
-  box(body,navy,-.09,.42,.14,.081,.013,.003)
-  face(body,textMat(maintenance?'MAINT':'CREW',maintenance?'#a24f0b':'#165fa0','white'),0,.408,-.132,.32,.09).rotation.y=pi
-  const head=group(body,0,.69,0);head.scale.setScalar(.84)
-  ball(head,skin,0,0,0,.122,.155,.132)
-  ball(head,skin,0,-.07,.04,.085,.07,.094)
-  ball(head,0x36231a,0,.042,-.036,.129,.137,.115)
-  ball(head,skin,0,-.018,.127,.023,.028,.027)
-  ball(head,navy,0,.101,0,.141,.094,.148);ball(head,navy,0,.064,.124,.137,.017,.137)
-  const legs=[],arms=[]
-  for(let s of [-1,1]){
-   ball(head,dark,.047*s,0,.12,.011,.009,.008)
-   ball(head,skin,.119*s,-.015,0,.02,.034,.022)
-   let leg=group(hips,.096*s,0,0),shin=group(leg,0,-.408,0)
-   mesh(leg,thighGeo,khaki,0,-.21,0,.18,.5,.2)
-   mesh(shin,calfGeo,skin,0,-.2,0,.118,.43,.122)
-   cyl(shin,white,0,-.346,0,.064,.126)
-   mesh(shin,shoeGeo,dark,0,-.437,.058,.142,.105,.28)
-   pad(shin,white,0,-.484,.056,.146,.026,.284,.01);legs.push({s,leg,shin})
-   let arm=group(body,s*.198,.456,0),fore=group(arm,0,-.302,0)
-   ball(arm,polo,0,0,0,.086,.084,.091)
-   cyl(arm,polo,0,-.081,0,.083,.179)
-   cyl(arm,skin,0,-.226,0,.058,.162);ball(arm,skin,0,-.302,0,.059,.06,.06)
-   cyl(fore,skin,0,-.13,0,.048,.267);ball(fore,skin,0,-.296,.012,.054,.08,.053)
-   cyl(fore,dark,0,-.24,0,.052,.036);arms.push({s,arm,fore})
-  }
-  g.pose=(p,t)=>{
-   let {x,z,angle,reach,swing,wave,stride=0,sideways=0}=p
-   g.position.set(x,0,z);g.rotation.y=angle
-   hips.position.y=.913+.022*Math.abs(swing)-.018*reach
-   body.rotation.x=.051+.353*reach+.008*Math.sin(2*t)
-   head.rotation.x=.17*reach+.035*Math.cos(t*1.3)
-   head.rotation.y=.18*Math.sin(t*.94)*(1-reach)
-   for(let {leg,shin,s} of legs){leg.rotation.x=-.44*stride*s*swing-.11*reach;leg.rotation.z=.345*sideways*s*swing;shin.rotation.x=.05+.29*Math.max(0,-s*swing)}
-   for(let {arm,fore,s} of arms){
-    let up=s<0?wave:0
-    arm.rotation.z=s*(.126-.238*reach+.61*up)
-    arm.rotation.x=-.3*s*swing-.69*reach-1.89*up
-    fore.rotation.x=-.28-1.15*reach-.98*up-.14*(p.barPull||0)+.36*(p.beltPull||0)
-    if(p.seat>=0){
-     arm.rotation.z-=s*(p.beltPull||0)*.21
-     if(p.repair){
-      arm.rotation.x-=.96*(1-p.lower)*reach
-      fore.rotation.x+=.66*p.lower*(1-p.buckle)*reach
-     }
-    }
-   }
-  }
+  const crew=crewVariant('crew'),fig=new Person(maintenance?crewVariant('maint'):crew+(crewCount++%2))
+  root.add(fig.root)
+  const g=fig.root
+  g.person=fig
+  g.pose=(p,t)=>{g.position.set(p.x,0,p.z);g.rotation.y=p.angle;crewPose(fig,p,t)}
   return g
  }
 
@@ -917,7 +806,7 @@ export function world(canvas){
    if(point.z>-.05)return null
    point.applyMatrix4(cam.projectionMatrix)
    return {x:(point.x*.5+.5)*width,y:(.5-point.y*.5)*height}
-  },camera(key){mode=key;reset()},select(i){active=i;reset()},draw(states,look,player,hardware){
+  },stations,camera(key){mode=key;reset()},select(i){active=i;reset()},draw(states,look,player,hardware){
   let w=canvas.clientWidth,h=canvas.clientHeight
   const scale=post.scale()
   if(w!==width||h!==height||scale!==sizeScale){width=w;height=h;sizeScale=scale;const ratio=Math.min(1.8,devicePixelRatio,Math.sqrt(1650000/(w*h)))*scale;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h}
@@ -967,6 +856,11 @@ export function world(canvas){
     p.reach=Math.sin(pi*s.cool/.8)*.85
     p.angle=s.post.angle+pi*smooth((s.cool-.6)/.2)
    }
+   // A hand signal is given facing the booth window, standing upright.
+   if(p.signal){
+    const at=booth.getWorldPosition(V()).sub(stations[k].base.position)
+    p={...p,reach:0,angle:Math.atan2(at.x-p.x,at.z-p.z)}
+   }
    worker.pose(p,t);worker.visible=s.runningDesk
    controls.update(s)
    operator.visible=s.role!=='operator'
@@ -995,36 +889,52 @@ export function world(canvas){
     let moving=false,along=1
     const occupied=rank>=0&&rank<s.group,queued=boarding&&occupied&&!access&&s.t<rank*1.02
     const ticket=s.passengers[rank]?.id??i
-    dress(r,ticket+(s.drop?17:0))
+    const guest=s.passengers[rank]
+    let phase=0
     const waitDistance=queued?Math.min(rank*spacing,Math.max(0,(rank*1.02-(boarding?s.t:0))*1.97)):0
     if((boarding||exiting)&&occupied){
      let t=s.t-(exiting?s.group-rank-1:rank)*1.02
      const len=path.total/1.97
      if(exiting){q=1-smooth(t/.8);along=1-T.MathUtils.clamp((t-.8)/len,0,1)}
      else{along=T.MathUtils.clamp(t/len,0,1);q=smooth((t-len)/.8)}
-     moving=along<1&&along>0;walk=1-q;step=Math.sin(along*path.total*5.4)*walk
+     moving=along<1&&along>0;walk=1-q;phase=along*path.total*5.4;step=Math.sin(phase)*walk
     }
     if(queued){
-     q=0;walk=1;along=0;step=waitDistance<rank*spacing?Math.sin(-waitDistance*5.4):0
+     q=0;walk=1;along=0;moving=waitDistance<rank*spacing;phase=-waitDistance*5.4;step=moving?Math.sin(phase):0
     }
     r.visible=(queued||q>0||moving||along===1&&occupied&&(boarding||exiting))
     const position=queued?s.line.path.at(waitDistance):path.at(along),a=l.side*pi/2
     if(queued)position.x-=stations[k].x0
-    r.userData.torso.visible=!(mode==='rider'&&k===active&&i===seatIndex)
-    r.userData.torso.scale.z=1+((s.passengers[rank]?.kg||74)-74)*.004
-    const breath=s.time*2.51+ticket*1.73
-    const blink=(s.time+i*1.621)%(3.21+i*.095)
-    r.userData.torso.rotation.y=queued?.098*Math.sin(.935*s.time+ticket):0
     const shifting=s.faults.some(f=>f.id==='weigh'&&f.cause==='rider'&&f.active)&&rank===0
-    r.userData.torso.rotation.x=(shifting?.12*Math.sin(t*4):0)+.008*Math.sin(breath)+.045*walk+.026*Math.tanh(s.g-1)+slot.thread*.255+slot.reach*.044
-    for(const eye of r.userData.eyes)eye.scale.y=.009*(.07+.93*smooth(Math.abs(blink-.09)/.08))
+    const lean=(shifting?.12*Math.sin(t*4):0)+.01*Math.sin(s.time*2.51+ticket*1.73)+.026*Math.tanh(s.g-1)+slot.thread*.3+slot.reach*.06
+    // What this guest has in hand: a loose article until it goes in the bin, or the
+    // phone or hat that comes out after the all-clear.
+    const issue=guest&&s.issues?.find(g=>g.p===guest&&g.kind==='late'&&['out','stop','rode'].includes(g.stage)&&g.what!=='belt')
+    const loose=guest?.item&&!['pocket phone','hat'].includes(guest.item)?guest.item:null
+    poseRider(r,{p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
+     look:walk<.5?.35*Math.sin(s.time*.29+ticket*2.3)*(1-Math.min(1,Math.abs(s.v)/4)):0,prop:issue?(issue.what==='phone'?'phone':'hat'):loose,raise:!!issue&&walk<.5})
     let theta=position.heading-a+(access&&boarding?pi:0)
     r.rotation.y=walk*(1-smooth((along-.88)/.12))*Math.atan2(Math.sin(theta),Math.cos(theta))
     r.position.z=walk*(position.x*Math.sin(a)+position.z*Math.cos(a)-l.depth)-.29*(Math.cos(r.rotation.y)-q)
-    r.position.y=walk*(.062+.032*Math.abs(step)-.235*smooth((Math.max(Math.abs(position.x),Math.abs(position.z))-4.88)/1.98))
+    r.position.y=walk*(.062-.235*smooth((Math.max(Math.abs(position.x),Math.abs(position.z))-4.88)/1.98))
     r.position.x=walk*(position.x*Math.cos(a)-position.z*Math.sin(a)-l.u)-.29*Math.sin(r.rotation.y)
-    poseLimbs(r,s.time,ticket,walk,step,close,s.g,slot)
    })
+   // Guests taken off the ride walk out through the exit gate on their own.
+   const {walkers,base}=stations[k]
+   s.walkoffs.forEach((w,j)=>{
+    let fig=walkers[j]
+    if(!fig){fig=walkers[j]=new Person(0);base.add(fig.root)}
+    const route=passengerRoute(s.drop,true,layout[w.seat]),u=walkoffProgress(s,w),at=route.at(1-u)
+    fig.setVariant(lookFor(w.p.id+(s.drop?17:0),w.p))
+    fig.root.visible=true
+    fig.root.position.set(at.x,-.235*smooth((Math.max(Math.abs(at.x),Math.abs(at.z))-4.88)/1.98),at.z)
+    fig.root.rotation.y=at.heading
+    fig.hold(w.p.item&&!['pocket phone','hat'].includes(w.p.item)?w.p.item:null)
+    if(u>0&&u<1)walkPose(fig,u*route.total*5.4,.85,{lean:.05})
+    else standPose(fig,s.time,w.p.id,{look:-.4})
+    fig.root.visible=u<1
+   })
+   for(let j=s.walkoffs.length;j<walkers.length;j++)walkers[j].root.visible=false
   })
   cam.fov=41
   handPose(sim,stations[active])

@@ -1,6 +1,6 @@
 # Dominator at Dorney Park
 
-Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, riders, control hardware and sound locally. The guide contains optional links to reference material.
+Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people built from public-domain MakeHuman assets. The guide contains optional links to reference material.
 
 ## Start a shift
 
@@ -64,6 +64,12 @@ A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to 
 
 **Maintenance phone (T):** calls a technician. Nothing on the panel talks to the crew.
 
+### Lamps and the PLC status line
+
+Each illuminated button follows one convention. It **flashes** when the PLC will accept it and stays **steady** while its function runs. WEIGH is steady while the car is lifted and weighed, FILL while the tank charges, BOOST from dispatch through the ride, and DOWN while the car is being lowered. The red reset flashes while a stop or fault is waiting to be reset. In AUTO, FILL and BOOST stay dark because the program runs them. During an E-stop every lamp except the reset goes out. On the attendant pedestal, ALL CLEAR flashes when the crew is ready to signal and stays lit once pressed.
+
+The status line under the PanelView's seat boxes shows only what the controller can sense: the program step, the gate switches and magnet, each seat's CLSD and LOCK switches and the ALL CLEAR input. It never says that guests are boarding, seated or being checked, because no sensor reports that. You learn it by watching the platform.
+
 ### Restraints
 
 The shoulder bars are mechanical ratcheting restraints with a lock pawl on each seat, plus the fixed belt. No lock pressure is shown. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC reads two switches per seat: CLSD (past minimum closed) and LOCK (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only receive their ALL CLEAR.
@@ -112,19 +118,36 @@ Cameras offers an optional flat control panel and seven views. Press 1–7 for O
 
 Enable assistance practice to guarantee one or two missed closures on the first load. In ordinary play, groups can finish unaided. A guest can stop partway through lowering their harness or leave the belt loose. The timing, gestures and frequencies are game design choices.
 
+## Rider issues
+
+**Rider issues** on the new shift screen sets how often guests cause trouble: Normal, Frequent or Off. The practice options force one incident on every load. Things that can happen:
+
+- **Doesn't fit.** A large guest's harness stops short of the last click, and the seat's LOCK switch never proves. If it is one click short, a second firm push from the attendant can get it. Otherwise the guest has to come off.
+- **Loose articles.** A phone, sunglasses, hat, water bottle, keys, drawstring bag, vape or flip-flops have to go in the bin. Most guests hand them over. Some argue, and some would rather leave than give them up.
+- **Second thoughts.** A guest stands up and walks off before the restraints lock, or asks to get off during the check.
+- **After the all-clear.** A phone comes out to film, a hat comes off or a belt gets unbuckled while the car is being weighed or filled. The attendant signals STOP. If the booth doesn't respond in time, the attendant presses the platform E-stop.
+- **Unloading.** A dizzy guest takes longer to leave, and the crew walks them to the exit bench.
+- **Attitude.** Guests complain about the wait, question the ride and tell the crew to hurry up.
+
+The booth and the platform only talk by hand signal. **RELEASE**, arms crossed and then swept out palms down, means a guest has to come off. Release the restraints, and they climb out and leave through the exit. **STOP**, both arms crossed overhead, means cancel the cycle now. Press DOWN. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
+
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** signals RELEASE to the booth for a guest who has to come off. **X** signals STOP. Rates, lines and timings are game estimates.
+
 ## Site reconstruction
 
 [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) provided the wider context. Pennsylvania’s [2018–20](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2018_2020/MapServer) and [2021–23](https://imagery.pasda.psu.edu/arcgis/rest/services/PEMAImagery2021_2023/MapServer) imagery informed the angled queue, five grouped canopies, two offset shelters and building footprint. The Queue camera shows this reconstruction. Trees, fabric, perspective and image resolution obscure individual rails and gate positions. Those connections, the use and interior of the building and the exact staffing pattern are estimates. The manual gate and electromagnetic lock follow the player's description. The all-clear button and exit controls are game design choices. The surrounding midway is stylized. Approximate landmark positions use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Sources and limits
 
-This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls and tracking monitor are additions for playability. The scenery and characters are stylized.
+This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls and tracking monitor are additions for playability. The scenery is stylized.
 
 - [Dorney Park’s ride description](https://www.sixflags.com/dorneypark/attractions/dominator) supplies the ride profile references for a 160 ft launch and 175 ft lift. A 240 Hz model simulates acceleration, rebounds and a controlled return. Speeds, forces, delays and load compensation are game estimates.
 - [Canobie Coaster’s off-ride footage](https://www.youtube.com/watch?v=V89_vTTRKnI&t=114s) and [William Brach’s gallery](https://brachphotography.com/parks/dorneypark/dominator/) informed the gondola, four-seat and two-seat faces, white fencing, striped canopies and tower colors. The [Dorney guest accessibility guide, page 25](https://media.qrtiger.com/files/2026/06/dp-26-0016-guest-accessibility-guide-2026.pdf#page=25) describes the shoulder harness and belt.
 - The player supplied a **StratosFear Screamer** panel photograph from Alabama Adventure. It informed the layout, gauges and control rows. The [Theme Park Review account of Maliboomer](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/) informed the cycle modes, weigh posts and three DOWN responses. See [REALISM.md](REALISM.md) for evidence and limits.
 - [S&S Service Bulletin 200117 (2018), via ADIPS technical bulletin 449](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf) covers S&S Double Shot, Space Shot, Turbo Drop and Combo towers built 1996–2004. It says they were built with a single hydraulic shoulder restraint and a fixed belt, and it requires an upgrade to a mechanical "bumpy rod" ratchet, a new seat with a redundant mechanical system, or an added lap belt. The game models the mechanical ratchet with a minimum-closed switch and a pawl switch per seat. Which option Dorney chose was not found.
 - [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The exact post layout and load sensors at Dorney remain unverified.
+
+Guests and crew are built offline by tools/people.py from [MakeHuman](http://www.makehumancommunity.org) assets that Data Collection AB, Joel Palmius and Jonas Hauquier released under CC0 1.0. They are read from the packed copies in the CC0 [`ara3d-data`](https://www.npmjs.com/package/ara3d-data) npm package. Each of the 17 bodies has its own build, height, skin, hair and clothing: twelve guests, two larger guests, two crew in navy polos and one maintenance tech in orange. Walking, standing, seated and signalling poses are procedural. No motion capture is used.
 
 The [PanelView Standard manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711-um014_-en-p.pdf) describes the color palette, custom application screens, startup tests and the touch-only PanelView 600 (pp. 18, 48, 67, 239, 267–268). The game uses a 320 × 240 color raster, 20 × 30 pixel touch cells and original bitmap lettering. The supplied photo shows the enclosure. The ride-specific screens are a reconstruction.
 
@@ -156,6 +179,8 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - walk.js handles the first-person interface, mouse grabs, keyboard checks, map and touch input.
 - booth.js defines the twelve control positions and builds the 800T hardware. desk.js adds the faceplate, gauges, display, interaction surfaces and monitor hardware.
 - world.js draws the park, towers, cars, people, moving gates, hands and cameras, including the live render-to-texture video feed.
+- riders.js plans each load's guest incidents and resolves them at the seat, after the all-clear and at unload. It keeps the platform feed and the crew's hand signals.
+- people.js skins and poses the bundled MakeHuman people. people/ holds the generated data. Regenerate it with tools/people.py (see HANDOFF.md).
 - page.html defines the responsive layout, camera panel viewport and guide.
 - main.js connects the controls, gauges, audio and two simulations.
 - soak.mjs runs a scripted operator with random faults for hours of simulated time and reports any stall: `node soak.mjs [fault rate] [hours]`.

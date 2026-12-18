@@ -143,6 +143,16 @@ export function platform(getSim,view,blocked,io,sound){
    body.path=[];body.goal=null;body.lookGoal={yaw:Math.atan2(-body.x,body.z),pitch:-.24,tracking:true}
   }
  }
+ // Guest problems: talk, take a guest off (RELEASE signal), or STOP the cycle.
+ function guest(k){
+  const s=getSim()
+  if(s.runningDesk)return
+  if(!s.action(k)){sound('deny');const q=s.guestPrompt;tip(q?q.tip:k==='stopSignal'?'STOP is for a cycle in progress.':'No guest problem within reach.');return}
+  sound('click');lastNote=0
+ }
+ id('talk').onclick=()=>guest('talk')
+ id('remove').onclick=()=>guest('remove')
+ id('stopSig').onclick=()=>guest('stopSignal')
  id('magnet').onclick=()=>operate('magnet')
  id('signal').onclick=()=>operate('signal')
  hold(id('swing'),()=>operate('swing'))
@@ -250,6 +260,8 @@ export function platform(getSim,view,blocked,io,sound){
   }else{
    const k={KeyM:'magnet',KeyG:'swing',KeyC:'signal'}[e.code]
    if(k)operate(k)
+   const g={KeyI:'talk',KeyR:'remove',KeyX:'stopSignal'}[e.code]
+   if(g)guest(g)
    if(e.code==='KeyF'||e.code==='KeyT')beginPart(w.target,e.code==='KeyF'?'bar':'belt',null,e.code)
    if(e.code==='KeyN')next()
   }
@@ -323,6 +335,11 @@ export function platform(getSim,view,blocked,io,sound){
   id('swing').style.setProperty('--part',100*(a==='open'?s.entrance:1-s.entrance)+'%')
   id('swing').textContent=a==='open'?'Hold G to open':'Hold G to close'
   id('signal').hidden=a!=='signal'||!s.near
+  const q=s.guestPrompt
+  id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
+  id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)
+  if(q&&!pull){id('walktitle').textContent=q.title;id('walktip').textContent=q.tip}
+  else if(s.guestNote&&s.time<(s.guestNoteUntil||0)){id('walktip').textContent='Deal with the guest first.'}
   id('gateMark').setAttribute('transform','translate('+s.post.x+' '+s.post.z+')')
   id('nextSeat').hidden=complete||!ok
   id('actions').style.pointerEvents=pull?'none':''
