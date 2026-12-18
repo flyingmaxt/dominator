@@ -1,3 +1,4 @@
+import {careerScreens} from './careerui.js'
 import {stationBook} from './station.js'
 import {acknowledge} from './operations.js'
 import {startDay,clock,toggleTower,scenario} from './day.js'
@@ -253,6 +254,8 @@ function sound(k){
  if(k==='alarm'){tone(1046,.16,.07);tone(784,.2,.07,.18)}
  if(k==='cover'){noise(.045,5800,.22);tone(1650,.03,.05);noise(.06,2400,.18,.05)}
  if(k==='radio'){noise(.09,3400,.07);tone(1250,.05,.025,.02);noise(.05,2600,.05,.12)}
+ // Thunder a few seconds after the flash: a crack, then a long low roll.
+ if(k==='thunder'){const far=1.5+Math.random()*4;noise(.35,1800,.09,far);noise(3.8,240,.22,far+.1);tone(42,3.2,.08,far+.2,31)}
  if(k==='lower'||k==='vent'){hiss(2.4,1300,.1);tone(70,.5,.12,0,45)}
  if(k==='settle'){hiss(1.2,1700,.07);tone(64,.3,.16,1.1,40)}
  if(k==='jog'){noise(.4,900,.12);tone(90,.6,.06,0,120)}
@@ -261,7 +264,7 @@ let active=0,guided=true,look=false,faultsOn=true,nextBeep=0
 const states=[false,true].map((d,i)=>new Shift(d,k=>rideSound(i,k)))
 let sim=states[0],view
 try{view=world($('canvas'))}catch(e){overlay.hidden=false;overlay.innerHTML='<p>Open in a WebGL-capable browser to see the ride.</p>';console.error(e)}
-const blocked=()=>paused||help.open||roles.open||id('log').open
+const blocked=()=>paused||help.open||roles.open||id('log').open||id('career').open||id('review').open
 function clearPress(){held=false;sim.hold=0}
 let pending=0,started=false,watching=false,fast=false
 const selectors=[...roles.querySelectorAll('.switch button')]
@@ -272,25 +275,33 @@ selectors.forEach((b,i)=>b.onclick=()=>choose(i))
 function showRoles(){
  book.stop()
  if(!readout.hidden)zoomLCD(false)
- choose(active);id('cancelShift').hidden=!started;roles.showModal();suspend()
+ choose(active);id('cancelShift').hidden=!started
+ careerMode.teaser()
+ if(careerMode.active)id('careerTeaser').textContent='Career shift in progress. Starting another shift now counts as leaving your post.'
+ id('careerOpen').disabled=careerMode.active
+ roles.showModal();suspend()
 }
 roles.oncancel=e=>{if(!started)e.preventDefault()}
 roles.onclose=suspend
 id('newShift').onclick=showRoles
 id('cancelShift').onclick=()=>roles.close()
-for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
+for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
+// over: settings a career shift fixes instead of the shift dialog.
+function startShift(job,over={}){
+ careerMode.leave()
+ const b={dataset:{job}}
  watching=fast=false;document.body.classList.remove('watching')
- initSound();roles.close();foot.reset();clearPress();active=pending;started=true
- faultsOn=id('risk').value
+ initSound();roles.close();foot.reset();clearPress();active=over.tower??pending;started=true
+ faultsOn=over.risk??id('risk').value
  states.forEach((_,i)=>states[i]=new Shift(!!i,k=>rideSound(i,k),i===active?(b.dataset.job==='maintenance'?'operator':b.dataset.job):'staff'))
  const current=states[active],other=states[1-active]
- current.program=id('programPick').value
+ current.program=over.program??id('programPick').value
  states.forEach((s,i)=>Object.defineProperty(s,'neighbor',{value:states[1-i]}))
- startDay(states,+id('startHour').value,+id('crowd').value,id('weather').value)
- other.closed=id('neighbor').value==='closed'
- current.tutorial=id('training').checked
+ startDay(states,over.startHour??+id('startHour').value,over.crowd??+id('crowd').value,over.weather??id('weather').value,over.day||{})
+ other.closed=(over.neighbor??id('neighbor').value)==='closed'
+ current.tutorial=over.tutorial??id('training').checked
  current.faultRate=Number(faultsOn)||0
- const guests=id('guests').value
+ const guests=over.guests??id('guests').value
  // Both towers' guests behave the same way. Practice picks one problem for every load.
  states.forEach(s=>{s.issueRate=ISSUE_RATES[guests]??ISSUE_RATES.normal})
  if(!(guests in ISSUE_RATES))current.forceIssue=guests
@@ -304,8 +315,8 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  sim=states[active];errorUntil=gaugeTime=0;gauges.length=0;previous=0
  id('job').textContent=(active?'Turbo Drop':'Space Shot')+'  /  '+(sim.runningDesk?'Operator':'Load attendant')
  id('job').style.borderColor=active?'#27ccaf':'#f45456'
- book.start(sim,b.dataset.job)
- guided=!sim.expert
+ book.start(sim,b.dataset.job,over.expert)
+ guided=over.hints??!sim.expert
  document.body.classList.toggle('expert',sim.expert)
  set(id('hints'),guided?'Hints on':'Hints off');id('hints').setAttribute('aria-pressed',String(guided))
  view?.select(active);foot.spawn();firstPerson()
@@ -321,6 +332,7 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  if(paused)pause()
 }
 const book=stationBook(()=>sim,{blocked,phone:callMaint,enabled:()=>enabled})
+const careerMode=careerScreens({startShift,takePost,postFree,getSim:()=>sim,roles})
 let warning=''
 const foot=platform(()=>sim,view,()=>blocked()||watching,{
  init:initSound,release:clearPress,guided:()=>guided,
@@ -420,8 +432,9 @@ function report(){
   b.disabled=s.closing||s.opening
   b.onclick=()=>{toggleTower(s);report()}
  }
- id('relief').disabled=!postFree(sim)||sim.role==='staff'
- id('transfer').disabled=!states.every(postFree)||sim.role==='staff'
+ // A career shift rotates on its own schedule.
+ id('relief').disabled=careerMode.active||!postFree(sim)||sim.role==='staff'
+ id('transfer').disabled=careerMode.active||!states.every(postFree)||sim.role==='staff'
  set(id('reliefNote'),'Change jobs at an empty station after unloading. Both stations must be empty to swap towers. Closing a queue lets the current group finish.')
 }
 id('shiftLog').onclick=()=>{if(!blocked()){report();log.showModal();suspend()}}
@@ -429,16 +442,20 @@ log.onclose=suspend
 id('logClose').onclick=()=>log.close()
 id('immersive').onchange=()=>document.body.classList.toggle('immersive',id('immersive').checked)
 function relief(swap){
- const job=sim.role
+ takePost(swap?1-active:active,swap?sim.role:sim.role==='operator'?'attendant':'operator')
+}
+// Hand the current post to the simulated crew and take another, on either tower.
+function takePost(tower,job){
  book.open(null)
  if(watching)observe(false)
  book.stop();foot.reset();sim.body=null;sim.pushing=false
- if(swap){
-  const next=states[1-active]
+ if(tower!==active){
+  const next=states[tower]
   next.faultRate=sim.faultRate;sim.faultRate=0;sim.role='staff'
-  active=1-active;sim=next;sim.role=job
-  if(!sim.duty)book.start(sim,job)
- }else sim.role=job==='operator'?'attendant':'operator'
+  active=tower;sim=next
+ }
+ sim.role=job
+ if(!sim.duty)book.start(sim,job)
  if(sim.role!=='operator'&&sim.scenario&&!['gate','prox'].includes(sim.scenario.id))sim.scenario=null
  id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / '+(sim.runningDesk?'Operator':'Load attendant')
  id('job').style.borderColor=active?'#27ccaf':'#f45456'
@@ -707,7 +724,7 @@ function loop(now){
   if(wind){
    const now=audio.currentTime,travelling=Math.abs(sim.v),inside=!!(foot.get()||['operator','booth'].includes($('main').dataset.mode))&&sim.runningDesk&&!watching
    const rider=$('main').dataset.mode==='rider'&&sim.runningDesk
-   const hiss=(filling(sim)?.04+.17*Math.min(1,(sim.flow||0)*4):.012+.001*sim.wind)+sim.pneumatics.leak*5+(sim.weather==='rain'?(inside?.018:.058):0)
+   const hiss=(filling(sim)?.04+.17*Math.min(1,(sim.flow||0)*4):.012+.001*sim.wind)+sim.pneumatics.leak*5+(sim.weather==='rain'||sim.storm&&sim.time>sim.storm.strikes[0]-150&&sim.time<sim.storm.strikes.at(-1)+420?(inside?.018:.058):0)
    wind.gain.setTargetAtTime(hiss+travelling*(rider?.028:inside?.005:.014),now,.135)
    rumble.gain.setTargetAtTime(.012+travelling*.011+(sim.phase==='lift'?.14:0),now,.15)
    const running=sim.comps?sim.comps.filter(c=>c.run).length:sim.power&&sim.air<.995?2:0
@@ -717,7 +734,7 @@ function loop(now){
    crowdBed.gain.setTargetAtTime(inside?.03:.05,now,.5)
    ambience(rider?.4+.6*Math.max(0,1-sim.height/20):1)
   }
-  if(now-uiTime>42){paint();uiTime=now}
+  if(now-uiTime>42){paint();careerMode.step();uiTime=now}
  }
  if(!blocked()||now-lastDraw>500){view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked})
   if(watching){

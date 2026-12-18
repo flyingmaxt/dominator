@@ -188,7 +188,7 @@ export function drawPanel(c,s){
    write(lbs(v),i*80+2,y+19,76,8,yellow)
   })
  }
- const msg=s.noticeUntil>s.time&&!/CREW|SIGNOFF|STARTUP CHECK|UNLOAD IN PROGRESS|CAR OCCUPIED|STATION CLOSED|SERVICE ACTIVE/.test(s.notice)?s.notice:''
+ const msg=s.noticeUntil>s.time&&s.noticeSensed!==false?s.notice:''
  const fault=alarm&&p!==1
  const state=msg|| (fault?'F'+alarm.code+' '+alarm.text:stationStatus(s))
  const urgent=s.stop||fault&&!msg

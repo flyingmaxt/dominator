@@ -26,6 +26,10 @@ export function ticket(f){
  return null
 }
 export const zones=['Booth','Carriage','Platform','Air plant']
+// The intermittent work order is on seat 07's closed switch (index 6). While
+// the fault is active the contact drops out for 12 of every 41 PLC scans.
+export const intermittentSeat=6
+export const intermittentOpen=(s,i)=>i===intermittentSeat&&s.faults.some(f=>f.active&&f.id==='intermittent')&&s.plc.scans%41<=11
 export const parts=Object.values(jobs).map(j=>j[4])
 export const instruments=[...new Set(Object.values(jobs).map(j=>j[2]))]
 export const newShop=()=>({ledger:[],hours:0,cycles:0,wear:[0,0,0,0],locks:Array(12).fill(0),valves:0,overheat:0,maxTemp:0,compressors:[0,0],blocked:[],job:null,player:false})

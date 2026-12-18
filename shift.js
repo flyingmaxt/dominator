@@ -1,4 +1,5 @@
-import {admitParty,resolveParty} from './passengers.js'
+import {admitParty,resolveParty,heightLook} from './passengers.js'
+import {noteConduct} from './conduct.js'
 import {newShop,wear,journal} from './workshop.js'
 import {newController,scan} from './controller.js'
 import {newAir,airStep} from './air.js'
@@ -40,6 +41,11 @@ export class Shift extends Simulator{
   if(p==='idle')this.slowDown=false
   if(p==='flight'||p==='lift'){
    const st=this.stats
+   if(this.weatherHold)noteConduct(this,'weatherDispatch','','operator')
+   // Dispatch spacing only counts while a full group was waiting: an empty
+   // queue is not the crew's pace.
+   if(st.last!=null&&st.busy)(st.busyIntervals??=[]).push(this.time-st.last)
+   st.busy=this.line.people.length+this.line.fast.length>=12
    if(st.last!=null)st.interval=this.time-st.last
    st.last=this.time;st.dispatches++
   }
@@ -152,6 +158,8 @@ export class Shift extends Simulator{
    return this.exitGate<1?'openExit':'unloading'
   }
   if(this.crewSignal)return 'hold'
+  // Weather hold: nobody boards. Secure the load gate and wait for Park Ops.
+  if(this.weatherHold&&!this.count)return this.gate?'close':!this.magnet?'latch':''
   if(!this.count&&(this.bar||this.loadingMotion)&&!this.closingCall)return ''
   if(!this.called)return 'call'
   if(find(this,'gate')&&this.count&&this.magnet&&!this.gateCheck)return 'relatch'
@@ -173,6 +181,7 @@ export class Shift extends Simulator{
   return ({call:'load',lower:'bars',charge:this.air>.97&&this.secured?'weigh':''})[this.task]||''
  }
  get hint(){
+  if(this.weatherHold&&this.run&&!this.count&&this.phase==='idle'&&!this.gate&&this.magnet)return ['Weather hold','Lightning within 10 miles. The queue stays closed until Park Ops lifts the hold, 30 minutes after the last strike.']
   if(this.closed&&!this.count&&this.run&&this.phase==='idle')return this.closing?['Closed for the day','Choose New shift to start another day.']:['Tower closed','Use Shift log to reopen this tower.']
   if(this.role==='operator')return operatorHint(this)
   if(this.stop)return ['Emergency stop',this.phase!=='idle'?'Waiting for the car and crew to stop.':'Operator resetting the ride.']
@@ -341,16 +350,19 @@ export class Shift extends Simulator{
   if(this.role==='operator')return request(this,k)
   if(k==='boost'&&this.ready&&this.hold>=1)return request(this,k,true)
   if(this.role==='attendant'){
-   if(k==='talk'&&this.encounter&&this.near)return resolveParty(this)
+   if(this.encounter&&this.near&&(k==='talk'||k==='remove'&&this.encounter.kind==='height'))return resolveParty(this,this.encounter.kind==='height'?k==='talk'?'admit':'refuse':undefined)
    if(k==='talk'||k==='remove')return this.guestAction(k)
    if(k==='stopSignal')return this.stopSignal()
-   if(k==='hand')return this.handSignalKey()
+   if(k==='hand'||k==='fist')return this.handSignalKey(k==='fist'?'lock':'clear')
    if(k==='signalUp'){this.clearKey=false;return true}
    if(this.gripping)return false
    const a=this.task
    if(['magnet','exitMagnet','signal'].includes(k)){
     if(this.panelIssue(k))return false
-    if(k==='magnet')this.switchMagnet()
+    if(k==='magnet'){
+     if(this.weatherHold&&this.magnet&&!this.count&&!this.weatherHold.noted){this.weatherHold.noted=true;noteConduct(this,'weatherSlow','load gate unlocked','attendant')}
+     this.switchMagnet()
+    }
     else if(k==='exitMagnet')this.switchExit()
     else if(a==='signal')this.signal()
     else this.clearKey=true
@@ -370,6 +382,7 @@ export class Shift extends Simulator{
   if(this.role!=='attendant'||!this.body)return null
   if(this.encounter&&this.near){
    const e=this.encounter
+   if(e.kind==='height')return {seat:-1,title:'At the 48 in marker · '+heightLook(e.p.heightIn),tip:'Rides · I    Too short · R',keys:['talk','remove']}
    return {seat:-1,title:e.question,tip:e.action+' · I',keys:['talk']}
   }
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
@@ -427,11 +440,19 @@ export class Shift extends Simulator{
  // The player attendant's hand signal: a closed fist when everyone is seated
  // (lock the restraints), a thumbs up while holding the ENABLE button. The booth
  // only acts on what it can see.
- handSignalKey(){
+ handSignalKey(kind='clear'){
   if(!inView(this.body,this.drop))return false
   const pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
-  if(this.task==='lower'&&this.relock){this.playerHand='lock';return true}
+  if(kind==='lock')return this.task==='lower'&&this.relock?(this.playerHand='lock',true):false
   if(this.crewClear&&!this.done&&pre&&this.height<.3){this.playerHand='clear';return true}
+  // A thumbs up with seats still unchecked. The booth cannot act on it
+  // without ENABLE, but it is the wrong signal and gets written up.
+  if(this.count&&!this.done&&this.phase==='idle'&&this.bar===1&&this.checked<12&&this.prematureAt!==this.cycles){
+   this.prematureAt=this.cycles
+   noteConduct(this,'prematureClear',this.checked+' of 12 checked','attendant')
+   feed(this,'Thumbs up given with '+(12-this.checked)+' seat'+(this.checked===11?'':'s')+' unchecked. The booth waits for ENABLE.')
+   return true
+  }
   return false
  }
  // The attendant's STOP hand signal to the booth.
@@ -515,7 +536,7 @@ export class Shift extends Simulator{
    if(a==='lockExit'&&this.crewAt('stand')&&this.cool>1.12)this.switchExit()
    if((a==='openExit'||a==='closeExit')&&this.crewAt('exit')&&this.cool>.65)this.exitPushing=true
    if(a==='signal'&&this.crewAt('stand')&&this.cool>1.12)this.signal()
-   this.clearKey=this.crewClear&&this.crewSignal!=='stop'&&!this.done&&pre&&this.crewAt('stand')
+   this.clearKey=this.crewClear&&this.crewSignal!=='stop'&&!this.done&&pre&&!this.weatherHold&&this.crewAt('stand')
   }
   if(this.exitPushing){
    if(['openExit','closeExit'].includes(a)&&(op||this.atExit))this.positionExit(Math.max(0,Math.min(1,this.exitGate+(a==='openExit'?1:-1)/360)))
@@ -596,6 +617,7 @@ export class Shift extends Simulator{
   if(this.key==='maint'&&this.done&&this.phase==='idle'&&!this.bar){this.done=false;this.clear()}
   // Maintenance needs the car empty: the crew closes the queue gate and walks off anyone
   // seated but not yet locked in. Locked riders wait for the operator to release them.
+  if(this.weatherHold&&this.count&&!this.done&&this.phase==='idle'&&!this.bar&&this.height<.006&&!this.gate&&this.magnet&&!this.settling&&!this.loadingMotion)this.unloadRequested=true
   if(techNeedsEmpty(this)){
    if(pending(this)&&!this.closingCall){this.admit=false;this.closingCall=true;this.cool=0}
    if(this.count&&!this.done&&this.phase==='idle'&&!this.bar&&this.height<.006&&!this.gate&&this.magnet&&!this.settling)this.unloadRequested=true
@@ -766,7 +788,9 @@ export class Shift extends Simulator{
   if(aiDesk){
    if(a==='hold'&&seen(this,'release',1.6)&&this.bar&&!inhibit(this,'bars'))request(this,'bars',true)
    if(a==='lower'&&(this.relock?seen(this,'lock',1):this.time-this.lowerSince>1.2)&&!inhibit(this,'bars'))request(this,'bars',true)
-   if(a==='charge'&&this.secured&&seen(this,'clear',.8)&&!inhibit(this,'weigh'))request(this,'weigh',true)
+   if(a==='charge'&&this.secured&&seen(this,'clear',.8)&&!this.weatherHold&&!inhibit(this,'weigh'))request(this,'weigh',true)
+   // Weather hold: a loaded car at the station is released and unloaded.
+   if(this.weatherHold&&this.bar===1&&this.count&&!this.done&&this.phase==='idle'&&this.height<.006&&!inhibit(this,'bars'))request(this,'bars',true)
   }
  }
 }

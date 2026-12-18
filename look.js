@@ -211,7 +211,10 @@ export function pipeline(renderer,scene,camera,{quality}={}){
  composer.addPass(base);composer.addPass(ao);composer.addPass(bloom);composer.addPass(output)
  // auto adapts to the machine; high, balanced and fast are fixed choices.
  const modes={high:0,balanced:1,fast:3}
- let mode=modes[quality]!==undefined?quality:'auto',level=modes[mode]??0,slow=0,ema=16,gbuffer=null
+ // Phones, tablets and low-core laptops start one step down in auto, so the
+ // first seconds are not spent stuttering before the governor reacts.
+ const modest=typeof navigator!=='undefined'&&((navigator.hardwareConcurrency||8)<=4||matchMedia?.('(pointer:coarse)').matches)
+ let mode=modes[quality]!==undefined?quality:'auto',level=modes[mode]??(modest?1:0),slow=0,ema=16,gbuffer=null
  function apply(){ao.enabled=level<1;bloom.enabled=level<2}
  apply()
  return {

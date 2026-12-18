@@ -1,3 +1,4 @@
+import {intermittentOpen} from './workshop.js'
 // A simulated input card sampled every four 240 Hz steps. Contacts drop on
 // loss of proof. Pick-up needs consecutive good scans. The physical stops
 // and raw permissives still take effect between scans.
@@ -25,11 +26,11 @@ export function scan(s){
   const b=s.bankSeats[i],teeth=8+(i%3)
   c.ratchets[i]=Math.floor(b.bar*teeth)
   let prox=c.online&&c.ratchets[i]===teeth,pawl=c.online&&s.bar===1
-  for(const f of s.faults)if(f.active&&(f.seat===i||f.id==='intermittent'&&i===6)){
+  for(const f of s.faults)if(f.active&&f.seat===i){
    if(f.id==='prox')prox=false
    if(f.id==='pawl')pawl=false
-   if(f.id==='intermittent')prox=prox&&c.scans%41>11
   }
+  if(intermittentOpen(s,i))prox=false
   c.contacts[i]=contact(c.contacts[i],prox,4)
   c.contacts[12+i]=contact(c.contacts[12+i],pawl,4)
   if(c.contacts[i]>=2+(i%3))closed|=1<<i

@@ -137,10 +137,10 @@ export function stationBook(get,io){
   paint()
  })
  window.addEventListener('pagehide',()=>{if(get().duty)store(get());pa.silence()})
- return {paint,open,stop:pa.silence,start(s,role){
+ return {paint,open,stop:pa.silence,start(s,role,expert){
   restore(s);prior=null;saved=0
   s.roster=roster(Number(s.drop));s.crewPace=s.roster.pace
-  s.expert=$('expert').checked
+  s.expert=expert??$('expert').checked
   startPost(s,role,$('workPick').value)
   open(role==='maintenance'?'Service':s.duty.stage==='opening'?'Rounds':null)
  }}

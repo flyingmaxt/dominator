@@ -166,16 +166,17 @@ export function platform(getSim,view,blocked,io,sound){
  }
  // Dorney hand signals: a closed fist to lock, a thumbs up while holding ENABLE.
  // The booth only sees them from the front of the platform.
- function signalBooth(){
+ function signalBooth(k='hand'){
   const s=getSim()
   if(s.runningDesk)return
-  if(!s.action('hand')){sound('deny');tip(inView(body,s.drop)?'No hand signal needed right now.':'Signal from your stand in the safe zone, where the booth can see you · B');return}
+  if(!s.action(k)){sound('deny');tip(!inView(body,s.drop)?'Signal from your stand in the safe zone, where the booth can see you · B':k==='fist'?'No lock signal needed. The fist is only for relocking after a RELEASE or STOP.':'Thumbs up only once every seat is checked and you hold ENABLE.');return}
   sound('click');lastNote=0
  }
  id('talk').onclick=()=>guest('talk')
  id('remove').onclick=()=>guest('remove')
  id('stopSig').onclick=()=>guest('stopSignal')
  id('hand').onclick=()=>signalBooth()
+ id('fist').onclick=()=>signalBooth('fist')
  id('magnet').onclick=()=>operate('magnet')
  id('exitMagnet').onclick=()=>operate('exitMagnet')
  // ENABLE is a maintained button: it counts only while held.
@@ -292,6 +293,7 @@ export function platform(getSim,view,blocked,io,sound){
    const g={KeyI:'talk',KeyR:'remove',KeyX:'stopSignal'}[e.code]
    if(g)guest(g)
    if(e.code==='KeyH')signalBooth()
+   if(e.code==='KeyJ')signalBooth('fist')
    if(e.code==='KeyF'||e.code==='KeyT')beginPart(w.target,e.code==='KeyF'?'bar':'belt',null,e.code)
    if(e.code==='KeyN')next()
   }
@@ -370,9 +372,17 @@ export function platform(getSim,view,blocked,io,sound){
   id('signal').textContent=s.clearHeld?'Holding ENABLE · C':'Hold ENABLE · C'
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
+  const measuring=s.encounter?.kind==='height'&&q?.seat===-1
+  id('talk').textContent=measuring?'Rides · I':'Talk to guest · I'
+  id('remove').textContent=measuring?'Too short · R':'Guest off · RELEASE · R'
   id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)
-  id('hand').hidden=!(a==='lower'&&s.relock&&!s.playerHand||s.crewClear&&!s.done&&s.phase==='idle'&&s.playerHand!=='clear')
-  id('hand').textContent=a==='lower'?'Closed fist · LOCK · H':'Thumbs up · ALL CLEAR · H'
+  // Both signals are offered whenever a loaded car sits at the station: the
+  // attendant decides which one the moment calls for.
+  const loaded=s.count>0&&s.phase==='idle'&&!s.done&&s.height<.3
+  id('hand').hidden=!(loaded&&s.bar===1&&s.playerHand!=='clear')
+  id('fist').hidden=!(loaded&&s.bar<1&&!s.playerHand&&!s.gate)
+  id('hand').textContent='Thumbs up · ALL CLEAR · H'
+  id('fist').textContent='Closed fist · LOCK · J'
   if(q&&!pull){id('walktitle').textContent=q.title;id('walktip').textContent=q.tip}
   else if(s.guestNote&&s.time<(s.guestNoteUntil||0)){id('walktip').textContent='Deal with the guest first.'}
   id('gateMark').setAttribute('transform','translate('+s.post.x+' '+s.post.z+')')

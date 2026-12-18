@@ -218,6 +218,11 @@ export function operatorHint(s){
   return ['Emergency stop',p==='idle'?'Release complete. Press RESET STOP, then FAULT RESET.':'Car returning to the station.']
  }
  if(f)return ['Fault F'+f.code,f.text+(f.active?' · check the PLC':' · condition cleared, reset to continue')]
+ // Park Ops called the hold on the booth phone. The PLC knows nothing of it.
+ if(s.weatherHold&&p==='idle'&&s.height<.006){
+  if(s.count&&!s.done&&s.bar)return ['Weather hold','Lightning within 10 miles. Do not dispatch. Turn RESTRAINTS to RELEASE so the crew can unload.']
+  if(!s.count)return ['Weather hold','Station clear. Wait for Park Ops to lift the hold, 30 minutes after the last strike.']
+ }
  if(maint(s)){
   if(p==='jog')return ['Maintenance jog',Math.round(s.height/.3048)+' ft · MAINT DOWN lowers the car.']
   if(p!=='idle')return ['Maintenance test',stationStatus(s)]
@@ -262,6 +267,10 @@ export function operatorHint(s){
 function openCover(s,k){
  s.cover[k]=1;s.coverAt[k]=s.time;s.event('cover')
 }
+// Refusals that come from crew procedure rather than a PLC input. They stay
+// on the operator's hint line and never reach the PanelView message bar.
+export const unsensed=new Set(['CREW ON PLATFORM','UNLOAD IN PROGRESS','CAR OCCUPIED','STATION CLOSED','STARTUP CHECK DUE','SERVICE ACTIVE','SERVICE SIGNOFF DUE','LC CAL · CAR OCCUPIED'])
+function notify(s,text,reason=text){s.notice=text;s.noticeUntil=s.time+3.5;s.noticeSensed=!unsensed.has(reason)}
 export function request(s,k,internal=false){
  if(!internal&&s.role!=='operator')return false
  // Hinged guards: the first press only lifts the cover, so the button under it stays out.
@@ -275,8 +284,10 @@ export function request(s,k,internal=false){
   if(!internal&&['bars','mode','power','program'].includes(k)){
    s.plc.rejected=k;s.plc.returnAt=s.time+.32
   }
-  s.notice=label(k)+' · '+issue;s.noticeUntil=s.time+3.5
+  notify(s,label(k)+' · '+issue,issue)
   record(s,s.notice)
+  // Out-of-sequence presses by the player, for the shift evaluation.
+  if(!internal&&!['lamp','fault','reset','ack'].includes(k))s.denied=(s.denied||0)+1
   return false
  }
  if(s.plc.rejected===k)s.plc.rejected=null
@@ -360,7 +371,7 @@ export function request(s,k,internal=false){
    if(s.hold<1&&!s.sequence)return false
    s.sequence=false
    s.hold=0
-   if(!faultEvent(s,'launch')){s.notice='LAUNCH · '+blocks(s,'launch');s.noticeUntil=s.time+3.5;return false}
+   if(!faultEvent(s,'launch')){notify(s,'LAUNCH · '+blocks(s,'launch'),blocks(s,'launch'));return false}
    s.delay=.75+Math.random()*1.65;s.mode(s.drop?'lift':'delay');msg=s.drop?'DISPATCH · LIFT':'LAUNCH'
    break
  }
@@ -371,7 +382,7 @@ export function request(s,k,internal=false){
 export function touchKey(s,k){
  if(s.role!=='operator'||!s.power||!s.plc.link||s.time<s.bootUntil)return ''
  const m=maint(s)
- const say=(text,ok=true)=>{s.notice=text;s.noticeUntil=s.time+3.5;record(s,text);return ok?text:''}
+ const say=(text,ok=true)=>{notify(s,text);record(s,text);return ok?text:''}
  if(k==='ack'){for(const f of s.faults){if(!f.acked)record(s,'F'+f.code+' ACK',true);f.acked=true}s.silenced=true;return say('ALARMS ACKNOWLEDGED')}
  if(k==='silence'){s.silenced=true;return 'HORN SILENCED'}
  if(k==='hist'){s.showHistory=!s.showHistory;s.historyPage=0;return 'VIEW'}

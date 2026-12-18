@@ -1,4 +1,4 @@
-import {jobs,jobOpened,repaired,wear,hourMeter,benchReady,journal} from './workshop.js'
+import {jobs,jobOpened,repaired,wear,hourMeter,benchReady,journal,intermittentOpen} from './workshop.js'
 import {layout} from './platform.js'
 import {record,radio} from './console.js'
 
@@ -102,12 +102,12 @@ export function maintReset(s){
  return n
 }
 // Per-seat restraint inputs: bar past minimum closed, and pawl engaged once the car is locked.
-export const proxOK=(s,i)=>s.bankSeats[i].bar===1&&!(i===6&&s.shop.job?.id==='intermittent'&&s.shop.job.active&&s.plc.scans%41<=11)&&!find(s,'prox',i)?.active
+export const proxOK=(s,i)=>s.bankSeats[i].bar===1&&!intermittentOpen(s,i)&&!find(s,'prox',i)?.active
 export const pawlOK=(s,i)=>s.bar===1&&!find(s,'pawl',i)?.active
 // Maintenance has the crew hold the line until the car is empty for a bench repair.
 export const techNeedsEmpty=s=>!!s.tech?.job&&(s.shop.player||repairs[s.tech.job.id]?.needs==='empty')
 // The ride is down: the crew unloads rather than reseats when restraints are released.
-export const rideDown=s=>techNeedsEmpty(s)||s.faults.some(f=>f.active&&['wind','valve','brake'].includes(f.id))
+export const rideDown=s=>techNeedsEmpty(s)||!!s.weatherHold||s.faults.some(f=>f.active&&['wind','valve','brake'].includes(f.id))
 export const entryLocked=s=>s.magnet&&!s.plc.magnetFault&&!s.gate&&!find(s,'gate')
 // UNLOAD GATE magnet energised on a closed gate.
 export const exitLocked=s=>s.exitMagnet!==false&&s.exit===0

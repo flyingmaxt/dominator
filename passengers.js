@@ -1,4 +1,5 @@
 import {feed} from './riders.js'
+import {noteConduct} from './conduct.js'
 
 // Repeatable traits independent of equipment fault draws.
 export function profile(id,party){
@@ -37,17 +38,29 @@ export function admitParty(s){
  if(s.role!=='attendant'&&s.time>=s.encounter.until)resolveParty(s)
  return false
 }
-export function resolveParty(s){
+// What the attendant sees with the guest standing at the 48 in marker.
+export function heightLook(inches){
+ const d=inches-48
+ return d<=-2?'Head clearly below the 48 in bar':d===-1?'Top of head about an inch under the bar':d===0?'Head just touches the bar':d===1?'Head just clears the bar':'Head well above the bar'
+}
+// choice is the player attendant's call at the marker: 'admit' or 'refuse'.
+// The simulated attendant always measures correctly.
+export function resolveParty(s,choice){
  const e=s.encounter
  if(!e||s.phase!=='idle'||!s.run||s.stop)return false
  const people=s.line.people
  let answer=e.answer
  if(e.kind==='height'){
-  if(e.p.heightIn<48){
+  const short=e.p.heightIn<48,refuse=choice?choice==='refuse':short
+  if(refuse){
    const count=people.filter(p=>p.party===e.p.party).length
    people.splice(0,count);s.line.departed+=count;s.line.staged=0
    if(s.closing&&!people.length&&!s.line.overflow.length){s.closingCall=true;s.admit=false}
-  }else answer='Height verified at '+e.p.heightIn+' inches.'
+   if(!short){noteConduct(s,'heightRefused',e.p.heightIn+' in','attendant');answer='The guest measured '+e.p.heightIn+' in. The family leaves upset and asks for guest relations.'}
+  }else{
+   if(short)noteConduct(s,'heightAdmit',e.p.heightIn+' in','attendant')
+   answer=short?'Guest waved through at '+e.p.heightIn+' inches.':'Height verified at '+e.p.heightIn+' inches.'
+  }
  }
  if(e.kind==='party'){
   const cut=people.findIndex(g=>g.party===e.group)

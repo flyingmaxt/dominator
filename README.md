@@ -35,11 +35,24 @@ Choose a **Maintenance case** on the shift screen and start **Maintenance**. Thi
 
 The cases, diagnostics, parts and test requirements are fictional gameplay. These instructions only apply to the simulator.
 
+## Career mode
+
+Choose **Career · clock in** on the shift screen to work a season on the two towers. Enter a name and you are hired for the season as a Ride Attendant Trainee. Your record stays in this browser.
+
+- **Schedule.** The park runs weekends in May and September, daily from June to August and Friday to Sunday in October. Each career shift is a real date with park hours, attendance (weekends, July and holidays are busiest) and the day's weather. The card lists your rotations and the supervisor's notes: a storm forecast, the other tower down, a heavy day or a training shift.
+- **Rotations.** Crews rotate positions every half hour. A shift plays two 30-minute rotations from the busiest part of your scheduled day, usually the attendant and booth positions on one tower. When a rotation is up, the header shows **relief waiting**. Finish the load in hand. Relief takes over once the station is empty, and you move to your next position. The last rotation ends the shift. Leading the opening or closing shift adds the morning inspection or the closing walk.
+- **Training and sign-off.** You train on one position at a time: Space Shot attendant, Turbo Drop attendant, Space Shot booth, then Turbo Drop booth. Hints stay on while a trainer shadows you. Two separate training shifts scoring 75 or better with no safety event earn the certification. Once you hold all four positions, six shifts in a row at 85 or better with no active points earn **Lead Ride Operator**.
+- **Evaluation.** Each rotation is scored on **safety**, **procedure** (out-of-sequence presses, ignored signals), **guests** (people leaving the line, unclaimed items, wrongful height refusals, a stalled queue) and **pace** (time between dispatches with a full queue, against the simulated crew's 165 seconds). A safety event of 8 points or more caps the rotation at 55. A ride standing idle with a full queue caps it at 60.
+- **Discipline.** Safety events add points: 10 for dispatching against a STOP, 12 for dispatching during a weather hold, 8 for admitting a guest under 48 in or launching with a loose article you missed, 4 when the attendant has to use the platform E-stop because the booth was slow, and 3 for a thumbs up before every seat is checked, unlocking the load gate during a weather hold or leaving your post. Six active points mean documented coaching, 12 a written warning, 18 a final warning and 24 termination. A serious event also suspends that certification until you retrain. Each shift with no events retires three points.
+- **Pay.** Trainees earn $15.00 an hour, attendants $15.50, operators $16.25 and leads $17.50, plus $0.25 for every 20 shifts. You are paid for the scheduled hours of the shift, and only half if you leave your post. Starting another shift during a career shift counts as leaving.
+
+The schedule, rates, scoring weights and discipline thresholds are game values, not Dorney Park or Six Flags policy.
+
 ## Graphics and sound
 
 The park renders with filmic tone mapping, a physically based sky with a matching sun, image-based reflections, ambient occlusion, soft bloom and a sun shadow that follows the active view. At the platform the shadow is sharp. From the Tower camera it covers the whole park, so the towers cast their full-length shadows. Painted steel, paving and lawns carry world-space weathering and rain streaks. Trees and hedges are built from leaf cards that sway in the wind. Cameras shake on the launch and buffet with speed, and the Rider view sinks slightly under load.
 
-The **Graphics** button in the header cycles Auto, High, Balanced and Fast. Auto starts at High and drops ambient occlusion, then bloom, then resolution if frames stay slow. The choice is remembered. Append `?quality=fast` (or `high`, `balanced`) to the file URL to force a level.
+The **Graphics** button in the header cycles Auto, High, Balanced and Fast. Auto starts at High (Balanced on phones, tablets and machines with four or fewer cores) and drops ambient occlusion, then bloom, then resolution if frames stay slow. Small parts cast no shadows, the shadow map refreshes at half rate unless the car or the shadow frame is moving, and guests far from the camera skip shadows and pose at a third of the frame rate. The choice is remembered. Append `?quality=fast` (or `high`, `balanced`) to the file URL to force a level.
 
 Sound adds a midway bed of crowd babble, birdsong and a passing coaster. Riders scream at the launch, again at the first drop on Space Shot, and at the release on Turbo Drop. The booth glass muffles outside sound while you are inside.
 
@@ -47,9 +60,15 @@ Sound adds a midway bed of crowd babble, birdsong and a passing coaster. Riders 
 
 Each tower starts with an empty queue. Guests enter from the covered midway, walk all three lanes with two U-turns, follow the feeder lane and stop at the boarding mark. New guests keep arriving while the previous group rides. The first full group takes about a minute to reach the gate. The first-person task panel shows the first guest’s remaining distance, then the number of riders waiting at the gate.
 
+Arrivals follow the day: a quiet first hour after opening, a peak in the early afternoon, a dip at dinner and a smaller evening bump. The queue closes at park closing (22:00 in free play, the scheduled close in Career) and the line already inside still rides.
+
+**Fast Lane** guests wait in a short lane beside the main line at the entrance and merge at the gate, about one for every four riders and never more than four a load. Six Flags lists Dominator on Dorney's Fast Lane. The share of Fast Lane holders and the merge ratio are game estimates.
+
+**Thunderstorms.** Choose Thunderstorms under weather (or get them on a Career day). On the first lightning strike within ten miles, Park Ops calls a weather hold on the booth phone. Admissions stop, a loaded car at the station is released and unloaded, and the queue starts to thin. The hold lifts 30 minutes after the last strike. Never dispatch during a hold. The 30-minute rule follows common lightning guidance; the ten-mile radius and the storm timing are game values.
+
 Choose **Watch queue** to follow the lead guest. Drag to orbit and scroll to zoom. The queue cameras hide canopy fabric to reveal the paths below. Back to post returns to your original position. **6× speed** advances both simulated towers while the group approaches. Normal speed and first-person view resume automatically when the group is ready. Queue lengths, arrival rates, group sizes and walking speeds are game estimates.
 
-At the front of the line, watch for height questions, groups asking to wait together, seat requests, loose shoes, buckle demonstrations, repeat riders, extra boarding time, mixed-up seats and forgotten wallets. As attendant, use **I** to handle the conversation. In the booth, let the simulated attendant resolve it. Use **Rider issues** to practice a particular situation.
+At the front of the line, watch for height checks, groups asking to wait together, seat requests, loose shoes, buckle demonstrations, repeat riders, extra boarding time, mixed-up seats and forgotten wallets. As attendant, use **I** to handle the conversation. A height check is your call: the guest stands at the 48 in marker and the prompt describes where the top of their head lands. Press **I** if they ride or **R** if they are too short. 48 in exactly meets the minimum. In the booth, let the simulated attendant resolve it. Use **Rider issues** to practice a particular situation.
 
 ## Booth operator
 
@@ -165,7 +184,7 @@ The booth and the platform only talk by hand signal, using Dorney's signals. Sig
 
 The booth acts on a signal only once it can see it. If it does not answer a STOP in time, the attendant presses the platform E-stop. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
 
-As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the thumbs up while you hold ENABLE, and the closed fist when the booth has to lock again after an issue. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the thumbs up while you hold ENABLE, and **J** gives the closed fist when the booth has to lock again after an issue. Both buttons appear whenever a loaded car is at the station: choosing the right one is your job. A thumbs up before all 12 seats are checked is written up, and the booth cannot act on it without ENABLE. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
 
 ### Load attendant procedure
 
@@ -176,7 +195,7 @@ The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GAT
 3. The riders leave. When all have left, close the unload gate, return to the panel, turn UNLOAD GATE to LOCK and LOAD GATE to UNLOCK (**U**, **M**).
 4. Walk to the load gate, open it and let the group board.
 5. When everyone is through, close the gate, return to the panel and turn LOAD GATE to LOCK.
-6. You can reverse the load gate switch while the gate is closed before clearance. The operator locks the restraints once the load gate shows locked, and you check every seat, starting with the nearest. After an issue (a guest taken off or a STOP), give the closed fist (**H**) so the booth locks again.
+6. You can reverse the load gate switch while the gate is closed before clearance. The operator locks the restraints once the load gate shows locked, and you check every seat, starting with the nearest. After an issue (a guest taken off or a STOP), give the closed fist (**J**) so the booth locks again.
 7. Leave through your crew gate, hold ENABLE (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ENABLE: the car will not launch, and a launch countdown already running is cancelled.
 
 The AI attendant follows the same steps when you play the booth.
@@ -198,6 +217,8 @@ This is an independent game for entertainment only. It does not provide operatin
 - [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The exact post layout and load sensors at Dorney remain unverified.
 
 Guests and crew are built offline by tools/people.py from [MakeHuman](http://www.makehumancommunity.org) assets that Data Collection AB, Joel Palmius and Jonas Hauquier released under CC0 1.0. They are read from the packed copies in the CC0 [`ara3d-data`](https://www.npmjs.com/package/ara3d-data) npm package. Each of the 17 bodies has its own build, height, skin, hair and clothing: twelve guests, two larger guests, two crew in navy polos and one maintenance tech in orange. Walking, standing, seated and signalling poses are procedural. No motion capture is used.
+
+- [Six Flags' Dorney Fast Lane page](https://sixflags.com/dorneypark/fast-lane) lists Dominator among the Fast Lane rides. Coasterpedia and Undercover Tourist list the 48 in minimum height.
 
 The [PanelView Standard manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711-um014_-en-p.pdf) describes the color palette, custom application screens, startup tests and the touch-only PanelView 600 (pp. 18, 48, 67, 239, 267–268). The game uses a 320 × 240 color raster, 20 × 30 pixel touch cells and original bitmap lettering. The supplied photo shows the enclosure. The ride-specific screens are a reconstruction.
 

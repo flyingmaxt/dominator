@@ -47,13 +47,31 @@ export class Line{
  constructor(drop){
   this.path=paths[Number(drop)]
   this.drop=drop;this.people=[];this.nextId=0;this.timer=0;this.buffer=0;this.staged=0;this.clock=0;this.demand=1;this.overflow=[];this.departed=0;this.party=0;this.remaining=0
+  // Fast Lane: a short parallel lane that merges at the load gate. share is the
+  // fraction of arrivals holding a Fast Lane pass.
+  this.fast=[];this.fastShare=0;this.fastTimer=6;this.fastServed=0
  }
- ready(n){return this.staged>=n}
+ // Merge ratio at the gate: about one Fast Lane guest for every three in the
+ // main line, never more than four a load.
+ fastQuota(n){
+  const waiting=this.fast.filter(p=>p.d<=this.fastSlot(this.fast.indexOf(p))+.01).length
+  return Math.min(waiting,n<3?0:Math.min(4,Math.round(n/4)))
+ }
+ fastSlot(i){return i*spacing}
+ ready(n){return this.staged>=n-this.fastQuota(n)}
+ // Where a Fast Lane guest stands: beside the main lane, offset to the outside.
+ fastSpot(d){
+  const p=this.path.at(Math.max(0,d)),side=this.drop?-1.05:1.05
+  return {x:p.x+Math.cos(p.heading)*side,z:p.z-Math.sin(p.heading)*side,heading:p.heading}
+ }
  get front(){return this.people[0]?.d??this.path.total}
  take(n){
   if(!this.ready(n))throw Error('Group still approaching')
+  const k=this.fastQuota(n)
   this.staged=0
-  return this.people.splice(0,n)
+  const merged=this.fast.splice(0,k)
+  this.fastServed+=k
+  return [...merged,...this.people.splice(0,n-k)]
  }
  update(dt,boarding,n){
   this.buffer+=dt
@@ -70,6 +88,17 @@ export class Line{
     this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,...profile(id,this.party)})
     this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+(this.drop?.8:0)):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
    }
+   this.fastTimer-=h*this.demand*this.fastShare
+   if(this.demand&&this.fastShare&&this.fastTimer<=0&&this.fast.length<4){
+    const id=this.nextId++
+    this.fast.push({id,party:++this.party,joined:this.clock,fastLane:true,bag:false,assistance:false,kg:48+Math.round(Math.random()*52),d:6,v:1.4,...profile(id,this.party)})
+    this.fastTimer=2.6+Math.random()*2.2
+   }
+   this.fast.forEach((p,i)=>{
+    const gap=Math.max(0,p.d-Math.max(this.fastSlot(i),i?this.fast[i-1].d+spacing:0))
+    p.v=Math.min(p.v+h*2.2,Math.min(p.pace,Math.sqrt(4*gap)))
+    p.d-=Math.min(gap,h*p.v)
+   })
    if(people.length<limit&&this.overflow.length&&(!people.length||people.at(-1).d<this.path.total-1.22)){
     people.push(this.overflow.shift())
    }

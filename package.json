@@ -7,6 +7,6 @@
   "type": "module",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs"
+    "test": "node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs && node day-tests.mjs && node career-tests.mjs"
   }
 }

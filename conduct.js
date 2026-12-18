@@ -1,0 +1,24 @@
+// What the player did on this shift that a supervisor would write down.
+// Points follow a progressive-discipline scale used by the career mode:
+// 0 is a coaching note, 3 a procedure miss, 8 and more a serious safety event.
+// Only the player's own post is recorded; simulated crew never earn points.
+export const codes={
+ stopIgnored:{points:10,title:'Dispatched against a STOP signal'},
+ slowStop:{points:4,title:'Slow response to a STOP signal'},
+ missedLoose:{points:8,title:'Dispatched with a loose article or open belt'},
+ prematureClear:{points:3,title:'All clear given before every seat was checked'},
+ heightAdmit:{points:8,title:'Admitted a guest under the 48 in minimum'},
+ heightRefused:{points:0,title:'Turned away a guest who met the height minimum'},
+ weatherDispatch:{points:12,title:'Dispatched during a weather hold'},
+ weatherSlow:{points:2,title:'Kept loading after a weather hold was called'},
+ abandoned:{points:3,title:'Left the post before relief arrived'},
+ unacknowledged:{points:0,title:'Hand signal not acknowledged'}
+}
+export function noteConduct(s,code,detail='',role){
+ if(role&&s.role!==role)return null
+ if(!codes[code])throw Error('Unknown conduct code '+code)
+ const entry={code,at:s.time,hour:s.hour??null,points:codes[code].points,text:codes[code].title+(detail?' · '+detail:'')}
+ ;(s.conduct??=[]).push(entry)
+ return entry
+}
+export const conductPoints=s=>(s.conduct||[]).reduce((sum,e)=>sum+e.points,0)

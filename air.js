@@ -7,7 +7,7 @@ export function newAir(){
 export function airStep(s,dt){
  const a=s.pneumatics
  const clock=s.hour??13
- a.ambient=19+7*Math.sin((clock-9)*Math.PI/12)+(s.weather==='hot'?10:s.weather==='rain'?-6:0)
+ a.ambient=19+7*Math.sin((clock-9)*Math.PI/12)+(s.weather==='hot'?10:s.weather==='rain'||s.weather==='storm'?-6:0)
  const duty=Number(s.comps[0].run)+Number(s.comps[1].run)
  a.receiver+=(a.ambient+8*duty-a.receiver)*dt/88
  a.tank+=(a.ambient-a.tank)*dt/44

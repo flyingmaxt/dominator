@@ -175,6 +175,29 @@ body.walk main{flex:1;min-width:0;width:100%}
  .inside #deskNav{right:9px;bottom:10px;top:auto}
  .walk{min-height:270px}
 }
+#career,#review{width:min(95vw,620px);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,28px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35;color:#e8f1f6}
+#career::backdrop,#review::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
+#career h2,#review h2{font-size:26px;letter-spacing:-.6px;margin:6px 0 4px}
+#career h3,#review h3{font-size:11px;color:#ffcb6d;letter-spacing:1.15px;text-transform:uppercase;margin:20px 0 8px}
+#career p,#review p{font-size:13px;line-height:1.5;color:#c7d6e2;margin:6px 0}
+.card{border:1px solid #ffffff26;background:#ffffff09;border-radius:10px;padding:14px 16px;margin-top:10px}
+.card strong{font-size:17px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+.facts div{background:#ffffff0c;border-radius:7px;padding:8px 10px;font-size:12px;color:#aebfcf}
+.facts b{display:block;font-size:15px;color:white;margin-top:2px}
+.rows div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid #acbfd11f;color:#c6d6e2}
+.rows b{color:white;text-align:right}
+.score{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;text-align:center}
+.score div{background:#ffffff0c;border-radius:7px;padding:8px 2px;font-size:11px;color:#aebfcf}
+.score b{display:block;font-size:20px;color:white}
+#career .go,#review .go,#careerOpen{background:#ffca68;color:#141a21;font-weight:700;border-radius:8px;padding:12px;width:100%;margin-top:12px}
+#careerOpen{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0 0 14px;gap:3px}
+#roles #careerOpen small{font-weight:500;color:#3a3020;font-size:12px;margin:0}
+#career .quiet,#review .quiet{background:#314353;color:#e8f1f6;border-radius:8px;padding:9px 12px;margin-top:10px}
+#career input{width:100%;padding:10px;border-radius:7px;border:1px solid #ffffff40;background:#0d1720;color:white;font-size:15px;margin-top:6px}
+.warnline{color:#ffb4a8!important}
+#careerHud{font:600 12px var(--mono);color:#ffd377;border:1px solid #ffd37755;border-radius:6px;padding:5px 9px;white-space:nowrap}
+#careerHud.due{background:#ffca68;color:#141a21}
 #roles{width:min(94vw,466px);padding:clamp(18px,3vw,30px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35}
 #roles::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
 #roles h2{font-size:30px;letter-spacing:-.8px;margin:7px 0 19px}
@@ -342,7 +365,7 @@ nav button,.brand,#job{white-space:nowrap}
 <body>
 <header><div class="brand"><svg viewBox="0 0 36 38"><path fill="#f54b4c" d="M0 14 10 2l10 12h-6v19H6V14Z"/><path fill="#19c6aa" d="M16 24 26 36l10-12h-6V5h-8v19Z"/></svg>DOMINATOR<small>DORNEY PARK</small></div>
 <span id="job">Shift selection</span>
-<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="bookToggle" aria-expanded="false" aria-controls="book">Station</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand PanelView 600 · H">HMI · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
+<nav><div id="careerHud" hidden></div><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="bookToggle" aria-expanded="false" aria-controls="book">Station</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand PanelView 600 · H">HMI · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
 <div class="workspace">
 <main data-mode="operator">
 <canvas aria-label="Dominator. Drag to look, use WASD to walk, click the 3D controls or press B to approach the desk."></canvas>
@@ -366,7 +389,7 @@ nav button,.brand,#job{white-space:nowrap}
  <div id="map" class="glass"><svg viewBox="-5.6 -5.6 11.2 11.2"><circle id="gateMark" r=".62" fill="#24bd9a" stroke="#9fffd8" stroke-width=".09"/><path d="M-4.94 4.94V-4.94H4.94V4.94Z" fill="#ffffff0a" stroke="#a4b4c7" stroke-width=".1"/><path d="M-1.35-1.12H1.35V1.12H-1.35Z" fill="#5d7585"/><g id="mapdots"></g><path id="me" d="M0-.55 .36.38 0 .22 -.36.38Z" stroke="#122130" stroke-width=".08" fill="#fff"/></svg><button id="back">Return to gate</button></div>
  <div id="stick"><i></i></div>
  <div id="keys">W A S D &nbsp; Move<br>Drag &nbsp; Look around</div>
- <div id="actions" class="glass"><button id="magnet">Unlock LOAD GATE · M</button><button id="exitMagnet">Unlock UNLOAD GATE · U</button><button id="swing">Hold G to open</button><button id="signal">Hold ENABLE · C</button><button id="hand">Hand signal · H</button><button id="talk">Talk to guest · I</button><button id="remove" class="warn">Guest off · RELEASE · R</button><button id="stopSig" class="warn">Signal STOP · X</button><button id="nextSeat">Next seat · N</button><button id="toDesk">Panel · B</button></div>
+ <div id="actions" class="glass"><button id="magnet">Unlock LOAD GATE · M</button><button id="exitMagnet">Unlock UNLOAD GATE · U</button><button id="swing">Hold G to open</button><button id="signal">Hold ENABLE · C</button><button id="hand">Hand signal · H</button><button id="fist">Closed fist · LOCK · J</button><button id="talk">Talk to guest · I</button><button id="remove" class="warn">Guest off · RELEASE · R</button><button id="stopSig" class="warn">Signal STOP · X</button><button id="nextSeat">Next seat · N</button><button id="toDesk">Panel · B</button></div>
 </section>
 <div id="radio" class="glass" hidden><div class="radiohead"><b>MAINTENANCE</b><small id="attendant">Crew standing by</small></div><ol id="radioLog"></ol>
 <div class="radiokeys"><button data-maint id="radioMaint" title="Phone the maintenance shop">Call maintenance · T</button></div></div>
@@ -389,6 +412,7 @@ nav button,.brand,#job{white-space:nowrap}
 <dialog id="roles"  aria-labelledby="choose">
  <div class="eyebrow">DORNEY PARK &nbsp; / &nbsp; DOMINATOR</div>
  <h2 id="choose">Choose your shift</h2>
+ <button id="careerOpen">Career · clock in<small id="careerTeaser">A season on the towers: training, sign-offs, rotations and evaluations.</small></button>
  <div class="switch"><button aria-pressed="true">Space Shot ↑</button><button aria-pressed="false">Turbo Drop ↓</button></div>
  <div class="prefs">
   <label>Rider issues<select id="guests"><option value="normal">Normal</option><option value="frequent">Frequent</option><option value="off">Off</option><option value="fit">Practice · doesn't fit</option><option value="item">Practice · loose article</option><option value="late">Practice · phone after all clear</option><option value="scared">Practice · wants off</option><option value="height">Practice · height check</option><option value="party">Practice · keep party together</option><option value="shoes">Practice · loose shoes</option><option value="seat">Practice · seat request</option><option value="returner">Practice · returning guests</option><option value="language">Practice · belt demonstration</option><option value="access">Practice · extra help</option><option value="wrong">Practice · wrong seat</option><option value="bag">Practice · retrieve wallet</option><option value="sick">Practice · motion sickness</option><option value="rude">Practice · rude guest</option></select></label>
@@ -401,7 +425,7 @@ nav button,.brand,#job{white-space:nowrap}
   <div class="prefs">
    <label>Start time<select id="startHour"><option value="11">11:00 · Morning</option><option value="9.98">Opening test</option><option value="15">15:00 · Afternoon</option><option value="19.6">19:36 · Sunset</option><option value="21">21:00 · Night</option><option value="21.95">21:57 · Last riders</option></select></label>
    <label>Attendance<select id="crowd"><option value="1">Typical</option><option value=".55">Quiet</option><option value="1.7">Busy</option></select></label>
-   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Strong gusts</option><option value="hot">Hot afternoon</option><option value="rain">Cool rain</option></select></label>
+   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Strong gusts</option><option value="hot">Hot afternoon</option><option value="rain">Cool rain</option><option value="storm">Thunderstorms · lightning hold</option></select></label>
    <label>Other tower<select id="neighbor"><option value="open">Running</option><option value="closed">Closed</option></select></label>
   </div>
   <label class="faultpick"><input type="checkbox" id="training">Include first-load assistance practice</label>
@@ -413,6 +437,8 @@ nav button,.brand,#job{white-space:nowrap}
  <small class="note">A new shift resets both towers. Service history and wear stay on this device. Shift log lets you change posts, adjust speed and close a queue.</small>
  <button id="cancelShift">Resume current shift</button>
 </dialog>
+<dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
+<dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="log"><h2>Shift log <time id="parkTime"></time></h2>
 <table><thead><tr><th>Tower</th><th>Space Shot</th><th>Turbo Drop</th></tr></thead><tbody id="metrics"></tbody></table>
 <details><summary>Carriage height &amp; ride data</summary>
@@ -433,6 +459,9 @@ nav button,.brand,#job{white-space:nowrap}
 <p>Choose one tower and one job. A simulated teammate works the other position, and the second tower has its own crew. <b>New shift</b> lets you change jobs and starts both sides over. Move with <b>WASD</b> or the stick, drag to look, press <b>B</b> to return to your station and <b>P</b> to pause.</p>
 <p><b>Booth operator</b> · The load attendants work independently of you. They work from their own safe zone beside the load gate, in your view, outside the ride's restricted area, with their own gate onto the platform and a panel with LOAD GATE and UNLOAD GATE magnet switches and a maintained ENABLE button. They unlock and open the unload gate at the end of the ride, lock it again, unlock and open the load gate, board the next group, lock the gate, check every restraint and belt, then leave the platform through their gate and hold ENABLE until the car launches. Nobody is in the restricted area while the ride operates. You never call a group and there is no radio. The attendant talks to you with Dorney hand signals from their stand in the safe zone: a <b>closed fist</b> (only after an issue) means lock the restraints again, a <b>thumbs up</b> means all clear, a <b>fist opening and closing</b> means release the restraints, and <b>arms crossed overhead</b> means stop the cycle. Lean in with <b>Q</b> and press <b>H</b> to enlarge the PanelView 600. Use 1–6 for screens. Press H again to return to the physical controls. The keyboard shortcuts still work while enlarged.</p>
 <p><b>Guest view</b> follows the first guest from the line to the carriage and back out. Choose a seat in Rider view to stay with that seat. Drag to look around. Shift log offers time compression, reduced camera motion, captions, a fixed or tracking monitor, independent queue closures and changes of post between loads. The time options and 22:00 closing are game scenarios.</p>
+<p><b>Career</b> · Clock in for scheduled shifts through the season. Train one position at a time with hints on, earn sign-off after two passing training shifts, and rotate every half hour. Each rotation is scored on safety, procedure, guests and pace. Safety events add points that lead to coaching, warnings, retraining and termination; clean shifts retire them. Schedule, pay and scoring are game values.</p>
+<p><b>Attendant calls</b> · <b>H</b> thumbs up (all 12 checked, holding ENABLE). <b>J</b> closed fist (relock after a RELEASE or STOP). At the 48 in marker press <b>I</b> if the guest rides or <b>R</b> if they are too short.</p>
+<p><b>Weather hold</b> · Lightning within 10 miles: Park Ops calls the booth phone. Do not dispatch. Release and unload a loaded car, keep the load gate locked and wait 30 minutes after the last strike.</p>
 <p><b>Station book</b> · The simulation runs while you read. Select the speed beside the clock to change it. Rounds covers the morning inspection, relief, seat reservations and last riders. Service holds work orders. Plant shows equipment readings. History retains the shop log on this device. PA plays recordings for guests. Press N to acknowledge a crew signal. The booth and attendants still use hand signals.</p>
 <p><b>Maintenance shift</b> · Choose a case and open Maintenance. Wait for the technician, inspect a location, select instruments and match the part to the evidence. Once work finishes, reset alarms and perform the empty test using the normal booth panel in MAINT. Release at home, sign the order and switch to RUN.</p>
 <p><b>System mode · M</b> Switch between AUTO and MANUAL at the station, separately from the maintenance key. Select LOCK with <b>R</b> during or after boarding, even with the load gate open. Wait for both gate locks and the attendant's thumbs up. Press green <b>WEIGH (V)</b> once. Hydraulic posts lift the car and the measured load sets the tank target. In AUTO the program fills and dispatches. In MANUAL press <b>FILL (F)</b>, then hold the green <b>BOOST (Space)</b> for one second to launch. At the dock, release with <b>R</b>. An early release keeps the riders aboard for another check unless the ride is down.</p>

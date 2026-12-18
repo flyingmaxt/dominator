@@ -2,6 +2,31 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
+## Latest session — career mode, park day, attendant calls, performance
+
+The user asked for the attendant's own decisions, a performance pass, cleanup, a realistic park day and a persistent career mode. Everything below about schedules, scoring, discipline and pay is game design and is labelled as such in README.md and REALISM.md.
+
+### Where to work
+
+- `career.js` (DOM-free) holds the rules: posts and the training path, the operating calendar (`operating`, `hoursFor`, `crowdFor`, `weatherFor`), `planShift` (two 30-minute rotations from a scheduled shift), `snapshot`/`scoreRotation` (safety, procedure, guests, pace), `fileShift` (sign-off per shift and position, progressive discipline, lead promotion, pay) and `restoreCareer`. `careerui.js` renders the Career and Evaluation dialogs and runs the clock: `step()` from the main loop tracks queue-ready time, shows the header HUD, rotates with `takePost` when the station can be handed over, and files the shift. Local storage key `dominator-career-v1`.
+- `conduct.js` is the write-up log. `noteConduct(s,code,detail,role)` records only when the player holds that post, so the simulated crew never earns points. Hooks: `riders.js` (STOP ignored, slow STOP, loose article launched), `passengers.js` (height admit or refusal), `shift.js` (premature thumbs up, unlocking the load gate in a hold, dispatch in a hold), `careerui.js` (leaving the post). `console.js` counts the player's refused presses in `s.denied`; `riders.js` counts unacknowledged signal repeats in `s.repeats`.
+- `main.js`: `startShift(job,over)` replaces the inline start handler, so a career shift can fix the tower, start hour, crowd, weather, storm and closing hour. `takePost(tower,job)` moves the player to any post. `relief` uses it. Shift log relief and transfer are disabled during a career shift.
+- `day.js`: `hourly(h)` arrival curve, `closeHour`, Fast Lane share, and the storm (`planStorm`, `weatherStep`). `s.weatherHold` closes admissions; `rideDown` includes it, so a release unloads. The AI attendant never gives ENABLE in a hold and the AI booth releases a loaded car. Weather reaches the booth by `radio(s,'Park Ops',…)` and the attendant by feed, never the PLC or HMI. `world.js` darkens the sky on a storm day, rains while the cell passes and flashes on each strike. `main.js` plays thunder.
+- `queue.js`: `fast` list, `fastSpot`, `fastQuota`, `take` merges up to four a load. `world.js` draws them beside the main lane at the entrance pen.
+- Attendant: separate **H** thumbs up and **J** closed fist (`handSignalKey(kind)`), both offered whenever a loaded car is at the station. Height checks at the marker are the player's call (`resolveParty(s,'admit'|'refuse')`, `heightLook`).
+- Performance (`world.js`, `look.js`): parts under 6 cm radius cast no shadow (1,810 casters down to about 790), the shadow map refreshes every other frame unless the car or the shadow frustum moves, queue guests beyond 26 m cast no shadow and beyond 34 m pose at a third of the frame rate, and Auto quality starts at Balanced on coarse-pointer or four-core devices. Measured in headless Chromium: booth view 2,454 draw calls to about 1,430 on a shadow frame and 950 otherwise; attendant view 874 to about 370.
+- Cleanup: the PanelView message filter uses `unsensed` reasons in `console.js` (`s.noticeSensed`) instead of a text regex; the intermittent work order's seat is `intermittentSeat` with one shared `intermittentOpen` used by `controller.js` and `faults.js`.
+
+### Verification
+
+`npm test` now also runs `day-tests.mjs` (demand curve, storm hold, unload and resume on both towers, Fast Lane merge, height decisions) and `career-tests.mjs` (calendar, 120-shift progression to lead, two-shift sign-off, discipline to termination, scoring a real simulated rotation, weather-hold write-ups). Soaks `node soak.mjs 2 4`, `ISSUES=3 SEED=7 node soak.mjs 1 2` and `SEED=2274221666 AUTO=1 node soak.mjs 1 2` had no stalls and no dispatch against STOP. In headless Chromium: hiring, clocking in, a rotation hand-over and the evaluation; the storm flash and hold; the Fast Lane at both entrances; the height prompt. Real hardware frame rates are unverified.
+
+### Open items
+
+- The Fast Lane guests appear about 6 m back in their lane rather than walking in from a modelled Fast Lane entrance.
+- Career rotations hand over only at an empty station; a rotation can run long on a busy tower, as it would in a real relief.
+- Pace is measured against the simulator's own crew. If the real ride's dispatch interval becomes known, change `targetInterval`.
+
 ## Follow-up — review of the Codex sessions
 
 - Reviewed 22009f4, e92a0d0 and 293fddb against the standing rules. Kept as intended: the booth may lock or release restraints during boarding, and the 48 in minimum matches Dorney's posted requirement.

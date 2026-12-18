@@ -31,6 +31,15 @@ The 60 Hz controller scan, contact delays, K2 relay, I/O words and maintenance d
 
 The morning inspection, nightly report, hand signal acknowledgments, crew rotations, component wear and service orders are gameplay scenarios. Each tower stores its own usage history in the browser. The five PA scripts use synthesized speech from Carnegie Mellon Flite through FFmpeg. No actual park audio or internal maintenance documents were available.
 
+## Career, park day and weather assumptions
+
+- **Career rules are game design.** Training one position at a time, two supervised sign-off shifts, half-hour rotations, the scoring weights, the 165 s pace target, progressive-discipline thresholds, point decay, pay rates and the operating calendar are inventions modelled on common seasonal ride-crew practice. None of it is Dorney Park or Six Flags policy.
+- **Pace target.** 165 s is the simulated crew's own median gap between dispatches with a full queue (Space Shot 165 s, Turbo Drop 169 s at a busy 13:30 start with rider issues off). It measures the game, not the real ride's capacity.
+- **Fast Lane.** Six Flags lists Dominator on Dorney's Fast Lane. The short lane beside the entrance, the one-in-four merge ratio and the share of pass holders are game choices. Where the real Fast Lane joins the station was not found.
+- **Lightning hold.** Parks commonly hold outdoor rides while lightning is nearby and resume 30 minutes after the last strike. The ten-mile radius, Park Ops calling the booth phone, the unload of a loaded car and the storm timing are game assumptions. The PLC and PanelView show nothing about weather. The hold reaches the operator by phone and the attendant by their lead.
+- **Height check.** The 48 in minimum is Dorney's published requirement. How the marker reads, the one-inch descriptions and the consequences of a wrong call are game design.
+- **Demand curve.** Quiet after opening, an early-afternoon peak, a dinner dip and an evening bump. This is a plausible shape, not measured attendance.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

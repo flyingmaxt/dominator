@@ -109,19 +109,26 @@ export function world(canvas){
    if(n<list.length)return list[n]
    const fig=new Person(k);scene.add(fig.root);list.push(fig);return fig
   }
-  return states=>{
-   used.clear()
+  let frame=0
+  return (states,eye)=>{
+   used.clear();frame++
    const time=states[0].time
    const passers=Array.from({length:22},(_,i)=>{
     const direction=i%2?1:-1,progress=(time*(1.07+.17*(i%3))+i*17.3)%66-33
     return {id:2000+i,d:-progress,v:1.12,spot:{x:progress*direction,z:13.3+.67*(i%4),heading:direction*pi/2}}
    })
-   for(const s of states)for(const person of (s.drop?s.line.people:[...s.line.people,...passers])){
+   for(const s of states)for(const person of [...s.line.people,...s.line.fast.map(p=>({...p,spot:s.line.fastSpot(p.d)})),...(s.drop?[]:passers)]){
     if(s.line.hideFront&&person===s.line.people[0])continue
     const {id,d,v}=person,{x,z,heading}=person.spot||s.line.path.at(d),t=s.time
     const ticket=id+(s.drop?17:0),fig=take(lookFor(ticket,person))
     fig.root.visible=true
     fig.root.position.set(x,-.235,z);fig.root.rotation.y=heading
+    // Distant guests: no shadow pass, and their pose is refreshed at a third
+    // of the frame rate. The skeleton solve is the crowd's main CPU cost.
+    const far=Math.hypot(x-eye.x,z-eye.z)
+    if(fig.mesh)fig.mesh.castShadow=far<26
+    if(far>34&&(frame+ticket)%3&&fig.posed)continue
+    fig.posed=true
     const speed=Math.min(1,v/1.22)
     // Some of the line passes the wait on a phone.
     const phone=!speed&&ticket%5===1
@@ -536,9 +543,10 @@ export function world(canvas){
   const was=other.desk.root.visible
   st.desk.root.visible=other.desk.root.visible=false
   sky.position.copy(feedCamera.position)
-  renderer.shadowMap.autoUpdate=false
+  const auto=renderer.shadowMap.autoUpdate,due=renderer.shadowMap.needsUpdate
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false
   renderer.setRenderTarget(buffer);renderer.render(scene,feedCamera);renderer.setRenderTarget(null)
-  renderer.shadowMap.autoUpdate=true
+  renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=due
   other.desk.root.visible=was;st.desk.root.visible=true
  }
  const lawn=weather(worldMapped(new T.MeshStandardMaterial({map:grassTexture(),color:0xc9d3a8,roughness:.97,envMapIntensity:.5}),2.6),{scale:.09,amount:.1,macro:.28,rough:.04,grime:[.62,.56,.36],seed:3})
@@ -747,8 +755,26 @@ export function world(canvas){
  const sway=flora.build(remote)
  let breeze=0,lastBreeze=0
  batch(remote,[],true)
+ // Parts smaller than a fist (bolts, lamps, labels, fasteners) cast no visible
+ // shadow at the sun's map resolution but cost a draw call each in the shadow
+ // pass. People and anything they wear keep casting.
+ {
+  const m=new T.Matrix4(),q=new T.Quaternion(),p=V(),s=V()
+  scene.updateMatrixWorld(true)
+  scene.traverse(o=>{
+   if(!o.isMesh||!o.castShadow||o.isSkinnedMesh)return
+   const g=o.geometry
+   if(!g.boundingSphere)g.computeBoundingSphere()
+   let k=0
+   if(o.isInstancedMesh)for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);m.decompose(p,q,s);k=Math.max(k,s.x,s.y,s.z)}
+   else k=1
+   o.matrixWorld.decompose(p,q,s)
+   if(g.boundingSphere.radius*k*Math.max(s.x,s.y,s.z)<.06)o.castShadow=false
+  })
+ }
  let angle=0,elev=0,zoom=1,mode='operator',width=0,height=0,drag,active=0,sizeScale=1,lastFrame=0
- const ahead=V(),focus=V()
+ const ahead=V(),focus=V(),lastEye=V()
+ let shadowFrame=0
  const reset=()=>{angle=mode==='follow'?(stations[active].x0>0?.55:-.55):mode==='tower'?.26:0;elev=mode==='rider'?.24:mode==='operator'||mode==='booth'?0:.103;zoom=1}
  canvas.onpointerdown=e=>{if(mode==="walk")return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,elev]}
  canvas.onlostpointercapture=()=>drag=null
@@ -814,7 +840,7 @@ export function world(canvas){
   const seatIndex=followGuest?sim.places?.[0]??0:hardware.seat
   const inLine=followGuest&&!sim.places
   sim.line.hideFront=inLine;states[1-active].line.hideFront=false
-  drawCrowd(states)
+  drawCrowd(states,cam.position)
   roofs.visible=mode!=='queue'&&mode!=='line'
   for(const {wagon,curve,offset,length} of trains){
    const u=(t*12/length+1-offset)%1
@@ -825,8 +851,10 @@ export function world(canvas){
   SUN.set(-Math.cos((hour-7)*.23),.14+.88*daylight,.54).normalize()
   sky.material.uniforms.sun.value.copy(SUN)
   sky.material.uniforms.daylight.value=daylight
-  const wet=sim.weather==='rain'
-  sky.material.uniforms.rain.value=Number(wet)
+  // A storm day is overcast from the start, raining while the cell passes.
+  const cell=sim.storm,raining=!!cell&&t>cell.strikes[0]-150&&t<cell.strikes.at(-1)+420
+  const wet=sim.weather==='rain'||raining
+  sky.material.uniforms.rain.value=wet?1:cell?.6:0
   scene.fog.density=wet?.0095:.0029
   rain.visible=wet
   if(wet){
@@ -841,6 +869,9 @@ export function world(canvas){
   for(const m of wetPaths){m.roughness=wet?.32:.93;m.envMapIntensity=wet?1.3:.6}
   sun.intensity=.12+(wet?.42:3.38)*daylight;sun.color.setRGB(1,.65+.23*daylight,.41+.38*daylight)
   fill.intensity=.16+.22*daylight
+  // Lightning: a brief double flash lighting the whole scene.
+  const since=sim.flashAt!=null?t-sim.flashAt:9
+  if(since<.45)fill.intensity+=6*Math.max(0,1-since/.12)+4*Math.max(0,1-Math.abs(since-.27)/.08)
   scene.fog.color.setRGB(.028+.52*daylight,.05+.61*daylight,.097+.70*daylight)
   if(t<lastBreeze){breeze=0;lastBreeze=0}
   breeze+=(t-lastBreeze)*(.66+Math.min(2,sim.wind/24));lastBreeze=t
@@ -1073,6 +1104,13 @@ export function world(canvas){
   else if(mode==='crew')followShadow(sun,focus.set(x,0,1.5),12)
   else followShadow(sun,focus.set(x,y*.5,0),13+y*.5)
   const now=performance.now(),ms=lastFrame?now-lastFrame:0;lastFrame=now
+  // The shadow map is the largest pass. Refresh it every frame while the car
+  // moves or the shadow frustum shifts, otherwise at half rate: walking people
+  // and gates stay smooth enough.
+  shadowFrame++
+  renderer.shadowMap.needsUpdate=Math.abs(sim.v)>.3||sim.height>.05||shadowFrame%2===0||!sun.position.equals(lastEye)
+  lastEye.copy(sun.position)
+  renderer.shadowMap.autoUpdate=false
   post.render(ms,now/1000)
   if(!player&&sim.role==='operator')panelView(sim,active)
  }}

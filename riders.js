@@ -5,6 +5,7 @@
 // The booth operator never hears the platform. They see the attendant's hand
 // signals through the glass and the PLC's seat switches. The attendant hears the
 // guests. s.feed keeps both, flagged so each role is shown only what it would perceive.
+import {noteConduct} from './conduct.js'
 import {smooth} from './sim.js'
 import {raise} from './faults.js'
 import {crewZone,inPen} from './platform.js'
@@ -156,7 +157,7 @@ export function updateSignals(s,ai,crewAt){
  if(want&&s.shownAt!=null&&s.confirmedAt==null){
   const age=s.time-s.shownAt
   if(s.role!=='operator'&&age>.7){s.confirmedAt=s.shownAt;s.nodAt=s.time}
-  else if(age>5*(s.repeated+1)&&s.repeated<2){s.repeated++;feed(s,'Attendant repeats '+want.toUpperCase()+'.')}
+  else if(age>5*(s.repeated+1)&&s.repeated<2){s.repeated++;s.repeats=(s.repeats||0)+1;feed(s,'Attendant repeats '+want.toUpperCase()+'.')}
  }
  if(!want||s.shownAt!=null||!inView(crewAt,s.drop))return
  s.shownAt=s.time
@@ -273,9 +274,11 @@ export function updateRiders(s,old){
    if(['flight','bounce'].includes(p)||p==='lift'&&s.height>1.5){
     // Too late: the cycle went while the attendant was signalling stop.
     s.riderStats.dispatchedAgainstStop++;issue.stage='rode';issue.blocks=false;s.crewSignal=''
+    noteConduct(s,'stopIgnored','seat '+two(issue.seat),'operator')
     feed(s,'Dispatched against the attendant\'s STOP signal. Incident report required.')
    }else if(s.role!=='attendant'&&s.time>issue.estopAt&&!s.stop&&!['lower','idle','abort'].includes(p)){
     s.riderStats.missedStops++;s.riderStats.platformStops++
+    noteConduct(s,'slowStop','attendant used the platform E-stop','operator')
     feed(s,'No response from the booth · Attendant presses the platform E-stop',{seat:issue.seat})
     s.platformStop=true;s.platformRelease=s.time+9+Math.random()*6
     s.trip();raise(s,'platformStop')
@@ -283,6 +286,7 @@ export function updateRiders(s,old){
   }
   if(issue.kind==='late'&&issue.stage==='out'&&['flight','bounce'].includes(p)||issue.kind==='late'&&issue.stage==='out'&&p==='lift'&&s.height>1.5){
    s.riderStats.dispatchedAgainstStop++;issue.stage='rode'
+   noteConduct(s,'missedLoose','seat '+two(issue.seat)+' '+(issue.what==='belt'?'belt':issue.what),'attendant')
    feed(s,'Seat '+two(issue.seat)+' went up with a '+(issue.what==='belt'?'loose belt':issue.what)+'. Incident report required.')
   }
   if(issue.kind==='sick'&&p==='exiting'&&s.manifest?.exit&&!issue.slowed){
