@@ -98,10 +98,13 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 .hmi{background:#071017;border:2px solid #2a3540;border-radius:6px;padding:10px;font:600 11px var(--mono);color:#9fe8c0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
 .hmi .full{grid-column:1/-1}.hmi .off{color:#38515f}.hmi .bad{color:#ff8a7a}.hmi .warn{color:#ffd377}
 .seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.seat{background:#1b242d;border:1px solid #455160;border-radius:7px;padding:8px 6px;font-size:11px;color:#c8d4de;text-align:center;min-height:86px;display:flex;flex-direction:column;gap:4px;align-items:center}
+.cars{display:grid;gap:8px}.car{background:#ffffff08;border:1px solid #ffffff1c;border-radius:8px;padding:6px}
+.carhead{font:700 10px var(--mono);letter-spacing:1px;color:#ffd377;margin:0 0 5px 2px;text-transform:uppercase}
+.seat{background:#1b242d;border:1px solid #455160;border-radius:7px;padding:6px 4px;font-size:11px;color:#c8d4de;text-align:center;min-height:58px;line-height:1.3}
+.seat:not(:disabled):hover{border-color:#ffd377}.seat:disabled{opacity:.75;cursor:default}
 .seat b{font-size:15px;color:white}.seat.done{border-color:#4bd193}.seat.issue{border-color:#ffd377}
-.seat button,.crewbtn{background:linear-gradient(#ffe18c,#ffbb47);color:#271e11;border-radius:5px;padding:6px 8px;font-weight:700;font-size:11px;width:100%}
-.seat button:disabled,.crewbtn:disabled{background:#3a4652;color:#8796a3;cursor:default}
+.crewbtn{background:linear-gradient(#ffe18c,#ffbb47);color:#271e11;border-radius:5px;padding:6px 8px;font-weight:700;font-size:11px;width:100%}
+.crewbtn:disabled{background:#3a4652;color:#8796a3;cursor:default}
 .crewrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .crewbtn.hold.on{background:#4bd193}
 #radioLog{list-style:none;padding:0;margin:0;font-size:12px;color:#d6e0e9}#radioLog li{padding:4px 0;border-bottom:1px solid #ffffff14}
@@ -127,13 +130,16 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
  <h3>Operator console</h3>
  <div class="panel">
   <button class="pb estop" data-cmd="estop"><i></i>E-STOP<small>X</small></button>
-  <button class="pb" data-cmd="reset" style="--c:#4b8dff"><i></i>FAULT RESET<small>F</small></button>
-  <button class="pb" data-cmd="entry" style="--c:#4bd17a"><i></i>ENTRY GATE<small>M</small></button>
-  <button class="pb" data-cmd="exit" style="--c:#4b9dff"><i></i>EXIT GATE<small>U</small></button>
-  <button class="pb" data-cmd="release" style="--c:#ffd030"><i></i>RESTRAINT RELEASE<small>R</small></button>
-  <button class="pb" data-cmd="lock" style="--c:#ffd030"><i></i>RESTRAINT LOCK<small>L</small></button>
-  <button class="pb" data-cmd="dispatch" style="--c:#38f07a"><i></i>DISPATCH<small>D</small></button>
-  <div class="pb" id="enableLamp" style="--c:#ffffff"><i></i>ENABLE<small>crew</small></div>
+  <button class="pb" data-cmd="reset" data-lamp="reset" style="--c:#4b8dff"><i></i>FAULT RESET<small>F</small></button>
+  <button class="pb" data-cmd="entry" data-lamp="entry" style="--c:#4bd17a"><i></i>ENTRY GATE<small>M</small></button>
+  <button class="pb" data-cmd="exit" data-lamp="exit" style="--c:#4b9dff"><i></i>EXIT GATE<small>U</small></button>
+  <button class="pb" data-cmd="release" data-lamp="release" style="--c:#ffd030"><i></i>RESTRAINT RELEASE<small>R</small></button>
+  <button class="pb" data-cmd="lock" data-lamp="lock" style="--c:#ffd030"><i></i>RESTRAINT LOCK<small>L</small></button>
+  <button class="pb" id="enableBtn" data-lamp="enable" style="--c:#ffffff"><i></i>DISPATCH ENABLE<small>hold E</small></button>
+  <span></span>
+  <button class="pb" data-cmd="dispatch" data-pos="0" data-lamp="dispatch0" style="--c:#38f07a"><i></i>DISPATCH 1<small>1</small></button>
+  <button class="pb" data-cmd="dispatch" data-pos="1" data-lamp="dispatch1" style="--c:#38f07a"><i></i>DISPATCH 2<small>2</small></button>
+  <button class="pb" data-cmd="dispatch" data-pos="2" data-lamp="dispatch2" style="--c:#38f07a"><i></i>DISPATCH 3<small>3</small></button>
  </div>
  <h3>Status display</h3>
  <div class="hmi" id="hmi"></div>
@@ -142,13 +148,13 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
  <ol id="radioLog"></ol>
 </section>
 <section id="attPanel" hidden>
- <h3>Car at the platform</h3>
- <div class="seats" id="seats"></div>
+ <h3>Cars in the station</h3>
+ <div class="cars" id="seats"></div>
  <div id="markerBox" hidden><h3>Height marker</h3><p class="note2" id="markerText"></p><div class="crewrow"><button class="crewbtn" id="admit">Rides · I</button><button class="crewbtn" id="refuse">Too short · R</button></div></div>
  <h3>Hand signals to the operator</h3>
  <div class="crewrow"><button class="crewbtn" id="thumbs">Thumbs up · H</button><button class="crewbtn" id="fist">Closed fist · J</button></div>
- <div class="crewrow"><button class="crewbtn" id="stopSig">Stop · S</button><button class="crewbtn hold" id="enable">Hold ENABLE · C</button></div>
- <p class="note2">Check every seat, the empty ones too: push the harness down to the last click and pull up on it, and send loose articles to the bin. Then give the thumbs up and hold ENABLE until the car leaves.</p>
+ <div class="crewrow"><button class="crewbtn" id="stopSig">Stop · S</button></div>
+ <p class="note2">Check every seat in every car, the empty ones too: push the harness down to the last click and pull up on it, and send loose articles to the bin. Then give the operator the thumbs up. The operator holds DISPATCH ENABLE and sends the cars, front first.</p>
 </section>
 </aside>
 </div>
@@ -163,8 +169,8 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
   <label>Faults<select id="risk"><option value="0">Off</option><option value=".5">Occasional</option><option value="3">Frequent</option></select></label>
  </div>
  <div class="postlist" style="display:grid;gap:10px">
-  <button data-job="operator"><span>Operator<small>Run the console: gates, restraints and dispatch on the attendant's signal.</small></span></button>
-  <button data-job="attendant"><span>Load attendant<small>Check four harnesses, mind the height marker, signal the operator.</small></span></button>
+  <button data-job="operator"><span>Operator<small>Run the console: gates, restraints, and hold DISPATCH ENABLE to send each car on the attendant's signal.</small></span></button>
+  <button data-job="attendant"><span>Load attendant<small>Check twelve harnesses in three cars, mind the height marker, signal the operator.</small></span></button>
   <button data-job="staff"><span>Watch the crew<small>Both posts run themselves. Try the Ride view.</small></span></button>
  </div>
  <small class="note">The console and procedure are a game reconstruction. See the guide for what is known about the ride and what is assumed.</small>
@@ -173,10 +179,10 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide"><h2>Demon Drop</h2>
- <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Four riders sit side by side in over-the-shoulder harnesses. The car rolls backwards from the platform into the rear of the tower, is lifted to the top, slides forward over the drop track and hangs there a moment before it is released: about 60 ft of free fall, then a curve that lays the riders on their backs, fin brakes, and a section that rights the car, drops it under the track and rolls it back to the station.</p>
- <p><b>Operator.</b> Release the restraints and unlock the EXIT when a car comes back. Lock the EXIT and unlock the ENTRY when it is empty. Lock the ENTRY once the group is seated, then RESTRAINT LOCK. Wait for the attendant's thumbs up and ENABLE, then DISPATCH. Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: unload, and do not dispatch.</p>
- <p><b>Attendant.</b> Mind the height marker, then check all four seats once the restraints lock, empty seats included. Give the thumbs up only when every seat is checked, and hold ENABLE until the car moves. Show a closed fist after you fix an issue. Stop (crossed arms) drops ENABLE.</p>
- <p><b>Assumptions.</b> Published facts used: 131 ft tower, 60 ft drop, 55 mph, four riders per car, six vehicles, 48 in minimum, over-the-shoulder harnesses, fin brakes, sensors that keep cars a section apart. The console, the station layout, timings, the number of sections and the fault list are reconstructions.</p>
+ <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Six cars of four riders in over-the-shoulder harnesses. The station loads three cars at once. Each car rolls backwards to the foot of the tower and waits; it is lifted only after the car before it has finished its descent. At the top it moves out onto the drop track, hangs, and falls 60 ft before the curve lays the riders on their backs. Fin brakes stop it, the end section swings it to 45 degrees, and it rolls backwards down a ramp and comes upright on the track back to the station.</p>
+ <p><b>Operator.</b> When cars come back, RESTRAINT RELEASE and unlock the EXIT. When they are empty, lock the EXIT and unlock the ENTRY. Lock the ENTRY once every group is seated, then RESTRAINT LOCK. Wait for the attendant's thumbs up. Then hold DISPATCH ENABLE (E) and press each car's DISPATCH, front car first (1, 2, 3). Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: unload, and do not dispatch.</p>
+ <p><b>Attendant.</b> Mind the height marker, then check every seat in all three cars once the restraints lock, empty seats included (K, or click a seat). Give the thumbs up only when all twelve are checked. Show a closed fist after you fix an issue. Stop (crossed arms) warns the operator off.</p>
+ <p><b>Sources.</b> Published facts: 131 ft tower, 60 ft fall then 33 ft more while levelling out, six cars of four, 48 in minimum, three cars loaded at a time, the backwards roll to the tower, the lift interlock, the 45 degree return ramp, and a held dispatch enable with a dispatch button for each car. The other console buttons, the station layout, timings, colours and the fault list are reconstructions. REALISM.md lists the sources.</p>
  <button onclick="this.closest('dialog').close()">Close</button>
 </dialog>
 <script>/*BUNDLE*/</script></body></html>

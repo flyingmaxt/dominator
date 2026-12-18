@@ -10,8 +10,8 @@ export const demonDrop=addRide({
   'dd.op':{tower:0,role:'operator',name:'Operator · Demon Drop',short:'Operator DD'}
  },
  path:['dd.att','dd.op'],
- // The simulated crew's pace with a full line, in seconds per dispatch.
- targetInterval:45,
+ // The simulated crew's pace with a full line, in seconds per car dispatched (three cars go on each all clear).
+ targetInterval:32,
  minHeight:48,
  page:'DemonDrop.html'
 })

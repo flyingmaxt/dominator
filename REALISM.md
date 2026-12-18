@@ -42,21 +42,29 @@ The morning inspection, nightly report, hand signal acknowledgments, crew rotati
 
 ## Demon Drop: what is sourced and what is assumed
 
-Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and fan pages could not be opened from the build environment, so these facts come from search summaries of those pages.
+Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and forum pages could not be opened from the build environment, so these facts come from search summaries of those pages. No operating manual, panel photograph or station drawing for Demon Drop was found.
 
 | Fact | Source | Use |
 |---|---|---|
-| Intamin first-generation Freefall, opened at Cedar Point in 1983, moved to Dorney Park, opened July 8, 2010; listed as operating | Wikipedia (Demon Drop) | Guide text |
-| 131 ft tower, 60 ft drop, 55 mph, 48 in minimum | Wikipedia infobox and mirrors | Geometry, speed check, height marker |
-| 4 riders per vehicle; 6 vehicles | Wikipedia infobox (Coasterpedia gives 8 for the generic model) | Seats and car count |
+| Intamin first-generation Freefall, opened at Cedar Point in 1983, moved to Dorney Park, opened July 8, 2010 | Wikipedia (Demon Drop) | Guide text |
+| 131 ft tower, 60 ft drop, 55 mph, 48 in minimum | Wikipedia infobox and mirrors | Tower height, speed check, height marker |
+| Six cars, each seating four side by side | Dorney spokesman quoted on CoasterCrazy forum; Wikipedia infobox | Car count, seats |
 | Over-the-shoulder harnesses | Ride descriptions | Seats |
-| Boards at ground level, moves backwards to the rear base of the tower, lifted to the top, slides forward and hangs over the drop track, released | Cedar Point fan wiki, Pointbuzz forum, park descriptions | Cycle sequence |
-| Riders end on their backs; fin brakes; the car is righted, drops under the track and rolls back to the station | Pointbuzz forum, fan wiki | Brake run and return |
-| Sensors make each car clear an area before the next is released | Fan wiki ("103 sensors") | One car per section |
+| The station loads three cars at a time, then sends them out to wait for their turn up the tower | NewsPlusNotes, 2010 opening post | Three load positions, cars waiting at the tower base |
+| The car rolls backwards out of the station to the foot of the tower, is lifted straight up inside it, then moves forward onto the drop track outside the tower | Coasterpedia (Free Fall) | Lower track into the tower, lift inside, top transfer to the front face |
+| 60 ft vertical fall, then another 33 ft while levelling out | Coasterpedia (Free Fall) | `geo.fall` 60 ft; curve radius 33 ft |
+| Ride area about 57 m by 12 m, height 40 m | Coasterpedia (Free Fall) | Footprint check in dd-tests |
+| Riders end on their backs; fin brakes | Pointbuzz forum, Cedar Point fan wiki | Runout and brake fins |
+| The car is swung down by a mechanism and moves in reverse down a 45 degree ramp to another track, where it returns upright | Wikipedia (Freefall) and Coasterpedia summaries | Swinging end section, 45 degree ramp, lower track |
+| A second set of wheels for the transfer and loading area (on Sky Screamer, another first-generation Freefall) | Search summary of a Sky Screamer description | Floor wheels on a centre rail for the lower track and station |
+| A car does not enter the lift until the previous car has completed its descent; anti-rollbacks were doubled after 1984 | Freefall history summaries | Lift interlock |
+| "Demon Drop has a dispatch enable button that must be held down while you hit each car's dispatch button, otherwise it won't send them" | Theme Park Review, control panel thread, page 12 (a ride operator's post) | DISPATCH ENABLE held, one DISPATCH per car |
 | A car can stop short of the drive wheels at the end of the runout | Pointbuzz forum | Short-stop fault |
 | Lift in about six seconds | Fan wiki | Lift speed (6 m/s cap) |
 
-Assumptions, all game design: the layout (station in front of the tower under the pull-out curve, return line under the brake run, queue switchbacks); the curve radius (chosen so the speed at the bottom matches the published 55 mph); brake rate and length; the two-to-five-second hang; the righting time; one platform for unload and load; the console, its buttons and the status display; gate and lock procedure; the wind limit; the fault list and repair times; and the paint. If you know the real console or station procedure, it should replace these.
+The published 55 mph cannot be reached by falling 93 ft (60 + 33), which gives 52.7 mph without friction, so the simulation follows the geometry and reaches about 52 mph.
+
+Assumptions, all game design: where the station sits (under the pull-out curve and runout, between the tower and the ramp); the centre guide rail and drive tyres on the lower track; a platform deck with a slot for that rail and an entry and exit gate at each car; the swinging end section rotating the car about the end of the runout; member sizes, bracing pattern, ladder, top deck, machine house and colours (one report says Dorney repainted the ride; the actual colours are not verified); brake rate and length; the two-to-five-second hang; the 45 degree ramp timing; the console's other buttons, their layout and the status display; gate and lock procedure; the attendant's position; the wind limit; the fault list and repair times. If you know the real console, station or paint, it should replace these.
 
 ## Progress against the 110-item roadmap
 

@@ -2,27 +2,30 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop, the second ride
+## Latest session — Demon Drop rebuilt from references
 
-Demon Drop is the second ride, chosen as the stepping stone over Possessed because it shares the most with the Dominator (single car per cycle, harness seats, platform crew, block safety). REALISM.md lists what is sourced and what is assumed.
+The first Demon Drop build ran one car through a single-car station. This session searched for references (REALISM.md lists them) and rebuilt the ride around them: a three-car station, per-car DISPATCH with a held DISPATCH ENABLE (a ride operator's description), cars waiting at the tower base, the lift interlock on the previous descent, 60 ft of fall plus a 33 ft curve, and the swing-and-ramp return to the lower track. The 3D structure is new: a braced wide-flange tower with lift rails inside and the drop track on its front face, caged ladder, top deck and machine house with a beacon, a truss-backed curve and runout on portal frames, fin-brake calipers, the swinging end section with its cylinder, the 45 degree ramp, the lower track with drive tyres, the station deck with gates at each car, and new cars (wheel box with three wheels per corner, brake fins, side panels, roof, floor wheels).
 
 ### Where to work
 
-- `rides/demon-drop/sim.js` (DOM-free): `DemonDrop` with six cars moving through sections `station → transfer → lift → top → drop → right → return`. One car per section; the return line queues the rest. `carPose(c)` gives position and tilt (0 upright, π/2 on the back). Drop physics: free fall for `geo.fall`, gravity along the pull-out curve, fin brakes sized to stop at the drive wheels. `sensed` is everything the console may show; `permissives()`/`canDispatch()` are built only from it. Commands: `command('entry'|'exit'|'lock'|'release'|'dispatch'|'estop'|'reset')`. Attendant: `check(i)`, `handSignal('clear'|'fist'|'stop')`, `setEnable(on)`, `decideHeight('admit'|'refuse')`. `ai(h)` runs whichever post the player is not on. Conduct: `restraintEarly` (new code in `engine/conduct.js`), `prematureClear`, `missedLoose`, `heightAdmit`/`heightRefused`, `weatherDispatch`, `stopIgnored`.
-- `rides/demon-drop/view.js`: tower, tracks, station, queue, cars with four OTSR seats and riders posed by `engine/rider-pose.js` (moved there from the Dominator), crew, weather. Views `post`, `tower`, `ride`.
-- `rides/demon-drop/main.js` + `page.html`: the console, the platform panel, the career hookup (`ride:'demon-drop'`, `dayDone`).
-- `rides/index.js` registers both rides in a fixed order; both `main.js` files import it, so the career path is the same on both pages. `engine/careerui.js` sends a clock-in for another ride's post to that ride's page (`ride.page + '#clock-in'`), which clocks in on arrival. `planShift` keeps both rotations of a shift on one ride. Lead now needs every position on both rides.
-- `build.cjs` builds `dist/Dominator.html` (and `preview.html`) and `dist/DemonDrop.html`. The root `index.html` is now a two-ride picker.
+- `rides/demon-drop/sim.js` (DOM-free): `DemonDrop` with six cars. Sections `track` (lower level, by `x`, never passing, `geo.pitch` apart), `lift`, `top`, `drop`, `right` (swing and ramp). On the track a car's `mode` is `held` (in load position `slot` 0–2), `go` (dispatched, heading for the tower base) or `return` (heading for its `target` position; positions fill front first; it waits at `geo.holdX` when they are full). `stationCars` lists the cars by position, `held` the cars in positions, `waiting` the cars at the tower base. `descending()` is true until the last released car is level and in the fin brakes; the lift takes no car before that. `carPose(c)` gives the car's back-floor corner and tilt (0 upright, π/2 on the back, π/4 on the ramp). `sensed` is everything the console may show; `permissives(k)`/`canDispatch(k)` use only it. Commands: `command('entry'|'exit'|'lock'|'release'|'estop'|'reset')`, `command('dispatch',k)`. `setEnable(on)` is the operator's DISPATCH ENABLE. Attendant: `check(k,i)`, `checkedAll()` (all twelve seats once anyone is to be sent), `handSignal('clear'|'fist'|'stop')`, `decideHeight()`. Maintenance: `raise(id)`, `callTech()` (one fault at a time, oldest first). Conduct codes add `noAllClear` (in `engine/conduct.js`).
+- `rides/demon-drop/view.js`: the structure (built once, then instanced per shape and material by `batch()`; anything with `userData.keep` stays a separate mesh or moving group), the cars, the lift carriage and ropes, the swinging end section, people and cameras. `?debug` exposes `__dd.view.setMode('free')` with `__dd.view.free=[x,y,z,tx,ty,tz,fov]` for checking the model from any angle.
+- `rides/demon-drop/main.js` + `page.html`: the console (DISPATCH ENABLE hold on E or the pointer, DISPATCH 1–3), the status display, the attendant's three-car seat panel (K for the next seat), the career hookup.
+- `rides/demon-drop/queue.js`: the queue now runs beside the station and ends at a load strip behind the entry gates.
 
 ### Verification
 
-`npm test` adds `dd-tests.mjs`: crew-run cycling (about 43 cycles in 30 minutes, about 41 s between dispatches with a full line, peak 54.5 mph), the full operator procedure around the six-car loop, the early-lock write-up, the attendant procedure and premature thumbs up, missed loose articles, a lightning hold with unload and resume, and the short-stop fault. In headless Chromium: operator, attendant and watch views, the Ride view at the top and in the pull-out, and hiring on the Demon Drop page then clocking in, which opened the Dominator page for the first training post. No page errors.
+`npm test` passes, including the rewritten `dd-tests.mjs`: the published geometry (93 ft from release to level, 45 degrees on the ramp, upright at the foot, inside the 57 m footprint), crew-run cycling (about 54 cars in 30 minutes, about 430 riders an hour, 30 s between dispatches with a full line, peak 52 mph, one car per section, no passing, no lift entry before the previous descent), a quiet morning, the full operator procedure with the held enable and front-first rule, the early-lock and no-all-clear write-ups, the attendant's twelve checks and premature thumbs up, missed loose articles, a lightning hold, and the short-stop fault with maintenance. In headless Chromium: the operator played by keyboard (entry, lock, hold E, 1 2 3), the attendant view, the Ride view, the tower by day and night, and free-camera views of the tower base, top, curve, runout and swing section. No page errors.
 
 ### Open items
 
-- The console layout and station procedure are reconstructions; replace them if the real ones become known.
-- The station geometry and paint are schematic. There are no Demon Drop PA clips or Station book.
+- Real panel layout, station layout, gate procedure and paint are still unknown; REALISM.md lists every assumption.
+- There are no Demon Drop PA clips or Station book.
 - New careers train on the Dominator first because it is registered first.
+
+## Earlier session — Demon Drop, the second ride
+
+Demon Drop was added as the second ride, chosen as the stepping stone over Possessed because it shares the most with the Dominator (harness seats, platform crew, block safety). `rides/index.js` registers both rides in a fixed order; both `main.js` files import it, so the career path is the same on both pages. `engine/careerui.js` sends a clock-in for another ride's post to that ride's page (`ride.page + '#clock-in'`), which clocks in on arrival. `planShift` keeps both rotations of a shift on one ride. Lead needs every position on both rides. `build.cjs` builds `dist/Dominator.html` (and `preview.html`) and `dist/DemonDrop.html`; the root `index.html` is a two-ride picker. `engine/rider-pose.js` holds the harness-seat rider pose shared by both rides.
 
 ## Previous session — shared park engine split
 
