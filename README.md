@@ -2,6 +2,8 @@
 
 Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people built from public-domain MakeHuman assets. The guide contains optional links to reference material.
 
+Online: https://flyingmaxt.github.io/dominator/ (GitHub Pages from the `main` branch root). `index.html` forwards to `dist/Dominator.html`, so rebuild and commit dist for the site to update.
+
 ## Start a shift
 
 Pick Space Shot for the red launch or Turbo Drop for the green lift and drop. Work in the booth, check seats on the platform, take a maintenance call or ride as a guest. The other positions are staffed by the simulation. Guest view follows the front of the queue to a seat and out again. In Rider view you can also choose any of the 12 seats.

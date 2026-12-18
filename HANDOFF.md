@@ -5,6 +5,7 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 ## Follow-up — review of the Codex sessions
 
 - Reviewed 22009f4, e92a0d0 and 293fddb against the standing rules. Kept as intended: the booth may lock or release restraints during boarding, and the 48 in minimum matches Dorney's posted requirement.
+- Root `index.html` forwards GitHub Pages visitors to `dist/Dominator.html`. Keep dist committed after each build.
 - `station.js` Plant tab now shows ambient, receiver and tank temperatures in °F, matching the compressor readings. The air model and the trace CSV stay in °C.
 
 ## Latest session — station operations and maintenance
