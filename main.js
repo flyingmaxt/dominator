@@ -1,5 +1,6 @@
 import {startDay,clock,toggleTower,scenario} from './day.js'
-import {controls,lcdWindow} from './desk.js'
+import {controls,bounds} from './booth.js'
+import {lcdWindow} from './desk.js'
 import {terminal,regions,width as lcdWidth,height as lcdHeight} from './terminal.js'
 import {touchKey,filling} from './console.js'
 import {inReach} from './platform.js'
@@ -28,12 +29,14 @@ const icons={
 function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)))
 function updateButton(k,graphic,label){let el=id(k);el.innerHTML=icon(graphic);el.title=label;el.setAttribute('aria-label',label)}
-const parts=[...controls]
-for(const [key,x,y,label] of parts){
+const panelW=1.23/.000965,panelH=.912/.000965
+for(const [key,x,y,label] of controls){
  const el=document.createElement('button')
  el.id='hw-'+key
- const w=y>0?121:197
- el.style.cssText='left:'+((625+x-w/2)/12.5)+'%;top:'+((460-y-(y>0?63:90))/9.2)+'%;width:'+(w/12.5)+'%;height:'+((y>0?127:180)/9.2)+'%'
+ const {w,h,dy}=bounds(key)
+ const hitHeight=Math.max(108,h)
+ Object.assign(el.style,{left:(50+100*(x-w/2)/panelW)+'%',top:(50-100*(y+dy+hitHeight/2)/panelH)+'%',
+  width:100*w/panelW+'%',height:100*hitHeight/panelH+'%'})
  el.title=label
  el.setAttribute('aria-label',label)
  $('.plate').append(el)
@@ -312,7 +315,6 @@ id('cameraToggle').onclick=()=>{
 }
 const readout=id('readout')
 // Orthographic camera in world.js, with the desk scaled in model units.
-const panelW=1.23/.000965,panelH=.912/.000965
 Object.assign(id('lcdTargets').style,{
  left:(50-50*lcdWindow.w/panelW)+'%',top:(50-100*(lcdWindow.y+lcdWindow.h/2)/panelH)+'%',
  width:100*lcdWindow.w/panelW+'%',height:100*lcdWindow.h/panelH+'%'
@@ -476,6 +478,12 @@ function press(k){
  if(k==='phone'){callMaint();return}
  if(k==='zoomLCD'){zoomLCD(true);return}
  if(k.startsWith('lcd-')){touch(k.slice(4));return}
+ // The red reset and amber down controls share the service functions.
+ if(k==='reset'&&!sim.stop)k='fault'
+ // A raised car stays in the jog phase at its target. Stop a moving jog
+ // first, then use the same button to request a return to the station.
+ if(k==='return'&&sim.modeKey==='maint'&&sim.height>0&&
+   (sim.phase==='idle'||sim.phase==='jog'&&sim.height===sim.jogTarget))k='mdown'
  sound(['program','bars','power','mode','vent','lights','mdown','mreset'].includes(k)&&!((k==='vent')&&!sim.cover.vent)?'key':'click')
  errorUntil=0;warning=''
  if(k!=='boost')clearPress()
@@ -492,7 +500,7 @@ function bind(el,k){
   el.onkeyup=e=>{if(e.key==='Enter')clearPress()}
  }else el.onclick=()=>press(k)
 }
-for(const [k] of parts)bind(id('hw-'+k),k)
+for(const [k] of controls)bind(id('hw-'+k),k)
 id('look').onpointerdown=e=>{id('look').setPointerCapture(e.pointerId);look=true}
 id('look').onlostpointercapture=id('look').onpointerup=id('look').onpointercancel=()=>look=false
 id('look').oncontextmenu=e=>e.preventDefault()
@@ -521,7 +529,7 @@ window.addEventListener('keydown',e=>{
   if(k==='P'){zoomLCD(false);pause();return}
   if(k==='ESCAPE'){zoomLCD(false);return}
   if(/^[1-6]$/.test(k)){touch('page'+(Number(k)-1));return}
-  if(!['M','R','V','F',' ','E','X','O','Z'].includes(k))return
+  if(!['M','R','V','F',' ','E','X','O','Z','L','J','U'].includes(k))return
  }
  if(k==='T'&&sim.role==='operator'&&!watching){callMaint();return}
  if(k==='P')pause()
@@ -530,7 +538,7 @@ window.addEventListener('keydown',e=>{
  else if(foot.get())foot.key(e)
  else if('1234567'.includes(k)&&k.length===1)cams[Number(k)-1].click()
  else {
-  const action={M:'program',R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault'}[k]
+  const action={M:'program',R:'bars',V:'weigh',F:'fill',' ':'boost',E:'stop',X:'reset',O:'return',Z:'fault',L:'lights',J:'mdown',U:'vent'}[k]
   if(action){e.preventDefault();press(action)}
  }
 })

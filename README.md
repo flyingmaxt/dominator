@@ -37,12 +37,12 @@ The attendants work independently. They open and latch the gate, board the group
 1. Select AUTO or MANUAL on the desk or with **M** while docked. The RUN/MAINT key is separate.
 2. Select **RESTRAINTS (R)** to lock after boarding. Wait for **CREW ALL CLEAR**.
 3. Press the green **WEIGH (V)** button once. Four simulated hydraulic posts lift the carriage about 2 ft. Four load readings determine a pressure target.
-4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on **LAUNCH (Space)**. Empty maintenance tests use manual commands.
+4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on the green **BOOST (Space)** button to launch. Empty maintenance tests use manual commands.
 5. Once home with the tank empty, select **RESTRAINTS (R)** to release.
 
 If you release the restraints before a ride, the riders stay seated and the crew rechecks once you relock. If the ride is down when you release, they unload instead. Down means high wind, a launch valve or brake fault, or a technician waiting for an empty car.
 
-**Turbo Drop:** the gauge reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, and LAUNCH starts the slow lift as the tank meters air into the cylinder. At the top, a brake holds the car while the turbo tank recharges. Then the drop fires on its own, with no second button.
+**Turbo Drop:** the gauge reads TURBO TANK. WEIGH and FILL happen at the station. FILL charges the turbo tank, and BOOST starts the slow lift as the tank meters air into the cylinder. At the top, a brake holds the car while the turbo tank recharges. Then the drop fires on its own, with no second button.
 
 **OPERATOR DOWN (O)** cancels the program. An interrupted ride earns no cycle.
 
@@ -56,11 +56,10 @@ A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to 
 
 **Other controls:**
 
-- **E** presses and pulls the E-stop. RESET (X) clears it at rest.
-- **FAULT RESET (Z)** clears latched faults whose cause is gone.
-- **LAMP TEST** lights every lamp.
-- **WORK LIGHTS** switches the booth lights.
-- The **MAINTENANCE** group holds a guarded VENT, the keyed MAINT DOWN and the keyed MAINT FAULT RESET.
+- **E** presses or pulls the E-stop. At rest, the red operator reset clears the released stop (**X**). Press the red button again to clear faults whose cause is gone (**Z**).
+- The white button at bottom right tests the lamps.
+- The upper-left keys select RUN or MAINT and reset maintenance faults. In MAINT the amber button stops a jog. Once stationary above the dock, press it again to lower the car. **J** requests MAINT DOWN directly.
+- **L** toggles work lights. **U** lifts the vent guard, then toggles the valve on subsequent presses while the guard is open. These two functions are keyboard-only.
 - **POWER** cycles control power, and the PLC reboots for a few seconds.
 
 **Maintenance phone (T):** calls a technician. Nothing on the panel talks to the crew.
@@ -155,7 +154,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - sim.js contains both ride profiles, physical model, operating states and attendant route.
 - platform.js contains the seating geometry, collision bounds, routing and walking controls.
 - walk.js handles the first-person interface, mouse grabs, keyboard checks, map and touch input.
-- desk.js builds the three-dimensional panel, dynamic lenses, gauges, display, interaction surfaces and monitor hardware.
+- booth.js defines the twelve control positions and builds the 800T hardware. desk.js adds the faceplate, gauges, display, interaction surfaces and monitor hardware.
 - world.js draws the park, towers, cars, people, moving gates, hands and cameras, including the live render-to-texture video feed.
 - page.html defines the responsive layout, camera panel viewport and guide.
 - main.js connects the controls, gauges, audio and two simulations.

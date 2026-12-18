@@ -4,7 +4,7 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 
 ## Current version
 
-- The player chose a StratosFear Screamer or Maliboomer reference and explicitly requested hydraulic weigh posts. The desk now follows the supplied StratosFear photo. WEIGH takes one press. VENT retains a cover. The optional guardWeigh flag is only for the legacy guard regression.
+- The player chose a StratosFear Screamer or Maliboomer reference and explicitly requested hydraulic weigh posts. The desk follows the supplied StratosFear photo with two keys and two rows of five. Keep booth.js as the common layout for 3D and camera targets. WEIGH takes one press. BOOST maps to launch. The red button resets a released stop or clears faults. DOWN can lower the stationary car in MAINT. VENT (U) retains a simulated guard and WORK LIGHTS (L) is also keyboard-only. The optional guardWeigh flag is only for the legacy guard regression.
 - The new shift screen defaults to AUTO. Program selection is independent of the RUN/MAINT key. Shift defaults to manual for direct operator construction. AI uses the same interlocks and compressor model. A successful WEIGH arms the sequence. DOWN cancels it, with a prompt return while weighing, a locked vent during fill, or a slow return after launch. Never infer a completed ride from docking alone.
 - Use startDay for the full playable configuration. The staff role drives both positions and is the basis of Guest view. Use places[rank] and ranks[seat] for each load. The visible queue has 46 slots per side, with additional parties in an overflow buffer. A renderer instance must be reserved for every visible guest.
 - Run npm test and node soak.mjs 2 4. Both the program tests and soak accept SEED for replay. Run AUTO=1 node soak.mjs 2 4 to exercise the automatic version of the scripted booth operator. Inspect the booth, PLC, attendant and Guest view with debug and high quality after rendering changes. Check both monitor options. Build the single-file distribution after changes.
@@ -70,8 +70,8 @@ In the GitHub repository, commit the generated dist/Dominator.html with the sour
 - `world.js`: scene, towers, cars, station, attendant pedestal.
 - `desk.js`:
   - `createDesk`: the booth console, using the StratosFear Screamer reference.
-  - `operator800T`: shared Allen-Bradley 800T-style 30 mm operator builder.
-  - `attendantPanel`: the platform pedestal, which uses the same 800T parts.
+  - `attendantPanel` and `operator800T` build the original platform pedestal.
+- `booth.js` defines the twelve main controls and their 800T models, including the pierced guards and plungers. See REALISM.md for the model assumptions.
 - `terminal.js`: the 320 × 240 color PanelView 600 simulation, shared by the 3D panel, side view and enlarged HMI. Use panel-font.js for raster lettering. All softkeys occupy whole 20 × 30 pixel cells. MAIN and SEATS turn a seat green only when proxOK and pawlOK are both true. Crew inspection flags are separate. verify.mjs probes the rendered colors and touch alignment.
 - `site.js`: booth building with raked glass, canopies, scenery.
 - `platform.js`, `look.js`, `foliage.js`, `walk.js` (first-person movement and key map), `drag.js`.

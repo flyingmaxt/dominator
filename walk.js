@@ -245,7 +245,7 @@ export function platform(getSim,view,blocked,io,sound){
   if(e.code==='KeyQ')focus()
   const s=getSim()
   if(s.runningDesk){
-   const k={KeyM:'program',KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault'}[e.code]
+   const k={KeyM:'program',KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault',KeyL:'lights',KeyJ:'mdown',KeyU:'vent'}[e.code]
    if(k){if(inReach(w))io.action(k);else tip('Approach the console or press B.')}
   }else{
    const k={KeyM:'magnet',KeyG:'swing',KeyC:'signal'}[e.code]

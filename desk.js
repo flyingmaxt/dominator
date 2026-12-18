@@ -1,3 +1,4 @@
+import {controls,bounds,mount} from './booth.js'
 import {terminal,screenKey,width as lcdWidth,height as lcdHeight} from './terminal.js'
 import {entryLocked} from './faults.js'
 import {inhibit} from './console.js'
@@ -5,7 +6,7 @@ import * as T from 'three'
 
 const pi=Math.PI
 const unit=x=>Math.max(0,Math.min(x,1))
-const tip={program:'System mode · AUTO / MANUAL · M',power:'Control power key · OFF / ON',mode:'Maintenance key · RUN / MAINT',vent:'Tank vent valve · CLOSE / OPEN',mdown:'Maintenance down (keyed)',mreset:'Maintenance fault reset (keyed)',stop:'Emergency stop',reset:'Reset stop',return:'Operator down',fill:'Fill',weigh:'Weigh',boost:'Hold to launch',bars:'Restraints · Release / Lock',lights:'Work lights · OFF / ON',lamp:'Lamp test',fault:'Fault reset'}
+const tip=Object.fromEntries(controls.map(([key,,,label])=>[key,label]))
 function paper(w,h,fn){
  const el=document.createElement('canvas');el.width=w;el.height=h
  const c=el.getContext('2d');fn?.(c,w,h)
@@ -36,7 +37,6 @@ function reflection(){
 }
 const chrome=reflection(),rubber=enamel(0x10161c,.61),black=enamel(0x1b2025,.29),grey=enamel(0x606b75),porcelain=enamel(0xe8ecec)
 const cylinder=new T.CylinderGeometry(1,1,1,48).rotateX(pi/2)
-const pin=new T.SphereGeometry(1,24,14)
 const shadow=basic(paper(256,256,c=>{
  const g=gradient(c.createRadialGradient(128,128,0,128,128,128),[[0,'#060b11eb'],[.52,'#060b11d0'],[.68,'#060b1155'],[1,'#060b1100']])
  c.fillStyle=g;c.fillRect(0,0,256,256)
@@ -47,19 +47,8 @@ function ring(r,t){
  if(!ringCache.has(key))ringCache.set(key,new T.TorusGeometry(r,t,10,56))
  return ringCache.get(key)
 }
-// Position and label data are shared by both views of the same cabinet.
-// StratosFear reference, with additional game service controls at upper left.
-// Keep the touch surface aligned with the physical 115 by 87 mm window.
-export const lcdWindow={w:348,h:263,y:205}
-export const controls=[
- ['mode',-548,355,'MAINT KEY','lock'],['mreset',-412,355,'KEY RESET','lock'],
- ['mdown',-548,216,'MAINT DOWN','lock'],['vent',-412,216,'VENT','guard'],
- ['lights',-548,72,'WORK LIGHTS','selector'],['fault',-412,72,'FAULT RESET','red'],
- ['reset',-490,-127,'STOP RESET','red'],['power',-245,-127,'POWER','selector'],
- ['program',0,-127,'SYSTEM MODE','selector'],['return',245,-127,'OPERATOR DOWN','amber'],['stop',490,-127,'EMERGENCY STOP','red'],
- ['bars',-490,-344,'RESTRAINTS','selector'],['weigh',-245,-344,'WEIGH','green'],['fill',0,-344,'FILL','amber'],
- ['boost',245,-344,'LAUNCH','green'],['lamp',490,-344,'LAMP TEST','white']
-]
+// Both views use this opening to align the touch grid with the LCD.
+export const lcdWindow={w:388,h:291,y:214}
 const scaleColors={
  white:['#4a5663','#d0d9df','#fcffff','#ffffff'],green:['#043a25','#108044','#43ff7a','#d2ffae'],
  blue:['#09315d','#1f6596','#5ccaff','#b7edff'],amber:['#6a3409','#d89219','#ffb514','#fff2a2'],
@@ -95,40 +84,49 @@ const dial=basic(paper(512,512,c=>{
  }
  text(c,'PSI',256,338,40);text(c,'S&S  0-400',256,389,19)
 }).map)
-const clearCover=new T.MeshStandardMaterial({color:0xe2f1f4,transparent:true,opacity:.34,roughness:.08,metalness:0,depthWrite:false})
 const glass=basic(paper(256,256,c=>{
  c.fillStyle=gradient(c.createLinearGradient(0,0,114,215),[[0,'#fff9'],[.44,'#fff3'],[.45,'#fff0'],[.78,'#ffffff00'],[1,'#ffffff66']])
  c.fillRect(0,0,256,256)
 }).map,{transparent:true,depthWrite:false})
-function surface(drop){
+function surface(){
  const {map}=paper(2500,1840,(c,w,h)=>{
-  c.scale(2,2);c.translate(625,460)
-  c.fillStyle=gradient(c.createLinearGradient(-315,-460,372,457),[[0,'#e2e4e3'],[.52,'#b9bfc1'],[1,'#9ca5aa']])
-  c.fillRect(-625,-460,1250,920)
-  const label=(str,x,y,w,size=22)=>text(c,str,x,y,size,'#11191f','bold',w,'Arial Narrow,Arial')
-  function plate(x,y,w,h,clr='#f2f3f1'){
-   c.fillStyle='#495057';c.fillRect(x-w/2-1,y-h/2+2,w+3,h+2)
-   c.fillStyle=clr;c.fillRect(x-w/2,y-h/2,w,h)
+  c.fillStyle=gradient(c.createLinearGradient(260,0,1380,h),[[0,'#d9d8d3'],[.38,'#bcc2c5'],[.7,'#c8cbcb'],[1,'#aeb3b6']])
+  c.fillRect(0,0,w,h)
+  let seed=58
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let i=0;i<31000;i++){
+   c.fillStyle=i%2?'#40444808':'#ffffff11'
+   c.fillRect(rand()*w,rand()*h,rand()*170,.8)
   }
-  for(const [k,x,y,str] of controls){
-   const small=y>0
-   plate(x,-y,small?121:197,small?127:179,k==='stop'?'#dc443e':'#f4f4ef')
-   label(str,x,-y-(small?48:70),small?112:184,small?16:22)
-   const marks={power:'OFF        ON',program:'MAN      AUTO',bars:'RELEASE    LOCK',lights:'OFF       ON',mode:'RUN   MAINT',vent:'SHUT    OPEN'}[k]
-   if(marks)label(marks,x,-y+(small?50:71),small?111:183,small?15:20)
-  }
-  for(const [y,name] of [[-417,'SUPPLY TANK'],[-196,drop?'TURBO TANK':'SHOT TANK']]){
-   plate(475,y,199,32);label(name,475,y,175,20)
-  }
-  label('DOMINATOR     /     T'+(drop?2:1)+'    ·    '+(drop?'TURBO DROP':'SPACE SHOT'),0,232,410,19)
-  for(let i=0;i<58000;i++){
-   c.fillStyle=i%2?'#37445416':'#ffffff4a'
-   c.fillRect(Math.random()*1250-625,Math.random()*920-460,.55+Math.random()*1.4,.7)
-  }
-  c.lineWidth=13;c.strokeStyle='#787975';c.strokeRect(-620,-455,1240,910)
-  c.lineWidth=2;c.strokeStyle='#ffffffce';c.strokeRect(-612,-447,1224,894)
+  // Contact shadow under the raised bezel.
+  c.shadowColor='#151318bb';c.shadowBlur=24;c.shadowOffsetY=15;c.shadowOffsetX=-6
+  c.fillStyle='#262629';c.fillRect(572,34,1356,936)
+  c.shadowColor='transparent'
+  c.translate(278,751);c.rotate(.06)
+  text(c,'Maintenance',0,0,31,'#26232c','bold italic',192,'cursive')
+  text(c,'Reset',4,30,30,'#26232c','bold italic',110,'cursive')
  })
- return basic(map)
+ return basic(map,{toneMapped:false})
+}
+const legends={
+ mode:['RIDE SELECT'],reset:['OPERATOR','FAULT RESET'],power:['POWER','OFF              ON'],
+ program:['SYSTEM MODE','MAN          AUTO'],return:['OPERATOR DOWN'],bars:['RESTRAINTS','RELEASE     LOCK'],
+ weigh:['WEIGH'],fill:['FILL'],boost:['BOOST']
+}
+function plate(face,parent,key,x,y,w,h,lines=legends[key]){
+ const {map}=paper(Math.round(w*4),Math.round(h*4),c=>{
+  const stop=key==='stop'
+  c.scale(4,4)
+  c.fillStyle=gradient(c.createLinearGradient(0,0,w,h),stop?
+    [[0,'#f32c39'],[1,'#c40d1d']]:[[0,'#d4d1c9'],[.3,'#fcfcf9'],[.57,'#e9e9e6'],[1,'#bbbcbf']])
+  c.fillRect(0,0,w,h)
+  c.strokeStyle=stop?'#ac0c1c':'#969697';c.lineWidth=1.5;c.strokeRect(0,0,w,h)
+  if(!lines)return
+  text(c,lines[0],w/2,key==='gauge'?h/2:12,14,'#151619','bold',w-9)
+  if(lines[1])text(c,lines[1],w/2,24,key==='reset'?13:10,'#151619','bold',w-7)
+ })
+ face(parent,basic(null,{color:0x494744,transparent:true,opacity:.49,depthWrite:false}),x-1,y-3,.65,w+2,h+2)
+ face(parent,basic(map,{toneMapped:false}),x,y,1,w,h)
 }
 // One Allen-Bradley 800T style 30 mm operator: rubber boot, hex locknut, knurled ring
 // and its head. Kinds: selector, lock (keyed), key (brass key), push, stop (red
@@ -218,7 +216,7 @@ export function operator800T(h,frame,{x,y,size=1,kind,color='white',dynamic=[]})
  return {base,head,lensFace,halo,sel}
 }
 // The load attendant's pedestal: GATE LOCK pilot light, MAGNET selector and an
-// illuminated ALL CLEAR pushbutton, built from the same 800T operators as the booth.
+// illuminated ALL CLEAR pushbutton, on the original attendant hardware.
 // The plate face sits 87.5 mm in front of the panel origin; units here are mm.
 export function attendantPanel(h,panel){
  const frame=h.group(panel,0,0,.0875);frame.scale.setScalar(.001)
@@ -242,7 +240,7 @@ export function attendantPanel(h,panel){
  }}
 }
 export function createDesk(booth,drop,helpers){
- const {group,box,pad,mesh,face,batch,cyl,rod,ball}=helpers
+ const {group,box,pad,mesh,face,batch,rod}=helpers
  const root=group(booth,1.17,0,.59);root.rotation.y=.185
  // The angled face is modeled in millimeters, with positive Z towards the player.
  // Swivel-mounted screen on the right side of the counter.
@@ -277,73 +275,57 @@ export function createDesk(booth,drop,helpers){
   pad(root,black,d*.056,.58,.26,.038,.11,.035,.009)
   for(let i=0;i<7;i++)box(root,black,d*.321,.196+i*.019,.247,.31,.009,.005)
  }
- const panelWhite=enamel(0xc9d0d6,.58)
- pad(frame,panelWhite,0,0,-103,1278,949,183,15)
- pad(frame,black,0,0,-16,1267,935,17,6)
- pad(frame,chrome,0,0,-7,1262,931,10,5)
- face(frame,surface(drop),0,0,.1,1250,920)
- for(let x of [-599,599])for(let y of [-436,436]){
-  disk(frame,alloy,x,y,2,9,3);mesh(frame,pin,chrome,x,y,4,8,8,3)
-  let p=group(frame,x,y,7);p.rotation.z=.1*x+.1*y
-  for(let a of [0,pi/2])box(p,black,0,0,0,11,2,1).rotation.z=a
- }
+ const panelWhite=enamel(0xb9babb,.58)
+ pad(frame,panelWhite,0,0,-92,1254,924,184,10)
+ pad(frame,panelWhite,0,-458,-9,1247,15,16,6)
+ face(frame,surface(),0,0,.1,1250,920)
  const displayFace=paper(lcdWidth,lcdHeight)
  displayFace.map.magFilter=T.NearestFilter
  const screen=basic(displayFace.map,{toneMapped:false})
- const bezelMat=enamel(0x272b30,.7)
+ const bezelMat=enamel(0x232326,.65)
  const {w:sw,h:sh,y:sy}=lcdWindow
- pad(frame,rubber,0,207,9,568,468,18,10)
- pad(frame,bezelMat,0,207,24,560,460,28,10)
- pad(frame,rubber,0,sy,38,sw+19,sh+19,8,3)
- pad(frame,black,0,sy,42,sw+9,sh+9,6,2)
- const title=paper(1024,72,c=>{
-  c.fillStyle='#252a30';c.fillRect(0,0,1024,72)
-  circle(c,39,36,27,'#3772a1')
-  text(c,'AB',39,36,26,'white','bold italic',42)
-  text(c,'Allen-Bradley',214,36,37,'white','bold',259)
-  text(c,'PanelView 600',876,36,34,'#e4e6e6','italic',255)
+ pad(frame,rubber,0,211,8,688,480,16,9)
+ pad(frame,bezelMat,0,211,23,681,474,28,11)
+ pad(frame,rubber,0,sy,37,sw+16,sh+16,6,3)
+ pad(frame,black,0,sy,40,sw+7,sh+7,4,2)
+ const title=paper(1280,64,c=>{
+  circle(c,32,31,23,'#3772a1')
+  text(c,'AB',32,32,23,'white','bold italic',37)
+  text(c,'Allen-Bradley',188,32,32,'#dddddd','bold',232)
+  text(c,'PanelView 600',1160,32,28,'#d8d8d8','italic',208)
  })
- face(frame,basic(title.map),0,392,40,518,36)
+ face(frame,basic(title.map,{transparent:true}),0,416,38,607,27)
  const lcd=face(frame,screen,0,sy,46,sw,sh);targets.push(lcd);dynamic.push(lcd)
  const screenGlare=face(frame,glass.clone(),0,sy,47,sw,sh)
  screenGlare.material.opacity=.095
  for(let j=0;j<2;j++){
-  const y=83+j*221,x=475
-  cast(x,y,245)
-  disk(frame,rubber,x,y,4,96,7);disk(frame,chrome,x,y,9,94,11)
-  rim(frame,chrome,x,y,15,86,8);disk(frame,black,x,y,14,81,3)
-  mesh(frame,new T.CircleGeometry(79,64),dial,x,y,16)
+  const y=78+j*190,x=490
+  plate(face,frame,'gauge',x,y+94,119,25,[j?'SUPPLY TANK':drop?'TURBO TANK':'SHOT TANK'])
+  cast(x,y,197)
+  disk(frame,rubber,x,y,4,72,7);disk(frame,chrome,x,y,9,71,11)
+  rim(frame,chrome,x,y,15,65,6);disk(frame,black,x,y,14,61,3)
+  mesh(frame,new T.CircleGeometry(59,64),dial,x,y,16)
   const needle=group(frame,x,y,18);hands.push(needle);dynamic.push(needle)
-  box(needle,black,0,25,0,3,84,1.4);box(needle,black,0,-12,0,7,16,1.4)
-  disk(frame,chrome,x,y,20,9,5);disk(frame,rubber,x,y,23,4,2)
-  const cover=disk(frame,glass,x,y,24,79,1);cover.castShadow=false
+  box(needle,black,0,19,0,2.4,63,1.4);box(needle,black,0,-9,0,5,12,1.4)
+  disk(frame,chrome,x,y,20,7,5);disk(frame,rubber,x,y,23,3,2)
+  const cover=disk(frame,glass,x,y,24,59,1);cover.castShadow=false
  }
- for(const [key,x,y,label,type] of controls){
-  const lock=type==='lock',sel=type==='selector'||lock||type==='guard',stop=key==='stop',size=y>0?.63:stop?.98:.94
-  cast(x,y,stop?160:157*size)
-  cast(x+13,y-13,stop?147:136*size)
-  const kind=stop?'stop':key==='return'?'mushroom':key==='power'?'key':lock?'lock':sel?'selector':'push'
-  const {base,head,lensFace,halo}=operator800T(helpers,frame,{x,y,size,kind,color:type,dynamic})
-  // Hinged clear guard. Side cheeks carry a hinge pin along the top edge and the
-  // cover swings up and back from it. The first press lifts it.
-  let cover=null
-  if(key==='vent'){
-   for(let d of [-1,1]){
-    pad(base,chrome,d*61,-4,50,8,112,96,3)
-    disk(base,chrome,d*61,52,96,9,10).rotation.y=pi/2
-   }
-   rod(base,chrome,5,[-70,52,96],[70,52,96])
-   cover=group(base,0,52,96);dynamic.push(cover)
-   pad(cover,clearCover,0,-60,4,118,116,7,5)
-   pad(cover,clearCover,0,-118,12,46,10,18,4)
-   for(let d of [-1,1])pad(cover,clearCover,d*55,-60,-10,6,112,26,2)
-   box(cover,chrome,0,-2,2,104,7,7)
-  }
-  const hover=mesh(head,ring(stop?60:51,2.4),new T.MeshBasicMaterial({color:0xd4e1e6}),0,0,stop?71:29)
-  hover.visible=false
-  buttons.push({key,type,head,lensFace,halo,hover,sel,cover})
-  target(key,x,y,sel?53:stop?67:41,114,104)
-  target(key,x,y+(y>0?48:70),4,y>0?117:180,26)
+ // Fluorescent tags tied alongside the stop in the booth photograph.
+ const paperTag=basic(null,{color:0xc1ee43,toneMapped:false})
+ for(const [x,y,a] of [[564,-136,-.42],[577,-369,-.4]]){
+  pad(frame,paperTag,x,y,5,65,47,2,1).rotation.z=a
+  disk(frame,grey,x-21,y+10,6.5,4,1)
+ }
+ rod(frame,porcelain,1.3,[520,-182,43],[556,-359,7])
+ rod(frame,porcelain,1.3,[520,-182,43],[543,-126,7])
+ for(const [key,x,y] of controls){
+  const {w,h,dy}=bounds(key)
+  if(key!=='mreset')plate(face,frame,key,x,y+dy,w,h)
+  cast(x-8,y+2,124);cast(x-17,y-6,106)
+  const button=mount(helpers,frame,dynamic,key,x,y)
+  buttons.push(button)
+  target(key,x,y,button.depth,101,101)
+  target(key,x,y+dy,4,w,h)
  }
  batch(frame,dynamic,false)
  // The cabinet occludes the wall but the hardware uses its own contact shadows.
@@ -365,7 +347,7 @@ export function createDesk(booth,drop,helpers){
   osd.map.needsUpdate=true
   }
   monitor.material.color.set(s.power&&hw?0xffffff:0x080909)
-  const mix=1-Math.exp(-dt*22)
+  const mix=restarting?1:1-Math.exp(-dt*22)
 
   for(let [i,n] of hands.entries()){
    const goal=(.5-(hw?.gauges?.[i]?.reading??[s.tank*.75,s.air*.85][i]))*pi*1.5
@@ -374,29 +356,22 @@ export function createDesk(booth,drop,helpers){
   // Pushbutton lamps show the PLC permissive for that function. LAMP TEST lights all.
   const flash=s.time%1<.55,test=s.power&&s.time<(s.lampUntil||0)
   const lit={weigh:!inhibit(s,'weigh')&&s.phase!=='weighed',fill:s.sequence?s.phase==='charging':s.phase==='fillhold'?flash:!inhibit(s,'fill'),boost:s.sequence?flash&&s.ready:!!s.ready,return:s.slowDown||['abort','lower','settle'].includes(s.phase),
-   reset:s.stop&&!inhibit(s,'reset')&&flash,fault:s.faults.length>0&&(s.faults.some(f=>!f.acked)?flash:true),lamp:false}
-  const recent=k=>k===s.lastCommand&&s.time-s.commandTime<.35
+   reset:s.stop?!inhibit(s,'reset')&&flash:s.faults.length>0&&(s.faults.some(f=>!f.acked)?flash:true)}
   for(const b of buttons){
-   const {key,type,head,lensFace,halo,hover,sel,cover}=b
+   const {key,head,lensFace,materials,hover,sel}=b
    hover.visible=hw?.hover===key
-   if(cover){
-    const goal=s.cover?.[key]?-1.95:0
-    cover.rotation.x+=(goal-cover.rotation.x)*Math.min(1,mix*.55)
-   }
+   const recent=key===s.lastCommand||key==='reset'&&s.lastCommand==='fault'||key==='return'&&s.lastCommand==='mdown'
    if(sel){
-    const dest={program:s.program==='auto'?-.7:.7,power:s.power?-.7:.7,mode:(s.modeKey||'run')==='maint'?-.7:.7,vent:s.ventOpen?-.7:.7,lights:s.lights?-.7:.7,
-     mdown:recent('mdown')||s.phase==='jog'&&s.jogTarget===0?-.62:0,mreset:recent('mreset')?-.62:0}[key]??(s.bar>.5?-.69:.69)
+    const dest={program:s.program==='auto'?-.7:.7,power:s.power?-.7:.7,mode:s.modeKey==='maint'?-.7:.7,
+     mreset:recent&&s.time-s.commandTime<.35?-.62:0,bars:s.bar>.5?.69:-.69}[key]
     head.rotation.z+=(dest-head.rotation.z)*mix
    }else{
     if(restarting)b.release=0
-    // A click on a shut guard lifts the guard; the button under it never moves.
-    const guarded=b.cover&&!s.cover?.[key]
-    if(!guarded&&hw?.held===key||key===s.lastCommand&&s.time-s.commandTime<.115)b.release=s.time+.105
+    if(hw?.held===key||recent&&s.time-s.commandTime<.115)b.release=s.time+.105
     const down=key==='stop'?s.stopPressed:s.time<b.release||key==='boost'&&s.hold>0
-    head.position.z+=((down?(key==='stop'?-17:-7):0)-head.position.z)*Math.min(1,2*mix)
-    const bright=test||s.power&&(s.stop?lit[key]&&['reset','fault'].includes(key):lit[key])
-    lensFace.material=lensMats[type][bright?1:0]
-    if(halo)halo.material.opacity=bright?.34:0
+    head.position.z+=((down?(key==='stop'?-7:-3):0)-head.position.z)*Math.min(1,2*mix)
+    const bright=test||s.power&&(!s.stop||key==='reset')&&lit[key]
+    if(lensFace)lensFace.material=materials[bright?1:0]
    }
   }
   const v=terminal(s)
@@ -410,8 +385,7 @@ export function createDesk(booth,drop,helpers){
    return {key:hit?'lcd-'+hit.id:'zoomLCD',label:hit?.title||'Enlarge HMI · H'}
   }
   const key=r.object.userData.key
-  const guarded=key==='vent'&&!current.cover?.[key]
-  return {key,label:guarded?'Lift '+(key==='weigh'?'WEIGH':'VENT')+' cover':key==='stop'&&current.stopPressed?'Release stop':tip[key]}
+  return {key,label:key==='stop'&&current.stopPressed?'Release stop':tip[key]}
  }
  return {root,frame,hit,update,monitor}
 }
