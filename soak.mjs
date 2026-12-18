@@ -82,7 +82,7 @@ for(const drop of [false,true]){
   if(s.sequence)continue
   // Normal run.
   if(idle&&s.done&&s.bar&&!inhibit(s,'bars')){press('bars');continue}
-  // A closed fist: lock the restraints. A thumbs up with the ALL CLEAR: weigh.
+  // A closed fist: lock the restraints. A thumbs up while holding ENABLE: weigh.
   if(idle&&s.task==='lower'&&sees(s,'lock',.5)){press('bars');continue}
   if(idle&&s.bar===1&&!s.done&&s.crewClear&&sees(s,'clear',.5)&&!inhibit(s,'weigh')){press('weigh');continue}
   if(idle&&s.bar===1&&!s.done&&s.crewClear&&find(s,'pawl')?.cause==='sticky'){press('bars');continue}

@@ -28,14 +28,14 @@ Choose **Watch queue** to follow the lead guest. Drag to orbit and scroll to zoo
 
 ## Booth operator
 
-The two consoles share a booth whose upper glass is raked back over the desks, so you can follow the car all the way up the tower from your seat. Click the controls in first person or use the shortcuts. Q leans in and B returns to the console. The separate camera monitor has fixed and tracking modes.
+The two consoles share a booth whose upper glass is raked back over the desks, so you can follow the car all the way up the tower from your seat. Click the controls in first person or use the shortcuts. Q leans in and B returns to the console. The separate monitor shows a fixed CCTV camera on the far corner light pole, aimed at the seats the booth cannot see past the car. It does not follow the ride, and its overlay shows only the camera name and the time.
 
 ### AUTO and MANUAL
 
-The attendants work independently, from their own safe zone beside the booth: a small fenced pen with its own crew gate and the attendant panel. They unlock the gates from the panel, unload and board the group, check each restraint and belt, then step back into the safe zone, hold ALL CLEAR and give the thumbs up. The booth has a maintenance phone. There is no need to call for a group.
+The attendants work independently, from their own safe zone beside the load gate: a small fenced pen with its own crew gate and the attendant panel, placed where the booth can see it. They unlock the gates from the panel, unload and board the group, check each restraint and belt, then step back into the safe zone, hold ENABLE and give the thumbs up. The booth has a maintenance phone. There is no need to call for a group.
 
 1. Turn the SYSTEM MODE selector or press **M** while docked. The white mark points left for MANUAL and right for AUTO. The RUN/MAINT key is separate.
-2. Turn **RESTRAINTS (R)** to LOCK after boarding. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for **CREW ALL CLEAR**.
+2. Turn **RESTRAINTS (R)** to LOCK after boarding. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for the attendant's thumbs up.
 3. Press the green **WEIGH (V)** button once. Four simulated hydraulic posts lift the carriage about 2 ft. Four load readings determine a pressure target.
 4. **AUTO** fills and dispatches on its own once the readings and interlocks permit. **MANUAL** waits for **FILL (F)**, then for a one-second hold on the green **BOOST (Space)** button to launch. Empty maintenance tests use manual commands.
 5. Once home with the tank empty, select **RESTRAINTS (R)** to release.
@@ -66,19 +66,19 @@ A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to 
 
 ### Lamps and the PLC status line
 
-Each illuminated button follows one convention. It **flashes** when the PLC will accept it and stays **steady** while its function runs. WEIGH is steady while the car is lifted and weighed, FILL while the tank charges, BOOST from dispatch through the ride, and DOWN while the car is being lowered. The red reset flashes while a stop or fault is waiting to be reset. In AUTO, FILL and BOOST stay dark because the program runs them. During an E-stop every lamp except the reset goes out. On the attendant panel, ALL CLEAR flashes when the crew is ready to signal and stays lit while it is held. Two amber pilots show LOAD GATE LOCKED and UNLOAD GATE LOCKED.
+Each illuminated button follows one convention. It **flashes** when the PLC will accept it and stays **steady** while its function runs. WEIGH is steady while the car is lifted and weighed, FILL while the tank charges, BOOST from dispatch through the ride, and DOWN while the car is being lowered. The red reset flashes while a stop or fault is waiting to be reset. In AUTO, FILL and BOOST stay dark because the program runs them. During an E-stop every lamp except the reset goes out. On the attendant panel, ENABLE flashes when the crew is ready to signal and stays lit while it is held. Two amber pilots show LOAD GATE LOCKED and UNLOAD GATE LOCKED.
 
-The status line under the PanelView's seat boxes shows only what the controller can sense: the program step, the gate switches and magnet, each seat's CLSD and LOCK switches and the ALL CLEAR input. It never says that guests are boarding, seated or being checked, because no sensor reports that. You learn it by watching the platform.
+The status line under the PanelView's seat boxes shows only what the controller can sense: the program step, the gate switches and magnet, each seat's CLSD and LOCK switches and the attendant's ENABLE input. It never says that guests are boarding, seated or being checked, because no sensor reports that. You learn it by watching the platform.
 
 ### Restraints
 
-The shoulder bars are mechanical ratcheting restraints with a lock pawl on each seat, plus the fixed belt. No lock pressure is shown. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC reads two switches per seat: CLSD (past minimum closed) and LOCK (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only receive their ALL CLEAR.
+The shoulder bars are mechanical ratcheting restraints with a lock pawl on each seat, plus the fixed belt. No lock pressure is shown. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC reads two switches per seat: CLSD (past minimum closed) and LOCK (pawl engaged). The crew's belt and harness checks are not wired to the PLC. You only receive their ENABLE input and their thumbs up.
 
 ### PanelView 600 HMI
 
 Touch a screen button on the desk or press **H** for a close-up. In the close-up, keys 1–6 select pages. Press H or Esc to return to the panel. Physical controls stay on the desk and their keyboard shortcuts still work.
 
-- **MAIN** shows the 12 numbered restraint boxes, gate and all-clear indications, measured weight and tank and supply pressures. A green box means the seat's closed switch and pawl switch both prove. Red means at least one is missing. Manual checks and the crew's ALL CLEAR remain separate.
+- **MAIN** shows the 12 numbered restraint boxes, gate and ENABLE indications, measured weight and tank and supply pressures. A green box means the seat's closed switch and pawl switch both prove. Red means at least one is missing. Manual checks and the crew's ENABLE remain separate.
 - **ALARM** shows four active alarms at a time. ACK acknowledges alarms, SILENCE mutes the horn and HISTORY shows logged alarm events. Use the arrows to page.
 - **SEATS** enlarges the same 4/2/4/2 layout. After locking, an unproven seat shows OPEN or NO LOCK. A switch can fail even when a bar looks closed.
 - **AIR** shows actual and target pressures, compressor states and temperatures, valve commands and a 30-second trend. Cyan tracks supply and yellow tracks ride tank pressure. COMP RESET restarts a tripped compressor once cool.
@@ -129,20 +129,20 @@ Enable assistance practice to guarantee one or two missed closures on the first 
 - **Unloading.** A dizzy guest takes longer to leave, and the crew walks them to the exit bench.
 - **Attitude.** Guests complain about the wait, question the ride and tell the crew to hurry up.
 
-The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits to the left of the car as the operator looks out, so the booth always sees them:
+The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits beside the load gate where the booth can see past the car (on Space Shot about 2 m along the far fence from the gate, on Turbo Drop right beside it):
 
 - **Closed fist:** everyone is seated. Lock the restraints.
-- **Thumbs up:** all clear, given while the attendant holds ALL CLEAR on the panel. Weigh and dispatch.
+- **Thumbs up:** all clear, given while the attendant holds ENABLE on the panel. Weigh and dispatch.
 - **Fist opening and closing:** a guest has to come off. Release the restraints, and they climb out and leave through the exit.
 - **Both arms crossed overhead:** STOP. Cancel the cycle now with DOWN. This one is the game's assumption; the other three are Dorney practice.
 
 The booth acts on a signal only once it can see it. If it does not answer a STOP in time, the attendant presses the platform E-stop. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
 
-As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up after ALL CLEAR. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up while you hold ENABLE. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
 
 ### Load attendant procedure
 
-The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GATE** selector (**U**), a green maintained **ALL CLEAR** button (hold **C**) and a pilot for each gate's magnet. **B** walks to the next work spot and **G** (held) swings the gate in front of you.
+The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GATE** selector (**U**), a green maintained **ENABLE** button (hold **C**) and a pilot for each gate's magnet. **B** walks to the next work spot and **G** (held) swings the gate in front of you.
 
 1. The car returns from its cycle. At the panel, turn UNLOAD GATE to UNLOCK (**U**).
 2. Walk out through your crew gate into the restricted area and open the unload gate (**B**, then hold **G**).
@@ -150,7 +150,7 @@ The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GAT
 4. Walk to the load gate, open it and let the group board.
 5. When everyone is through, close the gate, return to the panel and turn LOAD GATE to LOCK.
 6. Give the closed fist (**H**). The operator locks the restraints and you check every seat.
-7. Leave through your crew gate, hold ALL CLEAR (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ALL CLEAR: the car will not launch, and a launch countdown already running is cancelled.
+7. Leave through your crew gate, hold ENABLE (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ENABLE: the car will not launch, and a launch countdown already running is cancelled.
 
 The AI attendant follows the same steps when you play the booth.
 
@@ -162,7 +162,7 @@ Seated riders close their hands round the harness handles once the harness comes
 
 ## Sources and limits
 
-This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls and tracking monitor are additions for playability. The scenery is stylized.
+This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.
 
 - [Dorney Park’s ride description](https://www.sixflags.com/dorneypark/attractions/dominator) supplies the ride profile references for a 160 ft launch and 175 ft lift. A 240 Hz model simulates acceleration, rebounds and a controlled return. Speeds, forces, delays and load compensation are game estimates.
 - [Canobie Coaster’s off-ride footage](https://www.youtube.com/watch?v=V89_vTTRKnI&t=114s) and [William Brach’s gallery](https://brachphotography.com/parks/dorneypark/dominator/) informed the gondola, four-seat and two-seat faces, white fencing, striped canopies and tower colors. The [Dorney guest accessibility guide, page 25](https://media.qrtiger.com/files/2026/06/dp-26-0016-guest-accessibility-guide-2026.pdf#page=25) describes the shoulder harness and belt.

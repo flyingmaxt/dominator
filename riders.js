@@ -112,11 +112,11 @@ export function removeRider(s,issue){
 // Dorney hand signals from the load attendant to the booth. There is no radio:
 // the operator acts on what they see through the glass.
 //  lock     a closed fist: lock the restraints
-//  clear    thumbs up: all clear (while holding ALL CLEAR at the attendant panel)
+//  clear    thumbs up: all clear (while holding ENABLE at the attendant panel)
 //  release  a fist opening and closing: release the restraints
 //  stop     both arms crossed overhead: stop the cycle
 // Signals are given from the attendant's stand in the safe zone, outside the
-// restricted area and in front of the booth glass.
+// restricted area and in the booth's view.
 const gesture={lock:'closed fist: LOCK RESTRAINTS',clear:'thumbs up: ALL CLEAR',release:'fist opening and closing: RELEASE RESTRAINTS',stop:'both arms crossed overhead: STOP'}
 export const signalText=kind=>gesture[kind]
 function signal(s,kind,seat,text){
@@ -124,7 +124,7 @@ function signal(s,kind,seat,text){
  feed(s,text,{seat})
 }
 // Where the attendant signals the booth from: their stand in the safe zone,
-// right in front of the booth glass and outside the restricted area.
+// beside the load gate, in the booth's view and outside the restricted area.
 export function viewSpot(s){const {x,z}=crewZone(s.drop).stand;return {x,z}}
 // Signals count only from the safe zone. The car blocks the booth's view of
 // the back of the platform, and nobody signals from inside the restricted area.

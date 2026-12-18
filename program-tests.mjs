@@ -50,7 +50,7 @@ function assist(s){
   while(correction(s.bankSeats[i]))pull(s.bankSeats[i].bar<1?'bar':'belt')
   pull('bar');pull('belt')
  }
- // Out through the crew gate, hold ALL CLEAR and give the thumbs up.
+ // Out through the crew gate, hold ENABLE and give the thumbs up.
  panel();act(s,'signal');s.tick(3);assert.equal(s.phase,'idle');assert(s.clearHeld)
  show()
 }

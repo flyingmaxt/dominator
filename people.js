@@ -336,7 +336,7 @@ export function lookFor(id,p){
  return guestVariants[(id*7+(id>>2))%guestVariants.length]
 }
 // Crew posing from the simulator's crew fields: walking swing, reach toward a
-// seat, bar and belt pulls, holding the ALL CLEAR button, and the Dorney hand
+// seat, bar and belt pulls, holding the ENABLE button, and the Dorney hand
 // signals the booth reads through the glass (the crew faces the booth for these):
 //  lock     a closed fist held up
 //  clear    thumbs up
@@ -362,7 +362,7 @@ export function crewPose(person,p,t){
    arms[k]={hand,elbow:V(d*.7,-.4,-.6),fingers:blendHands('relaxed','grip',Math.min(1,reach*1.5+pulling))}
   }else arms[k]={swing:-.16*side[k]*swing*stride,out:.02}
  }
- // The ALL CLEAR button on the platform pedestal.
+ // The ENABLE button on the platform pedestal.
  if(wave>0){
   const press=V(-.12*s,shoulderY-.36*s,.4*s),from=V(-.2*s,shoulderY-.6*s,.05)
   arms.R={hand:from.lerp(press,Math.min(1,wave*1.6)),elbow:V(-.6,-.6,-.3),fingers:blendHands('relaxed',{f:1.5,t:1.7,th:.9,tt:.6},Math.min(1,wave*1.6))}
@@ -384,7 +384,7 @@ export function crewPose(person,p,t){
   arms.L={hand:V(-.06*s,shoulderY+.3*s,.12).lerp(V(-.06*s,person.height+.1,.12),k),elbow:V(.9,.1,.2),fingers:'open'}
   arms.R={hand:V(.06*s,shoulderY+.3*s,.13).lerp(V(.06*s,person.height+.12,.13),k),elbow:V(-.9,.1,.2),fingers:'open'}
  }
- // Holding the maintained ALL CLEAR button with the hand nearer the panel. If
+ // Holding the maintained ENABLE button with the hand nearer the panel. If
  // that is the right hand, the signal moves to the left.
  if(p.pressAt){
   const k=p.pressAt.x>=0?'L':'R',d=side[k]

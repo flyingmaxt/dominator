@@ -50,7 +50,7 @@ export function inputs(s){
   ['I:1/04','ENTRY GATE CLOSED',s.entrance===0],['I:1/05','ENTRY GATE LOCKED',s.entrance===0&&entryLocked(s)],
   ['I:1/06','EXIT GATE CLOSED',s.exit===0],['I:1/07','CARRIAGE HOME',s.height<DOCK],
   ['I:1/10','ALL SEATS CLOSED',allClosed(s)],['I:1/11','ALL PAWLS LOCKED',allLocked(s)],
-  ['I:1/12','ALL CLEAR PB',!!s.clearHeld],['I:1/13','WIND BELOW LIMIT',s.wind<30],
+  ['I:1/12','ENABLE PB',!!s.clearHeld],['I:1/13','WIND BELOW LIMIT',s.wind<30],
   ['I:1/14','SUPPLY PRESSURE OK',s.air>.9],s.drop?['I:1/15','TOP BRAKE PRESSURE',!find(s,'brake')]:['I:1/15','LAUNCH VLV CLOSED',!find(s,'valve')?.active&&!driving(s)&&!(s.valveTravel>.01)],
   ['I:1/16','EXIT GATE LOCKED',s.exit===0&&exitLocked(s)]
  ]
@@ -79,7 +79,7 @@ function platformIssue(s){
  if(!entryLocked(s))return 'ENTRY GATE NOT LOCKED'
  if(s.exit>0)return 'EXIT GATE OPEN'
  if(!exitLocked(s))return 'EXIT GATE NOT LOCKED'
- if(!s.clearHeld)return 'NO ALL CLEAR'
+ if(!s.clearHeld)return 'NO ENABLE'
  return ''
 }
 const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
@@ -171,7 +171,7 @@ function modeBack(s){
 export const reason=(s,k)=>s.role!=='operator'?'BOOTH ONLY':s.program==='auto'&&s.run&&['boost','fill'].includes(k)?'AUTO · START WITH WEIGH':inhibit(s,k)
 export const pending=s=>s.called&&!s.done&&!s.count&&s.group>0&&s.phase==='idle'&&!s.closingCall
 // Status line from what the PLC can sense: phase it commands, gate switches,
-// magnet, seat switches and the ALL CLEAR input. Guests and crew are invisible to it.
+// magnet, seat switches and the ENABLE input. Guests and crew are invisible to it.
 export function stationStatus(s){
  const p=s.phase
  if(!s.power)return 'POWER OFF'
@@ -191,7 +191,7 @@ export function stationStatus(s){
  if(s.done)return s.interrupted?'INTERRUPTED':'CYCLE COMPLETE'
  if(!allProven(s))return 'RESTRAINT NOT PROVEN'
  if(!entryLocked(s))return 'GATE NOT LOCKED'
- return s.clearHeld?'ALL CLEAR':'WAIT ALL CLEAR'
+ return s.clearHeld?'ENABLE ON':'WAIT ENABLE'
 }
 // Booth hints describe the plant, not the next button. Faults name the symptom only.
 export function operatorHint(s){
@@ -234,8 +234,8 @@ export function operatorHint(s){
  if(p!=='idle')return hints[p]||[stationStatus(s),'']
  if(s.height>DOCK)return ['Car not home','Carriage resting above its home switch.']
  if(s.done)return s.bar?['Cycle complete','Turn RESTRAINTS to RELEASE for unloading.']:['Unloading','Crew is unloading the car.']
- if(s.clearHeld&&!seen(s,'clear'))return ['ALL CLEAR input on','Wait for the attendant\'s thumbs up before you weigh.']
- if(s.crewClear&&!s.clearHeld)return ['ALL CLEAR not held','The attendant must hold ALL CLEAR at their panel.']
+ if(s.clearHeld&&!seen(s,'clear'))return ['ENABLE input on','Wait for the attendant\'s thumbs up before you weigh.']
+ if(s.crewClear&&!s.clearHeld)return ['ENABLE not held','The attendant must hold ENABLE at their panel.']
  if(s.crewClear)return ['All clear · thumbs up',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
  if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
  if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']

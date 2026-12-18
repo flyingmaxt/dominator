@@ -33,40 +33,51 @@ function line(a,b,ok=open){
  }
  return true
 }
-// The load attendant's safe zone: a fenced stand between the platform fence and
-// the booth glass, outside the ride's restricted area, with its own gate onto
+// The load attendant's safe zone: a fenced stand beside the load gate, outside
+// the ride's restricted area and in the booth's view, with its own gate onto
 // the platform (separate from the load and unload gates). The attendant panel
-// stands in it. Station-local; mirrored for the Turbo Drop, whose booth is on -x.
+// stands in it.
+// Section-local coordinates (u along the fence, r out from the tower) of the
+// side with the load gate, and back to station coordinates.
+export const loadSide=drop=>drop?1:2
+export function local(p,side){
+ const a=side*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
+ return {u:c*p.x-s*p.z,r:s*p.x+c*p.z}
+}
 export function crewZone(drop){
- const m=drop?-1:1,X=x=>m*x
- // To the left of the car as the operator sees it, so the attendant never
- // stands between the operator and the car or behind the CCTV monitor. The
- // panel is at the back, by the glass, facing the platform.
- return {m,lo:Math.min(X(.05),X(1.5)),hi:Math.max(X(.05),X(1.5)),back:6.02,
-  gate:{x:X(1.1),half:.37},
-  panel:{x:X(.45),z:5.85},
-  stand:{x:X(.78),z:5.45,angle:Math.atan2(-m*.33,.4)},
-  inner:{x:X(1.1),z:4.3},outer:{x:X(1.1),z:5.4},
-  exit:{x:X(-2.17),z:4.36,angle:Math.atan2(-m,.4)}}
+ const m=drop?-1:1,side=loadSide(drop),P=(u,r)=>pos(side,u,r)
+ // Beside the load gate, outside the perimeter fence, at the end of the fence
+ // the booth can see past the car (Space Shot: past the car's far corner;
+ // Turbo Drop: on the booth side of the gate). The panel is on the fence
+ // side, facing out, so the attendant at it faces the platform and the booth.
+ const lo=drop?-2.45:-3.9,hi=lo+1.45,g=hi-.4
+ const stand=P(lo+.73,5.51),panel=P(lo+.4,5.11),inner=P(g,4.3)
+ return {m,side,lo,hi,back:6.02,
+  gate:{u:g,half:.37,...P(g,4.94)},
+  panel:{...panel,u:lo+.4,r:5.11},
+  stand:{...stand,angle:Math.atan2(panel.x-stand.x,panel.z-stand.z)},
+  inner:{...inner,angle:Math.atan2(-inner.x,-inner.z)},outer:P(g,5.4),
+  exit:{x:m*-2.17,z:4.36,angle:Math.atan2(-m,.4)}}
 }
 // Inside the platform perimeter: the restricted area around the car.
-export const restricted=p=>!!p&&p.z<4.94
+export const restricted=p=>!!p&&Math.abs(p.x)<4.94&&Math.abs(p.z)<4.94
 export function inPen(p,drop){
- if(!p||p.z<=4.94)return false
- const c=crewZone(drop);return p.x>c.lo&&p.x<c.hi&&p.z<c.back
+ if(!p)return false
+ const c=crewZone(drop),{u,r}=local(p,c.side)
+ return r>4.94&&r<c.back&&u>c.lo&&u<c.hi
 }
 const deck=(x,z)=>Math.abs(x)<4.61&&z>=-4.6&&z<=4.6&&(Math.abs(x)>2.57||Math.abs(z)>2.30)
 // Where the platform crew can stand: the deck, the gap through their own gate
 // and the inside of the safe zone (clear of the pedestal).
 export function crewOpen(x,z,drop){
  if(deck(x,z))return true
- const c=crewZone(drop)
- if(z>4.5&&z<5.3&&Math.abs(x-c.gate.x)<c.gate.half-.08)return true
- return z>=5.12&&z<=5.82&&x>c.lo+.15&&x<c.hi-.15&&Math.hypot(x-c.panel.x,z-c.panel.z)>.38
+ const c=crewZone(drop),{u,r}=local({x,z},c.side)
+ if(r>4.5&&r<5.3&&Math.abs(u-c.gate.u)<c.gate.half-.08)return true
+ return r>=5.12&&r<=5.82&&u>c.lo+.15&&u<c.hi-.15&&Math.hypot(u-c.panel.u,r-c.panel.r)>.38
 }
 export function crewRoute(a,b,drop){
  const c=crewZone(drop)
- return route(a,b,(x,z)=>crewOpen(x,z,drop),[c.inner,c.outer,c.stand,{x:c.gate.x,z:4.94}])
+ return route(a,b,(x,z)=>crewOpen(x,z,drop),[c.inner,c.outer,c.stand,{x:c.gate.x,z:c.gate.z}])
 }
 export function route(a,b,ok=open,extra=[]){
  const nodes=[a,b,...extra,{x:-.66,z:4.28},{x:0,z:3.45},{x:-.66,z:5.76},{x:-.23,z:6.57},{x:.18,z:6.62}]

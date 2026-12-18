@@ -91,7 +91,7 @@ export function drawPanel(c,s){
   write(detail,x,125,w,8,n===12?green:white)
   if(!large){
    const bits=inputs(s)
-   for(const [i,[name,ok]] of [['ENTRY LOCK',bits[5][2]],['EXIT CLOSED',bits[6][2]],['ALL CLEAR',bits[10][2]]].entries()){
+   for(const [i,[name,ok]] of [['ENTRY LOCK',bits[5][2]],['EXIT CLOSED',bits[6][2]],['ENABLE',bits[10][2]]].entries()){
     const y=32+i*22
     field(198,y,119,21,ok?green:gray)
     write(name,198,y+10,119,8,black)

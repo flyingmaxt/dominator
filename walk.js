@@ -163,7 +163,7 @@ export function platform(getSim,view,blocked,io,sound){
   if(!s.action(k)){sound('deny');const q=s.guestPrompt;tip(q?q.tip:k==='stopSignal'?'STOP is for a cycle in progress.':'No guest problem within reach.');return}
   sound('click');lastNote=0
  }
- // Dorney hand signals: a closed fist to lock, a thumbs up after the ALL CLEAR.
+ // Dorney hand signals: a closed fist to lock, a thumbs up while holding ENABLE.
  // The booth only sees them from the front of the platform.
  function signalBooth(){
   const s=getSim()
@@ -177,7 +177,7 @@ export function platform(getSim,view,blocked,io,sound){
  id('hand').onclick=()=>signalBooth()
  id('magnet').onclick=()=>operate('magnet')
  id('exitMagnet').onclick=()=>operate('exitMagnet')
- // ALL CLEAR is a maintained button: it counts only while held.
+ // ENABLE is a maintained button: it counts only while held.
  hold(id('signal'),()=>operate('signal'))
  id('signal').onlostpointercapture=id('signal').onpointercancel=id('signal').onpointerup=()=>getSim().action('signalUp')
  hold(id('swing'),()=>operate('swing'))
@@ -365,7 +365,7 @@ export function platform(getSim,view,blocked,io,sound){
   id('swing').style.setProperty('--part',100*(exitSwing?a==='openExit'?s.exitGate:1-s.exitGate:a==='open'?s.entrance:1-s.entrance)+'%')
   id('swing').textContent=(a==='open'||a==='openExit'?'Hold G to open':'Hold G to close')+(exitSwing?' unload gate':'')
   id('signal').hidden=!pen||!(a==='signal'||s.crewClear&&!s.done&&pre)
-  id('signal').textContent=s.clearHeld?'Holding ALL CLEAR · C':'Hold ALL CLEAR · C'
+  id('signal').textContent=s.clearHeld?'Holding ENABLE · C':'Hold ENABLE · C'
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
   id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)

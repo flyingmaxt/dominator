@@ -643,7 +643,7 @@ function paint(){
  paintLCD()
  id('hw-power').title='Control power '+(sim.power?'ON':'OFF')+' · Turn power key'
  set(id('side'),active?'Green tower · Turbo Drop':'Red tower · Space Shot')
- set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':['unlockExit','openExit','unloading','closeExit','lockExit'].includes(sim.task)?'Crew unloading':sim.done?'Crew standing by to unload':sim.clearHeld?'Crew holding ALL CLEAR':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch','relatch'].includes(sim.task)?'Crew working the load gate':'Crew in the safe zone')
+ set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':['unlockExit','openExit','unloading','closeExit','lockExit'].includes(sim.task)?'Crew unloading':sim.done?'Crew standing by to unload':sim.clearHeld?'Crew holding ENABLE':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch','relatch'].includes(sim.task)?'Crew working the load gate':'Crew in the safe zone')
  id('hw-stop').title=sim.stopPressed?'Release emergency stop':'Emergency stop'
  id('hw-stop').setAttribute('aria-label',id('hw-stop').title)
  paintRadio();paintFeed()
@@ -686,7 +686,7 @@ function loop(now){
   }
   if(now-uiTime>42){paint();uiTime=now}
  }
- if(!blocked()||now-lastDraw>500){view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked,track:id('monitor').value==='track'})
+ if(!blocked()||now-lastDraw>500){view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked})
   if(watching){
    set(id('walktitle'),(active?'Turbo Drop':'Space Shot')+' queue')
    id('walktip').hidden=false
@@ -695,5 +695,5 @@ function loop(now){
   lastDraw=now}
  requestAnimationFrame(loop)
 }
-if(new URLSearchParams(location.search).has('debug'))window.__dom={view,states,get sim(){return sim},set look(v){look=v},foot,draw:()=>view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked,track:id('monitor').value==='track'})}
+if(new URLSearchParams(location.search).has('debug'))window.__dom={view,states,get sim(){return sim},set look(v){look=v},foot,draw:()=>view?.draw(states,look,watching?null:foot.get(),{...foot.hardware(),gauges,guided,seat:+id('seatChoice').value,steady:id('steady').checked})}
 firstPerson();paint();showRoles();requestAnimationFrame(loop)

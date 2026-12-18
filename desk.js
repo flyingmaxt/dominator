@@ -217,7 +217,7 @@ export function operator800T(h,frame,{x,y,size=1,kind,color='white',dynamic=[]})
 }
 // The load attendant's panel in the safe zone: LOAD GATE and UNLOAD GATE
 // magnet selectors, each with an amber LOCKED pilot light, and the green
-// maintained ALL CLEAR pushbutton, on the original attendant hardware.
+// maintained ENABLE pushbutton, on the original attendant hardware.
 // The plate face sits 87.5 mm in front of the panel origin; units here are mm.
 export function attendantPanel(h,panel){
  const frame=h.group(panel,0,0,.0875);frame.scale.setScalar(.001)
@@ -233,7 +233,7 @@ export function attendantPanel(h,panel){
   load.head.rotation.z+=((s.magnet?-.62:.62)-load.head.rotation.z)*mix
   unload.head.rotation.z+=((s.exitMagnet?-.62:.62)-unload.head.rotation.z)*mix
   ;[entryLocked(s),exitLocked(s)].forEach((on,i)=>{lamps[i].lensFace.material=lensMats.amber[on?1:0];lamps[i].halo.material.opacity=on?.34:0})
-  // Flashes while the crew may give the ALL CLEAR, steady while it is held.
+  // Flashes while the crew may press ENABLE, steady while it is held.
   const lit=s.power&&(s.clearHeld||s.task==='signal'&&s.time%1<.55)
   clear.lensFace.material=lensMats.green[lit?1:0];clear.halo.material.opacity=lit?.34:0
   clear.head.position.z+=((s.clearHeld?-7:0)-clear.head.position.z)*Math.min(1,2*mix)
@@ -334,7 +334,10 @@ export function createDesk(booth,drop,helpers){
  function update(s,both,hw){
   const restarting=current!==s||s.time<time;current=s
   const dt=Math.max(0,Math.min(.1,s.time-time));time=s.time
-  const meters=String(Math.round(s.height/.3048)).padStart(3,'0')+' FT    '+String(Math.round(Math.abs(s.v)*2.23694)).padStart(2,'0')+' MPH'
+  // A plain CCTV overlay: camera name and the time. The camera knows nothing
+  // about the ride, so no height or speed.
+  const sec=Math.floor(((s.hour??11+s.time/3600)*3600)%86400),two=n=>String(Math.floor(n)).padStart(2,'0')
+  const meters='PLATFORM  '+two(sec/3600)+':'+two(sec/60%60)+':'+two(sec%60)
   if(meterStamp!==meters+s.power){
    meterStamp=meters+s.power
    const c=osd.c

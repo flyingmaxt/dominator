@@ -379,7 +379,9 @@ export function world(canvas){
    gates.push([g,sign,type])
   }
   if(i===(drop?1:2)){
-   rail(-4.94,-.64);rail(1.04,4.94)
+   // The load gate and, beside it, the crew's own gate into their safe zone.
+   const z0=zone.gate.u-zone.gate.half,z1=zone.gate.u+zone.gate.half
+   rail(-4.94,z0);rail(z1,-.64);rail(1.04,4.94)
    leafGate(-.64,1.04,'in',-1)
    const gate=gates.at(-1)[0]
    for(let u of [-.64,1.04]){let lane=group(a,u,-.11,5.68);lane.rotation.y=pi/2;fence(lane,0,0,1.49,white)}
@@ -398,25 +400,15 @@ export function world(canvas){
    for(let j of [-1,1])box(a,gold,-.74+j*.38,.011,3.86,.043,.012,.79)
    for(let j of [-1,1])box(a,gold,-.74,.011,3.86+j*.38,.79,.012,.043)
    face(a,textMat('LOAD','#33413c','white'),-.74,.019,3.86,.57,.165).rotation.x=-pi/2
-  }else if(i===0){
-   // Booth side: the unload gate, the crew's own gate and their safe zone.
-   let center=outer*3.41,g=zone.gate,lo=g.x-g.half,hi=g.x+g.half
-   const cuts=[[center-.91,center+.91],[lo,hi]].sort((p,q)=>p[0]-q[0])
-   rail(-4.94,cuts[0][0]);rail(cuts[0][1],cuts[1][0]);rail(cuts[1][1],4.94)
-   leafGate(center-.91,center+.91,'out',outer)
-   const exitLeaf=gates.at(-1)[0]
-   target(exitLeaf,'exitSwing',outer*.91,.73,0,1.65,.93,.245)
-   box(a,dark,outer*4.38,.982,4.94,.131,.258,.146)
-   box(a,steel,center,-.104,5.94,1.92,.05,2.21).rotation.x=.11
-   leafGate(lo,hi,'staff',drop?1:-1)
-   // The safe zone: a fenced stand in front of the booth glass, outside the
+   leafGate(z0,z1,'staff',-1)
+   // The safe zone: a fenced stand beside the load gate, outside the
    // restricted area. Grating deck, side rails and the attendant pedestal.
    const wide=zone.hi-zone.lo,mid=(zone.hi+zone.lo)/2,deep=zone.back-4.94
    box(a,0x55616a,mid,-.03,4.94+deep/2,wide,.06,deep)
    for(let j=0;j<12;j++)box(a,0x434d54,mid,.002,5+j*deep/12,wide-.04,.004,.012)
    for(const u of [zone.lo,zone.hi]){const r=group(a,u,0,4.94+deep/2);r.rotation.y=pi/2;fence(r,0,0,deep,white)}
-   face(a,textMat('SAFE ZONE','#1e5a3a','#ffffff'),mid,.006,5.3,.62,.16).rotation.x=-pi/2
-   pedestal=group(a,zone.panel.x,0,zone.panel.z);pedestal.rotation.y=pi
+   {const t=face(a,textMat('SAFE ZONE','#1e5a3a','#ffffff'),mid,.006,5.82,.62,.16);t.rotation.x=-pi/2;t.rotation.z=pi}
+   pedestal=group(a,zone.panel.u,0,zone.panel.r)
    const panel=group(pedestal,0,1.08,0);panel.rotation.x=-.205
    box(pedestal,steel,0,.51,0,.105,1.01,.104)
    box(pedestal,dark,0,.035,0,.22,.063,.22)
@@ -428,13 +420,22 @@ export function world(canvas){
    }
    // Same Allen-Bradley 800T style hardware as the booth console.
    hardware=attendantPanel({group,mesh,pad,box,face},panel)
-   ;[['LOAD GATE','magnet',-.14],['UNLOAD GATE','exitMagnet',0],['ALL CLEAR','signal',.14]].forEach(([name,key,x])=>{
+   ;[['LOAD GATE','magnet',-.14],['UNLOAD GATE','exitMagnet',0],['ENABLE','signal',.14]].forEach(([name,key,x])=>{
     face(panel,textMat(name,'#1a2736','#ffffff'),x,-.146,.089,.13,.046)
     target(panel,key,x,-.039,.136,.13,.301,.091)
     if(key!=='signal')face(panel,textMat('UNLK   LOCK','#b1b6b5','#0c1922'),x,.052,.09,.125,.036)
    })
    face(panel,textMat('ATTENDANT','#172332','#fff'),0,.172,.09,.236,.05)
    button=group(panel,.14,-.038,.13)
+  }else if(i===0){
+   // Booth side: the unload gate.
+   const center=outer*3.41
+   rail(-4.94,center-.91);rail(center+.91,4.94)
+   leafGate(center-.91,center+.91,'out',outer)
+   const exitLeaf=gates.at(-1)[0]
+   target(exitLeaf,'exitSwing',outer*.91,.73,0,1.65,.93,.245)
+   box(a,dark,outer*4.38,.982,4.94,.131,.258,.146)
+   box(a,steel,center,-.104,5.94,1.92,.05,2.21).rotation.x=.11
   }else rail(-4.94,4.94)
   box(a,0xe4ae27,0,.008,2.73,5.5,.012,.063)
   if(i===3)controls={ctrl:pedestal,targets,gate:loadGate,button,update(s){hardware.update(s)}}
@@ -461,6 +462,17 @@ export function world(canvas){
   let b=group(base,x,0,-4.85)
   cyl(b,steel,0,1.77,0,.045,3.54);cyl(b,dark,0,3.44,0,.21,.092);ball(b,white,0,3.36,0,.18,.1,.18)
  }
+ // CCTV camera for the booth monitor, bracketed to the far corner pole on the
+ // side the booth cannot see, aimed down across the hidden seats.
+ {const h=drop?1:-1,pole={x:h*3.65,z:-4.85},aim={x:h*.85,y:.75,z:-.95}
+  const yaw=Math.atan2(aim.x-pole.x,aim.z-pole.z),f={x:Math.sin(yaw),z:Math.cos(yaw)}
+  const mount=group(base,pole.x,2.95,pole.z);mount.rotation.y=yaw
+  box(mount,steel,0,.02,.09,.05,.04,.18)
+  const head=group(mount,0,-.02,.2);head.rotation.x=.42
+  box(head,0xe9ecee,0,0,0,.12,.11,.28);box(head,dark,0,0,.145,.1,.09,.012)
+  box(head,0xe9ecee,0,.07,.02,.15,.012,.32)
+  const eye=V(x0+pole.x+f.x*.36,2.86,pole.z+f.z*.36)
+  cctv[drop?1:0]={eye,aim:V(x0+aim.x,aim.y,aim.z)}}
  const worker=attendant(base),tech=attendant(base,true)
  const fixture=new T.MeshStandardMaterial({color:0xf2eee1,emissive:0xffedc5})
  // The desk work light is an unseen source: a visible fixture here would sit in the raked glass and block the view up the tower.
@@ -503,6 +515,7 @@ export function world(canvas){
   return g
  }
 
+ const cctv=[]
  const stations=[tower(false),tower(true)],drawCrowd=crowd()
  // A straight-on view of the same instrument assembly for the camera layout.
  const panelCanvas=document.getElementById('terminal')
@@ -535,20 +548,17 @@ export function world(canvas){
  const buffer=new T.WebGLRenderTarget(480,300,{depthBuffer:true})
  buffer.texture.colorSpace=T.SRGBColorSpace
  let feedTime=-1,feedSide=-1
- function liveFeed(s,k,player,track){
+ function liveFeed(s,k,player){
   const st=stations[k],other=stations[1-k]
   const monitor=st.desk.monitor
   if(!player||!s.power||player.z<4.6||Math.cos(player.yaw-.5)<-.15){return}
   if(!monitor.material.map){monitor.material.map=buffer.texture;monitor.material.needsUpdate=true}
   if(s.time>=feedTime&&s.time-feedTime<(s.height>0?.066:.12)&&feedSide===k)return
   feedTime=s.time;feedSide=k
-  const elevated=track?smooth(s.height/10):0
-  const horizontal=k===0?-1:1
-  const xx=st.x0
-  const high=track?s.height:0
-  // Look diagonally across the car to give a clear view of the far seat bank.
-  feedCamera.position.set(xx+horizontal*(2.36+elevated*3.2),high+3.46+elevated*.85,-6.5-elevated*.76)
-  feedCamera.lookAt(xx,high+1.84,0)
+  // Fixed CCTV camera on the far corner light pole, aimed down at the seats
+  // the booth cannot see past the car. It does not follow the ride.
+  const c=cctv[k]
+  feedCamera.position.copy(c.eye);feedCamera.lookAt(c.aim)
   const was=other.desk.root.visible
   st.desk.root.visible=other.desk.root.visible=false
   sky.position.copy(feedCamera.position)
@@ -799,7 +809,7 @@ export function world(canvas){
     const r=ray.intersectObjects(stations[active].controls.targets,false)[0]
     if(!r||r.distance>3.5)return null
     const key=r.object.userData.key
-    return {key,label:{magnet:'LOAD GATE magnet · M',exitMagnet:'UNLOAD GATE magnet · U',signal:'Hold ALL CLEAR · C',swing:'Grab and drag the load gate',exitSwing:'Unload gate · hold G'}[key]}
+    return {key,label:{magnet:'LOAD GATE magnet · M',exitMagnet:'UNLOAD GATE magnet · U',signal:'Hold ENABLE · C',swing:'Grab and drag the load gate',exitSwing:'Unload gate · hold G'}[key]}
    }
    const desk=stations[active].desk
    if(ray.intersectObject(desk.handset,false)[0]?.distance<2.35)return {key:'phone',label:'Call maintenance · T'}
@@ -877,7 +887,7 @@ export function world(canvas){
     const at=booth.getWorldPosition(V()).sub(stations[k].base.position)
     p={...p,reach:0,angle:Math.atan2(at.x-p.x,at.z-p.z)}
    }
-   // Holding ALL CLEAR: one hand on the button, wherever the crew is facing.
+   // Holding ENABLE: one hand on the button, wherever the crew is facing.
    if(p.press&&controls.button){
     worker.position.set(p.x,0,p.z);worker.rotation.y=p.angle;worker.updateWorldMatrix(true,false)
     controls.button.updateWorldMatrix(true,false)
@@ -1044,7 +1054,7 @@ export function world(canvas){
    cam.position.z+=amp*(Math.sin(q*31.9+2.1)+.4*Math.sin(q*71.3))
    if(mode==='rider')cam.rotateZ(amp*1.4*Math.sin(q*29.3))
   }
-  cam.updateProjectionMatrix();liveFeed(sim,active,player,hardware.track);sky.position.copy(cam.position)
+  cam.updateProjectionMatrix();liveFeed(sim,active,player);sky.position.copy(cam.position)
   // Shadow coverage follows the view: tight at the platform, park-wide from the tower camera.
   cam.getWorldDirection(ahead)
   if(player){const r=sim.runningDesk?15:11;focus.copy(cam.position).addScaledVector(ahead,r*.55).setY(.5);followShadow(sun,focus,r)}

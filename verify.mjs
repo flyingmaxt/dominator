@@ -132,7 +132,7 @@ for(const drop of [false,true]){
 import {readInputs,correction,planBoarding} from './boarding.js'
 import {Shift} from './shift.js'
 import {viewSpot,inView,seen} from './riders.js'
-import {restricted,inPen as penned,crewRoute} from './platform.js'
+import {restricted,inPen as penned,crewRoute,crewOpen,pos} from './platform.js'
 // Put the test attendant at their panel in the safe zone, or at a gate.
 const toPanel=(m,b)=>Object.assign(b,{x:m.zone.stand.x,z:m.zone.stand.z,path:[]})
 const toLoad=(m,b)=>Object.assign(b,{x:m.post.x,z:m.post.z,path:[]})
@@ -205,16 +205,16 @@ for(const drop of [false,true]){
   assert(m.verified[i]);assert(!m.verify(i))
  }
  assert(!m.action('signal'));assert(!m.secured)
- // Back out through the crew gate to the panel, then hold ALL CLEAR.
+ // Back out through the crew gate to the panel, then hold ENABLE.
  assert(walkTo(m,b,m.zone.stand));assert(penned(b,drop))
  assert(m.action('signal'));m.tick(.05);assert(m.clearHeld);assert(m.secured);assert(!m.action('boost'))
  assert(m.inOperation)
  // Nobody steps back into the restricted area while the ride operates.
- b.yaw=0;b.keys.clear();b.keys.add('KeyW')
- Object.assign(b,{x:m.zone.gate.x,z:5.2});for(let j=0;j<200;j++)b.update(.01,m)
+ b.yaw=-m.zone.side*Math.PI/2;b.keys.clear();b.keys.add('KeyW')
+ Object.assign(b,pos(m.zone.side,m.zone.gate.u,5.2));for(let j=0;j<200;j++)b.update(.01,m)
  b.keys.clear();assert(!restricted(b));assert(b.barred!=null)
  toPanel(m,b)
- // Letting go of ALL CLEAR drops the PLC input; holding again restores it.
+ // Letting go of ENABLE drops the PLC input; holding again restores it.
  m.action('signalUp');m.tick(.05);assert(!m.clearHeld);assert(!m.secured)
  assert(m.action('signal'));m.tick(.05);assert(m.clearHeld)
  m.tick(4);assert.equal(m.phase,'idle')
@@ -251,9 +251,11 @@ for(const drop of [true,false]){
  assert(penned(body,drop))
  body.keys.clear();body.keys.add('KeyS')
  for(let i=0;i<360;i++)body.update(.01,a)
- assert(penned(body,drop)&&body.z<6.02)
+ assert(penned(body,drop))
  const path=crewRoute(a.zone.stand,a.post,drop)
- assert(path.length&&path.some(p=>Math.abs(p.x-a.zone.gate.x)<.01))
+ assert(path.length)
+ // Every step of the route is open ground, so it leaves through the crew gate.
+ ;[a.zone.stand,...path].forEach((p,k,all)=>{const q=all[k+1];if(q)for(let t=0;t<=1;t+=.02)assert(crewOpen(p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t,drop))})
  console.log('Shift boundaries passed',drop?'green':'red')
 }
 
@@ -385,7 +387,7 @@ for(const drop of [false,true]){
  cmd('bars');until(s,()=>s.phase==='checking');assert(!s.action('signal'))
  until(s,()=>s.crewClear);assert(s.verified.every(Boolean));assert(s.secured)
  // The all-clear reaches the booth as a PLC input from the attendant's pushbutton.
- assert(inputs(s).find(r=>r[1]==='ALL CLEAR PB')[2]);assert(allProven(s));assert.equal(provenCount(s),12)
+ assert(inputs(s).find(r=>r[1]==='ENABLE PB')[2]);assert(allProven(s));assert.equal(provenCount(s),12)
  weigh();assert(s.weightValid);assert(s.mass>CAR);assert.equal(s.cells.length,4)
  no('bars',/CYCLE ACTIVE/)
  cmd('fill');reach(s,'armed');assert(s.ready)
@@ -575,7 +577,7 @@ for(const drop of [false,true]){
 }
 console.log('PanelView native pixels, touch cells, power and both restraint contacts on all 12 seats passed.')
 
-// Guest problems. The PLC sees only seat switches and the ALL CLEAR input; the booth
+// Guest problems. The PLC sees only seat switches and the ENABLE input; the booth
 // sees the attendant's hand signals.
 import {operatorHint} from './console.js'
 import {proxOK} from './faults.js'
@@ -594,7 +596,7 @@ for(const drop of [false,true]){
   assert(s.action('bars'));until(s,()=>s.crewSignal==='release')
   assert.notEqual(operatorHint(s)[0],'Attendant signal · RELEASE')
   until(s,()=>seen(s,'release'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'release')
-  assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='ALL CLEAR PB')[2])
+  assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='ENABLE PB')[2])
   assert.match(operatorHint(s)[0],/RELEASE/);assert.match(inhibit(s,'weigh'),/NOT CLOSED/)
   assert.equal(lampState(s,'weigh'),'off')
   assert(s.action('bars'))
@@ -617,7 +619,7 @@ for(const drop of [false,true]){
   assert.match(operatorHint(s)[0],/STOP/)
   if(respond){
    assert(s.action('return'));until(s,()=>s.phase==='idle'&&!s.crewSignal)
-   // Cancelling drops the PLC's ALL CLEAR latch, so the crew rechecks and signals again.
+   // Cancelling drops the PLC's ENABLE latch, so the crew rechecks and signals again.
    assert(!s.crewClear);assert.equal(late.stage,'recheck')
    until(s,()=>s.crewClear);assert.equal(late.stage,'done');assert(!late.p.item);assert(s.binItems.includes('phone'))
    assert.equal(s.riderStats.platformStops,0)
