@@ -1,6 +1,6 @@
 // Realistic guests and crew, built offline by tools/people.py from CC0 MakeHuman data.
 // Each person is one skinned mesh (body with clothing baked into its texture, plus
-// hair, eyes and brows) on a 19-bone skeleton. Poses are set every frame from angles
+// hair, eyes and brows) on a 49-bone skeleton with two forearm twist helpers. Poses are set every frame from angles
 // and two-bone IK targets, so the existing walk, seat and check logic drives them.
 import * as T from 'three'
 import {info,bin,atlases} from './people/data.js'
@@ -9,16 +9,69 @@ const raw=Uint8Array.from(atob(bin),c=>c.charCodeAt(0))
 const names=info.bones,parents=info.parents
 const index=Object.fromEntries(names.map((n,i)=>[n,i]))
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-const geometries=[],materials=[]
-let loaded=null
+const geometries=[],materials=[],lidFrames=new WeakMap()
+// Carry pronation down the radius instead of twisting the elbow along with
+// the wrist. Split the existing forearm weight between the elbow and a second
+// bone on the same axis, retaining four influences per vertex.
+function distributeTwist(v,pos,bi,bw){
+ for(const [k,side] of ['L','R'].entries()){
+  const f=index['forearm.'+side],elbow=V(...v.heads[f])
+  const line=V(...v.heads[index['hand.'+side]]).sub(elbow)
+  line.divideScalar(line.lengthSq())
+  const delta=V()
+  for(let i=0;i<pos.length/3;i++){
+   const base=i*4
+   for(let j=base;j<base+4;j++)if(bi[j]===f&&bw[j]){
+    const u=delta.fromArray(pos,i*3).sub(elbow).dot(line)
+    const w=Math.round(bw[j]*smooth((u-.08)/.85))
+    if(w===bw[j]||bw[base+3]){
+     if(w*2>=bw[j])bi[j]=names.length+k
+    }else if(w){
+     bi[base+3]=names.length+k;bw[base+3]=w;bw[j]-=w
+    }
+    break
+   }
+  }
+ }
+}
+// The eyes occupy a separate atlas tile. Derive each face's lid line from
+// its fitted eye proxy and pull both lids together over the recessed eye.
+function eyelids(g,pos){
+ const uv=g.attributes.uv,eye=i=>uv.getX(i)>.8125&&uv.getX(i)<.875&&uv.getY(i)>.875
+ const box=new T.Box3(),pt=V(),delta=new Float32Array(pos.length)
+ for(let i=0;i<uv.count;i++)if(eye(i)&&pos[i*3]>0)box.expandByPoint(pt.fromArray(pos,i*3))
+ if(box.isEmpty())return
+ const mid=box.getCenter(V()),r=box.max.x-mid.x
+ for(let i=0;i<uv.count;i++){
+  const j=i*3,x=Math.abs(pos[j]),y=pos[j+1],z=pos[j+2]
+  if(eye(i)){delta[j+1]=(mid.y-y)*.8;delta[j+2]=-r*.8;continue}
+  if(uv.getX(i)>.5||z<mid.z-.003)continue
+  const u=(x-mid.x)/r,h=(y-mid.y)/r
+  const fade=smooth((1.24-Math.abs(u))/.59)*smooth((.96-Math.abs(h))/.51)
+  delta[j+1]=(-.105+.06*u-h)*r*fade
+  delta[j+2]=.0016*fade
+ }
+ // A blink lasts under 200 ms. Bake five in-between positions per body
+ // once and share the other attributes. The whole crowd can then use the
+ // standard skinning shader without a morph texture per draw.
+ const frames=[g];lidFrames.set(g,frames)
+ for(let step=1;step<=5;step++){
+  const lid=new T.BufferGeometry()
+  for(const [key,attr] of Object.entries(g.attributes))lid.setAttribute(key,attr)
+  lid.setAttribute('position',new T.BufferAttribute(pos.map((x,i)=>x+step*delta[i]/5),3))
+  lid.setIndex(g.index)
+  frames.push(lid)
+ }
+}
 function variantGeometry(k){
  if(geometries[k])return geometries[k]
  const v=info.variants[k],n=v.vertices,buf=raw.buffer
  let off=v.offset
  const take=(Type,count)=>{const a=new Type(buf,raw.byteOffset+off,count);off+=Math.ceil(a.byteLength/4)*4;return a}
- const q=take(Uint16Array,n*3),nq=take(Int8Array,n*3),uv=take(Uint16Array,n*2),bi=take(Uint8Array,n*4),bw=take(Uint8Array,n*4),idx=take(Uint16Array,v.indices)
+ const q=take(Uint16Array,n*3),nq=take(Int8Array,n*3),uv=take(Uint16Array,n*2),bi=take(Uint8Array,n*4).slice(),bw=take(Uint8Array,n*4).slice(),idx=take(Uint16Array,v.indices)
  const pos=new Float32Array(n*3)
  for(let i=0;i<n*3;i++){const a=i%3;pos[i]=v.lo[a]+q[i]/65535*(v.hi[a]-v.lo[a])}
+ distributeTwist(v,pos,bi,bw)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(pos,3))
  g.setAttribute('normal',new T.BufferAttribute(nq,3,true))
@@ -26,6 +79,7 @@ function variantGeometry(k){
  g.setAttribute('skinIndex',new T.BufferAttribute(bi,4))
  g.setAttribute('skinWeight',new T.BufferAttribute(bw,4,true))
  g.setIndex(new T.BufferAttribute(idx,1))
+ eyelids(g,pos)
  g.computeBoundingSphere();g.boundingSphere.radius*=1.35
  return geometries[k]=g
 }
@@ -44,8 +98,25 @@ const propMats={}
 const mat=(c,r=.5,m=0)=>propMats[c+'_'+r]??=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m})
 function prop(kind){
  const g=new T.Group(),add=(geo,c,x=0,y=0,z=0,r)=>{const m=new T.Mesh(geo,mat(c,r));m.position.set(x,y,z);m.castShadow=true;g.add(m);return m}
- if(kind==='phone'||kind==='pocket phone'){add(new T.BoxGeometry(.075,.15,.009),0x15171b,0,-.02,.025,.3);add(new T.BoxGeometry(.066,.136,.002),0x2b4d6e,0,-.02,.0305,.15)}
- else if(kind==='water bottle')add(new T.CylinderGeometry(.034,.034,.21,10),0x7fb5d8,0,-.05,.03,.2)
+ if(kind==='phone'||kind==='pocket phone'){
+  const shell=new T.Shape(),w=.036,h=.073,r=.009
+  shell.moveTo(-w+r,-h)
+  shell.lineTo(w-r,-h);shell.quadraticCurveTo(w,-h,w,-h+r)
+  shell.lineTo(w,h-r);shell.quadraticCurveTo(w,h,w-r,h)
+  shell.lineTo(-w+r,h);shell.quadraticCurveTo(-w,h,-w,h-r)
+  shell.lineTo(-w,-h+r);shell.quadraticCurveTo(-w,-h,-w+r,-h)
+  add(new T.ExtrudeGeometry(shell,{depth:.007,bevelThickness:.001,bevelSize:.001,bevelSegments:2,curveSegments:3}),0x1a2029,0,0,-.0035,.34)
+  add(new T.BoxGeometry(.066,.135,.001),0x345775,0,0,.0047,.16)
+  for(const y of [.056,.038]){
+   add(new T.CylinderGeometry(.008,.008,.003,12),0x525865,-.022,y,-.005).rotation.x=Math.PI/2
+   add(new T.CylinderGeometry(.006,.006,.004,12),0x090e19,-.022,y,-.005,.17).rotation.x=Math.PI/2
+  }
+ }else if(kind==='water bottle'){
+  add(new T.CylinderGeometry(.031,.03,.166,16),0x98c7dc,0,0,0,.22)
+  add(new T.CylinderGeometry(.014,.031,.03,16),0x98c7dc,0,.098,0,.22)
+  add(new T.CylinderGeometry(.015,.015,.016,16),0x1a4d91,0,.12)
+  add(new T.CylinderGeometry(.032,.032,.044,16),0xf5f7ed,0,.023)
+ }
  else if(kind==='hat'){add(new T.SphereGeometry(.1,10,6,0,Math.PI*2,0,Math.PI/2),0x2a3e7a,0,0,.03,.8).scale.set(1,.7,1.08);add(new T.CylinderGeometry(.07,.07,.008,10),0x2a3e7a,0,0,.12,.8).scale.set(1,1,.7)}
  else if(kind==='drawstring bag')add(new T.BoxGeometry(.22,.3,.04),0x1d1d24,0,-.17,.02,.9)
  else if(kind==='sunglasses')add(new T.BoxGeometry(.14,.045,.02),0x0b0b0b,0,-.02,.03,.2)
@@ -55,7 +126,8 @@ function prop(kind){
  else add(new T.BoxGeometry(.06,.06,.06),0x777777,0,-.02,.03)
  return g
 }
-const tmpQ=new T.Quaternion(),tmpQ2=new T.Quaternion(),tmpQ3=new T.Quaternion(),tmpE=new T.Euler(),tmpV=V(),tmpW=V()
+const tmpQ=new T.Quaternion(),tmpQ2=new T.Quaternion(),tmpQ3=new T.Quaternion(),tmpE=new T.Euler(),tmpW=V()
+const fingerTurns=Array.from({length:3},()=>new T.Quaternion())
 export class Person{
  constructor(k){
   this.root=new T.Group()
@@ -66,7 +138,9 @@ export class Person{
  setVariant(k){
   if(k===this.variant)return
   const v=info.variants[k],props=this.props
-  if(this.mesh)this.root.remove(this.mesh)
+  if(props)this.hold(null)
+  if(this.mesh){this.mesh.skeleton.dispose();this.root.remove(this.mesh)}
+  this.transition=null
   if(this.bones)this.root.remove(this.bones[0])
   this.variant=k;this.info=v
   this.bones=names.map(()=>new T.Bone())
@@ -87,7 +161,6 @@ export class Person{
    }
   }
   this.height=v.hi[1]
-  this.hand={L:tip('hand.L').sub(this.at('hand.L')),R:tip('hand.R').sub(this.at('hand.R'))}
   // Rest frame of each hand, for the finger curl and for placing the palm:
   // fingers point along fdir, curl about the knuckle axis toward the palm
   // normal, and a held bar sits just inside the knuckle row.
@@ -97,10 +170,12 @@ export class Person{
    const normal=curl.clone().cross(fdir).normalize()
    this.palm[s]={curl,thumb:V(...v.tips['thumbcurl.'+s]),fdir,normal,pinky:s==='L'?curl.clone():curl.clone().negate(),
     thumbDir:tip('thumbtip.'+s).sub(this.at('thumb.'+s)).normalize(),
-    grip:knuckle.clone().addScaledVector(normal,.036*this.height/1.75).addScaledVector(fdir,.012*this.height/1.75).sub(this.at('hand.'+s))}
+    grip:knuckle.clone().addScaledVector(normal,.034).addScaledVector(fdir,-.009).sub(this.at('hand.'+s))}
    // Thumbs-up: the thumb swung out along the hand's thumb-side edge.
    const P=this.palm[s],up=P.pinky.clone().negate().addScaledVector(fdir,.15).normalize()
    P.thumbUp=new T.Quaternion().setFromUnitVectors(P.thumbDir,up)
+   const across=fdir.clone().multiplyScalar(.52).addScaledVector(normal,.63).addScaledVector(P.pinky,.56)
+   P.opposed=new T.Quaternion().setFromUnitVectors(P.thumbDir,across.normalize())
    // Per finger: its own knuckle axis, and the swing about the palm normal that
    // lays it alongside the middle finger.
    const mid=V(...v.tips['fdir3.'+s])
@@ -115,13 +190,18 @@ export class Person{
   const th=this.at('thigh.L'),ft=this.at('foot.L')
   this.stance=-Math.atan2(ft.x-th.x-.03,th.y-ft.y)
   this.mesh=new T.SkinnedMesh(variantGeometry(k),variantMaterial(k))
+  this.lids=lidFrames.get(this.mesh.geometry)
   this.mesh.castShadow=this.mesh.receiveShadow=true
   this.root.add(this.mesh)
   const rootPos=this.root.position.clone(),rootQ=this.root.quaternion.clone(),parent=this.root.parent
   parent?.remove(this.root)
   this.root.position.set(0,0,0);this.root.quaternion.identity()
   this.root.updateMatrixWorld(true)
-  this.mesh.bind(new T.Skeleton(this.bones))
+  this.twistBones=['L','R'].map(s=>{
+   const b=new T.Bone();b.name='radius.'+s;this.bone('forearm.'+s).add(b);return b
+  })
+  this.root.updateMatrixWorld(true)
+  this.mesh.bind(new T.Skeleton([...this.bones,...this.twistBones]))
   this.root.position.copy(rootPos);this.root.quaternion.copy(rootQ);parent?.add(this.root)
   // Skinned bounds are computed from the posed vertices on demand. Use a fixed,
   // generous sphere instead: cheap for culling and never clips a pose.
@@ -129,13 +209,84 @@ export class Person{
   this.props=null
   if(props)this.hold(props.kind)
  }
+ // First-person inspection uses the same uniform, skin, wrist and fingers.
+ // Share vertex data but draw just the right arm, cutting inside the sleeve.
+ armOnly(){
+  const src=this.mesh.geometry,g=new T.BufferGeometry(),ix=src.index.array
+  for(const [key,value] of Object.entries(src.attributes))g.setAttribute(key,value)
+  const keep=[],skin=src.attributes.skinIndex,x=src.attributes.position
+  const arm=i=>{
+   const b=skin.getX(i)
+   return b===index['forearm.R']||b===names.length+1||b===index['hand.R']||
+    b>=index['f2.R']&&b<names.length||b===index['upperarm.R']&&x.getX(i)<-.22
+  }
+  for(let i=0;i<ix.length;i+=3)if(arm(ix[i])&&arm(ix[i+1])&&arm(ix[i+2]))keep.push(ix[i],ix[i+1],ix[i+2])
+  g.setIndex(keep)
+  this.lids=null
+  this.mesh.geometry=g
+  this.mesh.castShadow=false
+  this.mesh.frustumCulled=false
+ }
+ // The player's camera can be farther from the seat than an arm length.
+ // Keep fingers and wrist at real scale on the hardware and fit only the
+ // sleeve and forearm along the sight line, ending below the camera.
+ inspectArm(camera,vertical,curl,bar){
+  const pinky=vertical?V(0,-1,0):bar?V(-1,0,.06):V(-1,.17,0)
+  const normal=vertical?V(.94,0,.26):bar?V(0,-.82,.57):V(0,-.63,.77)
+  const q=this.handTurn('R',pinky,normal)
+  const wrist=this.palm.R.grip.clone().applyQuaternion(q).negate()
+  const elbow=wrist.clone().lerp(camera,.4).add(V(-.09,-.08,0))
+  const shoulder=elbow.clone().lerp(camera,1.65)
+  const upper='upperarm.R',lower='forearm.R',pole=V(-.48,-.85,-.18)
+  this.aim(upper,elbow.clone().sub(shoulder),pole)
+  this.aim(lower,wrist.clone().sub(elbow),pole)
+  this.turnHand('R',q)
+  this.fingers('R',blendHands('open',bar?'grip':'phone',curl))
+  // Build the transforms about the bones' long axes. The child receives
+  // the inverse parent scale so the hand cannot stretch with the sleeve.
+  const segment=(name,start,end,parent)=>{
+   const basis=new T.Matrix4().makeRotationFromQuaternion(this.q[index[name]])
+   if(end){
+    const {x,y,z}=this.dir[name],k=start.distanceTo(end)/this.len[name]-1
+    basis.multiply(new T.Matrix4().set(
+     1+k*x*x,k*x*y,k*x*z,0, k*y*x,1+k*y*y,k*y*z,0,
+     k*z*x,k*z*y,1+k*z*z,0, 0,0,0,1))
+   }
+   basis.setPosition(start)
+   const b=this.bone(name)
+   b.matrixAutoUpdate=false
+   b.matrix.copy(parent).invert().multiply(basis)
+   b.matrixWorldNeedsUpdate=true
+   return basis
+  }
+  const base=new T.Matrix4().setPosition(this.at('shoulder.R'))
+  const sleeve=segment(upper,shoulder,elbow,base)
+  const fore=segment(lower,elbow,wrist,sleeve)
+  segment('hand.R',wrist,null,fore)
+ }
+ // Measure the rendered grip, including any transition and view-model scale.
+ gripPoint(s){
+  return this.root.worldToLocal(this.bone('hand.'+s).localToWorld(this.palm[s].grip.clone()))
+ }
  // A small object in the right hand: a phone, bottle, hat or bag.
  hold(kind){
   if(this.props?.kind===kind)return
-  if(this.props){this.props.obj.removeFromParent();this.props=null}
+  if(this.props){
+   this.props.obj.removeFromParent()
+   this.props.obj.children.forEach(mesh=>mesh.geometry.dispose())
+   this.props=null
+  }
   if(!kind)return
-  const obj=prop(kind),hand=this.bone('hand.R'),tip=this.hand.R
-  obj.position.copy(tip).multiplyScalar(.62)
+  const obj=prop(kind),hand=this.bone('hand.R')
+  const P=this.palm.R,phone=kind.includes('phone')
+  // Seat the prop in the palm, with the screen towards the guest and the
+  // bottle axis running through the curled fingers.
+  const up=phone?P.fdir:P.pinky.clone().negate()
+  const across=up.clone().cross(P.normal).normalize()
+  obj.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(across,up,across.clone().cross(up)))
+  obj.position.copy(P.grip)
+  if(phone)obj.position.addScaledVector(P.normal,-.01).addScaledVector(up,.023)
+  else if(kind!=='water bottle')obj.position.addScaledVector(P.normal,-.02)
   hand.add(obj)
   this.props={kind,obj}
  }
@@ -143,10 +294,12 @@ export class Person{
  bone(name){return this.bones[index[name]]}
  // Character-space position of a bone's head under the current pose.
  joint(name,out=V()){
-  this.root.updateMatrixWorld(true)
-  const b=this.bone(name)
-  out.setFromMatrixPosition(b.matrixWorld)
-  return this.root.worldToLocal(out)
+  // Local forward kinematics only. Avoid walking the entire 51-bone tree
+  // (and its ancestors) several times per limb, per guest, every frame.
+  let i=index[name]
+  out.copy(this.bones[i].position)
+  while((i=parents[i])>=0)out.applyQuaternion(this.bones[i].quaternion).add(this.bones[i].position)
+  return out
  }
  // Set one bone's character-space rotation, converting to the parent's frame.
  world(i,q){
@@ -174,15 +327,19 @@ export class Person{
     this.q[i].copy(parent).multiply(qs[j]);parent=this.q[i]
    })
   }
-  const q1=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion()
+  const [q1,q2,q3]=fingerTurns
   for(const [k,f] of ['f2','f3','f4','f5'].entries()){
-   const F=P.finger[k],more=1+.06*k*Math.sign(c.f)
+   const F=P.finger[k],more=1+(.045-.029*ad)*k*Math.sign(c.f)
    q1.setFromAxisAngle(F.ax,c.f*more).premultiply(tmpQ.setFromAxisAngle(P.normal,F.close*ad))
    q2.setFromAxisAngle(F.ax,(c.t??0)*more)
    q3.setFromAxisAngle(F.ax,(c.d??(c.t??0)*.6)*more)
    chain([f,f+'t',f+'d'],[q1,q2,q3])
   }
-  q1.setFromAxisAngle(P.thumb,c.th)
+  // The handles have a fixed radius. Smaller hands abduct the thumb
+  // further to pass behind the tube without poking out through the front.
+  const spread=(c.handle||0)*(.33-.2*smooth((P.grip.length()-.075)/.021))
+  q1.setFromAxisAngle(P.thumb,c.th-spread)
+  if(c.oppose)q1.slerp(P.opposed,c.oppose)
   if(c.up)q1.slerp(P.thumbUp,c.up)
   q2.setFromAxisAngle(P.thumb,(c.tt??0)*(1-(c.up||0)))
   q3.setFromAxisAngle(P.thumb,(c.td??(c.tt??0)*.8)*(1-(c.up||0)))
@@ -207,8 +364,7 @@ export class Person{
   const d=rel.x*axis.x+rel.y*axis.y+rel.z*axis.z
   const twist=tmpQ2.set(axis.x*d,axis.y*d,axis.z*d,rel.w)
   if(twist.lengthSq()<1e-9)twist.identity();else twist.normalize()
-  const keep=new T.Quaternion().slerp(twist,.85)
-  this.world(f,this.q[f].clone().multiply(keep))
+  this.twistBones[s==='L'?0:1].quaternion.copy(twist)
   this.world(h,q)
  }
  // A hanging hand: fingers carry on from the forearm, palm toward the thigh and
@@ -239,9 +395,12 @@ export class Person{
  }
  // Two-bone IK from the upper joint (already placed) to target, bending toward pole.
  reach(upper,lower,target,pole){
-  this.root.updateMatrixWorld(true)
   const s=this.joint(upper,V()),a=this.len[upper],b=this.len[lower]
-  const d=target.clone().sub(s),dist=Math.min(Math.max(d.length(),Math.abs(a-b)+1e-3),a+b-1e-4)
+  const d=target.clone().sub(s),length=Math.max(d.length(),Math.abs(a-b)+1e-3)
+  // Ease through the last few centimetres of extension. Hard clamping
+  // makes an almost straight elbow pop as the target crosses full reach.
+  const soft=upper.startsWith('upperarm')?.032:0,limit=a+b-1e-4
+  const dist=soft&&length>limit-soft?limit-soft*Math.exp((limit-soft-length)/soft):Math.min(length,limit)
   d.normalize()
   const x=(a*a-b*b+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,a*a-x*x))
   const up=pole.clone().addScaledVector(d,-pole.dot(d)).normalize()
@@ -251,8 +410,25 @@ export class Person{
   this.aim(lower,end.clone().sub(elbow),up)
   return end
  }
+ // Crossfade only at changes of action. Continuous targets (e.g. a bar
+ // in motion) stay exact once contact has been made. Never blend across
+ // tickets, time jumps, or a restarted shift.
+ transitionTo(action,t,id,duration=.24){
+  const prev=this.transition
+  if(!prev||id!==prev.id||t<prev.t||t-prev.t>.45){
+   this.transition={action,t,id}
+  }else{
+   if(prev.action!==action){
+    prev.action=action;prev.start=t;prev.duration=duration
+    prev.from=this.mesh.skeleton.bones.map(b=>b.quaternion.clone())
+    prev.hips=this.bones[0].position.clone()
+   }
+   prev.t=t
+  }
+ }
  // Full pose. Angles in radians; targets in character space (feet on y=0, facing +Z).
  pose(p){
+  if(this.lids)this.mesh.geometry=this.lids[Math.round((p.blink||0)*5)]
   const hips=p.hips||this.rest[0]
   this.bones[0].position.copy(hips)
   this.local(0,p.pitch||0,p.yaw||0,p.roll||0)
@@ -263,7 +439,8 @@ export class Person{
   this.local(index.head,(p.nod||0)-lean*.25,(p.look||0)*.6,p.tilt||0)
   for(const s of ['L','R']){
    const side=s==='L'?1:-1
-   this.local(index['shoulder.'+s],0,0,side*(p.shrug||0))
+   const arm=p.arms?.[s]
+   this.local(index['shoulder.'+s],0,-side*(arm?.forward||0),side*((p.shrug||0)+(arm?.lift||0)))
    const leg=p.legs?.[s]
    if(leg?.foot){
     this.reach('thigh.'+s,'shin.'+s,leg.foot,leg.knee||V(0,0,1))
@@ -274,14 +451,21 @@ export class Person{
     this.local(index['shin.'+s],l.knee||0,0,0)
     this.local(index['foot.'+s],l.ankle||0,0,0)
    }
-   const arm=p.arms?.[s]
    if(arm?.hand&&arm.palm&&(arm.pinky||arm.fdir||arm.thumbDir)){
     // Hand turned to a set direction. With grip, the target is the centre of
     // the bar inside the curled fingers, not the wrist.
     const key=arm.thumbDir?'thumbDir':arm.fdir?'fdir':'pinky'
     const q=this.handTurn(s,arm[key],arm.palm,tmpQ3,key)
     const wrist=arm.grip?arm.hand.clone().sub(this.palm[s].grip.clone().applyQuaternion(q)):arm.hand
+    if(arm.from){
+     wrist.lerp(arm.from,1-arm.mix)
+     if(!arm.follow)q.slerp(this.handTurn(s,V(-side*.1,-1,.22),V(-side,0,-.3),new T.Quaternion(),'fdir'),1-arm.mix)
+    }
     this.reach('upperarm.'+s,'forearm.'+s,wrist,arm.elbow||V(side*.6,-.3,-1))
+    if(arm.follow){
+     const fore=this.dir['forearm.'+s].clone().applyQuaternion(this.q[index['forearm.'+s]])
+     q.slerp(this.handTurn(s,fore,V(-side,0,-.2),new T.Quaternion(),'fdir'),1-arm.mix)
+    }
     this.turnHand(s,q)
    }else if(arm?.hand){
     this.reach('upperarm.'+s,'forearm.'+s,arm.hand,arm.elbow||V(side*.6,-.3,-1))
@@ -296,36 +480,52 @@ export class Person{
    const c=arm?.fingers
    this.fingers(s,typeof c==='string'?hands[c]:c||hands.relaxed)
   }
+  const tr=this.transition
+  if(tr?.from){
+   const k=1-smooth((tr.t-tr.start)/tr.duration)
+   if(k){
+    this.bones[0].position.lerp(tr.hips,k)
+    this.mesh.skeleton.bones.forEach((b,i)=>b.quaternion.slerp(tr.from[i],k))
+   }else tr.from=null
+  }
  }
 }
 // Finger curls: knuckles, middle joints, thumb base, thumb tip (radians).
 export const hands={
  relaxed:{f:.3,t:.38,d:.22,th:.12,tt:.15,td:.12,ad:.2},
  open:{f:-.06,t:0,d:0,th:-.15,tt:0,td:0,ad:0},
- grip:{f:1.15,t:1.3,d:.75,th:.6,tt:.45,td:.35,ad:.8},
- fist:{f:1.6,t:1.95,d:1.2,th:.95,tt:.55,td:.5,ad:1},
- thumbsup:{f:1.6,t:1.95,d:1.2,th:0,tt:0,td:0,ad:1,up:1},
- phone:{f:.85,t:.9,d:.5,th:.4,tt:.2,td:.15,ad:.5},
+ grip:{f:.58,t:1.02,d:.72,th:0,tt:.12,td:.06,ad:.88,handle:1},
+ fist:{f:1.28,t:1.44,d:.83,th:.36,tt:.43,td:.26,ad:1,oppose:.87},
+ thumbsup:{f:1.28,t:1.44,d:.83,th:0,tt:0,td:0,ad:1,up:1},
+ phone:{f:.43,t:.62,d:.35,th:.21,tt:.16,td:.14,ad:.54},
 }
-const fingerKeys=['f','t','d','th','tt','td','ad','up']
+const fingerKeys=['f','t','d','th','tt','td','ad','up','oppose','handle']
 export function blendHands(a,b,k){
  a=typeof a==='string'?hands[a]:a;b=typeof b==='string'?hands[b]:b
  const val=(h,key)=>h[key]??(key==='d'?(h.t||0)*.6:key==='td'?(h.tt||0)*.8:key==='ad'?Math.min(1,Math.max(0,(h.f||0)/1.3)):0)
  return Object.fromEntries(fingerKeys.map(key=>[key,val(a,key)+(val(b,key)-val(a,key))*k]))
 }
+// Short asymmetric blinks and a slow breathing cycle, staggered per guest.
+// All motion is sampled in simulation time, including during replay and pause.
+export function idle(t,id){
+ const phase=t*(1.45+.09*(id%6))+id*1.73,breath=Math.sin(phase)
+ const u=(t+id*.731)%(3.1+.33*(id%7))
+ return {blink:smooth(u/.066)*smooth((.19-u)/.105),chest:.009*breath,shrug:.019*breath,
+  tilt:.022*Math.sin(phase*.38),twist:.038*Math.sin(phase*.49)}
+}
 // Walking pose at a stride phase (radians) and speed fraction 0..1.
 export function walkPose(person,phase,speed=1,extra={}){
- const a=Math.sin(phase)*speed,b=Math.cos(phase)*speed
+ const a=Math.sin(phase)*speed,b=Math.cos(phase)*speed,arm=Math.sin(phase-.32)*speed
  const lift=Math.abs(Math.sin(phase))*.025*speed
  const hips=person.rest[0].clone();hips.y+=lift-.015*speed
- person.pose({hips,pitch:.04*speed,yaw:.08*a,lean:.06*speed+(extra.lean||0),look:extra.look||0,nod:extra.nod||0,
+ person.pose({hips,pitch:.04*speed,yaw:.08*a,twist:-.17*a,sway:.028*b,lean:.06*speed+(extra.lean||0),look:extra.look||0,nod:extra.nod||0,
   legs:{L:{thigh:-.42*a,knee:.2*speed+.55*Math.max(0,-b)*speed,ankle:.12*a,spread:person.stance},R:{thigh:.42*a,knee:.2*speed+.55*Math.max(0,b)*speed,ankle:-.12*a,spread:person.stance}},
-  arms:extra.arms||{L:{swing:.17*a},R:{swing:-.17*a}}})
+  arms:extra.arms||{L:{swing:-.18*arm,out:.025},R:{swing:.18*arm,out:.025}}})
 }
 export function standPose(person,t,id=0,extra={}){
  const hips=person.rest[0].clone(),w=Math.sin(t*.7+id)
  hips.x+=.02*w;hips.y-=.004
- person.pose({hips,roll:.025*w,sway:-.03*w,look:extra.look??.25*Math.sin(t*.31+id*2.1),nod:extra.nod??.04*Math.sin(t*.5+id),lean:extra.lean||0,
+ person.pose({...idle(t,id),hips,roll:.025*w,sway:-.03*w,look:extra.look??.25*Math.sin(t*.31+id*2.1),nod:extra.nod??.04*Math.sin(t*.5+id),lean:extra.lean||0,
   legs:{L:{thigh:-.02,knee:.03+.03*Math.max(0,w),spread:person.stance+.02},R:{thigh:.01,knee:.03+.03*Math.max(0,-w),spread:person.stance-.02}},
   arms:extra.arms||{L:{swing:.03,out:.02},R:{swing:-.02,out:.02}}})
 }
@@ -343,62 +543,54 @@ export function lookFor(id,p){
 //  release  a raised fist opening and closing
 //  stop     both arms crossed overhead
 export function crewPose(person,p,t){
- const {reach=0,swing=0,stride=0,sideways=0,wave=0,signal='',signalT=1}=p
- const s=person.height/1.75,side={L:1,R:-1}
- const pitch=.32*reach
- const hips=person.rest[0].clone();hips.y+=-.012*Math.abs(swing)-.06*reach;hips.z-=.08*reach
- const legs={}
+ const {reach=0,swing=0,stride=0,sideways=0,signal='',signalT=1}=p
+ const s=person.height/1.75,side={L:1,R:-1},atSeat=p.seat>=0
+ const bar=p.barPull||0,belt=p.beltPull||0
+ const press=p.pressSide||(p.pressAt&&(p.pressAt.x>=0?'L':'R'))
+ person.transitionTo(signal||press||(atSeat?'check':stride?'walk':reach?'work':'stand'),t,person.variant,signal?.14:.32)
+ const pitch=(atSeat?.12:.23)*reach
+ const hips=person.rest[0].clone()
+ hips.y-=.012*Math.abs(swing)+(.05+.06*belt)*reach;hips.z-=.065*reach
+ const legs={},arms={},shoulderY=person.rest[6].y
  for(const k of ['L','R']){
-  const w=side[k]*swing
-  legs[k]={thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.1*reach,ankle:.05*reach,spread:person.stance+.2*sideways*w*side[k]}
- }
- const arms={}
- const shoulderY=person.rest[3].y
- for(const k of ['L','R']){
-  const d=side[k]
-  if(reach>.04){
-   const hand=V(d*.17*s,shoulderY-.42*s-.18*reach+(p.beltPull||0)*-.08,.28+.32*reach-(p.barPull||0)*.07)
-   const pulling=Math.max(p.barPull||0,p.beltPull||0)
-   arms[k]={hand,elbow:V(d*.7,-.4,-.6),fingers:blendHands('relaxed','grip',Math.min(1,reach*1.5+pulling))}
-  }else arms[k]={swing:-.16*side[k]*swing*stride,out:.02}
- }
- // The ENABLE button on the platform pedestal.
- if(wave>0){
-  const press=V(-.12*s,shoulderY-.36*s,.4*s),from=V(-.2*s,shoulderY-.6*s,.05)
-  arms.R={hand:from.lerp(press,Math.min(1,wave*1.6)),elbow:V(-.6,-.6,-.3),fingers:blendHands('relaxed',{f:1.5,t:1.7,th:.9,tt:.6},Math.min(1,wave*1.6))}
- }
- // Raise the signalling hand over the first half second.
- const k=smooth(signalT/.45),hang=V(-.2*s,shoulderY-.58*s,.06)
- if(signal==='lock'||signal==='release'){
-  // Fist held up beside the head, palm toward the booth. For RELEASE it opens
-  // and closes, about once a second.
-  const up=V(-.3*s,shoulderY+.3*s,.1*s)
-  const open=signal==='release'?.5-.5*Math.cos(Math.max(0,signalT-.45)*Math.PI*2.2):0
-  arms.R={hand:hang.lerp(up,k),fdir:V(0,1,0),palm:V(0,0,1),elbow:V(-.9,-.35,-.1),fingers:blendHands('fist','open',open)}
- }else if(signal==='clear'){
-  // Thumbs up with the arm straight up overhead, so the booth sees it over
-  // the fences and the car.
-  const up=V(-.24*s,shoulderY+.62*s,.04*s)
-  arms.R={hand:hang.lerp(up,k),pinky:V(0,-1,0),palm:V(.6,0,-.8),elbow:V(-1,0,-.1),fingers:"thumbsup"}
- }else if(signal==='stop'){
-  // Both forearms crossed above the head.
-  arms.L={hand:V(-.06*s,shoulderY+.3*s,.12).lerp(V(-.06*s,person.height+.1,.12),k),elbow:V(.9,.1,.2),fingers:'open'}
-  arms.R={hand:V(.06*s,shoulderY+.3*s,.13).lerp(V(.06*s,person.height+.12,.13),k),elbow:V(-.9,.1,.2),fingers:'open'}
- }
- // Holding the maintained ENABLE button with the hand nearer the panel. If
- // that is the right hand, the signal moves to the left.
- if(p.pressAt){
-  const k=p.pressAt.x>=0?'L':'R',d=side[k]
-  if(k==='R'&&signal&&signal!=='stop'){
-   const flip=a=>{const o={...a};for(const key of ['hand','elbow','palm','pinky','fdir','thumbDir'])if(a[key])o[key]=a[key].clone().setX(-a[key].x);return o}
-   arms.L=flip(arms.R)
+  const d=side[k],w=d*swing
+  legs[k]={thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
+  const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
+  arms[k]={swing:-.16*d*swing*stride,out:.02}
+  if(reach>0){
+   // The left hand steadies the padded crossbar. The right drops to the
+   // belt and pulls the webbing towards the checker on the second tug.
+   const low=k==='R'?smooth(belt*1.5):0
+   const contact=atSeat?V(d*(.12-.105*low),1.067+.022*bar-.196*low,.575-.031*bar-.05*belt*low):V(d*.17*s,shoulderY-.48*s,.47*s)
+   const weight=smooth(reach*1.42)
+   arms[k]={hand:contact,from:hang,mix:weight,grip:true,pinky:V(0,-1,0),palm:V(-d*.68,0,.73),
+    elbow:V(d*.6,-.8,-.4),forward:.16*weight,fingers:blendHands('relaxed',atSeat?'grip':'phone',smooth((weight-.48)*2))}
   }
-  if(signal!=='stop'){
-   const shoulder=V(d*.18*s,shoulderY,0),at=p.pressAt.clone()
-   const wrist=at.addScaledVector(shoulder.sub(at).normalize(),.085)
-   arms[k]={hand:wrist,elbow:V(d*.7,-.7,-.2),fingers:blendHands('relaxed','fist',.7)}
+  if(k===press&&signal!=='stop'){
+   const target=p.pressAt.clone(),inward=target.clone().sub(V(d*.16*s,shoulderY,.02)).normalize()
+   arms[k]={hand:target.addScaledVector(inward,-.095),fdir:inward,palm:V(-d*.4,-.8,-.5),
+    elbow:V(d*.65,-.8,-.35),forward:.19,fingers:blendHands('relaxed','fist',.42)}
   }
+  if(!signal||signal!=='stop'&&k!==(press==='R'?'L':'R'))continue
+  // Sweep forward and out from the shoulder. A straight line from hip to
+  // overhead would drive the wrist through the elbow's pivot mid-raise.
+  const high=signal==='clear',cross=signal==='stop'
+  const u=smooth(signalT/(cross?.41:.48)),arc=Math.sin(u*Math.PI)
+  const length=person.len['upperarm.'+k]+person.len['forearm.'+k]
+  const lift=(high?.36:cross?.28:.14)*u
+  const top=high?length*1.16:cross?.37*s:.235*s
+  const hand=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-length*.95,.07)
+  hand.lerp(V(d*(high?.222:cross?-.092:.325)*s,shoulderY+top+.13*lift,(cross?(d>0?.235:.145):.09)*s),u)
+  hand.x+=d*.135*s*arc;hand.z+=.375*s*arc
+  const open=signal==='release'?smooth(.5-.5*Math.cos(Math.max(0,signalT-.48)*Math.PI*2.2)):0
+  const shape=high?'thumbsup':cross?'open':blendHands('fist','open',open)
+  const orient=high?{pinky:V(d*.14,-1,0),palm:V(-d*.55,0,-.84)}:
+   {fdir:cross?V(-d*.55,.84,0):V(-d*.08,1,.06),palm:V(-d*.28,0,1)}
+  arms[k]={...orient,hand,follow:true,mix:smooth((u-.37)/.57),lift,forward:.18*arc,
+   elbow:V(d*(.45+.48*u),-.25,-.85+.66*u),fingers:blendHands('relaxed',shape,smooth((u-.1)*1.45))}
  }
- person.pose({hips,pitch,lean:.55*reach,look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.03*Math.cos(t*1.3),legs,arms})
+ const breath=idle(t,person.variant)
+ person.pose({...breath,hips,pitch,lean:(atSeat?.3:.45)*reach+.08*belt,twist:signal?0:-.12*swing*stride+breath.twist,
+  look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}

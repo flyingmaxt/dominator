@@ -154,7 +154,7 @@ The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GAT
 
 The AI attendant follows the same steps when you play the booth.
 
-Seated riders close their hands round the harness handles once the harness comes down. Hands have per-finger knuckle and middle-joint bones, so the crew can show a fist, a thumbs up and an open hand.
+Riders reach for the handles as the harness comes down. One hand moves to the buckle while the other stays on the handle. The attendant uses the same articulated hands for checks and hand signals. Guests blink, shift their weight and brace during the ride.
 
 ## Site reconstruction
 
@@ -203,6 +203,8 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - booth.js defines the twelve control positions and builds the 800T hardware. desk.js adds the faceplate, gauges, display, interaction surfaces and monitor hardware.
 - world.js draws the park, towers, cars, people, moving gates, hands and cameras, including the live render-to-texture video feed.
 - riders.js plans each load's guest incidents and resolves them at the seat, after the all-clear and at unload. It keeps the platform feed and the crew's hand signals.
+- rider-pose.js follows the restraint hinge, belt and rider motion in seat coordinates.
+- people-tests.mjs checks animation continuity, hand contact and the first-person inspection arm.
 - people.js skins and poses the bundled MakeHuman people. people/ holds the generated data. Regenerate it with tools/people.py (see HANDOFF.md).
 - page.html defines the responsive layout, camera panel viewport and guide.
 - main.js connects the controls, gauges, audio and two simulations.

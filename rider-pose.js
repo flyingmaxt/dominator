@@ -1,0 +1,76 @@
+import {Vector3} from 'three'
+import {smooth} from './sim.js'
+import {lookFor,standPose,walkPose,idle,blendHands} from './people.js'
+
+const V=(...a)=>new Vector3(...a),pi=Math.PI
+// Solve the two arm segments about an outward elbow pole. Targets use
+// the same hinge and belt transforms as the seat hardware, in seat space.
+const axisX=V(1,0,0)
+export function tongue(q,side=0){
+ return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
+}
+// A rider in seat space: seated with the legs hanging and the hands on the
+// harness, standing and walking on the ramp, or blending between the two while
+// climbing in and out. Hand targets use the same hinge and belt transforms as the
+// seat hardware.
+const seatFoot=V(),standFoot=V(),hangHand=V()
+export function poseRider(fig,o){
+ const w=o.walk
+ fig.setVariant(lookFor(o.ticket,o.p))
+ const s=fig.height/1.75
+ fig.mesh.visible=!o.hidden
+ fig.root.position.set(0,-.062*w,.29)
+ const off=fig.root.position,shoulderY=fig.rest[6].y
+ const held=o.prop
+ fig.transitionTo(o.raise?'raise':held?'carrying':w>.995?(o.moving?'walk':'stand'):'sit',o.t,o.ticket,.28)
+ fig.hold(held||null)
+ if(fig.props)fig.props.obj.visible=!o.hidden
+ if(w>.995){
+  const look=o.look||0
+  if(o.moving)walkPose(fig,o.phase,1,{lean:o.lean,look})
+  else standPose(fig,o.t,o.ticket,{lean:o.lean,look,arms:held?{R:{hand:V(-.17*s,shoulderY-.46*s,.24),elbow:V(-.6,-.6,-.3),fingers:'phone'},L:{swing:.02,out:.02}}:undefined})
+  return
+ }
+ const thigh=fig.at('thigh.L').sub(fig.rest[0])
+ const seated=V(0,.946-thigh.y,.31-thigh.z).sub(off)
+ const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
+ const legs={},arms={}
+ for(const [k,d] of [['L',1],['R',-1]]){
+  seatFoot.set(d*.13,.47,.78).sub(off)
+  standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
+  legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*.08,.7*(1-w),1).normalize(),toe:.25*(1-w)}
+  const b=o.slot,attach=b?.thread||0
+  const turn=o.turn??(o.bar-1)*1.34
+  // Stay in contact at the actual angle, including a short ratchet stop
+  // and the attendant's tug. Only the buckle hand lets go to thread it.
+  const closed=smooth(((b?.bar??o.bar)-.67)/.28)
+  const hold=Math.max(b?.reach||0,closed)*(1-w)
+  const on=hold*(1-attach*(d>0?1:0))
+  const handle=V(.208*d,-.339,.524).applyAxisAngle(axisX,turn).add(V(0,1.69,.105)).sub(off)
+  const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
+  if(attach&&d>0)lap.lerp(tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
+  hangHand.set(d*.21*s,shoulderY-.5*s,.065)
+  const rest=lap.lerp(hangHand,w)
+  // Let each wrist approach around the outside of the pad. The fingers
+  // only close during the last part of the approach.
+  const approach=Math.sin(Math.PI*on)
+  rest.x+=d*.105*approach;rest.z+=.115*approach
+  const loose=blendHands('relaxed','open',smooth(on*2))
+  const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),d>0?attach:0))
+  // Longer arms tuck lower so adjacent riders have room for their elbows.
+  const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
+  arms[k]={hand:handle,from:rest,mix:on,grip:true,pinky:V(0,-.95,.31).applyAxisAngle(axisX,turn),
+   palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
+   lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
+ }
+ // Keep the other hand free to grip when a guest is carrying an item.
+ if(held){
+  const phone=held.includes('phone')
+  arms.R={hand:o.raise?V(-.135*s,shoulderY+.04*s,.47*s):V(-.19*s,1.07,.425),
+   elbow:V(-.58,-.8,-.18),fdir:V(.37,.84,.38),palm:V(.6,.22,-1),fingers:phone?'phone':'grip'}
+ }
+ const life=idle(o.t,o.ticket),brace=Math.min(1,Math.abs(o.g-1)||0)
+ fig.pose({...life,hips,pitch:-.06*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
+  nod:o.raise?-.08:.04+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
+  shrug:life.shrug+brace*.055,twist:life.twist*(1-brace),legs,arms})
+}

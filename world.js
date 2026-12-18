@@ -8,7 +8,8 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {smooth} from './sim'
 import {SUN,skyMaterial,environment,weather,grassTexture,pavingTexture,worldMapped,pipeline,followShadow} from './look.js'
 import {foliage} from './foliage.js'
-import {Person,walkPose,standPose,crewPose,lookFor,crewVariant,blendHands} from './people.js'
+import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from './people.js'
+import {poseRider,tongue} from './rider-pose.js'
 import {walkoffProgress} from './riders.js'
 const pi=Math.PI, tau=2*pi, white=0xeff2ed, navy=0x123159, steel=0x8d9eaa, dark=0x18212b, red=0xef3317, gold=0xffb50b
 const V=(...a)=>new T.Vector3(...a)
@@ -89,62 +90,6 @@ export function world(canvas){
   }
  },512,512)
  concrete.map.wrapS=concrete.map.wrapT=T.RepeatWrapping;concrete.map.repeat.set(6,6);concrete.roughness=.91
- // Solve the two arm segments about an outward elbow pole. Targets use
- // the same hinge and belt transforms as the seat hardware, in seat space.
- const axisY=V(0,1,0),axisX=V(1,0,0)
- function tongue(q,side=0){
-  return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
- }
- // A rider in seat space: seated with the legs hanging and the hands on the
- // harness, standing and walking on the ramp, or blending between the two while
- // climbing in and out. Hand targets use the same hinge and belt transforms as the
- // seat hardware.
- const seatFoot=V(),standFoot=V(),hangHand=V()
- function poseRider(r,o){
-  const fig=r.userData.person,w=o.walk,s=fig.height/1.75
-  fig.setVariant(lookFor(o.ticket,o.p))
-  fig.mesh.visible=!o.hidden
-  fig.root.position.set(0,-.062*w,.29)
-  const off=fig.root.position,shoulderY=fig.rest[6].y
-  const held=o.prop
-  fig.hold(held||null)
-  if(w>.995){
-   const look=o.look||0
-   if(o.moving)walkPose(fig,o.phase,1,{lean:o.lean,look})
-   else standPose(fig,o.t,o.ticket,{lean:o.lean,look,arms:held?{R:{hand:V(-.17*s,shoulderY-.46*s,.24),elbow:V(-.6,-.6,-.3),fingers:'phone'},L:{swing:.02,out:.02}}:undefined})
-   return
-  }
-  const thigh=fig.at('thigh.L').sub(fig.rest[0])
-  const seated=V(0,.946-thigh.y,.31-thigh.z).sub(off)
-  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
-  const legs={},arms={}
-  for(const [k,d] of [['L',1],['R',-1]]){
-   seatFoot.set(d*.13,.47,.78).sub(off)
-   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
-   legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*.08,.7*(1-w),1).normalize(),toe:.25*(1-w)}
-   // Seated palm: resting forward, then on the handles as the harness comes down.
-   const j=d>0?1:0,dd=j?1:-1,b=o.slot,attach=b?.thread||0
-   const palm=V(.253*dd,1.007+.018*Math.sin(o.ticket+o.t),.631)
-   // The steel handle on each side of the harness: centre and axis in seat space.
-   const turn=(o.bar-1)*1.34
-   const handle=V(.208*dd,-.339,.524).applyAxisAngle(axisX,turn).add(V(0,1.69,.105))
-   const on=Math.max(b?.reach||0,smooth((o.bar-.9)*10)*.98)*(1-attach)*(1-w)
-   palm.lerp(handle,Math.max(b?.reach||0,smooth((o.bar-.9)*10)*.98))
-   if(attach){
-    const clip=tongue(b.belt).add(V(.035*dd,.763,.659))
-    palm.lerp(dd>0?clip:V(-.1,1.05,.738),attach)
-   }
-   palm.sub(off)
-   hangHand.set(d*.2*s,shoulderY-.62*s,fig.rest[0].z+.05)
-   arms[k]={hand:palm.lerp(hangHand,w),elbow:V(d*.6,-.5,-.6)}
-   // Hands closed round the handles: palm toward the rider, thumb on top.
-   if(on>.5)Object.assign(arms[k],{grip:true,pinky:V(0,-.95,.31).applyAxisAngle(axisX,turn),palm:V(-.3*dd,0,-1).applyAxisAngle(axisX,turn),fingers:blendHands('relaxed','grip',smooth((on-.5)*4))})
-   else arms[k].fingers=attach?'grip':'relaxed'
-  }
-  // A phone up to film, a hat pulled off, or a loose article on the lap.
-  if(o.raise){arms.R={hand:V(-.07*s,shoulderY+.08*s,.42*s),elbow:V(-.7,-.6,-.1),fingers:'phone'}}
-  fig.pose({hips,pitch:-.06*(1-w),lean:o.lean,look:o.look||0,nod:o.raise?-.15:.05,legs,arms})
- }
  // Queue guests and midway traffic: skinned people pooled per body variant, so a
  // ticket keeps the same person from the line to the car and back out.
  function crowd(){
@@ -172,8 +117,9 @@ export function world(canvas){
     // Some of the line passes the wait on a phone.
     const phone=!speed&&ticket%5===1
     fig.hold(phone?'phone':person.item&&person.item!=='pocket phone'&&person.item!=='hat'?person.item:null)
+    fig.transitionTo(speed>.05?'walk':phone?'phone':'stand',t,ticket)
     if(speed>.05)walkPose(fig,-d*5.4,speed)
-    else standPose(fig,t,id,phone?{look:0,nod:.42,arms:{R:{hand:V(-.09,fig.rest[3].y-.2,.3),elbow:V(-.6,-.7,-.3),fingers:'phone',palm:V(.3,.5,-1)},L:{swing:.02,out:.02}}}:{})
+    else standPose(fig,t,id,phone?{look:0,nod:.42,arms:{R:{hand:V(-.09,fig.rest[3].y-.2,.3),elbow:V(-.6,-.7,-.3),fingers:'phone',fdir:V(.35,.9,.3),palm:V(.6,.22,-1)},L:{swing:.02,out:.02}}}:{})
    }
    for(const [k,list] of pool)for(let i=used.get(k)||0;i<list.length;i++)list[i].root.visible=false
   }
@@ -723,18 +669,8 @@ export function world(canvas){
   }
  }
  // A view-model for the hand tugging the webbing and gripping a bar.
- const hand=group(scene),skin=0xc98b61
- pad(hand,skin,0,0,0,.09,.079,.114,.035)
- for(let k=0;k<4;k++){
-  const x=(k-1.5)*.022
-  pad(hand,skin,x,.012,-.059,.022,.04,.064,.01)
-  pad(hand,skin,x,.03,-.083,.021,.047,.025,.009)
- }
- pad(hand,skin,-.043,.021,-.011,.035,.039,.079,.016).rotation.y=.34
- rod(hand,skin,.049,[0,0,.045],[.078,-.142,.371])
- rod(hand,0x193856,.055,[.021,-.042,.14],[.028,-.053,.167])
- rod(hand,0x2575bc,.083,[.069,-.13,.345],[.152,-.22,.602])
- hand.visible=false
+ const inspector=new Person(crewVariant('crew')),hand=inspector.root
+ inspector.armOnly();scene.add(hand);hand.visible=false
  const point=V()
  function handPose(s,st){
   const grip=pullPose(s)
@@ -744,14 +680,19 @@ export function world(canvas){
   const p=layout[i],bar=part==='bar',a=p.side*pi/2
   const hold=bar?st.bars[i]:st.belts[i]
   const pos=bar?V(...(point||[.15,-.59,.556])):grip.fix?hold.userData.buckle.position.clone():V(.039*side*amount,.105-.018*amount,.054*amount+.019)
+  if(!bar)pos.z+=grip.fix?.03:.014
   hold.localToWorld(pos)
-  const v=smooth((s.time-grip.start)/.085)*(1-smooth(release))
+  const v=smooth((s.time-grip.start)/.16)*(1-smooth(release))
   const w=s.body
   pos.x+=(w.x+st.x0-pos.x)*(1-v)*.65
   pos.z+=(w.z-pos.z)*(1-v)*.65
   pos.y-=.43*(1-v)
-  hand.rotation.set(bar?-.15:.08,a,bar?.18:-.41,'YXZ')
-  hand.position.copy(pos).add(V(.014,bar?-.032:0,.087).applyAxisAngle(V(0,1,0),a))
+  const vertical=bar&&point&&Math.abs(point[0])>.14&&point[1]>-.55
+  const curl=smooth((v-.38)/.62)
+  hand.rotation.y=a+pi
+  hand.position.copy(pos)
+  const start=V(.26,-.46,.065).applyQuaternion(cam.quaternion).add(cam.position)
+  inspector.inspectArm(hand.worldToLocal(start),vertical,curl,bar)
  }
  
  // Weather the flat-coloured steel, paint and paving so no surface reads as plastic.
@@ -884,17 +825,27 @@ export function world(canvas){
     tech.pose({x:(k?1:-1)*(7.7-4.25*path),z:7.2-4*path,angle:(k?-1:1)*2.34,swing:moving?Math.sin(t*7):0,stride:1,reach:working?.55+.32*Math.sin(t*3):0,wave:0},t)
    }
    // A hand signal is given facing the booth window, standing upright.
-   if(p.signal){
+   if(p.signal||p.press){
     const at=booth.getWorldPosition(V()).sub(stations[k].base.position)
     p={...p,reach:0,angle:Math.atan2(at.x-p.x,at.z-p.z)}
+   }
+   // Let the feet turn into a new task without snapping through a half-turn.
+   // Choose the pressing hand in the final stance so it never switches sides.
+   const delta=s.time-worker.lastPoseTime,angle=p.angle
+   worker.lastPoseTime=s.time
+   if(delta>=0&&delta<.45){
+    const diff=angle-worker.rotation.y
+    p={...p,angle:worker.rotation.y+T.MathUtils.clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-7*delta,7*delta)}
    }
    // Holding ENABLE: one hand on the button, wherever the crew is facing.
    if(p.press&&controls.button){
     worker.position.set(p.x,0,p.z);worker.rotation.y=p.angle;worker.updateWorldMatrix(true,false)
     controls.button.updateWorldMatrix(true,false)
-    p={...p,pressAt:worker.worldToLocal(controls.button.getWorldPosition(V()))}
+    const pressAt=worker.worldToLocal(controls.button.getWorldPosition(V()))
+    const left=pressAt.clone().applyAxisAngle(V(0,1,0),p.angle-angle).x>=0
+    p={...p,pressAt,pressSide:left?'L':'R'}
    }
-   worker.pose(p,t);worker.visible=s.runningDesk
+   worker.pose(p,s.time);worker.visible=s.runningDesk
    controls.update(s)
    operator.visible=s.role!=='operator'
    if(operator.visible){
@@ -944,7 +895,7 @@ export function world(canvas){
     // phone or hat that comes out after the all-clear.
     const issue=guest&&s.issues?.find(g=>g.p===guest&&g.kind==='late'&&['out','stop','rode'].includes(g.stage)&&g.what!=='belt')
     const loose=guest?.item&&!['pocket phone','hat'].includes(guest.item)?guest.item:null
-    poseRider(r,{p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
+    if(r.visible)poseRider(r.userData.person,{turn:arm.rotation.x,g:s.g,p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
      look:walk<.5?.35*Math.sin(s.time*.29+ticket*2.3)*(1-Math.min(1,Math.abs(s.v)/4)):0,prop:issue?(issue.what==='phone'?'phone':'hat'):loose,raise:!!issue&&walk<.5})
     let theta=position.heading-a+(access&&boarding?pi:0)
     r.rotation.y=walk*(1-smooth((along-.88)/.12))*Math.atan2(Math.sin(theta),Math.cos(theta))
@@ -970,7 +921,6 @@ export function world(canvas){
    for(let j=s.walkoffs.length;j<walkers.length;j++)walkers[j].root.visible=false
   })
   cam.fov=41
-  handPose(sim,stations[active])
   if(player){
    const a=player,f=a.forward
    const lean=a.holding?smooth(a.progress/.24)*smooth((1-a.progress)/.2):0
@@ -1055,6 +1005,7 @@ export function world(canvas){
    cam.position.z+=amp*(Math.sin(q*31.9+2.1)+.4*Math.sin(q*71.3))
    if(mode==='rider')cam.rotateZ(amp*1.4*Math.sin(q*29.3))
   }
+  handPose(sim,stations[active])
   cam.updateProjectionMatrix();liveFeed(sim,active,player);sky.position.copy(cam.position)
   // Shadow coverage follows the view: tight at the platform, park-wide from the tower camera.
   cam.getWorldDirection(ahead)

@@ -2,7 +2,18 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session: Claude Code, December 2026 (read this first)
+## Latest session — character motion
+
+- Kept Claude’s 17 MakeHuman models, the generated mesh pack and the ride logic. Changes here are visual. The STOP timing issue recorded below is still open.
+- `people.js` adds a runtime twist helper on each forearm to the 49 source bones. Each helper shares the existing skin weights. The eyelid poses share vertex attributes across guests of the same build. No asset regeneration is needed.
+- `crewPose` raises arms along arcs, lifts the shoulders and turns the wrists into the hand signals. Arm rotation and finger closure ease into place. ENABLE stays on the panel side. The operator still sees the overhead thumbs up, issue-only fist, opening and closing fist, and crossed arms. `transitionTo` blends changes of action in simulation time.
+- `rider-pose.js` owns seated and boarding poses and the buckle path. Keep the handle centre and direction aligned with the rods in `world.js`. Pass the displayed hinge rotation including fit and tug deflection. A rider reaches for the buckle with one hand and retains the opposite grip.
+- `world.js` uses the crew mesh for first-person checks. `armOnly` selects the right arm and `inspectArm` fits the sleeve and forearm to camera distance, leaving the hand at normal scale. This is a camera effect and does not change interaction range.
+- `npm test` now includes `people-tests.mjs`. It tests the actual skeleton without WebGL, including all rider builds, both crew builds, mirrored signals, thumb clearance and inspection reach. The offline build still comes from `node build.cjs`. For visual checks, look at the booth on both towers and at a harness and belt pull from the attendant view.
+
+Verification for this pass included `npm test`, the four-hour soak per tower with seed 2322096168 (75 Space Shot and 76 Turbo Drop passenger cycles), headless WebGL views of both towers and separate close-up renders of the gestures, grip and first-person arm. This was software rendering. Performance on a physical GPU is unmeasured. The mesh is still low-poly, especially at the fingertips and elbows.
+
+## Previous session: Claude Code, December 2026
 
 The follow-ups below are in order; the last one is the current state. Where they disagree, the later one wins (for example, the safe zone moved beside the load gate and ALL CLEAR became ENABLE).
 
@@ -158,7 +169,7 @@ The user's request: "on hmi change "EXIT CLOSED" to "EXIT LOCKED" matching load 
 - Frame rate with about 140 skinned people has not been measured on a real GPU, only in software rendering. If it's slow, skip posing for distant crowd members, or fall back to fewer passers-by.
 - Fingers now have three joints and their own knuckle axes. Up close, a tight fist still shows some linear-blend thinning at the knuckles.
 - **Soak: launch past a guest STOP.** `SEED=2274221666 AUTO=1 node soak.mjs 1 2` counted `dispatchedAgainstStop: 1` on Turbo Drop after the ENABLE/pen change, and the ISSUES=3 runs with SEED=7 (AUTO) and SEED=8 did the same after the closed-fist change. The same seed gave 0 before, and `ISSUES=3` with SEED=7 and 8 showed 1 on Space Shot once in an earlier round. It looks like timing between the soak's scripted booth operator and a late guest STOP, but it has not been investigated. Replay with that seed and trace the STOP signal against the dispatch.
-- The phone, hat and item props are simple boxes and cylinders.
+- The phone and bottle have been refined. Some other loose articles still use simple shapes.
 - Socks render pale lavender from the shoe proxies.
 - A small blue fleck sometimes shows at a collar.
 - The incident frequencies, dialogue and both hand signals are game choices. Dorney's actual crew signals were not found.
@@ -193,7 +204,7 @@ Run all of these from `outputs/Dominator/`.
 
 ```bash
 node build.cjs          # esbuild bundle -> dist/Dominator.html and identical preview.html
-npm test                # verify.mjs and program-tests.mjs
+npm test                # verify.mjs, program-tests.mjs and people-tests.mjs
 node soak.mjs 2 4       # scripted operator, faults at 2x rate, 4 sim-hours per tower; prints STUCK on a stall
 node serve.cjs          # static server on :8765
 ```
