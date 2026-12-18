@@ -1,5 +1,5 @@
 import {boothSignal,seen} from './riders.js'
-import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
+import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,exitLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
 
 // Human and automated commands share the same plant permissives.
 export const pages=['MAIN','ALARM','SEATS','AIR','I/O','MAINT']
@@ -50,8 +50,9 @@ export function inputs(s){
   ['I:1/04','ENTRY GATE CLOSED',s.entrance===0],['I:1/05','ENTRY GATE LOCKED',s.entrance===0&&entryLocked(s)],
   ['I:1/06','EXIT GATE CLOSED',s.exit===0],['I:1/07','CARRIAGE HOME',s.height<DOCK],
   ['I:1/10','ALL SEATS CLOSED',allClosed(s)],['I:1/11','ALL PAWLS LOCKED',allLocked(s)],
-  ['I:1/12','CREW ALL CLEAR',s.crewClear&&!s.done],['I:1/13','WIND BELOW LIMIT',s.wind<30],
-  ['I:1/14','SUPPLY PRESSURE OK',s.air>.9],s.drop?['I:1/15','TOP BRAKE PRESSURE',!find(s,'brake')]:['I:1/15','LAUNCH VLV CLOSED',!find(s,'valve')?.active&&!driving(s)&&!(s.valveTravel>.01)]
+  ['I:1/12','ALL CLEAR PB',!!s.clearHeld],['I:1/13','WIND BELOW LIMIT',s.wind<30],
+  ['I:1/14','SUPPLY PRESSURE OK',s.air>.9],s.drop?['I:1/15','TOP BRAKE PRESSURE',!find(s,'brake')]:['I:1/15','LAUNCH VLV CLOSED',!find(s,'valve')?.active&&!driving(s)&&!(s.valveTravel>.01)],
+  ['I:1/16','EXIT GATE LOCKED',s.exit===0&&exitLocked(s)]
  ]
 }
 export function outputs(s){
@@ -77,7 +78,8 @@ function platformIssue(s){
  if(s.entrance>0)return 'ENTRY GATE OPEN'
  if(!entryLocked(s))return 'ENTRY GATE NOT LOCKED'
  if(s.exit>0)return 'EXIT GATE OPEN'
- if(!s.crewClear)return 'NO ALL CLEAR'
+ if(!exitLocked(s))return 'EXIT GATE NOT LOCKED'
+ if(!s.clearHeld)return 'NO ALL CLEAR'
  return ''
 }
 const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
@@ -184,11 +186,12 @@ export function stationStatus(s){
  if(maint(s))return s.bar?'MAINT · LOCKED':'MAINTENANCE'
  if(s.entrance>0)return 'ENTRY GATE OPEN'
  if(s.exit>0)return 'EXIT GATE OPEN'
+ if(!exitLocked(s))return 'EXIT GATE UNLOCKED'
  if(!s.bar)return s.done?'CYCLE COMPLETE':'RESTRAINTS OPEN'
  if(s.done)return s.interrupted?'INTERRUPTED':'CYCLE COMPLETE'
  if(!allProven(s))return 'RESTRAINT NOT PROVEN'
  if(!entryLocked(s))return 'GATE NOT LOCKED'
- return s.crewClear?'ALL CLEAR':'WAIT ALL CLEAR'
+ return s.clearHeld?'ALL CLEAR':'WAIT ALL CLEAR'
 }
 // Booth hints describe the plant, not the next button. Faults name the symptom only.
 export function operatorHint(s){
@@ -226,16 +229,17 @@ export function operatorHint(s){
   settle:['Residual vent','Car settling onto its home switch.'],locking:['Locking restraints',''],unlocking:['Releasing restraints',''],
   checking:['Crew checking','Attendants checking restraints and belts.'],recall:['Crew returning','Checks interrupted.'],
   boarding:[s.access?'Alternate access at exit':'Crew loading',Math.floor(s.count)+' of '+s.group+' guests boarding.'],exiting:['Unloading','Guests leaving by the exit.'],
-  opening:['Exit opening',''],closing:['Gates closing',''],resetting:['Gates resetting','Exit closing, entry ready.']
+  opening:['Exit opening',''],closing:['Gates closing',''],resetting:['Unload complete','Crew closing and locking the unload gate.']
  }
  if(p!=='idle')return hints[p]||[stationStatus(s),'']
  if(s.height>DOCK)return ['Car not home','Carriage resting above its home switch.']
  if(s.done)return s.bar?['Cycle complete','Turn RESTRAINTS to RELEASE for unloading.']:['Unloading','Crew is unloading the car.']
- if(s.crewClear&&!seen(s,'clear'))return ['ALL CLEAR input on','Wait for the attendant\'s thumbs up before you weigh.']
+ if(s.clearHeld&&!seen(s,'clear'))return ['ALL CLEAR input on','Wait for the attendant\'s thumbs up before you weigh.']
+ if(s.crewClear&&!s.clearHeld)return ['ALL CLEAR not held','The attendant must hold ALL CLEAR at their panel.']
  if(s.crewClear)return ['All clear · thumbs up',s.air<.9?'Supply recovering · '+psi.supply(s.air)+' PSI':s.program==='auto'?'Press green WEIGH to start automatic fill and launch.':'Press WEIGH, then FILL and hold LAUNCH.']
  if(s.bar)return ['Restraints locked','Waiting for the crew all clear.']
  if(s.count&&s.count===s.group&&!s.gate)return s.settling?['Guests seating','Guests lowering their harnesses.']:['Car loaded','Wait for the attendant\'s closed fist, then turn RESTRAINTS to LOCK.']
- if(s.called)return ['Crew loading',s.magnet?'Crew releasing the entry gate.':'Entry gate open for the next group.']
+ if(s.called)return ['Crew loading',s.magnet?'Crew unlocking the load gate.':'Load gate unlocked for the next group.']
  return techNeedsEmpty(s)?['Queue held','Maintenance has the crew holding the line.']:['Station ready','Crew loads the next group on their own.']
 }
 function openCover(s,k){

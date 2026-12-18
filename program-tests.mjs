@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Shift} from './shift.js'
 import {Line,limit} from './queue.js'
-import {Walker,route} from './platform.js'
+import {Walker} from './platform.js'
 import {viewSpot,inView} from './riders.js'
 import {correction} from './boarding.js'
 import {outputs,inputs} from './console.js'
@@ -25,31 +25,43 @@ function ready(drop,auto=true){
  act(s,'bars');wait(s,()=>s.crewClear)
  return s
 }
+// Walk the test attendant by their own routes (through the crew gate).
+function go(s,spot){
+ const b=s.body;b.go(spot);for(let j=0;j<1500&&b.path.length;j++)b.update(.01,s)
+ assert(Math.hypot(b.x-spot.x,b.z-spot.z)<.05,JSON.stringify([b.x,b.z,spot]))
+}
 function assist(s){
- const b=s.body
+ const b=s.body,panel=()=>go(s,s.zone.stand),gate=()=>go(s,s.post)
  wait(s,()=>s.task==='release')
- b.path=route(b,s.post);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)
- act(s,'magnet');act(s,'swing');wait(s,()=>s.task==='close')
- act(s,'swing');wait(s,()=>s.task==='latch');act(s,'magnet')
+ // LOAD GATE is unlocked at the panel in the safe zone, then opened at the gate.
+ panel();act(s,'magnet');gate();act(s,'swing');wait(s,()=>s.task==='close')
+ act(s,'swing');wait(s,()=>s.task==='latch');panel();act(s,'magnet')
  if(s.task==='relatch'){
-  assert(!entryLocked(s));act(s,'magnet');act(s,'swing')
-  wait(s,()=>s.task==='latch');act(s,'magnet')
+  assert(!entryLocked(s));act(s,'magnet');gate();act(s,'swing')
+  wait(s,()=>s.task==='latch');panel();act(s,'magnet')
  }
- // Closed fist where the booth can see it: the booth locks the restraints.
- const show=()=>{b.path=route(b,viewSpot(s));for(let j=0;j<900&&b.path.length;j++)b.update(.01,s);assert(inView(b));act(s,'hand');s.tick(1.5)}
- wait(s,()=>s.task==='lower');assert(!s.action('hand'));show()
- b.path=route(b,s.post);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)
+ // Closed fist from the safe zone, where the booth can see it.
+ const show=()=>{assert(inView(b,s.drop));act(s,'hand');s.tick(1.5)}
+ wait(s,()=>s.task==='lower');show()
  wait(s,()=>s.task==='inspect')
  for(let i=0;i<12;i++){
-  b.to(i);for(let j=0;j<550;j++)b.update(.01,s)
+  b.to(i);for(let j=0;j<900&&b.path.length;j++)b.update(.01,s)
   const pull=k=>{assert(s.beginPull(i,k));s.tension(1);assert(s.endPull())}
   while(correction(s.bankSeats[i]))pull(s.bankSeats[i].bar<1?'bar':'belt')
   pull('bar');pull('belt')
  }
- b.path=route(b,s.post);for(let j=0;j<550;j++)b.update(.01,s)
- act(s,'signal');s.tick(3);assert.equal(s.phase,'idle')
- // Thumbs up in view of the booth before it weighs.
+ // Out through the crew gate, hold ALL CLEAR and give the thumbs up.
+ panel();act(s,'signal');s.tick(3);assert.equal(s.phase,'idle');assert(s.clearHeld)
  show()
+}
+// After the ride: unlock UNLOAD GATE, open it, close it after the guests, lock it.
+function unload(s){
+ wait(s,()=>s.task==='unlockExit')
+ go(s,s.zone.stand);act(s,'exitMagnet')
+ go(s,s.zone.exit);act(s,'swing');
+ wait(s,()=>s.task==='closeExit')
+ act(s,'swing');wait(s,()=>s.task==='lockExit')
+ go(s,s.zone.stand);act(s,'exitMagnet')
 }
 for(const drop of [false,true]){
  const line=new Line(drop)
@@ -70,7 +82,7 @@ for(const drop of [false,true]){
   if(drop){
    wait(s,()=>s.phase==='summit');assert(outputs(s)[2][2]);s.tick(2.8);assert(!outputs(s)[2][2])
   }else{
-   wait(s,()=>s.phase==='flight');assert(outputs(s)[4][2]);assert(!inputs(s).at(-1)[2])
+   wait(s,()=>s.phase==='flight');assert(outputs(s)[4][2]);assert(!inputs(s).find(r=>r[1]==='LAUNCH VLV CLOSED')[2])
   }
   wait(s,()=>s.done&&s.phase==='idle')
   assert.equal(s.cycles,n);assert.equal(s.posts,0)
@@ -108,9 +120,9 @@ for(const drop of [false,true]){
  raise(wind,'wind');wind.tick(5);assert.equal(wind.phase,'armed');assert(!wind.sequence)
  const a=new Shift(drop,()=>{},'attendant')
  startDay([a],11,1,'fair')
- a.body=Object.assign(new Walker(),a.post)
+ a.body=Object.assign(new Walker(),{drop,x:a.zone.stand.x,z:a.zone.stand.z})
  for(const [n,key] of ['gate','prox',''].entries()){
-  scenario(a,key);assist(a);wait(a,()=>a.cycles===n+1);wait(a,()=>!a.called)
+  scenario(a,key);assist(a);wait(a,()=>a.cycles===n+1);unload(a);wait(a,()=>!a.called)
   assert(a.bankSeats.every(b=>!b.bar&&!b.belt))
  }
  const test=new Shift(drop)

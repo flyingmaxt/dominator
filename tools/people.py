@@ -120,23 +120,24 @@ BONES = [('hips', None), ('spine', 'hips'), ('chest', 'spine'), ('neck', 'chest'
 for s in 'LR':
     BONES += [('shoulder.' + s, 'chest'), ('upperarm.' + s, 'shoulder.' + s), ('forearm.' + s, 'upperarm.' + s), ('hand.' + s, 'forearm.' + s),
               ('thigh.' + s, 'hips'), ('shin.' + s, 'thigh.' + s), ('foot.' + s, 'shin.' + s)]
-# Hands: each finger bends at its knuckle (f2..f5, index to little finger) and
-# again at its middle joint (f2t..f5t, which carries the tip). The thumb bends at
-# its base and at its tip. Enough for a grip, a fist and a thumbs-up.
+# Hands: each finger bends at its knuckle (f2..f5, index to little finger), its
+# middle joint (f2t..f5t) and its last joint (f2d..f5d, which carries the tip).
+# The thumb bends at its base, its knuckle and its tip. Three joints per finger
+# let a fist and a thumbs-up close the way a real hand does.
 FINGERS = ['f2', 'f3', 'f4', 'f5']
 for s in 'LR':
     for f in FINGERS:
-        BONES += [(f + '.' + s, 'hand.' + s), (f + 't.' + s, f + '.' + s)]
-    BONES += [('thumb.' + s, 'hand.' + s), ('thumbtip.' + s, 'thumb.' + s)]
+        BONES += [(f + '.' + s, 'hand.' + s), (f + 't.' + s, f + '.' + s), (f + 'd.' + s, f + 't.' + s)]
+    BONES += [('thumb.' + s, 'hand.' + s), ('thumbtip.' + s, 'thumb.' + s), ('thumbd.' + s, 'thumbtip.' + s)]
 NAMES = [b[0] for b in BONES]
 mh = {b['name']: b for b in base_meta['bones']}
 HEAD = {'hips': 'root', 'spine': 'spine04', 'chest': 'spine02', 'neck': 'neck01', 'head': 'head'}
 for s in 'LR':
     HEAD.update({'shoulder.' + s: 'clavicle.' + s, 'upperarm.' + s: 'upperarm01.' + s, 'forearm.' + s: 'lowerarm01.' + s,
                  'hand.' + s: 'wrist.' + s, 'thigh.' + s: 'upperleg01.' + s, 'shin.' + s: 'lowerleg01.' + s, 'foot.' + s: 'foot.' + s,
-                 'thumb.' + s: 'finger1-1.' + s, 'thumbtip.' + s: 'finger1-2.' + s})
+                 'thumb.' + s: 'finger1-1.' + s, 'thumbtip.' + s: 'finger1-2.' + s, 'thumbd.' + s: 'finger1-3.' + s})
     for f in FINGERS:
-        HEAD.update({f + '.' + s: 'finger%s-1.' % f[1] + s, f + 't.' + s: 'finger%s-2.' % f[1] + s})
+        HEAD.update({f + '.' + s: 'finger%s-1.' % f[1] + s, f + 't.' + s: 'finger%s-2.' % f[1] + s, f + 'd.' + s: 'finger%s-3.' % f[1] + s})
 
 
 def game_bone(name):
@@ -159,12 +160,16 @@ def game_bone(name):
         return 'forearm.' + s
     if stem == 'finger1-1':
         return 'thumb.' + s
-    if stem.startswith('finger1-'):
+    if stem == 'finger1-2':
         return 'thumbtip.' + s
+    if stem.startswith('finger1-'):
+        return 'thumbd.' + s
     if stem.startswith('finger') and stem.endswith('-1'):
         return 'f%s.' % stem[6] + s
-    if stem.startswith('finger'):
+    if stem.startswith('finger') and stem.endswith('-2'):
         return 'f%st.' % stem[6] + s
+    if stem.startswith('finger'):
+        return 'f%sd.' % stem[6] + s
     if stem in ('wrist',) or stem.startswith('metacarpal'):
         return 'hand.' + s
     if stem.startswith('upperleg'):
@@ -346,7 +351,7 @@ def bake(body, P, skin, outfits, size=1024):
             m = bone == i
             d[m] = np.linalg.norm(p3[m] - heads[i], axis=1)
         return d < limit
-    arm = np.isin(stem, ['upperarm', 'forearm', 'hand', 'thumb', 'thumbtip'] + FINGERS + [f + 't' for f in FINGERS])
+    arm = np.isin(stem, ['upperarm', 'forearm', 'hand', 'thumb', 'thumbtip', 'thumbd'] + FINGERS + [f + t for f in FINGERS for t in ('t', 'd')])
     leg = np.isin(stem, ['thigh', 'shin', 'foot'])
     n3 /= np.maximum(np.linalg.norm(n3, axis=1, keepdims=True), 1e-12)
     for spec in outfits:
@@ -492,6 +497,14 @@ def person(v):
         tips['curl.' + sd] = across
         tips['thumbcurl.' + sd] = tb / np.linalg.norm(tb)
         tips['palm.' + sd] = (j('finger3-1') - [0, ground, 0]) * .1
+        # Each finger's own direction and knuckle axis: MakeHuman's rest hand is
+        # fanned, so one shared axis would curl the outer fingers crooked.
+        for n in '2345':
+            d = j('finger%s-3' % n, 'tail') - j('finger%s-1' % n)
+            d /= np.linalg.norm(d)
+            ax = across - np.dot(across, d) * d
+            tips['fdir%s.' % n + sd] = d
+            tips['fax%s.' % n + sd] = ax / np.linalg.norm(ax)
         tips['thumbtip.' + sd] = (j('finger1-3', 'tail') - [0, ground, 0]) * .1
     bi, bw = top4(w)
     return {'nrm': nrm, 'pos': pos, 'uv': uv, 'bi': bi, 'bw': bw, 'idx': idx, 'heads': heads, 'tips': tips, 'atlas': atlas}

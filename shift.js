@@ -5,18 +5,22 @@ import {bit,inspectionState} from './inspection.js'
 import {Line} from './queue.js'
 import {Simulator,inspect,smooth} from './sim.js'
 import {updateDay} from './day.js'
-import {station,dist,route} from './platform.js'
-import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed,updateSignals,wantedSignal,viewSpot,inView,seen} from './riders.js'
+import {station,dist,crewZone,crewRoute,inPen} from './platform.js'
+import {initRiders,planIssues,updateRiders,atSeat,applyFit,issueAt,removeRider,feed,updateSignals,inView,seen} from './riders.js'
 
 const dt=1/240
 // One human position per shift. The platform crew works independently of the
 // booth: they load, check and unload on their own and signal the all-clear.
+// The load attendant works from a safe zone outside the restricted area, with
+// their own gate and panel: LOAD GATE and UNLOAD GATE magnet switches and a
+// maintained ALL CLEAR button. Nobody is in the restricted area while the ride
+// operates.
 // The operator never calls a group. They lock, weigh, fill, launch and
 // handle whatever the plant does wrong.
 export class Shift extends Simulator{
  constructor(drop,event,role='operator'){
   super(drop,event)
-  Object.assign(this,inspectionState(),{role,splitWeigh:true,bankSeats:newBank(),arrival:null,gate:0,magnet:true,called:false,pushing:false,post:station(drop),body:null,line:new Line(drop),passengers:[],gripping:false,riderKg:[]})
+  Object.assign(this,inspectionState(),{role,splitWeigh:true,bankSeats:newBank(),arrival:null,gate:0,magnet:true,called:false,pushing:false,post:station(drop),zone:crewZone(drop),exitMagnet:true,exitGate:0,exitPushing:false,opGate:0,clearKey:false,clearHeld:false,body:null,line:new Line(drop),passengers:[],gripping:false,riderKg:[]})
   initConsole(this);initFaults(this);initRiders(this)
   this.program=role==='operator'?'manual':'auto'
   this.stats={dispatches:0,interval:0,last:null,downtime:0,wait:0,served:0,seconds:{}}
@@ -59,23 +63,44 @@ export class Shift extends Simulator{
  get exit(){
   if(this.access&&this.phase==='boarding'){
    const start=(this.group-1)*1.02
-   return smooth((this.t-start+1.4)/1.4)*(1-smooth((this.t-start-3.6)/1.35))
+   return Math.max(this.exitGate,smooth((this.t-start+1.4)/1.4)*(1-smooth((this.t-start-3.6)/1.35)))
   }
-  return super.exit
+  return this.exitGate
  }
+ // The ride is in operation from the ALL CLEAR until the car is back and stopped:
+ // the restricted area stays empty.
+ get inOperation(){
+  const p=this.phase
+  if(!['idle','boarding','exiting','resetting','checking','recall','locking','unlocking','opening','closing'].includes(p))return true
+  return p==='idle'&&(this.height>.006||this.crewClear&&!this.done)
+ }
+ get atExit(){return this.body&&dist(this.zone.exit,this.body)<.7}
+ get inPen(){return inPen(this.body,this.drop)}
  get entrance(){return this.done?0:this.gate}
- get near(){return this.body&&dist(this.post,this.body)<.49}
- get secured(){return this.magnet&&super.secured&&this.bankSeats.every(b=>!correction(b))}
+ get near(){return this.body&&dist(this.post,this.body)<.6}
+ get secured(){return this.magnet&&this.exitMagnet&&this.exitGate===0&&this.clearHeld&&super.secured&&this.bankSeats.every(b=>!correction(b))}
  get ready(){
   return this.phase==='armed'&&!inhibit(this,'boost')
  }
  get settling(){return this.bankSeats.some(b=>b.waiting)}
  get loadingOpen(){return !this.closed&&this.run&&this.power&&!this.stop&&!this.unloadRequested&&!techNeedsEmpty(this)&&!blocks(this,'load')}
  get task(){
-  if(this.stop||!this.run||this.phase!=='idle'||this.done)return ''
+  if(this.stop||!this.run)return ''
+  // Unloading: unlock the UNLOAD GATE at the panel, walk in through the crew
+  // gate and open the unload gate; after the guests leave, close it and lock it
+  // again from the panel.
+  if(this.phase==='resetting')return this.exitGate>0?'closeExit':!this.exitMagnet?'lockExit':''
+  if(this.phase==='exiting')return 'unloading'
+  // The crew carries on with the unload gate while the booth releases the restraints.
+  if(this.phase!=='idle'&&!(this.done&&this.phase==='unlocking'))return ''
+  if(this.done){
+   if(!this.count||this.height>.006)return ''
+   if(this.exitMagnet&&this.exitGate===0)return 'unlockExit'
+   return this.exitGate<1?'openExit':'unloading'
+  }
   if(this.crewSignal)return 'hold'
   if(!this.called)return 'call'
-  if(find(this,'gate')&&this.role==='attendant'&&this.count&&this.magnet)return 'relatch'
+  if(find(this,'gate')&&this.count&&this.magnet&&!this.gateCheck)return 'relatch'
   if(this.closingCall)return 'cancel'
   if(!this.count&&this.group)return this.magnet?'release':this.gate===1?'waiting':'open'
   if(this.gate)return 'close'
@@ -100,34 +125,43 @@ export class Shift extends Simulator{
   if(this.closed&&!this.count)return ['Tower closed','The other tower can operate independently.']
   if(this.opening&&!this.run)return ['Opening test','The booth is cycling the empty carriage.']
   if(!this.run)return [this.power?'Maintenance':'Power off','Ride closed by the booth.']
-  const att=!this.runningDesk
-  if(this.phase==='resetting')return ['Closing exit','Waiting for the exit gate to latch.']
+  const att=!this.runningDesk,pen=this.inPen,panel=t=>att?pen?t:'Return to your panel in the safe zone · B':null
+  const pre=['weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
+  if(this.phase==='resetting')return this.task==='closeExit'?['Unload complete',att?this.atExit?'Hold G to close the unload gate.':'Walk to the unload gate · B':'Attendant closing the unload gate.']:
+   this.task==='lockExit'?['Unload gate closed',panel('Turn UNLOAD GATE to LOCK · U')||'Attendant locking the unload gate.']:['Station reset','Unload gate locked.']
+  if(this.phase==='exiting')return ['Unloading','Guests leaving by the unload gate.']
   if(this.phase==='opening')return ['Exit gate','Opening the exit for departing guests.']
-  if(this.phase==='weighed')return ['Car weighed','Operator preparing to fill.']
+  if(this.phase==='weighed')return ['Car weighed',att&&!this.clearHeld?'ALL CLEAR released · Hold C or the ride cannot launch.':'Operator preparing to fill.']
   if(this.phase==='locking')return ['Locking restraints','Operator selected LOCK.']
   if(this.phase==='boarding')return ['Boarding',this.count+' of '+this.group+' seated · Guests are securing their restraints.']
-  if(this.phase==='checking')return ['Restraint checks',this.checked===12?'Attendant returning to the gate.':this.checked+' of 12 checked · Waiting for the all-clear.']
+  if(this.phase==='checking')return ['Restraint checks',this.checked===12?'Attendant returning to the safe zone.':this.checked+' of 12 checked · Waiting for the all-clear.']
+  if(att&&pre&&this.crewClear&&!this.clearHeld)return ['ALL CLEAR released','Hold ALL CLEAR · C. The ride will not launch without it.']
   if(this.phase==='armed'&&!this.ready)return ['Dispatch held',inhibit(this,'boost')]
-  if(this.phase==='armed')return ['Ready to dispatch','Operator at the panel · Stay at the gate.']
-  if(this.crewSignal&&!inView(this.body))return ['Booth can\'t see you','Walk to the front of the platform, in view of the booth, to signal '+(this.crewSignal==='stop'?'STOP':'RELEASE')+'.']
+  if(this.phase==='armed')return ['Ready to dispatch',att?'Keep holding ALL CLEAR in the safe zone.':'Attendant holding ALL CLEAR in the safe zone.']
+  if(this.crewSignal&&!inView(this.body,this.drop))return ['Booth can\'t see you','Return to your stand in the safe zone to signal '+(this.crewSignal==='stop'?'STOP':'RELEASE')+' · B']
   if(this.crewSignal==='stop')return ['Attendant · STOP signal','Arms crossed overhead in view of the booth. Waiting for the operator to cancel the cycle.']
   if(this.crewSignal==='release')return ['Attendant · RELEASE signal','Fist opening and closing in view of the booth. Waiting for the operator to release the restraints.']
-  if(att&&this.phase==='idle'&&this.crewClear&&!this.done&&!seen(this,'clear'))return ['Thumbs up',inView(this.body)?'Give the booth a thumbs up · H':'Walk to the front of the platform where the booth can see you, then thumbs up · H']
+  if(att&&this.phase==='idle'&&this.crewClear&&!this.done&&!seen(this,'clear'))return ['Thumbs up',panel(this.clearHeld?'Holding ALL CLEAR · Give the booth a thumbs up · H':'Hold ALL CLEAR · C, and give the booth a thumbs up · H')]
   if(this.phase!=='idle')return super.hint
-  if(this.done)return this.bar?['Back at station','Operator releasing restraints.']:['Unloading','Stand by for the exit gate.']
-  const percentage=Math.round(100*this.entrance)+'% open'
+  if(this.done){
+   const t=this.task
+   if(t==='unlockExit')return ['Back at station',panel('Turn UNLOAD GATE to UNLOCK · U')||'Attendant unlocking the unload gate.']
+   if(t==='openExit')return ['Unload gate unlocked',att?this.atExit?'Hold G to open the unload gate.':'Go through your gate to the unload gate · B':'Attendant opening the unload gate.']
+   return this.bar?['Unload gate open','Operator releasing restraints.']:['Unloading','Guests leaving by the unload gate.']
+  }
+  const percentage=Math.round(100*this.entrance)+'% open',load=t=>att?this.near?t:'Walk to the load gate · B':null
   return ({
-   relatch:['Gate lock unproven','Release the magnet, pull the gate back to the latch and lock it again.'],call:['Station ready',att?'Load when the next group is at the gate.':'Crew preparing to load.'],
-   release:['Loading',att?'Turn the MAGNET switch off · M':'Attendant releasing the gate magnet.'],
-   open:['Gate unlocked · '+percentage,att?'Grab the handle and drag up and left to open.':'Attendant opening the gate.'],
+   relatch:['Gate lock unproven',att?'Unlock LOAD GATE at the panel, pull the gate back to the latch and lock it again.':'Attendant re-latching the load gate.'],call:['Station ready',att?'Load when the next group is at the gate.':'Crew preparing to load.'],
+   release:['Loading',panel('Turn LOAD GATE to UNLOCK · M')||'Attendant unlocking the load gate.'],
+   open:['Load gate unlocked · '+percentage,load('Grab the handle and drag up and left to open.')||'Attendant opening the load gate.'],
    waiting:['Waiting for riders',this.line.staged+' of '+this.group+' at the gate · Boarding starts when the group arrives.'],
-   close:['All aboard · '+percentage,att?'Drag the handle down and right to close.':'Attendant closing the gate.'],
-   latch:['Gate closed',att?'Turn MAGNET on to secure the gate · M':'Waiting for the magnetic latch.'],
+   close:['All aboard · '+percentage,load('Drag the handle down and right to close.')||'Attendant closing the load gate.'],
+   latch:['Load gate closed',panel('Turn LOAD GATE to LOCK · M')||'Attendant locking the load gate at the panel.'],
    settling:['Guests settling in','Waiting for the last riders to finish.'],
-   lower:['Gate secured',att?seen(this,'lock')?'Closed fist seen. Operator locking restraints.':inView(this.body)?'Show the booth a closed fist to lock · H':'Walk to the front of the platform, where the booth can see you, then a closed fist · H':'Attendant signalling LOCK.'],
-   inspect:[this.checked+' / 12 checked',att?'Secure any open harnesses and belts before checking.':'Attendant starting restraint checks.'],
-   signal:['All 12 seats checked',att?this.near?'Signal ALL CLEAR · C':'Return to the gate · B':'Waiting for the all-clear.'],
-   charge:['Platform clear',att?'Operator weighing and filling.':'Operator preparing the ride.']
+   lower:['Load gate locked',att?seen(this,'lock')?'Closed fist seen. Operator locking restraints.':panel('Show the booth a closed fist to lock · H'):'Attendant signalling LOCK.'],
+   inspect:[this.checked+' / 12 checked',att?pen?'Go through your gate onto the platform and check every seat · N':'Secure any open harnesses and belts before checking.':'Attendant starting restraint checks.'],
+   signal:['All 12 seats checked',att?panel('Hold ALL CLEAR · C, and give the booth a thumbs up · H'):'Attendant returning to the safe zone.'],
+   charge:['Platform clear',att?'Keep holding ALL CLEAR until the car launches.':'Operator preparing the ride.']
   })[this.task]||super.hint
  }
  clear(){
@@ -187,8 +221,21 @@ export class Shift extends Simulator{
   if(this.runningDesk||this.task!=='inspect'||!this.body?.canReach(i)||this.verified[i]||this.checks[i]!==3||correction(this.bankSeats[i]))return false
   this.verified[i]=true;this.checked++;this.event('tick');return true
  }
+ // ALL CLEAR at the attendant panel, after every seat is checked and the
+ // attendant is back in the safe zone. It is a maintained button: the PLC sees
+ // it only while it is held, and the crew holds it until the car launches.
  signal(){
-  this.crewClear=true;this.cool=0;this.event('ready')
+  this.crewClear=true;this.clearKey=true;this.cool=0;this.event('ready')
+ }
+ // UNLOAD GATE magnet switch on the attendant panel.
+ switchExit(){
+  this.exitMagnet=!this.exitMagnet;this.cool=0;this.event(this.exitMagnet?'latch':'key')
+ }
+ positionExit(value){
+  if(value===this.exitGate)return
+  if(this.exitGate===0||this.exitGate===1)this.event('hinge')
+  this.exitGate=value
+  if(value===0||value===1){this.event('latch');this.exitPushing=false;this.cool=0}
  }
  switchMagnet(){
   if(this.task==='relatch'){this.gate=.16;this.reseatingGate=true}
@@ -224,10 +271,15 @@ export class Shift extends Simulator{
    if(k==='talk'||k==='remove')return this.guestAction(k)
    if(k==='stopSignal')return this.stopSignal()
    if(k==='hand')return this.handSignalKey()
-   if(!this.near||this.gripping)return false
-   if(k==='magnet'&&['release','latch','relatch'].includes(this.task)){this.switchMagnet();return true}
-   if(k==='swing'&&['open','close'].includes(this.task)){this.pushing=true;return true}
-   if(k==='signal'&&this.task==='signal'){this.signal();return true}
+   if(k==='signalUp'){this.clearKey=false;return true}
+   if(this.gripping)return false
+   const a=this.task,pen=this.inPen
+   if(k==='magnet'&&pen&&['release','latch','relatch'].includes(a)){this.switchMagnet();return true}
+   if(k==='exitMagnet'&&pen&&['unlockExit','lockExit'].includes(a)){this.switchExit();return true}
+   if(k==='swing'&&this.near&&['open','close'].includes(a)){this.pushing=true;return true}
+   if(k==='swing'&&this.atExit&&['openExit','closeExit'].includes(a)){this.exitPushing=true;return true}
+   if(k==='signal'&&pen&&a==='signal'){this.signal();return true}
+   if(k==='signal'&&pen&&this.crewClear&&!this.done&&['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)){this.clearKey=true;return true}
    return false
   }
   return false
@@ -294,7 +346,7 @@ export class Shift extends Simulator{
  // (lock the restraints), a thumbs up after the ALL CLEAR button. The booth
  // only acts on what it can see.
  handSignalKey(){
-  if(!inView(this.body))return false
+  if(!inView(this.body,this.drop))return false
   const pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
   if(this.task==='lower'){this.playerHand='lock';return true}
   if(this.crewClear&&!this.done&&pre&&this.height<.3){this.playerHand='clear';return true}
@@ -317,27 +369,47 @@ export class Shift extends Simulator{
  }
  get crew(){
   if(['checking','recall'].includes(this.phase))return super.crew
-  const c=this.crewPos||this.post,{angle}=this.post
+  const c=this.crewPos||this.zone.stand
   // A moment at the seat with the guest before setting off to signal.
   if(this.crewSignal==='release'&&this.crewHoldPose&&this.time-this.signalAt<1.2)return {...this.crewHoldPose,signal:'',seat:this.signalSeat}
   if(this.crewPath?.length)return {x:c.x,z:c.z,angle:c.angle,reach:0,swing:Math.sin(this.crewWalked*5.1),stride:1,sideways:0,seat:-1,wave:0,signal:''}
-  const atPost=dist(c,this.post)<.05
-  const reach=atPost&&(['open','close','release','latch'].includes(this.task)||this.gateCheck)?smooth(this.cool*2):0
+  const spot=this.crewSpot(),here=dist(c,spot)<.05,a=this.task
+  const work=here&&(spot.key==='stand'?['release','latch','unlockExit','lockExit'].includes(a)&&this.cool<1.6:
+   spot.key==='post'?['open','close'].includes(a)||this.gateCheck:spot.key==='exit'?['openExit','closeExit'].includes(a):false)
+  const reach=work?smooth(this.cool*2):0
   const shown=this.shownAt!=null?this.handSignal:''
-  return {x:c.x+Math.sin(angle)*.39*reach,z:c.z+Math.cos(angle)*.39*reach,angle:atPost?angle:c.angle,reach,swing:0,seat:-1,wave:0,signal:shown,signalT:shown?this.time-this.shownAt:0}
+  const angle=here?spot.angle:c.angle
+  return {x:c.x+Math.sin(angle)*.3*reach,z:c.z+Math.cos(angle)*.3*reach,angle,reach,swing:0,seat:-1,wave:0,signal:shown,signalT:shown?this.time-this.shownAt:0,
+   press:this.clearHeld&&inPen(c,this.drop)?1:0,panel:this.zone.panel}
  }
- // The crew walks the platform between the post, the restraint checks and the
- // front of the platform, where the booth can see their hand signals.
+ // Where the AI attendant needs to be for the job in hand: the panel in the
+ // safe zone, the load gate, the unload gate, or the crew gate to start checks.
+ crewSpot(){
+  const z=this.zone,a=this.task,p=this.phase
+  if(['unloading','openExit','closeExit'].includes(a))return {...z.exit,key:'exit'}
+  if(['open','close','waiting'].includes(a)||p==='boarding'||a==='cancel'&&this.gate>0||this.gateCheck)return {...this.post,key:'post'}
+  if(a==='inspect'&&!this.crewSignal)return {...z.inner,angle:Math.PI,key:'inner'}
+  return {...z.stand,key:'stand'}
+ }
+ crewAt(key){
+  const c=this.crewPos,spot=this.crewSpot()
+  return !!c&&spot.key===key&&!this.crewPath?.length&&dist(c,spot)<.05
+ }
+ // The crew walks between the panel, the gates and the seats by their own
+ // routes: through the crew gate, never through the load or unload gate.
  walkCrew(){
   if(['checking','recall'].includes(this.phase)){
    const c=super.crew;this.crewPos={x:c.x,z:c.z,angle:c.angle};this.crewPath=[];this.crewGoal='';return
   }
-  this.crewPos??={x:this.post.x,z:this.post.z,angle:this.post.angle}
-  const want=wantedSignal(this,true),goal=want?viewSpot(this):this.post,key=want?'view':'post'
-  if(key!==this.crewGoal){
-   this.crewGoal=key
-   this.crewPath=dist(this.crewPos,goal)<.05?[]:route(this.crewPos,goal)
-   if(!this.crewPath.length&&dist(this.crewPos,goal)>=.05)this.crewPath=[{...goal}]
+  this.crewPos??={...this.zone.stand}
+  // Anyone back in the restricted area voids the all-clear: the crew gives it
+  // again from the panel once they are out.
+  if(this.crewClear&&!this.done&&!inPen(this.crewPos,this.drop)&&this.phase==='idle')this.crewClear=false
+  const goal=this.crewSpot()
+  if(goal.key!==this.crewGoal){
+   this.crewGoal=goal.key
+   this.crewPath=dist(this.crewPos,goal)<.05?[]:crewRoute(this.crewPos,goal,this.drop)
+   if(!this.crewPath.length&&dist(this.crewPos,goal)>=.05)this.crewPath=[{x:goal.x,z:goal.z}]
   }
   if(this.crewSignal==='release'&&this.time-this.signalAt<1.2)return
   let step=1.45*dt
@@ -347,8 +419,35 @@ export class Shift extends Simulator{
    const m=Math.min(step,d)
    this.crewPos.x+=d?dx/d*m:0;this.crewPos.z+=d?dz/d*m:0
    this.crewWalked=(this.crewWalked||0)+m;step-=m
-   if(m>=d)this.crewPath.shift()
+   if(m>=d){this.crewPath.shift();if(!this.crewPath.length)this.cool=Math.min(this.cool,.4)}
   }
+ }
+ // The crew's work at the panel and the unload gate, and the ALL CLEAR hold.
+ crewWork(op){
+  const a=this.task,pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(this.phase)
+  const who=op?this.crewPos:this.body
+  if(op&&!this.stop&&this.run){
+   if(a==='unlockExit'&&this.crewAt('stand')&&this.cool>1.12)this.switchExit()
+   if(a==='lockExit'&&this.crewAt('stand')&&this.cool>1.12)this.switchExit()
+   if((a==='openExit'||a==='closeExit')&&this.crewAt('exit')&&this.cool>.65)this.exitPushing=true
+   if(a==='signal'&&this.crewAt('stand')&&this.cool>1.12)this.signal()
+   this.clearKey=this.crewClear&&!this.done&&pre&&this.crewAt('stand')
+  }
+  if(this.exitPushing){
+   if(['openExit','closeExit'].includes(a)&&(op||this.atExit))this.positionExit(Math.max(0,Math.min(1,this.exitGate+(a==='openExit'?1:-1)/360)))
+   else this.exitPushing=false
+  }
+  // The maintained ALL CLEAR input, as the PLC sees it.
+  const held=!!(this.clearKey&&this.crewClear&&!this.done&&pre&&!this.stop&&inPen(who,this.drop))
+  if(held!==this.clearHeld){
+   this.clearHeld=held
+   if(held)record(this,'ALL CLEAR ON')
+   else if(pre&&this.crewClear&&!this.done)record(this,'ALL CLEAR RELEASED')
+  }
+  if(!pre||this.done)this.clearKey=op?false:this.clearKey&&pre
+  // The crew gate swings open as someone passes through it, and shuts behind them.
+  const g=this.zone.gate,near=!!who&&Math.abs(who.x-g.x)<.45&&Math.abs(who.z-4.94)<.4
+  this.opGate=Math.max(0,Math.min(1,this.opGate+(near?1:-1)*dt*2.4))
  }
  // Operator-side plant behaviour layered over the base cycle.
  plant(old){
@@ -367,7 +466,7 @@ export class Shift extends Simulator{
   }
   if(this.ventOpen&&this.tank>0&&['idle','weighed'].includes(this.phase))this.tank=Math.max(0,this.tank-dt*.44)
   if(this.tank===0&&this.fillStuck){this.fillStuck=false;settle(this,'fill')}
-  if(this.phase==='delay'&&(blocks(this,'launch')||!this.weightValid||!this.run&&this.key!=='maint')){
+  if(this.phase==='delay'&&(blocks(this,'launch')||!this.weightValid||!this.clearHeld&&this.key!=='maint'||!this.run&&this.key!=='maint')){
    this.valveFail=false;this.weightValid=false;this.mode('lower');record(this,'LAUNCH INHIBITED · CANCELLED')
   }
   if(this.phase==='charging'&&this.t>12&&!this.fillStall){
@@ -451,11 +550,14 @@ export class Shift extends Simulator{
   }
   // The AI operator watches the attendant: STOP cancels the cycle, RELEASE frees the bars.
   if(aiDesk&&seen(this,'stop',1.1)&&['weighing','weighed','charging','armed','fillhold','delay','lift'].includes(this.phase))request(this,'return',true)
+  // The station resets only once the crew has closed and locked the unload gate.
+  if(this.phase==='resetting'&&(this.exitGate>0||!this.exitMagnet))this.t=0
   super.update(!this.sequence&&(aiDesk?this.ready&&this.cool>1.1&&!this.crewSignal:this.program==='manual'||!this.run?pressed:false))
   sample(this)
   this.plant(old)
   updateRiders(this,old)
   if(op)this.walkCrew()
+  this.crewWork(op)
   updateSignals(this,op,op?(this.crewPath?.length?null:this.crewPos):this.body)
   // Cancelling a cycle drops the PLC's ALL CLEAR latch. The crew must signal again.
   if(old==='lower'&&this.phase==='idle'&&!this.done&&this.crewClear)this.clear()
@@ -473,10 +575,11 @@ export class Shift extends Simulator{
    else if(this.testRequired)request(this,'weigh',true)
    else request(this,'mode',true)
   }
-  if(old==='checking'&&this.phase==='idle'&&this.crewClear){
-   record(this,'PLATFORM CLEAR')
-   if(!aiDesk&&this.crewClear)this.event('clear')
-  }
+  // The crew's checks end back at the crew gate. ALL CLEAR waits until they
+  // are out of the restricted area and at the panel.
+  if(old==='checking'&&this.phase==='idle'&&this.crewClear)this.crewClear=false
+  if(this.clearHeld&&!this.heldBefore&&!aiDesk)this.event('clear')
+  this.heldBefore=this.clearHeld
   if(old==='unlocking'){
    this.bankSeats.forEach((b,i)=>{
     const [bar,belt]=this.releasing[i]
@@ -501,10 +604,10 @@ export class Shift extends Simulator{
   if(old==='locking'&&this.phase==='idle')this.manual=true
   if(this.phase!=='idle'||this.stop||!this.run){this.pushing=false;return}
   if(this.done){
-   if(this.cool>.85){
-    if(this.bar){if(aiDesk&&!inhibit(this,'bars'))request(this,'bars',true)}
-    else if(this.autoExit||this.exitRequested)this.mode(!this.group||!this.count||this.gate===1?'exiting':'opening')
-   }
+   if(this.cool>.85&&this.bar){if(aiDesk&&!inhibit(this,'bars'))request(this,'bars',true)}
+   else if(!this.bar&&!this.count&&this.cool>.85)this.mode('exiting')
+   // Guests leave once the restraints are open and the crew has the unload gate open.
+   else if(!this.bar&&this.exitGate===1&&(this.autoExit||this.exitRequested)&&this.cool>.5)this.mode('exiting')
    return
   }
   let a=this.task
@@ -512,8 +615,8 @@ export class Shift extends Simulator{
   this.gripping=false
   if(this.gateCheck)return
   if(a==='cancel'){
-   if(this.gate>0)this.positionGate(Math.max(0,this.gate-1/360))
-   else{
+   if(this.gate>0){if(!op||this.crewAt('post'))this.positionGate(Math.max(0,this.gate-1/360))}
+   else if(!op||this.crewAt('stand')){
     if(!this.magnet)this.switchMagnet()
     this.called=this.closingCall=false
    }
@@ -545,7 +648,7 @@ export class Shift extends Simulator{
   }
   if(a==='open'||a==='close'){
    if(!this.near)this.pushing=false
-   if(op?this.cool>.65:this.pushing){
+   if(op?this.cool>.65&&this.crewAt('post'):this.pushing){
     let dir=a==='open'?1:-1
     this.positionGate(Math.max(0,Math.min(1,this.gate+dir/360)))
    }
@@ -554,11 +657,12 @@ export class Shift extends Simulator{
   this.pushing=false
   if(this.cool<1.12)return
   if(op){
-   if(a==='release'||a==='latch')this.switchMagnet()
-   if(a==='inspect'&&(this.autoCheck||this.checkingRequested)&&!this.crewPath?.length&&dist(this.crewPos||this.post,this.post)<.05){
+   if((a==='release'||a==='latch'||a==='relatch')&&this.crewAt('stand'))this.switchMagnet()
+   if(a==='inspect'&&(this.autoCheck||this.checkingRequested)&&this.crewAt('inner')){
     this.checkingRequested=false
     this.clear();this.manual=true
-    this.route=inspect(12,[this.post.x,this.post.z],this.post.side,this.bankSeats)
+    // Checks start and end at the crew gate: booth side first, all the way round.
+    this.route=inspect(12,[this.zone.inner.x,this.zone.inner.z],4,this.bankSeats)
     this.mode('checking')
    }
   }

@@ -32,7 +32,7 @@ The two consoles share a booth whose upper glass is raked back over the desks, s
 
 ### AUTO and MANUAL
 
-The attendants work independently. They open and latch the gate, board the group, check each restraint and belt, press ALL CLEAR on their pedestal and unload the group. The booth has a maintenance phone. There is no need to call for a group.
+The attendants work independently, from their own safe zone beside the booth: a small fenced pen with its own crew gate and the attendant panel. They unlock the gates from the panel, unload and board the group, check each restraint and belt, then step back into the safe zone, hold ALL CLEAR and give the thumbs up. The booth has a maintenance phone. There is no need to call for a group.
 
 1. Turn the SYSTEM MODE selector or press **M** while docked. The white mark points left for MANUAL and right for AUTO. The RUN/MAINT key is separate.
 2. Turn **RESTRAINTS (R)** to LOCK after boarding. The white mark points right for LOCK and left for RELEASE. It shows the selected position while the restraints move. Wait for **CREW ALL CLEAR**.
@@ -66,7 +66,7 @@ A fault can cancel automatic dispatch. Follow the alarm indication, use DOWN to 
 
 ### Lamps and the PLC status line
 
-Each illuminated button follows one convention. It **flashes** when the PLC will accept it and stays **steady** while its function runs. WEIGH is steady while the car is lifted and weighed, FILL while the tank charges, BOOST from dispatch through the ride, and DOWN while the car is being lowered. The red reset flashes while a stop or fault is waiting to be reset. In AUTO, FILL and BOOST stay dark because the program runs them. During an E-stop every lamp except the reset goes out. On the attendant pedestal, ALL CLEAR flashes when the crew is ready to signal and stays lit once pressed.
+Each illuminated button follows one convention. It **flashes** when the PLC will accept it and stays **steady** while its function runs. WEIGH is steady while the car is lifted and weighed, FILL while the tank charges, BOOST from dispatch through the ride, and DOWN while the car is being lowered. The red reset flashes while a stop or fault is waiting to be reset. In AUTO, FILL and BOOST stay dark because the program runs them. During an E-stop every lamp except the reset goes out. On the attendant panel, ALL CLEAR flashes when the crew is ready to signal and stays lit while it is held. Two amber pilots show LOAD GATE LOCKED and UNLOAD GATE LOCKED.
 
 The status line under the PanelView's seat boxes shows only what the controller can sense: the program step, the gate switches and magnet, each seat's CLSD and LOCK switches and the ALL CLEAR input. It never says that guests are boarding, seated or being checked, because no sensor reports that. You learn it by watching the platform.
 
@@ -129,16 +129,30 @@ Enable assistance practice to guarantee one or two missed closures on the first 
 - **Unloading.** A dizzy guest takes longer to leave, and the crew walks them to the exit bench.
 - **Attitude.** Guests complain about the wait, question the ride and tell the crew to hurry up.
 
-The booth and the platform only talk by hand signal, using Dorney's signals. The car hides most of the platform from the booth, so the attendant first walks to the front of the platform, where the operator can see them through the glass, and faces the booth:
+The booth and the platform only talk by hand signal, using Dorney's signals. Signals are given from the attendant's safe zone, which sits to the left of the car as the operator looks out, so the booth always sees them:
 
 - **Closed fist:** everyone is seated. Lock the restraints.
-- **Thumbs up:** all clear, given after the attendant presses ALL CLEAR on the pedestal. Weigh and dispatch.
+- **Thumbs up:** all clear, given while the attendant holds ALL CLEAR on the panel. Weigh and dispatch.
 - **Fist opening and closing:** a guest has to come off. Release the restraints, and they climb out and leave through the exit.
 - **Both arms crossed overhead:** STOP. Cancel the cycle now with DOWN. This one is the game's assumption; the other three are Dorney practice.
 
 The booth acts on a signal only once it can see it. If it does not answer a STOP in time, the attendant presses the platform E-stop. The feed at the lower left lists what reaches your post. In the booth you only see what happens on the platform. The attendant also hears what guests say.
 
-As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up after ALL CLEAR. Every signal counts only from the front of the platform, in the booth's view. After ALL CLEAR you can still walk there, as long as you keep at least 0.6 m from the car. Rates, lines and timings are game estimates.
+As the attendant, a guest with a problem stops your check at their seat. **I** talks to them: you ask for the item, insist, or reassure. **R** takes a guest off and **X** signals STOP. **H** gives the closed fist when everyone is seated and the thumbs up after ALL CLEAR. Every signal counts only from the safe zone, in the booth's view. Nobody may be inside the restricted area (the platform inside the perimeter fence) while the ride is in operation; the game stops you at the fence. Rates, lines and timings are game estimates.
+
+### Load attendant procedure
+
+The load attendant's panel has a **LOAD GATE** selector (**M**), an **UNLOAD GATE** selector (**U**), a green maintained **ALL CLEAR** button (hold **C**) and a pilot for each gate's magnet. **B** walks to the next work spot and **G** (held) swings the gate in front of you.
+
+1. The car returns from its cycle. At the panel, turn UNLOAD GATE to UNLOCK (**U**).
+2. Walk out through your crew gate into the restricted area and open the unload gate (**B**, then hold **G**).
+3. The riders leave. When all have left, close the unload gate, return to the panel, turn UNLOAD GATE to LOCK and LOAD GATE to UNLOCK (**U**, **M**).
+4. Walk to the load gate, open it and let the group board.
+5. When everyone is through, close the gate, return to the panel and turn LOAD GATE to LOCK.
+6. Give the closed fist (**H**). The operator locks the restraints and you check every seat.
+7. Leave through your crew gate, hold ALL CLEAR (**C**) and give the thumbs up (**H**). Keep holding until the car launches. If you let go, the PLC loses ALL CLEAR: the car will not launch, and a launch countdown already running is cancelled.
+
+The AI attendant follows the same steps when you play the booth.
 
 Seated riders close their hands round the harness handles once the harness comes down. Hands have per-finger knuckle and middle-joint bones, so the crew can show a fist, a thumbs up and an open hand.
 

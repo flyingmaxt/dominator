@@ -7,6 +7,7 @@
 // guests. s.feed keeps both, flagged so each role is shown only what it would perceive.
 import {smooth} from './sim.js'
 import {raise} from './faults.js'
+import {crewZone,inPen} from './platform.js'
 
 const dt=1/240
 const pick=(list,r=Math.random)=>list[Math.floor(r()*list.length)]
@@ -111,22 +112,23 @@ export function removeRider(s,issue){
 // Dorney hand signals from the load attendant to the booth. There is no radio:
 // the operator acts on what they see through the glass.
 //  lock     a closed fist: lock the restraints
-//  clear    thumbs up: all clear (with the ALL CLEAR button on the platform)
+//  clear    thumbs up: all clear (while holding ALL CLEAR at the attendant panel)
 //  release  a fist opening and closing: release the restraints
 //  stop     both arms crossed overhead: stop the cycle
-// The car hides most of the platform from the booth, so the attendant first
-// walks to the front of the platform, in the operator's view.
+// Signals are given from the attendant's stand in the safe zone, outside the
+// restricted area and in front of the booth glass.
 const gesture={lock:'closed fist: LOCK RESTRAINTS',clear:'thumbs up: ALL CLEAR',release:'fist opening and closing: RELEASE RESTRAINTS',stop:'both arms crossed overhead: STOP'}
 export const signalText=kind=>gesture[kind]
 function signal(s,kind,seat,text){
  s.crewSignal=kind;s.signalSeat=seat;s.signalAt=s.time
  feed(s,text,{seat})
 }
-// Where the attendant stands to be seen from the booth: in front of the car,
-// on the booth's side. Station-local, like the rest of the platform.
-export function viewSpot(s){return {x:s.drop?-.9:.9,z:3.45}}
-// The car blocks the booth's view of the back and far side of the platform.
-export function inView(p){return !!p&&p.z>2.4&&p.z<4.6&&Math.abs(p.x)<4.4}
+// Where the attendant signals the booth from: their stand in the safe zone,
+// right in front of the booth glass and outside the restricted area.
+export function viewSpot(s){const {x,z}=crewZone(s.drop).stand;return {x,z}}
+// Signals count only from the safe zone. The car blocks the booth's view of
+// the back of the platform, and nobody signals from inside the restricted area.
+export function inView(p,drop){return inPen(p,drop)}
 // True once the booth has seen this signal for at least `after` seconds.
 export function seen(s,kind,after=0){return s.handSignal===kind&&s.shownAt!=null&&s.time-s.shownAt>=after}
 // The signal the attendant is giving, or about to give.
@@ -145,7 +147,7 @@ export function updateSignals(s,ai,crewAt){
  if(!ai&&s.playerHand==='clear'&&(!s.crewClear||s.done||s.height>.3||!['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)))s.playerHand=''
  const want=wantedSignal(s,ai)
  if(want!==s.handSignal){s.handSignal=want;s.shownAt=null}
- if(!want||s.shownAt!=null||!inView(crewAt))return
+ if(!want||s.shownAt!=null||!inView(crewAt,s.drop))return
  s.shownAt=s.time
  const seat=['release','stop'].includes(want)&&s.signalSeat>=0?' · Seat '+two(s.signalSeat):''
  feed(s,(ai?'Attendant · ':'You signal the booth · ')+gesture[want]+seat,{seat:s.signalSeat??-1})
@@ -166,7 +168,7 @@ export function atSeat(s,seat,pose){
   }
   issue.stage='remove';issue.blocks=true
   feed(s,pick(lines.fitNo),{who:'Attendant',heard:true,seat});feed(s,pick(lines.fitGuest),{who:'Seat '+two(seat),heard:true,seat})
-  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE from the safe zone')
   return -1
  }
  if(issue.kind==='item'){
@@ -185,14 +187,14 @@ export function atSeat(s,seat,pose){
   }
   issue.stage='remove';issue.blocks=true
   feed(s,pick(lines.refuseOut),{who:'Seat '+two(seat),heard:true,seat})
-  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE from the safe zone')
   return -1
  }
  if(issue.kind==='scared'){
   feed(s,pick(lines.scared),{who:'Seat '+two(seat),heard:true,seat})
   feed(s,pick(lines.scaredCrew),{who:'Attendant',heard:true,seat})
   issue.stage='remove';issue.blocks=true
-  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE where the booth can see')
+  stopCheck(s,pose,'release',seat,'Attendant leaves seat '+two(seat)+' to signal RELEASE from the safe zone')
   return -1
  }
  if(issue.stage==='recheck'){

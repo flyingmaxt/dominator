@@ -102,6 +102,8 @@ export const techNeedsEmpty=s=>!!s.tech?.job&&repairs[s.tech.job.id]?.needs==='e
 // The ride is down: the crew unloads rather than reseats when restraints are released.
 export const rideDown=s=>techNeedsEmpty(s)||s.faults.some(f=>f.active&&['wind','valve','brake'].includes(f.id))
 export const entryLocked=s=>s.magnet&&!s.gate&&!find(s,'gate')
+// UNLOAD GATE magnet energised on a closed gate.
+export const exitLocked=s=>s.exitMagnet!==false&&s.exit===0
 export const homeMade=s=>s.height<.006
 const calm=s=>!s.faults.some(f=>f.active)
 function chance(s,p){
@@ -237,7 +239,8 @@ export function faultTick(s,dt){
   s.platformStop=false;settle(s,'platformStop');record(s,'PLATFORM E-STOP RELEASED')
  }
  // The attendant sees the gate lock light stay out and re-closes and re-latches the gate.
- if(s.runningDesk&&find(s,'gate')&&!s.gateCheck)s.gateCheck=s.time+5+Math.random()*5
+ // With guests aboard they do it from their panel (the relatch task in shift.js).
+ if(s.runningDesk&&find(s,'gate')&&!s.gateCheck&&!s.count)s.gateCheck=s.time+5+Math.random()*5
  if(s.gateCheck){
   const left=s.gateCheck-s.time
   if(left<1.8&&left>0){

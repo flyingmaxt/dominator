@@ -132,27 +132,38 @@ for(const drop of [false,true]){
 import {readInputs,correction,planBoarding} from './boarding.js'
 import {Shift} from './shift.js'
 import {viewSpot,inView,seen} from './riders.js'
+import {restricted,inPen as penned,crewRoute} from './platform.js'
+// Put the test attendant at their panel in the safe zone, or at a gate.
+const toPanel=(m,b)=>Object.assign(b,{x:m.zone.stand.x,z:m.zone.stand.z,path:[]})
+const toLoad=(m,b)=>Object.assign(b,{x:m.post.x,z:m.post.z,path:[]})
+const toExit=(m,b)=>Object.assign(b,{x:m.zone.exit.x,z:m.zone.exit.z,path:[]})
+function walkTo(m,b,spot){b.go(spot);for(let j=0;j<1200&&b.path.length;j++)b.update(.01,m);return Math.hypot(b.x-spot.x,b.z-spot.z)<.05}
 import {measure,fitGesture} from './inspection.js'
 function until(s,condition){
  for(let i=0;i<2400&&!condition();i++)s.tick(.1)
  assert(condition(),JSON.stringify([s.role,s.task,s.phase,s.hint,s.gate,s.checked,s.cycle]))
 }
 for(const drop of [false,true]){
- const b=new Walker(),m=new Shift(drop,()=>{},'attendant')
- Object.assign(b,m.post);m.body=b;m.group=9
+ const b=Object.assign(new Walker(),{drop}),m=new Shift(drop,()=>{},'attendant')
+ toPanel(m,b);m.body=b;m.group=9
+ assert(penned(b,drop)&&!restricted(b))
  assert(!m.action('load'));assert(!m.action('stop'));assert(!m.setKey('off'))
  until(m,()=>m.task==='release')
- assert(!m.action('swing'));assert(m.action('magnet'));assert(m.action('swing'))
+ // LOAD GATE is unlocked at the panel; the gate itself is worked beside it.
+ toLoad(m,b);assert(!m.action('magnet'))
+ toPanel(m,b);assert(!m.action('swing'));assert(m.action('magnet'));assert(!m.action('swing'))
+ assert(walkTo(m,b,m.post));assert(m.action('swing'))
  m.tick(.7);m.pushing=false;const g=m.gate;assert(g>0&&g<1);m.tick(2);assert.equal(m.gate,g)
  assert(!m.action('magnet'));assert(m.action('swing'))
  until(m,()=>m.task==='close');assert(!m.action('bars'))
  assert(m.action('swing'));m.tick(2);assert(!m.magnet);assert.equal(m.gate,0)
- assert(m.action('magnet'));until(m,()=>m.task==='lower')
- // The booth locks only on the attendant's closed fist, and only sees it from the front.
- m.tick(5);assert.equal(m.task,'lower');assert(!m.action('hand'))
- Object.assign(b,viewSpot(m));assert(m.action('hand'));until(m,()=>m.task==='inspect')
+ assert.equal(m.task,'latch');assert(!m.action('magnet'))
+ assert(walkTo(m,b,m.zone.stand));assert(m.action('magnet'));until(m,()=>m.task==='lower')
+ // The booth locks only on the attendant's closed fist, seen from the safe zone.
+ toLoad(m,b);m.tick(5);assert.equal(m.task,'lower');assert(!m.action('hand'))
+ Object.assign(b,viewSpot(m));assert(penned(b,drop));assert(m.action('hand'));until(m,()=>m.task==='inspect')
  assert(m.feed.some(f=>/closed fist: LOCK RESTRAINTS/.test(f.text)))
- Object.assign(b,m.post)
+ toLoad(m,b)
  assert(!m.action('signal'));assert(!m.verify(1))
  assert(m.bankSeats.slice(0,9).some(b=>b.miss))
  assert(m.bankSeats.slice(9).every(b=>b.bar===0&&b.belt===0))
@@ -194,11 +205,32 @@ for(const drop of [false,true]){
   assert(m.verified[i]);assert(!m.verify(i))
  }
  assert(!m.action('signal'));assert(!m.secured)
- b.path=route(b,m.post);for(let j=0;j<550;j++)b.update(.01,m)
- assert(m.action('signal'));assert(m.secured);assert(!m.action('boost'))
+ // Back out through the crew gate to the panel, then hold ALL CLEAR.
+ assert(walkTo(m,b,m.zone.stand));assert(penned(b,drop))
+ assert(m.action('signal'));m.tick(.05);assert(m.clearHeld);assert(m.secured);assert(!m.action('boost'))
+ assert(m.inOperation)
+ // Nobody steps back into the restricted area while the ride operates.
+ b.yaw=0;b.keys.clear();b.keys.add('KeyW')
+ Object.assign(b,{x:m.zone.gate.x,z:5.2});for(let j=0;j<200;j++)b.update(.01,m)
+ b.keys.clear();assert(!restricted(b));assert(b.barred!=null)
+ toPanel(m,b)
+ // Letting go of ALL CLEAR drops the PLC input; holding again restores it.
+ m.action('signalUp');m.tick(.05);assert(!m.clearHeld);assert(!m.secured)
+ assert(m.action('signal'));m.tick(.05);assert(m.clearHeld)
  m.tick(4);assert.equal(m.phase,'idle')
- Object.assign(b,viewSpot(m));assert(m.action('hand'))
- until(m,()=>m.cycles===1);until(m,()=>!m.called)
+ assert(m.action('hand'))
+ until(m,()=>m.cycles===1);until(m,()=>m.phase==='idle'&&m.done&&!m.bar)
+ assert(!m.clearHeld)
+ // Unloading: unlock UNLOAD GATE at the panel, open it, close it, lock it.
+ assert.equal(m.task,'unlockExit');assert.equal(m.exit,0);assert(m.exitMagnet)
+ assert(!m.action('swing'));assert(m.action('exitMagnet'));assert(!m.exitMagnet)
+ assert.equal(m.task,'openExit');m.tick(5);assert.equal(m.count,9)
+ assert(walkTo(m,b,m.zone.exit));assert(m.action('swing'));until(m,()=>m.exitGate===1)
+ until(m,()=>m.task==='closeExit');assert.equal(m.count,0)
+ assert(m.action('swing'));until(m,()=>m.exitGate===0)
+ assert.equal(m.task,'lockExit');m.tick(3);assert.equal(m.phase,'resetting')
+ assert(walkTo(m,b,m.zone.stand));assert(m.action('exitMagnet'))
+ until(m,()=>!m.called)
  assert(m.bankSeats.every(b=>!b.bar&&!b.belt));assert.equal(m.riders,9);assert(m.checks.every(v=>v===0))
  const other=new Shift(drop,()=>{},'staff')
  until(other,()=>other.cycles===1)
@@ -211,10 +243,17 @@ for(const drop of [true,false]){
  w.keys.add('KeyW')
  for(let i=0;i<220;i++)w.update(.01,s)
  assert(w.inside)
- const a=new Shift(drop,()=>{},'attendant'),body=Object.assign(new Walker(),a.post)
+ // The attendant's safe zone has its own gate: no way out through the fence,
+ // the load gate or the unload gate, and no way into the booth.
+ const a=new Shift(drop,()=>{},'attendant'),body=Object.assign(new Walker(),{drop,x:a.zone.stand.x,z:a.zone.stand.z,yaw:0})
  a.body=body;body.keys.add('KeyW')
  for(let i=0;i<360;i++)body.update(.01,a)
- assert(!body.inside)
+ assert(penned(body,drop))
+ body.keys.clear();body.keys.add('KeyS')
+ for(let i=0;i<360;i++)body.update(.01,a)
+ assert(penned(body,drop)&&body.z<6.02)
+ const path=crewRoute(a.zone.stand,a.post,drop)
+ assert(path.length&&path.some(p=>Math.abs(p.x-a.zone.gate.x)<.01))
  console.log('Shift boundaries passed',drop?'green':'red')
 }
 
@@ -227,10 +266,11 @@ for(let i=0;i<=48;i++)for(let j=0;j<=48;j++){
 }
 for(const drop of [false,true]){
  const s=new Shift(drop,()=>{},'attendant')
- s.body=Object.assign(new Walker(),s.post)
+ const body=s.body=Object.assign(new Walker(),{drop})
+ toLoad(s,body)
  assert.equal(s.line.people.length,0)
  assert(!s.grab())
- s.tick(2);assert(s.action('magnet'));assert(s.grab())
+ toPanel(s,body);s.tick(2);assert(s.action('magnet'));assert(!s.grab());toLoad(s,body);assert(s.grab())
  s.tick(.7);assert.equal(s.gate,0)
  assert(s.moveGate(.7));s.tick(.25);assert.equal(s.gate,.7)
  assert(s.moveGate(.33));s.gripping=false;s.tick(1)
@@ -247,7 +287,7 @@ for(const drop of [false,true]){
  assert.deepEqual(s.passengers,first)
  until(s,()=>s.task==='close');assert(s.grab());s.moveGate(.08);s.gripping=false
  assert(!s.action('magnet'));assert(s.grab());s.moveGate(.85);s.moveGate(0);s.gripping=false
- assert(s.action('magnet'));assert(!s.grab())
+ toPanel(s,body);assert(s.action('magnet'));toLoad(s,body);assert(!s.grab())
  assert.equal(s.line.people[0].id,12)
  const line=new Line(drop),path=paths[Number(drop)]
  let seen=new Map(),travelled=0
@@ -345,7 +385,7 @@ for(const drop of [false,true]){
  cmd('bars');until(s,()=>s.phase==='checking');assert(!s.action('signal'))
  until(s,()=>s.crewClear);assert(s.verified.every(Boolean));assert(s.secured)
  // The all-clear reaches the booth as a PLC input from the attendant's pushbutton.
- assert(inputs(s).find(r=>r[1]==='CREW ALL CLEAR')[2]);assert(allProven(s));assert.equal(provenCount(s),12)
+ assert(inputs(s).find(r=>r[1]==='ALL CLEAR PB')[2]);assert(allProven(s));assert.equal(provenCount(s),12)
  weigh();assert(s.weightValid);assert(s.mass>CAR);assert.equal(s.cells.length,4)
  no('bars',/CYCLE ACTIVE/)
  cmd('fill');reach(s,'armed');assert(s.ready)
@@ -412,7 +452,8 @@ for(const drop of [false,true]){
  until(s,()=>s.crewClear);assert(!find(s,'prox',seat));assert(!inhibit(s,'weigh'))
  // Entry gate lock not proven. The attendant sees the lock light out and re-latches.
  raise(s,'gate');assert.match(inhibit(s,'weigh'),/GATE/)
- s.tick(12);assert(!find(s,'gate'));assert(!inhibit(s,'weigh'))
+ // With guests aboard the crew unlocks LOAD GATE at the panel, pulls the gate shut and locks it again.
+ until(s,()=>!find(s,'gate')&&s.crewClear);assert(!inhibit(s,'weigh'))
  // A dragging lock pawl. Releasing lifts every pawl, the riders stay seated, relock proves it.
  raise(s,'pawl',{seat:7,cause:'sticky'});assert.match(inhibit(s,'weigh'),/SEAT 08 PAWL/);assert.equal(provenCount(s),11)
  cmd('bars');until(s,()=>s.bar===0&&s.phase==='idle');assert(!find(s,'pawl'))
@@ -546,13 +587,14 @@ for(const drop of [false,true]){
   twelveGuests(s)
   const fit=s.issues.find(i=>i.kind==='fit');fit.marginal=false;s.bankSeats[fit.seat].fitStop=.82
   const group=s.group,removedKg=fit.p.kg
-  until(s,()=>s.task==='lower');assert(!seen(s,'lock'));assert(!inView(s.crewPos))
-  // The crew walks round to the front of the car and shows a closed fist.
-  until(s,()=>seen(s,'lock'));assert(inView(s.crewPos));assert.equal(s.crew.signal,'lock');assert.match(operatorHint(s)[0],/LOCK/)
+  // The crew locks LOAD GATE at their panel and, from that stand in the safe
+  // zone, shows the booth a closed fist.
+  until(s,()=>s.task==='lower');assert(inView(s.crewPos,drop));assert(!restricted(s.crewPos))
+  until(s,()=>seen(s,'lock'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'lock');assert.match(operatorHint(s)[0],/LOCK/)
   assert(s.action('bars'));until(s,()=>s.crewSignal==='release')
   assert.notEqual(operatorHint(s)[0],'Attendant signal · RELEASE')
-  until(s,()=>seen(s,'release'));assert(inView(s.crewPos));assert.equal(s.crew.signal,'release')
-  assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='CREW ALL CLEAR')[2])
+  until(s,()=>seen(s,'release'));assert(inView(s.crewPos,drop));assert.equal(s.crew.signal,'release')
+  assert(provenCount(s)<12);assert(!proxOK(s,fit.seat));assert(!inputs(s).find(r=>r[1]==='ALL CLEAR PB')[2])
   assert.match(operatorHint(s)[0],/RELEASE/);assert.match(inhibit(s,'weigh'),/NOT CLOSED/)
   assert.equal(lampState(s,'weigh'),'off')
   assert(s.action('bars'))

@@ -2,7 +2,7 @@ import {pullPose} from './inspection.js'
 import {limit,spacing} from './queue.js'
 import {site} from './site.js'
 import {createDesk,attendantPanel} from './desk.js'
-import {layout,starts,rows,pos,passengerRoute,dist} from './platform.js'
+import {layout,starts,rows,pos,passengerRoute,dist,crewZone} from './platform.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {smooth} from './sim'
@@ -222,8 +222,13 @@ export function world(canvas){
  },400,460)
  // Central cylinders, cables, continuous guide rails, repeating steel bays.
  cyl(base,color,0,29,0,.417,58)
- let controls
+ let controls,loadGate,pedestal,hardware,button
  const bars=[],riders=[],gates=[],belts=[],rams=[],sheaves=[]
+ const targets=[],target=(p,k,x,y,z,w,h,d)=>{
+  let m=box(p,new T.MeshBasicMaterial({visible:false}),x,y,z,w,h,d)
+  m.userData.key=k;m.castShadow=false;targets.push(m)
+ }
+ const zone=crewZone(drop)
  for(let i=0;i<4;i++){
   let a=side(base,i),b=side(car,i)
   cyl(a,white,.73,29,.73,.112,58);cyl(a,0xffcb26,0,29,.565,.135,58)
@@ -388,42 +393,51 @@ export function world(canvas){
    pad(gate,steel,-1.605,.985,-.036,.125,.217,.069,.012)
    box(a,dark,-.688,.982,4.94,.131,.258,.146)
    box(a,steel,-.626,.982,4.94,.015,.202,.12)
-   const ctrl=group(a,-.91,0,4.82);ctrl.rotation.y=pi
-   const panel=group(ctrl,0,1.18,0);panel.rotation.x=-.205
-   box(ctrl,steel,0,.56,0,.105,1.11,.104)
-   box(ctrl,dark,0,.035,0,.22,.063,.22)
-   pad(panel,0x33424e,0,0,0,.456,.436,.154,.024)
-   pad(panel,0xb1b6b5,0,0,.074,.439,.419,.026,.017)
-   const disk=(p,c,x,y,z,r,h)=>{let m=cyl(p,c,x,y,z,r,h);m.rotation.x=pi/2;return m}
-   for(let x of [-.193,.193])for(let y of [-.185,.185]){
-    disk(panel,steel,x,y,.09,.012,.006)
-    box(panel,dark,x,y,.094,.013,.002,.001).rotation.z=.54
-   }
-   const targets=[],target=(p,k,x,y,z,w,h,d)=>{
-    let m=box(p,new T.MeshBasicMaterial({visible:false}),x,y,z,w,h,d)
-    m.userData.key=k;m.castShadow=false;targets.push(m)
-   }
-   // Same Allen-Bradley 800T style hardware as the booth console.
-   const hardware=attendantPanel({group,mesh,pad,box,face},panel)
-   for(let j of [-1,1]){
-    let x=j*.103
-    face(panel,textMat(j<0?'MAGNET':'ALL CLEAR','#1a2736','#ffffff'),x,-.146,.089,.178,.052)
-    target(panel,j<0?'magnet':'signal',x,-.039,.136,.187,.301,.091)
-   }
-   face(panel,textMat('GATE LOCK','#172332','#fff'),.046,.14,.09,.236,.06)
-   face(panel,textMat('OFF     ON','#b1b6b5','#0c1922'),-.103,.052,.09,.171,.044)
+   loadGate=gate
    target(gate,'swing',-.837,.73,0,1.65,.93,.245)
    for(let j of [-1,1])box(a,gold,-.74+j*.38,.011,3.86,.043,.012,.79)
    for(let j of [-1,1])box(a,gold,-.74,.011,3.86+j*.38,.79,.012,.043)
    face(a,textMat('LOAD','#33413c','white'),-.74,.019,3.86,.57,.165).rotation.x=-pi/2
-   controls={ctrl,targets,gate,update(s){hardware.update(s)}}
   }else if(i===0){
-   let center=outer*3.41
-   rail(-4.94,center-.91);rail(center+.91,4.94)
+   // Booth side: the unload gate, the crew's own gate and their safe zone.
+   let center=outer*3.41,g=zone.gate,lo=g.x-g.half,hi=g.x+g.half
+   const cuts=[[center-.91,center+.91],[lo,hi]].sort((p,q)=>p[0]-q[0])
+   rail(-4.94,cuts[0][0]);rail(cuts[0][1],cuts[1][0]);rail(cuts[1][1],4.94)
    leafGate(center-.91,center+.91,'out',outer)
+   const exitLeaf=gates.at(-1)[0]
+   target(exitLeaf,'exitSwing',outer*.91,.73,0,1.65,.93,.245)
+   box(a,dark,outer*4.38,.982,4.94,.131,.258,.146)
    box(a,steel,center,-.104,5.94,1.92,.05,2.21).rotation.x=.11
+   leafGate(lo,hi,'staff',drop?1:-1)
+   // The safe zone: a fenced stand in front of the booth glass, outside the
+   // restricted area. Grating deck, side rails and the attendant pedestal.
+   const wide=zone.hi-zone.lo,mid=(zone.hi+zone.lo)/2,deep=zone.back-4.94
+   box(a,0x55616a,mid,-.03,4.94+deep/2,wide,.06,deep)
+   for(let j=0;j<12;j++)box(a,0x434d54,mid,.002,5+j*deep/12,wide-.04,.004,.012)
+   for(const u of [zone.lo,zone.hi]){const r=group(a,u,0,4.94+deep/2);r.rotation.y=pi/2;fence(r,0,0,deep,white)}
+   face(a,textMat('SAFE ZONE','#1e5a3a','#ffffff'),mid,.006,5.3,.62,.16).rotation.x=-pi/2
+   pedestal=group(a,zone.panel.x,0,zone.panel.z);pedestal.rotation.y=pi
+   const panel=group(pedestal,0,1.08,0);panel.rotation.x=-.205
+   box(pedestal,steel,0,.51,0,.105,1.01,.104)
+   box(pedestal,dark,0,.035,0,.22,.063,.22)
+   pad(panel,0x33424e,0,0,0,.456,.436,.154,.024)
+   pad(panel,0xb1b6b5,0,0,.074,.439,.419,.026,.017)
+   for(let x of [-.193,.193])for(let y of [-.185,.185]){
+    const m=cyl(panel,steel,x,y,.09,.012,.006);m.rotation.x=pi/2
+    box(panel,dark,x,y,.094,.013,.002,.001).rotation.z=.54
+   }
+   // Same Allen-Bradley 800T style hardware as the booth console.
+   hardware=attendantPanel({group,mesh,pad,box,face},panel)
+   ;[['LOAD GATE','magnet',-.14],['UNLOAD GATE','exitMagnet',0],['ALL CLEAR','signal',.14]].forEach(([name,key,x])=>{
+    face(panel,textMat(name,'#1a2736','#ffffff'),x,-.146,.089,.13,.046)
+    target(panel,key,x,-.039,.136,.13,.301,.091)
+    if(key!=='signal')face(panel,textMat('UNLK   LOCK','#b1b6b5','#0c1922'),x,.052,.09,.125,.036)
+   })
+   face(panel,textMat('ATTENDANT','#172332','#fff'),0,.172,.09,.236,.05)
+   button=group(panel,.14,-.038,.13)
   }else rail(-4.94,4.94)
   box(a,0xe4ae27,0,.008,2.73,5.5,.012,.063)
+  if(i===3)controls={ctrl:pedestal,targets,gate:loadGate,button,update(s){hardware.update(s)}}
   for(let j=0;j<9;j++)box(a,0x949ca0,(j-4)*1.13,.003,0,.012,.004,9.88)
  }
  // Both consoles share a single glazed room. Rotate each station around
@@ -769,7 +783,7 @@ export function world(canvas){
  canvas.onwheel=e=>{if(innerWidth<790||mode==='walk')return;e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(.001*e.deltaY),.74,1.3)}
  const ray=new T.Raycaster()
  return {
-  debug:{post,renderer,sun,scene},
+  debug:{post,renderer,sun,scene,cam},
   graphics(m){if(m)post.setMode(m);return post.mode},
   pick(x,y,att,inspect=false){
    const r=canvas.getBoundingClientRect()
@@ -785,7 +799,7 @@ export function world(canvas){
     const r=ray.intersectObjects(stations[active].controls.targets,false)[0]
     if(!r||r.distance>3.5)return null
     const key=r.object.userData.key
-    return {key,label:{magnet:'Gate magnet · M',signal:'All clear · C',swing:'Grab and drag the gate'}[key]}
+    return {key,label:{magnet:'LOAD GATE magnet · M',exitMagnet:'UNLOAD GATE magnet · U',signal:'Hold ALL CLEAR · C',swing:'Grab and drag the load gate',exitSwing:'Unload gate · hold G'}[key]}
    }
    const desk=stations[active].desk
    if(ray.intersectObject(desk.handset,false)[0]?.distance<2.35)return {key:'phone',label:'Call maintenance · T'}
@@ -858,14 +872,16 @@ export function world(canvas){
     const path=moving?onSite:1
     tech.pose({x:(k?1:-1)*(7.7-4.25*path),z:7.2-4*path,angle:(k?-1:1)*2.34,swing:moving?Math.sin(t*7):0,stride:1,reach:working?.55+.32*Math.sin(t*3):0,wave:0},t)
    }
-   if(s.crewClear&&s.phase==='idle'&&s.cool<.8){
-    p.reach=Math.sin(pi*s.cool/.8)*.85
-    p.angle=s.post.angle+pi*smooth((s.cool-.6)/.2)
-   }
    // A hand signal is given facing the booth window, standing upright.
    if(p.signal){
     const at=booth.getWorldPosition(V()).sub(stations[k].base.position)
     p={...p,reach:0,angle:Math.atan2(at.x-p.x,at.z-p.z)}
+   }
+   // Holding ALL CLEAR: one hand on the button, wherever the crew is facing.
+   if(p.press&&controls.button){
+    worker.position.set(p.x,0,p.z);worker.rotation.y=p.angle;worker.updateWorldMatrix(true,false)
+    controls.button.updateWorldMatrix(true,false)
+    p={...p,pressAt:worker.worldToLocal(controls.button.getWorldPosition(V()))}
    }
    worker.pose(p,t);worker.visible=s.runningDesk
    controls.update(s)
@@ -877,7 +893,7 @@ export function world(canvas){
    booth.visible=true;desk.root.visible=true
    desk.update(s,states,k===active?hardware:null)
    car.position.y=s.height
-   gates.forEach(([obj,sign,type])=>obj.rotation.y=-sign*(type==='in'?s.entrance:type==='out'?s.exit:s.staffGate)*1.55)
+   gates.forEach(([obj,sign,type])=>obj.rotation.y=-sign*(type==='in'?s.entrance:type==='out'?s.exit:s.opGate)*1.55)
    const grip=pullPose(s)
    bars.forEach((arm,i)=>{
     const hand=grip?.i===i?grip:null

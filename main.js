@@ -643,7 +643,7 @@ function paint(){
  paintLCD()
  id('hw-power').title='Control power '+(sim.power?'ON':'OFF')+' · Turn power key'
  set(id('side'),active?'Green tower · Turbo Drop':'Red tower · Space Shot')
- set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':sim.done?'Crew standing by to unload':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch'].includes(sim.task)?'Crew working the gate':'Crew standing by')
+ set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':['unlockExit','openExit','unloading','closeExit','lockExit'].includes(sim.task)?'Crew unloading':sim.done?'Crew standing by to unload':sim.clearHeld?'Crew holding ALL CLEAR':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch','relatch'].includes(sim.task)?'Crew working the load gate':'Crew in the safe zone')
  id('hw-stop').title=sim.stopPressed?'Release emergency stop':'Emergency stop'
  id('hw-stop').setAttribute('aria-label',id('hw-stop').title)
  paintRadio();paintFeed()

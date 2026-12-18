@@ -25,16 +25,51 @@ export function open(x,z){
  if(z>=5.48)return z<=7.68&&Math.abs(x)<1.98&&(x<.19||z>6.16-.142*(x-1.1))
  return Math.abs(x)<4.61&&z>=-4.6&&(Math.abs(x)>2.57||Math.abs(z)>2.30)
 }
-function line(a,b){
+function line(a,b,ok=open){
  let n=Math.ceil(dist(a,b)*25)
  for(let i=0;i<=n;i++){
   const q=i/Math.max(n,1)
-  if(!open(a.x+(b.x-a.x)*q,a.z+(b.z-a.z)*q))return false
+  if(!ok(a.x+(b.x-a.x)*q,a.z+(b.z-a.z)*q))return false
  }
  return true
 }
-export function route(a,b){
- const nodes=[a,b,{x:-.66,z:4.28},{x:0,z:3.45},{x:-.66,z:5.76},{x:-.23,z:6.57},{x:.18,z:6.62}]
+// The load attendant's safe zone: a fenced stand between the platform fence and
+// the booth glass, outside the ride's restricted area, with its own gate onto
+// the platform (separate from the load and unload gates). The attendant panel
+// stands in it. Station-local; mirrored for the Turbo Drop, whose booth is on -x.
+export function crewZone(drop){
+ const m=drop?-1:1,X=x=>m*x
+ // To the left of the car as the operator sees it, so the attendant never
+ // stands between the operator and the car or behind the CCTV monitor. The
+ // panel is at the back, by the glass, facing the platform.
+ return {m,lo:Math.min(X(.05),X(1.5)),hi:Math.max(X(.05),X(1.5)),back:6.02,
+  gate:{x:X(1.1),half:.37},
+  panel:{x:X(.45),z:5.85},
+  stand:{x:X(.78),z:5.45,angle:Math.atan2(-m*.33,.4)},
+  inner:{x:X(1.1),z:4.3},outer:{x:X(1.1),z:5.4},
+  exit:{x:X(-2.17),z:4.36,angle:Math.atan2(-m,.4)}}
+}
+// Inside the platform perimeter: the restricted area around the car.
+export const restricted=p=>!!p&&p.z<4.94
+export function inPen(p,drop){
+ if(!p||p.z<=4.94)return false
+ const c=crewZone(drop);return p.x>c.lo&&p.x<c.hi&&p.z<c.back
+}
+const deck=(x,z)=>Math.abs(x)<4.61&&z>=-4.6&&z<=4.6&&(Math.abs(x)>2.57||Math.abs(z)>2.30)
+// Where the platform crew can stand: the deck, the gap through their own gate
+// and the inside of the safe zone (clear of the pedestal).
+export function crewOpen(x,z,drop){
+ if(deck(x,z))return true
+ const c=crewZone(drop)
+ if(z>4.5&&z<5.3&&Math.abs(x-c.gate.x)<c.gate.half-.08)return true
+ return z>=5.12&&z<=5.82&&x>c.lo+.15&&x<c.hi-.15&&Math.hypot(x-c.panel.x,z-c.panel.z)>.38
+}
+export function crewRoute(a,b,drop){
+ const c=crewZone(drop)
+ return route(a,b,(x,z)=>crewOpen(x,z,drop),[c.inner,c.outer,c.stand,{x:c.gate.x,z:4.94}])
+}
+export function route(a,b,ok=open,extra=[]){
+ const nodes=[a,b,...extra,{x:-.66,z:4.28},{x:0,z:3.45},{x:-.66,z:5.76},{x:-.23,z:6.57},{x:.18,z:6.62}]
  for(const x of [-3.25,3.25])for(const z of [-3.28,3.28])nodes.push({x,z})
  const costs=nodes.map(()=>Infinity),done=new Set(),prev=[]
  costs[0]=0
@@ -44,7 +79,7 @@ export function route(a,b){
   done.add(i)
   nodes.forEach((p,j)=>{
    const c=costs[i]+dist(nodes[i],p)
-   if(!done.has(j)&&c<costs[j]&&line(nodes[i],p)){costs[j]=c;prev[j]=i}
+   if(!done.has(j)&&c<costs[j]&&line(nodes[i],p,ok)){costs[j]=c;prev[j]=i}
   })
  }
  if(!Number.isFinite(costs[1]))return []
@@ -53,10 +88,9 @@ export function route(a,b){
  return q
 }
 const delta=a=>Math.atan2(Math.sin(a),Math.cos(a))
-// Distance outside the car's footprint. After the ALL CLEAR the attendant keeps
-// clear of the car, but may walk the platform edge to signal the booth.
-export const clearance=p=>Math.max(Math.abs(p.x)-2.57,Math.abs(p.z)-2.30)
-const keepsClear=(a,b)=>clearance(b)>=.6||clearance(b)>=clearance(a)
+// While the ride is in operation nobody may step from the safe zone into the
+// restricted area.
+const barred=(sim,a,b)=>sim.role==='attendant'&&sim.inOperation&&restricted(b)&&!restricted(a)
 export class Walker{
  constructor(){
   Object.assign(this,booth,homePose,{lookGoal:null,steps:0,bob:0,path:[],keys:new Set(),stickX:0,stickY:0,goal:null,target:-1,progress:0,holding:false,pressId:-1,departed:false})
@@ -87,7 +121,13 @@ export class Walker{
   this.cancel()
   this.goal=i<0?null:layout[i]
   this.lookGoal=i===-1?homePose:i===-2?{yaw:.18,pitch:.23}:null
-  this.path=route(this,i===-2?{x:-.66,z:3.86}:this.goal?.goal||booth)
+  const to=i===-2?{x:-.66,z:3.86}:this.goal?.goal||booth
+  this.path=this.drop!=null?crewRoute(this,to,this.drop):route(this,to)
+ }
+ // Walk the platform crew to a spot (the panel, a gate) by their own routes.
+ go(spot,look=null){
+  this.cancel();this.goal=null;this.lookGoal=look
+  this.path=this.drop!=null?crewRoute(this,spot,this.drop):route(this,spot)
  }
  cancel(){this.progress=0;this.holding=false;this.pressId=-1}
  start(i,sim){
@@ -99,8 +139,12 @@ export class Walker{
  update(dt,sim){
   const key=n=>Number(this.keys.has(n)),move=(x,z)=>{
    const old={x:this.x,z:this.z}
-   if(sim.role==='attendant'&&sim.crewClear&&!keepsClear(old,{x:this.x+x,z:this.z+z}))return 0
-   if(sim.role==='attendant'&&this.z+z>4.59)z=0
+   if(barred(sim,old,{x:this.x+x,z:this.z+z})){this.barred=sim.time;return 0}
+   if(sim.role==='attendant'){
+    if(crewOpen(this.x+x,this.z,sim.drop))this.x+=x
+    if(crewOpen(this.x,this.z+z,sim.drop))this.z+=z
+    return dist(this,old)
+   }
    if(sim.runningDesk){
     if(this.x+x<-.08)x=0
     if(this.z+z<(sim.drop?6.03:5.72)||this.z+z>7.52)z=0
@@ -119,7 +163,7 @@ export class Walker{
    const p=this.path[0],a=Math.atan2(p.x-this.x,this.z-p.z),d=dist(this,p)
    const amount=Math.min(dt*(this.z>4.3?1.9:2.72),d)
    const step={x:this.x+(p.x-this.x)*Math.min(1,amount/Math.max(d,1e-6)),z:this.z+(p.z-this.z)*Math.min(1,amount/Math.max(d,1e-6))}
-   if(sim.role==='attendant'?p.z>4.6||sim.crewClear&&!keepsClear(this,step):p.z<5.58&&!sim.walker&&!sim.canWalk){this.path=[];this.goal=null;this.lookGoal=null;return}
+   if(sim.role==='attendant'?barred(sim,this,step):p.z<5.58&&!sim.walker&&!sim.canWalk){this.path=[];this.goal=null;this.lookGoal=null;if(sim.role==='attendant')this.barred=sim.time;return}
    if(d>.03){
     // Blend toward the hardware during the last step around a corner.
     const focus=this.goal&&this.path.length===1?clamp((1.12-d)/.99,0,1):0

@@ -101,6 +101,14 @@ export class Person{
    // Thumbs-up: the thumb swung out along the hand's thumb-side edge.
    const P=this.palm[s],up=P.pinky.clone().negate().addScaledVector(fdir,.15).normalize()
    P.thumbUp=new T.Quaternion().setFromUnitVectors(P.thumbDir,up)
+   // Per finger: its own knuckle axis, and the swing about the palm normal that
+   // lays it alongside the middle finger.
+   const mid=V(...v.tips['fdir3.'+s])
+   const flat=d=>d.clone().addScaledVector(normal,-d.dot(normal)).normalize()
+   P.finger=['2','3','4','5'].map(n=>{
+    const d=flat(V(...v.tips['fdir'+n+'.'+s])),m=flat(mid)
+    return {ax:V(...v.tips['fax'+n+'.'+s]),close:Math.atan2(d.clone().cross(m).dot(normal),d.dot(m))}
+   })
   }
   this.hipHeight=v.heads[0][1]
   // MakeHuman's rest stance is wide. Bring the feet in under the hips.
@@ -151,25 +159,34 @@ export class Person{
   this.bones[i].quaternion.setFromEuler(tmpE.set(x,y,z,order))
   this.q[i].copy(p<0?this.bones[i].quaternion:tmpQ.copy(this.q[p]).multiply(this.bones[i].quaternion))
  }
- // Curl one hand: knuckles, middle joints, thumb base and thumb tip, in radians.
+ // Curl one hand. Each finger bends at its knuckle (f), middle joint (t) and
+ // last joint (d), about its own knuckle axis, and with ad>0 swings in beside
+ // the middle finger so a closed hand has no gaps. The thumb bends at its base
+ // (th), knuckle (tt) and tip (td); up>0 stands it straight up for a thumbs-up.
  // The little finger closes a touch further than the index, as real hands do.
  fingers(s,c){
-  const P=this.palm[s]
-  const set=(name,axis,a,parent)=>{
-   const i=index[name+'.'+s]
-   this.bones[i].quaternion.setFromAxisAngle(axis,a)
-   return i
+  const P=this.palm[s],h=this.q[index['hand.'+s]],ad=c.ad??Math.min(1,Math.max(0,c.f/1.3))
+  const chain=(names,qs)=>{
+   let parent=h
+   names.forEach((n,j)=>{
+    const i=index[n+'.'+s]
+    this.bones[i].quaternion.copy(qs[j])
+    this.q[i].copy(parent).multiply(qs[j]);parent=this.q[i]
+   })
   }
-  const h=this.q[index['hand.'+s]]
+  const q1=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion()
   for(const [k,f] of ['f2','f3','f4','f5'].entries()){
-   const more=1+.06*k*Math.sign(c.f)
-   const a=set(f,P.curl,c.f*more),b=set(f+'t',P.curl,c.t*more)
-   this.q[a].copy(h).multiply(this.bones[a].quaternion);this.q[b].copy(this.q[a]).multiply(this.bones[b].quaternion)
+   const F=P.finger[k],more=1+.06*k*Math.sign(c.f)
+   q1.setFromAxisAngle(F.ax,c.f*more).premultiply(tmpQ.setFromAxisAngle(P.normal,F.close*ad))
+   q2.setFromAxisAngle(F.ax,(c.t??0)*more)
+   q3.setFromAxisAngle(F.ax,(c.d??(c.t??0)*.6)*more)
+   chain([f,f+'t',f+'d'],[q1,q2,q3])
   }
-  const a=set('thumb',P.thumb,c.th)
-  if(c.up)this.bones[a].quaternion.slerp(P.thumbUp,c.up)
-  const b=set('thumbtip',P.thumb,c.tt)
-  this.q[a].copy(h).multiply(this.bones[a].quaternion);this.q[b].copy(this.q[a]).multiply(this.bones[b].quaternion)
+  q1.setFromAxisAngle(P.thumb,c.th)
+  if(c.up)q1.slerp(P.thumbUp,c.up)
+  q2.setFromAxisAngle(P.thumb,(c.tt??0)*(1-(c.up||0)))
+  q3.setFromAxisAngle(P.thumb,(c.td??(c.tt??0)*.8)*(1-(c.up||0)))
+  chain(['thumb','thumbtip','thumbd'],[q1,q2,q3])
  }
  // Character-space rotation that turns the hand's rest pinky edge and palm
  // normal onto the given directions.
@@ -283,17 +300,18 @@ export class Person{
 }
 // Finger curls: knuckles, middle joints, thumb base, thumb tip (radians).
 export const hands={
- relaxed:{f:.32,t:.42,th:.12,tt:.2},
- open:{f:-.06,t:0,th:-.15,tt:0},
- grip:{f:1.2,t:1.5,th:.6,tt:.5},
- fist:{f:1.6,t:2.55,th:1,tt:.75},
- thumbsup:{f:1.6,t:2.55,th:0,tt:-.1,up:1},
- phone:{f:.85,t:.9,th:.4,tt:.2},
+ relaxed:{f:.3,t:.38,d:.22,th:.12,tt:.15,td:.12,ad:.2},
+ open:{f:-.06,t:0,d:0,th:-.15,tt:0,td:0,ad:0},
+ grip:{f:1.15,t:1.3,d:.75,th:.6,tt:.45,td:.35,ad:.8},
+ fist:{f:1.6,t:1.95,d:1.2,th:.95,tt:.55,td:.5,ad:1},
+ thumbsup:{f:1.6,t:1.95,d:1.2,th:0,tt:0,td:0,ad:1,up:1},
+ phone:{f:.85,t:.9,d:.5,th:.4,tt:.2,td:.15,ad:.5},
 }
+const fingerKeys=['f','t','d','th','tt','td','ad','up']
 export function blendHands(a,b,k){
  a=typeof a==='string'?hands[a]:a;b=typeof b==='string'?hands[b]:b
- const m=key=>(a[key]||0)+((b[key]||0)-(a[key]||0))*k
- return {f:m('f'),t:m('t'),th:m('th'),tt:m('tt'),up:m('up')}
+ const val=(h,key)=>h[key]??(key==='d'?(h.t||0)*.6:key==='td'?(h.tt||0)*.8:key==='ad'?Math.min(1,Math.max(0,(h.f||0)/1.3)):0)
+ return Object.fromEntries(fingerKeys.map(key=>[key,val(a,key)+(val(b,key)-val(a,key))*k]))
 }
 // Walking pose at a stride phase (radians) and speed fraction 0..1.
 export function walkPose(person,phase,speed=1,extra={}){
@@ -318,7 +336,7 @@ export function lookFor(id,p){
  return guestVariants[(id*7+(id>>2))%guestVariants.length]
 }
 // Crew posing from the simulator's crew fields: walking swing, reach toward a
-// seat, bar and belt pulls, the ALL CLEAR button press, and the Dorney hand
+// seat, bar and belt pulls, holding the ALL CLEAR button, and the Dorney hand
 // signals the booth reads through the glass (the crew faces the booth for these):
 //  lock     a closed fist held up
 //  clear    thumbs up
@@ -365,6 +383,20 @@ export function crewPose(person,p,t){
   // Both forearms crossed above the head.
   arms.L={hand:V(-.06*s,shoulderY+.3*s,.12).lerp(V(-.06*s,person.height+.1,.12),k),elbow:V(.9,.1,.2),fingers:'open'}
   arms.R={hand:V(.06*s,shoulderY+.3*s,.13).lerp(V(.06*s,person.height+.12,.13),k),elbow:V(-.9,.1,.2),fingers:'open'}
+ }
+ // Holding the maintained ALL CLEAR button with the hand nearer the panel. If
+ // that is the right hand, the signal moves to the left.
+ if(p.pressAt){
+  const k=p.pressAt.x>=0?'L':'R',d=side[k]
+  if(k==='R'&&signal&&signal!=='stop'){
+   const flip=a=>{const o={...a};for(const key of ['hand','elbow','palm','pinky','fdir','thumbDir'])if(a[key])o[key]=a[key].clone().setX(-a[key].x);return o}
+   arms.L=flip(arms.R)
+  }
+  if(signal!=='stop'){
+   const shoulder=V(d*.18*s,shoulderY,0),at=p.pressAt.clone()
+   const wrist=at.addScaledVector(shoulder.sub(at).normalize(),.085)
+   arms[k]={hand:wrist,elbow:V(d*.7,-.7,-.2),fingers:blendHands('relaxed','fist',.7)}
+  }
  }
  person.pose({hips,pitch,lean:.55*reach,look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.03*Math.cos(t*1.3),legs,arms})
 }

@@ -1,7 +1,7 @@
 import {correction} from './boarding.js'
 import {measure,bit,fitGesture} from './inspection.js'
 import {gateFraction} from './drag.js'
-import {layout,Walker,route,inReach,homePose} from './platform.js'
+import {layout,Walker,inReach,homePose,inPen} from './platform.js'
 import {inView} from './riders.js'
 const id=k=>document.getElementById(k)
 const num=i=>String(i+1).padStart(2,'0')
@@ -13,13 +13,23 @@ export function platform(getSim,view,blocked,io,sound){
  const get=()=>active?body:null
  const bubble=id('hover')
  function tip(msg){note=msg;lastNote=getSim().time+1.7}
+ // Where the job in hand is done: the panel in the safe zone, the load gate or
+ // the unload gate.
+ function spot(s){
+  const a=s.task,z=s.zone
+  if(['open','close','waiting','relatch'].includes(a)&&!(a==='relatch'&&s.magnet)||s.phase==='boarding'||a==='cancel'&&s.gate>0)return {...s.post,name:'Load gate'}
+  if(['openExit','closeExit','unloading'].includes(a))return {...z.exit,name:'Unload gate',yaw:Math.atan2(-z.m,-.4),pitch:.3}
+  if(a==='inspect'&&inPen(body,s.drop))return {...z.inner,name:'Platform',yaw:0,pitch:.3}
+  return {...z.stand,name:'Panel',yaw:z.m*Math.PI/2,pitch:.32}
+ }
  function leave(){
   if(!active||blocked()||getSim().pull)return
   zoom=1;focused=false
   const s=getSim()
   if(!s.runningDesk){
-   body.cancel();body.goal=null;body.lookGoal=s.post;lastSeat=-1
-   body.path=s.crewClear?[]:route(body,s.post)
+   const to=spot(s);lastSeat=-1
+   body.go(to,{yaw:to.yaw??0,pitch:to.pitch??.3})
+   if(!body.path.length&&Math.hypot(body.x-to.x,body.z-to.z)>.1)tip(s.inOperation?'Restricted area · The ride is in operation.':'No way through from here.')
    return
   }
   body.to(-1);tip('Returning to the operator desk.')
@@ -81,7 +91,7 @@ export function platform(getSim,view,blocked,io,sound){
    return
   }
   if(!ok){tip('Short pull · Try again and pull to the stop.');return}
-  if(s.verified[p.i])tip(s.checked===12?'Return to the gate · B':'Seat '+num(p.i)+' checked.')
+  if(s.verified[p.i])tip(s.checked===12?'All 12 checked · Back through your gate to the panel · B':'Seat '+num(p.i)+' checked.')
   else tip(p.part==='bar'?'Harness checked · Tug the yellow belt.':'Belt checked · Pull the harness up.')
  }
  function hold(el,fn){
@@ -122,27 +132,29 @@ export function platform(getSim,view,blocked,io,sound){
   if(!h)return
   const b=canvas.getBoundingClientRect(),s=getSim()
   const name=h.label
-  if(h.key.startsWith('lcd-')&&nearby()){bubble.hidden=true;return}
+  if(h.key.startsWith('lcd-')&&nearby(h.key)){bubble.hidden=true;return}
   if(h.i!=null){
    const checked=s.checks[h.i]&bit[h.key],fix=correction(s.bankSeats[h.i])
    canvas.style.cursor=checked?'default':body.canReach(h.i)?'grab':'pointer'
    bubble.textContent='Seat '+num(h.i)+' · '+(!body.canReach(h.i)?'Approach':fix==='lower'?'Lower harness ↓':fix?'Lift buckle ↑':checked?'Already checked':h.key==='bar'?'Pull harness ↑':'Tug belt ↓')
-  }else bubble.textContent=nearby()?h.key==='swing'&&!swing?s.magnet?'Magnet locked':'Boarding in progress':name:'Walk closer · B'
+  }else bubble.textContent=nearby(h.key)?h.key==='swing'&&!swing?s.magnet?'Load gate locked':'Boarding in progress':name:'Walk closer · B'
   // Keep the grip and buckle socket clear while hovering near a seat.
   const gap=h.i!=null?40:13
   bubble.style.left=Math.min(b.width-bubble.offsetWidth-8,Math.max(8,e.clientX-b.left+gap))+'px'
   bubble.style.top=Math.max(7,e.clientY-b.top-39)+'px'
  }
- const nearby=()=>getSim().runningDesk?inReach(body):getSim().near
+ // Close enough to work a control: the panel from inside the safe zone, each
+ // gate from beside it.
+ const nearby=(key='')=>{
+  const s=getSim()
+  if(s.runningDesk)return inReach(body)
+  return key==='swing'?s.near:key==='exitSwing'?s.atExit:['magnet','exitMagnet','signal'].includes(key)?s.inPen:s.near||s.inPen||s.atExit
+ }
  function operate(k){
   const s=getSim()
   if(s.runningDesk){io.action(k);return}
-  if(!s.near){leave();tip('Returning to the gate.');return}
   if(!s.action(k)){sound('deny');tip(s.hint[1]);return}
   lastNote=0
-  if(k==='signal'){
-   body.path=[];body.goal=null;body.lookGoal={yaw:Math.atan2(-body.x,body.z),pitch:-.24,tracking:true}
-  }
  }
  // Guest problems: talk, take a guest off (RELEASE signal), or STOP the cycle.
  function guest(k){
@@ -156,7 +168,7 @@ export function platform(getSim,view,blocked,io,sound){
  function signalBooth(){
   const s=getSim()
   if(s.runningDesk)return
-  if(!s.action('hand')){sound('deny');tip(inView(body)?'No hand signal needed right now.':'The booth can\'t see you here. Walk to the front of the platform.');return}
+  if(!s.action('hand')){sound('deny');tip(inView(body,s.drop)?'No hand signal needed right now.':'Signal from your stand in the safe zone, where the booth can see you · B');return}
   sound('click');lastNote=0
  }
  id('talk').onclick=()=>guest('talk')
@@ -164,12 +176,16 @@ export function platform(getSim,view,blocked,io,sound){
  id('stopSig').onclick=()=>guest('stopSignal')
  id('hand').onclick=()=>signalBooth()
  id('magnet').onclick=()=>operate('magnet')
- id('signal').onclick=()=>operate('signal')
+ id('exitMagnet').onclick=()=>operate('exitMagnet')
+ // ALL CLEAR is a maintained button: it counts only while held.
+ hold(id('signal'),()=>operate('signal'))
+ id('signal').onlostpointercapture=id('signal').onpointercancel=id('signal').onpointerup=()=>getSim().action('signalUp')
  hold(id('swing'),()=>operate('swing'))
- id('swing').onlostpointercapture=id('swing').onpointercancel=id('swing').onpointerup=()=>getSim().pushing=false
+ id('swing').onlostpointercapture=id('swing').onpointercancel=id('swing').onpointerup=()=>{getSim().pushing=false;getSim().exitPushing=false}
  function release(){
   if(pan?.check)getSim().endPull(true)
-  getSim().pushing=false;getSim().gripping=false
+  if(held==='signal'&&!getSim().runningDesk)getSim().action('signalUp')
+  getSim().pushing=false;getSim().exitPushing=false;getSim().gripping=false
   showArc(null)
   if(held==='boost')io.release()
   pan=null;held=''
@@ -190,9 +206,10 @@ export function platform(getSim,view,blocked,io,sound){
    }else if(body.canReach(hit.i))pan.seat=null
    return
   }
-  if(!hit||!nearby())return
+  if(!hit||!nearby(hit.key))return
   held=hit.key
-  if(held==='boost')operate(held)
+  if(held==='boost'||held==='signal')operate(held)
+  if(held==='exitSwing')operate('swing')
   if(held==='swing'&&getSim().grab()){
    pan.arc=view.gateArc();pan.start=getSim().gate
    showArc(pan.arc);bubble.hidden=true;cursor=null;canvas.style.cursor='grabbing'
@@ -214,7 +231,8 @@ export function platform(getSim,view,blocked,io,sound){
   }
   if(!pan.drag&&Math.hypot(x,y)<7)return
   if(held==='boost')io.release()
-  getSim().pushing=false;held=hover='';bubble.hidden=true;pan.drag=true
+  if(held==='signal'&&!getSim().runningDesk)getSim().action('signalUp')
+  getSim().pushing=false;getSim().exitPushing=false;held=hover='';bubble.hidden=true;pan.drag=true
   body.turn(x*.0053*body.zoom,y*.0045*body.zoom)
   focused=false;pan.x=e.clientX;pan.y=e.clientY
  })
@@ -228,8 +246,8 @@ export function platform(getSim,view,blocked,io,sound){
    getSim().moveGate(gateFraction(pan.arc,pan.start,e.clientX-pan.x,e.clientY-pan.y))
    cursor=e
   }else if(!pan.drag&&pan.key&&pick(e)?.key===pan.key){
-   if(!nearby())leave()
-   else if(held&&held!=='boost')operate(held)
+   if(!nearby(pan.key))leave()
+   else if(held&&!['boost','signal','exitSwing'].includes(held))operate(held)
   }
   release()
   if(e.pointerType==='touch'){cursor=null;hover='';bubble.hidden=true}
@@ -258,7 +276,7 @@ export function platform(getSim,view,blocked,io,sound){
   get().keys.clear();get().stickX=get().stickY=0;get().cancel();getSim().endPull(true);release();cursor=null;hover="";bubble.hidden=true
  }
  window.addEventListener('blur',reset)
- window.addEventListener('keyup',e=>{if(!get())return;get().keys.delete(e.code);if(getSim().pull?.key===e.code)finishPart();if(e.code==='KeyG')getSim().pushing=false})
+ window.addEventListener('keyup',e=>{if(!get())return;get().keys.delete(e.code);if(getSim().pull?.key===e.code)finishPart();if(e.code==='KeyG'){getSim().pushing=false;getSim().exitPushing=false};if(e.code==='KeyC'&&!getSim().runningDesk)getSim().action('signalUp')})
  function key(e){
   const w=get();if(!w||blocked()||pan?.arc||getSim().pull)return
   if(['KeyW','KeyS','KeyD','KeyA','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft'].includes(e.code))w.keys.add(e.code)
@@ -268,8 +286,8 @@ export function platform(getSim,view,blocked,io,sound){
    const k={KeyM:'program',KeyR:'bars',KeyV:'weigh',KeyF:'fill',KeyX:'reset',Space:'boost',KeyE:'stop',KeyO:'return',KeyZ:'fault',KeyL:'lights',KeyJ:'mdown',KeyU:'vent'}[e.code]
    if(k){if(inReach(w))io.action(k);else tip('Approach the console or press B.')}
   }else{
-   const k={KeyM:'magnet',KeyG:'swing',KeyC:'signal'}[e.code]
-   if(k)operate(k)
+   const k={KeyM:'magnet',KeyU:'exitMagnet',KeyG:'swing',KeyC:'signal'}[e.code]
+   if(k&&!e.repeat)operate(k)
    const g={KeyI:'talk',KeyR:'remove',KeyX:'stopSignal'}[e.code]
    if(g)guest(g)
    if(e.code==='KeyH')signalBooth()
@@ -288,10 +306,7 @@ export function platform(getSim,view,blocked,io,sound){
    else return
   }
   if(pan?.arc)return
-  if(w.lookGoal?.tracking){
-   w.lookGoal.pitch=-Math.atan2(s.height+.32,Math.hypot(w.x,w.z))
-   if(!s.crewClear)w.lookGoal=s.post
-  }
+  if(w.barred!=null&&s.time-w.barred<2&&s.time>=lastNote)tip('Restricted area · The ride is in operation. Stay in the safe zone.')
   let time=dt
   while(time>0){
    let d=Math.min(time,1/90)
@@ -340,12 +355,17 @@ export function platform(getSim,view,blocked,io,sound){
   if(need&&!w.path.length&&(pull||s.time>=lastNote)){
    id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging yellow belt up to the metal slot.'
   }
-  id('magnet').hidden=s.gripping||!['release','latch','relatch'].includes(a)||!s.near
-  id('magnet').textContent=s.magnet?'Release magnet · M':'Lock magnet · M'
-  id('swing').hidden=!['open','close'].includes(a)||!s.near
-  id('swing').style.setProperty('--part',100*(a==='open'?s.entrance:1-s.entrance)+'%')
-  id('swing').textContent=a==='open'?'Hold G to open':'Hold G to close'
-  id('signal').hidden=a!=='signal'||!s.near
+  const pen=s.inPen,pre=['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)
+  id('magnet').hidden=s.gripping||!['release','latch','relatch'].includes(a)||!pen
+  id('magnet').textContent=s.magnet?'Unlock LOAD GATE · M':'Lock LOAD GATE · M'
+  id('exitMagnet').hidden=!['unlockExit','lockExit'].includes(a)||!pen
+  id('exitMagnet').textContent=s.exitMagnet?'Unlock UNLOAD GATE · U':'Lock UNLOAD GATE · U'
+  const exitSwing=['openExit','closeExit'].includes(a)&&s.atExit
+  id('swing').hidden=!(['open','close'].includes(a)&&s.near||exitSwing)
+  id('swing').style.setProperty('--part',100*(exitSwing?a==='openExit'?s.exitGate:1-s.exitGate:a==='open'?s.entrance:1-s.entrance)+'%')
+  id('swing').textContent=(a==='open'||a==='openExit'?'Hold G to open':'Hold G to close')+(exitSwing?' unload gate':'')
+  id('signal').hidden=!pen||!(a==='signal'||s.crewClear&&!s.done&&pre)
+  id('signal').textContent=s.clearHeld?'Holding ALL CLEAR · C':'Hold ALL CLEAR · C'
   const q=s.guestPrompt
   id('talk').hidden=!q?.keys.includes('talk');id('remove').hidden=!q?.keys.includes('remove')
   id('stopSig').hidden=!['weighing','weighed','charging','armed','delay','lift'].includes(s.phase)
@@ -356,8 +376,9 @@ export function platform(getSim,view,blocked,io,sound){
   id('gateMark').setAttribute('transform','translate('+s.post.x+' '+s.post.z+')')
   id('nextSeat').hidden=complete||!ok
   id('actions').style.pointerEvents=pull?'none':''
-  id('toDesk').textContent='Gate · B'
-  id('toDesk').hidden=s.near&&!ok&&Math.cos(w.yaw-s.post.yaw)>.87
+  const to=spot(s)
+  id('toDesk').textContent=to.name+' · B'
+  id('toDesk').hidden=Math.hypot(w.x-to.x,w.z-to.z)<.3||w.path.length>0
   id('actions').hidden=[...id('actions').children].every(el=>el.hidden)
   id('me').setAttribute('transform','translate('+w.x+' '+w.z+') rotate('+w.yaw*180/Math.PI+')')
   pins.forEach((el,i)=>{
@@ -374,7 +395,7 @@ export function platform(getSim,view,blocked,io,sound){
   })
  }
  return {key,update,render,reset,leave,get,spawn(){
-  const s=getSim();Object.assign(body,new Walker(),{zoom:1},s.runningDesk?{}:s.post);s.body=body;lastNote=0;lastSeat=-1;step=0;cursor=null
+  const s=getSim();Object.assign(body,new Walker(),{zoom:1},s.runningDesk?{}:{x:s.zone.stand.x,z:s.zone.stand.z,yaw:0,pitch:.2,drop:s.drop});s.body=body;lastNote=0;lastSeat=-1;step=0;cursor=null
  },hardware:()=>({hover,held}),begin(){
   active=true;step=body.steps;lastNote=0;zoom=1;focused=false
   document.body.classList.add('walk','inside');view?.camera('walk')

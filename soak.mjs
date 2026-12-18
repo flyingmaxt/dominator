@@ -9,6 +9,7 @@ const {Shift}=await import(dir+'shift.js')
 const {inhibit,touchKey,maint}=await import(dir+'console.js')
 const {find}=await import(dir+'faults.js')
 const {seen:sees}=await import(dir+'riders.js')
+const {restricted}=await import(dir+'platform.js')
 const rate=Number(process.argv[2]||4),hours=Number(process.argv[3]||2)
 for(const drop of [false,true]){
  const s=new Shift(drop,()=>{});s.faultRate=rate;s.issueRate=Number(process.env.ISSUES??1)
@@ -19,6 +20,8 @@ for(const drop of [false,true]){
  for(let step=0;step<hours*3600*4;step++){
   const hold=holdFor>0
   s.tick(.25,hold);if(hold)holdFor-=.25
+  // Nobody in the restricted area while the ride operates.
+  if(s.inOperation&&restricted(s.crewPos)){stuck=s;log.push(s.time.toFixed(0)+' CREW IN RESTRICTED AREA '+s.phase);break}
   for(const f of s.faults)if(!f._seen){f._seen=true;const k=f.id+(f.cause?':'+f.cause:'');seen[k]=(seen[k]||0)+1}
   if(total()!==lastCycle){lastCycle=total();lastProgress=s.time}
   if(s.time-lastProgress>1500){stuck=s;break}

@@ -32,7 +32,7 @@ The user's request: "the hands on the people look really odd, can you fix them s
   - Release: the raised fist opens and closes about once a second.
   - STOP: forearms crossed overhead (kept; the user did not mention it).
   - The old ALL CLEAR arm wave is now a press of the pedestal button.
-- **Walker** (platform.js). After ALL CLEAR the attendant may still move while staying 0.6 m clear of the car (`clearance`), so they can reach the front to give the thumbs up. Before, they were frozen in place.
+- **Walker** (platform.js). Superseded by the safe zone follow-up below: the `clearance` rule is gone and the attendant signals from the pen.
 - **UI** (walk.js, page.html, main.js): the "Hand signal · H" button and key, with the label switching between closed fist and thumbs up, plus guide text for both jobs.
 - **Tests:**
   - verify.mjs checks that the AI crew walks into view before LOCK, RELEASE and the thumbs up are seen, and that the player's fist is refused at the post and accepted in view.
@@ -44,6 +44,19 @@ The user's request: "the hands on the people look really odd, can you fix them s
   - Close-up previews checked the fist, thumbs up, open hand, the bar grip and relaxed standing and walking hands.
   - A browser run of the attendant job checked the H key: refused at the post, then the booth locked once the fist was shown from the front.
   - Turbo Drop's view spot mirrors the Space Shot one and was checked only geometrically.
+
+### Follow-up: hand rig v2 and the attendant safe zone
+
+The user's request: "it still doesnt really look like a thumbs up, please refine or use another hand model ... on the real ride the load operator has their own gate they walk out off separeate from the load and unload gate where the attendent panel and stand during ride operations. nobody should be in the safe zone when the ride is in operation. also they should give the all clear thumbs up from there rather than infront on the window in a restricted area. also give the load op a switch to control magnets on the unload and load gate." The procedure they gave is in README.md under "Load attendant procedure". "Nobody in the safe zone" was read as nobody in the **restricted area** (platform inside the perimeter fence), since the attendant stands in the safe zone during the ride.
+
+- **Hands** (tools/people.py, people.js). The rig now has 49 bones: each finger has knuckle, middle and last joints (`fN`, `fNt`, `fNd`, MakeHuman fingerN-1..3), and the thumb has `thumb`, `thumbtip`, `thumbd`. Each finger bends about its own knuckle axis (`faxN`, orthogonal to `fdirN`), and `ad` closes the fingers together. Presets: relaxed, open, grip, fist, thumbsup, phone. `crewPose` puts the hand nearest the panel on the ALL CLEAR button (`pressAt`) and mirrors the signal to the other arm when needed. Rebuild the people data with `python3 -I tools/people.py <makehuman assets>`.
+- **Safe zone** (`crewZone(drop)` in platform.js). A fenced pen outside the perimeter fence on the booth side, left of the car from the operator's seat (mirrored for Turbo Drop), with its own crew gate (`opGate`, swings when the attendant passes), the attendant panel and the stand spot. `restricted(p)` is z<4.94; `inPen`, `crewOpen` and `crewRoute` handle walking. `barred()` stops the attendant entering the restricted area while `sim.inOperation`.
+- **Unload gate** (shift.js). New state: `exitMagnet`, `exitGate` (0..1), `exitPushing`. New tasks: unlockExit, openExit, unloading, closeExit, lockExit. `resetting` waits until the unload gate is closed and locked. The AI attendant runs the same steps.
+- **ALL CLEAR is maintained.** `clearKey` is the held button and `clearHeld` is the PLC input (I:1/12 'ALL CLEAR PB'). It needs the crew in the pen. `secured` needs both magnets, the unload gate shut and ALL CLEAR held. Releasing it blocks the launch and cancels a running delay (except a maintenance test).
+- **PLC/HMI**: new input I:1/16 EXIT GATE LOCKED (`exitLocked` in faults.js), alarms EXIT GATE NOT LOCKED and NO ALL CLEAR. The I/O page shows 12 rows per column.
+- **Panel** (desk.js `attendantPanel`, world.js): LOAD GATE and UNLOAD GATE selectors, a green ALL CLEAR button and two amber lock pilots. The old pedestal at the load gate is gone.
+- **Keys** (walk.js, attendant on foot): M load gate magnet, U unload gate magnet, hold C ALL CLEAR, hold G swing the gate in front of you, H signal, B walk to the next spot.
+- **Verified:** `npm test`; soaks `node soak.mjs 2 4`, `AUTO=1 node soak.mjs 1 2`, ISSUES=3 with SEED=7 and 8, and AUTO with seed 2274221666, all with no STUCK and no crew in the restricted area while operating (soak.mjs now fails on that). A headless browser run did the full keyboard flow and the fence block. Booth screenshots show the thumbs up and closed fist from both towers.
 
 ### Standing rules from the user (do not regress)
 

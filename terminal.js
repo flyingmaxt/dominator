@@ -158,11 +158,11 @@ export function drawPanel(c,s){
  }else if(p===4){
   const io=[...inputs(s),...outputs(s)]
   for(const [i,[address,name,on]] of io.entries()){
-   const x=i<11?0:160,y=31+(i%11)*13
-   field(x+2,y,15,13,on?green:gray)
+   const x=i<12?0:160,y=31+Math.floor((i%12)*12.5)
+   field(x+2,y,15,12,on?green:gray)
    write(on?'1':'0',x+3,y+6,13,6)
    write(address,x+20,y+6,37,6,navy,'left')
-   const short=name.replace('PRESSURE','PRESS').replace('RESTRAINT','RESTR').replace('PLATFORM','PLAT').replace('PERMISSIVE','PERM').replace('CARRIAGE','CAR').replace('ENTRY GATE','ENTRY').replace('LAUNCH VLV','LAUNCH')
+   const short=name.replace('PRESSURE','PRESS').replace('RESTRAINT','RESTR').replace('PLATFORM','PLAT').replace('PERMISSIVE','PERM').replace('CARRIAGE','CAR').replace('ENTRY GATE','ENTRY').replace('EXIT GATE','EXIT').replace('LAUNCH VLV','LAUNCH')
    write(short,x+60,y+6,100,6,black,'left')
   }
  }else{
@@ -207,7 +207,7 @@ export function terminal(s){
  }
  // A different seat can lose proof in the same scan that another recovers.
  const contacts=s.bankSeats.reduce((bits,_,i)=>bits*4+2*proxOK(s,i)+Number(pawlOK(s,i)),0)
- const mark=[Math.floor(s.time*5),s.phase,s.program,s.power,s.bootUntil,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key,contacts,s.crewClear,s.stop,s.lastCommand].join('|')
+ const mark=[Math.floor(s.time*5),s.phase,s.program,s.power,s.bootUntil,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key,contacts,s.crewClear,s.clearHeld,s.exitMagnet,s.stop,s.lastCommand].join('|')
  if(mark!==v.mark){v.mark=mark;v.desc=drawPanel(v.canvas.getContext('2d'),s);v.version++}
  return v
 }

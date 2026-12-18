@@ -1,6 +1,6 @@
 import {controls,bounds,mount} from './booth.js'
 import {terminal,screenKey,width as lcdWidth,height as lcdHeight} from './terminal.js'
-import {entryLocked} from './faults.js'
+import {entryLocked,exitLocked} from './faults.js'
 import {inhibit,lampState} from './console.js'
 import * as T from 'three'
 
@@ -215,29 +215,28 @@ export function operator800T(h,frame,{x,y,size=1,kind,color='white',dynamic=[]})
  }
  return {base,head,lensFace,halo,sel}
 }
-// The load attendant's pedestal: GATE LOCK pilot light, MAGNET selector and an
-// illuminated ALL CLEAR pushbutton, on the original attendant hardware.
+// The load attendant's panel in the safe zone: LOAD GATE and UNLOAD GATE
+// magnet selectors, each with an amber LOCKED pilot light, and the green
+// maintained ALL CLEAR pushbutton, on the original attendant hardware.
 // The plate face sits 87.5 mm in front of the panel origin; units here are mm.
 export function attendantPanel(h,panel){
  const frame=h.group(panel,0,0,.0875);frame.scale.setScalar(.001)
  const dynamic=[]
- const magnet=operator800T(h,frame,{x:-103,y:-38,size:.86,kind:'selector',dynamic})
- const clear=operator800T(h,frame,{x:103,y:-38,size:.86,kind:'push',color:'green',dynamic})
- const lamp=operator800T(h,frame,{x:-124,y:140,size:.62,kind:'pilot',color:'amber',dynamic})
- let wasClear=false,pressedAt=-9,last=-1
+ const load=operator800T(h,frame,{x:-140,y:-38,size:.78,kind:'selector',dynamic})
+ const unload=operator800T(h,frame,{x:0,y:-38,size:.78,kind:'selector',dynamic})
+ const clear=operator800T(h,frame,{x:140,y:-38,size:.78,kind:'push',color:'green',dynamic})
+ const lamps=[-140,0].map(x=>operator800T(h,frame,{x,y:118,size:.56,kind:'pilot',color:'amber',dynamic}))
+ let last=-1
  return {update(s){
   const first=last<0||s.time<last,dt=Math.max(0,Math.min(.1,s.time-last));last=s.time
   const mix=first?1:1-Math.exp(-dt*22)
-  magnet.head.rotation.z+=((s.magnet?-.62:.62)-magnet.head.rotation.z)*mix
-  const locked=entryLocked(s)
-  lamp.lensFace.material=lensMats.amber[locked?1:0];lamp.halo.material.opacity=locked?.34:0
-  if(s.crewClear&&!wasClear)pressedAt=s.time
-  wasClear=s.crewClear
-  // Flashes while the crew may signal, steady once ALL CLEAR is latched.
-  const lit=s.power&&(s.crewClear&&!s.done&&!s.stop||s.task==='signal'&&s.time%1<.55)
+  load.head.rotation.z+=((s.magnet?-.62:.62)-load.head.rotation.z)*mix
+  unload.head.rotation.z+=((s.exitMagnet?-.62:.62)-unload.head.rotation.z)*mix
+  ;[entryLocked(s),exitLocked(s)].forEach((on,i)=>{lamps[i].lensFace.material=lensMats.amber[on?1:0];lamps[i].halo.material.opacity=on?.34:0})
+  // Flashes while the crew may give the ALL CLEAR, steady while it is held.
+  const lit=s.power&&(s.clearHeld||s.task==='signal'&&s.time%1<.55)
   clear.lensFace.material=lensMats.green[lit?1:0];clear.halo.material.opacity=lit?.34:0
-  const down=s.time-pressedAt<.16&&s.time>=pressedAt
-  clear.head.position.z+=((down?-7:0)-clear.head.position.z)*Math.min(1,2*mix)
+  clear.head.position.z+=((s.clearHeld?-7:0)-clear.head.position.z)*Math.min(1,2*mix)
  }}
 }
 export function createDesk(booth,drop,helpers){
