@@ -30,6 +30,15 @@ export function world(canvas){
  const sky=new T.Mesh(new T.SphereGeometry(470,48,24),skyMaterial())
  sky.renderOrder=-1;sky.frustumCulled=false
  scene.add(sky)
+ const streaks=new Float32Array(3200*6)
+ for(let i=0;i<streaks.length;i+=6){
+  const x=50*Math.sin(137.26*i),y=(i*.179)%76,z=45*Math.cos(12.397*i)
+  streaks.set([x,y,z,x+.038,y-.21,z+.016],i)
+ }
+ const drops=new T.BufferGeometry()
+ drops.setAttribute('position',new T.BufferAttribute(streaks,3))
+ const rain=new T.LineSegments(drops,new T.LineBasicMaterial({color:0xd7edf9,transparent:true,opacity:.38,depthWrite:false}))
+ rain.frustumCulled=false;rain.visible=false;scene.add(rain)
  const post=pipeline(renderer,scene,cam,{quality})
  const flora=foliage()
  function bushAt(parent,x,y,z,rx,ry,rz,tint){
@@ -325,6 +334,15 @@ export function world(canvas){
    gates.push([g,sign,type])
   }
   if(i===(drop?1:2)){
+   // Height marker at the stationary side of the entrance.
+   const gauge=group(a,1.18,0,4.94)
+   box(gauge,navy,0,.76,0,.12,1.52,.082)
+   const marker=textMat('48 IN  MINIMUM','#f5c543','#192e47')
+   for(const d of [-1,1]){
+    face(gauge,marker,0,1.4,.046*d,.54,.155).rotation.y=d===1?0:pi
+    box(gauge,gold,0,1.2192,.045*d,.24,.021,.012)
+    for(let n=0;n<7;n++)box(gauge,white,0,1.2192-.0254*(n+1),.045*d,n%2?.044:.078,.006,.01)
+   }
    // The load gate and, beside it, the crew's own gate into their safe zone.
    const z0=zone.gate.u-zone.gate.half,z1=zone.gate.u+zone.gate.half
    if(zone.dir>0){rail(-4.94,z0);rail(z1,-.64);rail(1.04,4.94)}
@@ -436,6 +454,15 @@ export function world(canvas){
  for(let row=0;row<3;row++)for(let col=0;col<4;col++)box(bin,0x112638,col*.39-.585,.24+row*.34,.18,.364,.31,.03)
  face(bin,textMat('LOOSE ITEMS','#f8db77','#17303c'),0,1.19,.18,1.3,.14)
  const bags=Array.from({length:12},(_,i)=>pad(bin,[red,gold,0x449a99][i%3],(i%4)*.39-.585,.207+Math.floor(i/4)*.34,.213,.245,.2,.134,.034))
+ // Conduit, terminal enclosure and engraved station tag outside the sweep of the gates.
+ const service=group(base,drop?-3.58:3.58,0,4.8)
+ service.rotation.y=pi
+ box(service,0x707e83,0,.86,0,.72,1.1,.25)
+ box(service,0xb6bfc1,0,.87,.13,.67,1.02,.032)
+ for(let i=0;i<4;i++)cyl(service,steel,-.23+i*.15,.17,0,.023,.34)
+ box(service,dark,.21,.85,.17,.033,.15,.041)
+ face(service,textMat(drop?'T2   /   TURBO':'T1   /   SHOT','#18344d','#fff'),0,1.22,.152,.53,.1)
+ face(service,hazard,0,.46,.152,.58,.046)
  const phone=group(booth,.28,1.04,.39)
  phone.rotation.y=.35
  pad(phone,dark,0,0,0,.173,.24,.09,.02)
@@ -696,7 +723,7 @@ export function world(canvas){
  }
  
  // Weather the flat-coloured steel, paint and paving so no surface reads as plastic.
- const paving=pavingTexture('#f1eee8')
+ const wetPaths=[],paving=pavingTexture('#f1eee8')
  const paint={scale:.9,amount:.045,streak:.2,rough:.12,grime:[.56,.52,.45]}
  const metal={scale:1.6,amount:.09,streak:.08,rough:.2,grime:[.4,.37,.33]}
  const profiles=new Map([
@@ -712,7 +739,7 @@ export function world(canvas){
   const prof=profiles.get(c)
   if(!prof||!m.isMeshStandardMaterial)continue
   if(prof==='paving'){
-   m.map=paving;m.roughness=.93;m.envMapIntensity=.6
+   wetPaths.push(m);m.map=paving;m.roughness=.93;m.envMapIntensity=.6
    weather(worldMapped(m,2.4),{scale:.22,amount:.09,macro:.14,rough:.08,grime:[.5,.46,.4],seed:c%7})
   }else weather(m,{...prof,seed:c%11})
  }
@@ -798,7 +825,21 @@ export function world(canvas){
   SUN.set(-Math.cos((hour-7)*.23),.14+.88*daylight,.54).normalize()
   sky.material.uniforms.sun.value.copy(SUN)
   sky.material.uniforms.daylight.value=daylight
-  sun.intensity=.12+3.38*daylight;sun.color.setRGB(1,.65+.23*daylight,.41+.38*daylight)
+  const wet=sim.weather==='rain'
+  sky.material.uniforms.rain.value=Number(wet)
+  scene.fog.density=wet?.0095:.0029
+  rain.visible=wet
+  if(wet){
+   const pos=drops.attributes.position
+   for(let i=0;i<streaks.length;i+=6){
+    const y=((i*.179-t*12)%76+76)%76
+    const x=50*Math.sin(137.26*i)-.18*y
+    pos.setXY(i/3,x,y);pos.setXY(i/3+1,x+.038,y-.21)
+   }
+   pos.needsUpdate=true
+  }
+  for(const m of wetPaths){m.roughness=wet?.32:.93;m.envMapIntensity=wet?1.3:.6}
+  sun.intensity=.12+(wet?.42:3.38)*daylight;sun.color.setRGB(1,.65+.23*daylight,.41+.38*daylight)
   fill.intensity=.16+.22*daylight
   scene.fog.color.setRGB(.028+.52*daylight,.05+.61*daylight,.097+.70*daylight)
   if(t<lastBreeze){breeze=0;lastBreeze=0}
@@ -807,22 +848,28 @@ export function world(canvas){
   stations.forEach(({car,gates,bars,riders,worker,booth,belts,desk,operator,controls},k)=>{
    let s=states[k],p=s.crew
    const {work,fixture,deckLamp,tech,rams,sheaves,closure,bags}=stations[k]
-   bags.forEach((bag,i)=>bag.visible=!!s.passengers[i]?.bag&&i<s.count)
+   bags.forEach((bag,i)=>bag.visible=i<s.binItems.length||!!s.passengers[i]?.bag&&i<s.count)
    work.intensity=s.lights?4.8:0;fixture.emissiveIntensity=s.lights?2:0
    deckLamp.intensity=18*(1-daylight)
    closure.visible=s.closed||s.closing||s.opening
-   for(const ram of rams){
+   for(const [index,ram] of rams.entries()){
+    const stroke=s.pneumatics.posts[index]??s.posts
     const shaft=ram.children[0]
-    shaft.scale.y=.2+s.posts;shaft.position.y=.312+s.posts*.5
-    ram.children[1].position.y=.412+s.posts
+    shaft.scale.y=.2+stroke;shaft.position.y=.312+stroke*.5
+    ram.children[1].position.y=.412+stroke
    }
    for(const wheel of sheaves)wheel.rotation.x=-s.height/.295
    tech.visible=!!s.tech
    if(s.tech){
     const moving=s.tech.stage==='enroute',onSite=1-smooth((s.tech.until-t)/13)
     const working=s.tech.stage==='working'
-    const path=moving?onSite:1
-    tech.pose({x:(k?1:-1)*(7.7-4.25*path),z:7.2-4*path,angle:(k?-1:1)*2.34,swing:moving?Math.sin(t*7):0,stride:1,reach:working?.55+.32*Math.sin(t*3):0,wave:0},t)
+    const path=moving?onSite:1,side=k?1:-1
+    const [gx,gz,heading]=({'Booth':[-3.1*side,4.1,-side*.42],'Air plant':[-3.58*side,4.13,0],Carriage:[1.35*side,2.72,pi+.5*side],Platform:[s.post.x,s.post.z,s.post.angle]})[s.shop.zone]||[3.45*side,3.2,-side*2.34]
+    const target=moving?[side*(7.7-4.25*path),7.2-4*path]:[gx,gz]
+    const f=s.tech.render??={x:target[0],z:target[1],at:t}
+    const dx=target[0]-f.x,dz=target[1]-f.z,d=Math.hypot(dx,dz),u=Math.min(1,(t-f.at)*1.65/(d||1))
+    f.x+=dx*u;f.z+=dz*u;f.at=t
+    tech.pose({x:f.x,z:f.z,angle:d>.06?Math.atan2(dx,dz):heading,swing:moving||d>.06?Math.sin(t*7):0,stride:1,reach:working?.55+.32*Math.sin(t*3):s.tech.stage==='inspecting'?.45:0,wave:0},t)
    }
    // A hand signal is given facing the booth window, standing upright.
    if(p.signal||p.press){
@@ -854,7 +901,7 @@ export function world(canvas){
    }
    booth.visible=true;desk.root.visible=true
    desk.update(s,states,k===active?hardware:null)
-   car.position.y=s.height
+   car.position.y=s.height+s.pneumatics.vibration
    gates.forEach(([obj,sign,type])=>obj.rotation.y=-sign*(type==='in'?s.entrance:type==='out'?s.exit:s.opGate)*1.55)
    const grip=pullPose(s)
    bars.forEach((arm,i)=>{
@@ -890,13 +937,13 @@ export function world(canvas){
     const position=queued?s.line.path.at(waitDistance):path.at(along),a=l.side*pi/2
     if(queued)position.x-=stations[k].x0
     const shifting=s.faults.some(f=>f.id==='weigh'&&f.cause==='rider'&&f.active)&&rank===0
-    const lean=(shifting?.12*Math.sin(t*4):0)+.01*Math.sin(s.time*2.51+ticket*1.73)+.026*Math.tanh(s.g-1)+slot.thread*.3+slot.reach*.06
+    const lean=(guest?.fear||0)*.021*Math.sin(t*3.9+ticket)+(shifting?.12*Math.sin(t*4):0)+.01*Math.sin(s.time*2.51+ticket*1.73)+.026*Math.tanh(s.g-1)+slot.thread*.3+slot.reach*.06
     // What this guest has in hand: a loose article until it goes in the bin, or the
     // phone or hat that comes out after the all-clear.
     const issue=guest&&s.issues?.find(g=>g.p===guest&&g.kind==='late'&&['out','stop','rode'].includes(g.stage)&&g.what!=='belt')
     const loose=guest?.item&&!['pocket phone','hat'].includes(guest.item)?guest.item:null
     if(r.visible)poseRider(r.userData.person,{turn:arm.rotation.x,g:s.g,p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
-     look:walk<.5?.35*Math.sin(s.time*.29+ticket*2.3)*(1-Math.min(1,Math.abs(s.v)/4)):0,prop:issue?(issue.what==='phone'?'phone':'hat'):loose,raise:!!issue&&walk<.5})
+     look:walk<.5?(.2+.3*(guest?.excitement??.5))*Math.sin(s.time*.29+ticket*2.3)*(1-Math.min(1,Math.abs(s.v)/4)):0,prop:issue?(issue.what==='phone'?'phone':'hat'):loose,raise:!!issue&&walk<.5})
     let theta=position.heading-a+(access&&boarding?pi:0)
     r.rotation.y=walk*(1-smooth((along-.88)/.12))*Math.atan2(Math.sin(theta),Math.cos(theta))
     r.position.z=walk*(position.x*Math.sin(a)+position.z*Math.cos(a)-l.depth)-.29*(Math.cos(r.rotation.y)-q)
@@ -980,9 +1027,17 @@ export function world(canvas){
    }
    cam.lookAt(cam.position.x+Math.sin(a)*10,cam.position.y-10*Math.tan(elev),cam.position.z+Math.cos(a)*10)
   }else if(mode==='crew'){
-   let p=sim.crew,theta=Math.atan2(p.x,p.z)+angle+.715
+   let p=sim.shop.player&&sim.tech?.render||sim.crew,theta=Math.atan2(p.x,p.z)+angle+.715
    cam.fov=44;cam.position.set(x+Math.sin(theta)*5.81*zoom,1.84+elev*3,Math.cos(theta)*5.81*zoom)
-   cam.lookAt(x+p.x*.88,1.10,p.z*.88)
+   if(sim.shop.player&&sim.tech?.render){
+    // Approach from outside the carriage, framing the technician to the
+    // right of the service book. Never place the lens inside a seat.
+    const bearing=Math.atan2(p.x,p.z)+.72+angle
+    const distance=3.05*Math.max(.74,zoom)
+    cam.position.set(x+p.x+distance*Math.sin(bearing),2.15+elev,p.z+distance*Math.cos(bearing))
+    cam.lookAt(x+p.x,1.03,p.z)
+    cam.rotateY(.17)
+   }else cam.lookAt(x+p.x*.88,1.10,p.z*.88)
   }else{
    const wide=mode==='tower',focus=wide?V(0,30,-2):V(x,y+2,0)
    let dist=wide?106*zoom:(9.2+smooth(y/19)*4.25)*Math.max(1,1.12/cam.aspect)*zoom
@@ -991,7 +1046,7 @@ export function world(canvas){
    cam.lookAt(focus)
   }
   // Keep orbiting cameras out of the operations building.
-  if(!player&&['follow','crew'].includes(mode)&&cam.position.x>-4.85&&cam.position.x<4.55&&cam.position.z>6.05&&cam.position.z<9.85&&cam.position.y<3.4){
+  if(!player&&!(sim.shop.player&&sim.tech)&&['follow','crew'].includes(mode)&&cam.position.x>-4.85&&cam.position.x<4.55&&cam.position.z>6.05&&cam.position.z<9.85&&cam.position.y<3.4){
    cam.position.y=3.4;cam.lookAt(mode==='crew'?V(x+sim.crew.x*.88,1.1,sim.crew.z*.88):V(x,y+2,0))
   }
   // Pneumatic launch shock, high-speed buffeting and a station thump through the floor.
@@ -1005,6 +1060,7 @@ export function world(canvas){
    cam.position.z+=amp*(Math.sin(q*31.9+2.1)+.4*Math.sin(q*71.3))
    if(mode==='rider')cam.rotateZ(amp*1.4*Math.sin(q*29.3))
   }
+  if(!hardware.steady&&sim.nodAt!=null&&sim.role==='operator'&&t-sim.nodAt<.55&&(player||mode==='operator'||mode==='booth'))cam.rotateX(-.064*Math.sin(pi*(t-sim.nodAt)/.55))
   handPose(sim,stations[active])
   cam.updateProjectionMatrix();liveFeed(sim,active,player);sky.position.copy(cam.position)
   // Shadow coverage follows the view: tight at the platform, park-wide from the tower camera.

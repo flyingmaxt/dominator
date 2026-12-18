@@ -1,3 +1,4 @@
+import {thermalFlow} from './air.js'
 import {Walker,layout,rows,starts,passengerRoute} from './platform.js'
 // Both the renderer and restraint feedback sample this inspection route.
 export const restraintSeconds=1.8
@@ -93,7 +94,10 @@ export class Simulator{
   if(p==='flight'||p==='summit'||p==='lift'||p==='bounce'&&this.drop){
    // Effective cylinder pressure relative to supported load, including a small line loss.
    this.drive=this.mass?this.tank*2700/(.93*(this.actualMass||this.mass)):1
-   if(this.splitWeigh)this.drive*=1+.009*(1-this.mass/2700)
+   if(this.splitWeigh){
+    const a=this.pneumatics
+    this.drive*=1+.009*(1-this.mass/2700)+.00018*((a?.tank??38)-38)
+   }
   };this.event(p)}
  get entrance(){return this.phase==='resetting'?smooth((this.t-.8)/.8):this.done?0:this.gate}
  get exit(){return this.phase==='resetting'?1-smooth(this.t/.8):this.done?this.gate:0}
@@ -102,9 +106,12 @@ export class Simulator{
  // Normalized receiver and shot pressures. The receiver has much more volume.
  transferAir(target,port){
   const head=Math.max(0,(340*this.air-300*this.tank)/340)
-  const flow=Math.min(Math.max(0,target-this.tank),dt*port*Math.sqrt(head))
+  const a=this.pneumatics
+  const conductance=a?.stuck?.12:a?Math.sqrt(295/(273+a.receiver))*Math.min(1,.08+a.valve):1
+  const flow=Math.min(Math.max(0,target-this.tank),dt*port*Math.sqrt(head)*conductance)
   this.tank+=flow
-  this.air=Math.max(0,this.air-.057*flow)
+  if(a)thermalFlow(this,flow)
+  else this.air=Math.max(0,this.air-.057*flow)
   return flow/dt
  }
  get targetTank(){return Math.min(1,.93*this.mass/2700)}
@@ -300,7 +307,7 @@ export class Simulator{
   if(p==='summit'){
    const fill=2.6,from=this.summitTank??0
    this.flow=this.transferAir(from+(this.targetTank-from)*smooth(t/fill),.98)
-   if(t>=fill&&this.tank>=this.targetTank-.000001){
+   if(t>=fill&&(!this.pneumatics||this.pneumatics.brake>.98)&&this.tank>=this.targetTank-.000001){
     this.refilledAt??=t
     if(t>=this.refilledAt+this.delay){this.mode('bounce');this.event('flight')}
    }
@@ -308,7 +315,12 @@ export class Simulator{
   }
   let a=0
   const h=this.height,v=this.v
-  this.tank=Math.max(0,this.tank-dt*(p==='abort'?.38:1.2))
+  const discharge=Math.min(this.tank,dt*(p==='abort'?.38:1.2))
+  this.tank-=discharge
+  if(this.pneumatics&&discharge){
+   this.pneumatics.exhaust=discharge/dt
+   this.pneumatics.tank-=discharge*16
+  }
   if(p==='flight'){
    const y=Math.max(0,h-.66)
    const inlet=this.splitWeigh?smooth(t/.085):1
@@ -328,6 +340,10 @@ export class Simulator{
   }else{
    const speed=this.slowDown?.38:p==='abort'?5.6:2.25,target=-Math.min(speed,h*.92)
    a=Math.max(-G*1.95,Math.min(2.85*G,(target-v)*1.75))
+  }
+  if(this.pneumatics&&(p==='flight'||p==='bounce')){
+   const wind=this.wind*.447
+   a-=.012*Math.tanh(v)+.000009*v*Math.hypot(v,wind)*295/(273+this.pneumatics.ambient)
   }
   if(this.slowDown&&p==='abort')a=Math.max(-G,Math.min(G,a))
   this.height+=v*dt+.5*a*dt*dt;this.v+=a*dt;this.g=1+a/G

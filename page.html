@@ -298,15 +298,60 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 @media(max-width:980px){#job{display:none}.brand{font-size:18px}.tools{gap:0;padding-left:0}nav button{padding:7px 5px}}
 @media(max-width:760px){.brand{font-size:0}.brand svg{width:25px}header{padding:4px;min-height:46px}.tools{flex-wrap:wrap;border:0}nav button,#program,#newShift,#plc{padding:5px;font-size:11px}.views{max-width:98%}}
 @media(max-width:480px){.brand{display:none}.tools{justify-content:center}nav{margin:auto}}
+#roles{width:min(95vw,540px)}
+#roles .postlist{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#roles .postlist button{align-items:flex-start;margin:0;padding:14px;gap:9px;font-size:16px}
+#roles .postlist svg{width:21px;height:21px}
+#roles .postlist small{font-size:12px;line-height:1.42}
+#roles .prefs{grid-template-columns:1fr 1fr}
+#roles .prefs label{min-width:0}
+#roles select{max-width:100%;text-overflow:ellipsis}
+#roles .faultpick{margin-top:9px}
+#bookToggle{color:#ffce74}
+#bookToggle.attention:before{content:"";width:7px;height:7px;background:#ffbe52;border-radius:50%}
+#book{position:absolute;left:14px;top:14px;z-index:9;width:min(370px,calc(100% - 28px));max-height:calc(100% - 28px);display:flex;flex-direction:column;border-radius:12px;overflow:hidden;color:#e8f1f6;background:#111c27f7;border:1px solid #90a9c357;box-shadow:0 12px 48px #0007;pointer-events:auto}
+#book .bookHeader,#book .stat,#bookTabs{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#book .bookHeader{padding:12px 15px;background:#20303e;border-bottom:1px solid #9ebbd129}
+#book strong{font-size:16px;margin-right:auto}
+#bookTime,#bookSpeed{font:700 12px var(--mono);color:var(--accent)}
+#book button{font-size:12px;font-weight:650;line-height:1.3;border-radius:6px;padding:9px;background:#314353}
+#book #bookClose{padding:0 5px;background:transparent;font-size:23px;color:#bfceda}
+#book button:hover{filter:brightness(1.28)}
+#bookTabs{gap:3px;border-bottom:1px solid #ffffff24;padding:6px 9px}
+#bookTabs button{background:transparent;color:#bbcbdc;padding:8px 5px;flex:1}
+#bookTabs button[aria-pressed=true]{color:#ffce77;background:#f0a40019}
+#bookBody{overflow:auto;padding:2px 16px 16px;scrollbar-width:thin}
+#bookBody h3{font-size:11px;color:#ffcb6d;letter-spacing:1.15px;text-transform:uppercase;margin:17px 0 8px}
+#book .stat{font-size:13px;padding:7px 0;border-bottom:1px solid #acbfd11f;color:#c6d6e2}
+#book .stat b{text-align:right;font-size:12px;color:white}
+#bookBody>button{margin-top:8px;width:100%}
+#bookBody .primary{background:#ffca68;color:#141a21}
+#bookBody p,#bookNote,#duration{font-size:13px;line-height:1.45;color:#c7d6e2;margin:10px 0 2px}
+#bookNote:not(:empty){margin:0;padding:12px 16px;color:#ffe4ae;background:#473b27}
+#book .seatgrid,#book .toolgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:10px}
+#book .toolgrid{grid-template-columns:1fr 1fr}
+#book .marked{background:#176451;color:#b4ffe0}
+#bookBody .marked{box-shadow:inset 0 0 0 1px #7bf0cc55}
+body.expert :is(#task,#keys,#pins,#map,#hover,.stats,.status,#attendant,#platformFeed .seen,#swingGuide,#hints){display:none!important}
+nav button,.brand,#job{white-space:nowrap}
+@media(max-width:1540px){header{gap:1vw}.brand small,.counter{display:none}}
+@media(max-width:1200px){header{gap:8px;padding:0 9px}#job{display:none}}
+@media(max-width:920px){.brand{font-size:0}.brand svg{width:26px}.tools{flex-wrap:wrap}#guide span{display:none}}
+@media(max-width:475px){#roles .postlist{grid-template-columns:1fr}#roles .postlist button{padding:10px}#bookTabs button{font-size:11px;padding-inline:2px}}
 </style></head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 36 38"><path fill="#f54b4c" d="M0 14 10 2l10 12h-6v19H6V14Z"/><path fill="#19c6aa" d="M16 24 26 36l10-12h-6V5h-8v19Z"/></svg>DOMINATOR<small>DORNEY PARK</small></div>
 <span id="job">Shift selection</span>
-<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand PanelView 600 · H">HMI · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
+<nav><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><button id="bookToggle" aria-expanded="false" aria-controls="book">Station</button><button id="shiftLog">Shift log</button><button id="program" title="Change system mode · M">MANUAL</button><button id="cameraToggle">Cameras</button><button id="plc" title="Expand PanelView 600 · H">HMI · H</button><button id="graphics" title="Graphics quality">Auto</button><button id="hints" title="Show or hide operating hints" aria-pressed="true">Hints on</button><button id="guide" aria-label="Operator guide" title="Operator guide" data-icon="book"><span>Guide</span></button><button id="sound" title="Mute sound" aria-label="Mute sound" data-icon="speaker"></button><button id="pause" title="Pause" aria-label="Pause" data-icon="pause"></button><button id="full" title="Full screen" aria-label="Full screen" data-icon="full"></button></div></nav></header>
 <div class="workspace">
 <main data-mode="operator">
 <canvas aria-label="Dominator. Drag to look, use WASD to walk, click the 3D controls or press B to approach the desk."></canvas>
-<div class="glass status" role="status"><h2><i class="dot"></i><span id="title">Ready to load</span></h2><p id="hint">Turn LOAD to board 12 riders.</p></div>
+<section id="book" aria-label="Station book" hidden>
+ <div class="bookHeader"><strong>Station book</strong><span id="bookTime"></span><button id="bookSpeed" title="Simulation speed">1×</button><button id="bookClose" aria-label="Close station book">×</button></div>
+ <div id="bookTabs"><button data-op="tab" data-arg="Rounds">Rounds</button><button data-op="tab" data-arg="Service">Service</button><button data-op="tab" data-arg="Plant">Plant</button><button data-op="tab" data-arg="PA">PA</button><button data-op="tab" data-arg="History">History</button></div>
+ <div id="bookBody"></div><div id="bookNote" role="status"></div>
+</section>
+<div class="glass status"  role="status"><h2><i class="dot"></i><span id="title">Ready to load</span></h2><p id="hint">Turn LOAD to board 12 riders.</p></div>
 <div class="stats glass"><div class="row">Height<b id="height">0</b><small>ft</small></div><div class="row">Speed<b id="speed">0</b><small>mph</small></div><div class="row">G-force<b id="force">1.0</b><small>G</small></div></div>
 <button id="look" class="glass" hidden>Look up ↑</button>
 <div class="views glass"><button data-icon="operator" aria-pressed="true">Operator</button><button data-icon="crew" aria-pressed="false">Crew</button><button data-icon="follow" aria-pressed="false">Follow</button><button data-icon="tower" aria-pressed="false">Tower</button><button data-icon="rider" aria-pressed="false">Rider</button><button data-icon="booth" aria-pressed="false">Booth</button><button data-icon="queue" aria-pressed="false">Queue</button></div>
@@ -346,23 +391,26 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
  <h2 id="choose">Choose your shift</h2>
  <div class="switch"><button aria-pressed="true">Space Shot ↑</button><button aria-pressed="false">Turbo Drop ↓</button></div>
  <div class="prefs">
-  <label>Rider issues<select id="guests"><option value="normal">Normal</option><option value="frequent">Frequent</option><option value="off">Off</option><option value="fit">Practice · doesn't fit</option><option value="item">Practice · loose article</option><option value="late">Practice · phone after all clear</option><option value="scared">Practice · wants off</option></select></label>
+  <label>Rider issues<select id="guests"><option value="normal">Normal</option><option value="frequent">Frequent</option><option value="off">Off</option><option value="fit">Practice · doesn't fit</option><option value="item">Practice · loose article</option><option value="late">Practice · phone after all clear</option><option value="scared">Practice · wants off</option><option value="height">Practice · height check</option><option value="party">Practice · keep party together</option><option value="shoes">Practice · loose shoes</option><option value="seat">Practice · seat request</option><option value="returner">Practice · returning guests</option><option value="language">Practice · belt demonstration</option><option value="access">Practice · extra help</option><option value="wrong">Practice · wrong seat</option><option value="bag">Practice · retrieve wallet</option><option value="sick">Practice · motion sickness</option><option value="rude">Practice · rude guest</option></select></label>
   <label>System mode<select id="programPick"><option value="auto">Auto</option><option value="manual">Manual</option></select></label>
   <label>Faults<select id="risk"><option value="0">Off</option><option value=".12">Occasional</option><option value="1">Frequent</option><option value="gate">Gate lock</option><option value="prox">Short restraint</option><option value="pawl">Sticky pawl · booth</option><option value="sensor">Seat sensor · booth</option><option value="weigh">Weigh error · booth</option></select></label>
+  <label>Maintenance case<select id="workPick"></select></label>
  </div>
+ <label class="faultpick"><input type="checkbox" id="expert">Expert · equipment and hand signals only</label>
  <details><summary>Park hours, crowds &amp; weather</summary>
   <div class="prefs">
    <label>Start time<select id="startHour"><option value="11">11:00 · Morning</option><option value="9.98">Opening test</option><option value="15">15:00 · Afternoon</option><option value="19.6">19:36 · Sunset</option><option value="21">21:00 · Night</option><option value="21.95">21:57 · Last riders</option></select></label>
    <label>Attendance<select id="crowd"><option value="1">Typical</option><option value=".55">Quiet</option><option value="1.7">Busy</option></select></label>
-   <label>Wind<select id="weather"><option value="fair">Fair</option><option value="gusts">Strong gusts</option></select></label>
+   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Strong gusts</option><option value="hot">Hot afternoon</option><option value="rain">Cool rain</option></select></label>
    <label>Other tower<select id="neighbor"><option value="open">Running</option><option value="closed">Closed</option></select></label>
   </div>
   <label class="faultpick"><input type="checkbox" id="training">Include first-load assistance practice</label>
  </details>
- <button data-job="operator" data-icon="operator"><span>Booth operator<small id="programInfo">Lock during or after boarding. Press WEIGH after the thumbs up to start AUTO.</small></span></button>
+ <div class="postlist"><button data-job="operator" data-icon="operator"><span>Booth operator<small id="programInfo">Lock during or after boarding. Press WEIGH after the thumbs up to start AUTO.</small></span></button>
  <button data-job="attendant" data-icon="gates"><span>Load attendant<small>Work the gate, check 12 restraints and give the booth hand signals.</small></span></button>
  <button data-job="staff" data-icon="rider"><span>Ride as a guest<small>Follow a guest from the queue to the exit, or pick any seat. Both crews run independently.</small></span></button>
- <small class="note">A new shift resets both towers. Shift log lets you change posts, adjust speed and close a queue.</small>
+ <button data-job="maintenance" data-icon="check"><span>Maintenance<small>Diagnose the selected case, repair it and test the empty tower.</small></span></button></div>
+ <small class="note">A new shift resets both towers. Service history and wear stay on this device. Shift log lets you change posts, adjust speed and close a queue.</small>
  <button id="cancelShift">Resume current shift</button>
 </dialog>
 <dialog id="log"><h2>Shift log <time id="parkTime"></time></h2>
@@ -385,6 +433,8 @@ select{background:#111d29;color:#edf4fa;border:1px solid #ffffff30;font:500 14px
 <p>Choose one tower and one job. A simulated teammate works the other position, and the second tower has its own crew. <b>New shift</b> lets you change jobs and starts both sides over. Move with <b>WASD</b> or the stick, drag to look, press <b>B</b> to return to your station and <b>P</b> to pause.</p>
 <p><b>Booth operator</b> · The load attendants work independently of you. They work from their own safe zone beside the load gate, in your view, outside the ride's restricted area, with their own gate onto the platform and a panel with LOAD GATE and UNLOAD GATE magnet switches and a maintained ENABLE button. They unlock and open the unload gate at the end of the ride, lock it again, unlock and open the load gate, board the next group, lock the gate, check every restraint and belt, then leave the platform through their gate and hold ENABLE until the car launches. Nobody is in the restricted area while the ride operates. You never call a group and there is no radio. The attendant talks to you with Dorney hand signals from their stand in the safe zone: a <b>closed fist</b> (only after an issue) means lock the restraints again, a <b>thumbs up</b> means all clear, a <b>fist opening and closing</b> means release the restraints, and <b>arms crossed overhead</b> means stop the cycle. Lean in with <b>Q</b> and press <b>H</b> to enlarge the PanelView 600. Use 1–6 for screens. Press H again to return to the physical controls. The keyboard shortcuts still work while enlarged.</p>
 <p><b>Guest view</b> follows the first guest from the line to the carriage and back out. Choose a seat in Rider view to stay with that seat. Drag to look around. Shift log offers time compression, reduced camera motion, captions, a fixed or tracking monitor, independent queue closures and changes of post between loads. The time options and 22:00 closing are game scenarios.</p>
+<p><b>Station book</b> · The simulation runs while you read. Select the speed beside the clock to change it. Rounds covers the morning inspection, relief, seat reservations and last riders. Service holds work orders. Plant shows equipment readings. History retains the shop log on this device. PA plays recordings for guests. Press N to acknowledge a crew signal. The booth and attendants still use hand signals.</p>
+<p><b>Maintenance shift</b> · Choose a case and open Maintenance. Wait for the technician, inspect a location, select instruments and match the part to the evidence. Once work finishes, reset alarms and perform the empty test using the normal booth panel in MAINT. Release at home, sign the order and switch to RUN.</p>
 <p><b>System mode · M</b> Switch between AUTO and MANUAL at the station, separately from the maintenance key. Select LOCK with <b>R</b> during or after boarding, even with the load gate open. Wait for both gate locks and the attendant's thumbs up. Press green <b>WEIGH (V)</b> once. Hydraulic posts lift the car and the measured load sets the tank target. In AUTO the program fills and dispatches. In MANUAL press <b>FILL (F)</b>, then hold the green <b>BOOST (Space)</b> for one second to launch. At the dock, release with <b>R</b>. An early release keeps the riders aboard for another check unless the ride is down.</p>
 <p><b>Operator Down · O</b> During weighing the posts lower promptly. During filling the posts lower while the tank vents, with restraints locked until empty. Once the launch sequence begins, DOWN requests a very slow return. The simulated car finishes any fast stroke before descending. An interrupted ride earns no cycle. A fault can cancel automatic dispatch. Clear the fault and return to the station before restarting.</p>
 <p><b>Restraints</b> · Mechanical ratcheting shoulder bars with a pawl on each seat, plus the fixed belt. A bar only moves further down while locked, so an attendant can push a bar that is not past minimum closed without a release. The PLC sees two switches per seat: <b>CLSD</b> (past minimum closed) and <b>LOCK</b> (pawl engaged). On MAIN and SEATS a red box turns green when both switches are proven. The crew signals ENABLE separately after checking all seats and belts.</p>

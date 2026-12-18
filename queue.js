@@ -1,3 +1,4 @@
+import {profile} from './passengers.js'
 import {feeder} from './platform.js'
 
 // Distances run backwards from the waiting mark, so removing a group never
@@ -66,7 +67,7 @@ export class Line{
     if(!this.remaining){this.party++;this.remaining=1+Math.floor(Math.random()*4)}
     this.remaining--
     const clearance=Math.random()
-    this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,pace:1.48+.22*Math.sin(id*2.35+(this.drop?2:.48))})
+    this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,...profile(id,this.party)})
     this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+(this.drop?.8:0)):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
    }
    if(people.length<limit&&this.overflow.length&&(!people.length||people.at(-1).d<this.path.total-1.22)){

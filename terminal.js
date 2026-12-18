@@ -7,7 +7,7 @@ import {lettering} from './panel-font.js'
 export const width=320,height=240
 const cell=(id,title,col,row,span,on=false)=>({id,title,x:col*20,y:row*30,w:span*20,h:30,on})
 export function regions(s){
- if(!s.power||s.time<s.bootUntil)return []
+ if(!s.power||!s.plc.link||s.time<s.bootUntil)return []
  const cols=[0,3,6,9,11,13,16]
  const keys=pages.map((title,i)=>cell('page'+i,title,cols[i],7,cols[i+1]-cols[i],s.page===i))
  if(s.page===1)keys.push(cell('ack','ACK',0,5,3),cell('silence','SILENCE',3,5,4),
@@ -56,6 +56,12 @@ export function drawPanel(c,s){
   box(0,0,width,height,black)
   const step=Math.max(0,Math.floor((3.6-s.bootUntil+s.time)/.6))
   ;['ALLEN-BRADLEY COMPANY','PANELVIEW 600','TESTING VERIFICANDO PRUFEN','VERIFICATION AUTOTEST',[1,2,24,30,32,34][step]??34].forEach((msg,i)=>write(msg,0,82+i*18,320,8,white))
+  return words.join(' ')
+ }
+ if(!s.plc.link){
+  box(0,0,320,240,navy);field(14,80,292,80)
+  write('COMMUNICATION ERROR',14,103,292,12,yellow)
+  write('PLC NODE NOT RESPONDING',14,135,292,8,white)
   return words.join(' ')
  }
  const alarm=s.faults.find(f=>!f.acked)||s.faults.find(f=>f.active)||s.faults[0]
@@ -182,7 +188,7 @@ export function drawPanel(c,s){
    write(lbs(v),i*80+2,y+19,76,8,yellow)
   })
  }
- const msg=s.noticeUntil>s.time?s.notice:''
+ const msg=s.noticeUntil>s.time&&!/CREW|SIGNOFF|STARTUP CHECK|UNLOAD IN PROGRESS|CAR OCCUPIED|STATION CLOSED|SERVICE ACTIVE/.test(s.notice)?s.notice:''
  const fault=alarm&&p!==1
  const state=msg|| (fault?'F'+alarm.code+' '+alarm.text:stationStatus(s))
  const urgent=s.stop||fault&&!msg
@@ -207,7 +213,7 @@ export function terminal(s){
  }
  // A different seat can lose proof in the same scan that another recovers.
  const contacts=s.bankSeats.reduce((bits,_,i)=>bits*4+2*proxOK(s,i)+Number(pawlOK(s,i)),0)
- const mark=[Math.floor(s.time*5),s.phase,s.program,s.power,s.bootUntil,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key,contacts,s.crewClear,s.clearHeld,s.exitMagnet,s.stop,s.lastCommand].join('|')
+ const mark=[Math.floor(s.time*5),s.phase,s.plc.link,s.program,s.power,s.bootUntil,s.page,s.historyPage,s.showHistory,s.commandTime,s.notice,s.faults.length,s.key,contacts,s.crewClear,s.clearHeld,s.exitMagnet,s.stop,s.lastCommand].join('|')
  if(mark!==v.mark){v.mark=mark;v.desc=drawPanel(v.canvas.getContext('2d'),s);v.version++}
  return v
 }

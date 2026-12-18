@@ -368,13 +368,14 @@ export function createDesk(booth,drop,helpers){
    if(sel){
     const dest={program:s.program==='auto'?-.7:.7,power:s.power?-.7:.7,mode:s.modeKey==='maint'?-.7:.7,
      mreset:recent&&s.time-s.commandTime<.35?-.62:0,bars:s.lockSelected?-.7:.7}[key]
-    head.rotation.z+=(dest-head.rotation.z)*mix
+    const target=s.plc.rejected===key&&s.time<s.plc.returnAt?-dest:dest
+    head.rotation.z+=(target-head.rotation.z)*mix
    }else{
     if(restarting)b.release=0
-    if(hw?.held===key||recent&&s.time-s.commandTime<.115)b.release=s.time+.105
+    if(hw?.held===key||Object.values(s.plc.keys).includes(key)||recent&&s.time-s.commandTime<.115)b.release=s.time+.105
     const down=key==='stop'?s.stopPressed:s.time<b.release||key==='boost'&&s.hold>0
     head.position.z+=((down?(key==='stop'?-7:-3):0)-head.position.z)*Math.min(1,2*mix)
-    const state=key==='lamp'?'off':lampState(s,key),bright=test||state==='on'||state==='flash'&&flash
+    const state=key==='lamp'?'off':lampState(s,key),bright=test&&!(key==='weigh'&&s.plc.dark)||state==='on'||state==='flash'&&flash
     if(lensFace)lensFace.material=materials[bright?1:0]
    }
   }

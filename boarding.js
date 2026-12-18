@@ -58,16 +58,17 @@ export const readInputs=bank=>bank.map(b=>b.bar===1?'VERIFY':'NO VERIFY')
 export function allocateSeats(s,first=false){
  const bank=planBoarding(s.group,first)
  if(!s.places){
-  const faces=[[0,1,2,3],[4,5],[6,7,8,9],[10,11]]
+  const faces=[[0,1,2,3],[4,5],[6,7,8,9],[10,11]].map(a=>a.filter(i=>!s.shop?.blocked.includes(i)))
   s.places=[]
   for(let rank=0;rank<s.group;){
    let n=1
    while(rank+n<s.group&&s.passengers[rank+n]?.party===s.passengers[rank]?.party)n++
    const choices=faces.filter(f=>f.length>=n)
-   const face=choices.length?choices[Math.floor(Math.random()*choices.length)]:faces.find(f=>f.length)
+   const face=rank===0&&faces[s.preferred]?.length>=n?faces[s.preferred]:choices.length?choices[Math.floor(Math.random()*choices.length)]:faces.find(f=>f.length)
    const seats=face.splice(0,n)
    s.places.push(...seats);rank+=seats.length
   }
+  if(s.swapFriends&&s.places.length>1)[s.places[0],s.places[1]]=[s.places[1],s.places[0]]
   s.ranks=Array.from({length:12},(_,i)=>s.places.indexOf(i))
  }
  s.bankSeats=newBank()
@@ -77,5 +78,8 @@ export function allocateSeats(s,first=false){
   b.releaseDelay=Math.random()*.35
   b.checkTime=.24*Math.random()+(rider.assistance?.46:0)
   if(rider.assistance)b.pause+=.85
+  b.pause+=(rider.fear||0)*.46
+  if(rider.demo){b.miss='';b.pause+=.8}
+  if(rider.repeat)b.speed*=.91
  })
 }

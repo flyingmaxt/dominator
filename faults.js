@@ -1,3 +1,4 @@
+import {jobs,jobOpened,repaired,wear,hourMeter,benchReady,journal} from './workshop.js'
 import {layout} from './platform.js'
 import {record,radio} from './console.js'
 
@@ -42,6 +43,11 @@ const advice={
  pawl:'That pawl is dragging on the rod. Release and relock the restraints to reseat it.',
  weigh:'A guest was shifting on the weigh. Lower the car and weigh again.'
 }
+for(const [i,[id,j]] of Object.entries(jobs).entries()){
+ catalog[id]={code:String(501+i),text:()=>j[1].toUpperCase(),latch:true,inhibit:['load','weigh','fill','launch','run']}
+ repairs[id]={needs:'empty',tests:1,work:j[4]+' replaced.'}
+ advice[id]='Reporting '+j[1].toLowerCase()+'. Requesting an empty station.'
+}
 export function initFaults(s){
  Object.assign(s,{faults:[],faultRate:s.faultRate??0,faultCool:75,wind:8,windBase:8,windFront:null,windHigh:0,windLow:0,
   comps:[0,1].map(i=>({on:true,run:false,ovl:false,temp:96+i*4,hours:6120+i*388})),
@@ -59,6 +65,7 @@ export function raise(s,id,extra={}){
  const f={id,...extra,active:true,acked:false,at:s.time}
  f.code=typeof catalog[id].code==='function'?catalog[id].code(f):catalog[id].code
  f.text=catalog[id].text(f)
+ if(jobs[id])jobOpened(s,f)
  s.faults.unshift(f);s.silenced=false
  if(id==='prox'&&f.cause==='harness'&&s.bar===1)s.bankSeats[f.seat].bar=.86
  s.faultCool=s.time+170
@@ -95,22 +102,31 @@ export function maintReset(s){
  return n
 }
 // Per-seat restraint inputs: bar past minimum closed, and pawl engaged once the car is locked.
-export const proxOK=(s,i)=>s.bankSeats[i].bar===1&&!find(s,'prox',i)?.active
+export const proxOK=(s,i)=>s.bankSeats[i].bar===1&&!(i===6&&s.shop.job?.id==='intermittent'&&s.shop.job.active&&s.plc.scans%41<=11)&&!find(s,'prox',i)?.active
 export const pawlOK=(s,i)=>s.bar===1&&!find(s,'pawl',i)?.active
 // Maintenance has the crew hold the line until the car is empty for a bench repair.
-export const techNeedsEmpty=s=>!!s.tech?.job&&repairs[s.tech.job.id]?.needs==='empty'
+export const techNeedsEmpty=s=>!!s.tech?.job&&(s.shop.player||repairs[s.tech.job.id]?.needs==='empty')
 // The ride is down: the crew unloads rather than reseats when restraints are released.
 export const rideDown=s=>techNeedsEmpty(s)||s.faults.some(f=>f.active&&['wind','valve','brake'].includes(f.id))
-export const entryLocked=s=>s.magnet&&!s.gate&&!find(s,'gate')
+export const entryLocked=s=>s.magnet&&!s.plc.magnetFault&&!s.gate&&!find(s,'gate')
 // UNLOAD GATE magnet energised on a closed gate.
 export const exitLocked=s=>s.exitMagnet!==false&&s.exit===0
-export const homeMade=s=>s.height<.006
+export const homeMade=s=>s.height<.006&&!s.plc.homeFault
 const calm=s=>!s.faults.some(f=>f.active)
 function chance(s,p){
  return s.faultRate>0&&s.time>s.faultCool&&calm(s)&&Math.random()<p*s.faultRate
 }
 // Moments in the cycle where hardware is exercised and can misbehave.
 export function faultEvent(s,name){
+ wear(s,name)
+ // New wear incidents only arise between occupied loads, with faults enabled.
+ if(name==='docked'&&s.parkDay&&s.role==='operator'&&!s.shop.job&&chance(s,.028+Math.min(.07,s.shop.wear.reduce((a,b)=>a+b,0)*.0007))){
+  const ids=Object.keys(jobs)
+  const weights=Object.values(jobs).map(([zone])=>1+Math.min(5,s.shop.wear[['Booth','Carriage','Platform','Air plant'].indexOf(zone)]/12))
+  let ticket=Math.random()*weights.reduce((a,b)=>a+b)
+  const id=ids[weights.findIndex(w=>(ticket-=w)<=0)]||ids[0]
+  raise(s,id);return true
+ }
  if(s.run&&s.scenario&&s.scenario.trigger===name){
   const {id,info}=s.scenario;s.scenario=null;raise(s,id,info)
   if(id==='weigh')s.weightValid=false
@@ -165,15 +181,21 @@ export function weighCells(s,kg){
   })
   return load+(Math.random()-.5)*1.4
  })
+ if(s.plc.drift)s.cells[2]+=108
  const f=find(s,'weigh')
  if(f?.active)s.cells[f.cell]*=f.cause==='cell'?.31:.58+Math.random()*.2
 }
 function tech(s){
  const t=s.tech
- if(!t||s.time<t.until)return
+ if(!t)return
+ if(t.stage==='working'&&s.shop.job===t.job&&!benchReady(s)){
+  t.stage='waiting';t.until=s.time;s.shop.phase='reported';s.shop.note='Repair paused. Restore the service conditions.'
+  radio(s,'Maint',s.shop.note);return
+ }
+ if(s.time<t.until)return
  if(t.stage==='enroute'){
   // A repaired part waiting on its test is not a new job: the tech gives advice instead.
-  const f=s.faults.find(f=>repairs[f.id]&&!f.repaired&&(!repairs[f.id].cause||repairs[f.id].cause===f.cause))
+  const f=s.shop.player&&s.shop.job||s.faults.find(f=>repairs[f.id]&&!f.repaired&&(!repairs[f.id].cause||repairs[f.id].cause===f.cause))
   const other=s.faults.find(f=>advice[f.id])
   if(!f){
    radio(s,'Maint',other?advice[other.id]:'Walked the ride. Nothing wrong that I can find. Heading back.')
@@ -183,6 +205,7 @@ function tech(s){
   radio(s,'Maint',repairs[f.id].needs==='empty'?'I need the car empty and the key in MAINT. Told the crew to hold the line.':'On the platform now. Working on it.')
  }
  if(t.stage==='waiting'){
+  if(s.shop.player||jobs[t.job.id]&&!benchReady(s))return
   const r=repairs[t.job.id]
   if(r.needs==='empty'&&!(s.key==='maint'&&s.count===0&&s.phase==='idle'&&s.height<.006)){
    if(s.key==='maint'&&s.count===0&&!t.toldDown){t.toldDown=true;radio(s,'Maint','Car is empty, but I need it sitting on the station. Bring it down with Operator Down or MAINT DOWN.')}
@@ -199,6 +222,8 @@ function tech(s){
   if(f.id==='prox'||f.id==='pawl'){remove(s,f)}
   if(f.id==='weigh')f.repaired=true
   if(f.id==='valve'){f.repaired=true;f.active=true}
+  if(s.shop.job===f)repaired(s,f)
+  else journal(s,r.work+(r.done?r.done(f):''))
   s.testRequired+=r.tests
   radio(s,'Maint',r.work+(r.done?r.done(f):'')+(r.tests&&f.id!=='valve'?' Run '+(r.tests>1?r.tests+' test cycles':'a test cycle')+' before reopening.':''))
   s.tech=null
@@ -206,18 +231,19 @@ function tech(s){
 }
 export function callTech(s){
  if(s.tech){radio(s,'Maint',s.tech.stage==='enroute'?'Already on the way.':s.tech.stage==='waiting'?'Still waiting on you. Car empty, key in MAINT.':'Working on it.');return}
- s.tech={stage:'enroute',until:s.time+17+Math.random()*14}
+ s.tech={stage:'enroute',started:s.time,until:s.time+17+Math.random()*14}
  radio(s,'Maint','Copy. Heading to Dominator now.')
 }
 // Continuous plant behaviour: compressors, wind, gate re-latch and pending releases.
 export function faultTick(s,dt){
+ hourMeter(s,dt)
  const air=s.air
  for(const [i,c] of s.comps.entries()){
   const running=c.run
-  c.run=s.power&&c.on&&!c.ovl&&air<(c.run?.999:.962+i*.012)
-  if(c.run&&!running){s.event('motor');record(s,'COMP '+(i+1)+' START')}
+  c.run=s.power&&c.on&&!c.ovl&&!c.failed&&air<(c.run?.999:.962+i*.012)
+  if(c.run&&!running){s.pneumatics.starts[i]++;s.event('motor');record(s,'COMP '+(i+1)+' START')}
   if(!c.run&&running)record(s,'COMP '+(i+1)+' STOP')
-  c.temp+=((c.ovl?95:c.run?212:96)-c.temp)*dt*(c.ovl?.032:.02)
+  c.temp+=((c.ovl?95+(s.pneumatics.ambient-22):c.run?212+(s.pneumatics.ambient-22)*1.8:96+(s.pneumatics.ambient-22))-c.temp)*dt*(c.ovl?.032:.02)
   if(c.run){c.hours+=dt/3600;if(s.role==='operator'&&chance(s,.0011*dt)){c.ovl=true;c.run=false;c.temp=252;raise(s,'comp',{unit:i,seat:i})}}
  }
  // Gusts ride on a slowly wandering base. A front occasionally pushes past the limit.

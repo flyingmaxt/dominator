@@ -1,3 +1,4 @@
+import {proof} from './controller.js'
 import {boothSignal,seen} from './riders.js'
 import {catalog,find,short,blocks,faultReset,maintReset,proxOK,pawlOK,entryLocked,exitLocked,faultEvent,settle,techNeedsEmpty,rideDown} from './faults.js'
 
@@ -46,9 +47,9 @@ export const lowered=s=>['weighing','weighed','charging','fillhold','armed','del
 export function inputs(s){
  return [
   ['I:1/00','CONTROL POWER',s.power],['I:1/01','BOOTH E-STOP OK',!s.stopPressed],
-  ['I:1/02','PLATFORM E-STOP OK',!s.platformStop],['I:1/03','SAFETY RELAYS OK',!s.stop&&!find(s,'relay')?.active],
+  ['I:1/02','PLATFORM E-STOP OK',!s.platformStop],['I:1/03','SAFETY RELAYS OK',s.plc.k2&&!s.stop&&!find(s,'relay')?.active],
   ['I:1/04','ENTRY GATE CLOSED',s.entrance===0],['I:1/05','ENTRY GATE LOCKED',s.entrance===0&&entryLocked(s)],
-  ['I:1/06','EXIT GATE CLOSED',s.exit===0],['I:1/07','CARRIAGE HOME',s.height<DOCK],
+  ['I:1/06','EXIT GATE CLOSED',s.exit===0],['I:1/07','CARRIAGE HOME',s.height<DOCK&&!s.plc.homeFault],
   ['I:1/10','ALL SEATS CLOSED',allClosed(s)],['I:1/11','ALL PAWLS LOCKED',allLocked(s)],
   ['I:1/12','ENABLE PB',!!s.clearHeld],['I:1/13','WIND BELOW LIMIT',s.wind<30],
   ['I:1/14','SUPPLY PRESSURE OK',s.air>.9],s.drop?['I:1/15','TOP BRAKE PRESSURE',!find(s,'brake')]:['I:1/15','LAUNCH VLV CLOSED',!find(s,'valve')?.active&&!driving(s)&&!(s.valveTravel>.01)],
@@ -87,7 +88,13 @@ const emptyIssue=s=>s.count?'CAR OCCUPIED':s.entrance>0||s.exit>0?'GATE OPEN':''
 export function inhibit(s,k){
  const p=s.phase,m=maint(s)
  if(k==='stop'||k==='lights')return ''
+ if(s.duty?.stage==='filed')return 'STATION CLOSED'
+ if(s.duty?.stage==='opening'&&!s.duty.shop&&['mode','weigh','bars','jogUp'].includes(k))return 'STARTUP CHECK DUE'
+ if(s.tech?.stage==='working'&&s.shop.job&&['mode','bars','weigh','jogUp'].includes(k))return 'SERVICE ACTIVE'
+ if(s.shop.player&&k==='mode'&&s.modeKey==='maint')return 'SERVICE SIGNOFF DUE'
+ if(k==='program'&&s.plc.keyFault)return 'SELECTOR INPUT FAULT'
  if((k==='mode'||k==='power')&&s.loadingMotion)return 'RESTRAINTS MOVING'
+ if(k==='mode'&&!s.power&&s.modeKey==='maint'&&(s.testRequired||s.shop.job))return 'SERVICE CHECK DUE'
  if(k==='mode')return s.power&&p!=='idle'?'CYCLE ACTIVE':!s.power||m?modeBack(s):s.count?'CAR OCCUPIED':s.called&&!s.done&&(s.gate>0||!s.magnet)?'GATE NOT LOCKED':''
  if(k==='power')return s.power&&p!=='idle'?'CYCLE ACTIVE':''
  if(!s.power)return 'POWER OFF'
@@ -136,6 +143,7 @@ export function inhibit(s,k){
   if(s.run&&s.program==='auto'&&s.role==='operator'&&s.faults.some(f=>f.id!=='weigh'||f.cause!=='rider'))return 'CLEAR ALARMS FIRST'
   if(s.ventOpen)return 'VENT VALVE OPEN'
   if(p==='weighing')return 'WEIGH IN PROGRESS'
+  if(!s.plc.k2)return 'K2 NOT READY'
   if(s.run&&!s.done&&(p==='boarding'||p==='idle')&&!entryLocked(s))return platformIssue(s)
   if(s.restraintMotion)return 'RESTRAINTS MOVING'
   if(p!=='idle'&&p!=='weighed')return 'CYCLE ACTIVE'
@@ -158,7 +166,7 @@ export function inhibit(s,k){
   if(p!=='armed')return p==='charging'?'TANK FILLING':['delay','lift','summit','flight','bounce','return'].includes(p)?'CYCLE ACTIVE':'TANK NOT CHARGED'
   if(s.tank<s.targetTank-.001)return 'TANK BELOW SETPOINT'
   if(s.ventOpen)return 'VENT VALVE OPEN'
-  return restraintIssue(s)||(m?emptyIssue(s):platformIssue(s))||blocks(s,'launch')
+  return restraintIssue(s)||(m?emptyIssue(s):platformIssue(s))||blocks(s,'launch')||proof(s)
  }
  return 'UNAVAILABLE'
 }
@@ -263,10 +271,15 @@ export function request(s,k,internal=false){
  if(k==='weigh'||k==='vent')s.coverAt[k]=s.time
  const issue=internal?inhibit(s,k):reason(s,k)
  if(issue){
+  // Show a rejected detent at the hardware. It cannot start a delayed action.
+  if(!internal&&['bars','mode','power','program'].includes(k)){
+   s.plc.rejected=k;s.plc.returnAt=s.time+.32
+  }
   s.notice=label(k)+' · '+issue;s.noticeUntil=s.time+3.5
   record(s,s.notice)
   return false
  }
+ if(s.plc.rejected===k)s.plc.rejected=null
  s.notice='';s.noticeUntil=0
  if(k==='reset'||k==='fault')s.resetAt=s.time
  if(k==='mreset')s.maintResetAt=s.time
@@ -289,14 +302,14 @@ export function request(s,k,internal=false){
   case 'mreset':{const n=maintReset(s);msg=n?'MAINT RESET · '+n+' CLEARED':'MAINT RESET';break}
   case 'power':
    if(s.power){s.setKey('off');msg='CONTROL POWER OFF'}
-   else{s.setKey(s.modeKey);s.bootUntil=s.time+3.6;s.powerCycled=true;msg='CONTROL POWER ON'}
+   else{s.setKey(s.modeKey);s.plc.starts++;s.bootUntil=s.time+3.6;s.powerCycled=true;msg='CONTROL POWER ON'}
    break
   case 'mode':
    s.modeKey=s.modeKey==='run'?'maint':'run'
    if(s.power)s.setKey(s.modeKey)
    msg='MODE '+s.modeKey.toUpperCase();break
   case 'lights':s.lights=!s.lights;msg='WORK LIGHTS '+(s.lights?'ON':'OFF');break
-  case 'lamp':s.lampUntil=s.time+2.4;break
+  case 'lamp':s.lampUntil=s.time+2.4;if(s.duty&&!s.plc.dark)s.duty.lamps=true;break
   case 'vent':
    s.sequence=false;s.ventOpen=!s.ventOpen
    if(s.ventOpen&&['charging','fillhold','armed'].includes(s.phase)){s.hold=0;s.mode('vent')}
@@ -356,7 +369,7 @@ export function request(s,k,internal=false){
 }
 // Touchscreen softkeys that are not page tabs. Returns the operator message.
 export function touchKey(s,k){
- if(s.role!=='operator'||!s.power||s.time<s.bootUntil)return ''
+ if(s.role!=='operator'||!s.power||!s.plc.link||s.time<s.bootUntil)return ''
  const m=maint(s)
  const say=(text,ok=true)=>{s.notice=text;s.noticeUntil=s.time+3.5;record(s,text);return ok?text:''}
  if(k==='ack'){for(const f of s.faults){if(!f.acked)record(s,'F'+f.code+' ACK',true);f.acked=true}s.silenced=true;return say('ALARMS ACKNOWLEDGED')}
@@ -416,7 +429,7 @@ const available={
  return:s=>!inhibit(s,'return')&&!s.slowDown
 }
 export function lampState(s,k){
- if(!s.power||s.time<s.bootUntil)return 'off'
+ if(!s.power||s.time<s.bootUntil||k==='weigh'&&s.plc.dark)return 'off'
  if(s.stop&&k!=='reset')return 'off'
  if(running[k]?.(s))return 'on'
  if(s.run&&s.program==='auto'&&(k==='fill'||k==='boost'))return 'off'

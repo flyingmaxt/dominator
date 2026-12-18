@@ -2,7 +2,27 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — flexible station controls
+## Latest session — station operations and maintenance
+
+The user requested the six realism upgrades and a playable maintenance simulation using the evidence already available. All new procedures, fault codes, controller delays, air coefficients, case details and repair times are game assumptions. Keep guest and staff information off the six PanelView pages. The **Station** book is separate from the photographed controls.
+
+### Where to work
+
+- `controller.js` scans simulated contacts every fourth 240 Hz step. K2 pickup and gate and seat confirmation take several scans. Raw stops and interlocks still act between scans. `console.js` checks K2 for WEIGH and the sampled proof for BOOST. `desk.js` shows momentary attempts even on rejected selector moves. `terminal.js` drops touch regions during a link loss.
+- `air.js`, `sim.js` and `faults.js` track thermal response, air demand, leakage, fill valve travel, four post extensions, drag and summit brake response. The last six fields of the trace CSV are tank and receiver °C, full charge equivalents, valve fraction and two controller words. See REALISM.md for updated sample runs. `world.js` and `look.js` add rain, wet paving, work areas, technician movement and camera framing.
+- `operations.js` manages operator opening, last riders, seat reservations, closing, acknowledgment and announcements. `station.js` renders Rounds, Service, Plant, PA and History. `main.js` starts the selected shift with `book.start`. Opening tests begin dark with MAINT selected. Turn on the work lights, power up, test the lamps, confirm the walk and all seats, sign the inspection and complete the empty test. Expert hides coaching. README.md covers the controls and closing procedure.
+- `passengers.js` generates guest traits and nine party encounters. Use I as attendant at the gate. The AI resolves them on other posts. See `riders.js` and `shift.js` for the final visual check, ENABLE withdrawal and cancellation before launch. N acknowledges a visible signal from the booth. It cannot replace DOWN. Unanswered signals can repeat. The prior late STOP incident did not recur in either seeded run below.
+- `public-address.js` uses bundled clips from `pa/`. The five original scripts are rendered with FFmpeg's Carnegie Mellon Flite slt voice by `python3 pa/generate.py`. Regeneration is optional. The build embeds the MP3s. Optional MediaRecorder playback is local, initiated by a click and limited to 12 seconds. Switching away cancels capture. There is no transcription or upload.
+- `workshop.js` owns 11 practice jobs F501–F511 and five player takeovers for preexisting faults. `faults.js` applies symptoms and handles NPC service. Maintenance uses the operator simulation with an assigned order and Crew camera. The player selects one of four locations, an instrument and a part through Service. The on-screen technician moves to the location. Repairs require an empty docked car in MAINT. Following the repair, reset the fault, run the required empty tests, release, sign off and select RUN. The original launch valve still requires its MAINT screen test, keyed reset and two empty cycles. A receiver leak can leave the supply below the FILL threshold until the compressors catch up.
+- With equipment faults enabled, wear can produce additional orders on return to the dock during operator park days. Local storage keys `dominator-service-v1-0` and `dominator-service-v1-1` hold service counters, wear and up to 40 entries per tower. History shows the latest 20. Current work orders and entire shifts are not persisted.
+
+### Verification
+
+Rebuilt `dist/Dominator.html` using `node build.cjs`. Ran `npm test` and separate AUTO and MANUAL `node soak.mjs 2 4` runs with SEED=2322096168. In tower order, AUTO completed 72 and 75 passenger cycles, MANUAL 73 and 75. Across 16 simulated tower-hours there were 3,095 riders, 31 empty tests, no stalls and no dispatch against STOP. The standard soak exercises the original scripted booth. `systems-tests.mjs` separately covers park-day operation, all practice jobs, older bench repairs, opening and closing, passenger encounters, PA, late STOP and returning occupied cars.
+
+Headless Chromium with software WebGL covered the high-quality booth and all six terminal screens, the attendant view, opening checks and a maintenance shift through sign-off. Also tested bundled PA audio, a browser-generated microphone stream and permission denial. Real hardware performance, a physical microphone and real ride accuracy are unverified.
+
+## Previous session — flexible station controls
 
 The user wants to press any panel control and have the simulator decide whether the action is possible. The timing and allowed combinations below are gameplay choices based on the user's description. Actual Dominator PLC logic remains unverified.
 

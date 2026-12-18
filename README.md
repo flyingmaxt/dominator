@@ -4,13 +4,34 @@ Open Dominator.html (dist/Dominator.html in the source) in a modern browser with
 
 ## Start a shift
 
-Pick Space Shot for the red launch or Turbo Drop for the green lift and drop. Work in the booth, check seats on the platform or ride as a guest. The other positions are staffed by the simulation. Guest view follows the front of the queue to a seat and out again. In Rider view you can also choose any of the 12 seats.
+Pick Space Shot for the red launch or Turbo Drop for the green lift and drop. Work in the booth, check seats on the platform, take a maintenance call or ride as a guest. The other positions are staffed by the simulation. Guest view follows the front of the queue to a seat and out again. In Rider view you can also choose any of the 12 seats.
 
-The default shift starts in AUTO with equipment faults off. Expand **Park hours, crowds & weather** for opening tests, last riders, attendance, gusts, assistance practice or a closed second tower. The opening booth scenario starts in MAINT. Complete an empty manual cycle, release restraints and turn the key to RUN. In the last-riders scenario arrivals stop at 22:00 and each queue drains. These hours are game settings.
+The default shift starts in AUTO with equipment faults off. Expand **Park hours, crowds & weather** for opening tests, last riders, attendance, gusts, assistance practice or a closed second tower. Select **Expert** to hide the coaching overlays and rely on the hardware, monitor and crew signals. In the last-riders scenario arrivals stop at 22:00 and each queue drains. These hours are game settings.
 
-**Shift log** compares both towers. Use it to hold admissions, change jobs at an empty station, switch towers while both are clear, or adjust speed, captions, camera movement, immersive view and the monitor. The height graph covers 90 seconds. CSV exports include approximately four minutes of simulation at 60 Hz plus phase changes. Positive velocity is upward. New shift resets both towers and their counters. Resume keeps the current shift.
+**Shift log** compares both towers. Use it to hold admissions, change jobs at an empty station, switch towers while both are clear, or adjust speed, captions, camera movement, immersive view and the monitor. The height graph covers 90 seconds. CSV exports include approximately four minutes of simulation at 60 Hz plus phase changes. Positive velocity is upward. New shift resets the shift counters for both towers. Service records and equipment wear carry over on this browser when local storage is available. Resume keeps the current shift.
 
 Drag to look, scroll to zoom, and use WASD or the touch stick to move. Press B to walk back to your post and P to pause.
+
+## Station book
+
+Open **Station** while on duty. The simulation keeps running. The speed button cycles through 1×, 3× and 6×. Use **Plant** for controller inputs, output changes, contact states, temperatures and air use. The PanelView stays dedicated to ride equipment.
+
+- **Opening** — Choose opening tests and Booth operator. The booth starts dark with MAINT selected. Switch on the work lights with **L**, turn on control power, wait for self-test and press the white lamp test. In **Rounds**, inspect the platform and gates, confirm all twelve seats and sign the inspection. Run the empty test below and return the key to RUN.
+- **During service** — In **Rounds**, relieve the attendant between loads with the gate secured. To keep up to four seats empty, select them on an empty car in MAINT. All twelve restraints still require proof.
+- **Closing** — Stop admissions in **Rounds** or let the park clock reach closing time. Finish the queue and unload the last car. Sweep the station, collect belongings, turn off control power and work lights, then file the night report.
+- **Communication** — Press **N** to acknowledge a visible hand signal. Acknowledging STOP does **not** cancel the cycle. Respond with DOWN. Use **PA** to play boarding, loose article, delay, exit and closing announcements. Cooperative guests can respond to the recorded messages. With sound on, **Record announcement** requests microphone permission. Select it again to play back, or wait 12 seconds. Custom audio stays in this browser and is discarded after playback. The game does not interpret speech.
+
+## Playing maintenance
+
+Choose a **Maintenance case** on the shift screen and start **Maintenance**. This post uses the service book and the shared booth controls. The Crew camera follows the technician. To handle an eligible fault during a regular booth shift, open **Station → Service** and take the order before the automatic repair starts.
+
+1. Read the work order and wait for the crew to arrive. The simulated car must be at home, empty, released and depressurized in MAINT with gates shut.
+2. Pick a location, take a measurement and read the finding. Match the replacement part to the symptom. For a first practice run, try **Seat contact dropout → Carriage → Contact trace → Proximity switch**.
+3. Wait for the repair. Clear the alarm with **Z** when permitted. Some legacy faults also require the maintenance reset key or a valve test on the MAINT screen.
+4. **Empty test** — Use the booth in MAINT. Lock with **R**, weigh with **V**, wait for supply pressure to recover if needed, fill with **F** and hold **Space** for BOOST once ready. At home, release with **R**. Repeat if tests remain.
+5. Sign off in **Service** and turn the key to RUN. **History** shows accumulated use, component wear and recent service entries for this tower.
+
+The cases, diagnostics, parts and test requirements are fictional gameplay. These instructions only apply to the simulator.
 
 ## Graphics and sound
 
@@ -25,6 +46,8 @@ Sound adds a midway bed of crowd babble, birdsong and a passing coaster. Riders 
 Each tower starts with an empty queue. Guests enter from the covered midway, walk all three lanes with two U-turns, follow the feeder lane and stop at the boarding mark. New guests keep arriving while the previous group rides. The first full group takes about a minute to reach the gate. The first-person task panel shows the first guest’s remaining distance, then the number of riders waiting at the gate.
 
 Choose **Watch queue** to follow the lead guest. Drag to orbit and scroll to zoom. The queue cameras hide canopy fabric to reveal the paths below. Back to post returns to your original position. **6× speed** advances both simulated towers while the group approaches. Normal speed and first-person view resume automatically when the group is ready. Queue lengths, arrival rates, group sizes and walking speeds are game estimates.
+
+At the front of the line, watch for height questions, groups asking to wait together, seat requests, loose shoes, buckle demonstrations, repeat riders, extra boarding time, mixed-up seats and forgotten wallets. As attendant, use **I** to handle the conversation. In the booth, let the simulated attendant resolve it. Use **Rider issues** to practice a particular situation.
 
 ## Booth operator
 
@@ -195,6 +218,10 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - drag.js projects the mouse movement onto the gate handle’s arc.
 - boarding.js models individual harness and belt positions, guest timing, missed steps, teammate corrections and switch readouts.
 - inspection.js measures pulls relative to screen height and animates recoil. Pull travel and resistance are game effects.
+- controller.js scans contacts and relay states. air.js models temperatures, flow and pressure response.
+- station.js presents the Station book. operations.js manages duty and signals. workshop.js defines work orders and component wear.
+- passengers.js handles parties and gate encounters. public-address.js plays the bundled PA and optional local microphone audio. The original scripts in pa/generate.py use FFmpeg with Carnegie Mellon Flite's slt voice to regenerate the bundled clips.
+- systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.
 - look.js holds the sky shader, environment lighting, weathering shader patch, grass and paving textures, view-following shadow and the post-processing chain with its automatic quality fallback.

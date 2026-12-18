@@ -1,3 +1,5 @@
+import {stationBook} from './station.js'
+import {acknowledge} from './operations.js'
 import {startDay,clock,toggleTower,scenario} from './day.js'
 import {controls,bounds} from './booth.js'
 import {lcdWindow} from './desk.js'
@@ -51,6 +53,9 @@ function initSound(){
  audio=new AudioContext();master=audio.createGain();master.gain.value=.4;master.connect(audio.destination)
  // Sounds from outside the booth pass through one filter that closes when you are behind glass.
  outside=audio.createBiquadFilter();outside.type='lowpass';outside.frequency.value=12000;outside.Q.value=.4;outside.connect(master)
+ const reflection=audio.createDelay(.5),level=audio.createGain()
+ reflection.delayTime.value=.114;level.gain.value=.13
+ outside.connect(reflection).connect(level).connect(master)
  white=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate)
  {const d=white.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=.97*b+.03*w;d[i]=w*.55+b*3.2}}
  crowdBed=parkBed()
@@ -200,6 +205,10 @@ function rideSound(i,k){
 }
 function sound(k){
  if(!audio||!enabled)return
+ if(k==='pickup'||k==='dropout'){
+  tone(k==='pickup'?173:129,.057,.072,0,69);noise(.024,2800,.135)
+  tone(476,.035,.026,.019,216)
+ }
  if(k==='motor'){tone(38,.77,.07,0,116);noise(.25,420,.13)}
  if(k==='detent'){tone(480+Math.random()*65,.043,.068,0,117);noise(.036,2500,.13)}
  if(k==='ratchet'){for(let j=0;j<4;j++){noise(.064,2700,.23,j*.045);tone(433-37*j,.064,.09,j*.045,158)}}
@@ -208,6 +217,7 @@ function sound(k){
  if(k==='barStop'){noise(.072,1800,.53);tone(187,.115,.24,0,89);tone(553,.14,.08,.022,306)}
  if(k==='settle'){noise(.079,1440,.32);tone(149,.106,.112,0,64)}
  if(k==='step'){noise(.14,520,.26);tone(96,.11,.068,0,40)}
+ if(k==='buttonUp'){noise(.028,3300,.13);tone(645,.06,.056,0,280)}
  if(k==='click'){noise(.064,4450,.42);tone(327,.08,.24,0,81);noise(.06,1900,.32,.093)}
  if(k==='hinge'){noise(1.3,790,.071);tone(565,.47,.021,0,394);tone(323,.65,.023,.43,249)}
  if(k==='latch'){noise(.17,1900,.44);tone(178,.2,.2,0,57);tone(611,.09,.07,.051,219)}
@@ -260,6 +270,7 @@ function choose(n){
 }
 selectors.forEach((b,i)=>b.onclick=()=>choose(i))
 function showRoles(){
+ book.stop()
  if(!readout.hidden)zoomLCD(false)
  choose(active);id('cancelShift').hidden=!started;roles.showModal();suspend()
 }
@@ -271,7 +282,7 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  watching=fast=false;document.body.classList.remove('watching')
  initSound();roles.close();foot.reset();clearPress();active=pending;started=true
  faultsOn=id('risk').value
- states.forEach((_,i)=>states[i]=new Shift(!!i,k=>rideSound(i,k),i===active?b.dataset.job:'staff'))
+ states.forEach((_,i)=>states[i]=new Shift(!!i,k=>rideSound(i,k),i===active?(b.dataset.job==='maintenance'?'operator':b.dataset.job):'staff'))
  const current=states[active],other=states[1-active]
  current.program=id('programPick').value
  states.forEach((s,i)=>Object.defineProperty(s,'neighbor',{value:states[1-i]}))
@@ -283,7 +294,8 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  // Both towers' guests behave the same way. Practice picks one problem for every load.
  states.forEach(s=>{s.issueRate=ISSUE_RATES[guests]??ISSUE_RATES.normal})
  if(!(guests in ISSUE_RATES))current.forceIssue=guests
- if(current.role==='staff')current.faultRate=0
+ if(b.dataset.job==='maintenance')current.faultRate=0
+ else if(current.role==='staff')current.faultRate=0
  else scenario(current,faultsOn)
  document.body.classList.toggle('guest',current.role==='staff')
  id('seatChoice').value=current.role==='staff'?'-1':'1'
@@ -292,7 +304,15 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  sim=states[active];errorUntil=gaugeTime=0;gauges.length=0;previous=0
  id('job').textContent=(active?'Turbo Drop':'Space Shot')+'  /  '+(sim.runningDesk?'Operator':'Load attendant')
  id('job').style.borderColor=active?'#27ccaf':'#f45456'
+ book.start(sim,b.dataset.job)
+ guided=!sim.expert
+ document.body.classList.toggle('expert',sim.expert)
+ set(id('hints'),guided?'Hints on':'Hints off');id('hints').setAttribute('aria-pressed',String(guided))
  view?.select(active);foot.spawn();firstPerson()
+ if(b.dataset.job==='maintenance'||sim.duty.stage==='opening'){
+  if(b.dataset.job==='maintenance')id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / Maintenance'
+  foot.end();view?.camera('crew');$('main').dataset.mode='crew';cams.forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.icon==='crew')))
+ }
  if(sim.role==='staff'){
   id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / Guest'
   foot.end();cams[4].click()
@@ -300,6 +320,7 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>{
  paint();sound('click')
  if(paused)pause()
 }
+const book=stationBook(()=>sim,{blocked,phone:callMaint,enabled:()=>enabled})
 let warning=''
 const foot=platform(()=>sim,view,()=>blocked()||watching,{
  init:initSound,release:clearPress,guided:()=>guided,
@@ -350,7 +371,7 @@ for(let i=0;i<12;i++)id('seatChoice').add(new Option('Seat '+pad(i+1)+' · '+['F
 id('seatChoice').value=1
 const log=id('log')
 function postFree(s){
- return s.phase==='idle'&&!s.loadingMotion&&!s.count&&!s.done&&!s.bar&&!s.stop&&!s.pull&&!s.gripping&&!s.tech&&!s.faults.length&&s.run&&!s.testRequired
+ return !s.shop.job&&!s.opening&&!s.closing&&s.phase==='idle'&&!s.loadingMotion&&!s.count&&!s.done&&!s.bar&&!s.stop&&!s.pull&&!s.gripping&&!s.tech&&!s.faults.length&&s.run&&!s.testRequired
 }
 function profile(){
  const canvas=id('heightChart'),ctx=canvas.getContext('2d')
@@ -409,12 +430,14 @@ id('logClose').onclick=()=>log.close()
 id('immersive').onchange=()=>document.body.classList.toggle('immersive',id('immersive').checked)
 function relief(swap){
  const job=sim.role
+ book.open(null)
  if(watching)observe(false)
- foot.reset();sim.body=null;sim.pushing=false
+ book.stop();foot.reset();sim.body=null;sim.pushing=false
  if(swap){
   const next=states[1-active]
   next.faultRate=sim.faultRate;sim.faultRate=0;sim.role='staff'
   active=1-active;sim=next;sim.role=job
+  if(!sim.duty)book.start(sim,job)
  }else sim.role=job==='operator'?'attendant':'operator'
  if(sim.role!=='operator'&&sim.scenario&&!['gate','prox'].includes(sim.scenario.id))sim.scenario=null
  id('job').textContent=(active?'Turbo Drop':'Space Shot')+' / '+(sim.runningDesk?'Operator':'Load attendant')
@@ -438,7 +461,7 @@ id('plc').onclick=()=>zoomLCD(true)
 id('closeLCD').onclick=()=>zoomLCD(false)
 readout.onclick=e=>{if(e.target===readout)zoomLCD(false)}
 function touch(k){
- if(!sim.power||sim.time<sim.bootUntil)return
+ if(!sim.power||!sim.plc.link||sim.time<sim.bootUntil)return
  if(k.startsWith('page')){sim.page=Number(k.slice(4));sim.historyPage=0}
  else if(k==='prev'||k==='next'){
   const list=sim.showHistory?sim.history.filter(r=>r.alarm):sim.faults
@@ -502,12 +525,20 @@ function press(k){
  const keyed=['power','mode','lights','mreset'].includes(k)||k==='vent'&&sim.cover.vent
  sound(rotary?'detent':keyed?'key':'click')
  errorUntil=0;warning=''
- if(k!=='boost')clearPress()
+ if(['stop','return','power','mode'].includes(k))clearPress()
  if(k==='boost'&&sim.ready&&(!sim.run||sim.program==='manual')){held=true;sim.noticeUntil=0;return}
  if(!sim.action(k)){errorUntil=sim.time+3;warning=sim.notice;sound('deny')}
  paint()
 }
 function bind(el,k){
+ el.addEventListener('pointerdown',e=>{
+  if(!blocked()&&e.button===0&&sim.role==='operator')sim.plc.keys[e.pointerId]=k
+ })
+ const release=e=>{
+  if(sim.plc.keys[e.pointerId]){delete sim.plc.keys[e.pointerId];sound('buttonUp')}
+ }
+ el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release)
+ el.addEventListener('pointerleave',release)
  if(k==='boost'){
   el.onpointerdown=e=>{if(e.button===0){el.setPointerCapture(e.pointerId);press(k)}}
   el.onlostpointercapture=el.onpointercancel=el.onpointerup=clearPress
@@ -522,24 +553,26 @@ id('look').onlostpointercapture=id('look').onpointerup=id('look').onpointercance
 id('look').oncontextmenu=e=>e.preventDefault()
 const cams=[...document.querySelectorAll('.views button')]
 cams.forEach(b=>b.onclick=()=>{if(blocked()||!sim.runningDesk)return;look=false;view?.camera(b.dataset.icon);$('main').dataset.mode=b.dataset.icon;cams.forEach(c=>c.setAttribute('aria-pressed',String(b===c)));paint()})
-function suspend(){foot.reset();clearPress();if(audio){if(blocked())audio.suspend();else audio.resume()}}
+function suspend(){if(blocked())book.stop();foot.reset();clearPress();if(audio){if(blocked())audio.suspend();else audio.resume()}}
 function pause(){
  paused=!paused;overlay.hidden=!paused;updateButton('pause',paused?'play':'pause',paused?'Resume':'Pause');suspend()
 }
 id('pause').onclick=id('resume').onclick=pause
 id('guide').onclick=()=>{help.showModal();suspend()}
 id('close').onclick=()=>help.close();help.onclose=suspend
-id('sound').onclick=()=>{enabled=!enabled;if(enabled)initSound();if(master)master.gain.value=enabled?.4:0;updateButton('sound',enabled?'speaker':'mute',enabled?'Mute sound':'Enable sound');sound('tick')}
+id('sound').onclick=()=>{enabled=!enabled;if(!enabled)book.stop();if(enabled)initSound();if(master)master.gain.value=enabled?.4:0;updateButton('sound',enabled?'speaker':'mute',enabled?'Mute sound':'Enable sound');sound('tick')}
 if(!document.fullscreenEnabled)id('full').hidden=true
 id('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
 document.onfullscreenchange=()=>updateButton('full','full',document.fullscreenElement?'Exit full screen':'Full screen')
-window.addEventListener('blur',clearPress)
+window.addEventListener('blur',()=>{sim.plc.keys={};book.stop();clearPress()})
 document.addEventListener('visibilitychange',()=>{foot.reset();clearPress();previous=0})
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.metaKey||e.ctrlKey||help.open||roles.open||log.open||e.target.tagName==='SELECT')return
  const k=e.key.toUpperCase()
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
+ if(k==='ESCAPE'&&!id('book').hidden&&readout.hidden){book.open(null);return}
+ if(k==='N'&&sim.role==='operator'&&!blocked()){if(acknowledge(sim))sound('tick');return}
  if(k==='H'&&sim.role==='operator'){zoomLCD(readout.hidden);return}
  if(!readout.hidden){
   if(k==='P'){zoomLCD(false);pause();return}
@@ -645,11 +678,12 @@ function paint(){
  set(id('attendant'),sim.stop?'Crew holding':p==='checking'?'Crew checking restraints':['unlockExit','openExit','unloading','closeExit','lockExit'].includes(sim.task)?'Crew unloading':sim.done?'Crew standing by to unload':sim.clearHeld?'Crew holding ENABLE':sim.crewClear?'Crew all clear':p==='boarding'?'Crew boarding a group':['release','open','close','latch','relatch'].includes(sim.task)?'Crew working the load gate':'Crew in the safe zone')
  id('hw-stop').title=sim.stopPressed?'Release emergency stop':'Emergency stop'
  id('hw-stop').setAttribute('aria-label',id('hw-stop').title)
- paintRadio();paintFeed()
+ paintRadio();paintFeed();book.paint()
  id('look').hidden=!['operator','booth'].includes($('main').dataset.mode)||sim.height<1
  const d=Math.max(0,Math.min(.1,sim.time-gaugeTime))
  gaugeTime=sim.time
  ;[sim.tank*.75,sim.air*.85].forEach((v,i)=>{
+  v+=.00065*Math.sin(sim.time*48+i)*Number(sim.comps.some(c=>c.run))+.002*sim.pneumatics.exhaust*Math.sin(sim.time*21)
   let g=gauges[i]
   if(g===undefined)g=gauges[i]={reading:v,speed:0}
   for(let j=0;j<8;j++){
@@ -673,7 +707,7 @@ function loop(now){
   if(wind){
    const now=audio.currentTime,travelling=Math.abs(sim.v),inside=!!(foot.get()||['operator','booth'].includes($('main').dataset.mode))&&sim.runningDesk&&!watching
    const rider=$('main').dataset.mode==='rider'&&sim.runningDesk
-   const hiss=filling(sim)?.04+.17*Math.min(1,(sim.flow||0)*4):.012+.001*sim.wind
+   const hiss=(filling(sim)?.04+.17*Math.min(1,(sim.flow||0)*4):.012+.001*sim.wind)+sim.pneumatics.leak*5+(sim.weather==='rain'?(inside?.018:.058):0)
    wind.gain.setTargetAtTime(hiss+travelling*(rider?.028:inside?.005:.014),now,.135)
    rumble.gain.setTargetAtTime(.012+travelling*.011+(sim.phase==='lift'?.14:0),now,.15)
    const running=sim.comps?sim.comps.filter(c=>c.run).length:sim.power&&sim.air<.995?2:0

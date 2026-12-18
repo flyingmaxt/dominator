@@ -1,3 +1,7 @@
+import {admitParty,resolveParty} from './passengers.js'
+import {newShop,wear,journal} from './workshop.js'
+import {newController,scan} from './controller.js'
+import {newAir,airStep} from './air.js'
 import {initConsole,request,record,sample,pending,operatorHint,inhibit,lbs,psi,driving} from './console.js'
 import {initFaults,faultTick,faultEvent,find,settle,raise,weighCells,callTech,blocks,techNeedsEmpty} from './faults.js'
 import {newBank,allocateSeats,planBoarding,seatGuests,correction,autoRepair} from './boarding.js'
@@ -24,6 +28,7 @@ export class Shift extends Simulator{
   initConsole(this);initFaults(this);initRiders(this)
   this.program=role==='operator'?'manual':'auto'
   this.stats={dispatches:0,interval:0,last:null,downtime:0,wait:0,served:0,seconds:{}}
+  this.shop=newShop();this.plc=newController();this.pneumatics=newAir()
   this.loadingMotion=null;this.valveTravel=0;this.posts=0;this.closed=false
  }
  trip(){this.sequence=false;this.slowDown=false;return super.action('stop')}
@@ -50,7 +55,7 @@ export class Shift extends Simulator{
  }
  get lockSelected(){return this.restraintMotion?this.restraintMotion==='locking':this.bar>.5}
  moveRestraints(motion){
-  if(motion==='locking')this.relock=false
+  if(motion==='locking'){this.relock=false;wear(this,motion)}
   else this.releasing=this.bankSeats.map(b=>[b.bar,b.belt])
   if(!this.run||this.done||this.phase!=='boarding'&&!this.gate&&this.magnet){
    this.mode(motion);return
@@ -88,7 +93,10 @@ export class Shift extends Simulator{
  get runningDesk(){return this.role!=='attendant'}
  get canWalk(){return false}
  walk(){return false}
- get supplyRate(){return .00245*this.comps.reduce((sum,c)=>sum+Number(c.run),0)}
+ get supplyRate(){
+  const a=this.pneumatics
+  return .00245*Math.sqrt(295/(273+a.ambient))*this.comps.reduce((sum,c)=>sum+(c.run?1-Math.max(0,c.temp-165)*.0015:0),0)
+ }
  setKey(key){
   if(!['off','maint','run'].includes(key))return false
   if(this.role!=='operator'&&!this.opening)return false
@@ -97,7 +105,11 @@ export class Shift extends Simulator{
   this.key=key;this.sequence=false;this.auto=false;this.event('key')
   if(key==='off'){this.clear();this.weightValid=false;this.ventOpen=false;this.mass=0}
   if(key==='maint'){this.group=0;this.called=this.admit=false;record(this,'MAINTENANCE MODE')}
-  if(key==='run'&&was==='maint'){this.group=9+Math.floor(Math.random()*4);this.done=false;record(this,'RUN MODE')}
+  if(key==='run'&&was==='maint'){
+   if(this.shop.phase==='testing'&&!this.testRequired&&!this.shop.player){
+    journal(this,'Test accepted · returned to operations');this.shop.job=null;this.shop.phase='complete'
+   }
+   this.group=9+Math.floor(Math.random()*4);this.done=false;record(this,'RUN MODE')}
   return true
  }
  get exit(){
@@ -329,6 +341,7 @@ export class Shift extends Simulator{
   if(this.role==='operator')return request(this,k)
   if(k==='boost'&&this.ready&&this.hold>=1)return request(this,k,true)
   if(this.role==='attendant'){
+   if(k==='talk'&&this.encounter&&this.near)return resolveParty(this)
    if(k==='talk'||k==='remove')return this.guestAction(k)
    if(k==='stopSignal')return this.stopSignal()
    if(k==='hand')return this.handSignalKey()
@@ -355,6 +368,10 @@ export class Shift extends Simulator{
  }
  get guestPrompt(){
   if(this.role!=='attendant'||!this.body)return null
+  if(this.encounter&&this.near){
+   const e=this.encounter
+   return {seat:-1,title:e.question,tip:e.action+' · I',keys:['talk']}
+  }
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
   if(late)return {seat:late.seat,issue:late,title:'Seat '+String(late.seat+1).padStart(2,'0')+' · '+(late.what==='belt'?'belt unbuckled':late.what==='phone'?'phone out':'hat off'),tip:'Signal STOP to the booth now · X',keys:['stopSignal']}
   if(this.task!=='inspect'&&this.task!=='hold')return null
@@ -420,7 +437,7 @@ export class Shift extends Simulator{
  // The attendant's STOP hand signal to the booth.
  stopSignal(){
   if(this.role!=='attendant'||this.crewSignal==='stop'||!['weighing','weighed','charging','armed','delay','lift'].includes(this.phase))return false
-  this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time;this.relock=true
+  this.clearHeld=this.clearKey=false;this.crewSignal='stop';this.signalSeat=-1;this.signalAt=this.time;this.relock=true
   const late=this.issues.find(x=>x.kind==='late'&&x.stage==='out')
   if(late){late.stage='stop';late.blocks=true;this.signalSeat=late.seat;this.riderStats.stops++}
   feed(this,'Signal STOP to the booth')
@@ -444,7 +461,9 @@ export class Shift extends Simulator{
   const reach=work?smooth(this.cool*2):0
   const shown=this.shownAt!=null?this.handSignal:''
   const angle=here?spot.angle:c.angle
-  return {x:c.x+Math.sin(angle)*.3*reach,z:c.z+Math.cos(angle)*.3*reach,angle,reach,swing:0,seat:-1,wave:0,signal:shown,signalT:shown?this.time-this.shownAt:0,
+  const age=shown?this.time-this.shownAt:0
+  const signalT=shown&&shown!=='stop'&&this.confirmedAt==null?Math.min(age,Math.abs(age-5),Math.abs(age-10)):age
+  return {x:c.x+Math.sin(angle)*.3*reach,z:c.z+Math.cos(angle)*.3*reach,angle,reach,swing:0,seat:-1,wave:0,signal:shown,signalT,
    press:this.clearHeld&&inPen(c,this.drop)?1:0,panel:this.zone.panel}
  }
  // Where the AI attendant needs to be for the job in hand: the panel in the
@@ -477,7 +496,7 @@ export class Shift extends Simulator{
    if(!this.crewPath.length&&dist(this.crewPos,goal)>=.05)this.crewPath=[{x:goal.x,z:goal.z}]
   }
   if(this.crewSignal==='release'&&this.time-this.signalAt<1.2)return
-  let step=1.45*dt
+  let step=(this.crewPace??1.45)*dt
   while(step>1e-6&&this.crewPath.length){
    const n=this.crewPath[0],dx=n.x-this.crewPos.x,dz=n.z-this.crewPos.z,d=Math.hypot(dx,dz)
    if(d>1e-4)this.crewPos.angle=Math.atan2(dx,dz)
@@ -496,14 +515,14 @@ export class Shift extends Simulator{
    if(a==='lockExit'&&this.crewAt('stand')&&this.cool>1.12)this.switchExit()
    if((a==='openExit'||a==='closeExit')&&this.crewAt('exit')&&this.cool>.65)this.exitPushing=true
    if(a==='signal'&&this.crewAt('stand')&&this.cool>1.12)this.signal()
-   this.clearKey=this.crewClear&&!this.done&&pre&&this.crewAt('stand')
+   this.clearKey=this.crewClear&&this.crewSignal!=='stop'&&!this.done&&pre&&this.crewAt('stand')
   }
   if(this.exitPushing){
    if(['openExit','closeExit'].includes(a)&&(op||this.atExit))this.positionExit(Math.max(0,Math.min(1,this.exitGate+(a==='openExit'?1:-1)/360)))
    else this.exitPushing=false
   }
   // The maintained ENABLE input, as the PLC sees it.
-  const held=!!(this.clearKey&&this.crewClear&&!this.done&&pre&&!this.stop&&inPen(who,this.drop))
+  const held=!!(this.clearKey&&this.crewSignal!=='stop'&&this.crewClear&&!this.done&&pre&&!this.stop&&inPen(who,this.drop))
   if(held!==this.clearHeld){
    this.clearHeld=held
    if(held)record(this,'ENABLE ON')
@@ -588,6 +607,7 @@ export class Shift extends Simulator{
    this.dayAt=this.time+.1;updateDay(this,this.neighbor||{})
   }
   if(this.pull?.key)this.tension((this.time-this.pull.start)/.46)
+  if(this.phase==='idle'&&!this.called&&!this.count&&this.run&&this.shop.blocked.length)this.group=Math.min(this.group,12-this.shop.blocked.length)
   this.line.update(dt,old==='boarding'?this.t:null,this.group)
   if(old==='checking')autoRepair(this)
   // The program is armed only by a successful WEIGH command.
@@ -595,8 +615,13 @@ export class Shift extends Simulator{
   if(this.sequence&&old==='weighed'&&this.t>.85&&!inhibit(this,'fill'))request(this,'fill',true)
   if(this.sequence&&old==='armed'&&this.t>1&&this.ready)request(this,'boost',true)
   if(aiDesk&&!this.sequence&&old==='weighed'&&this.cool>.9&&!inhibit(this,'fill'))request(this,'fill',true)
+  // Drop the dispatch contact before the final delay step, including within
+  // one physics tick of launch. Never infer guest or crew states in the PLC.
+  if(old==='delay'&&this.run&&(!this.clearHeld||!this.magnet||this.gate||this.exit||!this.exitMagnet||blocks(this,'launch'))){
+   this.valveFail=false;this.weightValid=false;this.mode('lower');record(this,'LAUNCH INHIBITED · CANCELLED')
+  }
   // A launch valve that never proves open: the PLC aborts and vents before the car moves.
-  if(old==='delay'&&this.valveFail&&this.t+.02>=this.delay){
+  if(this.phase==='delay'&&this.valveFail&&this.t+.02>=this.delay){
    this.valveFail=false;raise(this,'valve');record(this,'LAUNCH ABORTED · VALVE NOT PROVEN OPEN');this.mode('lower')
   }
   // The attendant pauses the check at a seat with a guest problem, or stops checking
@@ -621,6 +646,8 @@ export class Shift extends Simulator{
   if(this.loadingMotion)this.advanceLoadingMotion()
   sample(this)
   this.plant(old)
+  airStep(this,dt)
+  scan(this)
   updateRiders(this,old)
   if(op)this.walkCrew()
   this.crewWork(op)
@@ -655,6 +682,13 @@ export class Shift extends Simulator{
   }
   if(!this.done&&this.restraintMotion!=='unlocking'&&!this.unloadRequested&&this.arrival!=null&&this.manifest&&!this.manifest.exit&&this.settling)seatGuests(this)
   if(old==='resetting'&&this.phase==='idle'){
+   if(this.binItems.length){
+    const count=this.binItems.length
+    this.lostItems=(this.lostItems||0)+Number(this.collectAt==null&&this.cycles%5===3&&!!this.issueRate)
+    feed(this,'Exit bin · '+count+' item'+(count===1?'':'s')+' collected or tagged.')
+    this.binItems=[];this.collectAt=null
+   }
+   this.admissionDone=this.swapFriends=false;this.encounter=null;this.preferred=undefined
    this.admit=this.reboarding=this.checkingRequested=this.exitRequested=this.closingCall=false
    if(this.key==='maint')this.group=0
    this.weightValid=false;this.weighStart=0;this.supplyStart=undefined;record(this,'STATION RESET')
@@ -683,14 +717,15 @@ export class Shift extends Simulator{
    return
   }
   if(a==='call'&&this.loadingOpen&&this.cool>({staff:6,attendant:1.3}[this.role]??2.4)){this.called=true;this.admit=true;this.cool=0;this.event('ready');return}
-  if(a==='waiting'&&this.line.ready(this.group)&&(aiDesk||this.admit)){
+  if(a==='waiting'&&this.loadingOpen&&this.line.ready(this.group)&&(aiDesk||this.admit)){
+   if(!admitParty(this)||this.time<this.admitAfter)return
    if(this.parkDay&&this.group>=3){
     const people=this.line.people
     let split=this.group
     while(split>1&&people[split]?.party===people[split-1].party)split--
     if(split>1)this.group=split
    }
-   this.access=this.parkDay&&this.group<12&&this.cycles%6===2&&!this.closing
+   this.access=this.parkDay&&this.group<12-this.shop.blocked.length&&this.cycles%6===2&&!this.closing
    this.passengers=this.line.take(this.group)
    if(this.access){
     this.passengers.push({id:1000+this.cycles,party:-1,kg:76,joined:this.time,assistance:true})

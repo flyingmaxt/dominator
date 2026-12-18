@@ -80,7 +80,10 @@ export function planIssues(s,random=Math.random){
  }
  if(random()<RATES.item*rate||force==='item'){
   const issue=add('item',{item:pick(ITEMS,random),refuse:random()<.25,leaves:random()<.35})
-  if(issue)issue.p.item=issue.item
+  if(issue){
+   issue.p.item=issue.item
+   if(issue.p.cooperation!=null)issue.refuse=issue.p.cooperation<.25
+  }
  }
  if(random()<RATES.scared*rate||force==='scared')add('scared',{early:random()<.4,after:1.5+random()*4})
  if(random()<RATES.late*rate||force==='late'){
@@ -88,8 +91,8 @@ export function planIssues(s,random=Math.random){
   const issue=add('late',{what,after:.6+random()*7,notice:.5+random()*.9})
   if(issue&&what!=='belt')issue.p.item=what==='phone'?'pocket phone':'hat'
  }
- if(random()<RATES.sick*rate)add('sick',{extra:7+random()*7})
- if(random()<.55*rate)add('rude',{line:pick(lines.rude,random),after:random()*6})
+ if(random()<RATES.sick*rate||force==='sick')add('sick',{extra:7+random()*7})
+ if(random()<.12*rate||force==='rude')add('rude',{line:pick(lines.rude,random),after:random()*6})
  return s.issues
 }
 
@@ -149,7 +152,12 @@ export function updateSignals(s,ai,crewAt){
  if(!ai&&s.playerHand==='lock'&&(s.bar||s.task!=='lower'))s.playerHand=''
  if(!ai&&s.playerHand==='clear'&&(!s.crewClear||s.done||s.height>.3||!['idle','weighing','weighed','charging','fillhold','armed','delay'].includes(s.phase)))s.playerHand=''
  const want=wantedSignal(s,ai)
- if(want!==s.handSignal){s.handSignal=want;s.shownAt=null}
+ if(want!==s.handSignal){s.handSignal=want;s.shownAt=null;s.confirmedAt=null;s.repeated=0}
+ if(want&&s.shownAt!=null&&s.confirmedAt==null){
+  const age=s.time-s.shownAt
+  if(s.role!=='operator'&&age>.7){s.confirmedAt=s.shownAt;s.nodAt=s.time}
+  else if(age>5*(s.repeated+1)&&s.repeated<2){s.repeated++;feed(s,'Attendant repeats '+want.toUpperCase()+'.')}
+ }
  if(!want||s.shownAt!=null||!inView(crewAt,s.drop))return
  s.shownAt=s.time
  const seat=['release','stop'].includes(want)&&s.signalSeat>=0?' · Seat '+two(s.signalSeat):''
@@ -249,7 +257,10 @@ export function updateRiders(s,old){
     feed(s,pick(lines.late[issue.what]),{who:'Seat '+two(issue.seat),heard:true,seat:issue.seat})
    }
   }
-  if(issue.kind==='late'&&issue.stage==='out'&&s.time>=issue.seen&&s.role!=='attendant'){
+  // Final visual sweep by the simulated attendant before dispatch. The
+  // attendant releases ENABLE immediately, independently of the booth.
+  if(issue.kind==='late'&&issue.stage==='out'&&(s.time>=issue.seen||p==='armed'||p==='delay')&&s.role!=='attendant'){
+   s.clearHeld=s.clearKey=false
    issue.stage='stop';issue.blocks=true;s.riderStats.stops++
    feed(s,pick(lines.stopCrew),{who:'Attendant',heard:true,seat:issue.seat})
    signal(s,'stop',issue.seat,'Attendant sees seat '+two(issue.seat)+' '+(issue.what==='belt'?'belt unbuckled':issue.what==='phone'?'phone out':'hat off')+' · signalling STOP')

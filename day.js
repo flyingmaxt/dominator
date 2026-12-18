@@ -1,3 +1,4 @@
+import {dutyStep} from './operations.js'
 import {Trace} from './trace.js'
 // Shared park clock. Times and staffing are game scenarios.
 import {record} from './console.js'
@@ -27,7 +28,7 @@ export function updateDay(s,other){
  s.sharedWind=Math.max(0,(gust||9)+Math.sin(s.time*.37)*1.6+Math.sin(s.time*1.13)+Math.sin(s.time*2.9)*.6)
  if(s.closed||s.tech){
   // Prolonged holds disperse the queue from the back, in parties.
-  s.leaveAt??=s.time+37
+  s.leaveAt??=s.time+Math.min(88,(s.line.overflow.at(-1)||s.line.people.at(-1))?.patience*.55||37)
   if(s.time>=s.leaveAt){
    const line=s.line.overflow.length?s.line.overflow:s.line.people
    const party=line.at(-1)?.party
@@ -49,10 +50,15 @@ export function updateDay(s,other){
   else if(s.demand<.65)s.group=Math.min(s.group,4+s.cycles%4)
  }
  if(s.closing&&s.called&&!s.count&&s.phase==='idle'){
-  if(!s.line.people.length&&!s.line.overflow.length){s.called=s.admit=false;s.closed=true}
+  if(!s.line.people.length&&!s.line.overflow.length){
+   s.admit=false;s.closed=true
+   if(s.gate||!s.magnet)s.closingCall=true
+   else s.called=false
+  }
   else s.group=Math.min(s.group,s.line.people.length+s.line.overflow.length)
  }
  if(s.opening&&s.run)s.opening=false
+ dutyStep(s)
  if(s.weather==='gusts'&&s.windHigh>3&&!s.faults.some(f=>f.id==='wind'&&f.active))raise(s,'wind')
  if(s.windLow>20)settle(s,'wind')
 }
