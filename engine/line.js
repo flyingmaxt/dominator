@@ -74,14 +74,6 @@ export class Line{
   this.fastServed+=k
   return [...merged,...this.people.splice(0,n-k)]
  }
- // Take one guest out of the line from further back, such as a single rider
- // called forward to fill a seat a party left empty.
- pull(p){
-  const i=this.people.indexOf(p)
-  if(i<0)return null
-  this.people.splice(i,1)
-  return p
- }
  update(dt,boarding,n){
   this.buffer+=dt
   const h=1/30

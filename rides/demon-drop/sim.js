@@ -871,15 +871,6 @@ export class DemonDrop{
     if(!this.closing&&n===4&&q.length>=5&&!this.line.fastQuota(n)&&q[3].party===q[4].party&&q[2].party!==q[3].party)n=3
     if(!this.line.ready(n))break
     const guests=this.line.take(n)
-    // A seat left empty: the grouper calls forward the first guest riding
-    // alone from the next few in line.
-    if(guests.length<SEATS){
-     const q2=this.line.people
-     for(let i=0;i<Math.min(q2.length,8);i++){
-      const p=q2[i],before=i?q2[i-1].party:guests.at(-1)?.party
-      if(before!==p.party&&q2[i+1]?.party!==p.party){guests.push(this.line.pull(p));this.stats.singles=(this.stats.singles||0)+1;break}
-     }
-    }
     this.rows[k]={at:this.time,guests:guests.map((p,j)=>({p,r:toRow(this,p,gateAt(k),j,station.fence)}))}
    }
   }
