@@ -93,7 +93,7 @@ export function platform(getSim,view,blocked,io,sound){
   }
   if(!ok){tip('Short pull · Try again and pull to the stop.');return}
   if(s.verified[p.i])tip(s.checked===12?'All 12 checked · Back through your gate to the panel · B':'Seat '+num(p.i)+' checked.')
-  else tip(p.part==='bar'?'Harness checked · Tug the yellow belt.':'Belt checked · Pull the harness up.')
+  else tip(p.part==='bar'?'Harness checked · Tug the black belt.':'Belt checked · Pull the harness up.')
  }
  function hold(el,fn){
   el.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();el.setPointerCapture(e.pointerId);fn()}
@@ -353,10 +353,10 @@ export function platform(getSim,view,blocked,io,sound){
     el.style.setProperty('--travel',(pull?.part===k?100*pull.amount:0)+'%')
    }
   }
-  id('walktip').textContent=pull?pull.taut?'At the stop · Release to confirm.':pull.part==='bar'?'Pull the harness upward.':'Tug the webbing down or to the side.':s.gripping?'Drag along the arc. Let go to leave the gate in place.':w.path.length?'Walking · Use movement keys to take over.':s.time<lastNote?note:ok?aim<0?'Approach a seat or select Next seat.':mask===1?'Grab the yellow belt and tug down.':mask===2?'Grab the harness and pull up.':'Pull up on the harness and tug down on the yellow belt.':s.hint[1]
+  id('walktip').textContent=pull?pull.taut?'At the stop · Release to confirm.':pull.part==='bar'?'Pull the harness upward.':'Tug the webbing down or to the side.':s.gripping?'Drag along the arc. Let go to leave the gate in place.':w.path.length?'Walking · Use movement keys to take over.':s.time<lastNote?note:ok?aim<0?'Approach a seat or select Next seat.':mask===1?'Grab the black belt and tug down.':mask===2?'Grab the harness and pull up.':'Pull up on the harness and tug down on the black belt.':s.hint[1]
   const need=ok&&aim>=0?correction(s.bankSeats[aim]):''
   if(need&&!w.path.length&&(pull||s.time>=lastNote)){
-   id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging yellow belt up to the metal slot.'
+   id('walktip').textContent=pull?.taut?'Release to latch.':need==='lower'?'Grab the raised harness and pull it down over the seat.':pull&&Math.abs(pull.side)>.28?'Center the buckle under the slot.':'Drag the hanging black belt up to the metal slot.'
   }
   const pen=s.inPen
   for(const key of ['magnet','exitMagnet','signal']){

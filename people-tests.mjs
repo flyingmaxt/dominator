@@ -1,7 +1,8 @@
 // Exercise the actual skinned rig and seat targets without creating a WebGL context.
 import assert from 'node:assert/strict'
-import {Texture,TextureLoader,Vector3} from 'three'
+import {Texture,TextureLoader,Vector3,Group,Raycaster} from 'three'
 import {Person,crewPose,lookFor,variants} from './engine/people.js'
+import {seatKit,harness,tongue} from './rides/dominator/seat.js'
 import {poseRider} from './engine/rider-pose.js'
 import {smooth} from './rides/dominator/sim.js'
 
@@ -56,31 +57,62 @@ for(const [i,v] of variants.entries()){
  if(v.role!=='guest')continue
  const p={oversize:v.big},ticket=Array.from({length:60},(_,j)=>j).find(j=>lookFor(j,p)===i)
  assert.notEqual(ticket,undefined)
- let last
- for(let frame=0;frame<=400;frame++){
-  const t=frame/120
-  const slot={reach:smooth(t/.38)*(1-smooth((t-1.45)/.45)),thread:smooth((t-1.46)/.44)*(1-smooth((t-2.73)/.46)),
-   bar:smooth((t-.34)/1.08),belt:smooth((t-1.98)/.75)}
-  poseRider(f,{walk:0,slot,bar:slot.bar,t,ticket,p,lean:slot.thread*.3+slot.reach*.06})
-  last=sample(f,last)
- }
- // Check the actual palm centres against both handle axes, including a tug.
- for(const turn of [0,-.041,-.067]){
-  poseRider(f,{walk:0,slot:{bar:1},turn,t:4,ticket,p,lean:.02})
-  f.root.updateMatrixWorld(true)
-  for(const [side,d] of [['L',1],['R',-1]]){
-   assert.ok(Math.abs(f.joint('forearm.'+side).x)<.345,'elbow in adjacent seat '+i)
-   const handle=V(.208*d,-.339,.524).applyAxisAngle(V(1,0,0),turn).add(V(0,1.69,.105))
-   assert.ok(f.gripPoint(side).add(f.root.position).distanceTo(handle)<.002,'handle contact '+i+' '+side)
-   const axis=V(0,-.21,.068).normalize().applyAxisAngle(V(1,0,0),turn)
-   const geo=f.mesh.geometry.attributes
-   for(let j=0;j<geo.position.count;j++){
-    const bone=f.mesh.skeleton.bones[geo.skinIndex.getX(j)]
-    if(!bone.name.startsWith('thumb')||!bone.name.endsWith(side))continue
-    const thumb=f.mesh.applyBoneTransform(j,V().fromBufferAttribute(geo.position,j)).add(f.root.position)
-    assert.ok(thumb.sub(handle).cross(axis).length()>.018,'thumb inside handle '+i)
+ for(const profile of [undefined,harness]){
+  let last
+  for(let frame=0;frame<=400;frame++){
+   const t=frame/120
+   const slot={reach:smooth(t/.38)*(1-smooth((t-1.45)/.45)),thread:smooth((t-1.46)/.44)*(1-smooth((t-2.73)/.46)),
+    bar:smooth((t-.34)/1.08),belt:smooth((t-1.98)/.75)}
+   poseRider(f,{harness:profile,walk:0,slot,bar:slot.bar,t,ticket,p,lean:slot.thread*.3+slot.reach*.06})
+   last=sample(f,last)
+  }
+  // Check the actual palm centres against both handle axes, including a tug.
+  for(const turn of [0,-.041,-.067]){
+   poseRider(f,{harness:profile,walk:0,slot:{bar:1},turn,t:4,ticket,p,lean:.02})
+   f.root.updateMatrixWorld(true)
+   for(const [side,d] of [['L',1],['R',-1]]){
+    assert.ok(Math.abs(f.joint('forearm.'+side).x)<.345,'elbow in adjacent seat '+i)
+    const handle=(profile?V(.197*d,-.415,.49):V(.208*d,-.339,.524)).applyAxisAngle(V(1,0,0),turn).add(V(0,1.69,.105))
+    assert.ok(f.gripPoint(side).add(f.root.position).distanceTo(handle)<.002,'handle contact '+i+' '+side)
+    const axis=(profile?V(0,-.995,.1):V(0,-.21,.068)).normalize().applyAxisAngle(V(1,0,0),turn)
+    const geo=f.mesh.geometry.attributes
+    for(let j=0;j<geo.position.count;j++){
+     const bone=f.mesh.skeleton.bones[geo.skinIndex.getX(j)]
+     if(!bone.name.startsWith('thumb')||!bone.name.endsWith(side))continue
+     const thumb=f.mesh.applyBoneTransform(j,V().fromBufferAttribute(geo.position,j)).add(f.root.position)
+     assert.ok(thumb.sub(handle).cross(axis).length()>.018,'thumb inside handle '+i)
+    }
    }
   }
  }
 }
 console.log('All character variants passed skin weights, signal motion and rider grip checks.')
+
+// Check the actual meshes at the palm targets, including the hinge swing.
+// This catches visually detached grips even if the IK target never changes.
+{
+ const seat=new Group(),arm=new Group(),clip=new Group()
+ seatKit()(seat,arm,clip)
+ arm.position.set(0,1.69,.105);seat.add(arm)
+ for(const g of [seat,arm,clip])for(const m of g.children)if(m.isMesh){
+  for(const {array} of Object.values(m.geometry.attributes))assert.ok(array.every(Number.isFinite))
+ }
+ for(const angle of [0,-.046,-.65,-1.34]){
+  arm.rotation.x=angle;arm.updateMatrixWorld(true)
+  for(const side of [-1,1]){
+   for(const distance of [-.05,0,.05]){
+    const centre=arm.localToWorld(V(side*.197,-.415-.995*distance,.49+.1*distance))
+    const ray=new Raycaster(centre.clone().add(V(.08,0,0)),V(-1,0,0))
+    const hit=ray.intersectObjects(arm.children)[0]
+    assert.ok(hit&&Math.abs(hit.distance-.061)<.001,'hand misses metal grip')
+   }
+  }
+ }
+ const end=tongue(1).add(V(0,.763,.659))
+ const tip=end.clone().add(V(0,.057,.021))
+ arm.rotation.x=0;arm.updateMatrixWorld(true)
+ const latch=new Raycaster(tip.clone().add(V(0,0,.1)),V(0,0,-1)).intersectObjects(arm.children)[0]
+ assert.ok(latch&&latch.distance<.1,'tongue fails to enter receiver')
+ assert.ok(tongue(0).y<0&&tongue(.5).z>tongue(1).z)
+ console.log('Seat fixtures, moving grip surfaces and belt receiver passed.')
+}

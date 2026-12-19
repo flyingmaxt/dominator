@@ -2,7 +2,15 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — the real Demon Drop console
+## Latest session — Dominator seat and restraint update
+
+- Built on Claude's shared engine and Demon Drop console commit `e206da1`. The Demon Drop 3D brief is in the next section. No changes to Demon Drop source, its console or its simulation in this pass.
+- `rides/dominator/seat.js` builds the fixed pan and back, moving padded harness, grip tubes, pivots, belt receiver and loose buckle. Geometry is combined by finish and reused across both towers. The black moulded shapes follow the player's two-seat reference and William Brach's Dominator photos. See REALISM.md for links and unverified dimensions.
+- `rides/dominator/world.js` keeps the inspection hit areas separate from the batched hardware. Belt webbing, pickup, tug, buckle path, release and prompts now match the dark centre belt. The seat number sits to the left of the hanging belt.
+- `engine/rider-pose.js` accepts an optional `harness` object with `gripCentre(side)`, `gripAxis()` and `tongue(progress,side)`. Return fresh vectors because posing rotates them. Dominator supplies its own from `seat.js`. The previous positions remain the default for Demon Drop. Both offline pages rebuild because they include the shared engine.
+- `people-tests.mjs` checks both sets of hand targets for every guest build. It also checks the grip meshes at four hinge angles and the belt's fit in the receiver. For visual checks, inspect the open and closed seats and the riders' grip on the exposed steel from the platform.
+
+## Previous session — the real Demon Drop console
 
 The player sent a photo of the real Demon Drop operator desk and said the 3D structure does not look like the ride. This session rebuilt the console to match the photo. The 3D overhaul is handed to Codex below.
 

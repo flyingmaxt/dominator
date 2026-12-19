@@ -11,13 +11,19 @@ const axisX=V(1,0,0)
 export function tongue(q,side=0){
  return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
 }
+// A ride can supply the profile of its own moving grips and buckle.
+const defaultHarness={
+ gripCentre:d=>V(.208*d,-.339,.524),
+ gripAxis:()=>V(0,-.95,.31),
+ tongue
+}
 // A rider in seat space: seated with the legs hanging and the hands on the
 // harness, standing and walking on the ramp, or blending between the two while
 // climbing in and out. Hand targets use the same hinge and belt transforms as the
 // seat hardware.
 const seatFoot=V(),standFoot=V(),hangHand=V()
 export function poseRider(fig,o){
- const w=o.walk
+ const w=o.walk,harness=o.harness??defaultHarness
  fig.setVariant(lookFor(o.ticket,o.p))
  const s=fig.height/1.75
  fig.mesh.visible=!o.hidden
@@ -48,9 +54,9 @@ export function poseRider(fig,o){
   const closed=smooth(((b?.bar??o.bar)-.67)/.28)
   const hold=Math.max(b?.reach||0,closed)*(1-w)
   const on=hold*(1-attach*(d>0?1:0))
-  const handle=V(.208*d,-.339,.524).applyAxisAngle(axisX,turn).add(V(0,1.69,.105)).sub(off)
+  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(V(0,1.69,.105)).sub(off)
   const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
-  if(attach&&d>0)lap.lerp(tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
+  if(attach&&d>0)lap.lerp(harness.tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)
   const rest=lap.lerp(hangHand,w)
   // Let each wrist approach around the outside of the pad. The fingers
@@ -61,7 +67,7 @@ export function poseRider(fig,o){
   const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),d>0?attach:0))
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,mix:on,grip:true,pinky:V(0,-.95,.31).applyAxisAngle(axisX,turn),
+  arms[k]={hand:handle,from:rest,mix:on,grip:true,pinky:harness.gripAxis().applyAxisAngle(axisX,turn),
    palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }

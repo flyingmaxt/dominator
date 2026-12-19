@@ -1,3 +1,4 @@
+import {seatKit,gripCentre,gripAxis,harness,tongue} from './seat.js'
 import {pullPose} from './inspection.js'
 import {limit,spacing} from './queue.js'
 import {site} from './site.js'
@@ -9,7 +10,7 @@ import {smooth} from './sim.js'
 import {SUN,skyMaterial,environment,weather,grassTexture,pavingTexture,worldMapped,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
-import {poseRider,tongue} from '../../engine/rider-pose.js'
+import {poseRider} from '../../engine/rider-pose.js'
 import {walkoffProgress} from './riders.js'
 const pi=Math.PI, tau=2*pi, white=0xeff2ed, navy=0x123159, steel=0x8d9eaa, dark=0x18212b, red=0xef3317, gold=0xffb50b
 const V=(...a)=>new T.Vector3(...a)
@@ -141,18 +142,19 @@ export function world(canvas){
   }
  }
  // Webbing is pinned to the seat at one end and to the bar at the other.
+ const fitSeat=seatKit()
  const webbing=decal((c,w,h)=>{
-  c.fillStyle='#ecaa15';c.fillRect(0,0,w,h)
+  c.fillStyle='#343437';c.fillRect(0,0,w,h)
   for(let x=0;x<w;x+=4){
-   c.fillStyle=x%8?'#70421636':'#fff4c243'
+   c.fillStyle=x%8?'#08070988':'#9e9e9f47'
    c.fillRect(x,0,2,h)
   }
   for(let y=0;y<h;y+=4){
-   c.fillStyle=y%8?'#291b002e':'#fff6be30'
+   c.fillStyle=y%8?'#09080c88':'#99999b44'
    c.fillRect(0,y,w,2)
   }
   for(let x of [6,w-9])for(let y=1;y<h;y+=12){
-   c.fillStyle='#ffea9b';c.fillRect(x,y,3,8)
+   c.fillStyle='#707072';c.fillRect(x,y,3,8)
   }
  },128,512)
  webbing.side=T.DoubleSide;webbing.roughness=.94
@@ -251,16 +253,6 @@ export function world(canvas){
    const strap=mesh(belt,strip,webbing,0,0,0)
    strap.frustumCulled=false
    const buckle=group(belt,0,.211,.018)
-   pad(belt,0x202023,0,.008,0,.095,.036,.041,.006)
-   pad(buckle,steel,0,-.004,0,.099,.067,.042,.009)
-   pad(buckle,0x25262a,0,-.004,.023,.088,.052,.014,.004)
-   pad(buckle,0xa4291e,0,.002,.033,.059,.027,.01,.004)
-   for(const d of [-1,1])cyl(buckle,steel,d*.038,-.021,.032,.004,.006).rotation.x=pi/2
-   // Tongue and release hardware remain readable from both directions.
-   box(buckle,steel,0,.043,-.005,.045,.043,.008)
-   box(buckle,0x141618,0,.052,-.01,.024,.012,.004)
-   pad(buckle,dark,0,-.003,-.023,.075,.038,.006,.003)
-   for(const d of [-1,1])cyl(buckle,steel,d*.027,-.003,-.029,.006,.008).rotation.x=pi/2
    const target=grip(belt,id,'belt',0,.116,.018,.129,.256,.12)
    const attr=strip.attributes.position
    let last=-1
@@ -273,8 +265,8 @@ export function world(canvas){
     end.y+=lift;end.z+=out
     buckle.position.copy(end)
     buckle.rotation.x=-(1-q)*2.92
-    target.position.set(end.x,end.y*.57,end.z*.77)
-    target.scale.y=q===1?1:.92
+    target.position.set(end.x*.65,end.y*.52,end.z*.62+.018)
+    target.scale.y=Math.abs(end.y)+.057
     for(let j=0;j<=16;j++){
      const t=1-j/16,flex=Math.sin(Math.PI*t),bend=flex*flex
      const u=end.x*t+side*.039*load*bend,v=end.y*t-.018*load*bend
@@ -284,38 +276,17 @@ export function world(canvas){
     attr.needsUpdate=true;strip.computeVertexNormals()
    }
 
-   pad(seat,dark,0,1.28,-.005,.626,1.37,.24,.09)
-   pad(seat,0x1d2530,0,1.35,.102,.53,1.04,.178,.08).rotation.x=-.095
-   pad(seat,0x0e1a28,0,1.74,.161,.395,.36,.137,.06)
-   pad(seat,dark,0,.704,.267,.596,.2,.65,.08)
-   pad(seat,0x121722,0,.797,.306,.54,.115,.554,.054)
-   for(let x of [-.265,.265]){
-    pad(seat,dark,x,1.18,.14,.103,.88,.31)
-    pad(seat,dark,x,.839,.33,.101,.19,.55)
-    cyl(seat,steel,x,1.71,.082,.085,.09).rotation.z=pi/2
-   }
-   let arm=group(seat,0,1.69,.105);bars.push(arm)
-   grip(arm,id,'bar',0,-.62,.501,.374,.164,.191)
-   for(let x of [-.208,.208]){
-    grip(arm,id,'bar',x,-.349,.491,.163,.503,.209)
-    grip(arm,id,'bar',x,-.06,.303,.16,.2,.247)
-    const path=new T.CatmullRomCurve3([[x,0,0],[x,.024,.235],[x,-.08,.365],[x,-.35,.427],[x*.8,-.595,.46],[x*.43,-.625,.474]].map(v=>V(...v)))
-    mesh(arm,new T.TubeGeometry(path,22,.074,12,false),0x242733,0,0,0)
-    rod(arm,steel,.022,[x,-.234,.49],[x,-.444,.558])
-    for(const y of [-.234,-.444])rod(arm,steel,.023,[x,y,.43],[x,y,y<-.3?.56:.5])
-   }
-   pad(arm,0x252931,0,-.624,.476,.34,.15,.151)
-   pad(arm,dark,0,-.632,.56,.119,.102,.039,.012)
-   pad(arm,steel,0,-.649,.582,.109,.059,.02,.007)
-   pad(arm,0x07090a,0,-.658,.596,.077,.022,.011,.002)
-   for(let x of [-.05,.05])box(arm,0xffbf22,x,-.659,.597,.009,.032,.008)
-   for(let d of [-1,1]){
-    cyl(arm,steel,d*.11,-.62,.552,.012,.015).rotation.x=pi/2
-    box(seat,steel,d*.195,.571,.207,.052,.091,.599)
-    cyl(seat,steel,d*.19,.59,.548,.017,.03).rotation.x=pi/2
+   const arm=group(seat,0,1.69,.105);bars.push(arm)
+   fitSeat(seat,arm,buckle)
+   grip(arm,id,'bar',0,-.606,.504,.59,.167,.216)
+   for(const x of [-.197,.197]){
+    const axis=gripAxis()
+    grip(arm,id,'bar',...gripCentre(Math.sign(x)).toArray(),.09,.216,.088).rotation.x=-Math.atan2(axis.z,-axis.y)
+    grip(arm,id,'bar',x,-.216,.44,.135,.24,.148).rotation.x=-.34
+    grip(arm,id,'bar',x,-.055,.29,.146,.164,.255)
    }
    const tag=decal(c=>{c.fillStyle='#17202b';c.fillRect(0,0,256,128);c.fillStyle='#f7faff';c.font='bold 90px Arial';c.textAlign='center';c.fillText(String(id+1).padStart(2,'0'),128,99)},256,128)
-   face(seat,tag,0,.61,.601,.28,.099)
+   face(seat,tag,-.225,.644,.615,.092,.037)
    let r=group(seat);riders.push(r);r.userData.entry=passengerRoute(drop,false,l);r.userData.exit=passengerRoute(drop,true,l)
    const fig=new Person(lookFor(id));fig.root.position.z=.29;r.add(fig.root);r.userData.person=fig
   }
@@ -714,7 +685,7 @@ export function world(canvas){
   const {i,part,amount,side,point,release=0}=grip
   const p=layout[i],bar=part==='bar',a=p.side*pi/2
   const hold=bar?st.bars[i]:st.belts[i]
-  const pos=bar?V(...(point||[.15,-.59,.556])):grip.fix?hold.userData.buckle.position.clone():V(.039*side*amount,.105-.018*amount,.054*amount+.019)
+  const pos=bar?V(...(point||[.15,-.59,.556])):grip.fix?hold.userData.buckle.position.clone():V(.039*side*amount,.117-.018*amount,.054*amount+.044)
   if(!bar)pos.z+=grip.fix?.03:.014
   hold.localToWorld(pos)
   const v=smooth((s.time-grip.start)/.16)*(1-smooth(release))
@@ -813,7 +784,7 @@ export function world(canvas){
   travel(i,fix,where){
    const st=stations[active],bar=st.bars[i],belt=st.belts[i]
    const start=fix==='lower'?bar.localToWorld(V(...where)):belt.localToWorld(V(...where))
-   const end=fix==='lower'?bar.parent.localToWorld(V(...where).add(bar.position)):belt.localToWorld(V(0,.263,.036))
+   const end=fix==='lower'?bar.parent.localToWorld(V(...where).add(bar.position)):belt.localToWorld(V(0,.275,.078))
    start.project(cam);end.project(cam)
    return {x:(end.x-start.x)*width*.5,y:(start.y-end.y)*height*.5}
   },
@@ -973,7 +944,7 @@ export function world(canvas){
     // phone or hat that comes out after the all-clear.
     const issue=guest&&s.issues?.find(g=>g.p===guest&&g.kind==='late'&&['out','stop','rode'].includes(g.stage)&&g.what!=='belt')
     const loose=guest?.item&&!['pocket phone','hat'].includes(guest.item)?guest.item:null
-    if(r.visible)poseRider(r.userData.person,{turn:arm.rotation.x,g:s.g,p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
+    if(r.visible)poseRider(r.userData.person,{harness,turn:arm.rotation.x,g:s.g,p:guest,ticket:ticket+(s.drop?17:0),walk,phase,moving,t:s.time,bar:close,slot,lean,hidden:mode==='rider'&&k===active&&i===seatIndex,
      look:walk<.5?(.2+.3*(guest?.excitement??.5))*Math.sin(s.time*.29+ticket*2.3)*(1-Math.min(1,Math.abs(s.v)/4)):0,prop:issue?(issue.what==='phone'?'phone':'hat'):loose,raise:!!issue&&walk<.5})
     let theta=position.heading-a+(access&&boarding?pi:0)
     r.rotation.y=walk*(1-smooth((along-.88)/.12))*Math.atan2(Math.sin(theta),Math.cos(theta))
