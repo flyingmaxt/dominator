@@ -594,3 +594,9 @@ export function crewPose(person,p,t){
   look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+
+// Begin decoding the bundled atlases before the first passenger comes into
+// view. A texture waiting for its first image fails the hair alpha test.
+export function preloadPeopleTextures(){
+ for(let k=0;k<info.variants.length;k++)variantMaterial(k)
+}

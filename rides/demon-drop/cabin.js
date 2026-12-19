@@ -4,6 +4,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {Person,lookFor} from '../../engine/people.js'
+import {guides} from './motion.js'
 import {logo} from './artwork.js'
 const pi=Math.PI,V=(...v)=>new T.Vector3(...v)
 export const cabinHarness={
@@ -30,6 +31,11 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   for(let i=0;i<12;i++){
    g.fillStyle=i%2?'#9fe6e3':'#2a9fa2'
    g.beginPath();g.moveTo(86+i*9,520);g.lineTo(102+i*8,47+i*22);g.lineTo(119+i*7,480);g.fill()
+  }
+  // Thin drip trails below rivets and abrasion along the shoe line.
+  for(let i=0;i<24;i++){
+   g.fillStyle='rgba(3,37,42,.12)';g.fillRect(34+i*29,960+(i*13)%33,2,56)
+   g.fillStyle='rgba(205,230,228,.18)';g.fillRect(25+(i*179)%683,985+(i*23)%33,8+i,1.4)
   }
   g.restore()
   if(far){g.translate(192,569);g.rotate(.765)}
@@ -125,7 +131,7 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   block(backPaint,-.215,1.19,z,.326,2.4,.09)
   block(backPaint,-.21,1.19,z+d*.05,.282,2.4,.018)
   for(let i=0;i<19;i++)pin(steel,-.305,.05+i*.125,z+d*.063,.008,.009,'z',6)
-  for(const y of [.263,2.184]){
+  for(const y of [guides.lower,guides.upper]){
    block(steel,-.3,y,d*1.463,.17,.34,.348)
    pin(tire,-.225,y,d*1.45,.114,.144)
    pin(tire,-.68,y,d*1.45,.103,.122)
@@ -134,7 +140,7 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
    pin(silver,-.233,y,z+d*.165,.11,.022,'z',28)
    pin(black,-.233,y,z+d*.18,.046,.012)
    pin(steel,-.233,y,z+d*.191,.029,.014,'z',6)
-   for(let i=0;i<12;i++)pin(trim,-.233+.08*Math.cos(pi*i/6),y+.08*Math.sin(pi*i/6),z+d*.178,.013,.006,'z',8)
+
   }
   for(const y of [.44,1.913]){
    block(rust,-.216,y,z+d*.071,.314,.31,.023)
@@ -196,9 +202,19 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   g.strokeStyle='#6d7174';g.lineWidth=7;for(let a=0;a<6;a++){g.beginPath();g.moveTo(64,64);g.lineTo(64+48*Math.cos(a*pi/3),64+48*Math.sin(a*pi/3));g.stroke()}
   g.fillStyle='#3a3e41';g.beginPath();g.arc(64,64,14,0,2*pi);g.fill()
  }),transparent:true})
+ // Side hub apertures rotate with each running roller.
+ const hub=new T.Group()
+ for(let i=0;i<12;i++)push(hub,new T.CircleGeometry(.012,8),trim,.08*Math.cos(pi*i/6),.08*Math.sin(pi*i/6),0)
+ const perforations=pack(hub)
  const rigid=pack(panel),hoop=pack(pad)
  return id=>{
-  const car=rigid.clone()
+  const car=rigid.clone(),rollers=[]
+  for(const side of [-1,1])for(const y of [guides.lower,guides.upper]){
+   const hub=perforations.clone()
+   hub.position.set(-.233,y,side*(W+.184))
+   if(side<0)hub.rotation.y=pi
+   car.add(hub);rollers.push(hub)
+  }
   for(const d of [-1,1]){
    const no=label(String(id+1),.254,.248,{bg:'#ece9dd',fg:'#201b18',font:'serif'})
    no.position.set(-.216,1.913,(W+.1)*d);if(d<0)no.rotation.y=pi;car.add(no)
@@ -219,6 +235,6 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
    passenger.add(fig.root);g.add(passenger);fig.mesh.visible=false
    return {arm,fig,passenger}
   })
-  return {car,seats}
+  return {car,seats,rollers}
  }
 }

@@ -32,6 +32,8 @@
 // attendant on each platform checks that side's two harnesses on every car;
 // each has a small safe zone with a gate near the tower and an ENABLE and an
 // ESTOP, and returns there to hold ENABLE with the thumbs up before dispatch.
+import {jobs,schedule,serviceStep,repair} from './service.js'
+import {descent,drive,guides} from './motion.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {demonDrop} from './ride.js'
@@ -58,10 +60,11 @@ export const geo={
  // Where returning cars wait when the load positions are full: clear of the
  // end of the platform and the operator's stand.
  holdX:24,
- brakeFrom:13.5,stopAt:46,runEnd:50
+ brakeFrom:14,stopAt:46,runEnd:50
 }
 geo.top=geo.runY+geo.R+geo.fall
 geo.curve=Math.PI*geo.R/2
+geo.level=geo.fall+geo.curve+guides.upper
 geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
 // Tilt section: a quarter-turn frame hinged on a torque tube under the
@@ -78,6 +81,7 @@ geo.transfer={out:3,settle:.8,back:3,flip:6}
 geo.transfer.total=geo.transfer.out+geo.transfer.settle+geo.transfer.back+geo.transfer.flip
 // The pre-station track begins where the tilt section sets the car down.
 geo.rampFoot=geo.landX
+const path=descent(geo)
 // Station plan, metres from the centreline: the track bed is the full width
 // of a car (body 1.66 each side of centre) plus running clearance, with a
 // platform on each side out to the fence. Guests and attendants step across
@@ -95,22 +99,28 @@ const seatSide=i=>seatZ(i)>0?1:0
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 // Tilt section angle, 0 level with the runout to PI/2 hanging, after f
 // seconds of the flip.
-export const tiltAngle=f=>Math.PI/2*smooth(f/geo.transfer.flip)
+// Estimated non-over-centre linkage. Drive a damped stroke, then solve
+// the triangle for the frame angle shared by the frame, cabin and ram.
+export const ram={x:-3.6,y:.42-geo.tiltY,crank:1.25}
+const span=Math.hypot(ram.x,ram.y),start=Math.atan2(-ram.y,ram.x)
+const lengthAt=a=>Math.hypot(ram.crank*Math.cos(a)-ram.x,-ram.crank*Math.sin(a)-ram.y)
+const extended=lengthAt(0),retracted=lengthAt(Math.PI/2)
+export function tiltAngle(f){
+ if(f<=0)return 0
+ if(f>=geo.transfer.flip)return Math.PI/2
+ const length=extended+(retracted-extended)*smooth(f/geo.transfer.flip)
+ return start-Math.acos((span*span+ram.crank**2-length*length)/(2*span*ram.crank))
+}
 
 // Where a car is and how it is turned. tilt 0 is upright, PI/2 lying on its
 // back (riders facing the sky).
 export function carPose(c){
- const {liftX,dropX,top,fall,R,lowY,runY,runStart,runEnd}=geo
+ const {liftX,top,lowY,runY,runEnd}=geo
  switch(c.sec){
   case 'track':return {x:c.x,y:lowY,tilt:0}
   case 'lift':return {x:liftX,y:lowY+c.d,tilt:0}
   case 'top':return {x:liftX+c.d,y:top,tilt:0}
-  case 'drop':{
-   const d=c.d
-   if(d<=fall)return {x:dropX,y:top-d,tilt:0}
-   if(d<=fall+geo.curve){const a=(d-fall)/R;return {x:dropX+R-R*Math.cos(a),y:top-fall-R*Math.sin(a),tilt:a}}
-   return {x:runStart+d-fall-geo.curve,y:runY,tilt:Math.PI/2}
-  }
+  case 'drop':return path.pose(c.d)
   case 'right':{
    // Out past the tilt section onto the end drive tyres, pushed back onto
    // it, then turned a quarter turn about its pivot onto the lower track.
@@ -133,15 +143,16 @@ export class DemonDrop{
  constructor({role='operator',cars=6,faultRate=0,testCycles=0}={}){
   this.role=role;this.faultRate=faultRate
   // Opening: every car makes an empty test cycle before guests are admitted.
-  this.testsLeft=testCycles;this.testCycles=testCycles
-  this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
+  this.testsLeft=testCycles;this.testCycles=testCycles;this.tested=new Set();this.testSeats=new Map()
+  this.frames=0;this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
+  this.stock={};this.proofPending=false;this.proving=null;this.wet=false;this.windClear=0
   this.closed=false;this.tech=null;this.power=true
   // Console state. A shift starts with the ride running.
   this.estop=false;this.lockout=false;this.tripped=false;this.parkEnable=true;this.mode='auto'
   this.rideOn=true;this.stationOn=true;this.alarm=false
   this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
-  this.entry=false;this.exit=false;this.gates={entry:0,exit:0}
+  this.entry=false;this.exit=false;this.gates={entry:0,exit:0};this.gateProof={entry:1,exit:1};this.incident=null;this.recovered=0;this.evacuated=0;this.relief=[]
   this.dispatchUntil=[-1,-1,-1];this.cradle=geo.lowY;this.cradleV=0;this.tilt=0;this.tiltUp=false
   this.binItems=[];this.faults=[];this.wind=9;this.windHold=false
   this.group=SEATS;this.lastDispatch=null;this.dispatchLine=0;this.commandAt=-9
@@ -156,6 +167,10 @@ export class DemonDrop{
     seats:Array.from({length:SEATS},seat),hold:0,stuck:false,loaded:false,releaseUntil:-9})
   }
   this.line=null
+  this.traces=[];this.landing=null;this.tiltHomeTime=1;this.pickup=0
+  this.wear={lift:0,brakes:0,tyres:0,tilt:0,gates:0}
+  this.gateWear={entry:0,exit:0};this.bankWear={pickup:0,reverse:0}
+  this.lostFound=[]
   this.onEvent=null
  }
  // Control power: the park key on and no emergency stop latched.
@@ -189,9 +204,9 @@ export class DemonDrop{
    locked:st.map(c=>c?c.seats.map(x=>x.locked):[false,false,false,false]),
    closed:st.map(c=>c?c.seats.map(x=>x.closed&&x.locked):[false,false,false,false]),
    base:this.waiting.length,lift:this.occupied('lift'),top:this.occupied('top'),
-   drop:this.occupied('drop'),transfer:this.occupied('right'),tiltHome:this.tilt<=0,
+   drop:this.occupied('drop'),transfer:this.occupied('right'),tiltHome:this.tilt<=0&&this.tiltHomeTime>=.15&&!this.blocked('home'),
    returnCount:this.cars.filter(c=>c.mode==='return').length,
-   entry:this.entry||this.gates.entry>0,exit:this.exit||this.gates.exit>0,wind:this.wind,windHold:this.windHold,
+   entry:this.entry||this.gateProof.entry<.08||this.gateFault('entry'),exit:this.exit||this.gateProof.exit<.08||this.gateFault('exit'),wind:this.wind,windHold:this.windHold,
    estop:this.estop,lockout:this.lockout,tripped:this.tripped,parkEnable:this.parkEnable,mode:this.mode,
    ride:this.rideOn,station:this.stationOn,alarm:this.alarm,
    // The PLC counts empty descents at the brake-run switch during opening.
@@ -217,7 +232,7 @@ export class DemonDrop{
  // A car's harnesses are held open for a moment after RESTRAINT RELEASE.
  releasing(c){return !!c&&this.time<c.releaseUntil}
 
- get canReset(){return this.tripped&&!this.estop&&!this.lockout&&this.parkEnable&&!this.crews.some(c=>c.stop)}
+ get canReset(){return this.power&&this.tripped&&!this.estop&&!this.lockout&&this.parkEnable&&!this.crews.some(c=>c.stop)}
  // ---- Operator console. Each command returns true when accepted.
  command(k,arg){
   const ok=v=>{if(!v&&this.role==='operator')this.denied++;return v}
@@ -236,7 +251,8 @@ export class DemonDrop{
     if(!this.canReset)return ok(false)
     this.tripped=false;record(this,'EMERGENCY RESET');return true
    case 'ack':
-    if(!this.alarm)return ok(false)
+    if(!this.power||!this.alarm)return ok(false)
+    for(const f of this.faults)if(f.ack==null)f.ack=this.time
     this.alarm=false;record(this,'ALARM ACKNOWLEDGED');return true
    case 'parkKey':
     this.parkEnable=!this.parkEnable
@@ -261,6 +277,7 @@ export class DemonDrop{
     if(!this.run||!c)return ok(false)
     for(const x of c.seats){x.locked=false;x.closed=false;x.checked=false;x.issue=null}
     c.releaseUntil=this.time+2.5
+    if(this.incident?.car===c&&this.incident.awaitRelease)this.finishUnload()
     if(this.signal==='clear'||!this.held.some(o=>o.seats.some(x=>x.p&&!x.p.rode&&x.locked)))this.signal=null
     record(this,'CAR '+((arg??0)+1)+' RESTRAINT RELEASE');this.event('unlatch');return true
    }
@@ -290,12 +307,23 @@ export class DemonDrop{
  enableHold(side,on){
   const c=this.crews[side]
   if(on&&!this.inZone(side))return false
-  if(c.enable!==on){c.enable=on;record(this,(side?'UNLOAD':'LOAD')+' SIDE ENABLE '+(on?'HELD':'RELEASED'))}
+  if(c.enable!==on){c.enable=on;if(!on&&c.signal==='clear')c.signal=null;record(this,(side?'UNLOAD':'LOAD')+' SIDE ENABLE '+(on?'HELD':'RELEASED'))}
   return true
  }
  // The player attendant walks to a seat (and checks it on arrival) or to the safe zone.
  attendTo(side,goal){this.crews[side].goal=goal;return true}
+ trace(c,phase){
+  const p=carPose(c)
+  this.traces.push({vehicle:c.id+1,phase,t:this.time,x:p.x,y:p.y,v:c.v})
+  if(this.traces.length>480)this.traces.shift()
+ }
  dispatch(c){
+  c.cycles=(c.cycles||0)+1;c.joint=0
+  c.mass=1270+c.seats.reduce((w,x)=>w+(x.p?.kg||0),0)
+  c.seatProof=c.seats.map(x=>!x.p&&x.locked&&x.closed&&x.checked)
+  c.proof=c.seatProof.every(Boolean)
+  if(this.proofPending&&!this.tech&&c.proof&&!this.proving){this.proving=c;record(this,'EMPTY PROOF VEH '+(c.id+1))}
+  this.trace(c,'dispatch')
   c.mode='go';c.slot=-1
   const riders=c.seats.filter(x=>x.p).length
   this.cycles++;this.riders+=riders
@@ -314,10 +342,73 @@ export class DemonDrop{
  // The attendant opens and closes the platform gates by hand.
  gate(kind){
   if(kind!=='entry'&&kind!=='exit')return false
-  this[kind]=!this[kind];record(this,(kind==='entry'?'ENTRY':'EXIT')+' GATE '+(this[kind]?'OPEN':'CLOSED'));this.event('gate')
+  this[kind]=!this[kind]
+  if(this[kind]){this.signal=null;this.wear.gates++;this.gateWear[kind]++;this.gateProof[kind]=0}
+  else this.maybeFault('gate',null,{gate:kind})
+  record(this,(kind==='entry'?'ENTRY':'EXIT')+' GATE '+(this[kind]?'OPEN':'CLOSED'));this.event('gate')
   return true
  }
 
+ // Incidents belong to people, never to a PLC seat switch.
+ requestHelp(c,i,reason){
+  if(this.incident)return
+  const x=c.seats[i]
+  x.checked=false;x.issue=reason
+  this.incident={car:c,seat:i,reason,at:this.time}
+  this.signal=null
+  this.handSignal('stop',seatSide(i))
+  this.enableHold(seatSide(i),false)
+  feed(this,'Vehicle '+(c.id+1)+' seat '+(i+1)+' · '+reason)
+ }
+ resolveGuest(action){
+  const m=this.incident
+  if(!m||m.car.mode!=='held')return false
+  const x=m.car.seats[m.seat],p=x.p
+  if(!p||m.awaitRelease)return false
+  if(action==='assist'){
+   if(p.noFit||p.leaveRide){feed(this,'The guest needs to leave this car. Request a release.');return false}
+   p.obstruction=false;p.refusal=false
+   x.fit=1;x.checked=false;x.issue='Recheck after assistance'
+   this.incident=null;this.signal=null
+   feed(this,'Guest ready for a fresh restraint check.')
+  }else if(action==='unload'){
+   m.awaitRelease=true
+   feed(this,'Waiting for RESTRAINT RELEASE at position '+(m.car.slot+1)+'.')
+   if(!x.locked)this.finishUnload()
+  }else return false
+  return true
+ }
+ finishUnload(){
+  const m=this.incident,x=m.car.seats[m.seat]
+  x.p.rode=true;x.p.withdrew=true;x.leave=0
+  this.riderStats.removed++;this.incident=null;this.signal=null
+  feed(this,'Guest leaving via the exit. Recheck this car.')
+ }
+ guestStep(h){
+  const m=this.incident
+  if(m&&this.weatherHold)this.incident=null
+  else if(m){
+   if(m.car.mode!=='held'||!m.car.seats[m.seat].p)this.incident=null
+   else if(!m.awaitRelease&&(this.role!=='attendant'||seatSide(m.seat)===1)&&this.time-m.at>3){
+    const p=m.car.seats[m.seat].p
+    this.resolveGuest(p.noFit||p.leaveRide?'unload':'assist')
+   }
+  }
+  for(const c of this.cars){
+   const waiting=c.mode!=='held'&&c.v<.005&&c.seats.some(x=>x.p)
+   c.waiting=waiting?(c.waiting||0)+h:0
+   if(c.waiting>45&&!c.advised){c.advised=true;radio(this,'Lead','Vehicle '+(c.id+1)+' held. Check in with the riders.')}
+   if(c.waiting>150&&!c.supervised){c.supervised=true;radio(this,'Lead','Supervisor attending vehicle '+(c.id+1)+'.')}
+   if(!waiting){c.advised=false;c.supervised=false}
+   if(c.mode!=='held'||this.incident)continue
+   for(const [i,x] of c.seats.entries()){
+    const p=x.p
+    if(!p||p.rode||!x.checked||!p.latePhone||this.signal!=='clear')continue
+    p.latePhone=false;p.item='phone';p.stored=false
+    this.requestHelp(c,i,'Phone out after all clear')
+   }
+  }
+ }
  // ---- The attendant: seat checks and hand signals.
  // check(k,i): push down and pull up on the harness, look for loose items.
  check(k,i){
@@ -327,12 +418,17 @@ export class DemonDrop{
   // An empty seat rides with its harness down and locked.
   if(this.releasing(c))return null
   // An empty seat rides with its harness pulled down to the last click.
-  if(!x.p){const was=x.locked&&x.bar>.97;x.bar=1;x.locked=true;x.closed=true;x.checked=true;return was?'Empty seat, harness down and locked':'Empty seat, harness pulled down and locked'}
+  if(!x.p){const was=x.locked&&x.bar>.97;x.bar=1;x.locked=true;x.closed=!this.faults.some(f=>f.active&&f.id==='prox'&&f.car===c.id&&f.seat===i);x.checked=true;return was?'Empty seat, harness down and locked':'Empty seat, harness pulled down and locked'}
   if(x.sit<1||x.p.rode)return null
   if(!x.locked)return 'Harness is not locked yet'
+  if(this.incident?.car===c&&this.incident.seat===i)return this.incident.reason
+  const reason=x.p.noFit?'Restraint cannot reach the closed switch':x.p.leaveRide?'Guest asks to exit':x.p.refusal?'Guest refuses to stow article':x.p.obstruction?'Clothing caught under restraint':null
+  if(reason){this.requestHelp(c,i,reason);return reason}
   let found=''
   if(x.bar<.97){x.bar=1;x.closed=true;found='Harness pushed down to the last click'}
   if(x.p.item&&!x.p.stored){x.p.stored=true;this.binItems.push({item:x.p.item,id:x.p.id});found=(found?found+'; ':'')+x.p.item+' to the bin'}
+  x.wear=(x.wear||0)+1
+  if(this.faults.some(f=>f.active&&f.id==='prox'&&f.car===c.id&&f.seat===i))x.closed=false
   x.checked=true
   if(found)x.issue=found
   return found||'Harness snug, no loose items'
@@ -353,7 +449,8 @@ export class DemonDrop{
    this.held.every(c=>c.seats.every(x=>!x.p))
  }
  // Empty cars going out: closing or the opening test cycles.
- get emptyRun(){return this.clearing||this.testing}
+ get proofRun(){return this.proofPending&&!this.tech&&this.held.length>0&&this.held.every(c=>!c.seats.some(x=>x.p))}
+ get emptyRun(){return this.clearing||this.testing||this.proofRun}
  // Every seat of every car standing in the station, empty seats included.
  checkedAll(){
   const held=this.held
@@ -372,56 +469,117 @@ export class DemonDrop{
   return true
  }
 
+ blocked(id){return this.faults.some(f=>f.id===id&&f.active)}
+ gateFault(side){return this.faults.some(f=>f.id==='gate'&&f.active&&(!f.gate||f.gate===side))}
+ maybeFault(id,c,details={}){
+  const factor=this.gateWear[details.gate]??this.bankWear[details.bank]??this.wear[jobs[id][2]]??0
+  if(this.faultRate&&Math.random()<Math.min(.08,this.faultRate*(.0012+factor*.000035)*(this.wet?1.6:1)))
+   this.raise(id,{car:c?.id,...details})
+ }
  // ---- Faults.
  raise(id,extra={}){
   if(this.faults.some(f=>f.id===id&&f.active))return
   const f={id,active:true,at:this.time,resettable:false,...extra}
   this.faults.push(f)
-  const text={short:'Car stopped short of the drive wheels at the end of the brake run.',
-   prox:'Harness switch on car '+((extra.car??0)+1)+' seat '+((extra.seat??0)+1)+' reads open with the harness down.',
-   wind:'Wind over the limit. The lift holds.'}[id]
-  f.text=text
+  f.text=id==='wind'?'Wind over the limit. The lift holds.':jobs[id][0]+(extra.car!=null?' · vehicle '+(extra.car+1):'')+(extra.seat!=null?' seat '+(extra.seat+1):'')
+  if(f.gate)f.text+=' · '+f.gate
+  if(f.bank)f.text+=' · '+f.bank
+  // An interrupted test cannot certify a subsequent repair.
+  if(jobs[id])this.proving=null
+  if(id==='prox'&&this.cars[extra.car])this.cars[extra.car].seats[extra.seat].closed=false
   this.alarm=true
   record(this,'FAULT '+id.toUpperCase(),true);this.event('alarm')
   this.callTech()
  }
  // Maintenance works one fault at a time, oldest first, a stuck car before all else.
- callTech(){
-  if(this.tech)return false
-  // A car stuck short of the drive wheels holds the whole ride: it goes first.
-  const open=this.faults.filter(f=>f.active&&f.id!=='wind'),f=open.find(f=>f.id==='short')||open[0]
-  if(!f)return false
-  radio(this,'Maint','Maintenance on the way: '+f.text)
-  this.tech={f,until:this.time+(f.id==='short'?240:150)+Math.random()*120}
+ callTech(){return schedule(this)}
+ repair(id){return repair(this,id)}
+ // Fictional supervisor outcome after a prolonged hold. Retain the
+ // disabled car and contact states until service or restart.
+ clearStranded(){
+  if(!this.tripped)return false
+  const c=this.cars.find(c=>c.supervised&&c.waiting>=180)
+  if(!c)return false
+  for(const x of c.seats)if(x.p){
+   this.evacuated++
+   this.binItems=this.binItems.filter(b=>b.id!==x.p.id)
+   x.p=null;x.sit=x.leave=0;x.checked=false
+  }
+  c.loaded=false;c.supervised=false
+  radio(this,'Lead','Simulated evacuation complete. Vehicle '+(c.id+1)+' remains stopped.')
   return true
  }
-
+ repeatSignal(side){
+  const a=this.crews[side]
+  if(!a||!a.signal||a.signal==='stop'||!a.enable||!this.inZone(side))return false
+  a.signal=null;a.wait=0;a.task='check';a.until=this.time+.9+side*.18
+  this.repeats++
+  radio(this,'Booth','Please repeat the '+(side?'unload':'load')+' side signal.')
+  return true
+ }
+ handover(){
+  const note=Array.from(this.faults.filter(f=>f.active),f=>f.id).join(', ')||'No active defects'
+  const report=note+' · '+this.cars.filter(c=>c.seats.some(x=>x.p)).length+' occupied vehicles'+(this.proofPending?' · proof due':'')
+  this.relief.push({time:this.time,report})
+  radio(this,'Lead',report)
+ }
+ // A game-only control power interruption leaves drive requests dropped out.
+ setPower(on){
+  if(this.power===on)return
+  this.power=on
+  if(!on)this.trip('CONTROL POWER LOST')
+  else record(this,'CONTROL POWER RESTORED')
+ }
  // ---- Simulation.
  tick(dt){
   const h=1/60
   this.acc=(this.acc||0)+dt
-  while(this.acc>=h){this.acc-=h;this.step(h)}
+  while(this.acc+1e-10>=h){this.acc-=h;this.step(h)}
  }
  step(h){
+  if(this.frames++%6===0)this.updateDay?.()
   this.time+=h
-  this.wind=this.sharedWind??9
-  this.windHold=this.wind>34
-  if(this.tech&&this.time>=this.tech.until){
-   const f=this.tech.f
-   if(f.active){
-    f.active=false
-    if(f.id==='short'){const c=this.cars.find(c=>c.stuck);if(c)c.stuck=false}
-    if(f.id==='prox'){const c=this.cars[f.car],x=c?.seats[f.seat];if(x)x.closed=x.locked&&x.bar>.97}
-    radio(this,'Maint',f.id==='short'?'Car is on the drive wheels. You are clear.':'Switch adjusted. Seat reads closed.');record(this,'FAULT CLEARED '+f.id.toUpperCase())
+  this.wet=this.weather==='rain'||!!this.weatherHold
+  this.wind=(this.sharedWind??9)+(this.weather==='gusts'?5.4*Math.sin(.17*this.time)+2.1:0)
+  if(this.wind>34){
+   this.windClear=0
+   if(!this.windHold){this.windHold=true;this.raise('wind')}
+  }else if(this.windHold){
+   this.windClear=this.wind<31?this.windClear+h:0
+   if(this.windClear>=20){
+    this.windHold=false
+    const f=this.faults.find(f=>f.id==='wind'&&f.active)
+    if(f){f.active=false;f.cleared=this.time}
    }
-   this.tech=null
-   this.callTech()
   }
+  serviceStep(this)
   for(const k of ['entry','exit']){
    this.gates[k]=Math.max(0,Math.min(1,this.gates[k]+(this[k]?1:-1)*h/.7))
+   this.gateProof[k]=this.gates[k]>0?0:this.gateProof[k]+h
   }
+  this.tiltHomeTime=this.tilt>0?0:this.tiltHomeTime+h
   this.moveCars(h)
+  for(const c of this.cars){
+   const delta=(c.v-(c.lastV||0))/h
+   c.acceleration=(c.acceleration||0)*.75+Math.max(-14,Math.min(14,delta))*.25
+   c.lastV=c.v
+   c.loadG=1
+   if(c.sec==='drop'){
+    const index=Math.floor(c.d/2.8)
+    if(index!==c.joint){c.joint=index;this.event('joint')}
+    const theta=carPose(c).tilt
+    const rate=(theta-(c.angle||0))/h
+    c.loadG=Math.min(7,Math.sin(theta)+Math.max(0,rate)*c.v/g)
+    c.angle=theta
+    c.rolling=(c.rolling||0)+h*c.v
+   }else{
+    c.angle=0
+    if(c.sec==='lift')c.loadG=1+c.acceleration/g
+    if(c.sec==='right'&&!this.tilt)c.rolling=(c.rolling||0)+h*c.v*(c.d<geo.transfer.out?1:-1)
+   }
+  }
   this.stationStep(h)
+  this.guestStep(h)
   this.ai(h)
   this.line?.update(h,null,this.group)
  }
@@ -432,61 +590,94 @@ export class DemonDrop{
    if(!this.rideRun&&sec!=='drop'){c.v=0;continue}
    if(sec==='lift'){
     const L=geo.top-geo.lowY
-    c.v=Math.min(6,c.v+3*h,Math.sqrt(2*2*Math.max(0,L-c.d))+.05)
-    c.d=Math.min(L,c.d+c.v*h)
-    if(c.d>=L&&free('top')){this.event('summit');c.sec='top';c.d=0;c.v=0;c.hold=0}
+    c.d+=drive(c,L-c.d,h,6,3,2)
+    if(c.d>=L&&free('top')){this.trace(c,'summit');this.event('summit');c.sec='top';c.d=0;c.v=0;c.hold=0}
    }else if(sec==='top'){
     const L=geo.dropX-geo.liftX
-    if(c.d<L){c.v=Math.min(.45,c.v+.4*h,Math.sqrt(2*.4*(L-c.d))+.01);c.d=Math.min(L,c.d+c.v*h)}
+    if(c.d<L){
+     c.d+=drive(c,L-c.d,h,.65,.5)
+     if(c.d>=L){c.v=0;this.trace(c,'hang');this.event('latch')}
+    }
     else{
      c.v=0;c.hold+=h
      // The hang over the drop track varies so riders cannot count it down.
      c.holdFor??=2+Math.random()*3
-     if(c.hold>=c.holdFor&&free('drop')&&free('right')&&this.tilt<=0&&this.rideRun){c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;c.braking=false;this.event('release')}
+     if(c.hold>=c.holdFor&&free('drop')&&free('right')&&this.tilt<=0&&this.tiltHomeTime>=.15&&this.rideRun&&!this.windHold&&!this.blocked('home')){
+      this.trace(c,'release');c.mass??=1270;c.released=this.time;c.stopX=null;c.pickup=false
+      c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;c.braking=false;this.event('release')}
     }
    }else if(sec==='drop'){
-    const {fall,R}=geo,curveEnd=fall+geo.curve
-    const runX=geo.runStart+c.d-curveEnd
-    let a
-    if(c.d<fall)a=g-.0006*c.v*c.v
-    else if(c.d<curveEnd)a=g*Math.cos((c.d-fall)/R)-.0006*c.v*c.v
-    else if(runX>=geo.brakeFrom&&runX<geo.stopAt){
-     // Fin brakes, graded to bring the car to the drive wheels.
-     const left=Math.max(.5,geo.stopAt-runX)
-     a=-Math.min(12,c.v*c.v/(2*left))-.3
-    }else a=-.2
-    if(runX>=geo.brakeFrom&&runX<geo.stopAt){
-     if(!c.braking){this.event('brake');c.braking=true}
-     a*=.38+.62*smooth((runX-geo.brakeFrom)/3.1)
-    }
-    c.v=Math.max(0,c.v+a*h)
-    if(runX>=geo.stopAt-.2){
-     if(!c.rolled&&this.testsLeft>0&&!c.seats.some(x=>x.p)){this.testsLeft--;feed(this,this.testsLeft?'Test cycle complete, car '+(c.id+1)+'. '+this.testsLeft+' to go.':'Test cycles complete. The ride is open.')}
-     if(!c.rolled){c.rolled=true;if(this.faultRate&&Math.random()<.02*this.faultRate){c.stuck=true;this.raise('short')}}
-     // Drive wheels carry it to the end of the runout.
-     if(!c.stuck)c.v=Math.min(Math.max(c.v,.8),Math.sqrt(1.8*Math.max(0,geo.dropLength-c.d))+.015)
-    }
-    if(c.stuck)c.v=0
-    c.d+=c.v*h
+    const runX=geo.runStart+c.d-(geo.fall+geo.curve)
+    if(runX<geo.brakeFrom){
+     const before=c.d
+     path.coast(c,h)
+     if(before<geo.fall&&c.d>=geo.fall)this.trace(c,'pullout')
+     if(before<geo.level&&c.d>=geo.level)this.trace(c,'level')
+    }else if(!c.pickup){
+     if(!c.braking){
+      this.trace(c,'brake');this.event('brake');c.braking=true
+      this.wear.brakes+=c.mass/1500
+      // Reduced pickup margin in the wet. A short stop must physically
+      // lose speed upstream of the tyres, never teleport a car at pickup.
+      const short=this.forceShort||Math.random()<this.faultRate*(.02+this.wear.brakes*.00001)
+      this.forceShort=false
+      c.stopX=geo.stopAt+(short?-1.25:.19)+(c.mass-1450)*.0004-(this.wet?.07:0)
+     }
+     const left=c.stopX-runX,engagement=.47+.53*smooth((runX-geo.brakeFrom)/2.6)
+     const old=c.v
+     const drag=Math.min(12.5,(old*old)/(2*Math.max(.002,left)))*engagement
+     c.v=Math.max(0,old-h*drag)
+     c.d+=Math.min(Math.max(0,left),(old+c.v)*h/2)
+     if(left<.003||c.v<=.015){
+      c.v=0;c.pickup=true;this.trace(c,'pickup')
+      if(c.stopX<geo.stopAt){
+       c.stuck=true;this.raise('short',{car:c.id})
+      }
+     }
+    }else if(c.recovering&&c.stuck){
+     c.v=.18;c.d+=h*c.v
+     if(runX>=geo.stopAt){c.stuck=false;c.v=0}
+    }else if(!c.stuck&&this.rideRun&&!this.blocked('tyre')){
+     if(!c.rolled){
+      c.rolled=true
+      if(this.testsLeft>0&&c.proof&&!this.tested.has(c.id)){
+       this.testSeats.set(c.id,c.seatProof.slice());this.tested.add(c.id);this.testsLeft--
+       feed(this,this.testsLeft?'Test cycle complete, car '+(c.id+1)+'. '+this.testsLeft+' to go.':'Test cycles complete. The ride is open.')
+      }
+      this.wear.tyres++;this.bankWear.pickup++;this.maybeFault('tyre',c,{bank:'pickup'})
+     }
+     if(this.blocked('tyre'))c.v=0
+     else c.d+=drive(c,geo.dropLength-c.d,h,.95,this.wet?.55:.85)
+    }else c.v=0
     c.peak=Math.max(c.peak||0,c.v)
-    if(c.d>=geo.dropLength){c.d=geo.dropLength;c.v=0;if(free('right')){c.sec='right';c.d=0;c.rolled=false}}
+    if(c.d>=geo.dropLength&&free('right')){
+     this.trace(c,'overrun');c.sec='right';c.d=0;c.v=0;c.rolled=false
+    }
    }else if(sec==='right'){
     // Out onto the end tyres and back are powered; the flip waits until the
     // landing on the pre-station track is clear of the last waiting car.
     const t=geo.transfer,flipAt=t.out+t.settle+t.back
     const last=this.cars.filter(o=>o.sec==='track').reduce((m,o)=>Math.max(m,o.x),-99)
     const before=c.d
-    if(c.d<flipAt||last<geo.landX-geo.pitch)c.d=Math.min(t.total,c.d+h)
-    if(before<t.out+t.settle&&c.d>=t.out+t.settle)this.event('reverse')
-    if(before<flipAt&&c.d>=flipAt)this.event('tilt')
-    const ov=geo.overrun
-    c.v=c.d<t.out?ov*6*(c.d/t.out)*(1-c.d/t.out)/t.out:0
-    this.tilt=c.d>flipAt?(c.d-flipAt)/t.flip:0
-    if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=.4;c.mode='return';c.slot=-1;this.tiltUp=true}
+    if(this.blocked('tilt')||this.blocked('tyre')){c.v=0;continue}
+    if(c.d<flipAt)c.d=Math.min(flipAt,c.d+h)
+    else if(last<geo.landX-geo.pitch)c.d=Math.min(t.total,c.d+h)
+    if(before<t.out+t.settle&&c.d>=t.out+t.settle){this.trace(c,'reverse');this.event('reverse');this.bankWear.reverse++;this.maybeFault('tyre',c,{bank:'reverse'});this.maybeFault('tilt',c)}
+    if(before===flipAt&&c.d>before){this.trace(c,'tilt');this.event('tilt')}
+    const p=carPose(c),prev=carPose({sec:'right',d:before})
+    c.v=Math.hypot(p.x-prev.x,p.y-prev.y)/h
+    this.tilt=c.d>flipAt?Math.min(1,(c.d-flipAt)/t.flip):0
+    if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=0;c.mode='return';c.slot=-1;this.landing=c;this.trace(c,'land');this.wear.tilt++}
    }
   }
   // The empty tilt section swings back up to close the runout.
-  if(this.tiltUp&&this.rideRun){this.tilt=Math.max(0,this.tilt-h/5);if(this.tilt<=0)this.tiltUp=false}
+  if(this.landing&&this.landing.x+geo.carDepth+.1<=geo.landX){
+   this.trace(this.landing,'clear');this.tiltUp=true;this.landing=null
+  }
+  if(this.tiltUp&&this.rideRun&&!this.blocked('tilt')){
+   this.tilt=Math.max(0,this.tilt-h/5)
+   if(this.tilt<=0){this.tiltUp=false;this.maybeFault('home')}
+  }
   // Return the empty lift cradle under the same clock as the cabin.
   // Waiting cars cannot board a lift still on its way down.
   const up=this.cars.find(c=>c.sec==='lift')
@@ -524,12 +715,24 @@ export class DemonDrop{
    if(gap<=.004){c.x=goal;c.v=0}else c.x=Math.max(goal,c.x-c.v*h)
    // Arrived in its load position.
    if(c.mode==='return'&&c.target>=0&&c.v===0&&Math.abs(c.x-want)<.01){
-    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.event('arrive')
+    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.trace(c,'station');this.event('arrive')
+    if(this.proving===c){
+     this.proving=null;this.proofPending=!!this.tech
+     record(this,'PROOF RETURN VEH '+(c.id+1));radio(this,'Maint','Empty car returned. Proof run complete.')
+    }
    }
    // At the foot of the tower: the lift takes it when the previous car has
    // completed its descent and nothing is in the lift or at the top.
    if(c.mode==='go'&&i===0&&this.rideRun&&Math.abs(c.x-geo.liftX)<.01&&this.cradle===geo.lowY&&!this.occupied('lift')&&!this.occupied('top')&&!this.descending()&&!this.windHold){
-    c.sec='lift';c.d=0;c.v=0;this.event('hoist')
+    // Pace pickup at the base instead of holding the next cabin over
+    // the drop for the entire tyre and return cycle. Estimated timing.
+    if(this.cars.some(o=>o.sec==='drop'||o.sec==='right'&&o.d<geo.transfer.out+geo.transfer.settle))return
+    if(!c.docked){c.docked=true;this.trace(c,'docked');this.wear.lift++;this.maybeFault('lift',c)}
+    if(this.blocked('lift')||this.blocked('short'))return
+    this.pickup+=h
+    if(this.pickup>=.6){
+     this.pickup=0;c.docked=false;c.sec='lift';c.d=0;c.v=0;this.trace(c,'hoist');this.event('hoist')
+    }
    }
   })
  }
@@ -545,9 +748,10 @@ export class DemonDrop{
     // In a weather hold, guests in a released car get off.
     if(!x.p.rode&&this.weatherHold&&!x.locked&&x.sit>=1)x.p.rode=true
     if(x.p.rode&&!x.locked){
-     if(x.bar<.05&&this.exit&&this.gates.exit===1){x.leave+=h/6;if(x.leave>=1){if(x.p.stored){const b=this.binItems.findIndex(o=>o.id===x.p.id);if(b>=0)this.binItems.splice(b,1)}x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
+     if(x.bar<.05&&this.exit&&this.gates.exit===1){x.leave+=h/(6+.45*c.seats.indexOf(x)+(x.p.assistance?3:0));if(x.leave>=1){if(x.p.stored){const b=this.binItems.findIndex(o=>o.id===x.p.id);if(b>=0){this.binItems.splice(b,1);this.recovered++}}x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
     }else if(!x.p.rode){
      if(this.marker?.p===x.p)continue
+     if(this.time<x.boardAt)continue
      // Walk from the entry gate to the seat, climb in, pull the harness down.
      x.sit=Math.min(1,x.sit+h/x.sitTime)
      if(x.sit>=1&&!open&&x.bar<x.fit){
@@ -556,27 +760,40 @@ export class DemonDrop{
       if(Math.floor(x.bar*9)>tooth)this.event('ratchet')
       // The ratchet catches from the first click; the switch reads closed only at the last.
       if(x.bar>.45&&!x.locked){x.locked=true}
-      x.closed=x.locked&&x.bar>.97
-      if(x.locked&&x.bar>=x.fit&&x.fit>.97&&this.faultRate&&!this.faults.some(f=>f.id==='prox'&&f.active)&&Math.random()<.01*this.faultRate){x.closed=false;this.raise('prox',{car:c.id,seat:c.seats.indexOf(x)})}
+      x.closed=x.locked&&x.bar>.97&&!this.faults.some(f=>f.active&&f.id==='prox'&&f.car===c.id&&c.seats[f.seat]===x)
+      if(x.locked&&x.bar>=x.fit&&x.fit>.97&&this.faultRate&&!this.faults.some(f=>f.id==='prox'&&f.active)&&Math.random()<(.01+.00012*(x.wear||0))*this.faultRate){x.closed=false;this.raise('prox',{car:c.id,seat:c.seats.indexOf(x)})}
      }
     }
    }
   }
   // Boarding: each empty car in position takes the next group.
-  if(this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft){
+  if(!this.exit&&!this.gates.exit&&!held.some(c=>c.seats.some(x=>x.p?.rode))&&this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){
    for(const c of this.stationCars){
     if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c))continue
-    const n=Math.min(this.group,SEATS)
+    let n=Math.min(this.group,SEATS)
+    // Leave the last seat free when it would split a small family.
+    const q=this.line.people
+    if(!this.closing&&n===4&&q.length>=5&&!this.line.fastQuota(n)&&q[3].party===q[4].party&&q[2].party!==q[3].party)n=3
     if(!this.line.ready(n))break
     const guests=this.line.take(n)
     guests.forEach((p,i)=>{
      const x=c.seats[i];x.p=p;x.sit=0;x.bar=0;x.checked=false;x.issue=null
      // Some guests stop pulling the harness a click or two short.
      x.fit=Math.random()<.25?.86+Math.random()*.08:1
-     x.sitTime=(3+.75*i+1.2*c.slot)/1.1+3+3*p.fear
+     const complex=this.incidents!==false&&(this.issueRate??1)>0
+     const chance=complex?Math.random()/(this.issueRate||1):2
+     p.noFit=chance<.009;p.oversize=p.noFit||p.kg>96
+     p.obstruction=chance>=.009&&chance<.018
+     p.leaveRide=chance>=.018&&chance<.025
+     p.latePhone=chance>=.025&&chance<.034
+     if(p.noFit||p.obstruction)x.fit=.8
+     x.boardAt=this.time+i*.72+(p.assistance?1.6:0)
+     x.sitTime=(6+Math.abs(12.6-geo.slots[c.slot])+seatZ(i))/p.pace+3+p.fear*2+(p.assistance?3:0)
      p.rode=false;p.stored=false;p.boardedAt=this.time
      this.stats.served++;this.stats.wait+=Math.max(0,this.line.clock-p.joined)
      if(Math.random()<.22*(this.issueRate??1))p.item=items[Math.floor(Math.random()*items.length)]
+     p.refusal=!!p.item&&complex&&p.cooperation<.05
+     if(p.item)p.latePhone=false
      if(!this.marker&&Math.random()<.05*(this.issueRate??1)){p.heightIn=demonDrop.minHeight-2+Math.floor(Math.random()*4);this.marker={p,car:c,seat:i,at:this.time};feed(this,'Guest at the '+demonDrop.minHeight+' in marker.',{who:'Guest',heard:true})}
     })
     c.loaded=true
@@ -603,6 +820,7 @@ export class DemonDrop{
  decideHeight(choice){
   const m=this.marker
   if(!m)return false
+  if(choice==='measure'){m.measured=true;feed(this,'Second measurement · '+m.p.heightIn+' inches');return true}
   const x=m.car.seats[m.seat],short=m.p.heightIn<demonDrop.minHeight
   const refuse=choice?choice==='refuse':short
   if(refuse){
@@ -648,6 +866,9 @@ export class DemonDrop{
    const crew=this.crews[side]
    crew.wait=Math.max(0,crew.wait-h)
    if(side===0&&this.role==='attendant'){this.playerCrew(h);continue}
+   if(this.incident&&seatSide(this.incident.seat)===side&&!this.weatherHold){
+    crew.task='';crew.walking=false;continue
+   }
    if(side===0&&this.marker&&this.time-this.marker.at>2.5)this.decideHeight()
    const gate=k=>{this.gate(k);crew.wait=.8+Math.random()*.6}
    if(!crew.wait&&crew.task!=='check'){
@@ -658,12 +879,12 @@ export class DemonDrop{
      if(leaving&&!this.exit){gate('exit');continue}
      if(!back.length&&this.exit){gate('exit');continue}
     }else{
-     if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold&&!this.testsLeft){gate('entry');continue}
-     if(this.entry&&(!empty.length||!lineReady||this.weatherHold)&&!this.boarding&&!this.marker){gate('entry');continue}
+     if(!back.length&&!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
+     if(this.entry&&(back.length||!empty.length||!lineReady||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
     }
    }
    const seats=sideSeats[side]
-   if(seated&&!this.weatherHold&&crew.signal!=='clear'){
+   if(seated&&!this.incident&&!this.weatherHold&&crew.signal!=='clear'){
     if(crew.task!=='check'){crew.task='check';crew.until=this.time+.35}
     if(this.time<crew.until)continue
     let found=null
@@ -677,7 +898,7 @@ export class DemonDrop{
      crew.seat=-1
      if(this.walkCrew(side,checkPoint(k,i),h)){
       crew.slot=k;crew.seat=i;this.check(k,i)
-      crew.until=this.time+(this.stationCars[k].seats[i].p?2.06:.92)
+      crew.until=this.time+(this.stationCars[k].seats[i].p?1.75:.78)+.32*Math.random()+side*.14
      }
     }else if(this.checkedSide(side)){
      crew.seat=-1
@@ -701,6 +922,7 @@ export class DemonDrop{
   if(this.role!=='operator'&&!this.aiWait){
    const act=(k,a)=>{this.command(k,a);this.aiWait=.9+Math.random()*.8}
    if(this.alarm)return act('ack')
+   if(this.incident?.awaitRelease&&this.run)return act('release',this.incident.car.slot)
    if(!this.run)return
    if(!this.rideOn)return act('rideStart')
    if(!this.stationOn)return act('stationStart')
@@ -713,9 +935,9 @@ export class DemonDrop{
    if(this.weatherHold){const c=toSend.find(c=>c.seats.some(x=>x.locked));if(c)return act('release',pos(c));return}
    // An empty car left locked from the last round opens for the next group.
    const stale=held.find(c=>!c.seats.some(x=>x.p)&&c.seats.some(x=>x.locked))
-   if(stale&&!toSend.length&&lineReady&&!this.closed&&!this.testsLeft)return act('release',pos(stale))
+   if(stale&&!toSend.length&&lineReady&&!this.closed&&!this.testsLeft&&!this.proofPending)return act('release',pos(stale))
    // On the all clear, send each car front first.
-   if(this.signal==='clear'&&(toSend.length||this.emptyRun)){
+   if(this.signal==='clear'&&!this.incident&&this.time-this.signalAt>.55&&(toSend.length||this.emptyRun)){
     const k=[0,1,2].find(k=>this.stationCars[k])
     if(k!=null&&this.canDispatch(k)){this.aiWait=1.1;return act('dispatch',k)}
    }

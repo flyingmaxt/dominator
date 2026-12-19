@@ -14,7 +14,7 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
 {
  const ft=.3048
  assert(near(geo.fall,60*ft)&&near(geo.R,33*ft))
- const start=carPose({sec:'drop',d:0}),level=carPose({sec:'drop',d:geo.fall+geo.curve})
+ const start=carPose({sec:'drop',d:0}),level=carPose({sec:'drop',d:geo.level})
  assert(near(start.y-level.y,93*ft,1e-6),'93 ft from release to level')
  assert.equal(carPose({sec:'drop',d:geo.dropLength}).tilt,Math.PI/2)
  const t=geo.transfer
@@ -67,7 +67,7 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
 // gates and checks; the operator releases and dispatches each car.
 const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker&&!s.entry&&s.held.every(c=>c.seats.every(x=>x.locked))
 {
- const s=newShift({role:'operator',hour:13,crowd:1.2})
+ const s=newShift({role:'operator',incidents:false,hour:13,crowd:1.2})
  assert.equal(s.held.length,3,'three cars in the load positions')
  assert(!s.command('dispatch',0),'no dispatch with an empty, open car')
  assert.equal(s.denied,1)
@@ -102,7 +102,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 // The emergency stop: ESTOP and the lockout both latch until EMERGENCY RESET,
 // and the ride and station must be started again.
 {
- const s=newShift({role:'operator',hour:13,crowd:1.2})
+ const s=newShift({role:'operator',incidents:false,hour:13,crowd:1.2})
  run(s,200,s=>s.signal==='clear')
  s.command('estop')
  assert(s.tripped&&!s.rideOn&&!s.stationOn&&!s.canDispatch(0))
@@ -125,7 +125,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 // Dispatching on the ENABLEs alone, before the thumbs up, is written up.
 {
  const {zonePoint}=await import('./rides/demon-drop/sim.js')
- const s=newShift({role:'operator',hour:13,crowd:1.2})
+ const s=newShift({role:'operator',incidents:false,hour:13,crowd:1.2})
  assert(run(s,200,s=>ready(s)&&s.held.every(c=>c.seats.every(x=>x.closed))&&s.crew.task==='check'),'loaded and locked')
  assert(!s.enableHold(0,true)||s.inZone(0),'ENABLE only in the safe zone')
  for(const side of [0,1]){Object.assign(s.crews[side],zonePoint(side));s.crews[side].goal=null}
@@ -140,7 +140,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 
 // The player attendant: gates, twelve checks, then the thumbs up.
 {
- const s=newShift({role:'attendant',hour:13,crowd:1.2})
+ const s=newShift({role:'attendant',incidents:false,hour:13,crowd:1.2})
  s.gate('entry')
  assert(run(s,200,s=>{if(s.marker)s.decideHeight();return s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker}),'three groups board')
  s.gate('entry')
@@ -160,7 +160,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 
 // A loose article not caught is written up; one sent to the bin is not.
 {
- const s=newShift({role:'attendant',hour:13,crowd:1.2,issueRate:6})
+ const s=newShift({role:'attendant',incidents:false,hour:13,crowd:1.2,issueRate:6})
  s.gate('entry')
  run(s,300,s=>{if(s.marker)s.decideHeight();return s.held.every(c=>c.loaded)&&!s.boarding&&!s.marker})
  s.gate('entry')
@@ -263,14 +263,14 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  s.command('rideStart')
  assert(run(s,40,()=>c.sec==='drop'))
  s.command('estop')
- assert(run(s,20,()=>c.sec==='right'))
+ assert(run(s,20,()=>c.pickup),'gravity and brakes remain effective')
  assert.equal(events.filter(x=>x==='brake').length,1)
  s.tick(3)
- assert.equal(c.d,0,'transfer waits for reset and restart')
+ assert.equal(c.sec,'drop');assert.equal(c.v,0,'powered pickup waits for restart')
  for(const k of ['estop','reset','rideStart','stationStart'])assert(s.command(k))
- assert(run(s,geo.transfer.total+3,()=>c.sec==='track'))
+ assert(run(s,geo.transfer.total+10,()=>c.sec==='track'))
  assert(!s.sensed.tiltHome,'tilt section still down as the car drives off')
- assert(run(s,8,()=>s.sensed.tiltHome),'tilt section back up')
+ assert(run(s,10,()=>s.sensed.tiltHome),'tilt section back up')
  assert(near(carPose(c).tilt,0)&&near(s.cradle,geo.lowY))
  assert.equal(events.filter(x=>x==='reverse').length,1)
  console.log('Lift stop, free fall, braking, transfer and restart passed.')
@@ -315,8 +315,11 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  run(s,5)
  const last=s.line.people.length+s.line.overflow.length
  assert(last>0&&last<4)
+ s.binItems.push({id:-10,item:'hat'})
  assert(run(s,700,s=>s.closed),'crew cycles empty cars to bring the last group back')
  assert.equal(s.riders,last)
+ assert.equal(s.binItems.length,0)
+ assert.deepEqual(s.lostFound,[{id:-10,item:'hat'}])
  assert(s.cars.every(c=>c.seats.every(x=>!x.p)))
  assert.equal(conductPoints(s),0)
  console.log('Closing with a partial group and empty cars passed.')
@@ -329,9 +332,132 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  let boardedEarly=0,t=0
  while(s.testsLeft&&t<900){if(s.cars.some(c=>c.seats.some(x=>x.p)))boardedEarly++;s.tick(.05);t+=.05}
  assert.equal(s.testsLeft,0,'test cycles finish: '+s.testsLeft+' left after '+Math.round(t)+' s')
+ assert.equal(s.tested.size,6,'six distinct vehicles passed opening checks')
+ for(const id of s.tested)assert.deepEqual(s.testSeats.get(id),[true,true,true,true])
  assert.equal(boardedEarly,0,'no guest boards during test cycles')
  run(s,600)
  assert(s.riders>0,'guests ride after the test cycles')
  assert.equal(conductPoints(s),0)
  console.log('Opening test cycles passed ·',Math.round(t),'s for six empty cycles ·',s.riders,'riders in the next 10 min.')
+}
+
+// Both guide packs should remain on the same continuous rail. Check the
+// actual wheel centreline at both straight-to-curve joins, not just the floor.
+{
+ const {guides}=await import('./rides/demon-drop/motion.js')
+ const {ram,tiltAngle}=await import('./rides/demon-drop/sim.js')
+ const radius=geo.R+guides.offset
+ let error=0,last=Infinity
+ for(let i=0;i<=1000;i++){
+  const p=carPose({sec:'drop',d:geo.fall-1+(geo.level-geo.fall+2)*i/1000})
+  for(const y of [guides.lower,guides.upper]){
+   const x0=p.x-guides.offset*Math.cos(p.tilt)-y*Math.sin(p.tilt)-geo.runStart
+   const y0=p.y-guides.offset*Math.sin(p.tilt)+y*Math.cos(p.tilt)-geo.runY-geo.R
+   error=Math.max(error,Math.abs(Math.hypot(Math.min(0,x0),Math.min(0,y0))-radius))
+  }
+  const a=tiltAngle(geo.transfer.flip*i/1000)
+  const stroke=Math.hypot(ram.crank*Math.cos(a)-ram.x,-ram.crank*Math.sin(a)-ram.y)
+  assert(stroke<last,'no reversal or dead centre mid-stroke');last=stroke
+ }
+ assert(error<.0001,'roller departure '+error)
+ console.log('Rail contact and actuator travel passed. Maximum guide error '+(error*1000).toFixed(4)+' mm.')
+}
+{
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ const s=new DemonDrop({cars:1})
+ s.ai=()=>{}
+ const c=s.cars[0]
+ for(let i=0;i<4;i++)s.check(0,i)
+ for(let i=0;i<2;i++)s.enableHold(i,true)
+ s.signal='clear';s.enableHold(1,false)
+ assert(!s.signal&&!s.canDispatch(0))
+ s.enableHold(1,true)
+ assert(s.command('dispatch',0))
+ assert(run(s,50,()=>c.sec==='right'&&c.d>7.4))
+ s.command('rideStop');const angle=s.tilt
+ s.tick(4);assert.equal(s.tilt,angle)
+ s.command('stationStop');s.command('rideStart')
+ assert(run(s,10,()=>c.sec==='track'))
+ s.tick(7);assert(near(s.tilt,1),'occupied frame stays down while station stopped')
+ s.command('stationStart')
+ assert(run(s,10,()=>s.sensed.tiltHome))
+ assert(c.x+geo.carDepth<geo.landX)
+ const trace=phase=>s.traces.find(x=>x.phase===phase).t
+ assert(near(trace('pullout')-trace('release'),1.95,.04))
+ s.setPower(false);assert(!s.canReset&&!s.rideRun&&!s.stationRun)
+ s.setPower(true);assert(s.canReset&&!s.rideRun&&!s.stationRun)
+ console.log('Release time, travel interruption, station isolation, empty return and power loss passed.')
+}
+{
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ const s=new DemonDrop({role:'attendant'})
+ s.ai=()=>{}
+ const c=s.cars[0],x=c.seats[3]
+ Object.assign(x,{p:{id:17,noFit:true,fear:0},sit:1,bar:.8,fit:.8,locked:true})
+ s.check(0,3)
+ assert(!x.closed&&!s.resolveGuest('assist')&&s.incident)
+ assert(s.resolveGuest('unload')&&s.command('release',0))
+ s.gate('exit');s.tick(11)
+ assert(!x.p&&!s.incident&&s.riderStats.removed===1)
+ s.gate('exit');s.tick(1)
+ Object.assign(x,{p:{id:18,latePhone:true,fear:0},sit:1,bar:1,fit:1,closed:true,locked:true,checked:true})
+ s.signal='clear';s.enableHold(0,true);s.tick(.1)
+ assert(!x.checked&&s.signal==='stop'&&!s.crews[0].enable)
+ assert(s.resolveGuest('assist'));s.check(0,3)
+ assert(x.checked&&x.p.stored&&s.binItems[0].id===18)
+ x.p.obstruction=true;x.bar=x.fit=.8;x.closed=false;s.check(0,3)
+ assert(s.resolveGuest('assist'));s.tick(1);s.check(0,3)
+ assert(x.closed&&x.checked)
+ console.log('Fit refusal, respectful exit, late phone, owner bin and obstruction recheck passed.')
+}
+{
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ const s=new DemonDrop({cars:1})
+ s.ai=()=>{};s.manualService=true
+ s.check(0,1)
+ s.raise('prox',{car:0,seat:1});s.raise('gate')
+ assert(!s.sensed.closed[0][1]&&s.sensed.entry&&s.sensed.exit)
+ s.command('ack');assert(s.faults.every(f=>f.ack===0&&f.active))
+ s.tick(110);assert.equal(s.tech.phase,'Inspect')
+ assert(!s.repair('lift')&&!s.repair('prox'))
+ s.tick(16);assert(s.repair('prox'))
+ s.tick(69);assert(s.sensed.closed[0][1]&&s.faults[0].cleared&&s.tech.f.id==='gate')
+ s.tech.manual=s.manualService=false
+ s.tick(200);assert(!s.tech&&s.proofPending)
+ s.raise('prox',{car:0,seat:1})
+ assert(run(s,110,()=>s.tech?.phase==='Waiting for parts'))
+ s.tick(200);assert(!s.tech)
+ for(const key of ['home','tilt','tyre','lift']){
+  s.raise(key);assert(s.blocked(key))
+  if(key==='home')assert(!s.sensed.tiltHome)
+  s.tick(230);assert(!s.blocked(key))
+ }
+ console.log('Overlapping faults, diagnosis, stock delay, individual acknowledgements and verification passed.')
+}
+{
+ const original=seed
+ const replay=dt=>{
+  seed=original
+  const s=newShift({role:'staff',crowd:1.4,weather:'rain'})
+  for(let i=0;i<160/dt;i++)s.tick(dt)
+  return [s.cycles,s.riders,s.traces]
+ }
+ const a=replay(1/30)
+ assert(a[2].length>6)
+ assert.deepEqual(a,replay(1/120));assert.deepEqual(a,replay(.4))
+ console.log('Identical rain-shift trace at 30 Hz, 120 Hz and accelerated playback.')
+}
+
+{
+ const s=newShift({role:'operator',hour:11})
+ assert(run(s,200,()=>s.signal==='clear'))
+ assert(s.repeatSignal(1)&&!s.signal&&s.crews[0].signal==='clear')
+ assert(run(s,4,()=>s.signal==='clear'))
+ s.handSignal('stop',0)
+ assert(!s.repeatSignal(0)&&s.signal==='stop')
+ s.proving=s.cars[1];s.proofPending=true
+ s.raise('gate',{gate:'exit'})
+ assert.equal(s.proving,null)
+ assert(s.sensed.exit&&!s.sensed.entry)
+ console.log('Repeated signals, stop priority, interrupted proof and independent gate contacts passed.')
 }

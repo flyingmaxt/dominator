@@ -2,19 +2,34 @@
 // car speed and distance from the current camera, in simulation metres.
 import {carPose,geo} from './sim.js'
 export function soundscape(){
- let ac,master,noise,voices
+ let ac,master,noise,voices,echo,room,ear,world
+ let attenuation=1,cutoff=1,pan=0
+ const sources={hoist:[geo.liftX,1],summit:[geo.liftX,geo.top],release:[geo.dropX,geo.top],latch:[geo.dropX,geo.top],
+  brake:[geo.brakeFrom,geo.runY],tilt:[geo.tiltX,geo.tiltY],reverse:[geo.runEnd,geo.runY],
+  gate:[12,1],arrive:[12,1],dispatch:[12,1],ratchet:[12,1],unlatch:[12,1]}
+ function spatial(x,y,z=0){
+  if(!ear)return [1,0,1]
+  const dx=x-ear.x,dy=y-ear.y,dz=z-ear.z,distance=Math.hypot(dx,dy,dz)
+  const right=ear.right
+  const side=(dx*right.x+dy*right.y+dz*right.z)/(1+distance)
+  return [(ear.booth?.56:1)/(1+.115*distance),Math.max(-1,Math.min(1,side)),ear.booth?.52:1]
+ }
  function start(){
   if(ac){ac.resume();return}
   if(!window.AudioContext)return
   ac=new AudioContext();master=ac.createGain();master.gain.value=.48;master.connect(ac.destination)
   noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate)
   const a=noise.getChannelData(0)
-  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
-  voices=['triangle','noise','noise','sine'].map(type=>{
+  let seed=395
+  for(let i=0;i<a.length;i++)a[i]=((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
+  echo=ac.createDelay();echo.delayTime.value=.056;room=ac.createGain()
+  echo.connect(room).connect(master)
+  voices=['triangle','noise','noise','sine','noise','triangle','noise'].map(type=>{
    const src=source(type),gain=ac.createGain(),filter=ac.createBiquadFilter()
    filter.type='lowpass';filter.frequency.value=460
-   src.connect(filter).connect(gain).connect(master);gain.gain.value=0;src.start()
-   return {src,gain,filter}
+   const panner=ac.createStereoPanner()
+   src.connect(filter).connect(gain).connect(panner).connect(master);panner.connect(echo);gain.gain.value=0;src.start()
+   return {src,gain,filter,panner}
   })
  }
  function source(type){
@@ -25,11 +40,28 @@ export function soundscape(){
   const t=ac.currentTime+delay,src=source(type),amp=ac.createGain(),filter=ac.createBiquadFilter()
   filter.type='lowpass';filter.frequency.value=hz
   if(src.frequency)src.frequency.value=hz
-  amp.gain.setValueAtTime(volume,t);amp.gain.exponentialRampToValueAtTime(.0001,t+time)
-  src.connect(filter).connect(amp).connect(master);src.start(t);src.stop(t+time+.01)
+  filter.frequency.value*=cutoff
+  amp.gain.setValueAtTime(volume*attenuation,t);amp.gain.exponentialRampToValueAtTime(.0001,t+time)
+  const panner=ac.createStereoPanner();panner.pan.value=pan
+  src.connect(filter).connect(amp).connect(panner).connect(master)
+  if(attenuation!==1)panner.connect(echo)
+  src.start(t);src.stop(t+time+.01)
  }
  function play(k){
   if(!ac)return
+  const dropping=world?.cars.find(c=>c.sec==='drop')
+  const pos=k==='joint'&&dropping?carPose(dropping):null
+  ;[attenuation,pan,cutoff]=pos?spatial(pos.x,pos.y):sources[k]?spatial(...sources[k]):[1,0,1]
+  if(k==='joint'){pulse(1400,.042,.07);pulse(105,.07,.048,'triangle',.012);return}
+  if(k==='latch'){pulse(2660,.042,.21);pulse(154,.16,.13,'triangle',.038);return}
+  if(k==='reverse'){pulse(460,.55,.12);pulse(137,.23,.043,'triangle',.15);return}
+  if(k==='release'&&dropping){
+   for(const [i,x] of dropping.seats.entries())if(x.p&&x.p.fear>.38){
+    const pitch=315+185*x.p.excitement
+    pulse(pitch,.82,.027,'triangle',.35+i*.071)
+    pulse(pitch*1.29,1.15,.023,'sine',.52+i*.071)
+   }
+  }
   if(k==='ratchet'){pulse(3600,.034,.08);pulse(690,.026,.02,'triangle');return}
   if(k==='selector'){pulse(3200,.028,.09);pulse(1250,.058,.18,'noise',.042);pulse(240,.052,.04,'triangle',.043);return}
   if(k==='mushroom'){pulse(1450,.075,.22);pulse(165,.095,.09,'triangle');pulse(2100,.038,.11,'noise',.023);return}
@@ -43,21 +75,39 @@ export function soundscape(){
    if(k==='release'||k==='unlatch')pulse(2200,.28,.13,'noise',.14)
   }
  }
- function update(s,eye,muted){
+ function update(s,camera,muted){
   if(!ac)return
+  const eye=camera.position
+  ear={x:eye.x,y:eye.y,z:eye.z,right:eye.clone().set(1,0,0).applyQuaternion(camera.quaternion),
+   booth:Math.abs(eye.x-20.2)<1.6&&Math.abs(eye.z+3.3)<1.25}
+  world=s
   const set=(a,v)=>a.setTargetAtTime(v,ac.currentTime,.065)
   set(master.gain,muted?0:.48)
   if(muted)return
-  let wheels=0,wind=0,lift=0,travel=0
-  for(const c of s.cars){
-   const p=carPose(c),vol=1/(1+.085*Math.hypot(p.x-eye.x,p.y-eye.y,eye.z))
-   wheels+=Math.min(1,c.v/3)*vol;wind+=Math.pow(c.v/23,2)*vol
-   if(c.sec==='lift')lift=c.v*vol
-   travel=Math.max(travel,c.v)
+  set(room.gain,eye.x>5&&eye.x<22&&eye.y<4?.13:.015)
+  function tone(i,hz,volume,x,y,pitch=1){
+   const {src,gain,filter,panner}=voices[i],[level,stereo,muffle]=spatial(x,y)
+   set(src.frequency||filter.frequency,hz*pitch*(src.frequency?1:muffle))
+   if(src.playbackRate)set(src.playbackRate,pitch)
+   set(gain.gain,level*volume);set(panner.pan,stereo)
   }
-  const tone=(i,hz,g)=>{const {src,gain,filter}=voices[i];set(src.frequency||filter.frequency,hz);set(gain.gain,g)}
-  tone(0,52+lift*20,.025*lift);tone(1,240+travel*19,Math.min(.42,wheels*.17))
-  tone(2,650+wind*2100,.52*wind);tone(3,45+travel*2,.046*wheels)
+  const fast=s.cars.reduce((best,c)=>best.v>c.v?best:c)
+  const p=carPose(fast),d=Math.hypot(p.x-eye.x,p.y-eye.y,eye.z)
+  // Ignore camera cuts. A receding car has a lower perceived pitch.
+  const dt=s.time-(earliest.time??s.time),delta=(d-(earliest.d??d))
+  const radial=earliest.car===fast&&dt>0&&Math.abs(delta)<30*dt?delta/dt:0
+  Object.assign(earliest,{car:fast,d,time:s.time})
+  const pitch=343/(343+radial),v=fast.v
+  const lift=s.cars.find(c=>c.sec==='lift')?.v||s.cradleV
+  tone(0,52+lift*20,.025*lift,geo.liftX,s.cradle)
+  tone(1,240+v*22,Math.min(.32,v*.035),p.x,p.y,pitch)
+  tone(2,650+v*82,Math.min(.58,(v/23)**2*.55),p.x,p.y,pitch)
+  tone(3,48+v*2,Math.min(.08,v*.02),p.x,p.y,pitch)
+  tone(4,520,s.tilt>0&&s.tilt<1&&s.rideRun&&!s.blocked('tilt')?.1:0,geo.tiltX,geo.tiltY)
+  const drive=s.cars.find(c=>c.sec==='right'||c.sec==='drop'&&c.pickup)
+  tone(5,92+(drive?.v||0)*29,drive?.v&&s.rideRun?.036:0,geo.runEnd,geo.runY)
+  tone(6,850+s.wind*19,.025*(s.wind/20)*(1+eye.y/12)+(s.wet?.065:0),eye.x,eye.y)
  }
+ const earliest={}
  return {start,play,update}
 }

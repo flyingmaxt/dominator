@@ -9,7 +9,11 @@ const hooks={
   const waiting=s.line.people.length+s.line.overflow.length+s.line.fast.length
   if(s.closing){
    s.group=Math.max(1,Math.min(SEATS,waiting))
-   if(!waiting&&!s.closed&&s.cars.every(c=>!c.seats.some(x=>x.p))){s.closed=true;record(s,'CLOSED FOR DAY')}
+   if(!waiting&&!s.closed&&s.cars.every(c=>!c.seats.some(x=>x.p))){
+    s.lostFound.push(...s.binItems.splice(0))
+    record(s,'FINAL SWEEP · '+s.recovered+' returned · '+s.lostFound.length+' for lost property')
+    s.closed=true;record(s,'CLOSED FOR DAY')
+   }
   }else s.group=SEATS
  }
 }

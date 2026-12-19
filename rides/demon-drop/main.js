@@ -1,3 +1,4 @@
+import {jobs} from './service.js'
 import {controls,lampKey} from './hardware.js'
 import {soundscape} from './sound.js'
 // Demon Drop app shell: shift selection, the operator console, the
@@ -24,7 +25,7 @@ function startShift(job,over={}){
  role=job
  sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
   weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),day:over.day||{}})
- sim.onEvent=sound
+ sim.onEvent=sound;sim.reducedMotion=id('steady').checked;sim.manualService=job!=='attendant'&&id('manualService').checked
  v.setMode(job==='staff'?'tower':'post');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}[job]
  id('opPanel').hidden=job==='attendant';id('attPanel').hidden=job!=='attendant';id('feed').hidden=job!=='attendant'
@@ -41,7 +42,9 @@ id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textConten
 
 // ---- Career.
 function takePost(tower,job){
- role=job;sim.role=job
+ sim.handover();role=job;sim.role=job
+ sim.manualService=job!=='attendant'&&id('manualService').checked
+ if(sim.tech)sim.tech.manual=sim.manualService
  id('job').textContent={operator:'Operator',attendant:'Load attendant'}[job]
  id('opPanel').hidden=job==='attendant';id('attPanel').hidden=job!=='attendant';id('feed').hidden=job!=='attendant'
  releaseDesk()
@@ -79,7 +82,7 @@ function down(id,c){
  pulses.set(key,performance.now()+115)
 }
 // Only a real hold or a completed click grants touch access, never a visual pulse.
-const enabled=()=>role==='operator'&&!paused&&([...contacts.values()].includes('pv')||performance.now()<pvUntil)
+const enabled=()=>role==='operator'&&sim.power&&!paused&&([...contacts.values()].includes('pv')||performance.now()<pvUntil)
 function activate([name,,,,type,,k]){
  if(role!=='operator'||paused)return
  const sound=type==='stop'||type==='dome'?'mushroom':type==='key'||type==='tag'||type==='lock'?'selector':'button'
@@ -92,7 +95,58 @@ function touch(hit){
  if(enabled()){deniedUntil=0;page=hit.go;soundBank.play('button');if(performance.now()<pvUntil)pvUntil=performance.now()+10000}
  else deniedUntil=performance.now()+2500
 }
+// Shift information is separate from the physical PanelView.
+for(const [key,[symptom,part]] of Object.entries(jobs)){
+ id('parts').add(new Option(part,key))
+ id('scenario').add(new Option(symptom,key))
+}
+id('scenario').add(new Option('Toggle control power','power'))
+id('inject').onclick=()=>{
+ if(careerMode.active||paused)return
+ const code=id('scenario').value
+ if(code==='power'){sim.setPower(!sim.power);return}
+ const c=sim.held.find(c=>c.seats.some(x=>x.closed))
+ if(code==='short'){
+  sim.forceShort=true
+  sim.radio.unshift({from:'Scenario',text:'Next cabin to enter the brakes will stop short.'})
+ }else if(code==='prox'){
+  if(c)sim.raise(code,{car:c.id,seat:c.seats.findIndex(x=>x.closed)})
+  else sim.radio.unshift({from:'Scenario',text:'Wait for a closed harness in the station.'})
+ }else sim.raise(code)
+}
+id('repair').onclick=()=>{if(!paused)sim.repair(id('parts').value)}
+id('manualService').onchange=e=>{
+ sim.manualService=e.target.checked
+ if(sim.tech)sim.tech.manual=sim.manualService
+}
+id('steady').onchange=e=>sim.reducedMotion=e.target.checked
+id('handover').onclick=()=>{if(!paused)sim.handover()}
+const repeatButtons=['repeatLoad','repeatUnload']
+repeatButtons.forEach((key,side)=>id(key).onclick=()=>{if(!paused&&role==='operator')sim.repeatSignal(side)})
+id('evac').onclick=()=>{if(!paused)sim.clearStranded()}
+id('measure').onclick=()=>sim.decideHeight('measure')
+id('assist').onclick=()=>sim.resolveGuest('assist')
+id('offload').onclick=()=>sim.resolveGuest('unload')
+function paintWorkshop(s){
+ if(!id('workshop').open)return
+ const t=s.tech
+ id('fleet').textContent=s.cars.map(c=>'V'+(c.id+1)+'   '+(c.mode==='held'?'Bay '+(c.slot+1):c.sec==='right'?'Transfer':c.sec==='track'?c.mode:c.sec)+'   ·   '+(c.cycles||0)+' trips'+(s.tested.has(c.id)?'  ✓ '+s.testSeats.get(c.id).filter(Boolean).length+'/4 tested':'')).join('\n')
+ repeatButtons.forEach((key,i)=>{
+  const a=s.crews[i]
+  id(key).disabled=role!=='operator'||!a.enable||!a.signal||a.signal==='stop'
+ })
+ id('equipment').textContent='Cycles since service · gate in '+s.gateWear.entry+' / out '+s.gateWear.exit+
+  '\nTyre banks · pickup '+s.bankWear.pickup+' / reverse '+s.bankWear.reverse+
+  '\nProperty · '+s.binItems.length+' stored · '+s.recovered+' returned · '+s.lostFound.length+' unclaimed'
+ id('workOrder').textContent=t?t.f.text+'\n'+t.phase+' · '+(t.phase==='Inspect'&&t.manual&&s.time>=t.until?'Choose a repair':Math.max(0,Math.ceil(t.until-s.time))+' s'):
+  s.proofPending?s.proving?'Proof run · vehicle '+(s.proving.id+1):'Empty proof run due':'No open work orders'
+ id('historyText').textContent=s.faults.slice(-4).reverse().map(f=>Math.floor(f.at)+' s · '+f.text+' · '+(f.active?'open':'cleared')).join('\n')
+ id('repair').disabled=!t||!t.manual||t.phase!=='Inspect'||t.until>s.time
+ id('evac').disabled=!s.tripped||!s.cars.some(c=>c.supervised&&c.waiting>=180)
+ id('inject').disabled=!!careerMode.active
+}
 function paintConsole(s){
+ paintWorkshop(s)
  const now=performance.now()
  pressed.clear()
  for(const key of contacts.values())pressed.add(key)
@@ -155,6 +209,12 @@ function paintSeats(s){
   }).join('')+'</div></div>'
  }).join('')
  if(id('seats').dataset.v!==html){id('seats').innerHTML=html;id('seats').dataset.v=html}
+ const incident=s.incident
+ id('incident').hidden=!incident||!mine.includes(incident.seat)
+ if(incident){
+  id('guestText').textContent='Position '+(incident.car.slot+1)+' · Seat '+(incident.seat+1)+' · '+(incident.awaitRelease?'Waiting for operator release':incident.reason)
+  id('assist').disabled=id('offload').disabled=incident.awaitRelease
+ }
  const m=s.marker
  id('gateEntry').classList.toggle('on',s.entry);id('gateExit').classList.toggle('on',s.exit)
  id('gateEntry').textContent=(s.entry?'Close':'Open')+' entry gates · G';id('gateExit').textContent='Exit gates '+(s.exit?'open':'closed')+' · unload side'
@@ -164,7 +224,7 @@ function paintSeats(s){
  id('toZone').disabled=s.inZone(0);id('toZone').textContent=s.inZone(0)?'In the safe zone':'Go to safe zone · Z'
  id('attStop').classList.toggle('on',s.crew.stop);id('attStop').textContent=(s.crew.stop?'Pull out E-STOP':'E-STOP')+' · X'
  id('markerBox').hidden=!m
- if(m)id('markerText').textContent='At the '+demonDrop.minHeight+' in marker: '+heightText(m.p.heightIn)
+ if(m)id('markerText').textContent='At the '+demonDrop.minHeight+' in marker: '+(m.measured?m.p.heightIn+' inches':heightText(m.p.heightIn))
  const feed=s.feed.slice(0,6).map(f=>'<li>'+(f.who?'<b>'+f.who+'</b> · ':'')+f.text+'</li>').join('')
  if(id('feed').dataset.v!==feed){id('feed').innerHTML=feed;id('feed').dataset.v=feed}
 }
@@ -238,7 +298,8 @@ function status(s){
  const held=s.held,seats=held.flatMap(c=>c.seats),riders=seats.filter(x=>x.p),toSend=riders.filter(x=>!x.p.rode)
  const op=role==='operator'
  let title='Running',hint=''
- if(s.tripped){
+ if(!s.power){title='Control power lost';hint='Restore control power in the sandbox scenarios.'}
+ else if(s.tripped){
   title='Emergency stop'
   if(!op)hint=s.crew.stop&&role==='attendant'?'Pull out your E-STOP (X).':'The operator is resetting the ride.'
   else if(s.estop)hint='Pull out the ESTOP (X).'
@@ -250,9 +311,12 @@ function status(s){
  else if(s.weatherHold){title='Weather hold';hint='Lightning in the area. Release the loaded cars so the guests come off, and do not dispatch until Park Ops lifts the hold.'}
  else if(!s.parkEnable){title='Ride disabled';hint=op?'Turn the PARK RIDE ENABLE key on (K).':''}
  else if(!s.rideOn||!s.stationOn){title='Stopped';hint=op?'RIDE START (Z) and STATION START (V).':'The ride is stopped.'}
+ else if(s.tech?.manual&&s.tech.phase==='Inspect'){title='Inspection';hint='Select a repair under Shift log & maintenance.'}
  else if(s.alarm){title='Alarm';hint=op?'Check the PanelView, then ACKNOWLEDGE (A).':'The operator has an alarm.'}
  else if(s.faults.some(f=>f.active&&f.id!=='wind')){title='Fault';hint=s.tech?'Maintenance is working on it.':'Call maintenance.'}
  else if(s.mode!=='auto'){title='Manual mode';hint=op?'Turn OPERATION MODE to AUTO (O) to dispatch.':''}
+ else if(s.incident){const m=s.incident;title='Guest assistance · position '+(m.car.slot+1);hint=m.awaitRelease?(op?'Press RESTRAINT RELEASE ('+'QWE'[m.car.slot]+') for this position.':'Waiting for the operator to release the harnesses.'):op?'Hold dispatch. Wait for the attendants.':m.reason}
+ else if(s.proofRun){title='Empty proof run';hint=s.signal==='clear'?'Dispatch the empty cars in order.':s.proving?'Waiting for vehicle '+(s.proving.id+1)+' to return. Cycle the cars ahead of it.':'Check empty seats and give the all-clear.'}
  else if(!held.length){title='Waiting for cars';hint='The next cars are on their way back from the tower.'}
  else if(riders.some(x=>x.p.rode)){title='Unloading';hint=op?'Press each returned car\'s RESTRAINT RELEASE (Q, W, E for cars 1, 2, 3). The attendant opens the exit gates.':'Open the exit gates (U) once the harnesses are up.'}
  else if(s.testsLeft&&!riders.length){title='Opening test cycles';hint=(s.testCycles-s.testsLeft)+' of '+s.testCycles+' cars cycled empty. '+(s.signal==='clear'?(op?'Dispatch the checked empty cars.':'The operator sends the empty cars.'):op?'Wait for the attendants to check the empty seats and give the all clear.':'Pull every empty harness down, check it, then hold ENABLE and give the thumbs up.')}
@@ -261,7 +325,7 @@ function status(s){
  else if(s.marker){title='Height marker';hint=role==='attendant'?'Decide at the marker: I rides, R too short.':'The attendant is measuring a guest.'}
  else if(toSend.some(x=>x.sit<1)||s.boarding){title='Boarding';hint='Guests are taking their seats and pulling the harnesses down.'}
  else if(s.entry||s.exit){title='Gates open';hint=role==='attendant'?'Close the gates (G, U).':'The attendant closes the gates.'}
- else if(s.gates.entry||s.gates.exit){title='Gates closing';hint='Waiting for the gate switches.'}
+ else if(s.sensed.entry||s.sensed.exit){title='Gates closing';hint='Waiting for the gate switches.'}
  else if(!s.checkedAll()){title='Restraint check';hint=role==='attendant'?(s.checkedSide(0)?(s.inZone(0)?(s.crew.enable?'Thumbs up (H); your partner is still checking the unload side.':'Hold ENABLE (N) and give the thumbs up (H).'):'Your seats are done: go back to your safe zone (Z).'):'Check seats 3 and 4 of every car (K, or click).'):'The attendants are checking the harnesses.'}
  else if(s.signal!=='clear'||!s.sensed.enables.every(Boolean)){title='Waiting for the all clear';hint=role==='attendant'?(s.checkedSide(0)?(s.inZone(0)?(s.crew.enable?'Thumbs up (H) to the operator.':'Hold ENABLE (N), then thumbs up (H).'):'Go back to your safe zone (Z).'):'Check seats 3 and 4 of every car (K, or click).'):'Both attendants return to their safe zones, hold ENABLE and give the thumbs up.'}
  else{title='Ready to dispatch';hint=op?'DISPATCH CAR 1, then 2, then 3 (keys 1, 2, 3).':'The operator sends the cars.'}
@@ -282,7 +346,7 @@ function frame(now){
  }
  paintConsole(sim)
  if(role==='attendant')paintSeats(sim)
- soundBank.update(sim,v.cam.position,paused||document.hidden||!!document.querySelector('dialog[open]'))
+ soundBank.update(sim,v.cam,paused||document.hidden||!!document.querySelector('dialog[open]'))
  v.draw(sim,role)
  status(sim)
  requestAnimationFrame(frame)

@@ -46,10 +46,19 @@ export function structure({B,beam,M,wheel,canvasTex,towerC,trackC,galv,metal,con
     flange(p,[x0,b,(z0+.095)*d],[x1,a,(z0+.095)*d],.126,.09)
     flange(p,[x0,levels[i],z0*d],[x1,levels[i],z0*d],.225,.172)
     flange(p,[x0,a,z0*d],[x0,b,-z0*d],.13,.1,towerC,[1,0,0])
-    if(i<levels.length-1)flange(p,[x1,a,z0*d],[x1,b,-z0*d],.12,.102,deep,[1,0,0])
+    if(i>1&&i<levels.length-1)flange(p,[x1,a,z0*d],[x1,b,-z0*d],.12,.102,deep,[1,0,0])
     if(i%2)B(p,edge,mid,(a+b)/2,d*(z0+.16),.22,.22,.024)
    }
    for(const x of [x0,x1])flange(p,[x,levels[i],-z0],[x,levels[i],z0],.21,.19,towerC,[1,0,0])
+  }
+  // Keep the lower car envelope clear. Short knees brace the portal
+  // outside the 3.32 m cabin instead of an X across the incoming track.
+  for(const sign of [-1,1]){
+   flange(p,[x1,2.62,z0*sign],[x1,3.55,1.65*sign],.15,.13,deep,[1,0,0])
+   for(let y=1.1;y<top-.3;y+=.72){
+    B(p,steel,x0+.37,y,sign*1.78,.13,.14,.12)
+    B(p,galv,x0+.33,y+.076,sign*1.78,.2,.027,.14)
+   }
   }
   for(const z of [-1.97,1.97]){
    B(p,deep,mid,H/2,z,.14,H,.14)
@@ -68,6 +77,9 @@ export function structure({B,beam,M,wheel,canvasTex,towerC,trackC,galv,metal,con
   for(let i=0;i<=n;i++){
    const y=.46+h*i,d=i%2?1:-1,x=d>0?R:L,u=x+d*.602
    B(p,grate,u,y,z,1.25,.062,1.19)
+   B(p,deep,u,y-.095,z,1.15,.12,.11)
+   // Drain slots and riser brackets at the exposed landing ends.
+   for(const side of [-1,1])nut(p,u+d*.54,y-.1,z+side*.6,.034)
    for(const side of [-1,1]){
     B(p,towerC,u,y-.115,z+side*.55,1.29,.18,.086)
     beam(p,deep,[d>0?x1:x0,y-1.11,-z0],[u,y-.172,z+side*.54],.105,.095)

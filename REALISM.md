@@ -44,18 +44,19 @@ The morning inspection, nightly report, hand signal acknowledgments, crew rotati
 
 ## Demon Drop: what is sourced and what is assumed
 
-Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and forum pages could not be opened from the build environment, so these facts come from search summaries of those pages. The player later supplied six reference images including the operator desk, cars and tower. No operating manual, controller program or dimensioned station drawing was available.
+The [accuracy review](docs/demon-drop-audit.md) distinguishes directly checked sources, the player's photos and operating account, and simulation assumptions. Older forum, wiki and video references below remain project notes. The latest review could open the park page, Coasterpedia and the NewsPlusNotes report. It could not time continuous video of all six vehicles. No operating manual, controller program or dimensioned station drawing was available.
 
 | Fact | Source | Use |
 |---|---|---|
 | Intamin first-generation Freefall, opened at Cedar Point in 1983, moved to Dorney Park, opened July 8, 2010 | Wikipedia (Demon Drop) | Guide text |
-| 131 ft tower, 60 ft drop, 55 mph, 48 in minimum | Wikipedia infobox and mirrors | Tower height, speed check, height marker |
+| Elevator-style ride, unannounced 60 ft drop in about two seconds, pullout ending on riders’ backs and 48 in minimum | [Dorney Park](https://www.sixflags.com/dorneypark/attractions/demon-drop) | Vertical timing check, rider orientation and marker |
+| 131 ft tower and 55 mph | Older Wikipedia infobox and mirror summaries | Approximate scale and speed comparison only |
 | Six cars, each seating four side by side | Dorney spokesman quoted on CoasterCrazy forum; Wikipedia infobox | Car count, seats |
 | Over-the-shoulder harnesses | Ride descriptions | Seats |
-| The station loads three cars at a time, then sends them out to wait for their turn up the tower | NewsPlusNotes, 2010 opening post | Three load positions, cars waiting at the tower base |
-| The car rolls backwards out of the station to the foot of the tower, is lifted straight up inside it, then moves forward onto the drop track outside the tower | Coasterpedia (Free Fall) | Lower track into the tower, lift inside, top transfer to the front face |
-| 60 ft vertical fall, then another 33 ft while levelling out | Coasterpedia (Free Fall) | `geo.fall` 60 ft; curve radius 33 ft |
-| Ride area about 57 m by 12 m, height 40 m | Coasterpedia (Free Fall) | Footprint check in dd-tests |
+| The station loads three cars at a time, then sends them out to wait for their turn up the tower | [NewsPlusNotes, 2010 opening post](https://newsplusnotes.blogspot.com/2010/07/demon-drop-opens-at-dorney-park.html) | Three load positions, cars waiting at the tower base |
+| The car rolls backwards out of the station to the foot of the tower, is lifted straight up inside it, then moves forward onto the drop track outside the tower | [Coasterpedia (Intamin Free Fall)](https://coasterpedia.net/wiki/Free_Fall_(Intamin_product)) | Lower track into the tower, lift inside, top transfer to the front face |
+| 60 ft vertical fall, then another 33 ft while levelling out | [Coasterpedia (Intamin Free Fall)](https://coasterpedia.net/wiki/Free_Fall_(Intamin_product)) | `geo.fall` 60 ft; curve radius 33 ft |
+| Ride area about 57 m by 12 m, height 40 m | [Coasterpedia (Intamin Free Fall)](https://coasterpedia.net/wiki/Free_Fall_(Intamin_product)) | Footprint check in dd-tests |
 | Riders end on their backs; fin brakes | Pointbuzz forum, Cedar Point fan wiki | Runout and brake fins |
 | At the end of the runout the drive tyres take the car past the tilt section onto end tyres, push it back onto the section, and the section flips down onto the pre-station track | A Demon Drop operator's description (this project's user); park Short eGqKYEH7YIs shows the black section girder on teal framing, angled down beside a ladder | `geo.overrun`, `geo.transfer`, the quarter-turn tilt section about (`tiltX`,`tiltY`) under the runout rails; the car lands at `landX` and drives out between the section's outboard side rails, then the section swings back up. The exact linkage is not documented publicly; the pivot geometry is the simplest rigid quarter turn that sets the car upright on the lower track |
 | A second set of wheels for the transfer and loading area (on Sky Screamer, another first-generation Freefall) | Search summary of a Sky Screamer description | Floor wheels on a centre rail for the lower track and station |
@@ -73,7 +74,7 @@ Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, 
 | PanelView Plus 1000 touch terminal | [Rockwell 2711P-UM001K-EN-P](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/2711p-um001_-en-p.pdf), 1000 Touch Screen Terminal dimensions and display specifications | 329 × 248 mm front, 211 × 158 mm active area, 640 × 480 pixels. Model depth above the desk and control spacing are estimates. |
 | Daily opening inspection and test cycles before guests ride | Common amusement ride practice (ASTM F770 operator duties); no Demon Drop procedure document | Six empty cycles, one per car, when the shift starts at opening. The count and the PLC counter are game choices. |
 
-The published 55 mph cannot be reached by falling 93 ft (60 + 33), which gives 52.7 mph without friction, so the simulation follows the geometry and reaches about 52 mph.
+A point mass falling 93 ft from rest reaches 52.7 mph without friction. The modeled floor descends 93 ft. Rotation lowers the estimated center of mass a further 0.61 m. Including drag, the busy replay reaches 52.85 mph. The park page gives no peak speed or reference point to reconcile this with the older 55 mph figure.
 
 The photos establish the visible details. These parts of the simulation remain estimates.
 
@@ -82,7 +83,7 @@ The photos establish the visible details. These parts of the simulation remain e
 - **Desk and display.** The photograph gives the physical labels, colour blocks and login screen. CAR 1 means the position nearest the tower in this model. RIDE and STATION control separate drives. MANUAL inhibits normal dispatch. PANELVIEW ENABLE gates touch input. ESTOP and lockout latch until reset. An unacknowledged alarm blocks dispatch. Lamp timing, switch logic, fault descriptions and the Main, Cars, Alarms and I/O pages are simulation choices.
 - **Procedure.** The attendant operates the gates, guests pull down ratcheting restraints and the attendant checks them and signals. Gate travel takes 0.7 seconds. At closing, empty cars can be checked and cycled to bring remaining riders back. These procedures, the wind limit, repair times and crew pacing have no operating manual behind them. This is a game, unsuitable for training real operators.
 
-See the [Demon Drop realism priorities](docs/demon-drop-realism.md) for the next measurements and proposed changes.
+See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measurements, remaining limits and coverage of all [43 priorities](docs/demon-drop-realism.md).
 
 ## Progress against the 110-item roadmap
 

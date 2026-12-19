@@ -4,7 +4,7 @@
 
 ![Demon Drop operator desk in the simulator](demon-drop-panel.png)
 
-These are proposed game improvements, in the order I would tackle them. The six cars, three loading positions, two attendants, overrun, tyre reversal and quarter-turn tilt are already in the game. The best next step is to measure how all of them move through a busy shift. The operating program, staff procedures and equipment variants remain unverified.
+This is the original list. See the [accuracy review and implementation status](demon-drop-audit.md) for the current build, replay numbers and remaining gaps. The six cars, three loading positions, two attendants, overrun, tyre reversal and quarter-turn tilt are already in the game. The best next step is to measure how all of them move through a busy shift. The operating program, staff procedures and equipment variants remain unverified.
 
 ## 1. Measure a complete six-car circuit
 

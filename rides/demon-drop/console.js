@@ -13,6 +13,7 @@ export const consoleCSS=`
 
 // Lamp states: flash when the action is available, steady while it is active.
 export function lamps(s){
+ if(!s.power)return {}
  const held=s.stationCars
  const L={
   ack:{flash:s.alarm},

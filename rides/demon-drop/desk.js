@@ -95,14 +95,18 @@ function screenPainter(){
    :n.alarm?['ALARM · PRESS ACKNOWLEDGE',C.warn,'#221800']:n.tests?['TEST CYCLES · '+n.tests+' TO GO',C.warn,'#221800']:['RUN · '+n.mode.toUpperCase(),C.ok,C.okText]
   rect(10,470,780,44,col,'#0c121b');text(msg,400,493,26,ink,'center','bold',754)
  }
- const label=f=>f.id==='prox'?'VEH '+(f.car+1)+' SEAT '+(f.seat+1)+' PROX':f.id==='short'?'BRAKE RUN STOP':f.id==='wind'?'HIGH WIND':f.id.toUpperCase()
+ const label=f=>f.id==='prox'?'VEH '+(f.car+1)+' SEAT '+(f.seat+1)+' PROX':f.id==='short'?'BRAKE RUN STOP':f.id==='wind'?'HIGH WIND':({gate:'GATE CONTACT',lift:'LIFT PICKUP',tyre:'DRIVE TIMEOUT',home:'TILT HOME',tilt:'TILT ALIGNMENT'}[f.id]||f.id.toUpperCase())
  function paint(s,page,ui){
   const n=s.sensed,deny=ui.denied
+  if(!s.power){
+   if(last==='dark')return false
+   rect(0,0,W,H,'#070a0d');last='dark';regions=[];return true
+  }
   const ready=[0,1,2].map(k=>s.canDispatch(k))
   // Only redraw for displayed changes. Raw wind fluctuates every tick.
   const readings=page==='login'?[n.ride,n.station]:{...n,wind:Math.round(n.wind)}
   const extra=page==='cars'?s.stationCars.map((car,k)=>[car?.id,s.permissives(k)])
-   :page==='alarms'?s.faults.slice(-10).map(f=>[f.at,label(f),f.active])
+   :page==='alarms'?s.faults.slice(-10).map(f=>[f.at,label(f),f.active,f.ack,f.cleared])
    :page==='main'?ready:null
   const sig=JSON.stringify([page,clock(s),readings,extra,ui.enabled,deny])
   if(sig===last)return false
@@ -151,15 +155,21 @@ function screenPainter(){
     })
    }else if(page==='alarms'){
     rect(10,74,780,446,'#0f1520',C.edge)
-    text('TIME',30,96,18,C.dim);text('MESSAGE',150,96,18,C.dim);text('STATE',680,96,18,C.dim)
+    for(const [x,l] of [[26,'FIRST'],[134,'MESSAGE'],[457,'ACK'],[562,'CLEAR'],[674,'STATE']])text(l,x,96,17,C.dim)
     const list=s.faults.slice(-10).reverse()
+    const stamp=t=>{
+     if(t==null)return '—'
+     const seconds=Math.round((s.startHour??0)*3600)+Math.floor(t)
+     return clock({hour:seconds/3600})+':'+String(seconds%60).padStart(2,'0')
+    }
     if(!list.length)text('NO ALARMS',400,280,24,C.dim,'center')
     list.forEach((f,i)=>{
-     const y=128+i*32
+     const y=128+i*32,ink=f.active?'#ffb0a8':C.dim
      if(f.active)rect(14,y-14,772,28,'#3a1416')
-     text(clock({hour:s.hour-(s.time-f.at)/3600}),30,y,19,f.active?'#ffb0a8':C.dim,'left','normal')
-     text(label(f),150,y,19,f.active?'#ffb0a8':C.dim)
-     text(f.active?'ACTIVE':'CLEARED',680,y,19,f.active?'#ff8d82':C.dim)
+     text(stamp(f.at),26,y,17,ink)
+     text(label(f)+(f.car!=null&&f.id!=='prox'?' · V'+(f.car+1):''),134,y,18,ink,'left','bold',303)
+     text(stamp(f.ack),457,y,17,ink);text(stamp(f.cleared),562,y,17,ink)
+     text(f.active?'ACTIVE':'CLEARED',674,y,17,f.active?'#ff8d82':C.dim)
     })
     if(n.alarm){rect(14,472,772,44,C.warn,'#0c121b');text('UNACKNOWLEDGED · PRESS ACKNOWLEDGE ON THE DESK',400,495,22,'#221800','center')}
    }else{
