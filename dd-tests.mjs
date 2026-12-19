@@ -662,3 +662,18 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(a.conduct.some(e=>e.code==='gateMoving'),'write-up for opening on a moving car')
  console.log('Gates held until the train is in passed.')
 }
+
+// A harness pushed down a click is routine: no issue, so no closed fist.
+// A loose article taken to the bin is an issue.
+{
+ const s=newShift({role:'attendant',hour:13,incidents:false})
+ const c=s.stationCars[0],x=c.seats[2],y=c.seats[3]
+ Object.assign(x,{p:{id:901,fear:0},sit:1,fit:1,bar:.9,locked:true})
+ Object.assign(y,{p:{id:902,fear:0,item:'phone'},sit:1,fit:1,bar:1,locked:true})
+ assert.equal(s.check(0,2),'Harness pushed down to the last click')
+ assert(!x.issue&&x.checked&&x.bar===1)
+ assert(!s.handSignal('fist',0),'no fist for a routine push')
+ s.check(0,3);assert(y.issue&&y.p.stored)
+ assert(s.handSignal('fist',0)!==false,'fist after a loose article')
+ console.log('Routine harness push without a fist passed.')
+}

@@ -9,7 +9,7 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
   - The player attendant who opens the entry gate gets the new `gateMoving` write-up (4 points, `engine/conduct.js`).
   - The status line reads "Cars pulling in".
 - New test "Gates held until the train is in". `npm test`, the replay and the soak pass. Replay Busy: 45 dispatches, 173 riders (was 188); the other scenarios are within random variation.
-- Left unchanged on purpose: the crew gives a closed fist before the all clear whenever a check pushed a harness down a click or took an item to the bin (`x.issue`). It is not settled whether a routine one-click push counts as an "issue" for the fist on this ride.
+- The user confirmed that pushing a harness down a click is routine and needs no fist. `check()` no longer sets `x.issue` for a push. A loose article taken to the bin, or an assistance case, still does, so the crew's and the player's fist follow only those.
 
 ## Previous session — Demon Drop lowering tilt section, gate rows, automatic release, teak deck
 

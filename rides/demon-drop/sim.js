@@ -492,13 +492,15 @@ export class DemonDrop{
   if(this.incident?.car===c&&this.incident.seat===i)return this.incident.reason
   const reason=x.p.noFit?'Restraint cannot reach the closed switch':x.p.leaveRide?'Guest asks to exit':x.p.refusal?'Guest refuses to stow article':x.p.obstruction?'Clothing caught under restraint':null
   if(reason){this.requestHelp(c,i,reason);return reason}
-  let found=''
+  // A harness pushed down a click is a routine part of the check, not an
+  // issue: it does not call for a closed fist. A loose article is.
+  let found='',issue=''
   if(x.bar<.97){x.bar=1;x.closed=true;found='Harness pushed down to the last click'}
-  if(this.stow(x.p)){found=(found?found+'; ':'')+x.p.item+' to the bin'}
+  if(this.stow(x.p)){issue=x.p.item+' to the bin';found=(found?found+'; ':'')+issue}
   x.wear=(x.wear||0)+1
   if(this.faults.some(f=>f.active&&f.id==='prox'&&f.car===c.id&&f.seat===i))x.closed=false
   x.checked=true
-  if(found)x.issue=found
+  if(issue)x.issue=issue
   return found||'Harness snug, no loose items'
  }
  // At closing, the final occupied vehicle can be behind three empty
