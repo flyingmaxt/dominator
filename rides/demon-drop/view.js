@@ -76,7 +76,7 @@ export function view(canvas){
  }
  // Turquoise steel, sampled from 2023-24 park videos and toned down for
  // their oversaturation.
- const towerC=0x1aa6aa,trackC=0x444649,galv=0x9aa3a7,yellow=0xf0c22e,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
+ const towerC=0x1aa6aa,trackC=0x2e3133,galv=0x9aa3a7,yellow=0xf0c22e,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
  const box=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),cyl8=new T.CylinderGeometry(1,1,1,8)
  function B(p,c,x,y,z,w,h,d,{r=.55,m=.25,prof=paint,shadow=true}={}){
   const o=new T.Mesh(box,typeof c==='object'?c:M(c,r,m,prof));o.position.set(x,y,z);o.scale.set(w,h,d)
@@ -338,17 +338,19 @@ export function view(canvas){
  // two longitudinal stringers under the car floor and the centre running rail
  // for the floor wheels, with drive tyre units between the ties.
  const lowRailY=lowY-.36,tx0=liftX-.6,tl=rampFoot-tx0,tcx=tx0+tl/2
- B(track,concrete,tcx,.03,0,tl,.06,3.3,{shadow:false})
+ const black=0x26292b
+ // Gravel bed, teal crossbeams on base plates, two black stringers under the
+ // car floor and a black centre box girder with the galvanised running plate
+ // for the floor wheels.
+ const gravel=new T.MeshStandardMaterial({color:0x6e6b65,map:speckle,roughness:1})
+ B(track,gravel,tcx,.015,0,tl,.03,3.6,{shadow:false})
  for(let x=tx0+.3;x<rampFoot;x+=1.15){
-  B(track,0x3d4349,x,.1,0,.2,.1,3.0,{m:.5,shadow:false})
-  for(const z of [-1.38,1.38])B(track,concrete,x,.04,z,.42,.08,.36,{shadow:false})
+  B(track,towerC,x,.075,0,.16,.11,2.5,{shadow:false})
+  for(const z of [-1.15,1.15])B(track,0x4a5054,x,.035,z,.3,.02,.3,{m:.4,shadow:false})
  }
- for(const z of [-.95,.95]){
-  B(track,trackC,tcx,lowRailY-.03,z,tl,.2,.14,{m:.4,shadow:false})
-  B(track,trackC,tcx,lowRailY+.08,z,tl,.025,.26,{m:.4,shadow:false})
- }
- B(track,trackC,tcx,lowRailY-.03,0,tl,.2,.22,{m:.4,shadow:false})
- B(track,galv,tcx,lowRailY+.11,0,tl,.06,.16,{m:.6,prof:metal})
+ for(const z of [-.95,.95])B(track,black,tcx,.17,z,tl,.08,.12,{m:.35,shadow:false})
+ B(track,black,tcx,-.02,0,tl,.14,.26,{m:.35,shadow:false})
+ B(track,galv,tcx,.045,0,tl,.02,.17,{m:.6,prof:metal})
  for(let x=liftX+.4;x<rampFoot;x+=2.3){
   const w=wheel(track,rubber,x,lowRailY+.13,.3,.22,.18,'z');w.userData.keep=false
   B(track,0x3b4148,x,lowRailY-.02,.3,.42,.24,.24)
@@ -477,6 +479,43 @@ export function view(canvas){
   for(let x=deckX0;x<deckX1;x+=.115)if(slots.every((_,k)=>Math.abs(x-gateX(k))>.76))
    B(station,0x17191b,x,deckTop+.58,z,.023,.985,.023)
  }
+ // Maintenance catwalks along the lower track beyond each end of the station,
+ // level with the platforms: grating on teal frames with an outer handrail
+ // and a yellow toe edge on the track side, as in the park videos.
+ const catwalk=(x0,x1)=>{
+  for(const sg of [-1,1]){
+   const zc=sg*(pit+.5),len=x1-x0
+   B(station,grate,(x0+x1)/2,deckTop-.03,zc,len,.04,1.0)
+   B(station,towerC,(x0+x1)/2,deckTop-.1,sg*(pit+1.02),len,.14,.06)
+   B(station,towerC,(x0+x1)/2,deckTop-.1,sg*(pit+.02),len,.14,.06)
+   B(station,yellow,(x0+x1)/2,deckTop-.005,sg*(pit+.05),len,.01,.05,{shadow:false})
+   for(let x=x0+.1;x<=x1;x+=2.3)for(const z of [pit+.05,pit+.98])B(station,towerC,x,(deckTop-.15)/2,sg*z,.08,deckTop-.15,.08)
+   handrail(station,x0,deckTop,sg*(pit+1.0),x1,deckTop,sg*(pit+1.0))
+  }
+ }
+ catwalk(TX1+.8,deckX0)
+ const stairX0=rampFoot-5.6
+ catwalk(deckX1,stairX0)
+ // Stairs from the lower catwalks up to the runout catwalks, beside the ramp.
+ const upY=runY-RAIL-.36,run=upY-deckTop,steps=Math.round(run/.19),sx1=stairX0+run*1.15
+ for(const sg of [-1,1]){
+  const zc=sg*(pit+.5)
+  for(let i=0;i<steps;i++){const f=(i+.5)/steps;B(station,grate,stairX0+(sx1-stairX0)*f,deckTop+run*f,zc,.28,.035,.9)}
+  for(const dz of [-.47,.47]){
+   beam(station,towerC,[stairX0,deckTop-.1,zc+dz],[sx1,upY-.1,zc+dz],.06,.2)
+   handrail(station,stairX0,deckTop,zc+dz,sx1,upY,zc+dz)
+  }
+  for(const f of [.35,.7])B(station,towerC,stairX0+(sx1-stairX0)*f,(deckTop+run*f)/2,zc+sg*.47,.12,deckTop+run*f,.12)
+ }
+ // Catwalks along both sides of the runout, on brackets from the crossbeams.
+ {const y=upY,x0=runStart+.4,x1=runEnd-4.3
+  for(const sg of [-1,1]){
+   B(station,grate,(x0+x1)/2,y-.02,sg*2.12,x1-x0,.04,.8)
+   B(station,towerC,(x0+x1)/2,y-.09,sg*2.52,x1-x0,.12,.05)
+   handrail(station,x0,y,sg*2.5,x1,y,sg*2.5)
+   for(let x=x0+.1;x<x1;x+=1.2)beam(station,towerC,[x,y-.1,sg*1.6],[x,y-.1,sg*2.52],.08,.1)
+  }}
+
  // Covered walkways along both sides, as in the park photographs: a flat
  // blue canopy on blue posts with curved brackets, a deep fascia with a
  // white cornice and dentil course, a corner turret and a dome skylight.
@@ -668,10 +707,28 @@ export function view(canvas){
  const arch=canvasTex(1024,256,(g,w,h)=>{
   g.fillStyle='#133648';g.fillRect(0,0,w,h);logo(g,65,22,894,198)
  })
- const entrance=new T.Mesh(new T.PlaneGeometry(4.2,1),new T.MeshStandardMaterial({map:arch}));entrance.position.set(31,3.2,-12.8);entrance.rotation.y=-pi/2;entrance.userData.keep=true;world.add(entrance)
- for(const z of [-14.5,-11.1]){B(world,towerC,31,1.6,z,.22,3.2,.22)}
- B(world,towerC,31,3.8,-12.8,.3,.25,3.8)
- const minSign=label('MUST BE 48" TO RIDE',1.6,.32,{bg:'#f5f1e6',fg:'#141414',font:'Arial Black'});minSign.position.set(30.85,1.5,-11.6);minSign.rotation.y=-pi/2;minSign.userData.keep=true;world.add(minSign)
+ // Entrance pavilion where the queue leaves the midway: teal posts and a
+ // ribbed teal hip roof, as in the park footage, with the ride sign on the front.
+ {const px=31,pz=-12.8,hw=1.75,hd=1.95,eave=3.05
+  for(const dx of [-hw,hw])for(const dz of [-hd,hd]){
+   B(world,stDark,px+dx,.12,pz+dz,.36,.24,.36)
+   B(world,towerC,px+dx,eave/2,pz+dz,.2,eave,.2,{m:.3})
+   beam(world,towerC,[px+dx,eave-.55,pz+dz],[px+dx+(dx>0?0:0),eave-.05,pz+dz-Math.sign(dz)*.55],.08,.08)
+  }
+  for(const dz of [-hd,hd])B(world,towerC,px,eave,pz+dz,2*hw+.2,.22,.14,{m:.3})
+  for(const dx of [-hw,hw])B(world,towerC,px+dx,eave,pz,.14,.22,2*hd+.2,{m:.3})
+  const ribs=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#1b9ea2';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='#27b9bc';g.fillRect(x,0,5,h);g.fillStyle='#137377';g.fillRect(x+5,0,2,h)}})
+  ribs.wrapS=ribs.wrapT=T.RepeatWrapping;ribs.repeat.set(4,1)
+  const roof=new T.Mesh(new T.ConeGeometry(1,1,4,1,true),new T.MeshStandardMaterial({color:0xbfdcdc,map:ribs,roughness:.75,metalness:.15,side:T.DoubleSide,flatShading:true}))
+  roof.rotation.y=pi/4;roof.scale.set((hw+.45)*Math.SQRT2,1.45,(hd+.45)*Math.SQRT2);roof.position.set(px,eave+.11+.72,pz);roof.castShadow=true;roof.userData.keep=true;world.add(roof)
+  B(world,cornice,px,eave+.13,pz,2*hw+.95,.06,2*hd+.95,{r:.5,m:.2})
+  B(world,cornice,px,eave+1.6,pz,.06,.22,.06,{m:.4})
+  const entrance=new T.Mesh(new T.PlaneGeometry(3.4,.82),new T.MeshStandardMaterial({map:arch}));entrance.position.set(px+hw+.09,eave-.42,pz);entrance.rotation.y=pi/2;entrance.userData.keep=true;world.add(entrance)
+  const back=entrance.clone();back.position.x=px-hw-.09;back.rotation.y=-pi/2;world.add(back)
+  // Hazard-striped bollard at the pavilion corner, as at the park.
+  const haz=canvasTex(64,256,(g,w,h)=>{g.fillStyle='#f2c200';g.fillRect(0,0,w,h);g.fillStyle='#141414';for(let y=-64;y<h;y+=48){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+40);g.lineTo(w,y+64);g.lineTo(0,y+24);g.fill()}})
+  const bol=new T.Mesh(new T.CylinderGeometry(.08,.08,1.15,16),new T.MeshStandardMaterial({map:haz,roughness:.6}));bol.position.set(px+hw+.6,.575,pz-hd-.2);bol.castShadow=true;bol.userData.keep=true;world.add(bol)}
+ const minSign=label('MUST BE 48" TO RIDE',1.6,.32,{bg:'#f5f1e6',fg:'#141414',font:'Arial Black'});minSign.position.set(32.87,1.5,-10.85);minSign.rotation.y=pi/2;minSign.userData.keep=true;world.add(minSign)
 
  batch(tower);batch(track);batch(station);batch(world)
 

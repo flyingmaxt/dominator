@@ -2,7 +2,14 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop matched to park videos
+## Latest session — Demon Drop track bed, catwalks and entrance
+
+- Lower track (station and the run out to the ramp) is now a steel track bed instead of bare ties on concrete: gravel ballast, teal crossbeams on base plates, two black stringers, a black centre girder and a galvanised running plate. Track steel is darker (0x2e3133), matching the black girders in the park footage.
+- Grated catwalks with toe edges and handrails line the lower track beyond both station ends; teal stairs climb beside the ramp to the run-out level, and catwalks run along both sides of the elevated run-out (as in the POV still gXMyEOwP3w0_hq3).
+- Entrance pavilion at the midway end of the queue: four teal posts, a ribbed teal hip roof, the ride sign front and back, and a hazard-striped bollard (from still 8HJxVQdsbYk_hq2).
+- All in rides/demon-drop/view.js; no sim changes. `npm test` passes.
+
+## Earlier session — Demon Drop matched to park videos
 
 YouTube was allowed for this repository through a personal `dominator` environment (`www.youtube.com`, `i.ytimg.com`). Video downloads are refused by YouTube's bot check from cloud servers. The references are therefore each video's thumbnail and its stills at about 25%, 50% and 75% of the way through, for 12 Demon Drop videos (on-ride POV, off-ride and a review), 48 frames in all. What changed to match them:
 - **Turquoise steel.** The tower, track structure, station steel, fence posts and rails were blue and are now turquoise. `towerC` is 0x1aa6aa; the structure.js `edge`/`deep`/`joint` and the grating are retinted. The videos read about rgb(25–45, 190–230, 190–240), and the game uses less saturated values.
