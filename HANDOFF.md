@@ -2,7 +2,16 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop opening test cycles, grouping area, station details
+## Latest session — Demon Drop car and tower detail
+
+- **Wind sensor** (`view.js`): a three-cup anemometer and vane on a mast above the crown. The cups turn at the rate of `s.wind`, the same reading the PanelView shows and the high-wind hold uses.
+- **Lightning protection**: copper air terminals on the four crown corners. A down conductor runs on the +z column at `TX1` to an earth-rod box at the footing.
+- **Conduit**: twin conduits run up the −z column at `TX1`, clamped every 1.5 m, with a pull box at each level and a disconnect cabinet at the base.
+- **Car-in-position sensing**: each car carries a steel target plate on its back (`cabin.js`). Each load position has an inductive prox on a bracket at the load-side track edge.
+- **Seat numbers** 1–4 on the headrests.
+- **Running vibration**: a small, fast car shake that depends on section and speed. It is strongest on the drop and over the fin brakes, slight in the lift and on the drive tyres. View only; the sim state is unchanged.
+
+## Previous session — Demon Drop opening test cycles, grouping area, station details
 
 The player asked for any change that adds realism. What changed:
 - **Opening test cycles** (`sim.js`). `new DemonDrop({testCycles})` sets the count; `newShift` sets six when the shift starts before 10:00 (the new "09:36 · Opening, test cycles" start time).

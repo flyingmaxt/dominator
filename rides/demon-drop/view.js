@@ -200,6 +200,34 @@ export function view(canvas){
  // Aircraft warning beacon on a short mast.
  beam(tower,galv,[hx+.6,39.6,-.6],[hx+.6,39.8,-.6],.07,.07,{round:true,prof:metal})
  const beacon=new T.Mesh(new T.SphereGeometry(.16,16,10),new T.MeshStandardMaterial({color:0x661010,emissive:0xff1a10,emissiveIntensity:0}));beacon.position.set(hx+.6,39.92,-.6);beacon.userData.keep=true;tower.add(beacon)
+
+ // Wind sensor on its own mast above the crown: a three-cup anemometer and a
+ // vane. The PLC's wind reading (and the high-wind hold) comes from here.
+ const anemo=new T.Group();anemo.position.set(hx-.6,39.71,.6);anemo.userData.keep=true;tower.add(anemo)
+ beam(anemo,galv,[0,0,0],[0,1.45,0],.035,.035,{round:true,prof:metal})
+ B(anemo,0xd8dcdc,0,1.5,0,.07,.12,.07)
+ const cups=new T.Group();cups.position.y=1.6;anemo.add(cups)
+ for(let i=0;i<3;i++){const a=i*2*pi/3,arm=B(cups,0xd8dcdc,Math.cos(a)*.11,0,Math.sin(a)*.11,.22,.012,.012);arm.rotation.y=-a
+  const cup=new T.Mesh(new T.SphereGeometry(.045,12,8,0,2*pi,0,pi/2),new T.MeshStandardMaterial({color:0xeef0ee,roughness:.4,side:T.DoubleSide}))
+  cup.position.set(Math.cos(a)*.22,0,Math.sin(a)*.22);cup.rotation.set(0,-a,pi/2);cups.add(cup)}
+ const vane=new T.Group();vane.position.set(0,1.35,0);anemo.add(vane)
+ B(vane,0xd8dcdc,.12,0,0,.32,.012,.012);B(vane,0xd8dcdc,.28,0,0,.12,.09,.006);B(vane,0x30343a,-.06,0,0,.06,.03,.03)
+ // Lightning protection: air terminals on the crown corners, a bare copper
+ // down conductor on one column to an earth rod at the footing.
+ const crownL=TX1-TX0+1.42,crownW=2*TZ+.47,cmx=(TX0+TX1)/2
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const x=cmx+sx*(crownL/2-.12),z=sz*(crownW/2-.12)
+  beam(tower,0xb87333,[x,39.71,z],[x,40.55,z],.012,.012,{round:true,shadow:false})
+  B(tower,0x6d7275,x,39.73,z,.08,.04,.08)
+ }
+ beam(tower,0xb87333,[TX1+.16,.06,TZ+.16],[TX1+.16,39.71,TZ+.16],.009,.009,{round:true,shadow:false})
+ B(tower,0x6d7275,TX1+.16,.08,TZ+.16,.18,.16,.18)
+ // Power and control conduit up the opposite column, clamped every 1.5 m,
+ // with a pull box at each landing level.
+ for(const [dz,r] of [[0,.032],[.09,.024]])beam(tower,0x8c9396,[TX1+.2,.5,-TZ-.16-dz],[TX1+.2,deckY-.3,-TZ-.16-dz],r,r,{round:true,prof:metal,shadow:false})
+ for(let y=1.2;y<deckY-.4;y+=1.5)B(tower,0x5d6468,TX1+.2,y,-TZ-.2,.09,.04,.2)
+ for(const y of levels.slice(1,-1))B(tower,0x7d8589,TX1+.24,y-.45,-TZ-.22,.16,.3,.24,{r:.4,m:.5})
+ B(tower,0x6a7276,TX1+.6,.75,-TZ-.6,.6,1.5,.4,{r:.4,m:.4})
  // Hoist sheaves under the deck and the lift carriage below them.
  for(const z of [-.75,.75]){const s=wheel(tower,0x6b7178,liftRailX+.25,deckY-.55,z,.42,.12,'z');s.material=M(0x6b7178,.4,.7,metal);s.userData.keep=true}
  // Chain-link fence around the foot of the tower.
@@ -401,6 +429,14 @@ export function view(canvas){
   B(station,deckMat,x,deckTop/4,sg*(fenceZ+.62),1.5,deckTop/2,.4,{shadow:false})
   B(station,yellow,x,deckTop+.004,sg*(fenceZ+.38),1.5,.01,.06,{shadow:false})
   B(station,yellow,x,deckTop/2+.004,sg*(fenceZ+.78),1.5,.01,.06,{shadow:false})
+ }
+ // Car-in-position sensors: an inductive prox on a bracket beside the track
+ // at each load position, reading the steel target plate on the car's back.
+ for(let k=0;k<3;k++){
+  const x=slots[k]-.06
+  B(station,0x2c3136,x,lowY+.42,-1.86+.06,.12,.5,.06,{m:.4})
+  beam(station,0xf0c22e,[x,lowY+.62,-1.83],[x,lowY+.62,-1.76],.03,.03,{round:true,shadow:false})
+  B(station,0x1b1d20,x,lowY+.62,-1.745,.04,.04,.03)
  }
  // Black rubber edge strip along both platform edges, and a WATCH YOUR STEP
  // stencil where guests step across onto each car's floor.
@@ -741,7 +777,13 @@ export function view(canvas){
   // Cars.
   s.cars.forEach((c,k)=>{
    const v=cars[k],cp=carPose(c)
-   v.car.position.set(cp.x,cp.y,0);v.car.rotation.z=cp.tilt
+   // Running vibration: guide wheels on the drop, fin brakes on the runout,
+   // drive tyres and floor wheels on the lower track. Rigid, small and fast.
+   const runX=c.sec==='drop'?c.d-fall-geo.curve+geo.runStart:0
+   const shake=c.sec==='drop'?Math.min(.009,c.v*.00045)+(runX>brakeFrom&&runX<stopAt&&c.v>.5?.004:0):c.sec==='lift'?.0012:c.sec==='track'&&c.v>.05?.0025:c.sec==='right'?.0015:0
+   const ph=t*31+k*7.3
+   v.car.position.set(cp.x+shake*Math.sin(ph*1.7),cp.y+shake*Math.sin(ph*2.3+1),shake*.8*Math.sin(ph*1.3+2))
+   v.car.rotation.set(shake*1.6*Math.sin(ph*1.1),0,cp.tilt+shake*Math.sin(ph*.9+3))
    const atStation=c.mode==='held'&&c.sec==='track'
    c.seats.forEach((x,i)=>{
     const seat=v.seats[i]
@@ -836,7 +878,10 @@ export function view(canvas){
    const zp=zonePoint(side),near=crew.walking&&Math.hypot(crew.x-(deckX0+1.15),crew.z-zp.z)<.8
    zn.open=lerp(zn.open||0,near?1:0,.15);zn.gate.rotation.y=(side?1:-1)*1.2*zn.open
   })
-  // Loose articles in the rack, one per cubby.
+  // Wind sensor: the cups turn with the wind the PLC reads; the vane swings.
+ cups.rotation.y-=.68*(s.wind||0)*ms/1000
+ vane.rotation.y=2.2+.25*Math.sin(t*.31)+.12*Math.sin(t*1.7)
+ // Loose articles in the rack, one per cubby.
  binSlots.forEach((m,i)=>{
   const it=s.binItems[i],look=it&&itemLook[it.item]
   m.visible=!!look

@@ -141,6 +141,8 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   block(alloy,1.076,1.144,z,.044,2.33,.073).rotation.z=.251
   block(alloy,1.516,.343,z,.24,.653,.046).rotation.z=-.18
  }
+ // Steel target plate on the back for the station's car-in-position prox.
+ block(steel,-.06,.62,-1.63,.03,.18,.12)
  for(let i=0;i<4;i++){
   const z=seatZ(i)
   block(steel,.3,1.1,z,.32,1.43,.42,.04)
@@ -175,6 +177,8 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
    const no=label(String(id+1),.254,.248,{bg:'#ece9dd',fg:'#201b18',font:'serif'})
    no.position.set(-.216,1.913,(W+.1)*d);if(d<0)no.rotation.y=pi;car.add(no)
   }
+  // Seat numbers on the headrests, 1 to 4 across the car.
+  for(let i=0;i<4;i++){const n=label(String(i+1),.09,.09,{bg:'#f2efe4',fg:'#15181c',font:'Arial Black, sans-serif'});n.position.set(seatX+.2,1.86,seatZ(i));n.rotation.y=pi/2;car.add(n)}
   const seats=Array.from({length:4},(_,i)=>{
    const g=new T.Group();g.position.set(seatX,0,seatZ(i));g.rotation.y=pi/2;car.add(g)
    const arm=hoop.clone();arm.position.set(0,1.69,.105);g.add(arm)
