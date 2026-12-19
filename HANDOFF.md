@@ -18,6 +18,10 @@ The player sent a photo of the real Demon Drop operator desk and said the 3D str
 
 `npm test` passes. `dd-tests.mjs` is rewritten for the real console: the operator procedure (ride stop, station stop and MANUAL each block dispatch; car 1 first; release before riders leave), ESTOP and lockout latching until EMERGENCY RESET, the park key, the no-all-clear write-up, the attendant's gates and twelve checks, missed loose articles, a weather hold and the short-stop fault. In headless Chromium: the console in each lamp state, the PanelView login, Main and Cars pages, and the emergency stop. No page errors.
 
+### Visual pass from the player's photos (done)
+
+The player then sent photos of the tower, the drop track and a car. `view.js` now follows them: teal steel, a corrugated sign cap with the lettering on three faces over an open machine level, the switchback stair with blue-mesh rear landings and lamps, front-face bracing, dark rails, tan lift rails, the galvanised cage on the track face, a deeper tower (`TX0` −3.1), the blue clapboard building at the base, and new cars (riveted aluminium back with numbered plates and lenses, teal side panels with window openings and the logo, grated floor and footrest, black seats and harnesses). Station railings and gates are teal, the walkway roofs slate on teal posts, the queue rails black. No station photo exists yet, so the station layout is still a reconstruction. The brief below remains for further refinement.
+
 ### Codex brief: make Demon Drop look like the real ride
 
 The player's words: "this doesn't look like demon drop at all… please enhance everything to look super realistic." The Dominator (`rides/dominator/view.js`) is the quality bar they liked. Change only `rides/demon-drop/view.js` (and new helpers it imports). Do not change the sim, the console, the camera post positions' purpose or the tests.

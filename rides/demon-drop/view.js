@@ -29,7 +29,7 @@ const fenceZ=2.9,deckX0=slots[0]-1.5,deckX1=front(2)+2.6
 const gateX=k=>front(k)+1.05
 export const spots={queueHead:[12.6,-4.2],console:[21.55,3.0],exitWalk:4.95}
 // Tower frame: rear and front column lines, side faces.
-const TX0=-2.2,TX1=.68,TZ=2.4,deckY=top+3.05,houseH=2.75
+const TX0=-3.1,TX1=.68,TZ=2.4,deckY=top+3.05,houseH=2.75
 const levels=[.45,3.6,6.8,10,13.2,16.4,19.6,22.8,26,29.2,32.15,deckY]
 
 export function view(canvas){
@@ -57,7 +57,7 @@ export function view(canvas){
   if(!mats.has(k)){const mat=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});if(prof)weather(mat,{...prof,seed:c%13});mats.set(k,mat)}
   return mats.get(k)
  }
- const towerC=0x283043,trackC=0xb0242b,galv=0x9aa3a7,yellow=0xf0c22e,carC=0xa8171e,carDark=0x1c1f25,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
+ const towerC=0x1f97a1,trackC=0x37332f,liftC=0x8b7254,galv=0x9aa3a7,yellow=0xf0c22e,carC=0x17707b,carDark=0x1c1f25,silverC=0xc6cacc,blackC=0x151618,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
  const box=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),cyl8=new T.CylinderGeometry(1,1,1,8)
  function B(p,c,x,y,z,w,h,d,{r=.55,m=.25,prof=paint,shadow=true}={}){
   const o=new T.Mesh(box,typeof c==='object'?c:M(c,r,m,prof));o.position.set(x,y,z);o.scale.set(w,h,d)
@@ -130,7 +130,7 @@ export function view(canvas){
 
  // ---- The tower.
  const tower=new T.Group();world.add(tower)
- const H=deckY
+ const capY=deckY+2.1,capTop=deckY+3.8,H=capTop
  // Footings with anchor bolts.
  for(const x of [TX0,TX1])for(const z of [-TZ,TZ]){
   B(tower,concrete,x,.2,z,1.3,.4,1.3,{shadow:false})
@@ -153,20 +153,21 @@ export function view(canvas){
  // bracing every third level.
  for(let i=0;i<levels.length-1;i++){
   const y0=levels[i]+.12,y1=levels[i+1]-.12
-  for(const z of [-TZ,TZ]){beam(tower,towerC,[TX0,y0,z],[TX1,y1,z],.09,.09);beam(tower,towerC,[TX1,y0,z],[TX0,y1,z],.09,.09)}
-  beam(tower,towerC,[TX0,y0,-TZ],[TX0,y1,TZ],.09,.09);beam(tower,towerC,[TX0,y0,TZ],[TX0,y1,-TZ],.09,.09)
+  for(const z of [-TZ,TZ]){beam(tower,towerC,[TX0,y0,z],[TX1,y1,z],.13,.13);beam(tower,towerC,[TX1,y0,z],[TX0,y1,z],.13,.13)}
+  beam(tower,towerC,[TX0,y0,-TZ],[TX0,y1,TZ],.13,.13);beam(tower,towerC,[TX0,y0,TZ],[TX0,y1,-TZ],.13,.13)
+  if(i>=1&&levels[i+1]<=32.2){beam(tower,towerC,[TX1,y0,-TZ],[TX1,y1,TZ],.11,.11);beam(tower,towerC,[TX1,y0,TZ],[TX1,y1,-TZ],.11,.11)}
   if(i%3===1){const y=levels[i];beam(tower,towerC,[TX0,y,-TZ],[TX0+.9,y,-TZ+.9],.1,.1);beam(tower,towerC,[TX0,y,TZ],[TX0+.9,y,TZ-.9],.1,.1);beam(tower,towerC,[TX1,y,-TZ],[TX1-.9,y,-TZ+.9],.1,.1);beam(tower,towerC,[TX1,y,TZ],[TX1-.9,y,TZ-.9],.1,.1)}
  }
  // Lift guide rails inside the rear of the tower, on brackets to the rear face.
  const liftRailX=liftX-RAIL
  for(const z of [-1.45,1.45]){
-  B(tower,galv,liftRailX,(lowY+top+.6)/2,z,.22,top+.6-lowY,.28,{r:.35,m:.6,prof:metal})
+  B(tower,liftC,liftRailX,(lowY+top+.6)/2,z,.24,top+.6-lowY,.3,{r:.5,m:.35,prof:metal})
   for(const y of levels.slice(0,-1))beam(tower,towerC,[TX0,y,z],[liftRailX-.11,y,z],.16,.16)
  }
  // Vertical drop track outside the front face: twin box rails, ties and brackets.
  const dropRailX=dropX-RAIL
  for(const z of [-1.45,1.45]){
-  B(tower,trackC,dropRailX,(top+.3+Cy)/2,z,.26,top+.3-Cy,.32)
+  B(tower,trackC,dropRailX,(top+.3+Cy)/2,z,.26,top+.3-Cy,.32,{r:.5,m:.45,prof:metal})
   for(const y of levels)if(y>Cy&&y<deckY)beam(tower,towerC,[TX1,y,z],[dropRailX-.13,y,z],.16,.18)
  }
  for(let y=Cy+.8;y<top;y+=1.6)beam(tower,trackC,[dropRailX-.1,y,-1.45],[dropRailX-.1,y,1.45],.12,.14)
@@ -175,42 +176,94 @@ export function view(canvas){
  for(const z of [-1.45,1.45])beam(tower,galv,[liftRailX,top-.1,z],[dropRailX,top-.1,z],.2,.26,{r:.35,m:.6,prof:metal})
  B(tower,0x3a3f46,dropX-.2,top+2.7,0,.7,.4,1.1)
  B(tower,yellow,dropX-.2,top+2.48,0,.5,.12,.5)
- const deck=new T.Group();tower.add(deck)
+
+ // Top deck: grating round the tower head with teal handrails.
  const grate=new T.MeshStandardMaterial({map:canvasTex(128,128,(g,w,h)=>{g.fillStyle='#8f989c';g.fillRect(0,0,w,h);g.fillStyle='#2b3034';for(let i=0;i<w;i+=8)for(let j=0;j<h;j+=24)g.fillRect(i+1,j+1,6,22)}),roughness:.7,metalness:.5,transparent:true,alphaTest:.5})
  grate.map.wrapS=grate.map.wrapT=T.RepeatWrapping;grate.map.repeat.set(10,8)
- B(deck,grate,(TX0+TX1)/2+.35,deckY+.06,0,TX1-TX0+2.4,.06,TZ*2+1.6,{shadow:true})
- const rx0=TX0-.85,rx1=TX1+1.55,rz=TZ+.8
+ const deck=new T.Group();tower.add(deck)
+ const rx0=TX0-1.1,rx1=TX1+.5,rz=TZ+.8
+ B(deck,grate,(rx0+rx1)/2,deckY+.06,0,rx1-rx0,.06,rz*2,{shadow:true})
  for(const h of [.55,1.08]){
-  beam(deck,yellow,[rx0,deckY+h,-rz],[rx1,deckY+h,-rz],.05,.05,{round:true});beam(deck,yellow,[rx0,deckY+h,rz],[rx1,deckY+h,rz],.05,.05,{round:true})
-  beam(deck,yellow,[rx0,deckY+h,-rz],[rx0,deckY+h,rz],.05,.05,{round:true});beam(deck,yellow,[rx1,deckY+h,-rz],[rx1,deckY+h,rz],.05,.05,{round:true})
+  beam(deck,towerC,[rx0,deckY+h,-rz],[rx1,deckY+h,-rz],.05,.05,{round:true});beam(deck,towerC,[rx0,deckY+h,rz],[rx1,deckY+h,rz],.05,.05,{round:true})
+  beam(deck,towerC,[rx0,deckY+h,-rz],[rx0,deckY+h,rz],.05,.05,{round:true})
  }
- for(let x=rx0;x<=rx1+.01;x+=(rx1-rx0)/4)for(const z of [-rz,rz])beam(deck,yellow,[x,deckY,z],[x,deckY+1.1,z],.05,.05,{round:true})
- for(let z=-rz;z<=rz+.01;z+=rz/2)for(const x of [rx0,rx1])beam(deck,yellow,[x,deckY,z],[x,deckY+1.1,z],.05,.05,{round:true})
- // Machine house: corrugated cladding over the hoist, the sign on two faces.
- const clad=canvasTex(256,64,(g,w,h)=>{for(let i=0;i<w;i++){const v=150+60*Math.sin(i/w*pi*24);g.fillStyle='rgb('+(v*.95|0)+','+(v*.97|0)+','+v+')';g.fillRect(i,0,1,h)}})
- clad.wrapS=clad.wrapT=T.RepeatWrapping;clad.repeat.set(4,1)
- const cladMat=new T.MeshStandardMaterial({color:0x4a5368,map:clad,bumpMap:clad,bumpScale:.6,roughness:.55,metalness:.35})
- const hx=(TX0+TX1)/2-.1,hw=TX1-TX0+.6,hd=TZ*2+.4
- B(tower,cladMat,hx,deckY+houseH/2+.1,0,hw,houseH,hd)
- B(tower,0x22262e,hx,deckY+houseH+.2,0,hw+.4,.2,hd+.4,{m:.4})
- B(tower,0x6b7076,hx-.4,deckY+houseH+.55,.6,1.1,.5,1.2,{m:.4,prof:metal})
- B(tower,0x252a31,hx+hw/2+.01,deckY+1.05,1.1,.05,1.9,.9)
- const sign=label('DEMON DROP',hd-.3,1.25,{edge:'#e3262b'});sign.position.set(hx+hw/2+.03,deckY+houseH*.62,0);sign.rotation.y=pi/2;sign.userData.keep=true;tower.add(sign)
- const sign2=label('DEMON DROP',hw-.2,.9,{edge:'#e3262b'});sign2.position.set(hx,deckY+houseH*.62,-hd/2-.03);sign2.rotation.y=pi;sign2.userData.keep=true;tower.add(sign2)
- // Aircraft warning beacon on a short mast.
- beam(tower,galv,[hx+.6,deckY+houseH+.3,-.6],[hx+.6,39.6,-.6],.07,.07,{round:true,prof:metal})
- const beacon=new T.Mesh(new T.SphereGeometry(.16,16,10),new T.MeshStandardMaterial({color:0x661010,emissive:0xff1a10,emissiveIntensity:0}));beacon.position.set(hx+.6,39.75,-.6);beacon.userData.keep=true;tower.add(beacon)
- // Hoist sheaves under the deck and the lift carriage below them.
+ for(let x=rx0;x<=rx1+.01;x+=(rx1-rx0)/4)for(const z of [-rz,rz])beam(deck,towerC,[x,deckY,z],[x,deckY+1.1,z],.05,.05,{round:true})
+ for(let z=-rz;z<=rz+.01;z+=rz/2)beam(deck,towerC,[rx0,deckY,z],[rx0,deckY+1.1,z],.05,.05,{round:true})
+ // Machine level, open between the deck and the sign cap: hoist drum, motor,
+ // gearbox, and the sheaves over the lift.
+ for(const z of [-TZ,TZ])beam(tower,towerC,[TX0,capY,z],[TX1,capY,z],.24,.2)
+ for(const x of [TX0,TX1])beam(tower,towerC,[x,capY,-TZ],[x,capY,TZ],.24,.2)
+ {const d=wheel(tower,0x60666b,liftX-.5,deckY+.85,0,.5,1.7,'z');d.material=M(0x60666b,.45,.6,metal)}
+ B(tower,0x2d5c86,liftX-.5,deckY+.7,1.45,.8,.75,.9,{m:.3})
+ B(tower,0x40464c,liftX-.5,deckY+.6,-1.2,.9,.6,.6,{m:.4})
+ B(tower,0x3a3f45,liftX-.5,deckY+.2,0,1.6,.3,3.6,{m:.4})
  for(const z of [-.75,.75]){const s=wheel(tower,0x6b7178,liftRailX+.25,deckY-.55,z,.42,.12,'z');s.material=M(0x6b7178,.4,.7,metal);s.userData.keep=true}
- // Caged access ladder up the rear face, with rest platforms.
- const ladZ=1.2,ladX=TX0-.42
- for(const z of [ladZ-.22,ladZ+.22])beam(tower,galv,[ladX,0,z],[ladX,deckY+1.1,z],.06,.06,{prof:metal})
- for(let y=.3;y<deckY;y+=.3)beam(tower,galv,[ladX,y,ladZ-.22],[ladX,y,ladZ+.22],.03,.03,{round:true,prof:metal,shadow:false})
- const hoop=new T.TorusGeometry(.38,.022,4,14,pi)
- for(let y=2.6;y<deckY;y+=1.15){const h=new T.Mesh(hoop,M(galv,.4,.6,metal));h.rotation.set(pi/2,0,pi/2);h.position.set(ladX,y,ladZ);tower.add(h)}
- for(const z of [ladZ-.38,ladZ,ladZ+.38])beam(tower,galv,[ladX-.38*(z===ladZ?1:0)-(z===ladZ?0:0),2.6,z],[ladX-(z===ladZ?.38:0),deckY,z],.04,.04,{prof:metal,shadow:false})
- for(const y of [10,19.6,29.2]){B(tower,grate,ladX-.35,y,ladZ,1.0,.05,1.2);beam(tower,yellow,[ladX-.85,y+1,ladZ-.6],[ladX-.85,y+1,ladZ+.6],.04,.04,{round:true})}
- for(let y=.3;y<deckY;y+=3.2)beam(tower,towerC,[TX0,y,ladZ],[ladX,y,ladZ],.08,.08)
+ // Sign cap: teal standing-seam cladding with the Demon Drop lettering.
+ const clad=canvasTex(256,64,(g,w,h)=>{for(let i=0;i<w;i++){const v=170+50*Math.sin(i/w*pi*32);g.fillStyle='rgb('+(v|0)+','+(v|0)+','+(v|0)+')';g.fillRect(i,0,1,h)}})
+ clad.wrapS=clad.wrapT=T.RepeatWrapping;clad.repeat.set(5,1)
+ const cladMat=weather(new T.MeshStandardMaterial({color:0x2a9aa3,map:clad,bumpMap:clad,bumpScale:.8,roughness:.5,metalness:.3}),{...paint,seed:4})
+ const hx=(TX0+TX1)/2,hw=TX1-TX0+.7,hd=TZ*2+.7,hh=capTop-capY
+ B(tower,cladMat,hx,capY+hh/2,0,hw,hh,hd)
+ B(tower,0x1a7f88,hx,capTop+.05,0,hw+.12,.1,hd+.12,{m:.3})
+ B(tower,0x1a7f88,hx,capY-.04,0,hw+.08,.08,hd+.08,{m:.3})
+ const logoTex=(w,h,lines,size)=>canvasTex(w,h,(g,cw,ch)=>{
+  g.translate(cw/2,ch/2);g.rotate(-.07);g.textAlign='center';g.textBaseline='middle'
+  lines.forEach(([t,dx,dy,k])=>{
+   g.font='italic 900 '+Math.round(size*k)+'px Impact, "Arial Black", sans-serif'
+   const gr=g.createLinearGradient(0,dy-size*.4,0,dy+size*.4);gr.addColorStop(0,'#ffe24a');gr.addColorStop(.55,'#ff9a1a');gr.addColorStop(1,'#e8331c')
+   g.lineJoin='round';g.strokeStyle='#0b2a5c';g.lineWidth=size*.16;g.strokeText(t,dx,dy)
+   g.strokeStyle='#5fd3ff';g.lineWidth=size*.05;g.strokeText(t,dx,dy)
+   g.fillStyle=gr;g.fillText(t,dx,dy)
+  })
+ })
+ const decal=(tex,w,h)=>new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.3,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2}))
+ const capLogo=logoTex(1024,256,[['DEMON DROP',0,0,1]],150)
+ for(const [x,z,ry,w] of [[hx+hw/2+.02,0,pi/2,hd*.92],[hx,-hd/2-.02,pi,hw*.95],[hx,hd/2+.02,0,hw*.95]]){
+  const sg=decal(capLogo,w,w/4);sg.position.set(x,capY+hh/2,z);sg.rotation.y=ry;sg.userData.keep=true;tower.add(sg)
+ }
+ // Aircraft warning beacon on a short mast.
+ beam(tower,galv,[hx+.6,capTop,-.6],[hx+.6,capTop+.7,-.6],.07,.07,{round:true,prof:metal})
+ const beacon=new T.Mesh(new T.SphereGeometry(.16,16,10),new T.MeshStandardMaterial({color:0x661010,emissive:0xff1a10,emissiveIntensity:0}));beacon.position.set(hx+.6,capTop+.85,-.6);beacon.userData.keep=true;tower.add(beacon)
+ // Switchback stair on the queue side: a flight per bay, landings alternating
+ // between the front corner and a cantilever past the rear face, the rear
+ // landings screened with blue perforated mesh.
+ const perf=new T.MeshStandardMaterial({color:0x2a64b4,map:canvasTex(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';for(let i=0;i<4;i++)for(let j=0;j<4;j++){g.beginPath();g.arc(8+i*16,8+j*16,5,0,7);g.fill()}}),transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.6,metalness:.3})
+ perf.map.wrapS=perf.map.wrapT=T.RepeatWrapping;perf.map.repeat.set(14,9)
+ const sz0=-TZ-.12,sz1=-TZ-1.12,szm=(sz0+sz1)/2,sxA=TX0-1.35,sxB=TX1+.15
+ const stairs=new T.Group();tower.add(stairs)
+ const ys=[0,...levels.slice(1)]
+ const landing=(x,y,rear)=>{
+  B(stairs,grate,x,y,szm,1.0,.06,1.0)
+  B(stairs,towerC,x,y-.1,sz1,1.0,.14,.1);B(stairs,towerC,x+(rear?-.5:.5),y-.1,szm,.1,.14,1.0)
+  const ex=x+(rear?-.5:.5)
+  for(const h of [.55,1.08]){beam(stairs,towerC,[x-.5,y+h,sz1],[x+.5,y+h,sz1],.045,.045,{round:true});beam(stairs,towerC,[ex,y+h,sz1],[ex,y+h,sz0],.045,.045,{round:true})}
+  for(const [px,pz] of [[x-.5,sz1],[x+.5,sz1],[ex,sz0]])beam(stairs,towerC,[px,y,pz],[px,y+1.1,pz],.05,.05,{round:true})
+  if(rear){
+   beam(stairs,towerC,[TX0,y-.1,-TZ],[x-.5,y-.1,sz0],.14,.14);beam(stairs,towerC,[TX0,y-1.3,-TZ],[x-.5,y-.12,sz1],.1,.1)
+   const a=new T.Mesh(new T.PlaneGeometry(1.0,1.05),perf);a.position.set(x,y+.58,sz1-.02);a.userData.keep=true;stairs.add(a)
+   const b2=new T.Mesh(new T.PlaneGeometry(1.0,1.05),perf);b2.position.set(ex-.02,y+.58,szm);b2.rotation.y=pi/2;b2.userData.keep=true;stairs.add(b2)
+  }else beam(stairs,towerC,[TX1,y-.1,-TZ],[x+.5,y-.1,sz1],.12,.12)
+ }
+ for(let i=0;i<ys.length-1;i++){
+  const y0=ys[i],y1=ys[i+1],fromA=i%2===1
+  const xs=fromA?sxA+.5:sxB-.5,xe=fromA?sxB-.5:sxA+.5
+  for(const z of [sz0,sz1]){beam(stairs,towerC,[xs,y0-.12,z],[xe,y1-.12,z],.07,.26);beam(stairs,towerC,[xs,y0+.95,z],[xe,y1+.95,z],.045,.045,{round:true})}
+  const n=Math.round((y1-y0)/.2)
+  for(let j=1;j<n;j++){const t=j/n;B(stairs,galv,lerp(xs,xe,t),lerp(y0,y1,t)-.02,szm,.26,.035,.94,{m:.5,prof:metal,shadow:false})}
+  if(i>0)landing(fromA?sxA:sxB,y0,fromA)
+ }
+ landing(sxB,0,false)
+ // Lamps on the rear landings, lit at dusk.
+ const lightStrips=[]
+ for(let i=1;i<ys.length-1;i+=2){const l=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));l.scale.set(.14,.1,.1);l.position.set(sxA-.45,ys[i]+1.15,sz1);l.userData.keep=true;stairs.add(l);lightStrips.push(l)}
+ // Maintenance cage on the face of the drop track below the top, galvanised grating.
+ {const cy=top-2.2,cx0=dropX+1.95,cx1=cx0+1.3
+  const cage=new T.MeshStandardMaterial({color:0xc2c8cb,map:perf.map,transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.5,metalness:.6})
+  B(tower,grate,(cx0+cx1)/2,cy,0,cx1-cx0,.06,2.2)
+  for(const z of [-1.1,1.1]){B(tower,cage,(cx0+cx1)/2,cy+.6,z,cx1-cx0,1.15,.04);beam(tower,galv,[cx0,cy,z],[dropRailX+.13,cy+.9,z*1.3],.09,.09,{prof:metal})}
+  B(tower,cage,cx1,cy+.6,0,.04,1.15,2.2)
+  for(const x of [cx0,cx1])for(const z of [-1.1,1.1])beam(tower,galv,[x,cy-.05,z],[x,cy+1.2,z],.06,.06,{prof:metal})
+  for(const z of [-1.1,1.1])beam(tower,galv,[cx0,cy-.05,z],[dropRailX+.13,cy-1.2,z*1.3],.08,.08,{prof:metal})}
  // Chain-link fence around the foot of the tower.
  const mesh=new T.MeshStandardMaterial({map:canvasTex(64,64,(g,w,h)=>{g.strokeStyle='#c4cacd';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(w,0);g.lineTo(0,h);g.stroke()}),transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.6,metalness:.5})
  mesh.map.wrapS=mesh.map.wrapT=T.RepeatWrapping
@@ -222,6 +275,19 @@ export function view(canvas){
  }
  chain(-4.2,-3.3,-4.2,3.3);chain(-4.2,-3.3,deckX0-.2,-3.3);chain(-4.2,3.3,deckX0-.2,3.3)
 
+ // Blue clapboard building with a slate hip roof behind the tower base.
+ {const clap=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#5f93b4';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=12){g.fillStyle='#4a7a98';g.fillRect(0,y+9,w,3);g.fillStyle='#78a8c6';g.fillRect(0,y,w,2)}})
+  clap.wrapS=clap.wrapT=T.RepeatWrapping;clap.repeat.set(5,2)
+  const wall=new T.MeshStandardMaterial({map:clap,roughness:.8})
+  const bx=-9.2,bz=0,bw=7.4,bd=6.4,bh=3.1
+  B(world,wall,bx,bh/2,bz,bw,bh,bd)
+  B(world,0xe8eef0,bx,bh-.08,bz,bw+.1,.16,bd+.1,{r:.6,m:0})
+  const sl=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#4e565d';g.fillRect(0,0,w,h);for(let j=0;j<h;j+=16)for(let i=0;i<w;i+=20){const v=64+((i*7+j*11)%34);g.fillStyle='rgb('+v+','+(v+5)+','+(v+10)+')';g.fillRect(i+((j/16)%2)*10,j,19,15)}});sl.wrapS=sl.wrapT=T.RepeatWrapping;sl.repeat.set(6,3)
+  const hip=new T.Mesh(new T.ConeGeometry(1,1,4,1),new T.MeshStandardMaterial({map:sl,roughness:.9,flatShading:true}))
+  hip.rotation.y=pi/4;hip.scale.set((bw+.8)/Math.SQRT2,1.6,(bd+.8)/Math.SQRT2);hip.position.set(bx,bh+.8,bz);hip.castShadow=true;hip.receiveShadow=true;hip.userData.keep=true;world.add(hip)
+  B(world,0x2b4f66,bx+bw/2+.01,1.05,1.6,.04,2.1,1.0)
+  B(world,0xf2f0e8,bx+bw/2+.02,2.3,-1.4,.03,.04,.04)}
+
  // ---- Curve: box rails on a radius 33 ft bend, ties, a spine girder with
  // lacing, propped by portal frames and struts to the tower.
  const track=new T.Group();world.add(track)
@@ -230,7 +296,7 @@ export function view(canvas){
  for(let i=0;i<N;i++){
   const a0=i/N*pi/2,a1=(i+1)/N*pi/2
   const [x0,y0]=curveAt(a0,RAIL),[x1,y1]=curveAt(a1,RAIL)
-  for(const z of [-1.45,1.45])beam(track,trackC,[x0,y0,z],[x1,y1,z],.32,.26)
+  for(const z of [-1.45,1.45])beam(track,trackC,[x0,y0,z],[x1,y1,z],.32,.26,{r:.5,m:.45,prof:metal})
   const [s0,t0]=curveAt(a0,RAIL+.75),[s1,t1]=curveAt(a1,RAIL+.75)
   beam(track,trackC,[s0,t0,0],[s1,t1,0],.42,.5)
   if(i%2===0){
@@ -257,7 +323,7 @@ export function view(canvas){
  // ---- Runout: elevated twin rails over the lower track, on portal bents.
  const brakeEnd=runEnd-4
  const railY=runY-RAIL
- for(const z of [-1.45,1.45])B(track,trackC,(runStart+brakeEnd)/2,railY,z,brakeEnd-runStart,.26,.32)
+ for(const z of [-1.45,1.45])B(track,trackC,(runStart+brakeEnd)/2,railY,z,brakeEnd-runStart,.26,.32,{r:.5,m:.45,prof:metal})
  B(track,trackC,(runStart+brakeEnd)/2,railY-.62,0,brakeEnd-runStart,.5,.42)
  for(let x=runStart+.5;x<brakeEnd;x+=1.2){
   beam(track,trackC,[x,railY,-1.45],[x,railY,1.45],.14,.16)
@@ -311,7 +377,7 @@ export function view(canvas){
  }
  for(const z of [-fenceZ+.08,fenceZ-.08])B(station,yellow,(deckX0+deckX1)/2,deckTop+.004,z,deckX1-deckX0,.01,.08,{shadow:false})
  // Fences.
- const rail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(station,galv,[x0,deckTop+h,z0],[x1,deckTop+h,z1],.045,.045,{round:true,prof:metal,shadow:false});beam(station,galv,[x0,deckTop,z0],[x0,deckTop+1.1,z0],.055,.055,{round:true,prof:metal});beam(station,galv,[x1,deckTop,z1],[x1,deckTop+1.1,z1],.055,.055,{round:true,prof:metal})}
+ const rail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(station,towerC,[x0,deckTop+h,z0],[x1,deckTop+h,z1],.05,.05,{round:true,shadow:false});beam(station,towerC,[x0,deckTop,z0],[x0,deckTop+1.1,z0],.06,.06,{round:true});beam(station,towerC,[x1,deckTop,z1],[x1,deckTop+1.1,z1],.06,.06,{round:true})}
  for(const z of [-fenceZ,fenceZ]){
   let x=deckX0
   for(let k=0;k<3;k++){const g0=gateX(k)-.7;for(let a=x;a<g0-.01;a+=Math.min(2.2,g0-a))rail(a,z,Math.min(g0,a+2.2),z);x=gateX(k)+.7}
@@ -321,21 +387,19 @@ export function view(canvas){
  const gates=[]
  for(let k=0;k<3;k++)for(const [kind,z] of [['entry',-fenceZ],['exit',fenceZ]]){
   const g=new T.Group();g.position.set(gateX(k)-.7,deckTop,z);station.add(g)
-  const c=kind==='entry'?0x2f8f5b:0x2e5fa8
-  for(const h of [.12,.6])beam(g,galv,[0,h,0],[1.38,h,0],.04,.04,{round:true,prof:metal})
-  beam(g,c,[0,1.07,0],[1.38,1.07,0],.05,.05,{round:true})
-  for(const x of [.02,1.36])beam(g,galv,[x,.1,0],[x,1.07,0],.045,.045,{round:true,prof:metal})
-  B(g,0xdfe3e6,.7,.6,0,1.3,.9,.012,{shadow:false,r:.3})
+  for(const h of [.12,.6,1.07])beam(g,towerC,[0,h,0],[1.38,h,0],.045,.045,{round:true})
+  for(const x of [.02,1.36])beam(g,towerC,[x,.1,0],[x,1.07,0],.05,.05,{round:true})
+  for(let x=.17;x<1.3;x+=.15)beam(g,towerC,[x,.12,0],[x,1.07,0],.018,.018,{round:true,shadow:false})
   gates.push({g,kind})
  }
  // Covered walkways along both sides, posts outside the fence.
- const roof=new T.MeshStandardMaterial({color:0xe9e5dc,roughness:.6,side:T.DoubleSide})
+ const shingle=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#5c646b';g.fillRect(0,0,w,h);for(let j=0;j<h;j+=16)for(let i=0;i<w;i+=20){const v=80+((i*7+j*13)%40);g.fillStyle='rgb('+v+','+(v+6)+','+(v+12)+')';g.fillRect(i+((j/16)%2)*10,j,19,15)}});shingle.wrapS=shingle.wrapT=T.RepeatWrapping;shingle.repeat.set(8,2)
+ const roof=new T.MeshStandardMaterial({color:0xbfc6cc,map:shingle,roughness:.85,side:T.DoubleSide})
  for(const z of [-1,1]){
   B(station,roof,(deckX0+deckX1)/2,lowY+2.82,z*2.75,deckX1-deckX0+.6,.06,2.0)
-  B(station,trackC,(deckX0+deckX1)/2,lowY+2.76,z*3.73,deckX1-deckX0+.6,.18,.08)
-  for(let x=deckX0;x<=deckX1+.01;x+=(deckX1-deckX0)/4)B(station,0xe1ded6,x,(lowY+2.8)/2,z*3.68,.12,lowY+2.8,.12)
+  B(station,towerC,(deckX0+deckX1)/2,lowY+2.76,z*3.73,deckX1-deckX0+.6,.22,.08)
+  for(let x=deckX0;x<=deckX1+.01;x+=(deckX1-deckX0)/4)B(station,towerC,x,(lowY+2.8)/2,z*3.68,.14,lowY+2.8,.14)
  }
- const lightStrips=[]
  for(const z of [-2.2,2.2]){const l=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));l.scale.set(deckX1-deckX0-1,.03,.12);l.position.set((deckX0+deckX1)/2,lowY+2.78,z);l.userData.keep=true;station.add(l);lightStrips.push(l)}
  // Operator stand at the far end: a raised deck, a console facing down the station.
  const stand=new T.Group();station.add(stand)
@@ -388,10 +452,10 @@ export function view(canvas){
  // Queue rails along the route and the entrance sign.
  for(let d=.6;d<queuePath.total;d+=1.2){
   const p=queuePath.at(d),q=queuePath.at(Math.min(queuePath.total,d+1.2)),nx=Math.cos(p.heading)*.6,nz=-Math.sin(p.heading)*.6,mx=Math.cos(q.heading)*.6,mz=-Math.sin(q.heading)*.6
-  for(const s of [-1,1]){beam(world,0xb8bcc2,[p.x+nx*s,.95,p.z+nz*s],[q.x+mx*s,.95,q.z+mz*s],.045,.045,{round:true,prof:metal,shadow:false})
-   if(Math.round(d/1.2)%2===0)beam(world,0x8d9196,[p.x+nx*s,0,p.z+nz*s],[p.x+nx*s,.97,p.z+nz*s],.05,.05,{round:true,prof:metal,shadow:false})}
+  for(const s of [-1,1]){beam(world,0x1c1e21,[p.x+nx*s,.95,p.z+nz*s],[q.x+mx*s,.95,q.z+mz*s],.045,.045,{round:true,prof:metal,shadow:false})
+   if(Math.round(d/1.2)%2===0)beam(world,0x1c1e21,[p.x+nx*s,0,p.z+nz*s],[p.x+nx*s,.97,p.z+nz*s],.05,.05,{round:true,prof:metal,shadow:false})}
  }
- const entrance=label('DEMON DROP',4.2,1,{edge:'#e3262b'});entrance.position.set(31,3.2,-12.8);entrance.rotation.y=-pi/2;entrance.userData.keep=true;world.add(entrance)
+ const entrance=decal(logoTex(1024,256,[['DEMON DROP',0,0,1]],150),4.4,1.1);B(world,0x15565d,31,3.2,-12.8,.08,1.2,4.6);entrance.position.set(30.95,3.2,-12.8);entrance.rotation.y=-pi/2;entrance.userData.keep=true;world.add(entrance)
  for(const z of [-14.5,-11.1]){B(world,towerC,31,1.6,z,.22,3.2,.22)}
  B(world,towerC,31,3.8,-12.8,.3,.25,3.8)
  const minSign=label('MUST BE 48" TO RIDE',1.6,.32,{bg:'#f5f1e6',fg:'#141414',font:'Arial Black'});minSign.position.set(30.85,1.5,-11.6);minSign.rotation.y=-pi/2;minSign.userData.keep=true;world.add(minSign)
@@ -410,8 +474,22 @@ export function view(canvas){
  // ---- Cars: an enclosed back carrying the wheel sets and brake fins, side
  // panels, a roof over the shoulders, four seats with harnesses, and floor
  // wheels under the centreline for the lower track.
+ // Side panel: tall at the back, stepping down to the footrest, with the
+ // rounded window opening of the Intamin car.
  const sideShape=new T.Shape([[0,-.05],[CAR_D,-.05],[CAR_D,.3],[1.25,.75],[.95,1.3],[.55,2.05],[.2,CAR_H],[-.32,CAR_H],[-.32,-.05]].map(([x,y])=>new T.Vector2(x,y)))
- const sideGeo=new T.ExtrudeGeometry(sideShape,{depth:.06,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2}).translate(0,0,-.03)
+ {const h=new T.Path();const x0=.04,x1=.5,y0=1.02,y1=1.92,r=.2
+  h.moveTo(x0+r,y0);h.lineTo(x1-r,y0);h.quadraticCurveTo(x1,y0,x1+.02,y0+r);h.lineTo(x1-.05,y1-.3);h.quadraticCurveTo(x1-.12,y1,x1-.38,y1);h.lineTo(x0+r,y1);h.quadraticCurveTo(x0,y1,x0,y1-r);h.lineTo(x0,y0+r);h.quadraticCurveTo(x0,y0,x0+r,y0)
+  sideShape.holes.push(h)}
+ const sideGeo=new T.ExtrudeGeometry(sideShape,{depth:.05,bevelEnabled:true,bevelThickness:.012,bevelSize:.018,bevelSegments:2}).translate(0,0,-.025)
+ // Bare aluminium with rivet lines at the panel seams.
+ const rivets=canvasTex(256,512,(g,w,h)=>{
+  g.fillStyle='#d2d5d7';g.fillRect(0,0,w,h)
+  let n=11;for(let i=0;i<2600;i++){n=(n*16807)%2147483647;const x=n%w;n=(n*16807)%2147483647;const v=196+(n%30);g.fillStyle='rgba('+v+','+v+','+(v+3)+',.55)';g.fillRect(x,n%h,1,18)}
+  g.fillStyle='#9a9fa3';for(const y of [4,170,340,508])g.fillRect(0,y-2,w,3);for(const x of [3,253])g.fillRect(x-2,0,3,h)
+  g.fillStyle='#7d8286';for(const y of [12,162,178,332,348,500])for(let x=10;x<w;x+=16){g.beginPath();g.arc(x,y,2.4,0,7);g.fill()}
+  for(const x of [11,245])for(let y=10;y<h;y+=16){g.beginPath();g.arc(x,y,2.4,0,7);g.fill()}
+ })
+ const silver=new T.MeshStandardMaterial({color:silverC,map:rivets,roughness:.38,metalness:.75})
  const harnessGeo=(()=>{
   const parts=[]
   for(const x of [-.208,.208]){
@@ -420,12 +498,18 @@ export function view(canvas){
   }
   return parts
  })()
+ const carLogo=logoTex(1024,440,[['DEMON',-60,-70,1],['DROP',120,95,1.05]],170)
+ const plateTex=n=>canvasTex(128,128,(g,w,h)=>{g.fillStyle='#f2f0ea';g.fillRect(0,0,w,h);g.fillStyle='#8a5a32';g.fillRect(0,0,w,14);g.fillRect(0,h-14,w,14);g.fillStyle='#5a3a20';for(const x of [10,w-10])for(const y of [7,h-7]){g.beginPath();g.arc(x,y,4,0,7);g.fill()}g.fillStyle='#111';g.font='italic bold 84px "Comic Sans MS", "Segoe Print", cursive';g.textAlign='center';g.textBaseline='middle';g.fillText(n,w/2,h/2+4)})
+ const lensTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#dcd8cf';g.fillRect(0,0,w,h);g.strokeStyle='#8b877f';g.lineWidth=2;for(let r=4;r<32;r+=5){g.beginPath();g.arc(32,32,r,0,7);g.stroke()}})
+ const lensMat=new T.MeshStandardMaterial({map:lensTex,roughness:.35,metalness:.2})
  const shellGeo=new T.CylinderGeometry(.3,.3,1.28,16,1,true,-pi/2.4,pi/1.2).rotateY(pi)
  function makeCar(id){
   const car=new T.Group(),body=new T.Group();car.add(body)
   const paintMat=M(carC,.42,.3),dark=M(carDark,.6,.3)
-  // Back: the box that carries the main wheels.
-  B(body,dark,-.16,CAR_H/2,0,.32,CAR_H,3.25)
+  // Back: the aluminium box that carries the main wheels, wider than the
+  // side panels so its edges stand proud as pillars.
+  B(body,silver,-.16,CAR_H/2,0,.32,CAR_H,3.62)
+  B(body,paintMat,.005,1.55,0,.02,1.7,3.26,{shadow:false})
   for(const z of [-1.45,1.45])for(const y of [.32,CAR_H-.32]){
    B(body,0x3b4148,-.36,y,z,.22,.36,.34,{m:.5})
    wheel(body,rubber,-.24,y,z,.13,.1,'z')
@@ -434,28 +518,34 @@ export function view(canvas){
   }
   // Brake fins behind the back.
   for(const z of [-.45,.45])B(body,0xc3c8cc,-.47,CAR_H/2,z,.3,CAR_H-.4,.03,{r:.3,m:.8,prof:metal})
-  // Floor, footrest, side panels and the roof.
-  B(body,dark,CAR_D/2,-.025,0,CAR_D,.05,3.3)
-  B(body,paintMat,CAR_D-.04,.14,0,.08,.3,3.3)
-  for(const z of [-W,W]){const s=new T.Mesh(sideGeo,paintMat);s.position.z=z;s.castShadow=true;body.add(s)}
-  B(body,paintMat,.24,CAR_H-.05,0,1.12,.1,3.4)
-  B(body,dark,.78,CAR_H-.12,0,.06,.16,3.4)
-  B(body,0xffe9b0,.79,CAR_H-.14,0,.02,.04,3.0,{shadow:false})
+  // Grated floor, the angled grating footrest, side panels and the roof.
+  B(body,grate,CAR_D/2-.1,.0,0,CAR_D-.2,.05,3.25)
+  B(body,dark,CAR_D/2,-.06,0,CAR_D,.04,3.3)
+  {const f=B(body,grate,CAR_D-.16,.17,0,.36,.04,3.2);f.rotation.z=.75}
+  B(body,silver,CAR_D-.02,.12,0,.05,.3,3.32)
+  for(const z of [-W,W]){const sd=new T.Mesh(sideGeo,paintMat);sd.position.z=z;sd.castShadow=true;body.add(sd)
+   const lg=decal(carLogo,1.2,.52);lg.position.set(.72,.43,z+(z>0?.046:-.046));if(z<0)lg.rotation.y=pi;lg.userData.keep=true;body.add(lg)}
+  B(body,silver,.24,CAR_H-.04,0,1.12,.08,3.4)
+  B(body,silver,.8,CAR_H-.13,0,.04,.2,3.4)
+  // Back pillars: hand-numbered plate in a rusty bracket and the round lens above it.
+  const plate=new T.MeshStandardMaterial({map:plateTex(String(id+1)),roughness:.6})
+  for(const z of [-1.81,1.81]){
+   const pl=new T.Mesh(new T.PlaneGeometry(.28,.28),plate);pl.position.set(-.16,1.92,z+(z>0?.002:-.002));if(z<0)pl.rotation.y=pi;pl.userData.keep=true;body.add(pl)
+   const ln=new T.Mesh(new T.CylinderGeometry(.12,.12,.06,20),[M(0x9a9fa3,.4,.7,metal),lensMat,lensMat]);ln.rotation.x=pi/2;ln.position.set(-.16,2.24,z+(z>0?.03:-.03));ln.userData.keep=true;body.add(ln)
+  }
   // Floor wheels: two trucks on the centreline.
-  for(const x of [.35,1.35]){B(body,0x3b4148,x,-.12,0,.36,.14,.3,{m:.5});wheel(body,rubber,x,-.2,.0,.12,.12,'z')}
-  const num=label(String(id+1),.42,.42,{bg:'#121318',fg:'#ffd23d',font:'Arial Black'});num.position.set(.9,1.0,W+.05);num.userData.keep=true;body.add(num)
-  const num2=num.clone();num2.position.z=-W-.05;num2.rotation.y=pi;body.add(num2)
+  for(const x of [.35,1.35]){B(body,0x3b4148,x,-.14,0,.36,.12,.3,{m:.5});wheel(body,rubber,x,-.2,.0,.12,.12,'z')}
   const seats=[]
   for(let i=0;i<SEATS;i++){
    const s=new T.Group();s.position.set(seatX,0,seatZ(i));s.rotation.y=pi/2;body.add(s)
-   const shell=new T.Mesh(shellGeo,M(0x1a2433,.7,.1));shell.position.set(0,1.2,.22);s.add(shell)
-   B(s,0x1a2433,0,1.22,0,.58,1.3,.08,{r:.7,m:.1})
+   const shell=new T.Mesh(shellGeo,M(blackC,.62,.1));shell.position.set(0,1.2,.22);s.add(shell)
+   B(s,blackC,0,1.22,0,.58,1.3,.08,{r:.7,m:.1})
    B(s,0x101820,0,.78,.27,.56,.12,.52,{r:.75,m:0})
    B(s,0x101820,0,1.72,.16,.38,.34,.14,{r:.75,m:0})
    B(s,0x3b4148,0,.42,.62,.56,.05,.3,{m:.4})
    const arm=new T.Group();arm.position.set(0,1.69,.105);s.add(arm)
-   for(const g of harnessGeo){const m=new T.Mesh(g,M(0x23262e,.5,.2));m.castShadow=true;arm.add(m)}
-   B(arm,0x23262e,0,-.624,.476,.34,.15,.15)
+   for(const g of harnessGeo){const m=new T.Mesh(g,M(0x1b1c1f,.45,.15));m.castShadow=true;arm.add(m)}
+   B(arm,0x1b1c1f,0,-.624,.476,.34,.15,.15)
    B(arm,yellow,0,-.56,.52,.12,.06,.04,{shadow:false})
    const fig=new Person(lookFor(id*4+i));fig.root.position.z=.29;s.add(fig.root);fig.mesh.visible=false
    seats.push({group:s,arm,fig})
