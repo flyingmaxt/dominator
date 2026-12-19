@@ -2,7 +2,11 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop gates wait for the train
+## Latest session — Demon Drop operations
+
+- **No single riders.** The user (a Demon Drop operator) confirmed Demon Drop does not call single riders forward to fill seats. That feature was added and reverted; do not reintroduce it. A party that leaves a seat empty rides with it empty.
+
+## Earlier session — Demon Drop gates wait for the train
 
 - A shift trace showed the crew opening the entry gates as soon as the first car of an empty train stopped, while the next two were still rolling into their positions. `sim.arriving` is true while any car in `return` mode has a load position assigned. While it is true:
   - The simulated crew keeps both gate sides shut, and closes an open entry gate (after boarding finishes).
