@@ -35,6 +35,7 @@ export function soundscape(){
   if(k==='brake'){pulse(1900,1.9,.21);pulse(1280,.66,.022,'sine',.1);return}
   if(k==='alarm'||k==='estop'){for(const t of [0,.28,.56])pulse(810,.22,.13,'square',t);return}
   if(k==='thunder'){pulse(130,3.4,.7);pulse(78,2,.6,'noise',.4);return}
+  if(k==='tilt'){pulse(210,2.6,.1,'noise');pulse(62,.6,.16,'triangle',2.4);return}
   if(['gate','hoist','summit','reverse','arrive','dispatch','release','start','unlatch'].includes(k)){
    pulse(1080,.11,.28);pulse(98,.31,.13,'triangle');pulse(680,.16,.2,'noise',.075)
    if(k==='release'||k==='unlatch')pulse(2200,.28,.13,'noise',.14)

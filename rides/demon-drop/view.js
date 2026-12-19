@@ -1,7 +1,7 @@
 // Demon Drop in three.js: an Intamin first-generation Freefall. A braced steel
 // tower holds the lift inside and the vertical drop track on its front face;
 // the drop track bends through a 33 ft curve into an elevated runout lined with
-// fin brakes; a swinging end section and a 45 degree ramp bring each car down
+// fin brakes; end drive tyres and a quarter-turn tilt section bring each car down
 // to the lower track, which runs back under the runout to a three-car station
 // and on into the foot of the tower. The sequence and the main dimensions follow
 // published descriptions; member sizes, bracing pattern, colours and the
@@ -27,7 +27,7 @@ export {seatZ}
 // Car frame: origin at the back of the floor on the centreline, +x the way the
 // riders face, +y up. The main wheels ride rails RAIL metres behind the back.
 const seatX=.36,RAIL=.45,W=1.66,CAR_D=geo.carDepth,CAR_H=2.42
-const {slots,lowY,runY,liftX,dropX,R,fall,top,runEnd,rampFoot,brakeFrom,stopAt}=geo
+const {slots,lowY,runY,liftX,dropX,R,fall,top,runEnd,rampFoot,brakeFrom,stopAt,tiltX,tiltY,overrun}=geo
 const runStart=geo.runStart,Cx=dropX+R,Cy=runY+R
 const front=k=>slots[k]+CAR_D
 // Station layout, world metres.
@@ -290,7 +290,7 @@ export function view(canvas){
  {const [xa,ya]=curveAt(.72,RAIL+1.05),[xb,yb]=curveAt(.98,RAIL+1.05);for(const z of [-3.1,3.1]){beam(track,towerC,[xa,ya*.45,z],[xb,yb*.45,z],.14,.14);beam(track,towerC,[xa,.6,z],[xb,yb*.45,z],.08,.08)}}
 
  // ---- Runout: elevated twin rails over the lower track, on portal bents.
- const brakeEnd=runEnd-4
+ const brakeEnd=tiltX
  const railY=runY-RAIL
  for(const z of [-1.45,1.45]){
   B(track,trackC,(runStart+brakeEnd)/2,railY,z,brakeEnd-runStart,.215,.32)
@@ -313,45 +313,77 @@ export function view(canvas){
   B(track,yellow,x,railY-.16,z,1.0,.1,.34)
   beam(track,0x9aa0a6,[x,railY-.12,z+.2],[x,railY-.12,z+.42],.07,.07,{round:true,prof:metal,shadow:false})
  }
- // The swinging end section: rails, drive tyres and a pivot frame.
- const swing=new T.Group();swing.position.set(runEnd,runY,0);swing.userData.keep=true;track.add(swing)
- for(const z of [-1.45,1.45])B(swing,trackC,-2.1,-RAIL,z,4.2,.26,.32)
- B(swing,trackC,-2.1,-RAIL-.62,0,4.2,.5,.42)
- for(let x=-3.9;x<0;x+=1)beam(swing,trackC,[x,-RAIL,-1.45],[x,-RAIL,1.45],.14,.16)
- for(const x of [-3.3,-1.9,-.6]){const w=wheel(swing,rubber,x,-RAIL+.08,0,.3,.24,'z');w.userData.keep=true;B(swing,0x3b4148,x,-RAIL-.22,.32,.4,.3,.25)}
- for(const z of [-2.3,2.3]){B(track,towerC,runEnd+.2,(runY-.4)/2,z,.34,runY-.4,.34);B(track,concrete,runEnd+.2,.25,z,.9,.5,.9,{shadow:false})}
- B(track,towerC,runEnd+.2,runY-.3,0,.4,.4,4.94)
- B(track,0x6b7178,runEnd,runY-.3,0,.36,.36,3.4,{m:.6,prof:metal})
- // Hydraulic cylinder that swings the section.
- const pistonBase=V(runEnd-3.7,.32,.76)
- const piston=[0x274258,0xb6c0c8].map(c=>{
+ // Tilt section: a quarter-turn frame on a torque tube under the end of the
+ // runout. Short inner rails carry the car off the fixed runout; outboard
+ // side rails, clear of the car body, carry it the rest of the way, so that
+ // once the section has flipped down the car drives out between them.
+ const tilt=new T.Group();tilt.position.set(tiltX,tiltY,0);tilt.userData.keep=true;track.add(tilt)
+ const tr=railY-tiltY,tEnd=runEnd+.25-tiltX
+ for(const z of [-1.45,1.45]){B(tilt,trackC,.68,tr,z,1.16,.215,.32);B(tilt,0x888987,.68,tr+.116,z,1.16,.034,.315,{m:.67,prof:metal})}
+ for(const z of [-1.86,1.86]){
+  // Black box girders under each rail, as on the section in the park footage.
+  B(tilt,trackC,(1.3+tEnd)/2,tr,z,tEnd-1.3,.24,.22)
+  B(tilt,trackC,(1.1+tEnd)/2,tr-.34,z,tEnd-1.1,.46,.2,{m:.35})
+  B(tilt,0x888987,(1.3+tEnd)/2,tr+.13,z,tEnd-1.3,.03,.22,{m:.67,prof:metal})
+  // Side frame: arm to the torque tube and a truss under each rail.
+  beam(tilt,towerC,[0,0,z],[1.4,tr,z],.22,.2)
+  beam(tilt,towerC,[0,-.05,z],[tEnd-.15,tr-.42,z],.14,.14)
+  for(let x=.9;x<tEnd;x+=.8)beam(tilt,towerC,[x,tr-.1,z],[x,tr-.05-.36*(1-x/tEnd)-.06,z],.09,.09)
+  // Crank lug for the cylinder.
+  beam(tilt,towerC,[.8,tr-.15,z],[1.0,-.7,z+Math.sign(z)*.24],.12,.12)
+ }
+ for(const z of [-1.45,1.45])beam(tilt,towerC,[.1,tr-.1,z],[.1,tr-.1,z*1.28],.12,.12)
+ beam(tilt,0x4a5054,[0,0,-2.15],[0,0,2.15],.32,.32,{round:true,m:.5,prof:metal})
+ beam(tilt,towerC,[.55,tr-.18,-1.86],[.55,tr-.18,1.86],.16,.16)
+ // Bearing pedestals either side, outside the car's path.
+ for(const z of [-2.3,2.3]){
+  B(track,towerC,tiltX,tiltY/2,z,.3,tiltY,.3)
+  B(track,0x3b4148,tiltX,tiltY,z,.42,.34,.3,{m:.4})
+  B(track,concrete,tiltX,.2,z,.8,.4,.8,{shadow:false})
+ }
+ // Access ladder beside the section, up to the runout catwalk.
+ {const lx=tiltX-.7,lz=-2.75,ly=runY-RAIL-.36
+  for(const dz of [-.22,.22])B(track,0xb9bdb9,lx,ly/2,lz+dz,.05,ly,.05,{m:.6})
+  for(let y=.3;y<ly;y+=.3)B(track,0xb9bdb9,lx,y,lz,.03,.03,.44,{m:.6,shadow:false})}
+ // Hydraulic cylinders, one each side, anchored at the far end.
+ const cylBase=[-1,1].map(sg=>V(tiltX+3,.42,sg*2.1))
+ const piston=cylBase.flatMap(()=>[0x274258,0xb6c0c8].map(c=>{
   const o=beam(track,c,[0,0,0],[0,1,0],.14,.14,{round:true,m:.68,prof:metal});o.userData.keep=true;return o
- })
- B(track,concrete,pistonBase.x,.18,pistonBase.z,.8,.35,.75)
- // 45 degree ramp down to the lower track: a centre rail for the floor wheels.
- const rampOff=[.3/Math.SQRT2,-.3/Math.SQRT2]
- beam(track,galv,[rampFoot+rampOff[0],lowY+rampOff[1],0],[runEnd+rampOff[0]-.4,runY+rampOff[1]-.4,0],.2,.24,{m:.6,prof:metal})
- for(const t of [.35,.75]){const x=lerp(rampFoot,runEnd,t)+rampOff[0],y=lerp(lowY,runY,t)+rampOff[1];beam(track,towerC,[x,0,0],[x,y-.1,0],.24,.24);B(track,concrete,x,.2,0,.7,.4,.7,{shadow:false})}
+ }))
+ for(const b of cylBase)B(track,concrete,b.x,.2,b.z,.7,.4,.6)
+ // End of the runout beyond the tilt section: fixed rails and the drive
+ // tyres that take the car past the section and push it back, a portal and
+ // an end stop.
+ const e0=runEnd+.32,e1=runEnd+overrun+.5
+ for(const z of [-1.45,1.45]){B(track,trackC,(e0+e1)/2,railY,z,e1-e0,.215,.32);B(track,0x888987,(e0+e1)/2,railY+.116,z,e1-e0,.034,.315,{m:.67,prof:metal})}
+ B(track,trackC,(e0+e1)/2,railY-.62,0,e1-e0,.5,.42)
+ for(let x=e0+.3;x<e1;x+=.75){const w=wheel(track,rubber,x,railY+.08,0,.3,.24,'z');w.userData.keep=true;B(track,0x3b4148,x,railY-.22,.32,.4,.3,.25)}
+ for(const x of [e0+.5,e1-.2]){
+  for(const z of [-2.4,2.4]){B(track,towerC,x,(railY-.3)/2,z,.32,railY-.3,.32);B(track,concrete,x,.25,z,.85,.5,.85,{shadow:false})}
+  B(track,towerC,x,railY-.36,0,.36,.36,5.1)
+ }
+ B(track,yellow,e1+.12,railY+.45,0,.24,.6,3.0)
+ B(track,0x17191b,e1+.25,railY+.45,0,.05,.6,3.0)
 
- // ---- Lower track: a full-width steel track bed from the foot of the ramp,
+ // ---- Lower track: a full-width steel track bed from the tilt section landing,
  // through the station and into the tower. Crossties on a concrete bed carry
  // two longitudinal stringers under the car floor and the centre running rail
  // for the floor wheels, with drive tyre units between the ties.
- const lowRailY=lowY-.36,tx0=liftX-.6,tl=rampFoot-tx0,tcx=tx0+tl/2
+ const lowEnd=rampFoot+2.1,lowRailY=lowY-.36,tx0=liftX-.6,tl=lowEnd-tx0,tcx=tx0+tl/2
  const black=0x26292b
  // Gravel bed, teal crossbeams on base plates, two black stringers under the
  // car floor and a black centre box girder with the galvanised running plate
  // for the floor wheels.
  const gravel=new T.MeshStandardMaterial({color:0x6e6b65,map:speckle,roughness:1})
  B(track,gravel,tcx,.015,0,tl,.03,3.6,{shadow:false})
- for(let x=tx0+.3;x<rampFoot;x+=1.15){
+ for(let x=tx0+.3;x<lowEnd;x+=1.15){
   B(track,towerC,x,.075,0,.16,.11,2.5,{shadow:false})
   for(const z of [-1.15,1.15])B(track,0x4a5054,x,.035,z,.3,.02,.3,{m:.4,shadow:false})
  }
  for(const z of [-.95,.95])B(track,black,tcx,.17,z,tl,.08,.12,{m:.35,shadow:false})
  B(track,black,tcx,-.02,0,tl,.14,.26,{m:.35,shadow:false})
  B(track,galv,tcx,.045,0,tl,.02,.17,{m:.6,prof:metal})
- for(let x=liftX+.4;x<rampFoot;x+=2.3){
+ for(let x=liftX+.4;x<lowEnd;x+=2.3){
   const w=wheel(track,rubber,x,lowRailY+.13,.3,.22,.18,'z');w.userData.keep=false
   B(track,0x3b4148,x,lowRailY-.02,.3,.42,.24,.24)
   B(track,0x2c3136,x,lowRailY+.02,.56,.3,.3,.22)
@@ -494,9 +526,9 @@ export function view(canvas){
   }
  }
  catwalk(TX1+.8,deckX0)
- const stairX0=rampFoot-5.6
+ const stairX0=runEnd-(runY-lowY)-5.6
  catwalk(deckX1,stairX0)
- // Stairs from the lower catwalks up to the runout catwalks, beside the ramp.
+ // Stairs from the lower catwalks up to the runout catwalks, beside the tilt section.
  const upY=runY-RAIL-.36,run=upY-deckTop,steps=Math.round(run/.19),sx1=stairX0+run*1.15
  for(const sg of [-1,1]){
   const zc=sg*(pit+.5)
@@ -894,7 +926,6 @@ export function view(canvas){
  }
 
  // ---- Draw a frame from the simulation state.
- let swingAngle=0
  function draw(s,role){
   resize()
   const now=performance.now(),ms=now-last;last=now
@@ -953,18 +984,18 @@ export function view(canvas){
   carriageY=s.cradle
   carriage.position.set(liftX,carriageY,0)
   for(const r of ropes){const y0=carriageY+2.5,y1=deckY-.55;r.scale.y=Math.max(.01,y1-y0);r.position.set(liftRailX+.25-.42,(y0+y1)/2,r.position.z)}
-  // The end section swings with the car on it, and back when the car has rolled off.
-  const sw=s.cars.find(c=>c.sec==='right')
-  const want=sw?(sw.d<.3?-pi/4*smooth(sw.d/.3):sw.d<.6?-pi/4:-pi/4*(1-smooth((sw.d-.6)/.2))):0
-  swingAngle=want
-  swing.rotation.z=swingAngle
-  const mount=V(-2.68,-.78,.76).applyAxisAngle(V(0,0,1),swingAngle).add(swing.position)
-  const dir=mount.sub(pistonBase),len=dir.length();dir.normalize()
-  for(const [i,o] of piston.entries()){
-   const l=i?len-1.94:2.05
-   o.scale.set(i?.092:.166,l,i?.092:.166)
-   o.position.copy(pistonBase).addScaledVector(dir,(i?1.94:0)+l/2)
-   o.quaternion.setFromUnitVectors(up,dir)
+  // The tilt section flips with the car on it, and back up once it is empty.
+  const ta=s.tilt>0?pi/2*smooth(s.tilt):0
+  tilt.rotation.z=-ta
+  for(const [k,b] of cylBase.entries()){
+   const mount=V(1.0,-.7,b.z).applyAxisAngle(V(0,0,1),-ta).add(tilt.position);mount.z=b.z
+   const dir=mount.sub(b),len=dir.length();dir.normalize()
+   for(let i=0;i<2;i++){
+    const o=piston[k*2+i],l=i?len-2.5:2.6
+    o.scale.set(i?.092:.166,l,i?.092:.166)
+    o.position.copy(b).addScaledVector(dir,(i?2.5:0)+l/2)
+    o.quaternion.setFromUnitVectors(up,dir)
+   }
   }
   // Queue.
   used.clear()

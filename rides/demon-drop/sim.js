@@ -10,8 +10,11 @@
 //  - 60 ft of vertical free fall, then another 33 ft while levelling out,
 //    riders ending on their backs; fin brakes on the runout; drive wheels at
 //    the end of the runout;
-//  - the car is swung down and reversed down a 45 degree ramp to the lower
-//    track, upright again, and rolls back to the station;
+//  - the drive tyres carry the car past the tilt section onto the drive
+//    tyres at the end of the runout, then push it back onto the tilt section,
+//    which flips down a quarter turn and sets it upright on the pre-station
+//    track; the car drives out between the section's side rails, and the
+//    section swings back up to close the runout;
 //  - a car may not enter the lift until the previous car has completed its
 //    descent;
 //  - the operator console (a photograph of the real panel): keyed OPERATION
@@ -61,8 +64,20 @@ geo.top=geo.runY+geo.R+geo.fall
 geo.curve=Math.PI*geo.R/2
 geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
-geo.ramp=(geo.runY-geo.lowY)*Math.SQRT2
-geo.rampFoot=geo.runEnd-(geo.runY-geo.lowY)
+// Tilt section: a quarter-turn frame hinged on a torque tube under the
+// runout rails. A car on its back with its origin at runEnd is turned
+// upright and set down at landX on the pre-station track. With the pivot at
+// (tiltX,tiltY) those two poses are one rigid quarter turn apart.
+geo.tiltY=geo.runY-.6
+geo.landX=geo.runEnd-(2*geo.tiltY-geo.lowY-geo.runY)
+geo.tiltX=(geo.lowY+geo.runEnd+geo.landX-geo.runY)/2
+// How far past the tilt section the end drive tyres carry the car first.
+geo.overrun=2.7
+// Transfer timing, seconds: out onto the end tyres, settle, pushed back, flip.
+geo.transfer={out:3,settle:.8,back:3,flip:6}
+geo.transfer.total=geo.transfer.out+geo.transfer.settle+geo.transfer.back+geo.transfer.flip
+// The pre-station track begins where the tilt section sets the car down.
+geo.rampFoot=geo.landX
 // Station plan, metres from the centreline: the track bed is the full width
 // of a car (body 1.66 each side of centre) plus running clearance, with a
 // platform on each side out to the fence. Guests and attendants step across
@@ -78,6 +93,9 @@ export const checkPoint=(k,i)=>({x:geo.slots[k]+station.aisle,z:seatZ(i)})
 const seatSide=i=>seatZ(i)>0?1:0
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+// Tilt section angle, 0 level with the runout to PI/2 hanging, after f
+// seconds of the flip.
+export const tiltAngle=f=>Math.PI/2*smooth(f/geo.transfer.flip)
 
 // Where a car is and how it is turned. tilt 0 is upright, PI/2 lying on its
 // back (riders facing the sky).
@@ -94,13 +112,16 @@ export function carPose(c){
    return {x:runStart+d-fall-geo.curve,y:runY,tilt:Math.PI/2}
   }
   case 'right':{
-   // The end section swings the car from its back to 45 degrees, onto its
-   // floor wheels; it rolls backwards down the 45 degree ramp and comes upright
-   // on the lower track.
-   const d=c.d
-   if(d<.3)return {x:runEnd,y:runY,tilt:Math.PI/2-Math.PI/4*smooth(d/.3)}
-   const along=smooth((d-.3)/.58),drop=(runY-lowY)*along
-   return {x:runEnd-drop,y:runY-drop,tilt:Math.PI/4*(1-smooth((d-.86)/.14))}
+   // Out past the tilt section onto the end drive tyres, pushed back onto
+   // it, then turned a quarter turn about its pivot onto the lower track.
+   const t=geo.transfer,d=c.d,ov=geo.overrun
+   if(d<t.out)return {x:runEnd+ov*smooth(d/t.out),y:runY,tilt:Math.PI/2}
+   if(d<t.out+t.settle)return {x:runEnd+ov,y:runY,tilt:Math.PI/2}
+   const b=d-t.out-t.settle
+   if(b<t.back)return {x:runEnd+ov*(1-smooth(b/t.back)),y:runY,tilt:Math.PI/2}
+   const a=tiltAngle(b-t.back)
+   const rx=runEnd-geo.tiltX,ry=runY-geo.tiltY,ca=Math.cos(a),sa=Math.sin(a)
+   return {x:geo.tiltX+rx*ca+ry*sa,y:geo.tiltY-rx*sa+ry*ca,tilt:Math.PI/2-a}
   }
  }
  return {x:0,y:0,tilt:0}
@@ -121,7 +142,7 @@ export class DemonDrop{
   this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
   this.entry=false;this.exit=false;this.gates={entry:0,exit:0}
-  this.dispatchUntil=[-1,-1,-1];this.cradle=geo.lowY;this.cradleV=0
+  this.dispatchUntil=[-1,-1,-1];this.cradle=geo.lowY;this.cradleV=0;this.tilt=0;this.tiltUp=false
   this.binItems=[];this.faults=[];this.wind=9;this.windHold=false
   this.group=SEATS;this.lastDispatch=null;this.dispatchLine=0;this.commandAt=-9
   // The two attendants start the shift in their safe zones.
@@ -168,7 +189,7 @@ export class DemonDrop{
    locked:st.map(c=>c?c.seats.map(x=>x.locked):[false,false,false,false]),
    closed:st.map(c=>c?c.seats.map(x=>x.closed&&x.locked):[false,false,false,false]),
    base:this.waiting.length,lift:this.occupied('lift'),top:this.occupied('top'),
-   drop:this.occupied('drop'),transfer:this.occupied('right'),
+   drop:this.occupied('drop'),transfer:this.occupied('right'),tiltHome:this.tilt<=0,
    returnCount:this.cars.filter(c=>c.mode==='return').length,
    entry:this.entry||this.gates.entry>0,exit:this.exit||this.gates.exit>0,wind:this.wind,windHold:this.windHold,
    estop:this.estop,lockout:this.lockout,tripped:this.tripped,parkEnable:this.parkEnable,mode:this.mode,
@@ -420,7 +441,7 @@ export class DemonDrop{
      c.v=0;c.hold+=h
      // The hang over the drop track varies so riders cannot count it down.
      c.holdFor??=2+Math.random()*3
-     if(c.hold>=c.holdFor&&free('drop')&&free('right')&&this.rideRun){c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;c.braking=false;this.event('release')}
+     if(c.hold>=c.holdFor&&free('drop')&&free('right')&&this.tilt<=0&&this.rideRun){c.sec='drop';c.d=0;c.v=0;c.holdFor=null;c.peak=0;c.braking=false;this.event('release')}
     }
    }else if(sec==='drop'){
     const {fall,R}=geo,curveEnd=fall+geo.curve
@@ -449,20 +470,22 @@ export class DemonDrop{
     c.peak=Math.max(c.peak||0,c.v)
     if(c.d>=geo.dropLength){c.d=geo.dropLength;c.v=0;if(free('right')){c.sec='right';c.d=0;c.rolled=false}}
    }else if(sec==='right'){
-    // Swing down, then roll backwards down the ramp, if the lower track has room.
+    // Out onto the end tyres and back are powered; the flip waits until the
+    // landing on the pre-station track is clear of the last waiting car.
+    const t=geo.transfer,flipAt=t.out+t.settle+t.back
     const last=this.cars.filter(o=>o.sec==='track').reduce((m,o)=>Math.max(m,o.x),-99)
-    // Hold the swing above an occupied lower block instead of rolling
-    // onto a waiting vehicle. Ease the reversal into and out of the ramp.
-    if(c.d<.3||last<geo.rampFoot-geo.pitch){
-     const before=c.d
-     c.d=Math.min(1,c.d+h/9)
-     if(before<.3&&c.d>=.3)this.event('reverse')
-     const u=Math.max(0,Math.min(1,(c.d-.3)/.58))
-     c.v=geo.ramp*6*u*(1-u)/(.58*9)
-    }else c.v=0
-    if(c.d>=1){c.sec='track';c.x=geo.rampFoot;c.v=.4;c.mode='return';c.slot=-1}
+    const before=c.d
+    if(c.d<flipAt||last<geo.landX-geo.pitch)c.d=Math.min(t.total,c.d+h)
+    if(before<t.out+t.settle&&c.d>=t.out+t.settle)this.event('reverse')
+    if(before<flipAt&&c.d>=flipAt)this.event('tilt')
+    const ov=geo.overrun
+    c.v=c.d<t.out?ov*6*(c.d/t.out)*(1-c.d/t.out)/t.out:0
+    this.tilt=c.d>flipAt?(c.d-flipAt)/t.flip:0
+    if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=.4;c.mode='return';c.slot=-1;this.tiltUp=true}
    }
   }
+  // The empty tilt section swings back up to close the runout.
+  if(this.tiltUp&&this.rideRun){this.tilt=Math.max(0,this.tilt-h/5);if(this.tilt<=0)this.tiltUp=false}
   // Return the empty lift cradle under the same clock as the cabin.
   // Waiting cars cannot board a lift still on its way down.
   const up=this.cars.find(c=>c.sec==='lift')

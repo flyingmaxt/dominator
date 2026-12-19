@@ -2,7 +2,14 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop track bed, catwalks and entrance
+## Latest session — Demon Drop runout end and tilt section
+
+- Replaced the swing-and-45°-ramp return with the sequence a Demon Drop operator described: after the fin brakes, the drive tyres take the car past the tilt section onto the end drive tyres (`geo.overrun` 2.7 m), push it back onto the section, and the section flips down a quarter turn and sets the car upright on the pre-station track at `geo.landX`. The car drives out between the section's outboard side rails (z ±1.86, outside the 1.66 m body). The empty section then swings back up over 5 s.
+- `sim.js`: the `right` section now runs in seconds through `geo.transfer` {out, settle, back, flip}. `carPose` is a rigid quarter turn about the pivot (`geo.tiltX`, `geo.tiltY` = 0.6 m under the runout level). `tiltAngle(f)` is exported. `this.tilt` is 0 (up) to 1 (down). A release waits for `tilt<=0`, `sensed.tiltHome` reports the section-up prox. The flip waits for room at the landing. Events: `reverse` when pushed back, `tilt` when the flip starts (with a hydraulic sound). `geo.rampFoot` is now an alias for `landX`.
+- `view.js`: the old swing, its cylinder and the 45° ramp are gone. New parts: the tilt frame (short inner rails off the fixed runout, black box-girder side rails on teal arms and trusses, torque tube on two bearing pedestals), two hydraulic cylinders that track the frame, fixed end rails with five drive tyres, two portals, a yellow end stop, and an access ladder (from the park Short eGqKYEH7YIs). The lower track extends 2.1 m past the landing.
+- Tests: the transfer poses (past the section, pushed back, upright at landX), the rigid quarter turn, the footprint including the overrun, and the section returning up after the car drives off.
+
+## Earlier session — Demon Drop track bed, catwalks and entrance
 
 - Lower track (station and the run out to the ramp) is now a steel track bed instead of bare ties on concrete: gravel ballast, teal crossbeams on base plates, two black stringers, a black centre girder and a galvanised running plate. Track steel is darker (0x2e3133), matching the black girders in the park footage.
 - Grated catwalks with toe edges and handrails line the lower track beyond both station ends; teal stairs climb beside the ramp to the run-out level, and catwalks run along both sides of the elevated run-out (as in the POV still gXMyEOwP3w0_hq3).

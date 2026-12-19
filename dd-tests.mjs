@@ -17,10 +17,16 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  const start=carPose({sec:'drop',d:0}),level=carPose({sec:'drop',d:geo.fall+geo.curve})
  assert(near(start.y-level.y,93*ft,1e-6),'93 ft from release to level')
  assert.equal(carPose({sec:'drop',d:geo.dropLength}).tilt,Math.PI/2)
- const ramp=carPose({sec:'right',d:.6})
- assert(near(ramp.tilt,Math.PI/4),'45 degrees on the ramp')
- const foot=carPose({sec:'right',d:1})
- assert(near(foot.y,geo.lowY)&&near(foot.tilt,0),'upright on the lower track')
+ const t=geo.transfer
+ const past=carPose({sec:'right',d:t.out+t.settle})
+ assert(near(past.x,geo.runEnd+geo.overrun)&&near(past.tilt,Math.PI/2),'out past the tilt section on its back')
+ const back=carPose({sec:'right',d:t.out+t.settle+t.back})
+ assert(near(back.x,geo.runEnd)&&near(back.y,geo.runY),'pushed back onto the tilt section')
+ const foot=carPose({sec:'right',d:t.total})
+ assert(near(foot.y,geo.lowY)&&near(foot.tilt,0)&&near(foot.x,geo.landX),'upright on the pre-station track')
+ // A quarter turn is rigid: the car stays the same distance from the pivot.
+ for(const f of [0,.25,.5,.75,1]){const q=carPose({sec:'right',d:t.out+t.settle+t.back+f*t.flip});assert(near(Math.hypot(q.x-geo.tiltX,q.y-geo.tiltY),Math.hypot(geo.runEnd-geo.tiltX,geo.runY-geo.tiltY)))}
+ assert(geo.runEnd+geo.overrun-geo.liftX<57,'end tyres inside the published 57 m footprint')
  assert(geo.runEnd-geo.liftX<57,'inside the published 57 m footprint')
 }
 
@@ -253,7 +259,9 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  s.tick(3)
  assert.equal(c.d,0,'transfer waits for reset and restart')
  for(const k of ['estop','reset','rideStart','stationStart'])assert(s.command(k))
- assert(run(s,15,()=>c.sec==='track'))
+ assert(run(s,geo.transfer.total+3,()=>c.sec==='track'))
+ assert(!s.sensed.tiltHome,'tilt section still down as the car drives off')
+ assert(run(s,8,()=>s.sensed.tiltHome),'tilt section back up')
  assert(near(carPose(c).tilt,0)&&near(s.cradle,geo.lowY))
  assert.equal(events.filter(x=>x==='reverse').length,1)
  console.log('Lift stop, free fall, braking, transfer and restart passed.')
