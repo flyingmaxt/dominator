@@ -213,6 +213,8 @@ export class DemonDrop{
  // The cars standing in the load positions, by position.
  get stationCars(){return [0,1,2].map(k=>this.cars.find(c=>c.mode==='held'&&c.slot===k)||null)}
  get held(){return this.cars.filter(c=>c.mode==='held')}
+ // A car is still rolling into a load position: the train is not yet in.
+ get arriving(){return this.cars.some(c=>c.mode==='return'&&c.target>=0)}
  occupied(sec){return this.cars.some(c=>c.sec===sec)}
  get waiting(){return this.cars.filter(c=>c.sec==='track'&&c.mode==='go')}
  // A car has completed its descent once it is level on the runout, in the fin brakes.
@@ -372,6 +374,8 @@ export class DemonDrop{
  gate(kind){
   if(kind!=='entry'&&kind!=='exit')return false
   this[kind]=!this[kind]
+  // Platform gates open only once every car coming in has stopped.
+  if(this[kind]&&this.arriving&&kind==='entry')noteConduct(this,'gateMoving','entry','attendant')
   if(this[kind]){this.autoPage(kind==='exit'?'exit':'welcome');this.signal=null;this.wear.gates++;this.gateWear[kind]++;this.gateProof[kind]=0}
   else this.maybeFault('gate',null,{gate:kind})
   record(this,(kind==='entry'?'ENTRY':'EXIT')+' GATE '+(this[kind]?'OPEN':'CLOSED'));this.event('gate')
@@ -986,12 +990,12 @@ export class DemonDrop{
     // load side opens its gates while an open car waits for a group.
     if(side===1){
      const leaving=back.some(c=>c.seats.some(x=>x.p?.rode&&!x.locked))
-     if(leaving&&!this.exit){gate('exit');continue}
+     if(leaving&&!this.exit&&!this.arriving){gate('exit');continue}
      if(!back.length&&this.exit){gate('exit');continue}
     }else{
-     if(!back.length&&!this.exit&&!this.entry&&groupFor&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
+     if(!back.length&&!this.exit&&!this.entry&&groupFor&&!this.arriving&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
      if(!this.entry&&this.boarding){gate('entry');continue}
-     if(this.entry&&(back.length||!atGate.length&&!ks.some(coming)||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
+     if(this.entry&&(back.length||this.arriving||!atGate.length&&!ks.some(coming)||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
     }
    }
    const seats=sideSeats[side]

@@ -2,7 +2,16 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop lowering tilt section, gate rows, automatic release, teak deck
+## Latest session — Demon Drop gates wait for the train
+
+- A shift trace showed the crew opening the entry gates as soon as the first car of an empty train stopped, while the next two were still rolling into their positions. `sim.arriving` is true while any car in `return` mode has a load position assigned. While it is true:
+  - The simulated crew keeps both gate sides shut, and closes an open entry gate (after boarding finishes).
+  - The player attendant who opens the entry gate gets the new `gateMoving` write-up (4 points, `engine/conduct.js`).
+  - The status line reads "Cars pulling in".
+- New test "Gates held until the train is in". `npm test`, the replay and the soak pass. Replay Busy: 45 dispatches, 173 riders (was 188); the other scenarios are within random variation.
+- Left unchanged on purpose: the crew gives a closed fist before the all clear whenever a check pushed a harness down a click or took an item to the bin (`x.issue`). It is not settled whether a routine one-click push counts as an "issue" for the fist on this ride.
+
+## Previous session — Demon Drop lowering tilt section, gate rows, automatic release, teak deck
 
 Started from `b1f33e3` on main (the release-bay session below). These four changes answer the user's direct description of the real ride and supersede the earlier return mechanism where they differ. [Return](docs/demon-drop-return.png).
 

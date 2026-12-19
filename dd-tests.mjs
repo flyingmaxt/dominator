@@ -642,3 +642,23 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert.equal(conductPoints(s),0)
  console.log('Gate rows passed ·',boarded,'guests boarded from their gates in 15 min.')
 }
+
+// Platform gates stay shut while any car is still rolling into a load
+// position; the player attendant who opens one then gets a write-up.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2,incidents:false})
+ let bad=0,checked=0
+ const was={entry:false,exit:false}
+ for(let t=0;t<1200;t+=.05){
+  s.tick(.05)
+  for(const k of ['entry','exit']){if(s[k]&&!was[k]&&s.arriving)bad++;was[k]=s[k]}
+  if(s.arriving)checked++
+ }
+ assert(checked>0);assert.equal(bad,0,'gates opened while a car was arriving')
+ const a=newShift({role:'attendant',hour:13,crowd:1.2,incidents:false})
+ const incoming=a.cars.find(c=>c.mode!=='held');incoming.mode='return';incoming.target=2
+ assert(a.arriving)
+ a.gate('entry')
+ assert(a.conduct.some(e=>e.code==='gateMoving'),'write-up for opening on a moving car')
+ console.log('Gates held until the train is in passed.')
+}

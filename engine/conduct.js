@@ -14,7 +14,8 @@ export const codes={
  abandoned:{points:3,title:'Left the post before relief arrived'},
  restraintEarly:{points:4,title:'Restraints locked before every guest was seated'},
  noAllClear:{points:8,title:'Dispatched without the attendant\'s all clear'},
- unacknowledged:{points:0,title:'Hand signal not acknowledged'}
+ unacknowledged:{points:0,title:'Hand signal not acknowledged'},
+ gateMoving:{points:4,title:'Opened a platform gate while a car was moving into the station'}
 }
 export function noteConduct(s,code,detail='',role){
  if(role&&s.role!==role)return null
