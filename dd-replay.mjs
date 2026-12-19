@@ -53,7 +53,11 @@ for(const [name,settings] of cases){
   const cycles=s.cycles
   s.tick(.1)
   if(s.cycles>cycles)lastTrip=s.time
-  if(s.time-lastTrip>200&&!s.closed&&!s.tech&&!s.windHold&&s.line.people.length>12)stalls++
+  // A stall is time without a dispatch that no repair, wind hold or closure
+  // explains. Count from the later of the last dispatch and the end of the
+  // last repair, so the recovery after a repair is not counted as a stall.
+  if(s.closed||s.tech||s.windHold)lastTrip=Math.max(lastTrip,s.time)
+  if(s.time-lastTrip>200&&s.line.people.length>12)stalls++
   const lineup=s.cars.filter(c=>c.sec==='track').sort((a,b)=>a.x-b.x)
   for(let i=1;i<lineup.length;i++)assert(lineup[i].x-lineup[i-1].x>=geo.pitch-1e-5)
   const sections=new Set()
