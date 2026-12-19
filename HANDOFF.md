@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop gates wait for the train
+## Latest session — Demon Drop single riders
+
+- When a group leaves a seat empty (the family-split rule keeps a pair together), the grouper calls forward the first guest riding alone among the next eight in line. `Line.pull(p)` (engine, ride-neutral) takes them out of the line; they walk to the row with the group. `stats.singles` counts them. Test "Single rider fills the empty seat".
+- The Faults replay depends on which faults are drawn. Each repair needs empty proof cycles. Faults riders, before vs after this change:
+
+  | Seed | Before | After |
+  | --- | --- | --- |
+  | 421 | 101 | 33 (four faults, 19 empty cars) |
+  | 83 | 45 | 46 |
+  | 2010 | 45 | 77 |
+  | 7 | 44 | 44 |
+
+## Earlier session — Demon Drop gates wait for the train
 
 - A shift trace showed the crew opening the entry gates as soon as the first car of an empty train stopped, while the next two were still rolling into their positions. `sim.arriving` is true while any car in `return` mode has a load position assigned. While it is true:
   - The simulated crew keeps both gate sides shut, and closes an open entry gate (after boarding finishes).

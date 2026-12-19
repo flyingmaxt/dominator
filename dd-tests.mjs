@@ -677,3 +677,25 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(s.handSignal('fist',0)!==false,'fist after a loose article')
  console.log('Routine harness push without a fist passed.')
 }
+
+// A party that leaves a seat empty: the grouper calls a single rider
+// forward from the next few in line.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2,incidents:false})
+ run(s,90)
+ const q=s.line.people
+ assert(q.length>=8,'a line to group from')
+ // Front: a party of three, then a pair, then someone riding alone.
+ const set=(i,party)=>{q[i].party=party}
+ set(0,9001);set(1,9001);set(2,9001);set(3,9002);set(4,9002);set(5,9003);set(6,9004);set(7,9004)
+ const lone=q[5]
+ s.rows=[null,null,null];s.line.staged=99
+ const free=s.stationCars.findIndex(c=>c&&!c.seats.some(x=>x.p||x.locked))
+ const before=s.stats.singles||0
+ s.tick(.05)
+ const row=s.rows.find(r=>r&&r.guests.some(g=>g.p===lone))
+ assert(row,'the single rider joins a group: '+free)
+ assert.deepEqual(row.guests.map(g=>g.p.party),[9001,9001,9001,9003],'family of three plus the single; the pair stays together')
+ assert.equal(s.stats.singles,before+1)
+ console.log('Single rider fills the empty seat passed.')
+}
