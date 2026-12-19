@@ -79,9 +79,9 @@ function press(k,arg){
 for(const b of document.querySelectorAll('#ddc [data-cmd]'))b.onclick=()=>press(b.dataset.cmd,b.dataset.pos==null?undefined:Number(b.dataset.pos))
 // PANELVIEW ENABLE is held while touching the screen. With a mouse one hand is
 // busy, so a click holds it for five seconds; the P key holds it for real.
-let pvUntil=0
+let pvUntil=0,deskHold=false
 id('pvEnable').onclick=()=>{if(role==='operator'&&!paused)pvUntil=performance.now()+5000}
-const enabled=()=>role==='operator'&&!paused&&(pressed.has('pv')||pvHeld.size>0||performance.now()<pvUntil)
+const enabled=()=>role==='operator'&&!paused&&(pressed.has('pv')||deskHold||pvHeld.size>0||performance.now()<pvUntil)
 const pv=panelView(id('pvScreen'),{enabled})
 function paintConsole(s){
  const L=lamps(s)
@@ -93,7 +93,7 @@ function paintConsole(s){
  const keyed={mode:s.mode==='manual',park:s.parkEnable,lockout:s.lockout,estop:s.estop}
  for(const b of document.querySelectorAll('#ddc [data-key]'))b.classList.toggle('on',!!keyed[b.dataset.key])
  keyed.parkKey=keyed.park
- const changed=v.updateDesk(L,keyed,pressed,s.time)
+ const changed=v.updateDesk(s,L,keyed,pressed,pv.page)
  if(!id('opPanel').hidden)v.renderPanel(plate,changed)
  pv.paint(s)
  const log=s.radio.slice(0,4).map(r=>'<li><b>'+r.from+'</b> · '+r.text+'</li>').join('')
@@ -177,9 +177,41 @@ addEventListener('blur',()=>{pvHeld.clear();pvUntil=0})
 function syncViews(){for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===v.mode))}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{v.setMode(b.dataset.view);syncViews()}
 let drag=null
-canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}
-canvas.onpointermove=e=>{if(!drag)return;v.drag(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY}}
-canvas.onpointerup=()=>drag=null
+// In the operator's own view the desk is live: click a control to work it, the
+// PanelView to touch it (with PANELVIEW ENABLE held). Dragging looks around.
+function deskAt(e){
+ if(role!=='operator'||paused)return null
+ const r=canvas.getBoundingClientRect()
+ return v.pick((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)
+}
+function useDesk(hit,down){
+ if(hit.screen){
+  if(!down)return
+  if(!hit.go)return
+  if(enabled())pv.page=hit.go
+  else{const h=id('pvScreen').querySelector('.hint');h?.classList.add('show');setTimeout(()=>h?.classList.remove('show'),1400)}
+  return
+ }
+ const b=[...document.querySelectorAll('#ddc>button')].find(b=>b.getAttribute('aria-label')===hit.label)
+ if(!b)return
+ if(down){pressed.add(b.dataset.lamp||b.dataset.cmd);if(b.id==='pvEnable')deskHold=true}
+ else b.click()
+}
+let deskHit=null
+canvas.onpointerdown=e=>{
+ drag={x:e.clientX,y:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)
+ deskHit=deskAt(e);if(deskHit)useDesk(deskHit,true)
+}
+canvas.onpointermove=e=>{
+ if(!drag){const h=deskAt(e);canvas.style.cursor=h&&(h.label||h.go)?'pointer':'';canvas.title=h?.label||'';return}
+ drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)
+ if(!deskHit)v.drag(e.clientX-drag.x,e.clientY-drag.y)
+ drag={...drag,x:e.clientX,y:e.clientY}
+}
+canvas.onpointerup=e=>{
+ if(deskHit&&!deskHit.screen){const h=deskAt(e);if(h?.label===deskHit.label)useDesk(deskHit,false)}
+ deskHit=null;deskHold=false;drag=null
+}
 canvas.onwheel=e=>{e.preventDefault();v.zoom(e.deltaY>0?1.08:.93)}
 
 function sound(name){soundBank.play(name)}

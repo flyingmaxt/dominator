@@ -2,7 +2,26 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop desk in 3D
+## Latest session — Demon Drop operator booth, first-person desk and station
+
+The player compared the Demon Drop desk with the Dominator booth and asked for the same standard, plus a station that matches the real ride.
+
+- **Desk** — `rides/demon-drop/desk.js` is in millimetres (`SHEET` 800 × 440, `toMM`). It has 800T hardware at 1.15× from `engine/ab800t.js`, laid out to match the photo:
+  - keyless OPERATION MODE cylinder
+  - PARK RIDE ENABLE key on a split ring with a spare key and a barcode tag
+  - red rotary E-STOP LOCKOUT on its yellow base
+  - ESTOP inside a tall chrome collar
+  - chrome-guarded lamps, jumbo DISPATCH domes, flush PANELVIEW ENABLE
+- **PanelView** — a 3D grey bezel. Its LCD is a canvas (`screenPainter`) that repaints the same login, main, cars and alarms pages as the HTML screen.
+- **API** — `createDesk()` returns `{frame, update(s,lights,keyed,pressed,page), pick(ray)}`. Invisible hit discs carry each control's label.
+- **Booth** — in `view.js`, a raised operator booth past the exit end of the platform, looking back down the station: blue clapboard half walls, white trim, a shingled hip roof, a lamp, the maintenance phone and the white sloping desk. The Post camera for the operator is first-person from the booth: drag to look, scroll to zoom.
+- **Clicking the 3D desk** — main.js raycasts the desk with `v.pick`. Press and release on the same control clicks its HTML button. The screen is touchable only while PANELVIEW ENABLE or P is held. Hover shows a pointer and the label.
+  - Verified in Chromium: hover labels ESTOP, LOCKOUT, DISPATCH and PANELVIEW ENABLE; clicking the lit DISPATCH CAR 2 dispatched car 2; clicking ESTOP tripped it.
+- **Side panel** — the same 3D desk rendered straight on (`renderPanel`).
+- **Station** — from the player's tower photo: a blue canopy with a deep fascia, white cornice and dentil course, blue posts with curved brackets, a corner turret with a pyramid cap and finial, and a white dome skylight. The queue has black iron fencing with square pickets and blue capped posts, and globe lamp posts that glow at night.
+  - The layout, dimensions and lamp positions are a reconstruction; see REALISM.md.
+
+## Previous session — Demon Drop desk in 3D
 
 The operator desk is now 3D, built like the Dominator's. `engine/ab800t.js` models Allen-Bradley 800T 30 mm operators in millimetres, using the same profiles as the Dominator booth (`rides/dominator/booth.js`, Rockwell 800-TD009): gasket, polished bezel, knurled locking ring, pierced finger guard and prismatic lens for the illuminated pushbuttons, a flush black button, a jumbo illuminated mushroom, the red twist-release E-stop, keyed selectors with the key in (the park key with its tag), and the red rotary lockout handle on a yellow plate. `setLamp`, `setPressed` and `setTurn` drive them. `rides/demon-drop/desk.js` lays them out on Codex's printed sheet (`plateCanvas()` in hardware.js; the 2D hardware painter is gone), with a raised PanelView Plus 1000 housing and raised velcro strips. The station desk and the panel beside the view are the same object: `view.renderPanel(canvas)` renders it straight on with an orthographic camera on layer 1, into `#ddPlate`, under the existing click targets and the live PanelView screen. Scale: 1.6 sheet units per millimetre, taken from the hardware spacing on the photo; the real desk was not measured. `booth.js` still has its own copy of the 800T profiles; moving it onto `engine/ab800t.js` would remove the duplicate.
 

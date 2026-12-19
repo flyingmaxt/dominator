@@ -115,6 +115,15 @@ function knurl(){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
  return teeth=g
 }
+let bars=null
+function barcode(){
+ if(bars)return bars
+ return bars=new T.MeshBasicMaterial({toneMapped:false,map:bitmap(128,(c,n)=>{
+  c.fillStyle='#f4f4f0';c.fillRect(0,0,n,n)
+  let x=10,seed=7;while(x<n-10){seed=(seed*16807)%2147483647;const w=1+seed%4;c.fillStyle='#151515';c.fillRect(x,8,w,n-34);x+=w+1+(seed>>3)%3}
+  c.font='bold 14px monospace';c.fillStyle='#222';c.textAlign='center';c.fillText('0042 7713',n/2,n-8)
+ })})
+}
 const disc=new T.CircleGeometry(1,64),cube=new T.BoxGeometry(),rounds=new Map(),rims=new Map()
 function add(p,geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m}
 const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rounds.set(k,new RoundedBoxGeometry(w,h,d,2,r));return add(p,rounds.get(k),mat,x,y,z)}
@@ -124,7 +133,7 @@ const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rou
 // (two-position keyed selector with the key in), tag (the same with a key tag),
 // lock (red rotary lockout handle on a yellow base). x, y in the parent's
 // units; scale is parent units per millimetre.
-export function operator(parent,{type,x=0,y=0,scale=1}){
+export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true}){
  const m=materials()
  const base=new T.Group();base.position.set(x,y,0);base.scale.setScalar(scale);parent.add(base)
  const head=new T.Group();base.add(head)
@@ -132,15 +141,16 @@ export function operator(parent,{type,x=0,y=0,scale=1}){
  const cap=(p,mat,r,z)=>add(p,disc,mat,0,0,z,r,r,1)
  let lensFace=null,mats=null,depth=27,travel=-3
  if(type==='lock'){
-  // Square yellow base plate, red boss and a T handle that turns a quarter.
-  pad(base,m.yellow,0,0,2.5,56,56,5,2.4)
-  pad(base,m.seal,0,0,.4,58,58,1,1)
-  lathe(base,m.ruby,[23,5],[23,9],[22,10.5],[18,11.5],[0,11.5])
-  lathe(head,m.ruby,[11,11],[11,16],[10,17.5],[0,17.5])
-  pad(head,m.ruby,0,0,21,13,50,9,4)
-  pad(head,m.ruby,0,20,22.5,15,10,10,4)
-  pad(head,m.ivory,0,-18,25.6,3,10,.6,.3)
-  return {type,base,head,sel:true,depth:26*scale}
+  // Rotary lockout: yellow square base with a raised rim, round red knob with a
+  // grip bar across it and a white index line; turns a quarter to lock out.
+  pad(base,m.seal,0,0,.4,66,66,1,1)
+  pad(base,m.yellow,0,0,3,64,64,6,3)
+  pad(base,m.yellow,0,0,6.5,52,52,2,2)
+  lathe(base,m.phenolic,[20,7],[20,8.5],[0,8.5])
+  lathe(head,m.ruby,[23,8],[24,10],[24,18],[22.5,21],[0,21.5])
+  pad(head,m.ruby,0,0,26,12,46,11,4.5)
+  pad(head,m.ivory,0,-14,31.6,2.4,14,.5,.3)
+  return {type,base,head,sel:true,depth:32*scale}
  }
  // Every 30 mm operator: gasket, polished bezel and the knurled locking ring.
  lathe(base,m.seal,[19,0],[19,.9],[18.5,1.7],[14,1.8])
@@ -166,6 +176,8 @@ export function operator(parent,{type,x=0,y=0,scale=1}){
   depth=36.8;travel=-5
  }else if(type==='stop'){
   lathe(base,m.nickel,[16,9],[16,13],[15,14],[13,14])
+  // Chrome protective collar: the red head sits down inside it.
+  lathe(base,m.nickel,[24.5,9],[25.6,10],[25.6,38.4],[25,39.4],[24,39.6],[23.4,39],[23.4,11],[22,10])
   lathe(head,m.ruby,[11.5,5],[12,17],[13.5,21],[21.6,24],[22.5,25],[22.5,33.5],[22.2,35],[21.5,36],[20.7,36.5],[19.9,36.6])
   cap(head,m.lettering,20.2,36.65);depth=36.65;travel=-8
  }else{
@@ -173,19 +185,25 @@ export function operator(parent,{type,x=0,y=0,scale=1}){
   lathe(base,m.satin,[15.8,9],[15.6,12],[13.3,14],[12.6,15],[12.6,21],[11.6,23],[10,23.5],[9,23.5])
   lathe(head,m.nickel,[9.4,23],[9.1,24],[8.6,24.5],[0,24.5])
   add(head,cube,m.slot,0,0,24.65,2.6,14,.35)
-  add(head,cube,m.nickel,0,0,27.5,1.6,9,6)
-  pad(head,m.nickel,0,0,34,2.4,22,11,1.1)
-  add(head,new T.CylinderGeometry(3,3,2.6,20).rotateZ(pi/2),m.slot,0,4,36)
-  pad(head,m.phenolic,0,0,34,2.8,9,6,1)
   pad(base,m.ivory,0,22.5,10.6,2.4,6,.6,.3)
+  if(keyIn){
+   add(head,cube,m.nickel,0,0,27.5,1.6,9,6)
+   pad(head,m.nickel,0,0,34,2.4,22,11,1.1)
+   add(head,new T.CylinderGeometry(3,3,2.6,20).rotateZ(pi/2),m.slot,0,4,36)
+   pad(head,m.phenolic,0,0,34,2.8,9,6,1)
+  }
   if(type==='tag'){
-   // Split ring through the key bow and a white plastic tag hanging from it.
-   const ring=new T.TorusGeometry(5.5,.7,6,24)
-   const r=add(head,ring,m.nickel,0,0,44);r.rotation.y=pi/2
-   const tag=new T.Group();tag.position.set(0,-5,44);head.add(tag)
-   pad(tag,m.tagWhite,0,-22,0,14,40,1.6,1.4)
-   add(tag,disc,m.slot,0,-5,.9,2,2,1)
-   head.userData.tag=tag
+   // Split ring through the key bow, a second key and a white barcode tag.
+   const r=add(head,new T.TorusGeometry(8,.8,6,28),m.nickel,0,0,47);r.rotation.y=pi/2
+   const hang=new T.Group();hang.position.set(0,-6,47);head.add(hang)
+   const spare=new T.Group();spare.position.set(1.5,-2,0);spare.rotation.z=.35;hang.add(spare)
+   pad(spare,m.nickel,0,-8,0,2,16,9,1);add(spare,cube,m.nickel,0,-22,0,1.6,14,5)
+   const tag=new T.Group();tag.position.set(-1.2,-2,0);tag.rotation.z=-.25;hang.add(tag)
+   pad(tag,m.tagWhite,0,-30,0,18,52,1.8,2)
+   const code=new T.Mesh(new T.PlaneGeometry(14,30),barcode());code.position.set(0,-34,.95);tag.add(code)
+   const back=code.clone();back.position.z=-.95;back.rotation.y=pi;tag.add(back)
+   add(tag,disc,m.slot,0,-7,.95,2.2,2.2,1)
+   head.userData.tag=hang
   }
   return {type,base,head,sel:true,depth:44*scale}
  }

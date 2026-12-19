@@ -32,7 +32,9 @@ const front=k=>slots[k]+CAR_D
 // Station layout, world metres.
 const fenceZ=2.9,deckX0=slots[0]-1.5,deckX1=front(2)+2.6
 const gateX=k=>front(k)+1.05
-export const spots={queueHead:[12.6,-4.2],console:[21.55,3.0],exitWalk:4.95}
+// The operator booth: floor centre, and the turn that faces it back down the station.
+const boothAt=[21.75,3.25],boothYaw=2.75
+export const spots={queueHead:[12.6,-4.2],console:[boothAt[0]+.05*Math.cos(boothYaw),boothAt[1]-.05*Math.sin(boothYaw)],exitWalk:4.95}
 // Tower frame: rear and front column lines, side faces.
 const TX0=-2.2,TX1=.68,TZ=2.4,deckY=top+3.05
 const levels=[.45,3.6,6.8,10,13.2,16.4,19.6,22.8,26,29.2,32.15,deckY]
@@ -348,52 +350,125 @@ export function view(canvas){
    for(let j=0;j<13;j++)B(station,0x292e2e,x+1.83,deckTop+.009,Math.sign(z)*(.142+j*.126),.076,.009,.045).rotation.y=.6
   }
  }
- // Covered walkways along both sides, posts outside the fence.
- const roof=new T.MeshStandardMaterial({color:0x5198ab,roughness:.6,side:T.DoubleSide})
+ // Covered walkways along both sides, as in the park photographs: a flat
+ // blue canopy on blue posts with curved brackets, a deep fascia with a
+ // white cornice and dentil course, a corner turret and a dome skylight.
+ const stBlue=0x2c6f92,stDark=0x1f5674,cornice=0xe9ecea
+ const roof=new T.MeshStandardMaterial({color:0x3a7f9f,roughness:.6,side:T.DoubleSide})
+ const cx=(deckX0+deckX1)/2,cl=deckX1-deckX0+.6,cy=lowY+2.82
  for(const z of [-1,1]){
-  B(station,roof,(deckX0+deckX1)/2,lowY+2.82,z*2.75,deckX1-deckX0+.6,.06,2.0)
-  B(station,towerC,(deckX0+deckX1)/2,lowY+2.76,z*3.73,deckX1-deckX0+.6,.18,.08)
+  B(station,roof,cx,cy,z*2.75,cl,.06,2.0)
+  // Fascia, cornice cap and dentils on the outer edge.
+  B(station,stBlue,cx,cy-.06,z*3.76,cl,.42,.06)
+  B(station,cornice,cx,cy+.17,z*3.8,cl+.1,.06,.14,{r:.5,m:0})
+  B(station,cornice,cx,cy-.29,z*3.79,cl,.04,.06,{r:.5,m:0})
+  for(let x=cx-cl/2+.06;x<cx+cl/2;x+=.16)B(station,cornice,x,cy-.24,z*3.8,.06,.06,.05,{r:.5,m:0,shadow:false})
   for(let x=deckX0;x<=deckX1+.01;x+=(deckX1-deckX0)/4){
-   B(station,towerC,x,(lowY+2.8)/2,z*3.68,.12,lowY+2.8,.12)
-   B(station,towerC,x,lowY+2.73,z*2.75,.095,.128,2)
-   beam(station,towerC,[x,lowY+2,z*3.68],[x,lowY+2.73,z*2.74],.064,.076)
+   B(station,stBlue,x,(lowY+2.8)/2,z*3.68,.13,lowY+2.8,.13)
+   B(station,stDark,x,.18,z*3.68,.22,.36,.22)
+   B(station,cornice,x,lowY+2.5,z*3.68,.17,.05,.17,{r:.5,m:0})
+   B(station,stBlue,x,lowY+2.73,z*2.75,.095,.128,2)
+   // Curved bracket: three short struts approximating the arc.
+   const a=[[0,2.05],[.25,2.36],[.55,2.56],[.94,2.73]]
+   for(let i=0;i<3;i++)beam(station,stBlue,[x,lowY+a[i][1],z*(3.68-a[i][0])],[x,lowY+a[i+1][1],z*(3.68-a[i+1][0])],.05,.05)
   }
-  for(let x=deckX0;x<deckX1;x+=.15)B(station,0x427d93,x,lowY+2.865,z*2.75,.052,.037,2)
+  for(let x=deckX0;x<deckX1;x+=.15)B(station,stDark,x,lowY+2.865,z*2.75,.052,.037,2)
  }
+ // Corner turret over the entrance end of the queue-side canopy.
+ {const tx=deckX0+.2,tz=-3.4,ty=cy+.2
+  B(station,stBlue,tx,ty+.45,tz,1.1,.9,1.1)
+  B(station,cornice,tx,ty+.93,tz,1.24,.07,1.24,{r:.5,m:0})
+  for(const [dx,dz] of [[0,.56],[0,-.56],[.56,0],[-.56,0]])B(station,0x16384a,tx+dx,ty+.5,tz+dz,dx?.02:.5,.4,dz?.02:.5,{r:.3,m:.2})
+  const cap=new T.Mesh(new T.ConeGeometry(.9,.85,4),new T.MeshStandardMaterial({color:stBlue,roughness:.55,flatShading:true}))
+  cap.rotation.y=pi/4;cap.position.set(tx,ty+1.38,tz);cap.castShadow=true;cap.userData.keep=true;station.add(cap)
+  B(station,cornice,tx,ty+1.9,tz,.05,.3,.05,{r:.4,m:.3})
+  const fin=new T.Mesh(new T.SphereGeometry(.06,12,8),new T.MeshStandardMaterial({color:cornice,roughness:.4}));fin.position.set(tx,ty+2.07,tz);fin.userData.keep=true;station.add(fin)}
+ // White dome skylight on the exit-side canopy.
+ {const d=new T.Mesh(new T.SphereGeometry(.75,24,12,0,2*pi,0,pi/2),new T.MeshStandardMaterial({color:0xf2f4f4,roughness:.35}));d.scale.y=.45;d.position.set(deckX0+2.2,cy+.03,2.75);d.castShadow=true;d.userData.keep=true;station.add(d)
+  B(station,cornice,deckX0+2.2,cy+.05,2.75,1.7,.08,1.7,{r:.5,m:0})}
  const stationLights=[8,13,18].map(x=>{
   const l=new T.PointLight(0xffecc9,0,8,1.6);l.position.set(x+1.6,3.18,.26);scene.add(l);return l
  })
  const lightStrips=[]
  for(const z of [-2.2,2.2]){const l=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));l.scale.set(deckX1-deckX0-1,.03,.12);l.position.set((deckX0+deckX1)/2,lowY+2.78,z);l.userData.keep=true;station.add(l);lightStrips.push(l)}
- // Operator stand at the far end: a raised deck, a console facing down the station.
+ // Operator booth past the end of the platform on the exit side, looking back
+ // along all three cars. As in the desk photograph, the white console stands
+ // against a half wall of blue clapboard; the operator looks over it.
  const stand=new T.Group();station.add(stand)
- // Raised half a metre past the end of the platform on the exit side, so the
- // operator looks back along all three cars and the walkway.
  const standY=deckTop+.45
- B(stand,deckMat,21.6,standY/2,3.0,1.7,standY,1.6,{shadow:false})
- B(stand,0x8d9196,22.65,standY*.5,3.4,.4,standY,.8,{shadow:false})
- const srail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(stand,galv,[x0,standY+h,z0],[x1,standY+h,z1],.045,.045,{round:true,prof:metal,shadow:false});for(const [x,z] of [[x0,z0],[x1,z1]])beam(stand,galv,[x,standY,z],[x,standY+1.1,z],.055,.055,{round:true,prof:metal})}
- srail(20.75,3.8,22.45,3.8);srail(22.45,2.2,22.45,3.8);srail(20.75,2.2,22.45,2.2)
- const desk=new T.Group();desk.position.set(20.95,standY,2.85);desk.rotation.y=pi*.92;stand.add(desk)
- // The console: a white desk with the green control sheet, as photographed.
- B(desk,0xe6e3da,0,.5,0,.62,1,1.15,{r:.6,m:.05})
- const deskTop=new T.Group();deskTop.position.set(-.02,1.03,0);deskTop.rotation.z=.18;desk.add(deskTop)
- B(deskTop,0xe9e7df,0,-.02,0,.7,.05,1.2,{r:.6,m:.05})
- // The 3D desk: printed sheet, PanelView housing and 800T hardware. The panel
- // beside the view renders the same object straight on.
+ const booth=new T.Group();booth.position.set(boothAt[0],standY,boothAt[1]);booth.rotation.y=boothYaw;stand.add(booth)
+ const clap=canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#3f86a8';g.fillRect(0,0,w,h)
+  for(let y=0;y<h;y+=32){
+   const grd=g.createLinearGradient(0,y,0,y+32);grd.addColorStop(0,'#5a9dbd');grd.addColorStop(.75,'#3f86a8');grd.addColorStop(.9,'#2b6a88');grd.addColorStop(1,'#1d4e66')
+   g.fillStyle=grd;g.fillRect(0,y,w,32)
+  }
+  let n=5;for(let i=0;i<900;i++){n=(n*16807)%2147483647;g.fillStyle=i%2?'rgba(255,255,255,.05)':'rgba(10,30,40,.06)';g.fillRect(n%w,(n>>8)%h,1+(n%9),1)}
+ })
+ clap.wrapS=clap.wrapT=T.RepeatWrapping
+ const siding=(w,h)=>{const m=new T.MeshStandardMaterial({map:clap.clone(),roughness:.78,bumpMap:clap,bumpScale:.6});m.map.repeat.set(w/1.4,h/1.25);m.map.needsUpdate=true;return m}
+ const trim=0xf1efe6,BW=1.0,BX0=-.7,BX1=1.08,WH=1.06,RH=2.42
+ // Raised floor.
+ B(booth,deckMat,(BX0+BX1)/2,-standY/2,0,BX1-BX0+.3,standY,BW*2+.3,{shadow:false})
+ // Half walls: front (against the desk) and both sides; the back is open.
+ B(booth,siding(BW*2,WH),BX1,WH/2,0,.09,WH,BW*2+.09)
+ for(const z of [-BW,BW])B(booth,siding(BX1-BX0,WH),(BX0+BX1)/2,WH/2,z,BX1-BX0,WH,.09)
+ B(booth,trim,BX1,WH+.02,0,.16,.04,BW*2+.2,{r:.5,m:0})
+ for(const z of [-BW,BW])B(booth,trim,(BX0+BX1)/2,WH+.02,z,BX1-BX0+.1,.04,.16,{r:.5,m:0})
+ for(const [x,z] of [[BX1,-BW],[BX1,BW],[BX0,-BW],[BX0,BW]]){
+  B(booth,trim,x,RH/2,z,.1,RH,.1,{r:.5,m:0})
+  B(booth,trim,x,.08,z,.14,.16,.14,{r:.5,m:0})
+ }
+ // Corner boards and a skirt board on the clapboard.
+ B(booth,trim,BX1+.05,.06,0,.02,.12,BW*2+.1,{r:.5,m:0})
+ for(const z of [-BW,BW])B(booth,trim,(BX0+BX1)/2,.06,z+Math.sign(z)*.05,BX1-BX0,.12,.02,{r:.5,m:0})
+ // Hip roof with shingles and a white fascia.
+ const shingle=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#4e565d';g.fillRect(0,0,w,h);for(let j=0;j<h;j+=16)for(let i=0;i<w;i+=20){const v=64+((i*7+j*11)%34);g.fillStyle='rgb('+v+','+(v+5)+','+(v+10)+')';g.fillRect(i+((j/16)%2)*10,j,19,15)}});shingle.wrapS=shingle.wrapT=T.RepeatWrapping;shingle.repeat.set(3,2)
+ const hip=new T.Mesh(new T.ConeGeometry(1,1,4,1),new T.MeshStandardMaterial({map:shingle,roughness:.9,flatShading:true}))
+ hip.rotation.y=pi/4;hip.scale.set((BX1-BX0+.5)/Math.SQRT2,.55,(BW*2+.5)/Math.SQRT2);hip.position.set((BX0+BX1)/2,RH+.3,0);hip.castShadow=true;hip.userData.keep=true;booth.add(hip)
+ B(booth,trim,(BX0+BX1)/2,RH+.02,0,BX1-BX0+.5,.1,BW*2+.5,{r:.5,m:0})
+ B(booth,0xd9d6cc,(BX0+BX1)/2,RH-.04,0,BX1-BX0+.1,.03,BW*2+.1,{r:.7,m:0})
+ // A lamp under the eave for night operation.
+ const boothLamp=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));boothLamp.scale.set(.5,.03,.12);boothLamp.position.set(.4,RH-.07,0);boothLamp.userData.keep=true;booth.add(boothLamp)
+ // Maintenance phone on the left wall, inside.
+ B(booth,0x1d2a3a,.1,1.32,-BW+.08,.2,.28,.08,{r:.4,m:.2})
+ B(booth,0x10161d,.1,1.38,-BW+.135,.07,.2,.05,{r:.4,m:.1})
+ // The console: a white steel desk, its top sloping up toward the wall.
+ const white=0xe8e6de
+ B(booth,white,.72,.44,0,.66,.88,1.02,{r:.55,m:.05})
+ B(booth,0xd4d1c8,.39,.44,0,.02,.8,.96,{r:.6,m:0})
+ const deskTop=new T.Group();deskTop.position.set(.71,.9,0);deskTop.rotation.z=.2;booth.add(deskTop)
+ B(deskTop,white,0,-.012,0,.7,.024,1.02,{r:.5,m:.05})
+ B(deskTop,white,-.352,.004,0,.016,.03,1.02,{r:.5,m:.05})
+ // The 3D panel: printed sheet, PanelView and 800T hardware, in millimetres.
  const desk3=createDesk(),panelFrame=desk3.frame
  panelFrame.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)))
- panelFrame.scale.setScalar(.00095);panelFrame.position.y=.008;panelFrame.userData.keep=true;deskTop.add(panelFrame)
+ panelFrame.scale.setScalar(.001);panelFrame.position.set(.02,.0005,0);panelFrame.userData.keep=true;deskTop.add(panelFrame)
  panelFrame.traverse(o=>o.layers.enable(1))
+ lightStrips.push(boothLamp)
  // Height marker at the load area.
  const marker=new T.Group();marker.position.set(12.0,0,-3.25);world.add(marker)
  B(marker,0xffffff,0,.65,0,.1,1.3,.1);B(marker,0xe3262b,0,48*.0254,.14,.06,.04,.34)
  const mk=label('48"',.3,.2,{bg:'#ffffff',fg:'#e3262b',font:'Arial Black'});mk.position.set(.06,1.18,0);mk.rotation.y=pi/2;mk.userData.keep=true;marker.add(mk)
- // Queue rails along the route and the entrance sign.
+ // Queue rails: black iron fence, top and bottom rails with square pickets,
+ // blue posts with ball caps every few panels, as in the park photographs.
+ const iron=0x17191b
  for(let d=.6;d<queuePath.total;d+=1.2){
   const p=queuePath.at(d),q=queuePath.at(Math.min(queuePath.total,d+1.2)),nx=Math.cos(p.heading)*.6,nz=-Math.sin(p.heading)*.6,mx=Math.cos(q.heading)*.6,mz=-Math.sin(q.heading)*.6
-  for(const s of [-1,1]){beam(world,0xb8bcc2,[p.x+nx*s,.95,p.z+nz*s],[q.x+mx*s,.95,q.z+mz*s],.045,.045,{round:true,prof:metal,shadow:false})
-   if(Math.round(d/1.2)%2===0)beam(world,0x8d9196,[p.x+nx*s,0,p.z+nz*s],[p.x+nx*s,.97,p.z+nz*s],.05,.05,{round:true,prof:metal,shadow:false})}
+  for(const s of [-1,1]){
+   const a=[p.x+nx*s,p.z+nz*s],b=[q.x+mx*s,q.z+mz*s],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+   for(const h of [.98,.12])beam(world,iron,[a[0],h,a[1]],[b[0],h,b[1]],.035,.035,{r:.45,m:.4,shadow:false})
+   for(let t=.12;t<len-.05;t+=.13){const f=t/len;B(world,iron,a[0]+(b[0]-a[0])*f,.55,a[1]+(b[1]-a[1])*f,.016,.86,.016,{r:.45,m:.4,shadow:false})}
+   if(Math.round(d/1.2)%2===0){B(world,stBlue,a[0],.52,a[1],.075,1.04,.075,{r:.5,m:.2});B(world,stBlue,a[0],1.08,a[1],.05,.05,.05)}
+  }
+ }
+ // Globe lamp posts along the queue.
+ const globeMat=()=>new T.MeshStandardMaterial({color:0xf8f6ee,emissive:0xfff2d0,emissiveIntensity:0,roughness:.3})
+ for(const [x,z] of [[5.4,-5.4],[5.4,-7.9],[22.6,-4.85],[22.6,-7.35],[26.3,-10.6],[30,-13.85]]){
+  B(world,stDark,x,.15,z,.24,.3,.24)
+  beam(world,iron,[x,0,z],[x,3.1,z],.08,.08,{round:true,shadow:false})
+  B(world,iron,x,3.12,z,.16,.06,.16)
+  const g=new T.Mesh(new T.SphereGeometry(.22,18,12),globeMat());g.position.set(x,3.36,z);g.userData.keep=true;world.add(g);lightStrips.push(g)
  }
  const arch=canvasTex(1024,256,(g,w,h)=>{
   g.fillStyle='#133648';g.fillRect(0,0,w,h);logo(g,65,22,894,198)
@@ -488,7 +563,15 @@ export function view(canvas){
    // faces. The attendant stands in front of the car being checked.
    const op=role==='operator'
    let eye
-   if(op)eye=V(spots.console[0],standY+1.62,spots.console[1])
+   if(op){
+    // Standing behind the desk: look down over the panel and out along the platform.
+    booth.updateWorldMatrix(true,false)
+    eye=booth.localToWorld(V(.2,1.58,0))
+    const p=-.66+look.pitch,y=look.yaw
+    const dir=V(Math.cos(p)*Math.cos(y),Math.sin(p),-Math.cos(p)*Math.sin(y)).applyQuaternion(booth.getWorldQuaternion(new T.Quaternion()))
+    cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(95,(cam.aspect<1?82:64)*look.dist);cam.updateProjectionMatrix()
+    return
+   }
    else{
     const k=s.crew.slot>=0&&s.stationCars[s.crew.slot]?s.crew.slot:Math.max(0,[0,1,2].findIndex(k=>s.stationCars[k]?.seats.some(x=>x.p&&!x.p.rode)))
     attX=lerp(attX,front(k)+2.05,Math.min(1,(performance.now()-lastCam)/400))
@@ -496,9 +579,9 @@ export function view(canvas){
    }
    lastCam=performance.now()
    cam.position.copy(eye)
-   const yaw=(op?-1.96:-1.22)+look.yaw,pitch=(op?-.12:-.2)+look.pitch
+   const yaw=-1.22+look.yaw,pitch=-.2+look.pitch
    cam.lookAt(eye.x+Math.sin(yaw)*Math.cos(pitch),eye.y+Math.sin(pitch),eye.z+Math.cos(yaw)*Math.cos(pitch))
-   cam.fov=Math.min(95,(cam.aspect<1?76:op?61:66)*look.dist)
+   cam.fov=Math.min(95,(cam.aspect<1?76:66)*look.dist)
   }
   cam.updateProjectionMatrix()
  }
@@ -628,7 +711,7 @@ export function view(canvas){
    stride:walking?1:0,swing:walking?Math.sin(crew.distance*4.9):0,
    signal:sig==='fist'?'lock':sig==='clear'?'clear':sig==='stop'?'stop':'',signalT:t-s.signalAt,seat:checking?crew.seat:-1},t)
   opFig.root.visible=role!=='operator'||mode!=='post'
-  opFig.root.position.set(spots.console[0]+.1,standY,spots.console[1]);opFig.root.rotation.y=-pi/2-.3
+  opFig.root.position.set(spots.console[0],standY,spots.console[1]);opFig.root.rotation.y=boothYaw+pi/2
   crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)
   // Gates swing in onto the platform when unlocked; console lamps.
   for(const {g,kind} of gates){g.rotation.y=(kind==='entry'?-1.25:1.25)*smooth(s.gates[kind])}
@@ -637,28 +720,34 @@ export function view(canvas){
   followShadow(sun,wide?V(18,12,0):V(cam.position.x-3,cam.position.y,cam.position.z),wide?48:mode==='post'?18:23)
   post.render(ms,now/1000)
  }
- const panel={at:0,until:0}
+ const panel={at:0,until:0},ray=new T.Raycaster()
  const api={
   draw,renderer,scene,cam,free:null,
-  updateDesk(lights,keyed,pressed,t){return desk3.update(lights,keyed,pressed,t)},
+  updateDesk(s,lights,keyed,pressed,page){return desk3.update(s,lights,keyed,pressed,page)},
+  // What the pointer is over on the desk, in the operator's own view.
+  pick(nx,ny){
+   if(mode!=='post')return null
+   ray.setFromCamera(new T.Vector2(nx,ny),cam)
+   return desk3.pick(ray)
+  },
   // Straight-on view of the desk for the panel beside the station view.
   renderPanel(canvas,changed){
    if(!canvas.clientWidth)return
    const now=performance.now()
    if(changed)panel.until=now+450
-   const w=Math.round(canvas.clientWidth*Math.min(2,Math.max(1.5,devicePixelRatio))),h=Math.round(w*660/1200)
+   const w=Math.round(canvas.clientWidth*Math.min(2,Math.max(1.5,devicePixelRatio))),h=Math.round(w*440/800)
    if(w===canvas.width&&now>panel.until&&now-panel.at<400)return
    panel.at=now
    if(!panel.renderer){
     panel.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
     panel.renderer.toneMapping=T.ACESFilmicToneMapping;panel.renderer.toneMappingExposure=renderer.toneMappingExposure
-    panel.cam=new T.OrthographicCamera(-.57,.57,.3135,-.3135,.01,3);panel.cam.layers.set(1)
+    panel.cam=new T.OrthographicCamera(-.4,.4,.22,-.22,.01,2);panel.cam.layers.set(1)
     for(const o of scene.children)if(o.isLight)o.layers.enableAll()
    }
    if(w!==canvas.width)panel.renderer.setSize(w,h,false)
    panelFrame.updateWorldMatrix(true,false)
    panelFrame.getWorldQuaternion(panel.cam.quaternion)
-   panel.cam.position.copy(panelFrame.localToWorld(V(0,0,900)))
+   panel.cam.position.copy(panelFrame.localToWorld(V(0,0,600)))
    const fog=scene.fog;scene.fog=null
    panel.renderer.render(scene,panel.cam)
    scene.fog=fog
