@@ -2,7 +2,17 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop station layout, two attendants, PanelView size
+## Latest session — Demon Drop station widened, full-width track, booth on the platform
+
+The player saw the booth clipping through the cars and asked for a full-size track through the station, the booth on the platform and a wider load area. What changed:
+- **Station plan** lives in `sim.js` `station={pit:1.85,fence:4.6,aisle:1.25}`. The track bed is the full width of a car (body ±1.66) plus clearance. Each platform runs from ±1.85 to the fence at ±4.6, so it is 2.75 m wide (was about 2.3 m, partly under the cars).
+- **Lower track** (`view.js`): a full-width steel track from the ramp foot into the tower. It has a concrete bed, crossties every 1.15 m, two stringers under the car floor, the centre running rail and drive tyre units.
+- **Booth** stands on the load platform in the back corner, away from the tower, at `[deckX1-1.1, -(fence-1.3)]`, facing the track. Its step is at the back, inside the fence. The front glass has no centre mullion, so the view across is clear. The deck runs to `front(2)+3.2`.
+- **Canopy** spans each wider platform. Outer posts stand on the fence line and inner posts near the edge, with no inner post beside the booth. A plain fascia faces the track.
+- **Queue, marker and lamps** outside the load fence moved out by `qz` (1.7 m); see `queue.js` `dz`.
+- **Attendants** walk a lane at z ±3.0, straight out of their pen gate. They check a seat standing on the car's own floor in front of it, entering from their own side as guests do (`checkPoint`). The pens are smaller, inside the platform, between z ±2.3 and ±3.75.
+
+## Previous session — Demon Drop station layout, two attendants, PanelView size
 
 The player described the real station and asked for a correctly sized PanelView. What changed:
 - **PanelView Plus 1000 proportions** (`desk.js`): bezel 340 × 290 mm, inner frame 244 × 204, visible screen 211 × 158 (10.4 in, 4:3). The hook-and-loop strips, corner screws and name strip follow the bezel.

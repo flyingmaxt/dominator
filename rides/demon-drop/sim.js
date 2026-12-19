@@ -63,13 +63,18 @@ geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
 geo.ramp=(geo.runY-geo.lowY)*Math.SQRT2
 geo.rampFoot=geo.runEnd-(geo.runY-geo.lowY)
+// Station plan, metres from the centreline: the track bed is the full width
+// of a car (body 1.66 each side of centre) plus running clearance, with a
+// platform on each side out to the fence. Guests and attendants step across
+// the car's own floor in front of the seats, never onto the track bed.
+export const station={pit:1.85,fence:4.6,aisle:1.25}
 // The attendants' safe zones at the tower end of each platform, the lane they
-// walk along beside the cars, and where they stand to check a seat: in front
-// of the car, never over the track between the platforms.
-export const zone={x:geo.slots[0]-.95,z:2.3}
+// walk along the platform, and where they stand to check a seat: on the car's
+// floor in front of it, entering from their own side.
+export const zone={x:geo.slots[0]-.95,z:3}
 export const zonePoint=side=>({x:zone.x,z:sideSign(side)*zone.z})
-export const laneZ=2.2,trench=.62
-export const checkPoint=(k,i)=>({x:geo.slots[k]+geo.carDepth+.24,z:Math.sign(seatZ(i))*Math.max(Math.abs(seatZ(i)),trench+.13)})
+export const laneZ=zone.z
+export const checkPoint=(k,i)=>({x:geo.slots[k]+station.aisle,z:seatZ(i)})
 const seatSide=i=>seatZ(i)>0?1:0
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
