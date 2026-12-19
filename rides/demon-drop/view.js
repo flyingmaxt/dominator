@@ -593,6 +593,43 @@ export function view(canvas){
  panelFrame.scale.setScalar(.001);panelFrame.position.set(.02,.0005,0);panelFrame.userData.keep=true;deskTop.add(panelFrame)
  panelFrame.traverse(o=>o.layers.enable(1))
  lightStrips.push(boothLamp)
+ // CCTV camera at the top of the tower: on an arm off the front crown column,
+ // ahead of and above the car waiting to drop, looking back at the riders'
+ // faces so the operator can watch them before each release.
+ const camAt=V(dropX+2.4,top+2.25,-1.8),camAim=V(dropX+.62,top+1.15,0)
+ {const col=V(dropX+.62,top+2.25,-2.38)
+  beam(tower,towerC,[col.x,col.y,col.z],[camAt.x-.12,camAt.y+.12,camAt.z],.09,.09)
+  const head=new T.Group();head.position.copy(camAt);head.lookAt(camAim);head.userData.keep=true;tower.add(head)
+  B(head,0xe9ecee,0,0,0,.16,.15,.36,{r:.4,m:.2});B(head,0x14171a,0,0,.185,.12,.1,.014)
+  B(head,0xe9ecee,0,.095,.03,.2,.014,.42,{r:.4,m:.2});B(head,0x5d6468,0,-.11,-.05,.06,.08,.06)}
+ // The booth monitor: a small screen on a stand at the right of the desk,
+ // turned toward the operator, showing the tower-top feed with its caption.
+ const feed=new T.WebGLRenderTarget(400,300,{depthBuffer:true});feed.texture.colorSpace=T.SRGBColorSpace
+ const feedCam=new T.PerspectiveCamera(56,4/3,.05,300)
+ const mon=new T.Group();mon.position.set(.78,1.18,.66);mon.rotation.y=-pi/2-.55;mon.rotation.x=-.12;booth.add(mon)
+ B(booth,0x22262b,.84,.5,.66,.05,1.0,.05,{m:.4})
+ B(mon,0x1b1e22,0,0,-.03,.36,.29,.06,{r:.5,m:.2})
+ const screen=new T.Mesh(new T.PlaneGeometry(.32,.24),new T.MeshBasicMaterial({map:feed.texture}));screen.position.z=.002;screen.userData.keep=true;mon.add(screen)
+ const osdCanvas=document.createElement('canvas');osdCanvas.width=512;osdCanvas.height=48
+ const osdTex=new T.CanvasTexture(osdCanvas);osdTex.colorSpace=T.SRGBColorSpace
+ const osd=new T.Mesh(new T.PlaneGeometry(.32,.03),new T.MeshBasicMaterial({map:osdTex,transparent:true}));osd.position.set(0,.105,.004);osd.userData.keep=true;mon.add(osd)
+ mon.traverse(o=>{o.userData.keep=true})
+ let feedAt=-1,osdStamp=''
+ function cctv(s){
+  const now=performance.now()
+  if(now-feedAt<110)return
+  feedAt=now
+  // Caption: camera name and the clock only. The camera knows nothing else.
+  const sec=Math.floor(((s.hour??11)*3600)%86400),two=n=>String(Math.floor(n)).padStart(2,'0')
+  const stamp='CAM 03 TOWER TOP   '+two(sec/3600)+':'+two(sec/60%60)+':'+two(sec%60)
+  if(stamp!==osdStamp){osdStamp=stamp;const g=osdCanvas.getContext('2d');g.clearRect(0,0,512,48);g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,512,48);g.font='bold 30px monospace';g.fillStyle='#e8f4f6';g.fillText(stamp,12,34);osdTex.needsUpdate=true}
+  feedCam.position.copy(camAt).addScaledVector(camAim.clone().sub(camAt).normalize(),.22);feedCam.lookAt(camAim)
+  const vis=mon.visible;mon.visible=false
+  const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
+  sky.position.copy(feedCam.position)
+  renderer.setRenderTarget(feed);renderer.render(scene,feedCam);renderer.setRenderTarget(null)
+  renderer.shadowMap.autoUpdate=auto;mon.visible=vis
+ }
  // Height marker at the load area.
  const marker=new T.Group();marker.position.set(12.0,0,-fenceZ-1.1);world.add(marker)
  B(marker,0xffffff,0,.65,0,.1,1.3,.1);B(marker,0xe3262b,0,48*.0254,.14,.06,.04,.34)
@@ -892,6 +929,8 @@ export function view(canvas){
   crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)
   // Gates swing in onto the platform when unlocked; console lamps.
   for(const {g,kind} of gates){g.rotation.y=(kind==='entry'?-1.25:1.25)*smooth(s.gates[kind])}
+  // The booth CCTV feed, while someone can see the monitor.
+  if(role==='operator'&&mode==='post'||mode==='free')cctv(s)
   sky.position.copy(cam.position)
   const wide=mode==='tower'||mode==='free'
   followShadow(sun,wide?V(18,12,0):V(cam.position.x-3,cam.position.y,cam.position.z),wide?48:mode==='post'?18:23)

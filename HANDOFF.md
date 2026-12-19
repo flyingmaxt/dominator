@@ -2,7 +2,12 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop car and tower detail
+## Latest session — Demon Drop tower-top CCTV
+
+- **Camera** (`view.js`, `camAt`/`camAim`): mounted on an arm off the front crown column at the −z side, ahead of and above the car waiting to drop. It looks back at the four riders' faces and clears the car on its transfer and its fall.
+- **Booth monitor**: a small screen on a pedestal at the right of the desk (the car side), turned toward the operator. It shows the feed from a 400×300 render target, refreshed about nine times a second. The feed renders only in the operator's post view or the free camera. The caption is camera name and clock only (`CAM 03 TOWER TOP hh:mm:ss`), the same rule as Dominator's CCTV.
+
+## Previous session — Demon Drop car and tower detail
 
 - **Wind sensor** (`view.js`): a three-cup anemometer and vane on a mast above the crown. The cups turn at the rate of `s.wind`, the same reading the PanelView shows and the high-wind hold uses.
 - **Lightning protection**: copper air terminals on the four crown corners. A down conductor runs on the +z column at `TX1` to an earth-rod box at the footing.
