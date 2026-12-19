@@ -5,6 +5,7 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 ## Latest session — Demon Drop operations
 
 - No radio between the booth and the platform (user rule). The guest-exit release request, the operator's "repeat the signal", the simulated operator's restart check and the relief handover were filed as `radio()` calls from Platform or Booth, so they appeared in the maintenance phone log. They now go to the platform `feed`; the operator still sees the release request in the status line. `radio()` stays for Maint, Park Ops and Lead (supervisor) calls only.
+- The Post view in the Watching the crew role looks through the load attendant's eyes, but that body was still drawn, so the camera sat inside the head (a skin-coloured screen). `view.js` now hides the side-0 crew figure in Post for every role but the operator.
 
 - **No single riders.** The user (a Demon Drop operator) confirmed Demon Drop does not call single riders forward to fill seats. That feature was added and reverted; do not reintroduce it. A party that leaves a seat empty rides with it empty.
 

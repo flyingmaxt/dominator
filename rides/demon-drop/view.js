@@ -1249,8 +1249,10 @@ export function view(canvas){
   // The two attendants. Thumbs up is held overhead while ENABLE is held.
   s.crews.forEach((crew,side)=>{
    const fig=crewFigs[side],car=crew.slot>=0&&s.stationCars[crew.slot],checking=crew.seat>=0&&car
-   const manual=role==='attendant'&&side===0
-   fig.root.visible=!manual||mode!=='post'&&!(mode==='platform'&&api.platform==='zone')
+   // Post looks through the load attendant's eyes in every role but the
+   // operator's, so that body is hidden there (the camera would sit inside it).
+   const eyes=side===0&&role!=='operator'
+   fig.root.visible=!eyes||mode!=='post'&&!(role==='attendant'&&mode==='platform'&&api.platform==='zone')
    const age=checking?t-(car.seats[crew.seat].testAt??-9):9
    const reach=smooth(age/.17)*(1-smooth((age-.65)/.26))
    fig.root.position.set(crew.x,deckTop,crew.z)
