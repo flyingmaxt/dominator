@@ -281,7 +281,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  const {Texture,TextureLoader,Vector3,Mesh,PlaneGeometry,MeshBasicMaterial,Raycaster}=await import('three')
  const {Person,variants,lookFor}=await import('./engine/people.js')
  const {poseRider}=await import('./engine/rider-pose.js')
- const {cabinHarness,cabinKit}=await import('./rides/demon-drop/cabin.js')
+ const {cabinHarness,cabinKit,riderBody}=await import('./rides/demon-drop/cabin.js')
  const {seatZ}=await import('./rides/demon-drop/sim.js')
  TextureLoader.prototype.load=()=>new Texture()
  const kit=cabinKit({canvasTex:()=>new Texture(),label:()=>new Mesh(new PlaneGeometry(),new MeshBasicMaterial()),seatZ,seatX:.36,W:1.66,CAR_D:geo.carDepth,CAR_H:2.42})
@@ -295,6 +295,11 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
   for(const turn of [0,-.045,-.16]){
    arm.rotation.x=turn;arm.updateMatrixWorld(true)
    poseRider(f,{harness:cabinHarness,walk:0,slot:{bar:1},turn,t:4,ticket,p,lean:.02})
+   const full=f.mesh.geometry,cut=riderBody(f)
+   assert(cut.index.count<full.index.count&&full===f.mesh.geometry,'first-person cut leaves the full mesh intact')
+   const bones=new Set()
+   for(const j of cut.index.array)bones.add(f.mesh.skeleton.bones[cut.attributes.skinIndex.getX(j)].name)
+   assert(!bones.has('head')&&!bones.has('neck')&&bones.has('hand.L')&&bones.has('hand.R')&&bones.has('thigh.L')&&bones.has('thigh.R'))
    f.root.updateMatrixWorld(true)
    for(const [side,d] of [['L',1],['R',-1]]){
     const grip=cabinHarness.gripCentre(d).applyMatrix4(arm.matrixWorld)
@@ -460,4 +465,90 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert.equal(s.proving,null)
  assert(s.sensed.exit&&!s.sensed.entry)
  console.log('Repeated signals, stop priority, interrupted proof and independent gate contacts passed.')
+}
+
+// Kinetic energy is dissipated by engaged jaw pairs and drag. A short
+// stop occurs upstream of pickup without snapping to a fault coordinate.
+{
+ const {brakeRun,slow}=await import('./rides/demon-drop/brakes.js')
+ const {descent}=await import('./rides/demon-drop/motion.js')
+ const path=descent(geo)
+ function stop(mass,wet=false,clamp=1){
+  const c={mass,d:0,v:0,brakeWork:0,clamp}
+  while(c.d<geo.fall+geo.curve+geo.brakeFrom-geo.runStart)path.coast(c,1/60)
+  const pairs=brakeRun(geo),energy=.5*mass*c.v**2
+  let x=path.pose(c.d).x
+  for(let i=0;c.v&&i<300;i++)x=slow(c,pairs,x,1/60,wet)
+  assert.equal(c.v,0)
+  assert(c.brakeWork>.9*energy&&c.brakeWork<energy)
+  assert(near(pairs.reduce((a,p)=>a+p.work,0),c.brakeWork,.0001))
+  assert(pairs.every(p=>p.work>0&&p.heat>0))
+  return x
+ }
+ const light=stop(1270),loaded=stop(1670)
+ assert(stop(1450,false,1.064)<light-1)
+ assert(light<loaded&&loaded<stop(1670,true)&&stop(1670,true)<geo.runEnd)
+ console.log('Brake work, load, wet contact and short stops passed.')
+}
+{
+ const s=newShift({role:'attendant',hour:11,issueRate:0})
+ s.gate('entry')
+ assert(run(s,180,()=>s.boarding))
+ s.gate('entry');s.tick(8)
+ const x=s.cars[0].seats[0]
+ assert(x.inbound.d<=x.inbound.gate-.42+1e-6&&x.sit<.72)
+ s.gate('entry')
+ assert(run(s,20,()=>x.inbound.d>x.inbound.gate))
+ s.gate('entry');s.tick(.1)
+ assert.equal(s.gates.entry,1)
+ s.tick(4)
+ assert.equal(s.gates.entry,0)
+ const m=newShift({role:'attendant',issueRate:20})
+ m.gate('entry')
+ assert(run(m,180,()=>m.marker))
+ assert.equal(m.decideHeight('measure'),false)
+ m.gate('entry')
+ assert(run(m,20,()=>m.marker?.at!=null))
+ const guest=m.marker.p
+ assert(m.decideHeight('measure')&&m.marker.measured&&m.decideHeight('refuse'))
+ assert(!m.marker&&m.departures.some(d=>d.p===guest&&d.refused))
+ console.log('Gate sweep, platform hold, measurement and walk-away passed.')
+}
+{
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ const s=new DemonDrop({cars:1})
+ s.ai=()=>{}
+ const [x,y]=s.cars[0].seats
+ for(const [i,seat] of [x,y].entries()){
+  Object.assign(seat,{p:{id:i,cooperation:.9,item:'phone',fear:0,noFit:!!i},sit:1,fit:.88,bar:.88,locked:true})
+ }
+ assert(s.announce('items'));s.tick(4)
+ assert(x.p.stored&&!x.checked)
+ assert(s.announce('bars'));s.tick(4)
+ assert(x.closed&&!x.checked&&!y.closed&&!y.checked)
+ for(const role of ['attendant','operator']){
+  const shift=newShift({role})
+  shift.attendantStop(0);shift.tick(9);assert(shift.tripped)
+  shift.attendantStop(0);shift.tick(3);assert(shift.tripped)
+  shift.tick(12)
+  assert.equal(shift.rideRun&&shift.stationRun,role==='attendant')
+ }
+ console.log('PA responses, fit and proof independence, restart responsibilities passed.')
+}
+{
+ const {locate,nextTicket}=await import('./rides/demon-drop/passenger.js')
+ const s=newShift({role:'staff',hour:11,issueRate:0})
+ assert(run(s,120,()=>s.line.people.length))
+ const ticket=nextTicket(s),phases=new Set(),cars=new Set()
+ assert(run(s,450,()=>{
+  const pos=locate(s,ticket)
+  assert.equal(pos.p,ticket)
+  phases.add(pos.phase)
+  if(pos.c)cars.add(pos.c.id)
+  else assert(Number.isFinite(pos.at.x+pos.at.z))
+  return pos.phase==='Midway'
+ }))
+ assert.deepEqual([...phases],['Queue','Boarding','Seated','Riding','Unloading','Exit','Midway'])
+ assert.equal(cars.size,1)
+ console.log('Continuous passenger identity from queue to midway passed.')
 }

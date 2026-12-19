@@ -1,9 +1,38 @@
+import * as T from 'three'
+
+// Shallow wooded ridges give the elevated view a distant horizon. This
+// is procedural background scenery, not a survey of the Lehigh Valley.
+function ridges(world){
+ const vertices=[],colors=[],indices=[]
+ const steps=480,bands=20
+ for(let row=0;row<=bands;row++)for(let i=0;i<=steps;i++){
+  const angle=i/steps*Math.PI*2,t=row/bands
+  const radius=82+t*330
+  const slope=Math.sin(t*Math.PI*.8)*Math.min(1,t*6)
+  const ridge=Math.sin(8*angle+t*6)*4+Math.sin(3*angle-12*t)*9+Math.sin(25*angle-22*t)*2
+  const tree=Math.sin(angle*159+t*2.5)*1.3+Math.sin(angle*79-t*11)
+  const y=slope*(19+ridge+tree+t*27)-4
+  vertices.push(20+radius*Math.cos(angle),y,radius*Math.sin(angle))
+  const color=new T.Color(0x3e593e).lerp(new T.Color(0x72879a),t).multiplyScalar(.94+tree*.056)
+  colors.push(color.r,color.g,color.b)
+  if(row&&i){
+   const a=row*(steps+1)+i
+   indices.push(a,a-steps-1,a-1,a-1,a-steps-1,a-steps-2)
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.setIndex(indices);g.computeVertexNormals()
+ world.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
+}
 // Scenery in the tower photographs. Only the silhouette of the neighbouring
 // coaster is modelled here. It is scenery and has no effect on park capacity.
 export function surrounds(world,{B,beam,slab,flora,concrete}){
+ ridges(world)
  for(const [i,[x,z,h]] of [[-14,-7,11],[-10,4,9],[-7,14,13],[4,11,9],[12,12,8],
   [18,10,10],[27,13,12],[37,11,9],[47,12,10],[57,6,10],[59,-7,8],[-3,-17,9],
-  [6,-21,8],[15,-20,10],[23,-24,10],[39,-19,8],[50,-21,10]].entries())flora.tree(x,0,z,h,i%5)
+  [6,-21,8],[15,-20,10],[23,-24,10],[44,-17,8],[49,-19,10]].entries())flora.tree(x,0,z,h,i%5)
  for(let i=0;i<14;i++)flora.bush(2+i*2,.62,8,1.45,.87,1.13)
  slab(-10,4,4,9);slab(-11,65,16,19)
  // Corrugated utility shed, shallow pitched roof, fascia and vent.
@@ -20,7 +49,24 @@ export function surrounds(world,{B,beam,slab,flora,concrete}){
  for(let i=0;i<8;i++)B(world,0x334455,1.067,1.67+i*.055,7.48,.062,.032,.77)
  // Approximate midway beyond the photographed structure. Keep the
  // through path and the return camera clear of roofs and tree crowns.
- slab(35,114,-15,-10);slab(65,72,-46,54)
+ slab(35,114,-15,-10,.015);slab(65,72,-46,54,.018)
+ slab(60,73,15,19,.019);slab(72,104,14,18,.018)
+ slab(110,116,-37,15);slab(65,116,-37,-33,.014)
+ // Fenced planting between the return and the path to the queue.
+ for(const z of [-5.55,5.12]){
+  for(let x=23;x<55;x+=2){
+   B(world,0x294348,x,.66,z,.06,1.32,.06)
+   for(const y of [.22,1.14])B(world,0x243536,x+1,y,z,2.02,.047,.05)
+   for(let j=0;j<12;j++)B(world,0x27353a,x+(j+.5)/6,.66,z,.024,1.08,.024)
+  }
+  B(world,0x344249,55,.66,z,.06,1.32,.06)
+ }
+ for(let x=26;x<53;x+=1.36)flora.bush(x,.45,-6.45,1.45,.91,1.13)
+ for(const z of [-9.3,9.3])for(let x=59;x<112;x+=4.7)if(x<64||x>73)flora.bush(x,.53,z,2.2,1.1,1.7)
+ for(let k=0;k<80;k++){
+  const a=2.4*k,r=106+12*Math.cos(3.3*k)
+  flora.tree(20+r*Math.cos(a),0,r*Math.sin(a),10+Math.sin(23*k)*3,k%5)
+ }
  for(const x of [37,44,51,58]){
   for(const z of [-15.4,-10.7]){
    for(const dx of [-.76,.76])B(world,0x26383c,x+dx,.25,z,.095,.48,.43)
@@ -39,6 +85,19 @@ export function surrounds(world,{B,beam,slab,flora,concrete}){
     const u=x+w*((k+.5)/12-.5)
     B(world,k%2?0xbe3735:0xece3d8,u,2.65,z+sign*(d*.5+.6),w/12,.1,1.42).rotation.x=.33*sign
     if(k%2)B(world,0x2f4756,u,1.35,z+sign*(d*.5+.015),w/13,1.85,.07)
+   }
+  }
+  for(const face of [-1,1]){
+   const edge=x+face*(w/2+.035)
+   for(let k=-1;k<=1;k++){
+    const zz=z+k*d*.26
+    B(world,0x31495a,edge,1.59,zz,.06,1.55,d*.16)
+    for(const y of [.79,2.39])B(world,0xe2daca,edge+face*.03,y,zz,.11,.09,d*.16+.19)
+    B(world,0xdad4cd,edge+face*.04,1.59,zz,.08,1.59,.07)
+   }
+   for(let k=0;k<12;k++){
+    const dz=d*((k+.5)/12-.5)
+    B(world,0x4f5966,edge,h+.036,dz+z,.09,d*.27*(.5-Math.abs(dz)/d)+.04,d/12+.01)
    }
   }
   B(world,0x758490,x+.75,h+d*.15,z,1.8,.58,1.16)

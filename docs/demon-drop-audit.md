@@ -28,40 +28,50 @@ The photos are the strongest guide to the visible hardware. An earlier forum des
 
 ![Simulated return as the occupied cabin rotates onto the lower track](demon-drop-return.png)
 
+## From the queue to the midway
+
+![In-game view at the summit with hands on the restraint](demon-drop-rider.png)
+
+**Ride as a guest** follows the same visitor through the queue, height check if selected, boarding, restraint movement, the ride and the exit. The camera uses the selected seat and the visible hands belong to that rider. **Ride** also lets you inspect any of the four seats in any of the six vehicles. The surroundings, eye height and individual reactions are estimates.
+
+Guests stop on the approach to a closing gate. The gate waits for anyone in its sweep. A visitor turned away at the marker leaves on the queue side. Riders leave through the opposite gates, reclaim stored property and walk on after the seat clears. The simulated PA can prompt a response, but verifying the harness remains an attendant action. The PA and game settings are outside the photographed 17-control desk.
+
 ## Measurements from the game
 
 Run `node dd-replay.mjs 421 1800` for seven seeded crew shifts. Each runs for up to 30 simulated minutes or until closing. Counts refer to station departures, including empty cars. Riders are counted at dispatch. These are regression examples, not park capacity figures.
 
 | Scenario | Dispatches | Riders | Observations |
 | --- | ---: | ---: | --- |
-| Opening | 51 | 161 | Six different vehicles passed empty test coverage. |
-| Busy | 48 | 186 | 42 full cars and six with three occupants |
-| Quiet | 45 | 158 | More partial groups, median queue wait 283 s versus 498.5 s when busy |
-| Rain | 45 | 170 | Wet tyre and stopping margins enabled |
-| Gusts | 36 | 135 | Nine simulated wind holds |
-| Elevated faults | 35 | 63 | Two short stops, one seat contact failure and empty verification runs |
+| Opening | 48 | 143 | Six different vehicles passed empty test coverage. |
+| Busy | 45 | 171 | 36 full cars and nine with three occupants |
+| Quiet | 45 | 165 | Median queue wait 264.8 s versus 525.5 s when busy |
+| Rain | 45 | 168 | Wet tyre drive and reduced jaw friction |
+| Gusts | 36 | 134 | Nine simulated wind holds |
+| Elevated faults | 32 | 67 | Two short stops, a seat contact failure and a gate contact failure |
 | Closing | 21 | 60 | The final group returned and the station closed. |
 
-Repeating all seven scenarios with seeds 83 and 2010 gave 21 runs in total. All met the replay assertions. In three gust or fault scenarios the simulation spent an additional 1.5–14.6 s beyond the 200 s dispatch-gap threshold with a line waiting and no current technician or wind hold. These intervals deserve comparison with sustained recovery footage. The replay flags long gaps separately from collisions or failed closing.
+Repeating all seven scenarios with seeds 83 and 2010 gave 21 runs in total. All met the replay assertions. Each elevated-fault run spent 0.6–3.2 s beyond the 200 s dispatch-gap threshold with a line waiting and no current technician or wind hold. The replay counts these gaps separately from collisions or failed closing.
 
-For the busy run, the median interval between dispatches was 1.3 s and the 90th percentile was 109.8 s. The short interval is between cars in a batch. Median dispatch-to-lift time was 41.5 s. The median completed circuit took 134.2 s. The replay reports queue and circuit percentiles, seats filled, time to pickup, hang time and a sample trace for each physical vehicle. It checks minimum lower-track spacing, exclusive occupancy of each upper section and occupied restraint states.
+For the busy run, the median interval between dispatches was 1.4 s and the 90th percentile was 113.6 s. The short interval is between cars in a batch. Median dispatch-to-lift time was 42 s. The median completed circuit took 137.6 s. The replay reports queue and circuit percentiles, seats filled, stop positions, hang time and a sample trace for each physical vehicle. It checks minimum lower-track spacing, exclusive occupancy of each upper section, occupied restraint states and braking work.
+
+The game now integrates the force on each pair of brake jaws as the cabin fins pass. The stop coordinate is measured along the runout, with pickup at x = 46 m. Busy-run stops ranged from 46.44 to 46.64 m. In rain the range was 46.51 to 46.72 m. The shortest stop in the fault scenario was at 44.29 m, requiring recovery. These are model coordinates. The pressure, load compensation, thermal response and tyre carrier mechanism remain estimates.
 
 | Vehicle 1 sample | Seconds from dispatch |
 | --- | ---: |
 | Lift starts | 11.15 |
 | Lift reaches summit | 19.07 |
 | Forward transfer ends | 24.63 |
-| Release | 29.60 |
-| Nominal vertical fall ends | 31.55 |
-| Trailing guide levels out | 32.32 |
-| Braking begins | 32.35 |
-| Tyre pickup | 35.02 |
-| Overrun begins | 40.13 |
-| Reversal | 43.95 |
-| Tilt begins | 46.97 |
-| Upright landing | 52.95 |
-| Empty frame released to rise | 55.70 |
-| Back in station | 123.12 |
+| Release | 29.42 |
+| Nominal vertical fall ends | 31.37 |
+| Trailing guide levels out | 32.13 |
+| Braking begins | 32.17 |
+| Tyre pickup | 35.00 |
+| Overrun begins | 39.72 |
+| Reversal | 43.53 |
+| Tilt begins | 46.55 |
+| Upright landing | 52.53 |
+| Empty frame released to rise | 55.28 |
+| Back in station | 137.13 |
 
 The 1.95 s simulated fall agrees with the park’s approximate duration. Peak speed was 52.85 mph. A point mass falling 93 ft from rest without losses reaches 52.7 mph. The rotating cabin’s estimated center of mass descends about 0.61 m farther than the floor reference, and the simulation includes rolling and aerodynamic losses. Neither the value of 55 mph in older summaries nor the simulator’s peak has been verified by park telemetry. No artificial speed boost was added.
 
@@ -73,14 +83,14 @@ Numbers refer to the [original list](demon-drop-realism.md). A working simulatio
 | --- | --- | --- |
 | 1–5 | Repeatable shifts, per-vehicle events, occupancy and timing distributions, acceleration ramps, a speed and geometry check | Time continuous footage of all six cars, fit rail and pivot coordinates from multiple angles and compare busy and quiet operation. |
 | 6–8 | Moving cradle, ropes, sheaves, counterweight, shuttle, latch, guide packs and rotating hubs | Verify pickup, suspension, transfer hardware and every joint and clearance against the real mechanism. |
-| 9–13 | Estimated loaded mass, drag, graded fin braking, short stops, tyre direction, slip and deflection, damped cylinder stroke, occupied-frame clearance and reduced camera motion | Measure actual pressure, friction, wheel compliance, rider loads, speed and vibration. The brakes target a stopping distance. |
+| 9–13 | Estimated loaded mass, drag, fin overlap, per-pair energy and cooling, short stops, tyre direction, slip and deflection, damped cylinder stroke, occupied-frame clearance and reduced camera motion | Measure actual pressure, friction, wheel compliance, rider loads, speed and vibration. |
 | 14–18 | Separate desk requests, drive states, gate and home confirmation, persistent vehicle and seat identity, power loss, interrupted transfers and withdrawn all-clears | Verify every stop and restart combination against authorized records. Operator conduct and electrical permissives are separate in this game. |
 | 19–22 | Photographed desk layout and login, individual alarm times, dark display on power loss, booth sightline and platform camera | Verify non-login pages, lamp cadence, selector positions, push travel, guard variants, night brightness and camera locations. |
-| 23–26 | Staggered boarding, party splits, open seats, distinct fit, obstruction, ratchet and sensor cases, individual tug checks and moving hand targets | Refine path clearance, foot planting, full-body contact, individual fit and seat swaps. |
+| 23–26 | Gate-aware walking and staggered boarding, party splits, open seats, distinct fit, obstruction, ratchet and sensor cases, individual tug checks and moving hand targets | Refine path clearance, foot planting, full-body contact, individual fit and seat swaps. |
 | 27–30 | Owned items and return, late phone, refusal, second measurement, assisted exit, individual crew timing and repeat requests, posture and grip response | Add measured sightline occlusion, more individual gestures, reactions, glasses and bag handling, cloth and hair motion. |
 | 31–33 | Vehicle trips, seat, gate and tyre wear, seven service cases, travel, inspection, wrong-part delays, spares, verification and empty proof | A synthetic fault model. The part names, causes, durations and probabilities are fictional. |
 | 34–36 | Long-hold messages, supervisor outcome, guest withdrawals, per-seat opening coverage, handoff, closing sweep, crown gusts, wet surfaces and separate park weather decisions | A supervisor action is an abstract outcome. Actual staffing, evacuation, opening, closing, weather rules and guest comfort data are unavailable. |
 | 37–40 | Cabin details, wear, bracing and guides, access stairs, platform supports, trees, benches, lamps and distant midway scenery | Survey station and queue turns, individual cabin finishes, remaining utilities, access doors and nearby ride sightlines. |
-| 41–43 | Synthesized contact sounds, panning, distance, Doppler effect, booth filtering, reflections, daylight and wet lighting, phone-size desk check | Compare against on-site audio, actual booth glass and lighting at dusk. |
+| 41–43 | Six offline PA messages, synthesized contact sounds, panning, distance, Doppler effect, booth filtering, reflections, daylight and wet lighting, phone-size desk check | Compare against on-site audio, actual booth glass and lighting at dusk. |
 
 Run `node dd-tests.mjs` for geometry, operating sequences, guest incidents and service checks. Run `npm test` for the full project. A future calibration should retain dated source frames, frame rate, car identifiers, camera angles and uncertainty alongside these simulated measurements.

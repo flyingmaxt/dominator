@@ -1,8 +1,20 @@
+import welcome from './pa/welcome.mp3'
+import items from './pa/items.mp3'
+import bars from './pa/bars.mp3'
+import wait from './pa/wait.mp3'
+import exit from './pa/exit.mp3'
+import close from './pa/close.mp3'
+const clips={welcome,items,bars,wait,exit,close}
 // Original synthesized effects. The motor, guide wheels and air noise follow
 // car speed and distance from the current camera, in simulation metres.
 import {carPose,geo} from './sim.js'
 export function soundscape(){
  let ac,master,noise,voices,echo,room,ear,world
+ let announcement=null,owner=null,paused=false
+ function silence(){
+  if(announcement)announcement.pause()
+  announcement=owner=null
+ }
  let attenuation=1,cutoff=1,pan=0
  const sources={hoist:[geo.liftX,1],summit:[geo.liftX,geo.top],release:[geo.dropX,geo.top],latch:[geo.dropX,geo.top],
   brake:[geo.brakeFrom,geo.runY],tilt:[geo.tiltX,geo.tiltY],reverse:[geo.runEnd,geo.runY],
@@ -24,7 +36,7 @@ export function soundscape(){
   for(let i=0;i<a.length;i++)a[i]=((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648)-1
   echo=ac.createDelay();echo.delayTime.value=.056;room=ac.createGain()
   echo.connect(room).connect(master)
-  voices=['triangle','noise','noise','sine','noise','triangle','noise'].map(type=>{
+  voices=['triangle','noise','noise','sine','noise','triangle','noise','noise','sine'].map(type=>{
    const src=source(type),gain=ac.createGain(),filter=ac.createBiquadFilter()
    filter.type='lowpass';filter.frequency.value=460
    const panner=ac.createStereoPanner()
@@ -47,11 +59,21 @@ export function soundscape(){
   if(attenuation!==1)panner.connect(echo)
   src.start(t);src.stop(t+time+.01)
  }
- function play(k){
+ function play(k,sim){
+  if(k.startsWith('pa:')){
+   silence()
+   owner=sim
+   announcement=new Audio(clips[k.slice(3)])
+   announcement.volume=.58;paused=false
+   announcement.play().catch(()=>{})
+   return
+  }
   if(!ac)return
   const dropping=world?.cars.find(c=>c.sec==='drop')
   const pos=k==='joint'&&dropping?carPose(dropping):null
   ;[attenuation,pan,cutoff]=pos?spatial(pos.x,pos.y):sources[k]?spatial(...sources[k]):[1,0,1]
+  if(k==='radio'){pulse(960,.065,.035,'sine');pulse(1850,.095,.026,'noise',.062);return}
+  if(k==='padsOff'){pulse(1850,.21,.13);pulse(95,.08,.07,'triangle');return}
   if(k==='joint'){pulse(1400,.042,.07);pulse(105,.07,.048,'triangle',.012);return}
   if(k==='latch'){pulse(2660,.042,.21);pulse(154,.16,.13,'triangle',.038);return}
   if(k==='reverse'){pulse(460,.55,.12);pulse(137,.23,.043,'triangle',.15);return}
@@ -66,7 +88,7 @@ export function soundscape(){
   if(k==='selector'){pulse(3200,.028,.09);pulse(1250,.058,.18,'noise',.042);pulse(240,.052,.04,'triangle',.043);return}
   if(k==='mushroom'){pulse(1450,.075,.22);pulse(165,.095,.09,'triangle');pulse(2100,.038,.11,'noise',.023);return}
   if(k==='button'){pulse(2400,.039,.16);pulse(330,.06,.06,'triangle');return}
-  if(k==='brake'){pulse(1900,1.9,.21);pulse(1280,.66,.022,'sine',.1);return}
+  if(k==='brake'){pulse(1900,.45,.14);pulse(1280,.38,.022,'sine',.1);return}
   if(k==='alarm'||k==='estop'){for(const t of [0,.28,.56])pulse(810,.22,.13,'square',t);return}
   if(k==='thunder'){pulse(130,3.4,.7);pulse(78,2,.6,'noise',.4);return}
   if(k==='tilt'){pulse(210,2.6,.1,'noise');pulse(62,.6,.16,'triangle',2.4);return}
@@ -76,8 +98,19 @@ export function soundscape(){
   }
  }
  function update(s,camera,muted){
-  if(!ac)return
   const eye=camera.position
+  if(announcement){
+   if(owner!==s||announcement.ended)silence()
+   else{
+    announcement.volume=.68/(1+.095*Math.max(0,Math.hypot(eye.x-12,eye.y-2,eye.z)-6))
+    if(muted!==paused){
+     if(muted)announcement.pause()
+     else announcement.play().catch(()=>{})
+     paused=muted
+    }
+   }
+  }
+  if(!ac)return
   ear={x:eye.x,y:eye.y,z:eye.z,right:eye.clone().set(1,0,0).applyQuaternion(camera.quaternion),
    booth:Math.abs(eye.x-20.2)<1.6&&Math.abs(eye.z+3.3)<1.25}
   world=s
@@ -106,8 +139,13 @@ export function soundscape(){
   tone(4,520,s.tilt>0&&s.tilt<1&&s.rideRun&&!s.blocked('tilt')?.1:0,geo.tiltX,geo.tiltY)
   const drive=s.cars.find(c=>c.sec==='right'||c.sec==='drop'&&c.pickup)
   tone(5,92+(drive?.v||0)*29,drive?.v&&s.rideRun?.036:0,geo.runEnd,geo.runY)
+  const braking=s.cars.find(c=>c.sec==='drop'&&c.braking&&!c.pickup)
+  const load=s.pairs.reduce((sum,p)=>sum+p.contact,0)
+  const velocity=braking?.v??0,bx=braking?carPose(braking).x:geo.brakeFrom
+  tone(7,480+velocity*86,load*.135*Math.min(1,velocity/6),bx,geo.runY)
+  tone(8,710+velocity*19,load*.009*Math.min(1,velocity/3),bx,geo.runY)
   tone(6,850+s.wind*19,.025*(s.wind/20)*(1+eye.y/12)+(s.wet?.065:0),eye.x,eye.y)
  }
  const earliest={}
- return {start,play,update}
+ return {start,play,update,silence}
 }

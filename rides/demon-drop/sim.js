@@ -1,3 +1,4 @@
+import {approach,enter,leave,crossing,walkAway,returnToMidway} from './platform.js'
 // Demon Drop: an Intamin first-generation Freefall, as a DOM-free simulation.
 //
 // Sourced (see REALISM.md for each source):
@@ -33,6 +34,7 @@
 // each has a small safe zone with a gate near the tower and an ENABLE and an
 // ESTOP, and returns there to hold ENABLE with the thumbs up before dispatch.
 import {jobs,schedule,serviceStep,repair} from './service.js'
+import {brakeRun,slow} from './brakes.js'
 import {descent,drive,guides} from './motion.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
@@ -154,6 +156,7 @@ export class DemonDrop{
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
   this.entry=false;this.exit=false;this.gates={entry:0,exit:0};this.gateProof={entry:1,exit:1};this.incident=null;this.recovered=0;this.evacuated=0;this.relief=[]
   this.dispatchUntil=[-1,-1,-1];this.cradle=geo.lowY;this.cradleV=0;this.tilt=0;this.tiltUp=false
+  this.pa=null;this.announcements=0;this.reassured=0
   this.binItems=[];this.faults=[];this.wind=9;this.windHold=false
   this.group=SEATS;this.lastDispatch=null;this.dispatchLine=0;this.commandAt=-9
   // The two attendants start the shift in their safe zones.
@@ -168,9 +171,10 @@ export class DemonDrop{
   }
   this.line=null
   this.traces=[];this.landing=null;this.tiltHomeTime=1;this.pickup=0
+  this.pairs=brakeRun(geo)
   this.wear={lift:0,brakes:0,tyres:0,tilt:0,gates:0}
   this.gateWear={entry:0,exit:0};this.bankWear={pickup:0,reverse:0}
-  this.lostFound=[]
+  this.lostFound=[];this.departures=[]
   this.onEvent=null
  }
  // Control power: the park key on and no emergency stop latched.
@@ -295,7 +299,7 @@ export class DemonDrop{
   }
   return ok(false)
  }
- trip(why){this.tripped=true;this.rideOn=false;this.stationOn=false;record(this,why,true);this.event('estop')}
+ trip(why){this.resetAfter=null;this.tripped=true;this.rideOn=false;this.stationOn=false;record(this,why,true);this.event('estop')}
  // An attendant's ESTOP on their safe-zone panel: push to stop, pull to release.
  attendantStop(side){
   const c=this.crews[side];c.stop=!c.stop
@@ -343,12 +347,46 @@ export class DemonDrop{
  gate(kind){
   if(kind!=='entry'&&kind!=='exit')return false
   this[kind]=!this[kind]
-  if(this[kind]){this.signal=null;this.wear.gates++;this.gateWear[kind]++;this.gateProof[kind]=0}
+  if(this[kind]){this.autoPage(kind==='exit'?'exit':'welcome');this.signal=null;this.wear.gates++;this.gateWear[kind]++;this.gateProof[kind]=0}
   else this.maybeFault('gate',null,{gate:kind})
   record(this,(kind==='entry'?'ENTRY':'EXIT')+' GATE '+(this[kind]?'OPEN':'CLOSED'));this.event('gate')
   return true
  }
 
+ // Announcements are communications, never electrical permissives.
+ stow(p){
+  if(!p.item||p.stored)return false
+  let slot=0
+  while(this.binItems.some(b=>b.slot===slot))slot++
+  this.binItems.push({item:p.item,id:p.id,slot})
+  p.stored=true
+  return true
+ }
+ announce(key){
+  if(!['welcome','items','bars','wait','exit','close'].includes(key))return false
+  this.announcements++
+  this.pa={key,at:this.time,until:this.time+7}
+  this.event('pa:'+key)
+  if(key==='items'||key==='bars'){
+   for(const c of this.held)for(const x of c.seats){
+    const p=x.p
+    if(!p||p.rode||p.refusal||x.checked||p.cooperation<.36)continue
+    p.response={key,at:this.time+2.1+1.7*(1-p.cooperation)}
+   }
+  }
+  if(key==='wait'){
+   for(const c of this.cars)if(c.waiting>10||this.tech||this.weatherHold){
+    for(const x of c.seats)if(x.p){
+     if(!x.p.reassuredUntil||x.p.reassuredUntil<this.time)this.reassured++
+     x.p.reassuredUntil=this.time+45
+    }
+   }
+  }
+  return true
+ }
+ autoPage(key){
+  if(this.role!=='operator'&&(!this.pa||this.time>this.pa.until))this.announce(key)
+ }
  // Incidents belong to people, never to a PLC seat switch.
  requestHelp(c,i,reason){
   if(this.incident)return
@@ -373,6 +411,7 @@ export class DemonDrop{
    feed(this,'Guest ready for a fresh restraint check.')
   }else if(action==='unload'){
    m.awaitRelease=true
+   radio(this,'Platform','Release position '+(m.car.slot+1)+' for a guest exit. Hold dispatch.')
    feed(this,'Waiting for RESTRAINT RELEASE at position '+(m.car.slot+1)+'.')
    if(!x.locked)this.finishUnload()
   }else return false
@@ -397,7 +436,7 @@ export class DemonDrop{
   for(const c of this.cars){
    const waiting=c.mode!=='held'&&c.v<.005&&c.seats.some(x=>x.p)
    c.waiting=waiting?(c.waiting||0)+h:0
-   if(c.waiting>45&&!c.advised){c.advised=true;radio(this,'Lead','Vehicle '+(c.id+1)+' held. Check in with the riders.')}
+   if(c.waiting>45&&!c.advised){c.advised=true;this.autoPage('wait');radio(this,'Lead','Vehicle '+(c.id+1)+' held. Check in with the riders.')}
    if(c.waiting>150&&!c.supervised){c.supervised=true;radio(this,'Lead','Supervisor attending vehicle '+(c.id+1)+'.')}
    if(!waiting){c.advised=false;c.supervised=false}
    if(c.mode!=='held'||this.incident)continue
@@ -426,7 +465,7 @@ export class DemonDrop{
   if(reason){this.requestHelp(c,i,reason);return reason}
   let found=''
   if(x.bar<.97){x.bar=1;x.closed=true;found='Harness pushed down to the last click'}
-  if(x.p.item&&!x.p.stored){x.p.stored=true;this.binItems.push({item:x.p.item,id:x.p.id});found=(found?found+'; ':'')+x.p.item+' to the bin'}
+  if(this.stow(x.p)){found=(found?found+'; ':'')+x.p.item+' to the bin'}
   x.wear=(x.wear||0)+1
   if(this.faults.some(f=>f.active&&f.id==='prox'&&f.car===c.id&&f.seat===i))x.closed=false
   x.checked=true
@@ -554,10 +593,15 @@ export class DemonDrop{
   }
   serviceStep(this)
   for(const k of ['entry','exit']){
+   if(!this[k]&&this.gates[k]===1&&crossing(this.cars,k))continue
    this.gates[k]=Math.max(0,Math.min(1,this.gates[k]+(this[k]?1:-1)*h/.7))
    this.gateProof[k]=this.gates[k]>0?0:this.gateProof[k]+h
   }
   this.tiltHomeTime=this.tilt>0?0:this.tiltHomeTime+h
+  for(const pad of this.pairs){
+   pad.heat*=1-h/(this.wet?65:115)
+   pad.contact=0
+  }
   this.moveCars(h)
   for(const c of this.cars){
    const delta=(c.v-(c.lastV||0))/h
@@ -617,26 +661,23 @@ export class DemonDrop{
      if(!c.braking){
       this.trace(c,'brake');this.event('brake');c.braking=true
       this.wear.brakes+=c.mass/1500
-      // Reduced pickup margin in the wet. A short stop must physically
-      // lose speed upstream of the tyres, never teleport a car at pickup.
+      // A short stop is an excess clamping force in this model.
+      // Crossing the pickup sensor is a result, never the brake target.
       const short=this.forceShort||Math.random()<this.faultRate*(.02+this.wear.brakes*.00001)
       this.forceShort=false
-      c.stopX=geo.stopAt+(short?-1.25:.19)+(c.mass-1450)*.0004-(this.wet?.07:0)
+      c.clamp=short?1.064:1
+      c.brakeWork=0
      }
-     const left=c.stopX-runX,engagement=.47+.53*smooth((runX-geo.brakeFrom)/2.6)
-     const old=c.v
-     const drag=Math.min(12.5,(old*old)/(2*Math.max(.002,left)))*engagement
-     c.v=Math.max(0,old-h*drag)
-     c.d+=Math.min(Math.max(0,left),(old+c.v)*h/2)
-     if(left<.003||c.v<=.015){
-      c.v=0;c.pickup=true;this.trace(c,'pickup')
-      if(c.stopX<geo.stopAt){
+     const x=slow(c,this.pairs,runX,h,this.wet)
+     if(!c.v){
+      c.pickup=true;c.stopX=x;this.trace(c,'braked');this.event('padsOff')
+      if(x<geo.stopAt){
        c.stuck=true;this.raise('short',{car:c.id})
-      }
+      }else this.trace(c,'pickup')
      }
-    }else if(c.recovering&&c.stuck){
-     c.v=.18;c.d+=h*c.v
-     if(runX>=geo.stopAt){c.stuck=false;c.v=0}
+    }else if(c.recovering&&c.stuck&&this.rideRun){
+     c.v=.25;c.d+=h*c.v
+     if(runX+h*c.v>=geo.stopAt){c.stuck=false;c.v=0;this.trace(c,'pickup')}
     }else if(!c.stuck&&this.rideRun&&!this.blocked('tyre')){
      if(!c.rolled){
       c.rolled=true
@@ -738,6 +779,7 @@ export class DemonDrop{
  }
  // ---- Station: guests out, guests in.
  stationStep(h){
+  if(this.departures.length)walkAway(this,h)
   const held=this.held
   for(const c of held){
    const open=this.releasing(c)
@@ -746,14 +788,22 @@ export class DemonDrop{
     if(!x.locked&&(open||!x.p||x.p.rode))x.bar=Math.max(0,x.bar-h/1.2)
     if(!x.p)continue
     // In a weather hold, guests in a released car get off.
+    const p=x.p
+    if(p.response&&this.time>=p.response.at&&x.sit>=.72){
+     if(!p.rode&&!x.checked&&!p.refusal&&!p.noFit&&!p.obstruction){
+      if(p.response.key==='items'&&this.stow(p))feed(this,'Guest hands over '+p.item+' after the announcement.')
+      if(p.response.key==='bars'&&x.fit<1)x.fit=1
+     }
+     p.response=null
+    }
     if(!x.p.rode&&this.weatherHold&&!x.locked&&x.sit>=1)x.p.rode=true
     if(x.p.rode&&!x.locked){
-     if(x.bar<.05&&this.exit&&this.gates.exit===1){x.leave+=h/(6+.45*c.seats.indexOf(x)+(x.p.assistance?3:0));if(x.leave>=1){if(x.p.stored){const b=this.binItems.findIndex(o=>o.id===x.p.id);if(b>=0){this.binItems.splice(b,1);this.recovered++}}x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
+     const i=c.seats.indexOf(x)
+     if(x.bar<.05)leave(this,c,x,i,h,c.x+station.aisle,seatZ(i),station.fence)
     }else if(!x.p.rode){
-     if(this.marker?.p===x.p)continue
      if(this.time<x.boardAt)continue
      // Walk from the entry gate to the seat, climb in, pull the harness down.
-     x.sit=Math.min(1,x.sit+h/x.sitTime)
+     if(x.sit<1)enter(this,c,x,c.seats.indexOf(x),h)
      if(x.sit>=1&&!open&&x.bar<x.fit){
       const tooth=Math.floor(x.bar*9)
       x.bar=Math.min(x.fit,x.bar+h/(1.4+x.p.fear))
@@ -767,7 +817,7 @@ export class DemonDrop{
    }
   }
   // Boarding: each empty car in position takes the next group.
-  if(!this.exit&&!this.gates.exit&&!held.some(c=>c.seats.some(x=>x.p?.rode))&&this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){
+  if(!this.marker&&!this.exit&&!this.gates.exit&&!held.some(c=>c.seats.some(x=>x.p?.rode))&&this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){
    for(const c of this.stationCars){
     if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c))continue
     let n=Math.min(this.group,SEATS)
@@ -787,14 +837,14 @@ export class DemonDrop{
      p.leaveRide=chance>=.018&&chance<.025
      p.latePhone=chance>=.025&&chance<.034
      if(p.noFit||p.obstruction)x.fit=.8
-     x.boardAt=this.time+i*.72+(p.assistance?1.6:0)
-     x.sitTime=(6+Math.abs(12.6-geo.slots[c.slot])+seatZ(i))/p.pace+3+p.fear*2+(p.assistance?3:0)
+     x.boardAt=this.time+i*.14+(p.assistance?.45:0)
      p.rode=false;p.stored=false;p.boardedAt=this.time
      this.stats.served++;this.stats.wait+=Math.max(0,this.line.clock-p.joined)
      if(Math.random()<.22*(this.issueRate??1))p.item=items[Math.floor(Math.random()*items.length)]
      p.refusal=!!p.item&&complex&&p.cooperation<.05
      if(p.item)p.latePhone=false
-     if(!this.marker&&Math.random()<.05*(this.issueRate??1)){p.heightIn=demonDrop.minHeight-2+Math.floor(Math.random()*4);this.marker={p,car:c,seat:i,at:this.time};feed(this,'Guest at the '+demonDrop.minHeight+' in marker.',{who:'Guest',heard:true})}
+     if(!this.marker&&Math.random()<.05*(this.issueRate??1)){p.heightIn=demonDrop.minHeight-2+Math.floor(Math.random()*4);this.marker={p,car:c,seat:i,at:null};feed(this,'Guest at the '+demonDrop.minHeight+' in marker.',{who:'Guest',heard:true})}
+     approach(this,x,c.x+station.aisle,seatZ(i),station.fence)
     })
     c.loaded=true
    }
@@ -819,12 +869,12 @@ export class DemonDrop{
  // The height marker at the entrance. The simulated attendant measures correctly.
  decideHeight(choice){
   const m=this.marker
-  if(!m)return false
+  if(!m||m.at===null)return false
   if(choice==='measure'){m.measured=true;feed(this,'Second measurement · '+m.p.heightIn+' inches');return true}
   const x=m.car.seats[m.seat],short=m.p.heightIn<demonDrop.minHeight
   const refuse=choice?choice==='refuse':short
   if(refuse){
-   if(x.p===m.p){x.p=null;x.sit=0;x.bar=0}
+   if(x.p===m.p){if(x.inbound)returnToMidway(this,x);x.p=null;x.sit=0;x.bar=0;x.inbound=null}
    this.line.departed++
    if(!short)noteConduct(this,'heightRefused',m.p.heightIn+' in','attendant')
    feed(this,short?'Guest measured '+m.p.heightIn+' in and is turned away at the marker.':'The guest measured '+m.p.heightIn+' in. The family leaves upset.')
@@ -869,7 +919,7 @@ export class DemonDrop{
    if(this.incident&&seatSide(this.incident.seat)===side&&!this.weatherHold){
     crew.task='';crew.walking=false;continue
    }
-   if(side===0&&this.marker&&this.time-this.marker.at>2.5)this.decideHeight()
+   if(side===0&&this.marker?.at!=null&&this.time-this.marker.at>2.5)this.decideHeight()
    const gate=k=>{this.gate(k);crew.wait=.8+Math.random()*.6}
    if(!crew.wait&&crew.task!=='check'){
     // The unload side opens its gates while released riders get off; the
@@ -880,6 +930,7 @@ export class DemonDrop{
      if(!back.length&&this.exit){gate('exit');continue}
     }else{
      if(!back.length&&!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
+     if(!this.entry&&this.boarding){gate('entry');continue}
      if(this.entry&&(back.length||!empty.length||!lineReady||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
     }
    }
@@ -921,7 +972,18 @@ export class DemonDrop{
   this.aiWait=Math.max(0,(this.aiWait||0)-h)
   if(this.role!=='operator'&&!this.aiWait){
    const act=(k,a)=>{this.command(k,a);this.aiWait=.9+Math.random()*.8}
+   if(!this.power)return
    if(this.alarm)return act('ack')
+   // In the attendant/visitor roles the simulated operator waits for
+   // every maintained stop to clear before acknowledging a restart.
+   if(this.canReset&&(!this.tech||this.tech.phase==='Verify')){
+    if(this.resetAfter==null){
+     this.resetAfter=this.time+5
+     radio(this,'Booth','All stops released. Holding for a restart check.')
+    }else if(this.time>=this.resetAfter){this.resetAfter=null;return act('reset')}
+    return
+   }
+   this.resetAfter=null
    if(this.incident?.awaitRelease&&this.run)return act('release',this.incident.car.slot)
    if(!this.run)return
    if(!this.rideOn)return act('rideStart')

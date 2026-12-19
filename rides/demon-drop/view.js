@@ -1,3 +1,5 @@
+import {locate,nextTicket} from './passenger.js'
+import {seatedAt,standingAt} from './platform.js'
 // Demon Drop in three.js: an Intamin first-generation Freefall. A braced steel
 // tower holds the lift inside and the vertical drop track on its front face;
 // the drop track bends through a 33 ft curve into an elevated runout lined with
@@ -7,10 +9,11 @@
 // published descriptions; member sizes, bracing pattern, colours and the
 // station details are a reconstruction (see REALISM.md).
 import * as T from 'three'
+import {brakeRun,fin} from './brakes.js'
 import {guides} from './motion.js'
 import {structure} from './structure.js'
 import {surrounds} from './surrounds.js'
-import {cabinKit,cabinHarness} from './cabin.js'
+import {cabinKit,cabinHarness,riderBody} from './cabin.js'
 import {logo} from './artwork.js'
 import {createDesk,panelView} from './desk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
@@ -349,10 +352,10 @@ export function view(canvas){
  for(const x of [gateX(1)-1.35,gateX(2)-1.35,23.6,28,32.4,36.8,41.2,45.4])portal(x,railY-.9)
  // Fin brakes: caliper pairs either side of each fin, with their air cylinders.
  const calipers=[]
- for(let x=Math.max(runStart+.6,brakeFrom);x<stopAt;x+=1.6)for(const z of [-.45,.45]){
+ for(const [pair,{x}] of brakeRun(geo).entries())for(const z of [-fin.offset,fin.offset]){
   for(const side of [-1,1]){
    const jaw=B(track,brakeC,x,railY+.02,z+side*.11,1.1,.24,.1,{m:.5,prof:metal})
-   jaw.userData.keep=true;calipers.push({jaw,z,side,x})
+   jaw.userData.keep=true;calipers.push({jaw,z,side,pair})
   }
   B(track,yellow,x,railY-.16,z,1.0,.1,.34)
   beam(track,0x9aa0a6,[x,railY-.12,z+.2],[x,railY-.12,z+.42],.07,.07,{round:true,prof:metal,shadow:false})
@@ -395,19 +398,42 @@ export function view(canvas){
   const o=beam(track,c,[0,0,0],[0,1,0],.14,.14,{round:true,m:.68,prof:metal});o.userData.keep=true;return o
  }))
  for(const b of cylBase)B(track,concrete,b.x,.2,b.z,.7,.4,.6)
- // Pickup drive and transfer deck follow the rotating frame.
- for(let x=stopAt-.08;x<runEnd;x+=.78){
-  const moving=x>tiltX
-  const rotor=pulley(moving?tilt:track,moving?x-tiltX:x,moving?tr+.03:railY+.03,0,.24,.19,rubber)
-  drives.push({rotor,r:.24,x,moving})
+ // The tyre tread contacts the .21 m deep cabin backplate. Each
+ // drive runs in a fork with a through axle, outboard gearbox and bed.
+ // The centre carrier folds to the side before upright set-down. This
+ // support detail is inferred, not documented mechanical hardware.
+ const liftOff=new T.Group(),carrier=new T.Group()
+ liftOff.userData.keep=true;tilt.add(liftOff);liftOff.add(carrier)
+ const hingeZ=2.12,hingeY=tr-.61
+ liftOff.position.set(0,hingeY,hingeZ);carrier.position.set(0,-hingeY,-hingeZ)
+ function driveBox(parent,x,localX,y,r,width){
+  const rotor=pulley(parent,localX,y,0,r,width,rubber)
+  drives.push({rotor,r,x})
+  beam(parent,galv,[localX,y,-.27],[localX,y,.32],.045,.045,{round:true,prof:metal})
+  for(const side of [-1,1]){
+   const z=side*(width*.5+.073)
+   B(parent,trackC,localX,y-.16,z,.18,.42,.07)
+   wheel(parent,galv,localX,y,z,.081,.09)
+  }
+  B(parent,0x455765,localX,y-.05,.3,.212,.26,.11)
+  B(parent,trackC,localX,y-.38,.054,.44,.094,.61)
  }
+ driveBox(track,stopAt-.08,stopAt-.08,runY-.45,.24,.19)
+ B(carrier,trackC,2.17,tr-.486,0,3.38,.17,.27)
+ for(const u of [.79,3.16]){
+  beam(carrier,towerC,[u,tr-.48,0],[u,hingeY,hingeZ],.15,.15)
+  B(tilt,trackC,u,hingeY+.17,hingeZ,.32,.48,.17)
+  B(tilt,trackC,u,tr-.32,2,.22,.18,.38)
+  wheel(tilt,galv,u,hingeY,hingeZ,.108,.43,'x')
+ }
+ for(let x=stopAt+.7;x<runEnd;x+=.78)driveBox(carrier,x,x-tiltX,tr,.24,.19)
  // End of the runout beyond the tilt section: fixed rails and the drive
  // tyres that take the car past the section and push it back, a portal and
  // an end stop.
  const e0=runEnd+.32,e1=runEnd+overrun+.5
  for(const z of [-1.45,1.45]){B(track,trackC,(e0+e1)/2,railY,z,e1-e0,.215,.32);B(track,0x888987,(e0+e1)/2,railY+.116,z,e1-e0,.034,.315,{m:.67,prof:metal})}
  B(track,trackC,(e0+e1)/2,railY-.62,0,e1-e0,.5,.42)
- for(let x=e0+.3;x<e1;x+=.75){drives.push({rotor:pulley(track,x,railY+.08,0,.3,.24,rubber),r:.3,x});B(track,0x3b4148,x,railY-.22,.32,.4,.3,.25)}
+ for(let x=e0+.3;x<e1;x+=.75)driveBox(track,x,x,runY-.51,.3,.24)
  for(const x of [e0+.5,e1-.2]){
   for(const z of [-2.4,2.4]){B(track,towerC,x,(railY-.3)/2,z,.32,railY-.3,.32);B(track,concrete,x,.25,z,.85,.5,.85,{shadow:false})}
   B(track,towerC,x,railY-.36,0,.36,.36,5.1)
@@ -427,14 +453,14 @@ export function view(canvas){
  const gravel=new T.MeshStandardMaterial({color:0x6e6b65,map:speckle,roughness:1})
  B(track,gravel,tcx,.015,0,tl,.03,3.6,{shadow:false})
  for(let x=tx0+.3;x<lowEnd;x+=1.15){
-  B(track,towerC,x,.075,0,.16,.11,2.5,{shadow:false})
+  for(const side of [-1,1])B(track,towerC,x,.075,side*.695,.16,.11,1.11,{shadow:false})
   for(const z of [-1.15,1.15])B(track,0x4a5054,x,.035,z,.3,.02,.3,{m:.4,shadow:false})
  }
  for(const z of [-.95,.95])B(track,black,tcx,.17,z,tl,.08,.12,{m:.35,shadow:false})
  B(track,black,tcx,-.02,0,tl,.14,.26,{m:.35,shadow:false})
- B(track,galv,tcx,.045,0,tl,.02,.17,{m:.6,prof:metal})
+ B(track,galv,tcx,lowY-.188-.117-.01,0,tl,.02,.17,{m:.6,prof:metal})
  for(let x=liftX+.4;x<lowEnd;x+=2.3){
-  drives.push({rotor:pulley(track,x,lowRailY+.13,.3,.22,.18,rubber),r:.22,x,low:true})
+  drives.push({rotor:pulley(track,x,lowRailY+.078,.3,.22,.18,rubber),r:.22,x,low:true})
   B(track,0x3b4148,x,lowRailY-.02,.3,.42,.24,.24)
   B(track,0x2c3136,x,lowRailY+.02,.56,.3,.3,.22)
  }
@@ -910,9 +936,27 @@ export function view(canvas){
   const ratio=post.scale()*Math.min(1.75,devicePixelRatio,Math.sqrt(1700000/(w*h)))
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h;cam.updateProjectionMatrix()
  }
+ let rideSeat=0,pinned=null,ticket=null,guest=null,previousView=null
+ function seatedBlend(x){
+  return x.leave>0?smooth(x.leave/standingAt):x.p?.rode?0:1-smooth((x.sit-seatedAt)/(1-seatedAt))
+ }
  function camera(s,role){
+  guest=null
+  if(mode==='guest'){
+   guest=locate(s,ticket)
+   if(!guest){ticket=nextTicket(s);guest=locate(s,ticket)}
+   rideCar=guest?.c||null
+   if(guest?.c)rideSeat=guest.i
+  }
   cam.up.set(0,1,0)
-  if(mode==='runout'){
+  if(mode==='guest'&&!rideCar){
+   const at=guest?.at||{x:12.6,z:-7.5,heading:0}
+   const bob=s.reducedMotion||!guest?0:.022*Math.min(1,guest.v)*Math.sin(guest.d*10.8)
+   const h=at.heading+look.yaw
+   cam.position.set(at.x,groundY(at.x,at.z)+1.64+bob,at.z)
+   cam.lookAt(at.x+Math.sin(h),cam.position.y-.09+look.pitch,at.z+Math.cos(h))
+   cam.fov=78*look.dist**.28
+  }else if(mode==='runout'){
    cam.position.set(51+look.yaw*6,4.7+look.pitch*8,-9*look.dist);cam.lookAt(47,3.1,0);cam.fov=52
   }else if(mode==='platform'){
    booth.updateWorldMatrix(true,false)
@@ -925,9 +969,9 @@ export function view(canvas){
    const a=-1.3+look.yaw,r=69*look.dist*Math.max(1,1.23/cam.aspect)
    cam.position.set(24+Math.cos(a)*r,9+r*.28+look.pitch*30,Math.sin(a)*r)
    cam.lookAt(24,15,0);cam.fov=48
-  }else if(mode==='ride'||mode==='follow'){
-   // From the outside seat of the car furthest along its ride.
-   if(!rideCar||!s.cars.includes(rideCar)||rideCar.mode==='held'&&rideCar.seats.every(x=>!x.p||x.p.rode)){
+  }else if(mode==='ride'||mode==='follow'||mode==='guest'){
+   if(mode!=='guest'&&pinned!=null)rideCar=s.cars[pinned]
+   if(!rideCar||!s.cars.includes(rideCar)){
     rideCar=['drop','top','lift','right'].map(k=>s.cars.find(c=>c.sec===k)).find(Boolean)||s.waiting[0]||s.cars.find(c=>c.seats.some(x=>x.p))||s.stationCars.find(Boolean)||s.cars[0]
    }
    const cp=carPose(rideCar),axis=V(0,0,1)
@@ -939,13 +983,17 @@ export function view(canvas){
     cam.position.set(cp.x+Math.cos(az)*r,cp.y+1.63+look.pitch*4,Math.sin(az)*r)
     cam.lookAt(cp.x+.45-1.5*Math.sin(cp.tilt),cp.y+1.16,0);cam.fov=55
    }else{
-    const local=V(seatX+.39,1.62,seatZ(0)-.05).applyAxisAngle(axis,cp.tilt)
+    const x=rideCar.seats[rideSeat]
+    const w=mode==='guest'&&rideCar.mode==='held'?seatedBlend(x):0
+    const angle=pi/2*smooth((w-.61)/.39)-look.yaw
+    const local=V(lerp(seatX+.37+.05*smooth(-look.pitch),aisleX,smooth(w)),1.61+.12*Math.sin(pi*w)+w*.03,seatZ(rideSeat)).applyAxisAngle(axis,cp.tilt)
     cam.position.set(cp.x+local.x,cp.y+local.y,local.z)
-    const rumble=s.reducedMotion?0:.0018*rideCar.v*Math.sin(rideCar.d*4.43)+.024*Math.min(4,(rideCar.loadG||1)-1)
-    if(!s.reducedMotion)cam.position.add(V(-.0018*(rideCar.acceleration||0),-.008*(rideCar.loadG-1||0),0).applyAxisAngle(axis,cp.tilt))
-    const fwd=V(1,-.135+look.pitch+rumble*.25,-look.yaw).normalize().applyAxisAngle(axis,cp.tilt)
+    const rumble=s.reducedMotion?0:.0013*rideCar.v*Math.sin(rideCar.d*4.43)+.013*Math.min(4,(rideCar.loadG??1)-1)
+    if(!s.reducedMotion)cam.position.add(V(-.0018*(rideCar.acceleration||0),-.008*((rideCar.loadG??1)-1),0).applyAxisAngle(axis,cp.tilt))
+    const pitch=-.23+look.pitch+rumble*.25-.21*Math.sin(w*pi)
+    const fwd=V(Math.cos(angle)*Math.cos(pitch),Math.sin(pitch),Math.sin(angle)*Math.cos(pitch)).applyAxisAngle(axis,cp.tilt)
     cam.up.applyAxisAngle(axis,cp.tilt)
-    cam.lookAt(cam.position.clone().add(fwd));cam.fov=70*look.dist**.28
+    cam.lookAt(cam.position.clone().add(fwd));cam.fov=80*look.dist**.28
    }
   }else{
    // The operator looks down the station toward the tower, at the riders'
@@ -980,20 +1028,6 @@ export function view(canvas){
   cam.updateProjectionMatrix()
  }
 
- // Where a guest walks between the load area and a seat, and out the exit.
- function walkTo(k,i,u,out){
-  // In through the load-side gate and across the car's floor in front of the
-  // seats; out across it to the unload-side gate. Nobody steps on the track.
-  const gx=gateX(k),z=seatZ(i)
-  const pts=out?[[gx,z],[gx,fenceZ+.6],[gx+1.5,spots.exitWalk],[30,spots.exitWalk]]
-   :[[...spots.queueHead],[gx,-fenceZ-1.2],[gx,z]]
-  const lens=pts.slice(1).map((p,j)=>Math.hypot(p[0]-pts[j][0],p[1]-pts[j][1])),total=lens.reduce((a,b)=>a+b,0)
-  let d=u*total,j=0
-  while(j<lens.length-1&&d>lens[j]){d-=lens[j];j++}
-  const a=pts[j],b=pts[j+1],t=Math.min(1,d/lens[j])
-  return {x:lerp(a[0],b[0],t),z:lerp(a[1],b[1],t),heading:Math.atan2(b[0]-a[0],b[1]-a[1])}
- }
-
  // ---- Draw a frame from the simulation state.
  function draw(s,role){
   resize()
@@ -1004,7 +1038,13 @@ export function view(canvas){
   // Sun, sky and weather.
   const day=s.daylight??1,storm=!!s.weatherHold||s.weather==='rain'||s.weather==='storm'&&!!s.storm&&t>s.storm.strikes[0]-200
   sky.material.uniforms.daylight.value=day*(storm?.55:1);sky.material.uniforms.rain.value=storm?1:0;sky.material.uniforms.time.value=t
-  sun.intensity=3.4*day*(storm?.25:1);fill.intensity=.18+.25*day
+  // Approximate summer sun path. Keep the light and visible disk aligned.
+  const solar=pi*((s.hour??11)-5.5)/15
+  const sunlight=sky.material.uniforms.sun.value
+  sunlight.set(-Math.cos(solar),Math.max(.06,.91*Math.sin(solar)),.43).normalize()
+  sun.color.setRGB(1,.6+.32*day,.36+.47*day)
+  sun.intensity=day*(storm?.65:1.6+1.88*sunlight.y);fill.intensity=.18+.25*day
+  scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   scene.fog.density=storm?.006:.0028
   rain.visible=storm&&(s.weather==='rain'||!!s.weatherHold);rain.position.copy(cam.position)
   if(rain.visible){const a=drops.attributes.position;for(let i=1;i<a.array.length;i+=3)a.array[i]=((a.array[i]-ms*.022)%70+70)%70;a.needsUpdate=true}
@@ -1016,7 +1056,8 @@ export function view(canvas){
   for(const l of lightStrips)l.material.emissiveIntensity=day<.65?1.6:0
 
   sway(t)
-  // Cars.
+  // Restore a full mesh before changing views or replacing a passenger.
+  if(previousView){previousView.mesh.geometry=previousView.full;previousView=null}
   s.cars.forEach((c,k)=>{
    const v=cars[k],cp=carPose(c)
    // Running vibration: guide wheels on the drop, fin brakes on the runout,
@@ -1033,22 +1074,30 @@ export function view(canvas){
     const check=t-(x.testAt??-5)
     const tug=check>0&&check<.72?.045*Math.sin(check*pi/.72)**2:0
     seat.arm.rotation.x=(x.bar-1)*1.34-tug
-    seat.arm.visible=!(mode==='ride'&&c===rideCar&&i===0)
-    // In the Ride view you are the guest in seat 1 of the car you follow.
-    const show=!!x.p&&(!atStation||x.p.rode?x.leave<=.32:x.sit>=.72)&&!(mode==='ride'&&c===rideCar&&i===0)
+    const first=(mode==='ride'||mode==='guest')&&c===rideCar&&i===rideSeat
+    // The seated mesh takes over when the walker reaches the footwell.
+    const show=!!x.p&&(!atStation||(x.p.rode?x.leave<=standingAt:x.sit>=seatedAt))
     seat.fig.mesh.visible=show;seat.fig.root.visible=show
     if(!show)return
-    const w=atStation?(x.leave>0?smooth(x.leave/.32):x.p.rode?0:1-smooth((x.sit-.72)/.28)):0
+    const w=atStation?seatedBlend(x):0
     // Blend the platform walker into the seated rig over the step and grate.
-    seat.passenger.position.set(0,.036*Math.sin(pi*smooth((w-.24)/.76)),(aisleX-seatX-.29)*smooth(w))
-    seat.passenger.rotation.y=!x.p.rode?-pi*smooth((w-.67)/.33):0
+    const yaw=-pi/2*smooth((w-.61)/.39)
+    // Turn around the hips after stepping into the footwell, not the
+    // seat hinge. At the handoff the walker and seated rig face +Z.
+    seat.passenger.position.set(-.29*Math.sin(yaw),.036*Math.sin(pi*smooth((w-.24)/.76)),(aisleX-seatX-.29)*smooth(w)+.29*(1-Math.cos(yaw)))
+    seat.passenger.rotation.y=yaw
     const g=c.loadG??1
     // Some guests rest their hands after the attendant checks them.
     // Others keep hold through the entire cycle.
     const settle=x.p.id%3===0&&x.checked&&c.sec==='track'?smooth((check-.8)/.65):0
     const grasp=smooth((x.bar-.18)/.48)*(1-settle)
-    poseRider(seat.fig,{harness:cabinHarness,turn:seat.arm.rotation.x,walk:w,ticket:x.p.id,p:x.p,t,bar:x.bar,slot:{bar:x.bar*(1-settle),reach:grasp},g,lean:.012*Math.sin(t+i)+.015*Math.min(3,g-1),look:c.sec==='top'?-.18-.2*x.p.fear:c.waiting>30?.25*Math.sin(t*.9+i):0,
+    poseRider(seat.fig,{harness:cabinHarness,turn:seat.arm.rotation.x,walk:w,ticket:x.p.id,p:x.p,t,bar:x.bar,slot:{bar:x.bar*(1-settle),reach:grasp},g,lean:.012*Math.sin(t+i)+.015*Math.min(3,g-1),look:c.sec==='top'?-.18-.2*x.p.fear:c.waiting>30?(x.p.reassuredUntil>t?.08:.27)*Math.sin(t*.9+i):0,
      prop:x.p.item&&!x.p.stored&&atStation?x.p.item:null,hidden:false,moving:false})
+    if(first){
+     const mesh=seat.fig.mesh,full=mesh.geometry
+     previousView={mesh,full}
+     mesh.geometry=riderBody(seat.fig)
+    }
    })
   })
   // Lift carriage follows the car in the lift, waits at the top while the car
@@ -1068,10 +1117,9 @@ export function view(canvas){
    sheaves[i].rotation.z=carriageY/.42
    returns[i].position.set(hoistX-.42,(y1+y2)/2,r.position.z);returns[i].scale.y=y1-y2
   }
-  const brakeX=falling?.braking?carPose(falling).x:-99
   for(const pad of calipers){
-   const contact=smooth((brakeX-pad.x+.8)*2)*smooth((pad.x+2.8-brakeX)*2)
-   pad.jaw.position.z=pad.z+pad.side*(.11-.046*contact)
+   const n=s.pairs[pad.pair].contact
+   pad.jaw.position.z=pad.z+pad.side*lerp(.11,.05+fin.thickness/2,smooth(n*3))
   }
   for(const drive of drives){
    const c=s.cars.find(c=>drive.low?c.sec==='track'&&Math.abs(c.x+.8-drive.x)<1.22:
@@ -1080,13 +1128,12 @@ export function view(canvas){
    const direction=drive.low||c?.sec==='right'&&c.d>geo.transfer.out?-1:1
    const slip=s.blocked('tyre')&&!drive.low&&s.rideRun?.52:0
    const speed=slip||(c?.v||0)*(s.wet?1.06:1)
-   // Moving pickup rollers retract before the cabin leaves the frame.
-   if(drive.moving)drive.rotor.position.y=tr+.03-.73*smooth((s.tilt-.72)/.25)
    drive.rotor.rotation.z-=direction*dt*speed/drive.r
    drive.rotor.scale.y=1-Math.min(.034,speed*.035)
   }
   // The tilt section flips with the car on it, and back up once it is empty.
   const ta=tiltAngle(s.tilt*geo.transfer.flip)
+  liftOff.rotation.x=-pi*.615*smooth((s.tilt-.12)/.55)
   tilt.rotation.z=-ta
   for(const [k,b] of cylBase.entries()){
    const mount=V(ram.crank,0,b.z).applyAxisAngle(V(0,0,1),-ta).add(tilt.position);mount.z=b.z
@@ -1102,35 +1149,43 @@ export function view(canvas){
   used.clear()
   const line=s.line,all=[...line.people.map(p=>[p,line.path.at(p.d)]),...line.fast.map(p=>[p,line.fastSpot(p.d)])]
   for(const [p,at] of all){
+   if(guest?.p===p)continue
    if(Math.hypot(at.x-cam.position.x,at.z-cam.position.z)>75)continue
    const fig=person('q'+p.id,lookFor(p.id,p))
-   fig.root.position.set(at.x,0,at.z);fig.root.rotation.y=at.heading
+   fig.root.scale.setScalar(1);fig.root.position.set(at.x,0,at.z);fig.root.rotation.y=at.heading
    fig.hold(null)
-   if(p.v>.15)walkPose(fig,(p.walk=(p.walk||0)+ms*.001*p.v*5.4),Math.min(1,p.v/1.2))
+   if(p.v>.15)walkPose(fig,-p.d*5.4,Math.min(1,p.v/1.2))
    else standPose(fig,t,p.id)
   }
-  // Guests walking from the load area to a seat, and from a seat to the exit.
-  s.stationCars.forEach((c,k)=>{
-   if(!c)return
-   c.seats.forEach((x,i)=>{
-    if(!x.p)return
-    let at,u,moving
-    if(!x.p.rode&&x.sit<.72){
-     if(s.marker?.p===x.p){at={x:12.25,z:-fenceZ-1.1,heading:-pi/2};moving=false}
-     else{
-      u=x.sit/.72;at=walkTo(k,i,u,false);moving=u>0&&u<1
-      if(!moving)at.x+=.56*i
-     }
-    }else if(x.p.rode&&x.leave>.32){u=(x.leave-.32)/.68;at=walkTo(k,i,u,true);moving=u<1}
-    else return
-    const fig=person('w'+x.p.id,lookFor(x.p.id,x.p))
-    fig.root.position.set(at.x,groundY(at.x,at.z),at.z)
-    fig.root.rotation.y=at.heading
-    fig.hold(x.p.item&&!x.p.stored?x.p.item:null)
-    if(moving)walkPose(fig,(u||0)*9*5.4,.8)
-    else standPose(fig,t,x.p.id,{look:-.3})
-   })
-  })
+  // Independent passing parties keep walking past the entrance even
+  // when admissions stop. Limit the extra rigs in distant views.
+  for(let k=0;k<Math.min(12,Math.ceil(8*(s.demand||.6)));k++){
+   const side=k%2?1:-1,pace=1.17+(k%4)*.105
+   const phase=(t*pace+17.6*k+Math.sin(k*5))%58
+   const px=side>0?33+phase:91-phase,pz=-12.5+side*.84+Math.sin(k)*.28
+   if(Math.hypot(px-cam.position.x,pz-cam.position.z)>40||px<34)continue
+   const fig=person('mid'+k,lookFor(41+k))
+   fig.root.scale.setScalar(1);fig.root.position.set(px,.035,pz);fig.root.rotation.y=side*pi/2
+   fig.hold(null);walkPose(fig,phase*5.4,.92)
+  }
+  function platformGuest(p,at,r,item){
+   if(guest?.p===p)return
+   const fig=person('w'+p.id,lookFor(p.id,p))
+   const measuring=s.marker?.p===p
+   fig.root.scale.setScalar(measuring?p.heightIn*.0254/fig.height:1)
+   fig.root.position.set(at.x,groundY(at.x,at.z),at.z)
+   fig.root.rotation.y=at.heading
+   fig.hold(item||null)
+   if(r?.v>.08)walkPose(fig,r.d*5.4,Math.min(1,r.v/1.15))
+   else standPose(fig,t,p.id,{look:-.3})
+  }
+  for(const c of s.held)for(const x of c.seats){
+   const p=x.p
+   if(!p)continue
+   const r=p.rode?x.leave>standingAt&&x.outbound:x.sit<seatedAt&&x.inbound
+   if(r)platformGuest(p,r.at(r.d),r,!p.stored&&p.item)
+  }
+  for(const r of s.departures)platformGuest(r.p,r.at(r.d),r,r.p.returned&&r.p.item)
   for(const f of pool)if(!used.has(f)){f.fig.root.visible=false;f.free=true;f.key=null}
   techFig.root.visible=!!s.tech
   if(s.tech){
@@ -1168,7 +1223,7 @@ export function view(canvas){
  vane.rotation.y=2.2+.25*Math.sin(t*.31)+.12*Math.sin(t*1.7)
  // Loose articles in the rack, one per cubby.
  binSlots.forEach((m,i)=>{
-  const it=s.binItems[i],look=it&&itemLook[it.item]
+  const it=s.binItems.find(item=>item.slot===i),look=it&&itemLook[it.item]
   m.visible=!!look
   if(look){m.material.color.setHex(look[0]);m.scale.set(look[1],look[2],look[3]);m.position.set(m.userData.at[0],m.userData.at[1]+look[2]/2,m.userData.at[2])}
  })
@@ -1182,6 +1237,7 @@ export function view(canvas){
   sky.position.copy(cam.position)
   const wide=mode==='tower'||mode==='free'
   followShadow(sun,wide?V(18,12,0):V(cam.position.x-3,cam.position.y,cam.position.z),wide?48:mode==='post'?18:23)
+  sun.position.copy(sun.target.position).addScaledVector(sunlight,140)
   post.render(ms,now/1000)
  }
  const panel=panelView(panelFrame),ray=new T.Raycaster()
@@ -1201,9 +1257,16 @@ export function view(canvas){
    return desk3.pick(ray)
   },
   renderPanel:panel.render,
-  setMode(m){if(!['follow','ride'].includes(m))rideCar=null;mode=m;look.yaw=look.pitch=0;look.dist=1},
+  setMode(m){
+   if(!['follow','ride'].includes(m)||mode==='guest'){rideCar=null;pinned=null;rideSeat=0}
+   if(m!=='guest'){ticket=guest=null}
+   mode=m;look.yaw=look.pitch=0;look.dist=1
+  },
+  track(id,seat){if(id!==pinned)rideCar=null;pinned=id;rideSeat=seat},
+  get guest(){return guest},
+  get seat(){return rideSeat},
   get mode(){return mode},
-  get tracked(){return mode==='follow'||mode==='ride'?rideCar:null},
+  get tracked(){return ['ride','follow','guest'].includes(mode)?rideCar:null},
   drag(dx,dy){look.yaw-=dx*.004;look.pitch=Math.max(-.9,Math.min(.9,look.pitch-dy*.003))},
   zoom(k){look.dist=Math.max(.3,Math.min(2.2,look.dist*k))},
   setQuality(q){post.setMode(q)},

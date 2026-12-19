@@ -21,7 +21,7 @@ for(const [name,settings] of cases){
  let state=seed
  Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
  const s=newShift({role:'staff',hour:13,...settings})
- const wait=[],docked=[],hangs=[],intervals=[],trips=[],loads=[0,0,0,0,0]
+ const stops=[],wait=[],docked=[],hangs=[],intervals=[],trips=[],loads=[0,0,0,0,0]
  const take=s.line.take.bind(s.line)
  s.line.take=n=>{
   const party=take(n)
@@ -41,6 +41,10 @@ for(const [name,settings] of cases){
   trip[phase]=s.time
   if(phase==='hoist')docked.push(s.time-trip.dispatch)
   if(phase==='release')hangs.push(s.time-trip.hang)
+  if(phase==='braked'){
+   assert(c.stopX>geo.brakeFrom&&c.stopX<geo.runEnd&&c.brakeWork>0)
+   stops.push(c.stopX)
+  }
   if(phase==='station'&&trip.dispatch!=null)trips.push(s.time-trip.dispatch)
   previous.set(c.id,trip)
  }
@@ -61,6 +65,7 @@ for(const [name,settings] of cases){
   if(s.closed)break
  }
  const stats={name,dispatches:s.cycles,riders:s.riders,peakMph:+(maxV*2.23694).toFixed(2),tested:s.tested.size,
+  stopRangeM:stops.length?[+Math.min(...stops).toFixed(2),+Math.max(...stops).toFixed(2)]:null,
   faults:s.faults.map(f=>f.id),assistedExits:s.riderStats.removed,itemsReturned:s.recovered,stalledSeconds:stalls/10}
  assert.equal(loads.reduce((total,n,i)=>total+i*n,0),s.riders)
  console.log(JSON.stringify(stats))

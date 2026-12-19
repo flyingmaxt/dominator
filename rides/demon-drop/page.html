@@ -130,23 +130,49 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 .views{display:flex;max-width:98%;overflow:auto;gap:1px}
 .views button{padding:7px 9px}
 @media(max-width:980px){.views button{font-size:11px;padding:6px}.views{max-width:100%}}
+#cameraChoice{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);padding:5px 8px;display:flex;gap:8px;align-items:center;white-space:nowrap;color:#d7e4ee;font:12px var(--mono)}
+#cameraChoice select,#pageText{font:600 12px Arial,sans-serif;background:#233341;color:#f2f5f6;border:1px solid #546979;padding:6px;border-radius:5px}
+#stationPage{display:flex;gap:7px;margin:8px 0;align-items:center}
+#pageText{flex:1;min-width:0}
+#stationPage .crewbtn{width:auto;min-width:72px}
+#caption{font-size:13px;background:#101a25eb;max-width:min(85%,530px);position:absolute;left:50%;transform:translateX(-50%);padding:8px 10px;border-radius:6px;bottom:122px;pointer-events:none}
+#cameraChoice:has(#viewSeat:not([hidden])) ~ #feed{bottom:126px}
+#coaching[aria-pressed=true],#mute[aria-pressed=true]{background:#485f70;color:#fff}
+body.expert .stats,body.expert .status,body.passenger .status,body.passenger .stats,body.passenger #feed{display:none}
+body.passenger .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.passenger aside{display:none}
+body.passenger #caption{bottom:64px}
+body.passenger #cameraChoice{top:15px;bottom:auto}
+@media(max-width:820px){#cameraChoice{bottom:48px;padding:3px;font-size:11px}#caption{bottom:97px;font-size:11px}.views{width:max-content;max-width:98%}.views button{padding:7px 5px;font-size:10px}body.passenger #cameraChoice{top:8px}}
 </style></head><body>
 <header><div class="brand">DEMON <i>DROP</i><small>DORNEY PARK</small></div>
 <span id="job">Shift selection</span>
-<nav><div id="careerHud" hidden></div><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><a href="Dominator.html">Dominator</a><button id="speed" title="Simulation speed">1×</button><button id="help">Guide</button><button id="pause">Pause</button></div></nav></header>
+<nav><div id="careerHud" hidden></div><div class="counter">Cycles <b id="cycles">0</b></div><div class="counter">Riders <b id="riders">0</b></div><div class="tools"><button id="newShift">New shift</button><a href="Dominator.html">Dominator</a><button id="speed" title="Simulation speed">1×</button><button id="coaching" aria-pressed="false" title="Hide coaching and telemetry">Expert</button><button id="mute" aria-pressed="false">Mute</button><button id="help">Guide</button><button id="pause">Pause</button></div></nav></header>
 <div class="workspace">
 <main>
 <canvas id="scene" aria-label="Demon Drop. Drag to look around."></canvas>
 <div class="glass status" role="status"><h2 id="title">Choose a shift</h2><p id="hint"></p></div>
 <div class="glass stats"><div class="row">Car<b id="carNo">–</b><small></small></div><div class="row">Height<b id="height">0</b><small>ft</small></div><div class="row">Speed<b id="speedo">0</b><small>mph</small></div></div>
+<div id="cameraChoice" class="glass" hidden>
+ <span id="ticket" hidden></span>
+ <select id="viewCar" aria-label="Follow physical vehicle"><option value="">Auto</option></select>
+ <select id="viewSeat" aria-label="Seat"><option value="0">Seat 1</option><option value="1">Seat 2</option><option value="2">Seat 3</option><option value="3">Seat 4</option></select>
+</div>
+<div id="caption" aria-live="polite" hidden></div>
 <ol class="glass" id="feed" aria-live="polite" hidden></ol>
-<div class="glass views"><button data-view="post" aria-pressed="true">Post</button><button data-view="platform" aria-pressed="false">Platform</button><button data-view="tower" aria-pressed="false">Tower</button><button data-view="runout" aria-pressed="false">Return</button><button data-view="follow" aria-pressed="false">Follow</button><button data-view="ride" aria-pressed="false">Ride</button></div>
+<div class="glass views"><button data-view="post" aria-pressed="true">Post</button><button data-view="platform" aria-pressed="false">Platform</button><button data-view="tower" aria-pressed="false">Tower</button><button data-view="runout" aria-pressed="false">Return</button><button data-view="follow" aria-pressed="false">Follow</button><button data-view="ride" aria-pressed="false">Ride</button><button data-view="guest" aria-pressed="false">Guest</button></div>
 <div id="overlay" hidden><button id="resume">Resume</button></div>
 </main>
 <aside>
 <section id="opPanel">
  <div class="deskHeading"><h3>Operator console</h3><button id="deskZoom" aria-pressed="false">Enlarge panel</button></div>
  <div id="consoleMount"></div>
+ <section id="paSection">
+  <h3>Station PA</h3>
+  <div id="stationPage"><select id="pageText" aria-label="Station announcement">
+   <option value="welcome">Boarding</option><option value="items">Loose articles</option><option value="bars">Restraints</option><option value="wait">Delay</option><option value="exit">Unloading</option><option value="close">Closing</option>
+  </select><button id="broadcast" class="crewbtn">Announce</button></div>
+ </section>
  <h3>Maintenance phone</h3>
  <button class="crewbtn" id="callMaint">Call maintenance · T</button>
  <ol id="radioLog"></ol>
@@ -195,6 +221,7 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
  <div class="postlist" style="display:grid;gap:10px">
   <button data-job="operator"><span>Operator<small>Run the real Demon Drop console: ride and station start, restraint release and dispatch for each car, on the attendant's signal.</small></span></button>
   <button data-job="attendant"><span>Load attendant<small>Work the gates, check your six seats across three cars, mind the height marker, signal the operator.</small></span></button>
+  <button data-job="guest"><span>Ride as a guest<small>Join the line, board and ride with the crew running the shift.</small></span></button>
   <button data-job="staff"><span>Watch the crew<small>Both posts run themselves. Try the Ride view.</small></span></button>
  </div>
  <small class="note">The console and procedure are a game reconstruction. See the guide for what is known about the ride and what is assumed.</small>
@@ -209,6 +236,8 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
  <p><b>Attendant.</b> There are two attendants, one on each platform; the track runs between them. You are on the load side: guests come through your entry gates (G), cross the car's floor and take their seats; riders coming back leave through the unload side, where your partner works the exit gates. Open the entry gates to let the next groups in and close them once all three cars are seated. Mind the height marker. Check your side's two seats in all three cars, empty seats included (K, or click a seat): you walk to the car and push each harness to the last click. Then go to your safe zone at the tower end of the platform (Z), hold ENABLE (hold N, or click to hold it) and give the thumbs up (H). Leaving the safe zone lets go of ENABLE. Show a closed fist after you fix an issue. Stop (crossed arms) warns the operator off, and the E-STOP on your safe-zone panel (X) stops the ride.</p>
  <p><b>Shift log &amp; maintenance.</b> Open the log below the phone to track physical vehicle numbers, opening coverage, unresolved faults and repairs. Technicians normally work automatically. Choose repairs during inspection for a hands-on shift. After a repair, cycle empty cars until the proof car returns. A simulated evacuation requires a latched stop and a vehicle held for three minutes. Sandbox scenarios are fictional and unavailable during career shifts.</p>
  <p><b>Guests.</b> A rider may need help, want to leave or be unable to fit safely. Check the seat, assist or request an exit, then have the operator release that position. Both sides recheck the car. Watch for a phone after the all-clear.</p>
+ <p><b>Guest and Ride views.</b> Guest follows one visitor from the queue to the midway. It follows another visitor when that trip ends. Ride and Follow let you select a physical vehicle and seat. Drag to look down at the harness, or scroll to change zoom.</p>
+ <p><b>Station PA.</b> Select a message and press Announce. Some guests respond to a reminder about phones or restraints. Still check every seat. Expert hides the coaching and telemetry overlays. Use the desk, crew and radio. Mute keeps captions visible.</p>
  <p><b>Sources.</b> Published facts: 131 ft tower, 60 ft fall then 33 ft more while levelling out, six cars of four, 48 in minimum, three cars loaded at a time, the backwards roll to the tower, and the lift interlock. The cabins, steelwork and operator desk follow photos of Demon Drop. The control logic, station layout, timings and fault list are reconstructions. REALISM.md lists the sources and assumptions.</p>
  <button onclick="this.closest('dialog').close()">Close</button>
 </dialog>

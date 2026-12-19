@@ -1,3 +1,4 @@
+import {fin} from './brakes.js'
 // Geometry in the moving cabin's local frame. X points out through the front,
 // Z runs along the seats. Keep the aperture open on both sides of the car.
 import * as T from 'three'
@@ -105,7 +106,7 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
  for(const y of [.08,.367,.665])block(alloy,D-.115+y*.16,y,0,.052,.054,3.33,.007)
  for(let z=-1.63;z<1.65;z+=.043)block(silver,D-.061,.36,z,.022,.594,.013).rotation.z=-.16
  for(const z of [-1.63,0,1.63])block(alloy,D-.06,.365,z,.07,.643,.055).rotation.z=-.16
- for(const z of [-.45,.45])block(stainless,-.467,1.16,z,.34,2.05,.025)
+ for(const z of [-fin.offset,fin.offset])block(stainless,-fin.depth,(fin.near+fin.far)/2,z,.34,fin.far-fin.near,fin.thickness)
  for(const x of [.35,1.35]){block(steel,x,-.125,0,.36,.14,.26);pin(tire,x,-.188,0,.117,.12)}
  for(const d of [-1,1]){
   const z=d*W
@@ -237,4 +238,27 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   })
   return {car,seats,rollers}
  }
+}
+
+// Cut only the head and neck out of the selected rider's own view.
+// Preserve skinning and all arm, hand and lap geometry. Never edit a
+// shared character index buffer or the other occupants lose heads too.
+const firstPerson=new WeakMap()
+export function riderBody(fig){
+ const src=fig.mesh.geometry
+ if(firstPerson.has(src))return firstPerson.get(src)
+ const g=new T.BufferGeometry()
+ for(const [key,a] of Object.entries(src.attributes))g.setAttribute(key,a)
+ const ix=src.index.array,bones=src.attributes.skinIndex,weights=src.attributes.skinWeight
+ const remove=new Uint8Array(bones.count),keep=[]
+ const neck=fig.mesh.skeleton.bones.findIndex(b=>b.name==='neck')
+ const head=fig.mesh.skeleton.bones.findIndex(b=>b.name==='head')
+ for(let i=0;i<bones.count;i++)for(let j=0;j<4;j++){
+  const bone=bones.array[i*4+j]
+  if((bone===head||bone===neck)&&weights.array[i*4+j]>35)remove[i]=1
+ }
+ for(let j=0;j<ix.length;j+=3)if(!remove[ix[j]]&&!remove[ix[j+1]]&&!remove[ix[j+2]])keep.push(ix[j],ix[j+1],ix[j+2])
+ g.setIndex(keep)
+ firstPerson.set(src,g)
+ return g
 }
