@@ -2,7 +2,18 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Dominator seat and restraint update
+## Latest session — Demon Drop photo references and operation
+
+Built on `ba6b817`. The player supplied the Demon Drop desk, two cabin views and three tower views and asked for the entire simulation and panel to be improved. This supersedes the narrow 3D brief below. The shared engine and Dominator are unchanged.
+
+- **Desk** — `rides/demon-drop/hardware.js` defines the 17 physical controls once. Its 1200 × 660 drawing coordinates drive the HTML hit targets and 3D switch faces. Keep the dispatch and restraint-release rows in **3, 2, 1** order. `console.js` uses separate contacts and lamps for each position. The operator can enlarge the desk, hold P for touch or tap PANELVIEW ENABLE for five seconds. The exercise controls and maintenance phone stay outside the physical desk. Only the login screen is visible in the supplied photo. Main, Cars and Alarms are inferred.
+- **Ride model** — `cabin.js` batches the rigid shell and four individually hinged hoops and supplies its own grip profile to the shared pose solver. `artwork.js` draws the lettering. `structure.js` builds the lattice, landings, zigzag stairway, drive deck and sign. `surrounds.js` supplies the nearby coaster silhouette and shed. `view.js` attaches these to the track and animates the cradle, gates, actuator, passengers, attendant and station lighting. Follow and Ride keep the same car when switching between them. `sound.js` synthesises the mechanical soundscape.
+- **Operation** — `sim.js` owns gate travel and proof, the loaded and empty lift cradle, brake onset, ramp travel and the attendant's route. A waiting car stays outside the cradle path. A released car finishes braking during a stop. `day.js` now checks all six vehicles at closing. Empty cars blocking the last passengers move through the normal check, all-clear and dispatch sequence. An attendant can check empty open seats with K or the seat grid.
+- **Tests** — run `node build.cjs`, `npm test` and `SEED=2322096168 node soak.mjs 2 4`. The soak targets Dominator. `node dd-tests.mjs` is the Demon Drop regression suite including the 30-minute crew run, control layout and lamps, gate travel, lift stop, braking, restart, palm-to-hoop geometry and partial final group. Use `dist/DemonDrop.html?debug&quality=fast` and `__dd.view` for camera checks. Rebuild and commit `dist/DemonDrop.html` with source changes.
+- **Verification** — build, full suite and seeded soak passed. The seeded 30-minute Demon Drop run dispatched 54 cars with 209 riders and reached 52.1 mph. Chromium checks covered the login screen, three PanelView pages, ESTOP reset, both starts, desktop and mobile layouts, the operator sightline, a loaded cabin, tower, ramp and low-light station.
+- **Limits** — see REALISM.md. The six supplied references are photographs in the conversation. No control program, ride drawings, recordings or operating manual were supplied. Verify switch logic, exact timings, vehicle liveries, station arrangement and unseen screens against better references when available. Hardware GPU frame rate remains unmeasured.
+
+## Previous session — Dominator seat and restraint update
 
 - Built on Claude's shared engine and Demon Drop console commit `e206da1`. The Demon Drop 3D brief is in the next section. No changes to Demon Drop source, its console or its simulation in this pass.
 - `rides/dominator/seat.js` builds the fixed pan and back, moving padded harness, grip tubes, pivots, belt receiver and loose buckle. Geometry is combined by finish and reused across both towers. The black moulded shapes follow the player's two-seat reference and William Brach's Dominator photos. See REALISM.md for links and unverified dimensions.
@@ -26,7 +37,7 @@ The player sent a photo of the real Demon Drop operator desk and said the 3D str
 
 `npm test` passes. `dd-tests.mjs` is rewritten for the real console: the operator procedure (ride stop, station stop and MANUAL each block dispatch; car 1 first; release before riders leave), ESTOP and lockout latching until EMERGENCY RESET, the park key, the no-all-clear write-up, the attendant's gates and twelve checks, missed loose articles, a weather hold and the short-stop fault. In headless Chromium: the console in each lamp state, the PanelView login, Main and Cars pages, and the emergency stop. No page errors.
 
-### Codex brief: make Demon Drop look like the real ride
+### Archived Codex brief — superseded by the photo update above
 
 The player's words: "this doesn't look like demon drop at all… please enhance everything to look super realistic." The Dominator (`rides/dominator/view.js`) is the quality bar they liked. Change only `rides/demon-drop/view.js` (and new helpers it imports). Do not change the sim, the console, the camera post positions' purpose or the tests.
 

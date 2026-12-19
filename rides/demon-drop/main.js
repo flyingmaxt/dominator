@@ -1,3 +1,5 @@
+import {deskPainter,splash} from './hardware.js'
+import {soundscape} from './sound.js'
 // Demon Drop app shell: shift selection, the operator console, the
 // attendant's platform panel, the career clock and the render loop.
 import '../index.js'
@@ -18,7 +20,7 @@ const debug=new URLSearchParams(location.search).has('debug')
 // ---- Shift selection.
 function startShift(job,over={}){
  const pick=k=>id(k).value
- roles.close();started=true;paused=false
+ roles.close();started=true;paused=false;pvUntil=0;zoom(false);soundBank.start();id("overlay").hidden=true
  if(careerMode?.active&&!over.career)careerMode.leave()
  role=job
  sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
@@ -47,7 +49,7 @@ function takePost(tower,job){
 }
 // A relief can take over when no car in the station holds guests.
 const postFree=s=>s.held.length>0&&!s.held.some(c=>c.seats.some(x=>x.p))&&!s.marker
-const dayDone=s=>s.closing&&s.closed&&!s.cars.some(c=>c.mode!=='held'&&c.seats.some(x=>x.p))
+const dayDone=s=>s.closing&&s.closed&&!s.weatherHold&&!s.cars.some(c=>c.seats.some(x=>x.p))
 const careerMode=careerScreens({
  startShift:(job,o)=>startShift(job,{career:true,startHour:o.startHour,crowd:o.crowd,weather:o.weather,risk:o.risk,day:o.day}),
  takePost,postFree,getSim:()=>sim,roles,ride:demonDrop.id,dayDone})
@@ -55,27 +57,43 @@ const careerMode=careerScreens({
 // ---- Operator console, after the photograph of the real panel.
 id('consoleMount').innerHTML=consoleHTML
 document.head.insertAdjacentHTML('beforeend','<style>'+consoleCSS+'</style>')
+const plate=id('ddPlate'),drawPanel=deskPainter(plate),pressed=new Set()
+const soundBank=soundscape()
+id('pvScreen').style.setProperty('--logo','url('+splash()+')')
+function zoom(state){
+ id('opPanel').classList.toggle('zoom',state)
+ id('deskZoom').setAttribute('aria-pressed',String(state))
+ id('deskZoom').textContent=state?'Return to station':'Enlarge panel'
+}
+id('deskZoom').onclick=()=>zoom(!id('opPanel').classList.contains('zoom'))
+const contact=e=>{const b=e.target.closest('button');if(b)pressed.add(b.dataset.lamp||b.dataset.cmd)}
+id('ddc').addEventListener('pointerdown',contact)
+for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>pressed.clear())
 function press(k,arg){
  if(role!=='operator'||paused)return
+ soundBank.play('button')
+ const token=k+(arg??'')
+ pressed.add(token);setTimeout(()=>pressed.delete(token),140)
  if(sim.command(k,arg)){sim.commandAt=sim.time}
 }
 for(const b of document.querySelectorAll('#ddc [data-cmd]'))b.onclick=()=>press(b.dataset.cmd,b.dataset.pos==null?undefined:Number(b.dataset.pos))
 // PANELVIEW ENABLE is held while touching the screen. With a mouse one hand is
 // busy, so a click holds it for five seconds; the P key holds it for real.
 let pvUntil=0
-id('pvEnable').onpointerdown=e=>{e.preventDefault();pvUntil=performance.now()+5000}
-const pv=panelView(id('pvScreen'),{enabled:()=>role==='operator'&&(pvHeld.size>0||performance.now()<pvUntil)})
+id('pvEnable').onclick=()=>{if(role==='operator'&&!paused)pvUntil=performance.now()+5000}
+const enabled=()=>role==='operator'&&!paused&&(pressed.has('pv')||pvHeld.size>0||performance.now()<pvUntil)
+const pv=panelView(id('pvScreen'),{enabled})
 function paintConsole(s){
  const L=lamps(s)
  for(const b of document.querySelectorAll('#ddc [data-lamp]')){
   const st=L[b.dataset.lamp]||{}
   b.classList.toggle('on',!!st.on);b.classList.toggle('flash',!st.on&&!!st.flash)
  }
- id('pvEnable').classList.toggle('held',pvHeld.size>0||performance.now()<pvUntil)
+ id('pvEnable').classList.toggle('held',enabled())
  const keyed={mode:s.mode==='manual',park:s.parkEnable,lockout:s.lockout,estop:s.estop}
  for(const b of document.querySelectorAll('#ddc [data-key]'))b.classList.toggle('on',!!keyed[b.dataset.key])
- const anyDispatch=L.dispatch0.flash||L.dispatch1.flash||L.dispatch2.flash
- s.lampStates=[L.ack.flash,L.reset.flash,s.rideOn,!s.rideOn,s.stationOn,!s.stationOn,anyDispatch,L.release0.on||L.release1.on||L.release2.on]
+ keyed.parkKey=keyed.park
+ if(drawPanel(L,keyed,pressed,s.time))v.paintDesk(plate)
  pv.paint(s)
  const log=s.radio.slice(0,4).map(r=>'<li><b>'+r.from+'</b> · '+r.text+'</li>').join('')
  if(id('radioLog').dataset.v!==log){id('radioLog').innerHTML=log;id('radioLog').dataset.v=log}
@@ -94,7 +112,7 @@ function paintSeats(s){
   return '<div class="car">'+head+'<div class="seats">'+c.seats.map((x,i)=>{
    const who=x.p?(x.p.rode?'Off':x.sit<1?'Boarding':'Seated'):'Empty'
    const state=x.locked?(x.closed?'Down':'Not down'):'Open'
-   const can=(x.p?x.sit>=1&&!x.p.rode:true)&&x.locked&&!x.checked
+   const can=!s.releasing(c)&&!x.checked&&(!x.p||x.locked&&x.sit>=1&&!x.p.rode)
    return '<button class="seat'+(x.checked?' done':'')+(x.issue?' issue':'')+'" data-check="'+k+','+i+'" '+(can?'':'disabled')+' title="'+(x.issue||'')+'"><b>'+(i+1)+'</b>'+who+'<br>'+state+'</button>'
   }).join('')+'</div></div>'
  }).join('')
@@ -120,7 +138,7 @@ function check(k,i){
 }
 // K: the next seat that still needs checking, front car first.
 function checkNext(){
- for(const k of [0,1,2]){const c=sim.stationCars[k];if(!c)continue;const i=c.seats.findIndex(x=>x.locked&&!x.checked&&(x.p?x.sit>=1&&!x.p.rode:true));if(i>=0)return check(k,i)}
+ for(const k of [0,1,2]){const c=sim.stationCars[k];if(!c||sim.releasing(c))continue;const i=c.seats.findIndex(x=>!x.checked&&(!x.p||x.locked&&x.sit>=1&&!x.p.rode));if(i>=0)return check(k,i)}
 }
 const signal=k=>{if(role==='attendant'&&!paused)sim.handSignal(k)}
 id('thumbs').onclick=()=>signal('clear');id('fist').onclick=()=>signal('fist');id('stopSig').onclick=()=>signal('stop')
@@ -133,6 +151,8 @@ const releaseKeys={q:0,w:1,e:2}
 addEventListener('keydown',e=>{
  if(e.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]'))return
  const k=e.key.toLowerCase()
+ if(k==='escape'){zoom(false);return}
+ if(paused&&k!==' ')return
  if(role==='operator'){
   if(e.repeat&&k!=='p')return
   if(keys[k]){press(keys[k]);return}
@@ -150,7 +170,7 @@ addEventListener('keydown',e=>{
  if(k===' '){e.preventDefault();id('pause').click()}
 })
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='p')pvHeld.delete('key')})
-addEventListener('blur',()=>pvHeld.clear())
+addEventListener('blur',()=>{pvHeld.clear();pvUntil=0})
 
 // ---- Views and camera.
 function syncViews(){for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===v.mode))}
@@ -161,21 +181,7 @@ canvas.onpointermove=e=>{if(!drag)return;v.drag(e.clientX-drag.x,e.clientY-drag.
 canvas.onpointerup=()=>drag=null
 canvas.onwheel=e=>{e.preventDefault();v.zoom(e.deltaY>0?1.08:.93)}
 
-// ---- Sound: a few synthesized cues.
-let audio=null
-function tone(f,d,type='sine',gain=.06){
- try{audio??=new AudioContext()}catch{return}
- const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f
- g.gain.setValueAtTime(gain,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d)
- o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)
-}
-function sound(name){
- if(name==='dispatch')tone(520,.5,'square',.04)
- if(name==='release')tone(90,.6,'sawtooth',.08)
- if(name==='alarm')tone(880,.8,'square',.05)
- if(name==='thunder'){tone(48,2.4,'sawtooth',.12);tone(36,3,'triangle',.1)}
-}
-
+function sound(name){soundBank.play(name)}
 // ---- Status line.
 function status(s){
  const held=s.held,seats=held.flatMap(c=>c.seats),riders=seats.filter(x=>x.p),toSend=riders.filter(x=>!x.p.rode)
@@ -190,16 +196,19 @@ function status(s){
  else if(s.mode!=='auto'){title='Manual mode';hint=op?'Turn OPERATION MODE to AUTO (O) to dispatch.':''}
  else if(!held.length){title='Waiting for cars';hint='The next cars are on their way back from the tower.'}
  else if(riders.some(x=>x.p.rode)){title='Unloading';hint=op?'Press each returned car\'s RESTRAINT RELEASE (Q, W, E for cars 1, 2, 3). The attendant opens the exit gates.':'Open the exit gates (U) once the harnesses are up.'}
- else if(!toSend.length){title=s.closed?'Closed':'Station empty';hint=op?'Release any car still locked so the next groups can board.':(s.entry?'':'Open the entry gates (G) for the next groups.')}
+ else if(s.clearing){title='Last riders returning';hint=s.signal==='clear'?'Dispatch the checked empty cars to clear the station.':op?'Wait for the attendant to check the empty cars.':'Check every empty seat, then give the all clear.'}
+ else if(!toSend.length){title=s.closed?'Closed':'Station empty';hint=s.closed?'All riders have left the station.':op?'Release any car still locked so the next groups can board.':(s.entry?'':'Open the entry gates (G) for the next groups.')}
  else if(s.marker){title='Height marker';hint=role==='attendant'?'Decide at the marker: I rides, R too short.':'The attendant is measuring a guest.'}
  else if(toSend.some(x=>x.sit<1)||s.boarding){title='Boarding';hint='Guests are taking their seats and pulling the harnesses down.'}
  else if(s.entry||s.exit){title='Gates open';hint=role==='attendant'?'Close the gates (G, U).':'The attendant closes the gates.'}
+ else if(s.gates.entry||s.gates.exit){title='Gates closing';hint='Waiting for the gate switches.'}
  else if(!s.checkedAll()){title='Restraint check';hint=role==='attendant'?'Check every seat in every car (K, or click).':'The attendant is checking the harnesses.'}
  else if(s.signal!=='clear'){title='Waiting for the all clear';hint=role==='attendant'?'Thumbs up (H) when every seat is checked.':'Watch for the thumbs up.'}
  else{title='Ready to dispatch';hint=op?'DISPATCH CAR 1, then 2, then 3 (keys 1, 2, 3).':'The operator sends the cars.'}
  id('title').textContent=title;id('hint').textContent=hint
  id('cycles').textContent=s.cycles;id('riders').textContent=s.riders
- const moving=['drop','top','lift'].map(k=>s.cars.find(c=>c.sec===k)).find(Boolean)
+ const moving=v.tracked||['drop','top','lift','right'].map(k=>s.cars.find(c=>c.sec===k)).find(Boolean)
+ if(!moving){id('carNo').textContent='–';id('height').textContent=id('speedo').textContent='0'}
  if(moving){const p=carPose(moving);id('carNo').textContent=moving.id+1;id('height').textContent=Math.round((p.y-geo.lowY)*3.281);id('speedo').textContent=Math.round(moving.v*2.237)}
 }
 
@@ -211,9 +220,11 @@ function frame(now){
   sim.tick(dt*speed)
   careerMode.step()
  }
- if(role==='operator')paintConsole(sim);else if(role==='attendant')paintSeats(sim);else paintConsole(sim)
- status(sim)
+ paintConsole(sim)
+ if(role==='attendant')paintSeats(sim)
+ soundBank.update(sim,v.cam.position,paused||document.hidden||!!document.querySelector('dialog[open]'))
  v.draw(sim,role)
+ status(sim)
  requestAnimationFrame(frame)
 }
 if(debug)window.__dd={get sim(){return sim},view:v,startShift}

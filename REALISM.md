@@ -44,7 +44,7 @@ The morning inspection, nightly report, hand signal acknowledgments, crew rotati
 
 ## Demon Drop: what is sourced and what is assumed
 
-Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and forum pages could not be opened from the build environment, so these facts come from search summaries of those pages. No operating manual, panel photograph or station drawing for Demon Drop was found.
+Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, park and forum pages could not be opened from the build environment, so these facts come from search summaries of those pages. The player later supplied six reference images including the operator desk, cars and tower. No operating manual, controller program or dimensioned station drawing was available.
 
 | Fact | Source | Use |
 |---|---|---|
@@ -60,6 +60,8 @@ Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, 
 | The car is swung down by a mechanism and moves in reverse down a 45 degree ramp to another track, where it returns upright | Wikipedia (Freefall) and Coasterpedia summaries | Swinging end section, 45 degree ramp, lower track |
 | A second set of wheels for the transfer and loading area (on Sky Screamer, another first-generation Freefall) | Search summary of a Sky Screamer description | Floor wheels on a centre rail for the lower track and station |
 | A car does not enter the lift until the previous car has completed its descent; anti-rollbacks were doubled after 1984 | Freefall history summaries | Lift interlock |
+| Cars 2 and 3, side and three-quarter views | Player photographs | Cabin proportions, riveted aluminium, high number plates, guide rollers, open side windows, four padded hoops, grated deck, sloping grille and interior sign. The model uses the blue Dorney wrap from car 2 on all six vehicles. |
+| Low-angle view of the track and two exterior views of the tower | Player photographs | Teal structural steel, exposed dark running rails, stair flights, landing rails, narrow corrugated crown and lettering. The red coaster and shed provide approximate background scenery. |
 | Photo of the real Demon Drop operator desk (supplied by the player) | Player | The whole console: layout, labels, colours, the two keys, ACKNOWLEDGE and EMERGENCY RESET, the PanelView Plus 1000 login screen, E-STOP LOCKOUT and ESTOP, RIDE and STATION START/STOP, DISPATCH CAR 3/2/1, PANELVIEW ENABLE, RESTRAINT RELEASE per car. The desk has no gate or restraint-lock buttons. |
 | "Demon Drop has a dispatch enable button that must be held down while you hit each car's dispatch button" | Theme Park Review, control panel thread, page 12 (a ride operator's post) | Superseded by the photo, which shows no DISPATCH ENABLE. The post may describe an older or different desk. |
 | A car can stop short of the drive wheels at the end of the runout | Pointbuzz forum | Short-stop fault |
@@ -67,7 +69,12 @@ Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, 
 
 The published 55 mph cannot be reached by falling 93 ft (60 + 33), which gives 52.7 mph without friction, so the simulation follows the geometry and reaches about 52 mph.
 
-Assumptions, all game design: where the station sits (under the pull-out curve and runout, between the tower and the ramp); the centre guide rail and drive tyres on the lower track; a platform deck with a slot for that rail and an entry and exit gate at each car; the swinging end section rotating the car about the end of the runout; member sizes, bracing pattern, ladder, top deck, machine house and colours (one report says Dorney repainted the ride; the actual colours are not verified); brake rate and length; the two-to-five-second hang; the 45 degree ramp timing; what each console control does (the photo shows labels, not behaviour): CAR 1 is taken as the front load position; RIDE START/STOP as the lift, top and swing section and STATION START/STOP as the station track; MANUAL mode as blocking dispatch; ACKNOWLEDGE as required before dispatch; PANELVIEW ENABLE as a hold-to-touch enable for the screen; ESTOP and the lockout as latching until EMERGENCY RESET; the PanelView pages after the login screen; the gates as manual and worked by the attendant; the harnesses as guest-pulled ratchets that lock by themselves; the attendant's position; the wind limit; the fault list and repair times. If you know the real console, station or paint, it should replace these.
+The photos establish the visible details. These parts of the simulation remain estimates.
+
+- **Steelwork and station.** The model estimates the member sections, bracing and stair spacing, machine deck, station floor, queuing layout, colour values and location of the surrounding buildings. It places three loading bays under the runout, each flanked by entry and exit gates. A centre guide rail and drive tyres carry the upright cars.
+- **Motion.** Values chosen for the game include lift acceleration and empty cradle return, the two-to-five-second hang, brake force and engagement distance, tyre speeds, the pivot point and timing of the 45-degree reversal, and the protected space between vehicles. A released car finishes its descent and braking on a stop. Powered reversal waits for restart. Audio is synthesised from the motion and switch events.
+- **Desk and display.** The photograph gives the physical labels, colour blocks and login screen. CAR 1 means the position nearest the tower in this model. RIDE and STATION control separate drives. MANUAL inhibits normal dispatch. PANELVIEW ENABLE gates touch input. ESTOP and lockout latch until reset. An unacknowledged alarm blocks dispatch. Lamp timing, switch logic, fault descriptions and the Main, Cars and Alarms pages are simulation choices.
+- **Procedure.** The attendant operates the gates, guests pull down ratcheting restraints and the attendant checks them and signals. Gate travel takes 0.7 seconds. At closing, empty cars can be checked and cycled to bring remaining riders back. These procedures, the wind limit, repair times and crew pacing have no operating manual behind them. This is a game, unsuitable for training real operators.
 
 ## Progress against the 110-item roadmap
 

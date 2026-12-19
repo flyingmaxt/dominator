@@ -33,6 +33,7 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
   for(const sec of ['lift','top','drop','right'])if(s.cars.filter(c=>c.sec===sec).length>1)overlap++
   const low=s.cars.filter(c=>c.sec==='track').sort((a,b)=>a.x-b.x)
   for(let i=1;i<low.length;i++)if(low[i].x-low[i-1].x<geo.pitch-1e-6)passed++
+  if(s.cradle>geo.lowY)assert(low.every(c=>c.x>=geo.liftX+geo.pitch-1e-6),'cradle return path clear')
   // A car enters the lift only after the one before has completed its descent.
   if(s.cars.some(c=>c.sec==='lift'&&c.d<.05)&&s.descending())early++
  })
@@ -187,4 +188,107 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(run(s,800,s=>!s.faults.some(f=>f.id==='short'&&f.active)),'maintenance clears it')
  assert(s.radio.some(r=>r.from==='Maint'))
  console.log('Short-stop fault passed.')
+}
+
+// Desk wiring and independent lamp contacts, including the two reversed rows.
+{
+ const {controls,lampKey}=await import('./rides/demon-drop/hardware.js')
+ const {lamps}=await import('./rides/demon-drop/console.js')
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ assert.equal(controls.length,17)
+ assert.equal(new Set(controls.map(lampKey)).size,17)
+ assert.deepEqual(controls.slice(-7).map(lampKey),['dispatch2','dispatch1','dispatch0','pv','release2','release1','release0'])
+ const s=new DemonDrop({role:'attendant'})
+ for(let k=0;k<3;k++)for(let i=0;i<4;i++)s.check(k,i)
+ assert(lamps(s).dispatch0.flash&&!lamps(s).dispatch1.flash)
+ for(const gate of ['entry','exit']){
+  s.gate(gate);s.tick(.8)
+  assert.equal(s.gates[gate],1)
+  s.gate(gate);s.tick(.32)
+  assert(s.sensed[gate]&&!s.canDispatch(0),'closing is not closed')
+  s.tick(.5)
+  assert(!s.sensed[gate]&&s.canDispatch(0))
+ }
+ assert(s.command('dispatch',0))
+ assert(lamps(s).dispatch0.on&&lamps(s).dispatch1.flash&&!lamps(s).dispatch2.flash)
+ assert(!s.command('release',0),'cannot release a car away from its station')
+ assert(s.command('release',2))
+ assert(!lamps(s).release1.on&&lamps(s).release2.on)
+ s.tick(1.3)
+ assert(!lamps(s).dispatch0.on&&lamps(s).release2.on)
+ console.log('Desk contacts, position lamps and gate travel passed.')
+}
+
+// A lifted car stays on its cradle during a stop. A released car finishes
+// descending under gravity and brakes before the powered swing can proceed.
+{
+ const {DemonDrop}=await import('./rides/demon-drop/sim.js')
+ const s=new DemonDrop({role:'operator',cars:1})
+ const c=s.cars[0],events=[]
+ s.onEvent=name=>events.push(name)
+ for(let i=0;i<4;i++)s.check(0,i)
+ assert(s.command('dispatch',0))
+ assert(run(s,40,()=>c.sec==='lift'&&c.d>6))
+ const y=s.cradle
+ assert(near(y,carPose(c).y))
+ s.command('rideStop');s.tick(4)
+ assert(near(s.cradle,y)&&near(carPose(c).y,y))
+ s.command('rideStart')
+ assert(run(s,40,()=>c.sec==='drop'))
+ s.command('estop')
+ assert(run(s,20,()=>c.sec==='right'))
+ assert.equal(events.filter(x=>x==='brake').length,1)
+ s.tick(3)
+ assert.equal(c.d,0,'transfer waits for reset and restart')
+ for(const k of ['estop','reset','rideStart','stationStart'])assert(s.command(k))
+ assert(run(s,15,()=>c.sec==='track'))
+ assert(near(carPose(c).tilt,0)&&near(s.cradle,geo.lowY))
+ assert.equal(events.filter(x=>x==='reverse').length,1)
+ console.log('Lift stop, free fall, braking, transfer and restart passed.')
+}
+
+// Rider rig and actual Demon Drop hoop geometry agree in cabin space.
+{
+ const {Texture,TextureLoader,Vector3,Mesh,PlaneGeometry,MeshBasicMaterial,Raycaster}=await import('three')
+ const {Person,variants,lookFor}=await import('./engine/people.js')
+ const {poseRider}=await import('./engine/rider-pose.js')
+ const {cabinHarness,cabinKit}=await import('./rides/demon-drop/cabin.js')
+ const {seatZ}=await import('./rides/demon-drop/sim.js')
+ TextureLoader.prototype.load=()=>new Texture()
+ const kit=cabinKit({canvasTex:()=>new Texture(),label:()=>new Mesh(new PlaneGeometry(),new MeshBasicMaterial()),seatZ,seatX:.36,W:1.66,CAR_D:geo.carDepth,CAR_H:2.42})
+ const {arm}=kit(0).seats[0]
+ arm.removeFromParent()
+ const V=(...v)=>new Vector3(...v)
+ for(const [i,v] of variants.entries()){
+  if(v.role!=='guest')continue
+  const p={oversize:v.big},ticket=Array.from({length:60},(_,j)=>j).find(j=>lookFor(j,p)===i)
+  const f=new Person(i)
+  for(const turn of [0,-.045,-.16]){
+   arm.rotation.x=turn;arm.updateMatrixWorld(true)
+   poseRider(f,{harness:cabinHarness,walk:0,slot:{bar:1},turn,t:4,ticket,p,lean:.02})
+   f.root.updateMatrixWorld(true)
+   for(const [side,d] of [['L',1],['R',-1]]){
+    const grip=cabinHarness.gripCentre(d).applyMatrix4(arm.matrixWorld)
+    const hand=f.gripPoint(side).add(f.root.position)
+    assert(hand.distanceTo(grip)<.002,'grip contact '+i+' '+side+' '+turn+' '+hand.distanceTo(grip))
+    const ray=new Raycaster(hand.clone().add(V(.09*d,0,0)),V(-d,0,0))
+    const hit=ray.intersectObject(arm,true)[0]
+    assert(hit&&near(hit.distance,.065,.002),'grip surface at the hand')
+   }
+  }
+ }
+ console.log('Demon Drop rider grips passed at three restraint angles.')
+}
+
+// A partial last group must actually make it back past the empty vehicles.
+{
+ const s=newShift({role:'staff',hour:21,crowd:1,issueRate:0,day:{closeHour:21.00075}})
+ run(s,5)
+ const last=s.line.people.length+s.line.overflow.length
+ assert(last>0&&last<4)
+ assert(run(s,700,s=>s.closed),'crew cycles empty cars to bring the last group back')
+ assert.equal(s.riders,last)
+ assert(s.cars.every(c=>c.seats.every(x=>!x.p)))
+ assert.equal(conductPoints(s),0)
+ console.log('Closing with a partial group and empty cars passed.')
 }

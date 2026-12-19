@@ -1,0 +1,187 @@
+// Geometry in the moving cabin's local frame. X points out through the front,
+// Z runs along the seats. Keep the aperture open on both sides of the car.
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {Person,lookFor} from '../../engine/people.js'
+import {logo} from './artwork.js'
+const pi=Math.PI,V=(...v)=>new T.Vector3(...v)
+export const cabinHarness={
+ gripCentre:d=>V(d*.202,-.38,.411),
+ gripAxis:()=>V(0,-.967,-.255)
+}
+// Batch the rigid shell and each independently hinged restraint separately.
+// Materials are shared across all six vehicles.
+export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
+ const mat=(color,metalness=.3,roughness=.5,opts={})=>new T.MeshStandardMaterial({color,metalness,roughness,...opts})
+ const alloy=mat(0xd1d3ce,.53,.41),silver=mat(0xe4ebea,.75,.32),frame=mat(0xe6e6df,.24,.49)
+ const black=mat(0x14181c,.05,.46),trim=mat(0x252a31,.21,.55),tire=mat(0x262322,.01,.8)
+ const steel=mat(0x666b6d,.66,.43),rust=mat(0x775340,.38,.79)
+ // Mirror the wrap and the angle of the print, leaving the lettering legible.
+ const wrap=far=>mat(0xffffff,.23,.41,{map:canvasTex(768,1024,(g,w,h)=>{
+  g.save()
+  if(far){g.translate(w,0);g.scale(-1,1)}
+  const grad=g.createLinearGradient(0,0,w,h)
+  grad.addColorStop(0,'#161c25');grad.addColorStop(.54,'#234659');grad.addColorStop(1,'#169bcc')
+  g.fillStyle=grad;g.fillRect(0,0,w,h)
+  g.strokeStyle='#52b9e4';g.lineWidth=8;g.beginPath();g.moveTo(128,h);g.lineTo(128,44);g.stroke()
+  for(let i=0;i<12;i++){
+   g.fillStyle=i%2?'#97d9ec':'#3690b7'
+   g.beginPath();g.moveTo(86+i*9,520);g.lineTo(102+i*8,47+i*22);g.lineTo(119+i*7,480);g.fill()
+  }
+  g.restore()
+  if(far){g.translate(192,569);g.rotate(.765)}
+  else{g.translate(217,914);g.rotate(-.765)}
+  logo(g,0,0,493,111,'car')
+ })})
+ const farPaint=wrap(true),sidePaint=wrap(false)
+ const outline=new T.Shape()
+ outline.moveTo(-.055,0);outline.lineTo(1.4,0);outline.lineTo(.814,H-.132);outline.lineTo(-.055,H-.132);outline.closePath()
+ const hole=new T.Path()
+ hole.moveTo(.17,1.7);hole.bezierCurveTo(.17,1.96,.58,2.02,.68,1.77)
+ hole.lineTo(1.015,.69);hole.bezierCurveTo(1.065,.48,.816,.403,.715,.576)
+ hole.lineTo(.212,1.42);hole.quadraticCurveTo(.17,1.5,.17,1.7)
+ outline.holes.push(hole)
+ const flank=new T.ExtrudeGeometry(outline,{depth:.045,bevelEnabled:true,bevelSize:.009,bevelThickness:.006,bevelSegments:2})
+ const skin=new T.ShapeGeometry(outline,20)
+ const header=canvasTex(1024,148,(g,w,h)=>{
+  const grad=g.createLinearGradient(0,0,0,h)
+  grad.addColorStop(0,'#121c28');grad.addColorStop(1,'#1f7790');g.fillStyle=grad;g.fillRect(0,0,w,h)
+  g.textAlign='center';g.font='bold italic 112px Georgia,serif';g.strokeStyle='#16354c';g.lineWidth=10;g.strokeText('Dorney Park',w/2,112)
+  g.fillStyle='#f2f2e7';g.fillText('Dorney Park',w/2,112)
+ })
+ const banner=mat(0xffffff,.08,.48,{map:header})
+ const panel=new T.Group(),pad=new T.Group()
+ const push=(parent,geo,material,x=0,y=0,z=0)=>{
+  const m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m
+ }
+ const block=(m,x,y,z,w,h,d,r=0,p=panel)=>push(p,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),m,x,y,z)
+ function pin(m,x,y,z,r,d,axis='z',n=12,p=panel){
+  const o=push(p,new T.CylinderGeometry(r,r,d,n),m,x,y,z)
+  if(axis==='z')o.rotation.x=pi/2
+  if(axis==='x')o.rotation.z=pi/2
+  return o
+ }
+ function tube(p,m,points,r,n=20){
+  const path=new T.CatmullRomCurve3(points.map(v=>V(...v)))
+  push(p,new T.TubeGeometry(path,n,r,10,false),m)
+ }
+ function pack(group){
+  group.updateMatrixWorld(true)
+  const all=new Map()
+  for(const m of group.children){
+   let geo=m.geometry.clone().applyMatrix4(m.matrixWorld)
+   if(!all.has(m.material))all.set(m.material,[])
+   all.get(m.material).push(geo.index?geo.toNonIndexed():geo)
+  }
+  const combined=new T.Group()
+  for(const [material,geos] of all){
+   const mesh=push(combined,mergeGeometries(geos),material)
+   mesh.castShadow=mesh.receiveShadow=true
+  }
+  return combined
+ }
+ // Backplate, roof lip, underframe and perforated kick plate.
+ block(frame,-.085,H/2,0,.25,H,3.29,.02)
+ block(alloy,.44,H-.136,0,1.02,.067,3.34,.016)
+ block(silver,.943,H-.153,0,.046,.105,3.35,.009)
+ block(steel,.27,H-.238,0,.38,.12,3.23)
+ block(black,.11,1.32,0,.075,1.26,3.05)
+ push(panel,new T.PlaneGeometry(3.08,.345),banner,.188,2.035,0).rotation.y=pi/2
+ for(const x of [.03,.76,1.45,D-.025])block(alloy,x,-.014,0,.067,.1,3.35)
+ for(const z of [-1.61,-.78,0,.78,1.61])block(steel,.76,-.052,z,1.81,.074,.067)
+ for(let x=.075;x<D;x+=.049)block(alloy,x,.021,0,.022,.035,3.3)
+ for(let z=-1.6;z<=1.61;z+=.12)block(steel,.86,.014,z,1.61,.023,.019)
+ for(const y of [.08,.367,.665])block(alloy,D-.115+y*.16,y,0,.052,.054,3.33,.007)
+ for(let z=-1.63;z<1.65;z+=.043)block(silver,D-.061,.36,z,.022,.594,.013).rotation.z=-.16
+ for(const z of [-1.63,0,1.63])block(alloy,D-.06,.365,z,.07,.643,.055).rotation.z=-.16
+ for(const z of [-.45,.45])block(silver,-.467,1.16,z,.34,2.05,.025)
+ for(const x of [.35,1.35]){block(steel,x,-.125,0,.36,.14,.26);pin(tire,x,-.188,0,.117,.12)}
+ for(const d of [-1,1]){
+  const z=d*W
+  push(panel,flank,alloy,0,0,z-.022)
+  const face=skin.clone(),{uv,position}=face.attributes
+  for(let j=0;j<uv.count;j++){
+   const u=(position.getX(j)+.055)/1.455
+   uv.setXY(j,d>0?u:1-u,position.getY(j)/(H-.132))
+  }
+  if(d<0){
+   const ix=face.index.array
+   for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]]
+   face.computeVertexNormals()
+  }
+  push(panel,face,d>0?farPaint:sidePaint,0,0,z+.032*d)
+  for(const a of [-1,1]){
+   tube(panel,black,hole.getPoints(8).map(v=>[v.x,v.y,z+a*.03]),.019,52)
+   for(let j=0;j<16;j++){
+    const y=.075+j*.14
+    for(const x of [.012,1.335-y*.256])pin(steel,x,y,z+a*.035,.009,.012,'z',6)
+   }
+  }
+  block(alloy,-.215,1.19,z,.326,2.4,.09)
+  block(frame,-.21,1.19,z+d*.05,.282,2.4,.018)
+  for(let i=0;i<19;i++)pin(steel,-.305,.05+i*.125,z+d*.063,.008,.009,'z',6)
+  for(const y of [.263,2.184]){
+   block(steel,-.3,y,d*1.463,.17,.34,.348)
+   pin(tire,-.225,y,d*1.45,.114,.144)
+   pin(tire,-.68,y,d*1.45,.103,.122)
+   pin(tire,-.45,y,d*1.688,.094,.074,'x')
+   pin(steel,-.233,y,z+d*.105,.116,.105,'z',24)
+   pin(silver,-.233,y,z+d*.165,.11,.022,'z',28)
+   pin(black,-.233,y,z+d*.18,.046,.012)
+   pin(steel,-.233,y,z+d*.191,.029,.014,'z',6)
+   for(let i=0;i<12;i++)pin(trim,-.233+.08*Math.cos(pi*i/6),y+.08*Math.sin(pi*i/6),z+d*.178,.013,.006,'z',8)
+  }
+  for(const y of [.44,1.913]){
+   block(rust,-.216,y,z+d*.071,.314,.31,.023)
+   block(frame,-.216,y,z+d*.086,.28,.282,.014)
+   for(const a of [-1,1])for(const b of [-1,1])pin(steel,-.216+.125*a,y+b*.122,z+d*.101,.009,.012,'z',6)
+  }
+  block(alloy,.68,.067,z,1.91,.112,.078)
+  block(alloy,1.076,1.144,z,.044,2.33,.073).rotation.z=.251
+  block(alloy,1.516,.343,z,.24,.653,.046).rotation.z=-.18
+ }
+ for(let i=0;i<4;i++){
+  const z=seatZ(i)
+  block(steel,.3,1.1,z,.32,1.43,.42,.04)
+  block(black,seatX+.097,1.316,z,.191,1.139,.43,.091)
+  block(black,seatX+.295,.755,z,.598,.192,.609,.088)
+  for(const d of [-1,1]){
+   block(black,seatX+.305,.833,z+.263*d,.535,.188,.108,.052)
+   pin(steel,seatX+.105,1.69,z+d*.21,.062,.137)
+   tube(panel,trim,[[.177,1.887,z+d*.133],[.225,1.82,z+d*.13],[.338,1.667,z+d*.19]],.012,6)
+  }
+  block(alloy,.49,.512,z,.76,.105,.526)
+  block(steel,.987,.188,z,.32,.302,.56)
+  block(trim,1.021,.34,z,.387,.043,.59,.018)
+ }
+ // Single padded hoop, separate left and right pivot sleeves. Its hand axis
+ // differs from the straight exposed grips on the S&S ride.
+ for(const d of [-1,1]){
+  const x=d*.202
+  // Thick upholstery above the hands tapers to a narrower moulded grip.
+  tube(pad,black,[[x,0,0],[x,.018,.177],[x,-.032,.339],[x,-.126,.434],[x,-.255,.444]],.047)
+  tube(pad,black,[[x,-.235,.449],[x,-.38,.411],[x,-.52,.375]],.025,10)
+  tube(pad,black,[[x,-.501,.38],[x,-.544,.37],[d*.155,-.59,.36],[d*.07,-.61,.354]],.043,10)
+  for(const y of [-.258,-.503])pin(trim,x,y,.411+(y+.38)*.26,.037,.032,'y',16,pad).rotation.x=.253
+  pin(steel,x,.01,.123,.05,.072,'z',18,pad)
+  pin(silver,x,.01,.158,.051,.012,'z',16,pad)
+ }
+ block(black,0,-.605,.357,.313,.109,.121,.052,pad)
+ const rigid=pack(panel),hoop=pack(pad)
+ return id=>{
+  const car=rigid.clone()
+  for(const d of [-1,1]){
+   const no=label(String(id+1),.254,.248,{bg:'#ece9dd',fg:'#201b18',font:'serif'})
+   no.position.set(-.216,1.913,(W+.1)*d);if(d<0)no.rotation.y=pi;car.add(no)
+  }
+  const seats=Array.from({length:4},(_,i)=>{
+   const g=new T.Group();g.position.set(seatX,0,seatZ(i));g.rotation.y=pi/2;car.add(g)
+   const arm=hoop.clone();arm.position.set(0,1.69,.105);g.add(arm)
+   const fig=new Person(lookFor(id*4+i)),passenger=new T.Group()
+   passenger.add(fig.root);g.add(passenger);fig.mesh.visible=false
+   return {arm,fig,passenger}
+  })
+  return {car,seats}
+ }
+}
