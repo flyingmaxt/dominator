@@ -22,8 +22,10 @@ export const SHEET={w:800,h:440}
 const K=SHEET.w/1200
 export const toMM=(x,y)=>[(x-600)*K,(330-y)*K]
 const HW=1.08
-// PanelView Plus 1000: 10.4 in, 800 x 600 touchscreen.
-const PV={x:330,y:61,w:544,h:377},SCREEN={x:414,y:108,w:376,h:283}
+// PanelView Plus 1000 (touch): bezel 340 x 290 mm, 10.4 in 800 x 600 screen,
+// 211 x 158 mm. In the photograph the grey inner frame sits high in the
+// bezel, with the name strip above it and a deeper margin below.
+const PVC=toMM(602,249.5),BEZEL={w:340,h:290},FRAME={w:244,h:204,y:14},GLASS={w:211,h:158,x:4}
 export const SW=800,SH=600
 
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -51,7 +53,7 @@ function screenPainter(){
   text(label,x+w/2,y+h/2+1,22,on?'#111':'#fff','center')
   regions.push({x,y,w,h,go})
  }
- const lamp=(label,x,y,w,on,col=C.ok,txt=C.okText)=>{rect(x,y,w,34,on?col:C.off,'#0c121b');text(label,x+w/2,y+18,18,on?txt:C.dim,'center')}
+ const lamp=(label,x,y,w,on,col=C.ok,txt=C.okText,h=34)=>{rect(x,y,w,h,on?col:C.off,'#0c121b');text(label,x+w/2,y+h/2+1,h<30?16:18,on?txt:C.dim,'center')}
  function header(title,s,n,ui){
   rect(0,0,SW,62,C.bar)
   text(title,18,31,26,C.text,'left','500')
@@ -84,7 +86,7 @@ function screenPainter(){
   text(Math.round(n.wind)+' MPH',x+75,y+336,19,n.windHold?C.warn:C.text,'center')
  }
  function banner(n){
-  const [msg,col,ink]=n.tripped?['EMERGENCY STOP'+(n.estop?' · ESTOP IN':'')+(n.lockout?' · LOCKOUT ON':''),C.bad,'#fff']
+  const [msg,col,ink]=n.tripped?['EMERGENCY STOP'+(n.estop?' · ESTOP IN':'')+(n.lockout?' · LOCKOUT ON':'')+(n.attStops[0]?' · LOAD SIDE':'')+(n.attStops[1]?' · UNLOAD SIDE':''),C.bad,'#fff']
    :!n.parkEnable?['PARK RIDE ENABLE OFF',C.warn,'#221800']:n.fault?['FAULT · '+n.fault.toUpperCase(),C.bad,'#fff']
    :n.windHold?['WIND HOLD · '+Math.round(n.wind)+' MPH',C.warn,'#221800']:!n.ride||!n.station?['STOPPED',C.warn,'#221800']
    :n.alarm?['ALARM · PRESS ACKNOWLEDGE',C.warn,'#221800']:['RUN · '+n.mode.toUpperCase(),C.ok,C.okText]
@@ -123,12 +125,12 @@ function screenPainter(){
     text('CLSD = harness locked and proven closed',478,410,17,C.dim,'center','normal')
     banner(n)
    }else if(page==='cars'){
-    const names=[['auto','AUTO'],['ride','RIDE ON'],['station','STATION ON'],['car','CAR IN POS'],['ahead','CARS AHEAD'],['restraints','RESTRAINTS'],['gates','GATES CLOSED'],['wind','WIND OK'],['fault','NO FAULT'],['ack','ALARMS ACK']]
+    const names=[['auto','AUTO'],['ride','RIDE ON'],['station','STATION ON'],['car','CAR IN POS'],['ahead','CARS AHEAD'],['restraints','RESTRAINTS'],['gates','GATES CLOSED'],['wind','WIND OK'],['fault','NO FAULT'],['ack','ALARMS ACK'],['enables','ATT ENABLES']]
     ;[2,1,0].forEach((k,i)=>{
      const x=10+i*262,p=s.permissives(k)
      rect(x,74,256,446,C.panel,C.edge)
      text('CAR '+(k+1)+(s.stationCars[k]?' · VEH '+(s.stationCars[k].id+1):''),x+128,98,22,C.text,'center')
-     names.forEach(([q,l],j)=>lamp(l,x+14,120+j*36,228,!!p[q]))
+     names.forEach(([q,l],j)=>lamp(l,x+14,118+j*32,228,!!p[q],C.ok,C.okText,28))
      lamp(ready[k]?'DISPATCH READY':'NOT READY',x+14,480,228,ready[k],'#5cc8ff','#06202b')
     })
    }else if(page==='alarms'){
@@ -147,9 +149,10 @@ function screenPainter(){
    }else{
     const io=[['ESTOP CIRCUIT',!n.estop],['E-STOP LOCKOUT OFF',!n.lockout],['PARK RIDE ENABLE',n.parkEnable],['MODE AUTO',n.mode==='auto'],
      ['ENTRY GATES CLOSED',!n.entry],['EXIT GATES CLOSED',!n.exit],['TOWER BASE PROX',n.base>0],['LIFT OCCUPIED',n.lift],
-     ['TOP HOLD',n.top],['DROP / BRAKES',n.drop],['TRANSFER RAMP',n.transfer],['WIND BELOW LIMIT',!n.windHold]]
+     ['TOP HOLD',n.top],['DROP / BRAKES',n.drop],['TRANSFER RAMP',n.transfer],['WIND BELOW LIMIT',!n.windHold],
+     ['LOAD SIDE ENABLE',n.enables[0]],['UNLOAD SIDE ENABLE',n.enables[1]],['LOAD SIDE ESTOP OK',!n.attStops[0]],['UNLOAD SIDE ESTOP OK',!n.attStops[1]]]
     rect(10,74,384,446,C.panel,C.edge);text('INPUTS',202,96,20,C.text,'center')
-    io.forEach(([l,on],i)=>lamp(l,24,116+i*33,356,on))
+    io.forEach(([l,on],i)=>lamp(l,24,112+i*25,356,on,C.ok,C.okText,22))
     rect(406,74,384,446,C.panel,C.edge);text('SEAT SWITCHES',598,96,20,C.text,'center')
     ;[2,1,0].forEach((k,i)=>{
      const y=134+i*120
@@ -232,26 +235,25 @@ export function createDesk(){
   legend(x,y-(y>500?58:y===109?65:62)-((rows.length-1)*16)/2-8,rows)
  }
  legend(56,62,['AUTO'],10,50);legend(131,62,['MANUAL'],10,60)
- // Hook-and-loop strips either side of the terminal, with a little thickness.
+ // Hook-and-loop strips either side of the terminal, as tall as the bezel.
  const fuzz=noise(128,3,1.2,'#1a1c22')
  const loop=new T.MeshStandardMaterial({color:0x202228,roughness:1,map:fuzz,bumpMap:fuzz,bumpScale:.8})
- for(const x of [294,879]){const [px,py]=toMM(x+15,261.5);rbox(loop,px,py,1.2,30*K,353*K,2.4,1)}
- // PanelView Plus 1000: light grey moulded bezel, a darker inner frame round the
- // touchscreen, corner screws and the Allen-Bradley name strip across the top.
- const pv=new T.Group();{const [cx,cy]=toMM(PV.x+PV.w/2,PV.y+PV.h/2);pv.position.set(cx,cy,0)};frame.add(pv)
- const bw=PV.w*K,bh=PV.h*K
+ for(const x of [294,879])rbox(loop,toMM(x+15,0)[0],PVC[1],1.2,20,BEZEL.h,2.4,1)
+ // PanelView Plus 1000: light grey moulded bezel, the darker grey frame round
+ // the touchscreen, corner screws and the Allen-Bradley name strip.
+ const pv=new T.Group();pv.position.set(PVC[0],PVC[1],0);frame.add(pv)
+ const bw=BEZEL.w,bh=BEZEL.h
  rbox(new T.MeshStandardMaterial({color:0xcfd4d8,roughness:.6}),0,0,11,bw,bh,22,7,pv)
- const [sx,sy]=toMM(SCREEN.x+SCREEN.w/2,SCREEN.y+SCREEN.h/2),[px,py]=toMM(PV.x+PV.w/2,PV.y+PV.h/2)
- const ox=sx-px,oy=sy-py,scw=SCREEN.w*K,sch=scw*SH/SW
- rbox(new T.MeshStandardMaterial({color:0x9aa1a8,roughness:.5}),ox,oy,21.5,scw+34,sch+30,6,5,pv)
- rbox(flat({color:0x0c0f14}),ox,oy,24,scw+6,sch+6,3,1.5,pv)
+ const ox=GLASS.x,oy=FRAME.y,scw=GLASS.w,sch=GLASS.h
+ rbox(new T.MeshStandardMaterial({color:0x9aa1a8,roughness:.5}),0,FRAME.y,21.5,FRAME.w,FRAME.h,6,6,pv)
+ rbox(flat({color:0x0c0f14}),ox,oy,24,scw+5,sch+5,3,1.5,pv)
  for(const [dx,dy] of [[-1,1],[1,1],[-1,-1],[1,-1]])
   add(new T.Mesh(new T.CylinderGeometry(3.2,3.2,1.6,20).rotateX(pi/2),new T.MeshStandardMaterial({color:0x8d949b,roughness:.35,metalness:.6})),dx*(bw/2-10),dy*(bh/2-10),22.4,pv)
  const head=canvas(1024,48),hg=head.getContext('2d')
  hg.fillStyle='#cfd4d8';hg.fillRect(0,0,1024,48);hg.fillStyle='#2462aa';hg.beginPath();hg.roundRect(8,8,1008,32,6);hg.fill()
  hg.fillStyle='#fff';hg.beginPath();hg.arc(30,24,11,0,7);hg.fill();hg.fillStyle='#2462aa';hg.font='bold italic 11px Arial';hg.textAlign='center';hg.fillText('AB',30,28)
  hg.fillStyle='#eef';hg.font='bold italic 22px Arial';hg.textAlign='left';hg.fillText('Allen-Bradley',50,32);hg.textAlign='right';hg.fillText('PanelView Plus 1000',1004,32)
- add(new T.Mesh(new T.PlaneGeometry(bw-28,(bw-28)*48/1024),flat({map:texture(head)})),0,bh/2-14,22.1,pv)
+ add(new T.Mesh(new T.PlaneGeometry(bw-44,(bw-44)*48/1024),flat({map:texture(head)})),0,FRAME.y+FRAME.h/2+14,22.1,pv)
  const screen=screenPainter(),screenMap=texture(screen.canvas)
  const lcd=add(new T.Mesh(new T.PlaneGeometry(scw,sch),flat({map:screenMap})),ox,oy,25.7,pv)
  add(new T.Mesh(new T.PlaneGeometry(scw,sch),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.04,depthWrite:false})),ox,oy,25.9,pv)

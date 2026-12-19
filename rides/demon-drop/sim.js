@@ -23,6 +23,12 @@
 // button does beyond its label, that CAR 1 is the front load position, that
 // the attendant works the gates, that the harnesses lock themselves as a
 // ratchet when pulled down, the screen pages and the fault list.
+// The station follows the player's account of the real one: the track runs
+// through it between two platforms; guests board from the load side, cross
+// the car's floor in front of the seats and leave on the unload side; one
+// attendant on each platform checks that side's two harnesses on every car;
+// each has a small safe zone with a gate near the tower and an ENABLE and an
+// ESTOP, and returns there to hold ENABLE with the thumbs up before dispatch.
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {demonDrop} from './ride.js'
@@ -31,6 +37,10 @@ export const g=9.81
 export const SEATS=4
 export const seatZ=i=>(1.5-i)*.74
 export const SLOTS=3
+// Platform sides: 0 the load side (-z, the queue), 1 the unload side (+z).
+// Each attendant checks the two seats on their side.
+export const sideSeats=[[2,3],[1,0]]
+export const sideSign=side=>side?1:-1
 const ft=.3048
 // Side view in metres: x away from the tower along the runout (riders face +x),
 // y up. x is the car's back, where its wheels ride the track.
@@ -53,6 +63,14 @@ geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
 geo.ramp=(geo.runY-geo.lowY)*Math.SQRT2
 geo.rampFoot=geo.runEnd-(geo.runY-geo.lowY)
+// The attendants' safe zones at the tower end of each platform, the lane they
+// walk along beside the cars, and where they stand to check a seat: in front
+// of the car, never over the track between the platforms.
+export const zone={x:geo.slots[0]-.95,z:2.3}
+export const zonePoint=side=>({x:zone.x,z:sideSign(side)*zone.z})
+export const laneZ=2.2,trench=.62
+export const checkPoint=(k,i)=>({x:geo.slots[k]+geo.carDepth+.24,z:Math.sign(seatZ(i))*Math.max(Math.abs(seatZ(i)),trench+.13)})
+const seatSide=i=>seatZ(i)>0?1:0
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 
@@ -97,10 +115,10 @@ export class DemonDrop{
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
   this.entry=false;this.exit=false;this.gates={entry:0,exit:0}
   this.dispatchUntil=[-1,-1,-1];this.cradle=geo.lowY;this.cradleV=0
-  this.signal=null;this.signalAt=-9
   this.binItems=[];this.faults=[];this.wind=9;this.windHold=false
   this.group=SEATS;this.lastDispatch=null;this.dispatchLine=0;this.commandAt=-9
-  this.crew={slot:-1,seat:-1,task:'',until:0,x:geo.slots[0]+1.94,z:-2.23,heading:0,walking:false,distance:0}
+  // The two attendants start the shift in their safe zones.
+  this.crews=[0,1].map(side=>{const p=zonePoint(side);return {side,slot:-1,seat:-1,task:'',until:0,wait:0,x:p.x,z:p.z,heading:Math.PI/2,walking:false,distance:0,enable:false,signal:null,signalAt:-9,stop:false,goal:null}})
   this.marker=null
   // Three cars in the load positions, three in the return line behind them.
   this.cars=[]
@@ -115,6 +133,16 @@ export class DemonDrop{
  // Control power: the park key on and no emergency stop latched.
  get run(){return this.power&&this.parkEnable&&!this.tripped}
  get rideRun(){return this.run&&this.rideOn}
+ // The load-side attendant: the player's post when working the platform.
+ get crew(){return this.crews[0]}
+ // The operator reads the two hand signals together: a STOP or a fist from
+ // either attendant wins; the all clear is both thumbs up.
+ get signal(){
+  const a=this.crews.map(c=>c.signal)
+  return a.includes('stop')?'stop':a.includes('fist')?'fist':a.every(x=>x==='clear')?'clear':null
+ }
+ set signal(v){for(const c of this.crews)c.signal=v}
+ get signalAt(){return Math.max(...this.crews.map(c=>c.signalAt))}
  get stationRun(){return this.run&&this.stationOn}
  event(name){this.events.push(name);if(this.events.length>40)this.events.shift();this.onEvent?.(name)}
  // The cars standing in the load positions, by position.
@@ -138,7 +166,8 @@ export class DemonDrop{
    entry:this.entry||this.gates.entry>0,exit:this.exit||this.gates.exit>0,wind:this.wind,windHold:this.windHold,
    estop:this.estop,lockout:this.lockout,tripped:this.tripped,parkEnable:this.parkEnable,mode:this.mode,
    ride:this.rideOn,station:this.stationOn,alarm:this.alarm,
-   fault:this.faults.find(f=>f.active)?.id||null
+   fault:this.faults.find(f=>f.active)?.id||null,
+   enables:this.crews.map(c=>c.enable),attStops:this.crews.map(c=>c.stop)
   }
  }
  // Dispatch permissives for the car in position k, from sensed signals only.
@@ -149,7 +178,8 @@ export class DemonDrop{
    ahead:n.slots.slice(0,k).every(x=>!x),
    restraints:n.slots[k]&&n.locked[k].every(Boolean)&&n.closed[k].every(Boolean),
    gates:!n.entry&&!n.exit,
-   wind:!n.windHold,fault:!n.fault,ack:!n.alarm
+   wind:!n.windHold,fault:!n.fault,ack:!n.alarm,
+   enables:n.enables.every(Boolean)
   }
  }
  canDispatch(k){return Object.values(this.permissives(k)).every(Boolean)}
@@ -160,7 +190,7 @@ export class DemonDrop{
  // ---- Operator console. Each command returns true when accepted.
  command(k,arg){
   const ok=v=>{if(!v&&this.role==='operator')this.denied++;return v}
-  const trip=why=>{this.tripped=true;this.rideOn=false;this.stationOn=false;record(this,why,true);this.event('estop')}
+  const trip=why=>this.trip(why)
   switch(k){
    case 'estop':
     // A maintained mushroom: push to stop, pull to release. Releasing it does not reset.
@@ -172,7 +202,7 @@ export class DemonDrop{
     if(this.lockout)trip('E-STOP LOCKOUT ON');else record(this,'E-STOP LOCKOUT OFF')
     return true
    case 'reset':
-    if(!this.tripped||this.estop||this.lockout||!this.parkEnable)return ok(false)
+    if(!this.tripped||this.estop||this.lockout||!this.parkEnable||this.crews.some(c=>c.stop))return ok(false)
     this.tripped=false;record(this,'EMERGENCY RESET');return true
    case 'ack':
     if(!this.alarm)return ok(false)
@@ -217,6 +247,23 @@ export class DemonDrop{
   }
   return ok(false)
  }
+ trip(why){this.tripped=true;this.rideOn=false;this.stationOn=false;record(this,why,true);this.event('estop')}
+ // An attendant's ESTOP on their safe-zone panel: push to stop, pull to release.
+ attendantStop(side){
+  const c=this.crews[side];c.stop=!c.stop
+  if(c.stop)this.trip((side?'UNLOAD':'LOAD')+' SIDE ESTOP');else record(this,(side?'UNLOAD':'LOAD')+' SIDE ESTOP PULLED OUT')
+  return true
+ }
+ inZone(side){const c=this.crews[side],p=zonePoint(side);return Math.abs(c.x-p.x)<.05&&Math.abs(c.z-p.z)<.05}
+ // ENABLE is a maintained button inside the safe zone: it can only be held there.
+ enableHold(side,on){
+  const c=this.crews[side]
+  if(on&&!this.inZone(side))return false
+  if(c.enable!==on){c.enable=on;record(this,(side?'UNLOAD':'LOAD')+' SIDE ENABLE '+(on?'HELD':'RELEASED'))}
+  return true
+ }
+ // The player attendant walks to a seat (and checks it on arrival) or to the safe zone.
+ attendTo(side,goal){this.crews[side].goal=goal;return true}
  dispatch(c){
   c.mode='go';c.slot=-1
   const riders=c.seats.filter(x=>x.p).length
@@ -272,10 +319,16 @@ export class DemonDrop{
   const held=this.held
   return (this.clearing||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>c.seats.every(x=>x.checked))
  }
- handSignal(kind){
-  if(kind==='clear'&&!this.checkedAll()&&this.role==='attendant'&&!this._premature){this._premature=true;noteConduct(this,'prematureClear','','attendant')}
-  if(kind==='fist'&&!this.held.some(c=>c.seats.some(x=>x.issue)))return false
-  this.signal=kind;this.signalAt=this.time;this.event('signal')
+ // One side's seats in every car standing in the station.
+ checkedSide(side){
+  const held=this.held
+  return (this.clearing||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>sideSeats[side].every(i=>c.seats[i].checked))
+ }
+ handSignal(kind,side=0){
+  const crew=this.crews[side]
+  if(kind==='clear'&&side===0&&!this.checkedSide(0)&&this.role==='attendant'&&!this._premature){this._premature=true;noteConduct(this,'prematureClear','','attendant')}
+  if(kind==='fist'&&!this.held.some(c=>sideSeats[side].some(i=>c.seats[i].issue)))return false
+  crew.signal=kind;crew.signalAt=this.time;this.event('signal')
   return true
  }
 
@@ -489,6 +542,20 @@ export class DemonDrop{
   for(const c of held)if(!c.seats.some(x=>x.p))c.loaded=false
   this.boarding=held.some(c=>c.seats.some(x=>x.p&&!x.p.rode&&x.sit<1))
  }
+ // The player's attendant walks where sent and checks the seat on arrival.
+ playerCrew(h){
+  const crew=this.crews[0],goal=crew.goal
+  if(!goal){crew.walking=false;return}
+  if(goal==='zone'){if(this.walkCrew(0,zonePoint(0),h)){crew.goal=null;crew.heading=Math.PI/2}return}
+  const c=this.stationCars[goal.k]
+  if(!c||seatSide(goal.i)!==0){crew.goal=null;return}
+  crew.seat=-1
+  if(this.walkCrew(0,checkPoint(goal.k,goal.i),h)){
+   crew.goal=null;crew.heading=-Math.PI/2
+   const r=this.check(goal.k,goal.i)
+   if(r){crew.slot=goal.k;crew.seat=goal.i;crew.until=this.time+2;feed(this,'Car '+(c.id+1)+' seat '+(goal.i+1)+': '+r)}
+  }
+ }
  // The height marker at the entrance. The simulated attendant measures correctly.
  decideHeight(choice){
   const m=this.marker
@@ -507,72 +574,84 @@ export class DemonDrop{
   this.marker=null
   return true
  }
- // Cross to the next car along the clear strip beside the cars. Fold
- // walking time into the check sequence so a tug starts at the right seat.
- walkCrew(k,i,h){
-  const p=this.crew
-  let x=geo.slots[k]+1.94,z=i<0?2.23:seatZ(i)
+ // Walk an attendant to a point on their own platform: out to the lane beside
+ // the cars, along it, then in. Leaving the safe zone lets go of ENABLE.
+ walkCrew(side,to,h){
+  const p=this.crews[side],sg=sideSign(side)
+  let {x,z}=to
   if(Math.abs(x-p.x)>.01){
-   z=p.z<0?-2.23:2.23
+   z=sg*laneZ
    if(Math.abs(z-p.z)>.01)x=p.x
   }
   const dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz)
   p.walking=len>.01
-  if(!p.walking){p.heading=i<0?Math.PI/2:-Math.PI/2;return true}
+  if(!p.walking)return Math.abs(to.x-p.x)<.01&&Math.abs(to.z-p.z)<.01
+  if(p.enable)this.enableHold(side,false)
   const d=Math.min(len,1.72*h)
   p.heading=Math.atan2(dx,dz);p.distance+=d
   p.x+=dx*d/len;p.z+=dz*d/len
   return false
  }
- // ---- The simulated crew, for whichever post the player is not on.
+ // ---- The attendants. The player's side follows the player's orders; the
+ // simulated attendants work their own platform.
  ai(h){
-  const crew=this.crew,held=this.held
+  const held=this.held
   const toSend=held.filter(c=>c.seats.some(x=>x.p&&!x.p.rode))
   const back=held.filter(c=>c.seats.some(x=>x.p?.rode))
   const lineReady=this.line&&this.line.ready(Math.min(this.group,SEATS))
   const empty=held.filter(c=>!c.seats.some(x=>x.p)&&!c.seats.some(x=>x.locked)&&!this.releasing(c))
-  this.crewWait=Math.max(0,(this.crewWait||0)-h)
-  if(this.role!=='attendant'){
-   if(this.marker&&this.time-this.marker.at>2.5)this.decideHeight()
-   const gate=k=>{this.gate(k);this.crewWait=.8+Math.random()*.6}
-   if(!this.crewWait&&crew.task!=='check'){
-    // Exit open while released riders get off; entry open while an open car waits for a group.
-    const leaving=back.some(c=>c.seats.some(x=>x.p?.rode&&!x.locked))
-    if(leaving&&!this.exit)return gate('exit')
-    if(!back.length&&this.exit)return gate('exit')
-    if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold)return gate('entry')
-    if(this.entry&&(!empty.length||!lineReady||this.weatherHold)&&!this.boarding&&!this.marker)return gate('entry')
+  const seated=(toSend.length||this.clearing)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
+  for(const side of [0,1]){
+   const crew=this.crews[side]
+   crew.wait=Math.max(0,crew.wait-h)
+   if(side===0&&this.role==='attendant'){this.playerCrew(h);continue}
+   if(side===0&&this.marker&&this.time-this.marker.at>2.5)this.decideHeight()
+   const gate=k=>{this.gate(k);crew.wait=.8+Math.random()*.6}
+   if(!crew.wait&&crew.task!=='check'){
+    // The unload side opens its gates while released riders get off; the
+    // load side opens its gates while an open car waits for a group.
+    if(side===1){
+     const leaving=back.some(c=>c.seats.some(x=>x.p?.rode&&!x.locked))
+     if(leaving&&!this.exit){gate('exit');continue}
+     if(!back.length&&this.exit){gate('exit');continue}
+    }else{
+     if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold){gate('entry');continue}
+     if(this.entry&&(!empty.length||!lineReady||this.weatherHold)&&!this.boarding&&!this.marker){gate('entry');continue}
+    }
    }
-   // Walk the cars seat by seat, then the thumbs up to the operator.
-   const seated=(toSend.length||this.clearing)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
-   if(seated&&!this.weatherHold&&this.signal!=='clear'){
+   const seats=sideSeats[side]
+   if(seated&&!this.weatherHold&&crew.signal!=='clear'){
     if(crew.task!=='check'){crew.task='check';crew.until=this.time+.35}
-    if(this.time>=crew.until){
-     let found=null
-     for(const k of [0,1,2]){
-      const c=this.stationCars[k];if(!c)continue
-      const i=(k===1?[0,1,2,3]:[3,2,1,0]).find(i=>!c.seats[i].checked)
-      if(i!==undefined){found=[k,i];break}
+    if(this.time<crew.until)continue
+    let found=null
+    for(const k of [0,1,2]){
+     const c=this.stationCars[k];if(!c)continue
+     const i=seats.find(i=>!c.seats[i].checked)
+     if(i!==undefined){found=[k,i];break}
+    }
+    if(found){
+     const [k,i]=found
+     crew.seat=-1
+     if(this.walkCrew(side,checkPoint(k,i),h)){
+      crew.slot=k;crew.seat=i;this.check(k,i)
+      crew.until=this.time+(this.stationCars[k].seats[i].p?2.06:.92)
      }
-     if(found){
-      const [k,i]=found
-      crew.seat=-1
-      if(this.walkCrew(k,i,h)){
-       crew.slot=k;crew.seat=i;this.check(k,i)
-       crew.until=this.time+(this.stationCars[k].seats[i].p?2.06:.92)
-      }
-     }else if(this.checkedAll()){
-      crew.seat=-1
-      if(this.walkCrew(Math.max(0,crew.slot),-1,h)){
-       crew.task=''
-       if(held.some(c=>c.seats.some(x=>x.issue))&&this.signal!=='fist'){this.handSignal('fist');crew.until=this.time+1.4;crew.task='check'}
-       else if(held.every(c=>c.seats.every(x=>x.closed)))this.handSignal('clear')
-      }
+    }else if(this.checkedSide(side)){
+     crew.seat=-1
+     if(this.walkCrew(side,zonePoint(side),h)){
+      // Back in the safe zone: hold ENABLE, then the thumbs up. A fist
+      // first when a harness had to be pushed down or an item taken.
+      this.enableHold(side,true)
+      if(held.some(c=>seats.some(i=>c.seats[i].issue))&&crew.signal!=='fist'){this.handSignal('fist',side);crew.until=this.time+1.4}
+      else if(held.every(c=>seats.every(i=>c.seats[i].closed))){this.handSignal('clear',side);crew.task=''}
      }
     }
    }else{
-    crew.task='';crew.seat=-1;crew.walking=false
-    if(this.signal!=='clear'&&this.time-this.signalAt>2.4)this.walkCrew(0,-1,h)
+    crew.task='';crew.seat=-1
+    // Holding for the dispatch, or back to the safe zone to wait for the next cars.
+    const pending=crew.signal==='clear'&&(toSend.length||this.clearing)
+    if(!pending&&crew.enable&&!toSend.length)this.enableHold(side,false)
+    if(!pending)this.walkCrew(side,zonePoint(side),h);else crew.walking=false
    }
   }
   this.aiWait=Math.max(0,(this.aiWait||0)-h)

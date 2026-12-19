@@ -139,14 +139,19 @@ function paintSeats(s){
   return '<div class="car">'+head+'<div class="seats">'+c.seats.map((x,i)=>{
    const who=x.p?(x.p.rode?'Off':x.sit<1?'Boarding':'Seated'):'Empty'
    const state=x.locked?(x.closed?'Down':'Not down'):'Open'
-   const can=!s.releasing(c)&&!x.checked&&(!x.p||x.locked&&x.sit>=1&&!x.p.rode)
+   const can=mine.includes(i)&&!s.releasing(c)&&!x.checked&&(!x.p||x.locked&&x.sit>=1&&!x.p.rode)
    return '<button class="seat'+(x.checked?' done':'')+(x.issue?' issue':'')+'" data-check="'+k+','+i+'" '+(can?'':'disabled')+' title="'+(x.issue||'')+'"><b>'+(i+1)+'</b>'+who+'<br>'+state+'</button>'
   }).join('')+'</div></div>'
  }).join('')
  if(id('seats').dataset.v!==html){id('seats').innerHTML=html;id('seats').dataset.v=html}
  const m=s.marker
  id('gateEntry').classList.toggle('on',s.entry);id('gateExit').classList.toggle('on',s.exit)
- id('gateEntry').textContent=(s.entry?'Close':'Open')+' entry gates · G';id('gateExit').textContent=(s.exit?'Close':'Open')+' exit gates · U'
+ id('gateEntry').textContent=(s.entry?'Close':'Open')+' entry gates · G';id('gateExit').textContent='Exit gates '+(s.exit?'open':'closed')+' · unload side'
+ // ENABLE only holds in the safe zone; walking out lets go of it.
+ if(enableLatch&&!s.crew.enable&&!s.inZone(0))enableLatch=false
+ id('enable').classList.toggle('on',s.crew.enable);id('enable').textContent=(s.crew.enable?'Holding ENABLE':'Hold ENABLE')+' · N'
+ id('toZone').disabled=s.inZone(0);id('toZone').textContent=s.inZone(0)?'In the safe zone':'Go to safe zone · Z'
+ id('attStop').classList.toggle('on',s.crew.stop);id('attStop').textContent=(s.crew.stop?'Pull out E-STOP':'E-STOP')+' · X'
  id('markerBox').hidden=!m
  if(m)id('markerText').textContent='At the '+demonDrop.minHeight+' in marker: '+heightText(m.p.heightIn)
  const feed=s.feed.slice(0,6).map(f=>'<li>'+(f.who?'<b>'+f.who+'</b> · ':'')+f.text+'</li>').join('')
@@ -157,16 +162,22 @@ function heightText(inches){
  return d<=-2?'head clearly below the bar':d===-1?'top of head about an inch under the bar':d===0?'head just touches the bar':d===1?'head just clears the bar':'head well above the bar'
 }
 id('seats').onclick=e=>{const b=e.target.closest('[data-check]');if(b){const [k,i]=b.dataset.check.split(',').map(Number);check(k,i)}}
+// The load attendant checks seats 3 and 4 of each car: they walk to the car
+// and check on arrival. The unload-side partner checks seats 1 and 2.
+const mine=[2,3]
 function check(k,i){
- if(role!=='attendant'||paused)return
- const r=sim.check(k,i);if(!r)return
- sim.crew.slot=k;sim.crew.seat=i;sim.crew.until=sim.time+2
- sim.feed.unshift({at:sim.time,text:'Car '+(sim.stationCars[k].id+1)+' seat '+(i+1)+': '+r,who:'',heard:false})
+ if(role!=='attendant'||paused||!mine.includes(i))return
+ sim.attendTo(0,{k,i})
 }
-// K: the next seat that still needs checking, front car first.
+// K: the next of your seats that still needs checking, front car first.
 function checkNext(){
- for(const k of [0,1,2]){const c=sim.stationCars[k];if(!c||sim.releasing(c))continue;const i=c.seats.findIndex(x=>!x.checked&&(!x.p||x.locked&&x.sit>=1&&!x.p.rode));if(i>=0)return check(k,i)}
+ for(const k of [0,1,2]){const c=sim.stationCars[k];if(!c||sim.releasing(c))continue;const i=mine.find(i=>!c.seats[i].checked&&(!c.seats[i].p||c.seats[i].locked&&c.seats[i].sit>=1&&!c.seats[i].p.rode));if(i!=null)return check(k,i)}
 }
+let enableKey=false,enableLatch=false
+const syncEnable=()=>{if(role==='attendant'&&!paused)sim.enableHold(0,enableKey||enableLatch)}
+id('toZone').onclick=()=>{if(role==='attendant'&&!paused)sim.attendTo(0,'zone')}
+id('enable').onclick=()=>{enableLatch=!enableLatch;syncEnable()}
+id('attStop').onclick=()=>{if(role==='attendant'&&!paused)sim.attendantStop(0)}
 const signal=k=>{if(role==='attendant'&&!paused)sim.handSignal(k)}
 id('thumbs').onclick=()=>signal('clear');id('fist').onclick=()=>signal('fist');id('stopSig').onclick=()=>signal('stop')
 id('gateEntry').onclick=()=>role==='attendant'&&sim.gate('entry');id('gateExit').onclick=()=>role==='attendant'&&sim.gate('exit')
@@ -190,13 +201,16 @@ addEventListener('keydown',e=>{
  }
  if(role==='attendant'){
   if(k==='k')checkNext()
-  if(k==='g')sim.gate('entry');if(k==='u')sim.gate('exit')
+  if(k==='g')sim.gate('entry')
+  if(k==='z')sim.attendTo(0,'zone')
+  if(k==='n'){enableKey=true;syncEnable()}
+  if(k==='x')sim.attendantStop(0)
   if(k==='h')signal('clear');if(k==='j')signal('fist');if(k==='s')signal('stop')
   if(k==='i')sim.decideHeight('admit');if(k==='r')sim.decideHeight('refuse')
  }
  if(k===' '){e.preventDefault();id('pause').click()}
 })
-addEventListener('keyup',e=>{if(e.key.toLowerCase()==='p')pvHeld.delete('key')})
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='p')pvHeld.delete('key');if(k==='n'){enableKey=false;syncEnable()}})
 addEventListener('blur',()=>{pvHeld.clear();pvUntil=0})
 
 // ---- Views and camera.
@@ -212,7 +226,7 @@ function status(s){
  const op=role==='operator'
  let title='Running',hint=''
  if(s.weatherHold){title='Weather hold';hint='Lightning in the area. Release the loaded cars so the guests come off, and do not dispatch until Park Ops lifts the hold.'}
- else if(s.tripped){title='Emergency stop';hint=op?(s.estop?'Pull out the ESTOP (X)':s.lockout?'Turn the E-STOP LOCKOUT off (L)':!s.parkEnable?'Turn PARK RIDE ENABLE on (K)':'EMERGENCY RESET (F)')+', then RIDE START and STATION START.':'The operator is resetting the ride.'}
+ else if(s.tripped){title='Emergency stop';hint=s.crew.stop&&role==='attendant'?'Pull out your E-STOP (X); then the operator resets the ride.':op?(s.estop?'Pull out the ESTOP (X)':s.lockout?'Turn the E-STOP LOCKOUT off (L)':!s.parkEnable?'Turn PARK RIDE ENABLE on (K)':'EMERGENCY RESET (F)')+', then RIDE START and STATION START.':'The operator is resetting the ride.'}
  else if(!s.parkEnable){title='Ride disabled';hint=op?'Turn the PARK RIDE ENABLE key on (K).':''}
  else if(!s.rideOn||!s.stationOn){title='Stopped';hint=op?'RIDE START (Z) and STATION START (V).':'The ride is stopped.'}
  else if(s.alarm){title='Alarm';hint=op?'Check the PanelView, then ACKNOWLEDGE (A).':'The operator has an alarm.'}
@@ -226,8 +240,8 @@ function status(s){
  else if(toSend.some(x=>x.sit<1)||s.boarding){title='Boarding';hint='Guests are taking their seats and pulling the harnesses down.'}
  else if(s.entry||s.exit){title='Gates open';hint=role==='attendant'?'Close the gates (G, U).':'The attendant closes the gates.'}
  else if(s.gates.entry||s.gates.exit){title='Gates closing';hint='Waiting for the gate switches.'}
- else if(!s.checkedAll()){title='Restraint check';hint=role==='attendant'?'Check every seat in every car (K, or click).':'The attendant is checking the harnesses.'}
- else if(s.signal!=='clear'){title='Waiting for the all clear';hint=role==='attendant'?'Thumbs up (H) when every seat is checked.':'Watch for the thumbs up.'}
+ else if(!s.checkedAll()){title='Restraint check';hint=role==='attendant'?(s.checkedSide(0)?(s.inZone(0)?(s.crew.enable?'Thumbs up (H); your partner is still checking the unload side.':'Hold ENABLE (N) and give the thumbs up (H).'):'Your seats are done: go back to your safe zone (Z).'):'Check seats 3 and 4 of every car (K, or click).'):'The attendants are checking the harnesses.'}
+ else if(s.signal!=='clear'||!s.sensed.enables.every(Boolean)){title='Waiting for the all clear';hint=role==='attendant'?(s.checkedSide(0)?(s.inZone(0)?(s.crew.enable?'Thumbs up (H) to the operator.':'Hold ENABLE (N), then thumbs up (H).'):'Go back to your safe zone (Z).'):'Check seats 3 and 4 of every car (K, or click).'):'Both attendants return to their safe zones, hold ENABLE and give the thumbs up.'}
  else{title='Ready to dispatch';hint=op?'DISPATCH CAR 1, then 2, then 3 (keys 1, 2, 3).':'The operator sends the cars.'}
  id('title').textContent=title;id('hint').textContent=hint
  id('cycles').textContent=s.cycles;id('riders').textContent=s.riders

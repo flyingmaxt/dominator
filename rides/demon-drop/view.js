@@ -16,7 +16,8 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {geo,carPose,seatZ} from './sim.js'
+import {geo,carPose,seatZ,zonePoint,trench,sideSeats} from './sim.js'
+import {operator,setLamp,setPressed} from '../../engine/ab800t.js'
 import {path as queuePath} from './queue.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
@@ -31,10 +32,13 @@ const runStart=geo.runStart,Cx=dropX+R,Cy=runY+R
 const front=k=>slots[k]+CAR_D
 // Station layout, world metres.
 const fenceZ=2.9,deckX0=slots[0]-1.5,deckX1=front(2)+2.6
-const gateX=k=>front(k)+1.05
-// The operator booth: floor centre, and the turn that faces it back down the station.
-const boothAt=[21.75,3.25],boothYaw=2.75
-export const spots={queueHead:[12.6,-4.2],console:[boothAt[0]+.05*Math.cos(boothYaw),boothAt[1]-.05*Math.sin(boothYaw)],exitWalk:4.95}
+// Guests cross the car's floor in front of the seats (the cabin is open at
+// both sides): they walk this far from the car's back, level with the gates.
+const aisleX=1.25,gateX=k=>slots[k]+aisleX
+// The operator booth: in the back corner of the load-side platform, turned to
+// face the track. Floor centre and the turn (local +x towards the track).
+const boothAt=[19.75,-1.55],boothYaw=-pi/2
+export const spots={queueHead:[12.6,-4.2],console:[boothAt[0]+.15*Math.cos(boothYaw),boothAt[1]-.15*Math.sin(boothYaw)],exitWalk:4.95}
 // Tower frame: rear and front column lines, side faces.
 const TX0=-2.2,TX1=.68,TZ=2.4,deckY=top+3.05
 const levels=[.45,3.6,6.8,10,13.2,16.4,19.6,22.8,26,29.2,32.15,deckY]
@@ -308,11 +312,20 @@ export function view(canvas){
  const station=new T.Group();world.add(station)
  const deckTop=lowY-.06
  const deckMat=weather(worldMapped(new T.MeshStandardMaterial({color:0x9c9f9e,map:speckle,roughness:.85}),2),{scale:.5,amount:.08,macro:.1,rough:.06,grime:[.4,.38,.34],seed:9})
- for(const z of [-1,1]){const o=B(station,deckMat,(deckX0+deckX1)/2,deckTop/2,z*(fenceZ+.4)/2+z*.11,deckX1-deckX0,deckTop,fenceZ+.4-.22,{shadow:false});o.userData.keep=true}
- B(station,0x16181b,(deckX0+deckX1)/2,deckTop-.01,0,deckX1-deckX0,.02,.22,{shadow:false})
- // Load position marks and numbers.
+ // Two platforms with the track running between them in an open trench: the
+ // guide rail and drive tyres stay visible the length of the station.
+ const platW=fenceZ+.4-trench
+ for(const z of [-1,1]){
+  const o=B(station,deckMat,(deckX0+deckX1)/2,deckTop/2,z*(trench+platW/2),deckX1-deckX0,deckTop,platW,{shadow:false});o.userData.keep=true
+  // Trench wall, steel nosing and the yellow edge line.
+  B(station,0x8e908c,(deckX0+deckX1)/2,deckTop/2,z*(trench+.01),deckX1-deckX0,deckTop,.02,{shadow:false})
+  B(station,galv,(deckX0+deckX1)/2,deckTop-.012,z*(trench+.03),deckX1-deckX0,.026,.06,{m:.6,prof:metal,shadow:false})
+  B(station,yellow,(deckX0+deckX1)/2,deckTop+.004,z*(trench+.12),deckX1-deckX0,.01,.1,{shadow:false})
+ }
+ B(station,0x55585a,(deckX0+deckX1)/2,.01,0,deckX1-deckX0,.02,trench*2,{shadow:false})
+ // Load position marks and numbers, on the platforms only.
  for(let k=0;k<3;k++){
-  B(station,yellow,front(k)+.03,deckTop+.004,0,.08,.01,3.4,{shadow:false})
+  for(const z of [-1,1])B(station,yellow,front(k)+.03,deckTop+.004,z*(trench+(fenceZ-trench)/2),.08,.01,fenceZ-trench-.2,{shadow:false})
   const n=label(String(k+1),.55,.55,{bg:'#1b2130',fg:'#ffd23d',font:'Arial Black, sans-serif'});n.rotation.x=-pi/2;n.position.set(front(k)+.6,deckTop+.008,2.15);n.userData.keep=true;station.add(n)
  }
  for(const z of [-fenceZ+.08,fenceZ-.08])B(station,yellow,(deckX0+deckX1)/2,deckTop+.004,z,deckX1-deckX0,.01,.08,{shadow:false})
@@ -323,7 +336,27 @@ export function view(canvas){
   for(let k=0;k<3;k++){const g0=gateX(k)-.7;for(let a=x;a<g0-.01;a+=Math.min(2.2,g0-a))rail(a,z,Math.min(g0,a+2.2),z);x=gateX(k)+.7}
   rail(x,z,deckX1,z)
  }
- rail(deckX0,-fenceZ,deckX0,-1.2);rail(deckX0,1.2,deckX0,fenceZ)
+ // Safe zones at the tower end of each platform: a small pen with a gate on
+ // its front and a pedestal with the attendant's ENABLE and ESTOP.
+ const penIn=1.78,penX1=deckX0+1.15,zones=[]
+ for(const side of [0,1]){
+  const sg=side?1:-1,zp=zonePoint(side)
+  rail(deckX0+.05,sg*penIn,deckX0+.05,sg*fenceZ)
+  for(const h of [.5,1.07])beam(station,yellow,[deckX0+.05,deckTop+h,sg*penIn],[penX1,deckTop+h,sg*penIn],.045,.045,{round:true,shadow:false})
+  beam(station,yellow,[penX1,deckTop,sg*penIn],[penX1,deckTop+1.1,sg*penIn],.055,.055,{round:true})
+  const gate=new T.Group();gate.position.set(penX1,deckTop,sg*penIn);station.add(gate)
+  for(const h of [.15,.6,1.0])beam(gate,yellow,[0,h,0],[0,h,sg*(fenceZ-penIn-.08)],.04,.04,{round:true})
+  beam(gate,yellow,[0,.1,sg*(fenceZ-penIn-.08)],[0,1.02,sg*(fenceZ-penIn-.08)],.045,.045,{round:true})
+  gate.userData.keep=true
+  const z0=sg*(fenceZ-.2)
+  B(station,0x5f666b,zp.x,deckTop+.5,z0,.07,1,.07,{m:.5})
+  B(station,yellow,zp.x,deckTop+1.08,z0,.3,.2,.12,{r:.5,m:.1})
+  const panel=new T.Group();panel.position.set(zp.x,deckTop+1.08,z0-sg*.061);panel.rotation.y=side?pi:0;panel.scale.setScalar(.001);station.add(panel)
+  const enable=operator(panel,{type:'green',x:-62,y:0,scale:1}),stop=operator(panel,{type:'stop',x:62,y:0,scale:.9})
+  for(const [txt,x] of [['ENABLE',-.062],['E-STOP',.062]]){const l=label(txt,.09,.02,{bg:'#f0f0ea',fg:'#121318',font:'Arial'});l.position.set(zp.x+(side?-x:x),deckTop+1.165,z0-sg*.062);l.rotation.y=side?pi:0;l.userData.keep=true;station.add(l)}
+  panel.traverse(o=>{o.userData.keep=true})
+  zones.push({enable,stop,gate})
+ }
  const gates=[]
  for(let k=0;k<3;k++)for(const [kind,z] of [['entry',-fenceZ],['exit',fenceZ]]){
   const g=new T.Group();g.position.set(gateX(k)-.7,deckTop,z);station.add(g)
@@ -391,11 +424,12 @@ export function view(canvas){
  })
  const lightStrips=[]
  for(const z of [-2.2,2.2]){const l=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));l.scale.set(deckX1-deckX0-1,.03,.12);l.position.set((deckX0+deckX1)/2,lowY+2.78,z);l.userData.keep=true;station.add(l);lightStrips.push(l)}
- // Operator booth past the end of the platform on the exit side, looking back
- // along all three cars. As in the desk photograph, the white console stands
- // against a half wall of blue clapboard; the operator looks over it.
+ // Operator booth in the back corner of the load-side platform, turned to face
+ // the track: two steps up, blue clapboard half walls (as behind the desk in
+ // the photograph) with plexiglass above on the front and both sides, open at
+ // the back where the steps come up; no door.
  const stand=new T.Group();station.add(stand)
- const standY=deckTop+.45
+ const standY=deckTop+.36
  const booth=new T.Group();booth.position.set(boothAt[0],standY,boothAt[1]);booth.rotation.y=boothYaw;stand.add(booth)
  const clap=canvasTex(256,256,(g,w,h)=>{
   g.fillStyle='#3f86a8';g.fillRect(0,0,w,h)
@@ -407,42 +441,47 @@ export function view(canvas){
  })
  clap.wrapS=clap.wrapT=T.RepeatWrapping
  const siding=(w,h)=>{const m=new T.MeshStandardMaterial({map:clap.clone(),roughness:.78,bumpMap:clap,bumpScale:.6});m.map.repeat.set(w/1.4,h/1.25);m.map.needsUpdate=true;return m}
- const trim=0xf1efe6,BW=1.0,BX0=-.7,BX1=1.08,WH=1.06,RH=2.42
+ const trim=0xf1efe6,alu=0xc4c9cc,BW=.8,BX0=-.55,BX1=.95,WH=1.06,RH=2.3
  // Raised floor.
- B(booth,deckMat,(BX0+BX1)/2,-standY/2,0,BX1-BX0+.3,standY,BW*2+.3,{shadow:false})
- // Half walls: front (against the desk) and both sides; the back is open.
+ B(booth,deckMat,(BX0+BX1)/2,-standY/2,0,BX1-BX0,standY,BW*2,{shadow:false})
+ // Half walls on the front and both sides.
  B(booth,siding(BW*2,WH),BX1,WH/2,0,.09,WH,BW*2+.09)
  for(const z of [-BW,BW])B(booth,siding(BX1-BX0,WH),(BX0+BX1)/2,WH/2,z,BX1-BX0,WH,.09)
  B(booth,trim,BX1,WH+.02,0,.16,.04,BW*2+.2,{r:.5,m:0})
  for(const z of [-BW,BW])B(booth,trim,(BX0+BX1)/2,WH+.02,z,BX1-BX0+.1,.04,.16,{r:.5,m:0})
- for(const [x,z] of [[BX1,-BW],[BX1,BW],[BX0,-BW],[BX0,BW]]){
-  B(booth,trim,x,RH/2,z,.1,RH,.1,{r:.5,m:0})
-  B(booth,trim,x,.08,z,.14,.16,.14,{r:.5,m:0})
- }
- // Corner boards and a skirt board on the clapboard.
- B(booth,trim,BX1+.05,.06,0,.02,.12,BW*2+.1,{r:.5,m:0})
- for(const z of [-BW,BW])B(booth,trim,(BX0+BX1)/2,.06,z+Math.sign(z)*.05,BX1-BX0,.12,.02,{r:.5,m:0})
- // Hip roof with shingles and a white fascia.
- const shingle=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#4e565d';g.fillRect(0,0,w,h);for(let j=0;j<h;j+=16)for(let i=0;i<w;i+=20){const v=64+((i*7+j*11)%34);g.fillStyle='rgb('+v+','+(v+5)+','+(v+10)+')';g.fillRect(i+((j/16)%2)*10,j,19,15)}});shingle.wrapS=shingle.wrapT=T.RepeatWrapping;shingle.repeat.set(3,2)
- const hip=new T.Mesh(new T.ConeGeometry(1,1,4,1),new T.MeshStandardMaterial({map:shingle,roughness:.9,flatShading:true}))
- hip.rotation.y=pi/4;hip.scale.set((BX1-BX0+.5)/Math.SQRT2,.55,(BW*2+.5)/Math.SQRT2);hip.position.set((BX0+BX1)/2,RH+.3,0);hip.castShadow=true;hip.userData.keep=true;booth.add(hip)
- B(booth,trim,(BX0+BX1)/2,RH+.02,0,BX1-BX0+.5,.1,BW*2+.5,{r:.5,m:0})
- B(booth,0xd9d6cc,(BX0+BX1)/2,RH-.04,0,BX1-BX0+.1,.03,BW*2+.1,{r:.7,m:0})
- // A lamp under the eave for night operation.
- const boothLamp=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));boothLamp.scale.set(.5,.03,.12);boothLamp.position.set(.4,RH-.07,0);boothLamp.userData.keep=true;booth.add(boothLamp)
- // Maintenance phone on the left wall, inside.
- B(booth,0x1d2a3a,.1,1.32,-BW+.08,.2,.28,.08,{r:.4,m:.2})
- B(booth,0x10161d,.1,1.38,-BW+.135,.07,.2,.05,{r:.4,m:.1})
- // The console: a white steel desk, its top sloping up toward the wall.
+ // Plexiglass in aluminium frames above the half walls.
+ const plexi=new T.MeshStandardMaterial({color:0xe4f1f6,transparent:true,opacity:.12,roughness:.04,metalness:0,depthWrite:false,side:T.DoubleSide})
+ const pane=(w,x,z,ry)=>{const m=new T.Mesh(new T.PlaneGeometry(w,RH-WH-.16),plexi);m.position.set(x,(WH+RH-.12)/2,z);m.rotation.y=ry;m.userData.keep=true;m.renderOrder=2;booth.add(m)}
+ pane(BW*2,BX1,0,pi/2)
+ for(const z of [-BW,BW])pane(BX1-BX0,(BX0+BX1)/2,z,0)
+ for(const [x,z] of [[BX1,-BW],[BX1,BW],[BX0,-BW],[BX0,BW],[BX1,0]])B(booth,alu,x,(WH+RH)/2,z,.045,RH-WH,.045,{r:.35,m:.7})
+ B(booth,alu,BX1,RH-.08,0,.05,.05,BW*2,{r:.35,m:.7})
+ for(const z of [-BW,BW])B(booth,alu,(BX0+BX1)/2,RH-.08,z,BX1-BX0,.05,.05,{r:.35,m:.7})
+ // Flat roof with a white fascia, under the station canopy.
+ B(booth,trim,(BX0+BX1)/2,RH+.04,0,BX1-BX0+.2,.1,BW*2+.2,{r:.5,m:0})
+ B(booth,0xd9d6cc,(BX0+BX1)/2,RH-.02,0,BX1-BX0,.03,BW*2,{r:.7,m:0})
+ // Up two 18 cm risers at the open back: one step, then the booth floor.
+ // A handrail on one side.
+ B(booth,deckMat,BX0-.15,-.27,0,.3,.18,1.0,{shadow:false})
+ B(booth,yellow,BX0-.01,.004,0,.02,.008,1.0,{shadow:false})
+ B(booth,yellow,BX0-.29,-.176,0,.02,.008,1.0,{shadow:false})
+ beam(booth,alu,[BX0-.3,.54,.55],[BX0,.9,.55],.035,.035,{round:true,prof:metal})
+ beam(booth,alu,[BX0-.3,-.36,.55],[BX0-.3,.54,.55],.035,.035,{round:true,prof:metal})
+ // A lamp under the roof for night operation.
+ const boothLamp=new T.Mesh(box,new T.MeshStandardMaterial({color:0xf6f3ea,emissive:0xfff2d0,emissiveIntensity:0}));boothLamp.scale.set(.5,.03,.12);boothLamp.position.set(.3,RH-.07,0);boothLamp.userData.keep=true;booth.add(boothLamp)
+ // Maintenance phone on the side wall.
+ B(booth,0x1d2a3a,0,1.32,-BW+.08,.2,.28,.08,{r:.4,m:.2})
+ B(booth,0x10161d,0,1.38,-BW+.135,.07,.2,.05,{r:.4,m:.1})
+ // The console: a white steel desk against the front wall, its top sloping up
+ // toward the glass.
  const white=0xe8e6de
- B(booth,white,.72,.39,0,.66,.78,1.02,{r:.55,m:.05})
- B(booth,0xd4d1c8,.39,.39,0,.02,.72,.96,{r:.6,m:0})
- // Sloped cheeks under the tilted top.
- for(const z of [-.5,.5]){const c=B(booth,white,.71,.84,z,.72,.1,.02,{r:.55,m:.05});c.rotation.z=.2}
- const deskTop=new T.Group();deskTop.position.set(.71,.9,0);deskTop.rotation.z=.2;booth.add(deskTop)
+ B(booth,white,.62,.39,0,.66,.78,1.02,{r:.55,m:.05})
+ B(booth,0xd4d1c8,.29,.39,0,.02,.72,.96,{r:.6,m:0})
+ for(const z of [-.5,.5]){const c=B(booth,white,.61,.84,z,.72,.1,.02,{r:.55,m:.05});c.rotation.z=.2}
+ const deskTop=new T.Group();deskTop.position.set(.61,.9,0);deskTop.rotation.z=.2;booth.add(deskTop)
  B(deskTop,white,0,-.012,0,.7,.024,1.02,{r:.5,m:.05})
  B(deskTop,white,-.352,.004,0,.016,.03,1.02,{r:.5,m:.05})
- // The 3D panel: printed sheet, PanelView and 800T hardware, in millimetres.
+ // The 3D panel: modelled face, PanelView and 800T hardware, in millimetres.
  const desk3=createDesk(),panelFrame=desk3.frame
  panelFrame.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)))
  panelFrame.scale.setScalar(.001);panelFrame.position.set(.02,.0005,0);panelFrame.userData.keep=true;deskTop.add(panelFrame)
@@ -509,7 +548,7 @@ export function view(canvas){
   used.add(f);f.fig.setVariant(variant);f.fig.root.visible=true
   return f.fig
  }
- const crewFig=new Person(crewVariant('crew'));world.add(crewFig.root)
+ const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+2*i);world.add(f.root);return f})
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
 
  // ---- Weather.
@@ -521,7 +560,8 @@ export function view(canvas){
 
  // ---- Camera.
  const look={yaw:0,pitch:0,dist:1}
- let lastScale=0,mode='post',rideCar=null,width=0,height=0,last=performance.now(),attX=front(0)+2.05,lastCam=0
+ let lastScale=0,mode='post',rideCar=null,width=0,height=0,last=performance.now(),lastCam=0
+ const att={x:zonePoint(0).x,z:zonePoint(0).z,yaw:pi/2,pitch:-.12}
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w===width&&h===height&&lastScale===post.scale())return
@@ -568,20 +608,25 @@ export function view(canvas){
    if(op){
     // Standing behind the desk: look down over the panel and out along the platform.
     booth.updateWorldMatrix(true,false)
-    eye=booth.localToWorld(V(.3,1.52,0))
+    eye=booth.localToWorld(V(.2,1.52,0))
     const p=-.8+look.pitch,y=look.yaw
     const dir=V(Math.cos(p)*Math.cos(y),Math.sin(p),-Math.cos(p)*Math.sin(y)).applyQuaternion(booth.getWorldQuaternion(new T.Quaternion()))
     cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(100,Math.max(60,2*Math.atan(Math.tan(.57)/cam.aspect)*180/pi)*look.dist);cam.updateProjectionMatrix()
     return
    }
    else{
-    const k=s.crew.slot>=0&&s.stationCars[s.crew.slot]?s.crew.slot:Math.max(0,[0,1,2].findIndex(k=>s.stationCars[k]?.seats.some(x=>x.p&&!x.p.rode)))
-    attX=lerp(attX,front(k)+2.05,Math.min(1,(performance.now()-lastCam)/400))
-    eye=V(attX,deckTop+1.66,-1.25)
+    // Through the load attendant's eyes: at a seat, facing it; otherwise the
+    // way they walk or, in the safe zone, toward the booth and the cars.
+    const c=s.crew,k=Math.min(1,(performance.now()-lastCam)/300)
+    const want=c.seat>=0&&!c.walking?-pi/2:c.walking?c.heading:pi/2
+    att.yaw+=(((want-att.yaw+pi)%(2*pi)+2*pi)%(2*pi)-pi)*k
+    att.x=lerp(att.x,c.x,k);att.z=lerp(att.z,c.z,k)
+    att.pitch=lerp(att.pitch,c.seat>=0&&!c.walking?-.42:-.12,k)
+    eye=V(att.x-.12*Math.sin(att.yaw),deckTop+1.64,att.z-.12*Math.cos(att.yaw))
    }
    lastCam=performance.now()
    cam.position.copy(eye)
-   const yaw=-1.22+look.yaw,pitch=-.2+look.pitch
+   const yaw=(op?-1.22:att.yaw)+look.yaw,pitch=(op?-.2:att.pitch)+look.pitch
    cam.lookAt(eye.x+Math.sin(yaw)*Math.cos(pitch),eye.y+Math.sin(pitch),eye.z+Math.cos(yaw)*Math.cos(pitch))
    cam.fov=Math.min(95,(cam.aspect<1?76:66)*look.dist)
   }
@@ -590,9 +635,11 @@ export function view(canvas){
 
  // Where a guest walks between the load area and a seat, and out the exit.
  function walkTo(k,i,u,out){
-  const gx=gateX(k),fx=front(k)+.45,z=seatZ(i)
-  const pts=out?[[fx,z],[gx,fenceZ-.4],[gx,fenceZ+.6],[gx+1.5,spots.exitWalk],[30,spots.exitWalk]]
-   :[[...spots.queueHead],[gx,-3.3],[gx,-fenceZ+.4],[fx,z]]
+  // In through the load-side gate and across the car's floor in front of the
+  // seats; out across it to the unload-side gate. Nobody steps on the track.
+  const gx=gateX(k),z=seatZ(i)
+  const pts=out?[[gx,z],[gx,fenceZ+.6],[gx+1.5,spots.exitWalk],[30,spots.exitWalk]]
+   :[[...spots.queueHead],[gx,-3.3],[gx,z]]
   const lens=pts.slice(1).map((p,j)=>Math.hypot(p[0]-pts[j][0],p[1]-pts[j][1])),total=lens.reduce((a,b)=>a+b,0)
   let d=u*total,j=0
   while(j<lens.length-1&&d>lens[j]){d-=lens[j];j++}
@@ -638,7 +685,7 @@ export function view(canvas){
     if(!show)return
     const w=atStation?(x.leave>0?smooth(x.leave/.32):x.p.rode?0:1-smooth((x.sit-.72)/.28)):0
     // Blend the platform walker into the seated rig over the step and grate.
-    seat.passenger.position.set(0,.62*Math.sin(pi*smooth((w-.24)/.76)),(CAR_D+.45-seatX-.29)*smooth(w))
+    seat.passenger.position.set(0,.62*Math.sin(pi*smooth((w-.24)/.76)),(aisleX-seatX-.29)*smooth(w))
     seat.passenger.rotation.y=!x.p.rode?-pi*smooth((w-.67)/.33):0
     const g=c.sec!=='drop'?1:c.d<fall?0:c.d<fall+geo.curve?Math.sin((c.d-fall)/R)+c.v*c.v/(R*9.81):1
     // Some guests rest their hands after the attendant checks them.
@@ -700,18 +747,26 @@ export function view(canvas){
   })
   for(const f of pool)if(!used.has(f)){f.fig.root.visible=false;f.free=true;f.key=null}
   // Crew: the attendant on the platform, the operator at the console.
-  const crew=s.crew,checking=crew.seat>=0&&crew.slot>=0&&s.stationCars[crew.slot]
-  const manual=role==='attendant',walking=!manual&&crew.walking
-  const cx=manual&&checking?front(crew.slot)+.24:crew.x,cz=manual&&checking?seatZ(crew.seat):crew.z
-  crewFig.root.visible=!manual||mode!=='post'
-  const age=checking?t-(s.stationCars[crew.slot].seats[crew.seat].testAt??-9):9
-  const reach=smooth(age/.17)*(1-smooth((age-.65)/.26))
-  crewFig.root.position.set(cx,deckTop,cz)
-  const sig=t-s.signalAt<2.4?s.signal:''
-  crewFig.root.rotation.y=sig?Math.atan2(spots.console[0]-cx,spots.console[1]-cz):checking?-pi/2:crew.heading
-  crewPose(crewFig,{reach,barPull:age<.72?Math.sin(age*pi/.72)**2:0,
-   stride:walking?1:0,swing:walking?Math.sin(crew.distance*4.9):0,
-   signal:sig==='fist'?'lock':sig==='clear'?'clear':sig==='stop'?'stop':'',signalT:t-s.signalAt,seat:checking?crew.seat:-1},t)
+  // The two attendants. Thumbs up is held overhead while ENABLE is held.
+  s.crews.forEach((crew,side)=>{
+   const fig=crewFigs[side],car=crew.slot>=0&&s.stationCars[crew.slot],checking=crew.seat>=0&&car
+   const manual=role==='attendant'&&side===0
+   fig.root.visible=!manual||mode!=='post'
+   const age=checking?t-(car.seats[crew.seat].testAt??-9):9
+   const reach=smooth(age/.17)*(1-smooth((age-.65)/.26))
+   fig.root.position.set(crew.x,deckTop,crew.z)
+   const held=crew.signal==='clear'&&crew.enable
+   const sig=t-crew.signalAt<2.4||held?crew.signal:''
+   fig.root.rotation.y=sig?Math.atan2(spots.console[0]-crew.x,spots.console[1]-crew.z):checking&&!crew.walking?-pi/2:crew.heading
+   crewPose(fig,{reach,barPull:age<.72?Math.sin(age*pi/.72)**2:0,
+    stride:crew.walking?1:0,swing:crew.walking?Math.sin(crew.distance*4.9):0,
+    signal:sig==='fist'?'lock':sig==='clear'?'clear':sig==='stop'?'stop':'',signalT:held?Math.min(1.2,t-crew.signalAt):t-crew.signalAt,seat:checking?crew.seat:-1},t)
+   // Safe-zone panel: ENABLE flashes once this side is checked, steady while held.
+   const zn=zones[side],ready=s.held.length>0&&s.checkedSide(side)
+   setLamp(zn.enable,crew.enable||ready&&t%1<.55);setPressed(zn.enable,crew.enable,.4);setPressed(zn.stop,crew.stop,.4)
+   const zp=zonePoint(side),near=crew.walking&&Math.hypot(crew.x-(deckX0+1.15),crew.z-zp.z)<.8
+   zn.open=lerp(zn.open||0,near?1:0,.15);zn.gate.rotation.y=(side?1:-1)*1.2*zn.open
+  })
   opFig.root.visible=role!=='operator'||mode!=='post'
   opFig.root.position.set(spots.console[0],standY,spots.console[1]);opFig.root.rotation.y=boothYaw+pi/2
   crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)

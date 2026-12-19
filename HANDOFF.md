@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop desk fully 3D, no image
+## Latest session — Demon Drop station layout, two attendants, PanelView size
+
+The player described the real station and asked for a correctly sized PanelView. What changed:
+- **PanelView Plus 1000 proportions** (`desk.js`): bezel 340 × 290 mm, inner frame 244 × 204, visible screen 211 × 158 (10.4 in, 4:3). The hook-and-loop strips, corner screws and name strip follow the bezel.
+- **Track through the station** (`view.js`): the cars sit on a guide rail in an open trench between two platforms. Load side is −z (queue), unload side +z. Nobody walks across the track; position marks are on the platforms only. `sim.js` exports `trench`, `laneZ` and `checkPoint(k,i)`, which keeps attendants on their own platform when checking seats.
+- **Operator booth** in the back corner of the load side, farthest from the elevator (`boothAt`, yawed to face the track). One step up (two rises) at the open back with a handrail, plexiglass on the front and both sides, half walls, no door. The camera eye is `booth.localToWorld(V(.2,1.52,0))`.
+- **Two load attendants** (`sim.crews`, side 0 load, side 1 unload). Each checks two restraints on every car: side 0 seats 3 and 4, side 1 seats 1 and 2 (`sideSeats`). `crew`, `signal` and `signalAt` remain as compatibility accessors.
+- **Safe zones** at the front of each platform near the elevator (`zone`, `zonePoint(side)`): yellow pen with a swinging gate and a pedestal holding an 800T ENABLE and an ESTOP. ENABLE only holds inside the zone (`enableHold`); walking drops it. ESTOP is `attendantStop(side)` and trips the ride. The ENABLE lamp flashes when that side is checked and is steady while held.
+- **Dispatch permissive** adds `enables` (both ENABLEs held). Before dispatch both attendants return to their zones, hold ENABLE and give a thumbs up. The HMI Cars page shows ATT ENABLES; the I/O page shows LOAD/UNLOAD SIDE ENABLE and ESTOP OK; the banner names a side whose ESTOP is in.
+- **Attendant role** plays the load side: seats 3 and 4, Z walks to the safe zone, N holds ENABLE (click latches), X is the E-STOP. The AI partner works the unload side and the exit gates.
+- **No station video or layout was reachable** from the build environment, so the layout follows the player's description; dimensions are estimates.
+
+## Previous session — Demon Drop desk fully 3D, no image
 
 The player rejected the printed-sheet desk and the 2D overlays and asked for the Dominator's standard. What changed:
 - **No artwork image.** The printed sheet (`plateCanvas`) is gone. `desk.js` builds the desk from the following:

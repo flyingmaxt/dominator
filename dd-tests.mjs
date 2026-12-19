@@ -115,10 +115,18 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  console.log('Emergency stop, lockout and park key passed.')
 }
 
-// Dispatching before the all clear is written up.
+// Dispatch needs both attendants' ENABLEs, held in their safe zones.
+// Dispatching on the ENABLEs alone, before the thumbs up, is written up.
 {
+ const {zonePoint}=await import('./rides/demon-drop/sim.js')
  const s=newShift({role:'operator',hour:13,crowd:1.2})
  assert(run(s,200,s=>ready(s)&&s.held.every(c=>c.seats.every(x=>x.closed))&&s.crew.task==='check'),'loaded and locked')
+ assert(!s.enableHold(0,true)||s.inZone(0),'ENABLE only in the safe zone')
+ for(const side of [0,1]){Object.assign(s.crews[side],zonePoint(side));s.crews[side].goal=null}
+ s.crews[0].enable=false
+ assert(!s.canDispatch(0),'no dispatch without both ENABLEs')
+ assert(s.enableHold(0,true)&&s.enableHold(1,true))
+ s.signal=null
  assert(s.command('dispatch',0))
  assert(s.conduct.some(e=>e.code==='noAllClear'),'dispatch without the all clear written up')
  console.log('All-clear write-up passed.')
@@ -138,6 +146,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  s.signal=null
  for(const k of [0,1,2])for(let i=0;i<4;i++)assert(s.check(k,i),'car '+(k+1)+' seat '+(i+1)+' checked')
  assert(s.checkedAll()&&s.held.every(c=>c.seats.every(x=>x.closed)),'every harness down to the last click')
+ assert(s.inZone(0)&&s.enableHold(0,true),'the load attendant holds ENABLE in the safe zone')
  assert(s.handSignal('clear'))
  assert(run(s,30,s=>s.cycles>=3),'the operator sends all three cars')
  console.log('Attendant procedure passed.')
@@ -154,7 +163,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  const loose=all.filter(([,,x])=>x.p?.item&&!x.p.stored).length
  assert(loose>0,'a guest boards with a loose item')
  for(const [k,i,x] of all)if(!x.p?.item)s.check(k,i);else{x.checked=true;x.bar=1;x.closed=true}
- s.handSignal('clear')
+ s.enableHold(0,true);s.handSignal('clear')
  run(s,30,s=>s.cycles>=3)
  assert.equal(s.conduct.filter(e=>e.code==='missedLoose').length,loose,'each missed item written up')
  console.log('Loose-article write-up passed.')
@@ -199,6 +208,8 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert.equal(new Set(controls.map(lampKey)).size,17)
  assert.deepEqual(controls.slice(-7).map(lampKey),['dispatch2','dispatch1','dispatch0','pv','release2','release1','release0'])
  const s=new DemonDrop({role:'attendant'})
+ // Desk wiring alone: the attendants stand in their zones holding ENABLE.
+ s.ai=()=>{};s.enableHold(0,true);s.enableHold(1,true)
  for(let k=0;k<3;k++)for(let i=0;i<4;i++)s.check(k,i)
  assert(lamps(s).dispatch0.flash&&!lamps(s).dispatch1.flash)
  for(const gate of ['entry','exit']){
@@ -224,6 +235,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 {
  const {DemonDrop}=await import('./rides/demon-drop/sim.js')
  const s=new DemonDrop({role:'operator',cars:1})
+ s.ai=()=>{};s.enableHold(0,true);s.enableHold(1,true)
  const c=s.cars[0],events=[]
  s.onEvent=name=>events.push(name)
  for(let i=0;i<4;i++)s.check(0,i)
