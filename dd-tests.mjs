@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 let seed=21
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const {newShift}=await import('./rides/demon-drop/shift.js')
-const {geo,carPose,descentPose}=await import('./rides/demon-drop/sim.js')
+const {geo,carPose,descentPose,station}=await import('./rides/demon-drop/sim.js')
 const {conductPoints}=await import('./engine/conduct.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);if(each&&each(s))return true}return false}
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
@@ -693,4 +693,32 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
   assert.equal(bad.length,0,'booth or platform call on the phone: '+JSON.stringify(bad[0]))
  }
  console.log('No booth-platform radio passed.')
+}
+
+// The PLC alarm list shows sensed signals only. Wind is measured on the
+// tower and may alarm; lightning comes from Park Ops by phone and never does.
+{
+ const s=newShift({role:'staff',hour:13,weather:'storm'})
+ let held=false
+ for(let t=0;t<2400;t+=.1){s.tick(.1);held||=!!s.weatherHold}
+ assert(held,'the storm caused a weather hold')
+ assert(s.radio.some(r=>r.from==='Park Ops'))
+ for(const f of s.faults)assert(!/lightning|storm|strike|thunder/i.test(f.id+' '+f.text),'lightning on the HMI: '+f.text)
+ console.log('No lightning on the PLC passed.')
+}
+
+// Nobody stands in a car's path while it moves through the station.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2})
+ let bad=0,moving=0
+ for(let t=0;t<1500;t+=.05){
+  s.tick(.05)
+  for(const c of s.cars){
+   if(c.sec!=='track'||c.v<.02)continue
+   moving++
+   for(const k of s.crews)if(Math.abs(k.z)<station.pit+.3&&k.x>c.x-.6&&k.x<c.x+geo.carDepth+.6)bad++
+  }
+ }
+ assert(moving>0);assert.equal(bad,0,'crew in the path of a moving car')
+ console.log('Crew clear of moving cars passed.')
 }
