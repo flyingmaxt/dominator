@@ -89,7 +89,7 @@ function screenPainter(){
   const [msg,col,ink]=n.tripped?['EMERGENCY STOP'+(n.estop?' · ESTOP IN':'')+(n.lockout?' · LOCKOUT ON':'')+(n.attStops[0]?' · LOAD SIDE':'')+(n.attStops[1]?' · UNLOAD SIDE':''),C.bad,'#fff']
    :!n.parkEnable?['PARK RIDE ENABLE OFF',C.warn,'#221800']:n.fault?['FAULT · '+n.fault.toUpperCase(),C.bad,'#fff']
    :n.windHold?['WIND HOLD · '+Math.round(n.wind)+' MPH',C.warn,'#221800']:!n.ride||!n.station?['STOPPED',C.warn,'#221800']
-   :n.alarm?['ALARM · PRESS ACKNOWLEDGE',C.warn,'#221800']:['RUN · '+n.mode.toUpperCase(),C.ok,C.okText]
+   :n.alarm?['ALARM · PRESS ACKNOWLEDGE',C.warn,'#221800']:n.tests?['TEST CYCLES · '+n.tests+' TO GO',C.warn,'#221800']:['RUN · '+n.mode.toUpperCase(),C.ok,C.okText]
   rect(10,470,780,44,col,'#0c121b');text(msg,400,493,26,ink,'center')
  }
  const label=f=>f.id==='prox'?'VEH '+(f.car+1)+' SEAT '+(f.seat+1)+' PROX':f.id==='short'?'BRAKE RUN STOP':f.id==='wind'?'HIGH WIND':f.id.toUpperCase()

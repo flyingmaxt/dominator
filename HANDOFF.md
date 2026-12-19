@@ -2,7 +2,21 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop station widened, full-width track, booth on the platform
+## Latest session — Demon Drop opening test cycles, grouping area, station details
+
+The player asked for any change that adds realism. What changed:
+- **Opening test cycles** (`sim.js`). `new DemonDrop({testCycles})` sets the count; `newShift` sets six when the shift starts before 10:00 (the new "09:36 · Opening, test cycles" start time).
+  - Each car cycles empty through the normal check, ENABLEs, all clear and dispatch before the entry gates may open (`testing`, `emptyRun`).
+  - The PLC counts each empty descent at the brake run (`sensed.tests`). The PanelView banner reads TEST CYCLES · n TO GO, and the feed logs each completed cycle.
+  - The operator AI does not release the checked empty harnesses while guests wait.
+  - A test in `dd-tests.mjs` checks that six cycles finish with no guest aboard, then guests ride.
+- **Grouping area.** The queue switchbacks start 1.6 m further out (`queue.js` `dz=3.3`), so guests walk to their gate across an open grouping area. Before, they walked through the first row of queue rails. The 48 in marker stands there.
+- **Steps at the gates.** The slab runs 0.4 m past each fence, then one step down outside every gate, each edge with a yellow nosing. `groundY(x,z)` places walking guests on the slab, step or walkway.
+- **Platform edge.** A black rubber strip runs along both edges, with a WATCH YOUR STEP stencil at every car on both platforms.
+- **Track-end signs** stand at both ends of the track bed on both platforms: DANGER KEEP OFF facing out, NO ENTRY TRACK facing in.
+- **Loose-article rack** on the unload platform between exit gates 1 and 2. It has 18 cubbies. An item the attendant takes at the check appears in the rack and leaves with its owner on exit; `binItems` now holds `{item,id}`.
+
+## Previous session — Demon Drop station widened, full-width track, booth on the platform
 
 The player saw the booth clipping through the cars and asked for a full-size track through the station, the booth on the platform and a wider load area. What changed:
 - **Station plan** lives in `sim.js` `station={pit:1.85,fence:4.6,aisle:1.25}`. The track bed is the full width of a car (body ±1.66) plus clearance. Each platform runs from ±1.85 to the fence at ±4.6, so it is 2.75 m wide (was about 2.3 m, partly under the cars).

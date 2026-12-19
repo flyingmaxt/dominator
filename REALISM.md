@@ -70,6 +70,7 @@ Sources were found by web search in December 2026. The Wikipedia, Coasterpedia, 
 | Lift in about six seconds | Fan wiki | Lift speed (6 m/s cap) |
 | Station layout: cars always on a track through the station; operator booth at the back of the load side, farthest from the elevator, perpendicular into the corner, panel facing the track; one or two steps up; plexiglass front and sides; stairs, no door; two load attendants, one per side, each checking two restraints per car; a small safe zone with a gate at the front of each platform near the elevators, with ENABLE and ESTOP buttons; attendants hold ENABLE with a thumbs up before dispatch | Player's description (no station video or drawing could be opened) | A track bed the full width of a car between two 2.75 m platforms, the booth on the load platform, two crews, safe-zone pens, ENABLE dispatch permissive. Distances, pen size, step height and button heights are estimates. |
 | PanelView Plus 1000 (10.4 in, 4:3 display) | Rockwell product data | Bezel about 340 × 290 mm with a 211 × 158 mm screen |
+| Daily opening inspection and test cycles before guests ride | Common amusement ride practice (ASTM F770 operator duties); no Demon Drop procedure document | Six empty cycles, one per car, when the shift starts at opening. The count and the PLC counter are game choices. |
 
 The published 55 mph cannot be reached by falling 93 ft (60 + 33), which gives 52.7 mph without friction, so the simulation follows the geometry and reaches about 52 mph.
 

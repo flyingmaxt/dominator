@@ -109,8 +109,10 @@ export function carPose(c){
 const items=['phone','sunglasses','hat','keys','water bottle']
 const seat=()=>({p:null,bar:0,locked:false,closed:false,checked:false,issue:null,sit:0,leave:0,sitTime:6})
 export class DemonDrop{
- constructor({role='operator',cars=6,faultRate=0}={}){
+ constructor({role='operator',cars=6,faultRate=0,testCycles=0}={}){
   this.role=role;this.faultRate=faultRate
+  // Opening: every car makes an empty test cycle before guests are admitted.
+  this.testsLeft=testCycles;this.testCycles=testCycles
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
   this.closed=false;this.tech=null;this.power=true
   // Console state. A shift starts with the ride running.
@@ -171,6 +173,8 @@ export class DemonDrop{
    entry:this.entry||this.gates.entry>0,exit:this.exit||this.gates.exit>0,wind:this.wind,windHold:this.windHold,
    estop:this.estop,lockout:this.lockout,tripped:this.tripped,parkEnable:this.parkEnable,mode:this.mode,
    ride:this.rideOn,station:this.stationOn,alarm:this.alarm,
+   // The PLC counts empty descents at the brake-run switch during opening.
+   tests:this.testsLeft,
    fault:this.faults.find(f=>f.active)?.id||null,
    enables:this.crews.map(c=>c.enable),attStops:this.crews.map(c=>c.stop)
   }
@@ -306,7 +310,7 @@ export class DemonDrop{
   if(!x.locked)return 'Harness is not locked yet'
   let found=''
   if(x.bar<.97){x.bar=1;x.closed=true;found='Harness pushed down to the last click'}
-  if(x.p.item&&!x.p.stored){x.p.stored=true;this.binItems.push(x.p.item);found=(found?found+'; ':'')+x.p.item+' to the bin'}
+  if(x.p.item&&!x.p.stored){x.p.stored=true;this.binItems.push({item:x.p.item,id:x.p.id});found=(found?found+'; ':'')+x.p.item+' to the bin'}
   x.checked=true
   if(found)x.issue=found
   return found||'Harness snug, no loose items'
@@ -319,15 +323,24 @@ export class DemonDrop{
    !this.line?.people.length&&!this.line?.overflow.length&&!this.line?.fast.length&&
    this.held.every(c=>c.seats.every(x=>!x.p))&&this.cars.some(c=>c.seats.some(x=>x.p?.rode))
  }
+ // Opening test cycles: the station cars go out empty through the normal
+ // check, all clear and dispatch until every car has made one cycle.
+ get testing(){
+  return this.testsLeft>0&&!this.weatherHold&&this.held.length>0&&
+   (this.held.length===SLOTS||this.signal==='clear'||this.cars.filter(c=>c.mode!=='held').length<SLOTS)&&
+   this.held.every(c=>c.seats.every(x=>!x.p))
+ }
+ // Empty cars going out: closing or the opening test cycles.
+ get emptyRun(){return this.clearing||this.testing}
  // Every seat of every car standing in the station, empty seats included.
  checkedAll(){
   const held=this.held
-  return (this.clearing||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>c.seats.every(x=>x.checked))
+  return (this.emptyRun||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>c.seats.every(x=>x.checked))
  }
  // One side's seats in every car standing in the station.
  checkedSide(side){
   const held=this.held
-  return (this.clearing||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>sideSeats[side].every(i=>c.seats[i].checked))
+  return (this.emptyRun||held.some(c=>c.seats.some(x=>x.p&&!x.p.rode)))&&held.every(c=>sideSeats[side].every(i=>c.seats[i].checked))
  }
  handSignal(kind,side=0){
   const crew=this.crews[side]
@@ -426,6 +439,7 @@ export class DemonDrop{
     }
     c.v=Math.max(0,c.v+a*h)
     if(runX>=geo.stopAt-.2){
+     if(!c.rolled&&this.testsLeft>0&&!c.seats.some(x=>x.p)){this.testsLeft--;feed(this,this.testsLeft?'Test cycle complete, car '+(c.id+1)+'. '+this.testsLeft+' to go.':'Test cycles complete. The ride is open.')}
      if(!c.rolled){c.rolled=true;if(this.faultRate&&Math.random()<.02*this.faultRate){c.stuck=true;this.raise('short')}}
      // Drive wheels carry it to the end of the runout.
      if(!c.stuck)c.v=Math.min(Math.max(c.v,.8),Math.sqrt(1.8*Math.max(0,geo.dropLength-c.d))+.015)
@@ -507,7 +521,7 @@ export class DemonDrop{
     // In a weather hold, guests in a released car get off.
     if(!x.p.rode&&this.weatherHold&&!x.locked&&x.sit>=1)x.p.rode=true
     if(x.p.rode&&!x.locked){
-     if(x.bar<.05&&this.exit&&this.gates.exit===1){x.leave+=h/6;if(x.leave>=1){x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
+     if(x.bar<.05&&this.exit&&this.gates.exit===1){x.leave+=h/6;if(x.leave>=1){if(x.p.stored){const b=this.binItems.findIndex(o=>o.id===x.p.id);if(b>=0)this.binItems.splice(b,1)}x.p=null;x.leave=0;x.sit=0;x.issue=null;x.checked=false}}
     }else if(!x.p.rode){
      if(this.marker?.p===x.p)continue
      // Walk from the entry gate to the seat, climb in, pull the harness down.
@@ -525,7 +539,7 @@ export class DemonDrop{
    }
   }
   // Boarding: each empty car in position takes the next group.
-  if(this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold){
+  if(this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft){
    for(const c of this.stationCars){
     if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c))continue
     const n=Math.min(this.group,SEATS)
@@ -605,7 +619,7 @@ export class DemonDrop{
   const back=held.filter(c=>c.seats.some(x=>x.p?.rode))
   const lineReady=this.line&&this.line.ready(Math.min(this.group,SEATS))
   const empty=held.filter(c=>!c.seats.some(x=>x.p)&&!c.seats.some(x=>x.locked)&&!this.releasing(c))
-  const seated=(toSend.length||this.clearing)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
+  const seated=(toSend.length||this.emptyRun)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
   for(const side of [0,1]){
    const crew=this.crews[side]
    crew.wait=Math.max(0,crew.wait-h)
@@ -620,7 +634,7 @@ export class DemonDrop{
      if(leaving&&!this.exit){gate('exit');continue}
      if(!back.length&&this.exit){gate('exit');continue}
     }else{
-     if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold){gate('entry');continue}
+     if(!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold&&!this.testsLeft){gate('entry');continue}
      if(this.entry&&(!empty.length||!lineReady||this.weatherHold)&&!this.boarding&&!this.marker){gate('entry');continue}
     }
    }
@@ -654,7 +668,7 @@ export class DemonDrop{
    }else{
     crew.task='';crew.seat=-1
     // Holding for the dispatch, or back to the safe zone to wait for the next cars.
-    const pending=crew.signal==='clear'&&(toSend.length||this.clearing)
+    const pending=crew.signal==='clear'&&(toSend.length||this.emptyRun)
     if(!pending&&crew.enable&&!toSend.length)this.enableHold(side,false)
     if(!pending)this.walkCrew(side,zonePoint(side),h);else crew.walking=false
    }
@@ -675,9 +689,9 @@ export class DemonDrop{
    if(this.weatherHold){const c=toSend.find(c=>c.seats.some(x=>x.locked));if(c)return act('release',pos(c));return}
    // An empty car left locked from the last round opens for the next group.
    const stale=held.find(c=>!c.seats.some(x=>x.p)&&c.seats.some(x=>x.locked))
-   if(stale&&!toSend.length&&lineReady&&!this.closed)return act('release',pos(stale))
+   if(stale&&!toSend.length&&lineReady&&!this.closed&&!this.testsLeft)return act('release',pos(stale))
    // On the all clear, send each car front first.
-   if(this.signal==='clear'&&(toSend.length||this.clearing)){
+   if(this.signal==='clear'&&(toSend.length||this.emptyRun)){
     const k=[0,1,2].find(k=>this.stationCars[k])
     if(k!=null&&this.canDispatch(k)){this.aiWait=1.1;return act('dispatch',k)}
    }

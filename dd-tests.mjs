@@ -304,3 +304,17 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert.equal(conductPoints(s),0)
  console.log('Closing with a partial group and empty cars passed.')
 }
+
+// Opening: six empty test cycles before the entry gates open to guests.
+{
+ const s=newShift({role:'staff',hour:9.6,crowd:1})
+ assert.equal(s.testsLeft,6)
+ let boardedEarly=0,t=0
+ while(s.testsLeft&&t<900){if(s.cars.some(c=>c.seats.some(x=>x.p)))boardedEarly++;s.tick(.05);t+=.05}
+ assert.equal(s.testsLeft,0,'test cycles finish: '+s.testsLeft+' left after '+Math.round(t)+' s')
+ assert.equal(boardedEarly,0,'no guest boards during test cycles')
+ run(s,600)
+ assert(s.riders>0,'guests ride after the test cycles')
+ assert.equal(conductPoints(s),0)
+ console.log('Opening test cycles passed ·',Math.round(t),'s for six empty cycles ·',s.riders,'riders in the next 10 min.')
+}

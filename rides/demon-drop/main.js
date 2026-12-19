@@ -234,6 +234,7 @@ function status(s){
  else if(s.mode!=='auto'){title='Manual mode';hint=op?'Turn OPERATION MODE to AUTO (O) to dispatch.':''}
  else if(!held.length){title='Waiting for cars';hint='The next cars are on their way back from the tower.'}
  else if(riders.some(x=>x.p.rode)){title='Unloading';hint=op?'Press each returned car\'s RESTRAINT RELEASE (Q, W, E for cars 1, 2, 3). The attendant opens the exit gates.':'Open the exit gates (U) once the harnesses are up.'}
+ else if(s.testsLeft&&!riders.length){title='Opening test cycles';hint=(s.testCycles-s.testsLeft)+' of '+s.testCycles+' cars cycled empty. '+(s.signal==='clear'?(op?'Dispatch the checked empty cars.':'The operator sends the empty cars.'):op?'Wait for the attendants to check the empty seats and give the all clear.':'Pull every empty harness down, check it, then hold ENABLE and give the thumbs up.')}
  else if(s.clearing){title='Last riders returning';hint=s.signal==='clear'?'Dispatch the checked empty cars to clear the station.':op?'Wait for the attendant to check the empty cars.':'Check every empty seat, then give the all clear.'}
  else if(!toSend.length){title=s.closed?'Closed':'Station empty';hint=s.closed?'All riders have left the station.':op?'Release any car still locked so the next groups can board.':(s.entry?'':'Open the entry gates (G) for the next groups.')}
  else if(s.marker){title='Height marker';hint=role==='attendant'?'Decide at the marker: I rides, R too short.':'The attendant is measuring a guest.'}

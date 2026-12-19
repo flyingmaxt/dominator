@@ -34,7 +34,10 @@ const front=k=>slots[k]+CAR_D
 const fenceZ=plan.fence,pit=plan.pit,deckX0=slots[0]-1.5,deckX1=front(2)+3.2
 // Everything outside the load-side fence (queue, marker) sits this much
 // further out than in the first, narrow station.
-const qz=fenceZ-2.9
+const qz=fenceZ-2.9+1.6
+// Height of the ground a guest stands on: the platform slab runs 0.4 m past
+// each fence, with a step down outside every gate.
+const groundY=(x,z)=>x<deckX0||x>deckX1?0:Math.abs(z)<fenceZ+.42?lowY-.06:Math.abs(z)<fenceZ+.82?(lowY-.06)/2:0
 // Guests cross the car's floor in front of the seats (the cabin is open at
 // both sides): they walk this far from the car's back, level with the gates.
 const aisleX=plan.aisle,gateX=k=>slots[k]+aisleX
@@ -391,6 +394,46 @@ export function view(canvas){
   batch(g)
   gates.push({g,kind})
  }
+ // Steps down outside every gate: the slab runs 0.4 m past the fence, then
+ // one step to the walkway, each edge with a yellow nosing.
+ for(let k=0;k<3;k++)for(const sg of [-1,1]){
+  const x=gateX(k)
+  B(station,deckMat,x,deckTop/4,sg*(fenceZ+.62),1.5,deckTop/2,.4,{shadow:false})
+  B(station,yellow,x,deckTop+.004,sg*(fenceZ+.38),1.5,.01,.06,{shadow:false})
+  B(station,yellow,x,deckTop/2+.004,sg*(fenceZ+.78),1.5,.01,.06,{shadow:false})
+ }
+ // Black rubber edge strip along both platform edges, and a WATCH YOUR STEP
+ // stencil where guests step across onto each car's floor.
+ for(const z of [-1,1]){
+  B(station,0x161718,(deckX0+deckX1)/2,deckTop+.008,z*(pit+.045),deckX1-deckX0,.014,.08,{shadow:false})
+  for(let k=0;k<3;k++){
+   const w=label('WATCH YOUR STEP',1.1,.2,{bg:'#f0c22e',fg:'#141414',font:'Arial Black, sans-serif'})
+   w.rotation.set(-pi/2,0,z<0?pi:0);w.position.set(gateX(k),deckTop+.01,z*(pit+.33));w.userData.keep=true;station.add(w)
+  }
+ }
+ // Signs at both ends of the track bed, facing along the track and back
+ // into the station.
+ for(const [x,out] of [[deckX0+.12,-1],[deckX1-.12,1]])for(const z of [-1,1]){
+  const zz=z*(pit+.2)
+  beam(station,galv,[x,deckTop,zz],[x,deckTop+1.55,zz],.04,.04,{round:true,prof:metal})
+  for(const face of [out,-out]){
+   const t=label(face===out?'DANGER  KEEP OFF':'NO ENTRY  TRACK',.62,.2,{bg:'#c21f26',fg:'#ffffff',font:'Arial Black, sans-serif'})
+   t.rotation.y=face*pi/2;t.position.set(x+face*.025,deckTop+1.42,zz);t.userData.keep=true;station.add(t)
+  }
+ }
+ // Loose-article rack on the unload platform, between exit gates 1 and 2:
+ // items taken at the check wait here until their owner walks off.
+ const rackX=(gateX(0)+.7+gateX(1)-.7)/2,rackZ=fenceZ-.3,rackW=2.4,cols=6,rows=3
+ for(const y of [0,.36,.72,1.08])B(station,0x4d565c,rackX,deckTop+.12+y,rackZ,rackW,.03,.42,{m:.5})
+ for(let i=0;i<=cols;i++)B(station,0x4d565c,rackX-rackW/2+i*rackW/cols,deckTop+.66,rackZ,.03,1.1,.42,{m:.5})
+ B(station,0x3a4146,rackX,deckTop+.66,rackZ+.2,rackW,1.1,.02,{m:.4})
+ const rackSign=label('LOOSE ARTICLES',1.2,.22,{bg:'#13435b',fg:'#fff6da',font:'Arial'});rackSign.rotation.y=pi;rackSign.position.set(rackX,deckTop+1.38,rackZ-.02);rackSign.userData.keep=true;station.add(rackSign)
+ const itemLook={phone:[0x15171a,.08,.015,.15],sunglasses:[0x1d1d22,.15,.04,.05],hat:[0xb3262b,.22,.1,.2],keys:[0xb9bdc0,.06,.02,.08],'water bottle':[0x3d8fd6,.07,.22,.07]}
+ const binSlots=[]
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const m=new T.Mesh(box,new T.MeshStandardMaterial({roughness:.5}));m.visible=false;m.userData.keep=true
+  m.userData.at=[rackX-rackW/2+(c+.5)*rackW/cols,deckTop+.135+r*.36,rackZ-.02];scene.add(m);binSlots.push(m)
+ }
  // Guard pickets, non-slip surface strips and the load box boundary.
  for(const z of [-fenceZ,fenceZ]){
   for(let x=deckX0;x<deckX1;x+=.115)if(slots.every((_,k)=>Math.abs(x-gateX(k))>.76))
@@ -515,7 +558,7 @@ export function view(canvas){
  panelFrame.traverse(o=>o.layers.enable(1))
  lightStrips.push(boothLamp)
  // Height marker at the load area.
- const marker=new T.Group();marker.position.set(12.0,0,-3.25-qz);world.add(marker)
+ const marker=new T.Group();marker.position.set(12.0,0,-fenceZ-1.1);world.add(marker)
  B(marker,0xffffff,0,.65,0,.1,1.3,.1);B(marker,0xe3262b,0,48*.0254,.14,.06,.04,.34)
  const mk=label('48"',.3,.2,{bg:'#ffffff',fg:'#e3262b',font:'Arial Black'});mk.position.set(.06,1.18,0);mk.rotation.y=pi/2;mk.userData.keep=true;marker.add(mk)
  // Queue rails: black iron fence, top and bottom rails with square pickets,
@@ -666,7 +709,7 @@ export function view(canvas){
   // seats; out across it to the unload-side gate. Nobody steps on the track.
   const gx=gateX(k),z=seatZ(i)
   const pts=out?[[gx,z],[gx,fenceZ+.6],[gx+1.5,spots.exitWalk],[30,spots.exitWalk]]
-   :[[...spots.queueHead],[gx,-fenceZ-.4],[gx,z]]
+   :[[...spots.queueHead],[gx,-fenceZ-1.2],[gx,z]]
   const lens=pts.slice(1).map((p,j)=>Math.hypot(p[0]-pts[j][0],p[1]-pts[j][1])),total=lens.reduce((a,b)=>a+b,0)
   let d=u*total,j=0
   while(j<lens.length-1&&d>lens[j]){d-=lens[j];j++}
@@ -759,13 +802,12 @@ export function view(canvas){
     if(!x.p)return
     let at,u,moving
     if(!x.p.rode&&x.sit<.72){
-     if(s.marker?.p===x.p){at={x:12.25,z:-3.25-qz,heading:-pi/2};moving=false}
+     if(s.marker?.p===x.p){at={x:12.25,z:-fenceZ-1.1,heading:-pi/2};moving=false}
      else{u=x.sit/.72;at=walkTo(k,i,u,false);moving=u>0&&u<1}
     }else if(x.p.rode&&x.leave>.32){u=(x.leave-.32)/.68;at=walkTo(k,i,u,true);moving=u<1}
     else return
     const fig=person('w'+x.p.id,lookFor(x.p.id,x.p))
-    const onDeck=Math.abs(at.z)<fenceZ+.05&&at.x>deckX0&&at.x<deckX1
-    fig.root.position.set(at.x,onDeck?deckTop:0,at.z)
+    fig.root.position.set(at.x,groundY(at.x,at.z),at.z)
     fig.root.rotation.y=at.heading
     fig.hold(x.p.item&&!x.p.stored?x.p.item:null)
     if(moving)walkPose(fig,(u||0)*9*5.4,.8)
@@ -794,7 +836,13 @@ export function view(canvas){
    const zp=zonePoint(side),near=crew.walking&&Math.hypot(crew.x-(deckX0+1.15),crew.z-zp.z)<.8
    zn.open=lerp(zn.open||0,near?1:0,.15);zn.gate.rotation.y=(side?1:-1)*1.2*zn.open
   })
-  opFig.root.visible=role!=='operator'||mode!=='post'
+  // Loose articles in the rack, one per cubby.
+ binSlots.forEach((m,i)=>{
+  const it=s.binItems[i],look=it&&itemLook[it.item]
+  m.visible=!!look
+  if(look){m.material.color.setHex(look[0]);m.scale.set(look[1],look[2],look[3]);m.position.set(m.userData.at[0],m.userData.at[1]+look[2]/2,m.userData.at[2])}
+ })
+ opFig.root.visible=role!=='operator'||mode!=='post'
   opFig.root.position.set(spots.console[0],standY,spots.console[1]);opFig.root.rotation.y=boothYaw+pi/2
   crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)
   // Gates swing in onto the platform when unlocked; console lamps.
