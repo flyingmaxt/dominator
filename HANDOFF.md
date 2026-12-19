@@ -2,7 +2,49 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop release bay, inclined return and platform controls
+## Latest session — Demon Drop lowering tilt section, gate rows, automatic release, teak deck
+
+Started from `b1f33e3` on main (the release-bay session below). These four changes answer the user's direct description of the real ride and supersede the earlier return mechanism where they differ. [Return](docs/demon-drop-return.png).
+
+- **Return.** The user (a Demon Drop operator) described this sequence: the car goes past the tilt section; the track drops toward the station at an angle (the track does not swing down with the car); and the car goes down that angled track, tilting upright on a mechanism as it goes. It matches the side-profile animation HJBuQ_APx2g, the park stills ElZlpXTMnvQ and p4n_HVYL_pc (a black angled section girder on teal framing beside a ladder) and the park Short eGqKYEH7YIs. The fixed diagonal channel, the withdrawing switch blades and the level push-back are gone.
+  - `sim.js`: the tilt section is the last 6 m of the runout, hinged at its outer end (`geo.tiltTop` = `runEnd`). It lowers to 45° (`tiltAngle`), with its foot at `tiltFoot` on the pre-station track.
+  - Phases (`geo.transfer`): `out` (onto the end tyres, `overrun` = car height + 5 cm, so the whole car is past the hinge), `settle`, `lower` (the section drops; the `tilt` event), then `down`.
+  - In the `down` phase (the `reverse` event), `descentPose(s)` moves the car from the end tyres to `landX` and turns it from π/2 to upright. At every point it rests on the runout, the incline or the lower track. A test samples the hull at 1000 poses: no float or penetration beyond 1e-6 m. The descent waits for room on the lower track.
+  - `geo.setDown` is where the floor first stands on the lower track (the `setDown` event). `this.tilt` is the section, from 0 (up) to 1 (lowered). The empty section rises over 5 s once the car is clear, and home proof is unchanged.
+  - The tilting linkage on the car is not documented publicly: the model rotates the cabin smoothly about its resting edge.
+  - `view.js`: the `tilt` group is hinged at (`tiltTop`, `railY`). It carries the twin rails, the trusses, the centre girder, the last two fin-brake caliper pairs (x > 44 m) and the pickup drive. It also has two hydraulic cylinders tracked each frame, a torque tube on pedestals inside the side catwalks, and a seat for the free end. The fixed runout ends at `tiltTop − tiltLength` (44 m), and the last portal moved from 45.4 m to 43.6 m. The catwalks, receiver tank, end tyres, ladder and end stop are kept.
+  - `sound.js`: the tilt cue sits at the middle of the section.
+  - `landX` is now 43.76 m (was 46.75 m). `brakeRun` stop positions are unchanged.
+- **Gate rows.** The user said guests should wait at the gates for their train, not back at the queue. The grouper now takes each group from the queue head (`this.rows[k]`). It walks them along a real route (`platform.js` `toRow`, `rowWalk`, `rowSpot`) to stand two abreast, two deep, outside entry gate k.
+  - An empty car's gate is filled first. The family-split rule moved here.
+  - Boarding takes only `rows[k]` into car k, after the group has arrived. `approach()` now starts from the guest's place in the row.
+  - The simulated attendant opens the entry gates once every empty car has its group, or the line can supply no more.
+  - No seat checks start while a group could still board an empty car. Rows do not form during test cycles or weather holds. Closing waits for guests at the gates.
+  - `passenger.js` reports the phase 'At the gate'. The height marker moved between the first two gates (`markerSpot`).
+- **Automatic release.** The user said the restraints release automatically when the train returns, but only once all three new cars are stopped in the station. A car that arrives in position is marked `fresh`. When all three positions hold stopped cars and station drives run, every fresh car unlatches together (`unlatch`, the record `RESTRAINTS AUTO RELEASE`). RESTRAINT RELEASE still works by hand for a car left locked or a guest exit. The crew AI no longer presses release for fresh cars. The Unloading hint and README say so.
+- **Station floor.** Teak-toned planks across the platform (canvas texture, RepeatWrapping, world-mapped at 2.24 m), from the user's description, the NyKCEfABUMM station frame and the Short. They replace board-formed concrete on the platforms, gate steps and booth stand.
+- **Tests and checks.**
+  - The transfer tests were rewritten for the new geometry and the descent contact check.
+  - Added automatic release (no split train, no release before all three are in) and gate rows (every guest boards from their own gate after arriving; guests stand in place at closed gates).
+  - Added `incidents:false` to the repeated-signal test, so random-number drift from the earlier tests cannot inject a fit refusal it does not handle.
+  - The passenger-identity test now expects the 'At the gate' phase.
+  - `npm test` passes. `node dd-replay.mjs 421 1800`, against `b1f33e3` (dispatches/riders):
+
+    | Scenario | b1f33e3 | Now |
+    | --- | --- | --- |
+    | Opening | 48/143 | 48/145 |
+    | Busy | 45/171 | 48/188 |
+    | Quiet | 45/165 | 45/164 |
+    | Wet | 45/168 | 45/172 |
+    | Gusts | 36/134 | 33/122 |
+    | Faults | 32/67 | 42/135 |
+    | Closing | 21/60 | 21/65 |
+
+  - `SEED=2322096168 node soak.mjs 2 4` passes.
+
+## Previous session — Demon Drop release bay, inclined return and platform controls
+
+The return mechanism described here (fixed inclined channel, push-back, withdrawing rails) was replaced in the session above.
 
 Started from `9fda867` on main. [Summit](docs/demon-drop-summit.png) · [Return](docs/demon-drop-return.png) · [Evidence and replay](docs/demon-drop-audit.md). These notes supersede the fixed-pivot return described in older entries.
 

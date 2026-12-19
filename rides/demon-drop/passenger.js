@@ -5,6 +5,10 @@ export function locate(s,p){
  if(!p)return null
  if(s.line.people.includes(p))return {at:s.line.path.at(p.d),p,phase:'Queue',v:p.v,d:-p.d}
  if(s.line.fast.includes(p))return {at:s.line.fastSpot(p.d),p,phase:'Fast Lane',v:p.v,d:-p.d}
+ for(const row of s.rows||[]){
+  const g=row?.guests.find(g=>g.p===p)
+  if(g)return {at:g.r.at(g.r.d),p,phase:'At the gate',v:g.r.v,d:g.r.d}
+ }
  for(const c of s.cars){
   const i=c.seats.findIndex(x=>x.p===p)
   if(i<0)continue
@@ -21,6 +25,7 @@ export function locate(s,p){
 export function nextTicket(s){
  const front=s.line.people[0]||s.line.fast[0]
  if(front)return front
+ for(const row of s.rows||[])if(row)return row.guests[0].p
  for(const c of s.held){
   const x=c.seats.find(x=>x.p&&!x.p.rode)
   if(x)return x.p

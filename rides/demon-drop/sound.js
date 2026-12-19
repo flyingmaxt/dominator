@@ -73,7 +73,7 @@ export function soundscape(){
  }
  let attenuation=1,cutoff=1,pan=0
  const sources={hoist:[geo.liftX,1],summit:[geo.liftX,geo.top],release:[geo.dropX,geo.top],latch:[geo.dropX,geo.top],
-  brake:[geo.brakeFrom,geo.runY],tilt:[geo.guideStart.x,geo.guideStart.y],reverse:[geo.runEnd,geo.runY],
+  brake:[geo.brakeFrom,geo.runY],tilt:[geo.tiltTop-geo.tiltRise/2,(geo.runY+geo.lowY)/2],reverse:[geo.runEnd,geo.runY],
   setDown:[geo.landX,geo.lowY],land:[geo.landX,geo.lowY],gate:[12,1],arrive:[12,1],dispatch:[12,1],ratchet:[12,1],unlatch:[12,1]}
  function spatial(x,y,z=0){
   if(!ear)return [1,0,1]
@@ -220,10 +220,10 @@ export function soundscape(){
   const moving=s.tilt>0&&s.tilt<1&&s.rideRun&&!s.blocked('tilt')&&(!passenger||!s.blocked('tyre'))
   const stroke=passenger?s.tilt:1-s.tilt
   const force=moving?(.46+.54*Math.cos(stroke*Math.PI*2)**2):0
-  // The quieter middle of the transfer gives way to wheel noise just
-  // before set-down. Keep the empty return audible at a lower level.
+  // The lowering and raising cylinders, loudest at the ends of the stroke.
+  // Keep the empty return audible at a lower level.
   const level=custom('tilt')?0:force*(passenger?1:.48)
-  const x=q?.x??geo.guideStart.x,y=q?.y??geo.guideStart.y
+  const x=q?.x??geo.tiltTop-geo.tiltRise/2,y=q?.y??(geo.runY+geo.lowY)/2
   tone(4,530+stroke*410,level*.19,x,y)
   tone(9,218+16*stroke,.041*level,x,y)
   tone(10,194+42*stroke,.026*level,x,y)

@@ -1,4 +1,4 @@
-import {approach,enter,leave,crossing,walkAway,returnToMidway} from './platform.js'
+import {approach,enter,leave,crossing,walkAway,returnToMidway,toRow,rowWalk,rowArrived} from './platform.js'
 // Demon Drop: an Intamin first-generation Freefall, as a DOM-free simulation.
 //
 // Sourced (see REALISM.md for each source):
@@ -12,10 +12,10 @@ import {approach,enter,leave,crossing,walkAway,returnToMidway} from './platform.
 //    riders ending on their backs; fin brakes on the runout; drive wheels at
 //    the end of the runout;
 //  - the drive tyres carry the car past the tilt section onto the drive
-//    tyres at the end of the runout, then push it back onto the tilt section,
-//    which guides it down an incline and sets it upright on the pre-station
-//    track; the car drives out between the section's side rails, and the
-//    section swings back up to close the runout;
+//    tyres at the end of the runout; the section's station end drops to a
+//    45 degree incline; the car is driven back down the incline, its cabin
+//    tilting upright on the way, onto the pre-station track, and the
+//    section rises again to close the runout;
 //  - a car may not enter the lift until the previous car has completed its
 //    descent;
 //  - the operator console (a photograph of the real panel): keyed OPERATION
@@ -58,7 +58,7 @@ export const geo={
  // Three load positions, a car length plus a platform apart.
  slots:[7.2,11.8,16.4],
  // Closest two cars may stand on the lower track, origin to origin.
- pitch:2.5,carDepth:1.7,
+ pitch:2.5,carDepth:1.7,carHeight:2.42,
  // Where returning cars wait when the load positions are full: clear of the
  // end of the platform and the operator's stand.
  holdX:24,
@@ -69,18 +69,27 @@ geo.curve=Math.PI*geo.R/2
 geo.level=geo.fall+geo.curve+guides.upper
 geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
-// Two landmarks visible from beneath the return. The upper pack starts
-// at the end of the level track and travels down a sloping guide while
-// the floor swings in. Positions and intermediate angles are estimates.
-geo.landX=46.75
-geo.guideStart={x:geo.runEnd-guides.upper,y:geo.runY-guides.offset}
-geo.guideEnd={x:geo.landX-guides.offset,y:geo.lowY+guides.upper}
-// How far past the tilt section the end drive tyres carry the car first.
-geo.overrun=2.7
-// Transfer timing, seconds: out onto the end tyres, settle, pushed back, flip.
-geo.transfer={out:3,settle:.8,back:3,flip:6}
-geo.transfer.total=geo.transfer.out+geo.transfer.settle+geo.transfer.back+geo.transfer.flip
-// The pre-station track begins where the tilt section sets the car down.
+// Tilt section: the last 6 m of the runout, hinged at its outer end. With a
+// car out past it on the end drive tyres, its station end drops to a 45
+// degree incline down to the pre-station track. The car is driven back onto
+// it and comes down it, its cabin tilting from lying on its back to upright
+// on the way, and rolls off the foot onto the pre-station track.
+// Contact levels: the car's back on the runout rails sits backDrop under its
+// origin; its floor sits on the lower track at lowY.
+geo.backDrop=.21
+geo.tiltTop=geo.runEnd
+geo.tiltRise=geo.runY-geo.backDrop-geo.lowY
+geo.tiltFoot=geo.tiltTop-geo.tiltRise
+geo.tiltLength=geo.tiltRise*Math.SQRT2
+geo.tiltAngle=Math.PI/4
+// The car stands on the end tyres with its whole back clear of the hinge.
+geo.overrun=geo.carHeight+.05
+// The car leaves the incline with its front clear of the foot.
+geo.landX=geo.tiltFoot-geo.carDepth-.3
+// Transfer timing, seconds: out onto the end tyres, settle, section down, descent.
+geo.transfer={out:3,settle:.6,lower:4,down:8}
+geo.transfer.total=geo.transfer.out+geo.transfer.settle+geo.transfer.lower+geo.transfer.down
+// The pre-station track begins where the car rolls off the incline.
 geo.rampFoot=geo.landX
 const path=descent(geo)
 // Station plan, metres from the centreline: the track bed is the full width
@@ -98,21 +107,33 @@ export const checkPoint=(k,i)=>({x:geo.slots[k]+station.aisle,z:seatZ(i)})
 const seatSide=i=>seatZ(i)>0?1:0
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-// The top roller stays high as the floor tips, then both roller packs
-// travel together on the incline. In the lower throat the floor swings
-// underneath the roof. Last travel withdraws the switch rails sideways
-// so the car can roll backwards through them on the station track.
-export function transferPose(progress){
- const a=geo.guideStart,b=geo.guideEnd
- const travel=smooth((progress-.12)/.79)
- const angle=Math.PI/4*(2-smooth(progress/.34)-smooth((progress-.55)/.36))
- const headX=a.x+(b.x-a.x)*travel,headY=a.y+(b.y-a.y)*travel
- const sin=Math.sin(angle),cos=Math.cos(angle)
- return {x:headX+guides.offset*cos+guides.upper*sin,
-  y:headY+guides.offset*sin-guides.upper*cos,tilt:angle,
-  headX,headY,withdraw:smooth((progress-.91)/.09)}
+// The surface the car rests on at x: runout rails beyond the hinge, the
+// lowered incline, the pre-station track short of its foot. In the car's own
+// terms, its back rests on the runout and its floor on the lower track.
+function restLevel(x){
+ if(x>=geo.tiltTop)return geo.runY-geo.backDrop
+ if(x<=geo.tiltFoot)return geo.lowY
+ return geo.lowY+(x-geo.tiltFoot)*geo.tiltRise/(geo.tiltTop-geo.tiltFoot)
 }
-
+// The car's hull for resting it on a surface: back plate and floor.
+const hull=[]
+for(let y=0;y<=geo.carHeight;y+=.2)hull.push([-geo.backDrop,y])
+for(let x=-geo.backDrop;x<=geo.carDepth;x+=.19)hull.push([x,0])
+hull.push([geo.carDepth,0])
+// Down the lowered incline: s from 0 (on the end tyres, lying on its back) to
+// 1 (upright on the pre-station track). The cabin tilts upright as it goes;
+// at every point it rests on the surface beneath it. The linkage that tilts
+// the cabin is not documented publicly; this is the simplest smooth motion.
+export function descentPose(s){
+ const u=smooth(s),tilt=Math.PI/2*(1-u)
+ const x=geo.tiltTop+geo.overrun+(geo.landX-geo.tiltTop-geo.overrun)*u
+ const c=Math.cos(tilt),sn=Math.sin(tilt)
+ let y=-Infinity
+ for(const [hx,hy] of hull){const px=x+hx*c-hy*sn,py=hx*sn+hy*c;y=Math.max(y,restLevel(px)-py)}
+ return {x,y,tilt}
+}
+// Where on the descent the floor wheels first stand on the pre-station track.
+geo.setDown=(()=>{for(let i=0;i<=2000;i++)if(descentPose(i/2000).y<=geo.lowY+1e-6)return i/2000;return 1})()
 // Where a car is and how it is turned. tilt 0 is upright, PI/2 lying on its
 // back (riders facing the sky).
 export function carPose(c){
@@ -123,14 +144,12 @@ export function carPose(c){
   case 'top':return {x:liftX+c.d,y:top,tilt:0}
   case 'drop':return path.pose(c.d)
   case 'right':{
-   // Out past the tilt section onto the end drive tyres, pushed back onto
-   // it, then guided down and back onto the lower track.
+   // Out past the tilt section onto the end drive tyres; the section drops;
+   // then driven back down the incline onto the lower track.
    const t=geo.transfer,d=c.d,ov=geo.overrun
    if(d<t.out)return {x:runEnd+ov*smooth(d/t.out),y:runY,tilt:Math.PI/2}
-   if(d<t.out+t.settle)return {x:runEnd+ov,y:runY,tilt:Math.PI/2}
-   const b=d-t.out-t.settle
-   if(b<t.back)return {x:runEnd+ov*(1-smooth(b/t.back)),y:runY,tilt:Math.PI/2}
-   return transferPose((b-t.back)/t.flip)
+   if(d<t.out+t.settle+t.lower)return {x:runEnd+ov,y:runY,tilt:Math.PI/2}
+   return descentPose((d-t.out-t.settle-t.lower)/t.down)
   }
  }
  return {x:0,y:0,tilt:0}
@@ -172,6 +191,8 @@ export class DemonDrop{
   this.wear={lift:0,brakes:0,tyres:0,tilt:0,gates:0}
   this.gateWear={entry:0,exit:0};this.bankWear={pickup:0,reverse:0}
   this.lostFound=[];this.departures=[]
+  // The group waiting outside each load position's entry gate.
+  this.rows=[null,null,null]
   this.onEvent=null
  }
  // Control power: the park key on and no emergency stop latched.
@@ -232,6 +253,16 @@ export class DemonDrop{
  anyDispatch(){return [0,1,2].some(k=>this.canDispatch(k))}
  // A car's harnesses are held open for a moment after RESTRAINT RELEASE.
  releasing(c){return !!c&&this.time<c.releaseUntil}
+ // A group has walked down from the queue head and stands at gate k.
+ rowReady(k){const r=this.rows[k];return !!r&&rowArrived(r)}
+ // Harness latches open: the RESTRAINT RELEASE button, or the automatic
+ // release once a returned train is stopped in all three positions.
+ unlatch(c){
+  for(const x of c.seats){x.locked=false;x.closed=false;x.checked=false;x.issue=null}
+  c.releaseUntil=this.time+2.5;c.fresh=false
+  if(this.incident?.car===c&&this.incident.awaitRelease)this.finishUnload()
+  if(this.signal==='clear'||!this.held.some(o=>o.seats.some(x=>x.p&&!x.p.rode&&x.locked)))this.signal=null
+ }
 
  get canReset(){return this.power&&this.tripped&&!this.estop&&!this.lockout&&this.parkEnable&&!this.crews.some(c=>c.stop)}
  // ---- Operator console. Each command returns true when accepted.
@@ -276,10 +307,7 @@ export class DemonDrop{
    case 'release':{
     const c=this.stationCars[arg??0]
     if(!this.run||!c)return ok(false)
-    for(const x of c.seats){x.locked=false;x.closed=false;x.checked=false;x.issue=null}
-    c.releaseUntil=this.time+2.5
-    if(this.incident?.car===c&&this.incident.awaitRelease)this.finishUnload()
-    if(this.signal==='clear'||!this.held.some(o=>o.seats.some(x=>x.p&&!x.p.rode&&x.locked)))this.signal=null
+    this.unlatch(c)
     record(this,'CAR '+((arg??0)+1)+' RESTRAINT RELEASE');this.event('unlatch');return true
    }
    case 'dispatch':{
@@ -692,21 +720,22 @@ export class DemonDrop{
      this.trace(c,'overrun');c.sec='right';c.d=0;c.v=0;c.rolled=false
     }
    }else if(sec==='right'){
-    // Out onto the end tyres and back are powered; the flip waits until the
-    // landing on the pre-station track is clear of the last waiting car.
-    const t=geo.transfer,flipAt=t.out+t.settle+t.back
+    // Out onto the end tyres, then the section lowers; the descent waits
+    // until the landing on the pre-station track is clear of the last
+    // waiting car.
+    const t=geo.transfer,lowerAt=t.out+t.settle,downAt=lowerAt+t.lower
     const last=this.cars.filter(o=>o.sec==='track').reduce((m,o)=>Math.max(m,o.x),-99)
     const before=c.d
     if(this.blocked('tilt')||this.blocked('tyre')){c.v=0;continue}
-    if(c.d<flipAt)c.d=Math.min(flipAt,c.d+h)
+    if(c.d<downAt)c.d=Math.min(downAt,c.d+h)
     else if(last<geo.landX-geo.pitch)c.d=Math.min(t.total,c.d+h)
-    if(before<t.out+t.settle&&c.d>=t.out+t.settle){this.trace(c,'reverse');this.event('reverse');this.bankWear.reverse++;this.maybeFault('tyre',c,{bank:'reverse'});this.maybeFault('tilt',c)}
-    if(before===flipAt&&c.d>before){this.trace(c,'tilt');this.event('tilt')}
-    const setDown=flipAt+.91*t.flip
+    if(before<lowerAt&&c.d>=lowerAt){this.trace(c,'tilt');this.event('tilt');this.maybeFault('tilt',c)}
+    if(before===downAt&&c.d>before){this.trace(c,'reverse');this.event('reverse');this.bankWear.reverse++;this.maybeFault('tyre',c,{bank:'reverse'})}
+    const setDown=downAt+geo.setDown*t.down
     if(before<setDown&&c.d>=setDown){this.trace(c,'setDown');this.event('setDown')}
     const p=carPose(c),prev=carPose({sec:'right',d:before})
     c.v=Math.hypot(p.x-prev.x,p.y-prev.y)/h
-    this.tilt=c.d>flipAt?Math.min(1,(c.d-flipAt)/t.flip):0
+    this.tilt=c.d>lowerAt?Math.min(1,(c.d-lowerAt)/t.lower):0
     if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=0;c.mode='return';c.slot=-1;this.landing=c;this.trace(c,'land');this.event('land');this.wear.tilt++}
    }
   }
@@ -755,7 +784,7 @@ export class DemonDrop{
    if(gap<=.004){c.x=goal;c.v=0}else c.x=Math.max(goal,c.x-c.v*h)
    // Arrived in its load position.
    if(c.mode==='return'&&c.target>=0&&c.v===0&&Math.abs(c.x-want)<.01){
-    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.trace(c,'station');this.event('arrive')
+    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.trace(c,'station');this.event('arrive');c.fresh=true
     if(this.proving===c){
      this.proving=null;this.proofPending=!!this.tech
      record(this,'PROOF RETURN VEH '+(c.id+1));radio(this,'Maint','Empty car returned. Proof run complete.')
@@ -780,6 +809,13 @@ export class DemonDrop{
  stationStep(h){
   if(this.departures.length)walkAway(this,h)
   const held=this.held
+  // Returned harnesses stay locked until the whole train of three is
+  // stopped in the station, then all twelve release together.
+  const st=this.stationCars
+  if(this.stationRun&&[0,1,2].every(k=>st[k]&&st[k].mode==='held'&&st[k].v===0)&&st.some(c=>c.fresh)){
+   for(const c of st)if(c.fresh)this.unlatch(c)
+   record(this,'RESTRAINTS AUTO RELEASE');this.event('unlatch')
+  }
   for(const c of held){
    const open=this.releasing(c)
    for(const x of c.seats){
@@ -815,17 +851,31 @@ export class DemonDrop{
     }
    }
   }
-  // Boarding: each empty car in position takes the next group.
-  if(!this.marker&&!this.exit&&!this.gates.exit&&!held.some(c=>c.seats.some(x=>x.p?.rode))&&this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){
-   for(const c of this.stationCars){
-    if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c))continue
+  // Grouping: the grouper sends the next group from the queue head to a
+  // load position's entry gate, where it waits behind the closed gate for
+  // its car. An empty car's gate is filled before one whose car is loading.
+  const gateAt=k=>geo.slots[k]+station.aisle
+  if(this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft){
+   const open=k=>{const c=this.stationCars[k];return c&&!c.loaded&&!c.seats.some(x=>x.p||x.locked)?1:0}
+   for(const k of [0,1,2].sort((a,b)=>open(b)-open(a))){
+    if(this.rows[k])continue
     let n=Math.min(this.group,SEATS)
-    // Leave the last seat free when it would split a small family.
+    // Leave the last place free when it would split a small family.
     const q=this.line.people
     if(!this.closing&&n===4&&q.length>=5&&!this.line.fastQuota(n)&&q[3].party===q[4].party&&q[2].party!==q[3].party)n=3
     if(!this.line.ready(n))break
     const guests=this.line.take(n)
-    guests.forEach((p,i)=>{
+    this.rows[k]={at:this.time,guests:guests.map((p,j)=>({p,r:toRow(this,p,gateAt(k),j,station.fence)}))}
+   }
+  }
+  for(const r of this.rows)if(r)rowWalk(r,h)
+  // Boarding: each empty car in position takes the group at its own gate.
+  if(!this.marker&&!this.exit&&!this.gates.exit&&!held.some(c=>c.seats.some(x=>x.p?.rode))&&this.entry&&this.gates.entry===1&&this.line&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){
+   this.stationCars.forEach((c,k)=>{
+    if(!c||c.loaded||c.seats.some(x=>x.p||x.locked)||this.releasing(c)||!this.rowReady(k))return
+    const row=this.rows[k]
+    this.rows[k]=null
+    row.guests.forEach(({p,r:walked},i)=>{
      const x=c.seats[i];x.p=p;x.sit=0;x.bar=0;x.checked=false;x.issue=null
      // Some guests stop pulling the harness a click or two short.
      x.fit=Math.random()<.25?.86+Math.random()*.08:1
@@ -843,10 +893,11 @@ export class DemonDrop{
      p.refusal=!!p.item&&complex&&p.cooperation<.05
      if(p.item)p.latePhone=false
      if(!this.marker&&Math.random()<.05*(this.issueRate??1)){p.heightIn=demonDrop.minHeight-2+Math.floor(Math.random()*4);this.marker={p,car:c,seat:i,at:null};feed(this,'Guest at the '+demonDrop.minHeight+' in marker.',{who:'Guest',heard:true})}
-     approach(this,x,c.x+station.aisle,seatZ(i),station.fence)
+     const end=walked.at(walked.length)
+     approach(this,x,c.x+station.aisle,seatZ(i),station.fence,[end.x,end.z],[0,1,2].map(gateAt))
     })
     c.loaded=true
-   }
+   })
   }
   for(const c of held)if(!c.seats.some(x=>x.p))c.loaded=false
   this.boarding=held.some(c=>c.seats.some(x=>x.p&&!x.p.rode&&x.sit<1))
@@ -908,9 +959,19 @@ export class DemonDrop{
   const held=this.held
   const toSend=held.filter(c=>c.seats.some(x=>x.p&&!x.p.rode))
   const back=held.filter(c=>c.seats.some(x=>x.p?.rode))
-  const lineReady=this.line&&this.line.ready(Math.min(this.group,SEATS))
   const empty=held.filter(c=>!c.seats.some(x=>x.p)&&!c.seats.some(x=>x.locked)&&!this.releasing(c))
-  const seated=(toSend.length||this.emptyRun)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))
+  // Groups for the empty cars: at the gate, or on the way down from the queue.
+  const ks=empty.map(c=>this.stationCars.indexOf(c))
+  const canFill=!!this.line&&this.line.ready(Math.min(this.group,SEATS))&&!this.closed&&!this.weatherHold&&!this.testsLeft
+  const coming=k=>!!this.rows[k]&&!this.rowReady(k)||!this.rows[k]&&canFill
+  const atGate=ks.filter(k=>this.rowReady(k))
+  // Open once every empty car has its group at the gate, or as many as the
+  // line can give.
+  const groupFor=atGate.length>0&&(atGate.length===ks.length||!ks.some(coming))
+  // No checks while a group is at, or walking to, an empty car's gate and
+  // could board it.
+  const canBoard=!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech
+  const seated=(toSend.length||this.emptyRun)&&!back.length&&toSend.every(c=>c.seats.every(x=>!x.p||x.sit>=1&&x.locked&&x.bar>=x.fit))&&!this.boarding&&!this.entry&&!this.exit&&!held.some(c=>this.releasing(c))&&!(canBoard&&ks.some(k=>this.rows[k]))
   for(const side of [0,1]){
    const crew=this.crews[side]
    crew.wait=Math.max(0,crew.wait-h)
@@ -928,9 +989,9 @@ export class DemonDrop{
      if(leaving&&!this.exit){gate('exit');continue}
      if(!back.length&&this.exit){gate('exit');continue}
     }else{
-     if(!back.length&&!this.exit&&!this.entry&&empty.length&&lineReady&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
+     if(!back.length&&!this.exit&&!this.entry&&groupFor&&!this.closed&&!this.weatherHold&&!this.testsLeft&&!this.proofPending&&!this.tech){gate('entry');continue}
      if(!this.entry&&this.boarding){gate('entry');continue}
-     if(this.entry&&(back.length||!empty.length||!lineReady||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
+     if(this.entry&&(back.length||!atGate.length&&!ks.some(coming)||this.weatherHold||this.proofPending||this.tech)&&!this.boarding&&!this.marker){gate('entry');continue}
     }
    }
    const seats=sideSeats[side]
@@ -988,15 +1049,16 @@ export class DemonDrop{
    if(!this.rideOn)return act('rideStart')
    if(!this.stationOn)return act('stationStart')
    const pos=c=>this.stationCars.indexOf(c)
-   // A returned car: release its harnesses so the riders can get off.
-   const locked=back.find(c=>c.seats.some(x=>x.locked&&x.p?.rode))
+   // Returned riders: the harnesses release on their own once all three
+   // cars are in. A car still locked after that is released by hand.
+   const locked=back.find(c=>!c.fresh&&c.seats.some(x=>x.locked&&x.p?.rode))
    if(locked)return act('release',pos(locked))
    if(back.length)return
    // In a weather hold a loaded car does not leave: release it and the riders come off.
    if(this.weatherHold){const c=toSend.find(c=>c.seats.some(x=>x.locked));if(c)return act('release',pos(c));return}
    // An empty car left locked from the last round opens for the next group.
    const stale=held.find(c=>!c.seats.some(x=>x.p)&&c.seats.some(x=>x.locked))
-   if(stale&&!toSend.length&&lineReady&&!this.closed&&!this.testsLeft&&!this.proofPending)return act('release',pos(stale))
+   if(stale&&!toSend.length&&this.rowReady(pos(stale))&&!this.closed&&!this.testsLeft&&!this.proofPending)return act('release',pos(stale))
    // On the all clear, send each car front first.
    if(this.signal==='clear'&&!this.incident&&this.time-this.signalAt>.55&&(toSend.length||this.emptyRun)){
     const k=[0,1,2].find(k=>this.stationCars[k])

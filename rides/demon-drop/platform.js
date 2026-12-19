@@ -4,23 +4,43 @@ import {route} from '../../engine/line.js'
 
 export const seatedAt=.72,standingAt=.32
 function path(points){
+ points=points.filter((q,i)=>!i||Math.hypot(q[0]-points[i-1][0],q[1]-points[i-1][1])>1e-6)
  const r=route(points.reverse(),()=>.38)
  return {length:r.total,at:d=>r.at(r.total-d)}
 }
 const speed=p=>(p.pace||1.5)*(p.assistance?.74:1)
-export function approach(s,x,gx,z,fence){
- const p=x.p,q=s.line.path.at(0)
+// Where each guest of a group waits outside load position k's entry gate:
+// two abreast, two deep, facing the gate.
+export const rowSpot=(gx,j,fence)=>[gx+(j%2?.3:-.3),-fence-1.25-(j>>1)*.6]
+// The height marker stands outside the fence between the first two gates.
+export const markerSpot=(fence,gates)=>[(gates[0]+gates[1])/2,-fence-1.15]
+// From the queue head to a place in the row at a gate, behind the rows
+// already standing there.
+export function toRow(s,p,gx,j,fence){
+ const q=s.line.path.at(0)
  const from=p.fastLane?s.line.fastSpot(p.d):s.line.path.at(p.d)
+ const [sx,sz]=rowSpot(gx,j,fence),lane=-fence-2.1
  const pts=[[from.x,from.z]]
  if(p.d>.1)pts.push([q.x,from.z])
- pts.push([q.x,-fence-1.65])
+ pts.push([q.x,lane],[sx,lane],[sx,sz])
+ const r=path(pts)
+ return {...r,d:0,v:0,speed:speed(p)}
+}
+export function rowWalk(row,h){
+ for(const g of row.guests)walk(g.r,h,g.r.length)
+}
+export const rowArrived=row=>row.guests.every(g=>g.r.d>=g.r.length)
+// From a place in the row through the entry gate to the seat.
+export function approach(s,x,gx,z,fence,from,gates){
+ const p=x.p
+ const pts=[from,[gx,-fence-.95]]
  let r,markerAt
  if(s.marker?.p===p){
-  const mark=[12.3,-fence-1.15]
-  const before=path([...pts,mark]),after=path([mark,[gx,-fence-1.2],[gx,z]])
+  const mark=markerSpot(fence,gates)
+  const before=path([from,mark]),after=path([mark,[gx,-fence-.95],[gx,z]])
   markerAt=before.length
   r={length:before.length+after.length,at:d=>d<markerAt?before.at(d):after.at(d-markerAt)}
- }else r=path([...pts,[gx,-fence-1.2],[gx,z]])
+ }else r=path([...pts,[gx,z]])
  x.inbound={...r,markerAt,gate:r.length-z-fence,d:0,v:0,speed:speed(p)}
  x.outbound=null
  x.sit=x.leave=0

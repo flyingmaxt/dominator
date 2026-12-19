@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 let seed=21
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const {newShift}=await import('./rides/demon-drop/shift.js')
-const {geo,carPose,transferPose}=await import('./rides/demon-drop/sim.js')
+const {geo,carPose,descentPose}=await import('./rides/demon-drop/sim.js')
 const {conductPoints}=await import('./engine/conduct.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);if(each&&each(s))return true}return false}
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
@@ -20,15 +20,17 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  const t=geo.transfer
  const past=carPose({sec:'right',d:t.out+t.settle})
  assert(near(past.x,geo.runEnd+geo.overrun)&&near(past.tilt,Math.PI/2),'out past the tilt section on its back')
- const back=carPose({sec:'right',d:t.out+t.settle+t.back})
- assert(near(back.x,geo.runEnd)&&near(back.y,geo.runY),'pushed back onto the tilt section')
+ assert(past.x-geo.carHeight>geo.tiltTop,'whole car clear of the hinge on the end tyres')
+ const top=carPose({sec:'right',d:t.out+t.settle+t.lower})
+ assert(near(top.y,geo.runY)&&near(top.tilt,Math.PI/2),'descent starts lying on the end tyres')
+ const mid=carPose({sec:'right',d:t.out+t.settle+t.lower+t.down/2})
+ assert(near(mid.tilt,Math.PI/4)&&mid.x<geo.tiltTop&&mid.x>geo.tiltFoot,'half way down the incline at 45 degrees')
  const foot=carPose({sec:'right',d:t.total})
  assert(near(foot.y,geo.lowY)&&near(foot.tilt,0)&&near(foot.x,geo.landX),'upright on the pre-station track')
- // The inclined stage translates without changing pitch.
- const a=transferPose(.35),b=transferPose(.55)
- assert(near(a.tilt,Math.PI/4)&&near(a.tilt,b.tilt)&&a.x-b.x>.3&&a.y-b.y>.3)
- assert(near(transferPose(.91).y,geo.lowY)&&near(transferPose(.91).withdraw,0))
- assert(near(transferPose(1).withdraw,1))
+ assert(geo.landX+geo.carDepth<geo.tiltFoot,'clear of the incline foot')
+ // The cabin only ever turns towards upright on the way down.
+ let prev=Math.PI/2+1e-9
+ for(let f=0;f<=1.0001;f+=.05){const q=carPose({sec:'right',d:t.out+t.settle+t.lower+f*t.down});assert(q.tilt<=prev+1e-9);prev=q.tilt}
  assert(geo.runEnd+geo.overrun-geo.liftX<57,'end tyres inside the published 57 m footprint')
  assert(geo.runEnd-geo.liftX<57,'inside the published 57 m footprint')
 }
@@ -354,7 +356,13 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 {
  const {guides}=await import('./rides/demon-drop/motion.js')
  const radius=geo.R+guides.offset
- let error=0,last=transferPose(0)
+ // The descent: the car rests on the runout, the lowered incline or the
+ // lower track at every point, moving smoothly and only ever towards upright.
+ const surface=x=>x>=geo.tiltTop?geo.runY-geo.backDrop:x<=geo.tiltFoot?geo.lowY:geo.lowY+(x-geo.tiltFoot)*geo.tiltRise/(geo.tiltTop-geo.tiltFoot)
+ const hull=[]
+ for(let k=0;k<=120;k++)hull.push([-geo.backDrop,geo.carHeight*k/120])
+ for(let k=0;k<=100;k++)hull.push([-geo.backDrop+(geo.carDepth+geo.backDrop)*k/100,0])
+ let error=0,last=descentPose(0),gap=0
  for(let i=0;i<=1000;i++){
   const p=carPose({sec:'drop',d:geo.fall-1+(geo.level-geo.fall+2)*i/1000})
   for(const y of [guides.lower,guides.upper]){
@@ -362,18 +370,18 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
    const y0=p.y-guides.offset*Math.sin(p.tilt)+y*Math.cos(p.tilt)-geo.runY-geo.R
    error=Math.max(error,Math.abs(Math.hypot(Math.min(0,x0),Math.min(0,y0))-radius))
   }
-  const q=transferPose(i/1000)
-  const c=Math.cos(q.tilt),s=Math.sin(q.tilt)
-  assert(near(q.x-guides.offset*c-guides.upper*s,q.headX))
-  assert(near(q.y-guides.offset*s+guides.upper*c,q.headY))
-  const a=geo.guideStart,b=geo.guideEnd
-  assert(near((q.headX-a.x)*(b.y-a.y),(q.headY-a.y)*(b.x-a.x)))
-  assert(q.headX<=last.headX&&q.tilt<=last.tilt&&q.y>=geo.lowY-1e-6)
+  const q=descentPose(i/1000),c=Math.cos(q.tilt),s=Math.sin(q.tilt)
+  let low=Infinity
+  for(const [hx,hy] of hull)low=Math.min(low,q.y+hx*s+hy*c-surface(q.x+hx*c-hy*s))
+  assert(low>-1e-6,'the cabin does not pass through the track: '+low)
+  gap=Math.max(gap,low)
+  assert(q.x<=last.x&&q.tilt<=last.tilt+1e-12&&q.y>=geo.lowY-1e-6)
   assert(Math.hypot(q.x-last.x,q.y-last.y)<.02,'continuous transfer')
-  assert(!q.withdraw||near(q.y,geo.lowY),'rails must carry cabin until set down')
+  if(i/1000>=geo.setDown)assert(near(q.y,geo.lowY),'one touchdown on the lower track')
   last=q
  }
  assert(error<.0001,'roller departure '+error)
+ assert(gap<1e-6,'resting on the track throughout the descent: '+gap)
  console.log('Rail contact and guided return passed. Maximum guide error '+(error*1000).toFixed(4)+' mm.')
 }
 {
@@ -399,7 +407,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  const trace=phase=>s.traces.find(x=>x.phase===phase).t
  assert.deepEqual(s.traces.filter(x=>['tilt','setDown','land','clear'].includes(x.phase)).map(x=>x.phase),
   ['tilt','setDown','land','clear'],'one touchdown, then release, then empty return')
- assert(near(trace('land')-trace('setDown'),geo.transfer.flip*.09,.025))
+ assert(near(trace('land')-trace('setDown'),(1-geo.setDown)*geo.transfer.down,.025))
  assert(near(trace('pullout')-trace('release'),1.95,.04))
  s.setPower(false);assert(!s.canReset&&!s.rideRun&&!s.stationRun)
  s.setPower(true);assert(s.canReset&&!s.rideRun&&!s.stationRun)
@@ -466,7 +474,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 }
 
 {
- const s=newShift({role:'operator',hour:11})
+ const s=newShift({role:'operator',hour:11,incidents:false})
  assert(run(s,200,()=>s.signal==='clear'))
  assert(s.repeatSignal(1)&&!s.signal&&s.crews[0].signal==='clear')
  assert(run(s,4,()=>s.signal==='clear'))
@@ -560,7 +568,7 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
   else assert(Number.isFinite(pos.at.x+pos.at.z))
   return pos.phase==='Midway'
  }))
- assert.deepEqual([...phases],['Queue','Boarding','Seated','Riding','Unloading','Exit','Midway'])
+ assert.deepEqual([...phases],['Queue','At the gate','Boarding','Seated','Riding','Unloading','Exit','Midway'])
  assert.equal(cars.size,1)
  console.log('Continuous passenger identity from queue to midway passed.')
 }
@@ -577,4 +585,60 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(run(s,12,()=>s.crew.goal===null))
  assert(s.inZone(0)&&s.crew.seat===-1&&s.crew.slot===-1&&s.enableHold(0,true))
  console.log('Attendant walk, seat contact and safe-zone return passed.')
+}
+
+// Returned riders stay locked in until all three cars are stopped in the
+// station; then every car releases at once.
+{
+ const s=newShift({role:'staff',hour:11,crowd:1,issueRate:0,incidents:false})
+ let autos=0,split=0,early=0
+ for(let t=0;t<900;t+=.05){
+  s.tick(.05)
+  const st=s.stationCars
+  const back=s.held.filter(c=>c.seats.some(x=>x.p?.rode))
+  const lockedBack=back.filter(c=>c.seats.some(x=>x.p?.rode&&x.locked))
+  if(lockedBack.length&&lockedBack.length<back.length)split++
+  if(back.some(c=>c.seats.some(x=>x.p?.rode&&!x.locked))&&![0,1,2].every(k=>st[k]))early++
+ }
+ autos=s.history.filter(e=>e.message==='RESTRAINTS AUTO RELEASE').length
+ assert(autos>0,'automatic release recorded')
+ assert.equal(split,0,'no returned car opens while another is still locked')
+ assert.equal(early,0,'no returned car opens before all three are in')
+ assert(s.riders>20,'the ride keeps running: '+s.riders)
+ console.log('Automatic restraint release passed ·',s.riders,'riders in 15 min.')
+}
+
+
+// Groups walk from the queue head to their car's entry gate and wait there
+// behind the gate; each car boards only the group standing at its own gate.
+{
+ const {rowSpot}=await import('./rides/demon-drop/platform.js')
+ const {geo,station}=await import('./rides/demon-drop/sim.js')
+ const s=newShift({role:'staff',hour:12,crowd:1.2,incidents:false})
+ let boarded=0,wrong=0,early=0,waited=0,prev=[null,null,null]
+ const seen=new Map(s.cars.map(c=>[c,c.seats.map(x=>x.p)]))
+ for(let t=0;t<900;t+=.05){
+  s.tick(.05)
+  s.stationCars.forEach((c,k)=>{
+   if(!c)return
+   c.seats.forEach((x,i)=>{
+    if(!x.p||seen.get(c)[i]===x.p||x.p.rode)return
+    boarded++
+    const r=prev[k],g=r?.guests.find(g=>g.p===x.p)
+    if(!g)wrong++
+    else if(g.length-g.d>.1)early++  // one tick of walking at most
+   })
+  })
+  for(const c of s.cars)seen.set(c,c.seats.map(x=>x.p))
+  // Guests standing still at a closed gate, in their place in the row.
+  s.rows.forEach((r,k)=>{if(r&&s.rowReady(k)&&!s.entry)r.guests.forEach((g,j)=>{
+   const at=g.r.at(g.r.d),[sx,sz]=rowSpot(geo.slots[k]+station.aisle,j,station.fence)
+   assert(Math.hypot(at.x-sx,at.z-sz)<1e-6,'standing in place in the row');waited++})})
+  prev=s.rows.map(r=>r&&{guests:r.guests.map(g=>({p:g.p,d:g.r.d,length:g.r.length}))})
+ }
+ assert(boarded>60,'guests boarded: '+boarded)
+ assert(waited>0,'groups wait at closed gates')
+ assert.equal(wrong,0,'every guest boards from their own gate');assert.equal(early,0,'nobody boards before reaching the gate')
+ assert.equal(conductPoints(s),0)
+ console.log('Gate rows passed ·',boarded,'guests boarded from their gates in 15 min.')
 }

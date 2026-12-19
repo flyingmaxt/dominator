@@ -7,9 +7,10 @@ export {clock} from '../../engine/park.js'
 const hooks={
  step(s){
   const waiting=s.line.people.length+s.line.overflow.length+s.line.fast.length
+  const atGates=(s.rows||[]).reduce((n,r)=>n+(r?r.guests.length:0),0)
   if(s.closing){
    s.group=Math.max(1,Math.min(SEATS,waiting))
-   if(!waiting&&!s.closed&&s.cars.every(c=>!c.seats.some(x=>x.p))){
+   if(!waiting&&!atGates&&!s.closed&&s.cars.every(c=>!c.seats.some(x=>x.p))){
     s.lostFound.push(...s.binItems.splice(0))
     record(s,'FINAL SWEEP · '+s.recovered+' returned · '+s.lostFound.length+' for lost property')
     s.closed=true;record(s,'CLOSED FOR DAY')
