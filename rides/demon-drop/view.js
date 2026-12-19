@@ -11,7 +11,7 @@ import {structure} from './structure.js'
 import {surrounds} from './surrounds.js'
 import {cabinKit,cabinHarness} from './cabin.js'
 import {logo} from './artwork.js'
-import {controls} from './hardware.js'
+import {createDesk} from './desk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
@@ -379,32 +379,12 @@ export function view(canvas){
  B(desk,0xe6e3da,0,.5,0,.62,1,1.15,{r:.6,m:.05})
  const deskTop=new T.Group();deskTop.position.set(-.02,1.03,0);deskTop.rotation.z=.18;desk.add(deskTop)
  B(deskTop,0xe9e7df,0,-.02,0,.7,.05,1.2,{r:.6,m:.05})
- // Both views sample the same physical controls, labels and lamps.
- const sheet=new T.CanvasTexture(document.createElement('canvas'))
- sheet.colorSpace=T.SRGBColorSpace;sheet.anisotropy=4
- const sheetMesh=new T.Mesh(new T.PlaneGeometry(1.14,.627),new T.MeshStandardMaterial({map:sheet,roughness:.54}))
- sheetMesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)))
- sheetMesh.position.y=.008;sheetMesh.userData.keep=true;deskTop.add(sheetMesh)
- // Project the same texture onto the raised PanelView and the faces of
- // the controls. The guards cast a real rim shadow from the operator's seat.
- function face(geo,u,v,w,h,lift){
-  const uv=geo.attributes.uv
-  for(let j=0;j<uv.count;j++)uv.setXY(j,(u+(uv.getX(j)-.5)*w)/1200,1-(v+(.5-uv.getY(j))*h)/660)
-  const mesh=new T.Mesh(geo,sheetMesh.material)
-  mesh.quaternion.copy(sheetMesh.quaternion)
-  mesh.position.set((330-v)*.00095,lift,(u-600)*.00095)
-  deskTop.add(mesh)
- }
- B(deskTop,0xb2bdc8,.081,.023,.002,.343,.03,.509)
- face(new T.PlaneGeometry(.514,.348),602,246,541,366,.039)
- for(const [,u,v,,type] of controls){
-  const large=type==='dome',key=type==='key'||type==='tag'
-  const r=large?44:type==='lock'?39:29,h=large?.022:key?.032:.048
-  const y=v-(large||type==='black'?10:key||type==='lock'?21:27)
-  const ring=wheel(deskTop,galv,(330-y)*.00095,.008+h/2,(u-600)*.00095,r*.00095,h,'y')
-  ring.material=M(0xbfc6ce,.25,.78,metal)
-  face(new T.CircleGeometry(.00095*r,24),u,y,2*r,1.76*r,.009+h)
- }
+ // The 3D desk: printed sheet, PanelView housing and 800T hardware. The panel
+ // beside the view renders the same object straight on.
+ const desk3=createDesk(),panelFrame=desk3.frame
+ panelFrame.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)))
+ panelFrame.scale.setScalar(.00095);panelFrame.position.y=.008;panelFrame.userData.keep=true;deskTop.add(panelFrame)
+ panelFrame.traverse(o=>o.layers.enable(1))
  // Height marker at the load area.
  const marker=new T.Group();marker.position.set(12.0,0,-3.25);world.add(marker)
  B(marker,0xffffff,0,.65,0,.1,1.3,.1);B(marker,0xe3262b,0,48*.0254,.14,.06,.04,.34)
@@ -657,9 +637,32 @@ export function view(canvas){
   followShadow(sun,wide?V(18,12,0):V(cam.position.x-3,cam.position.y,cam.position.z),wide?48:mode==='post'?18:23)
   post.render(ms,now/1000)
  }
+ const panel={at:0,until:0}
  const api={
   draw,renderer,scene,cam,free:null,
-  paintDesk(canvas){sheet.image=canvas;sheet.needsUpdate=true},
+  updateDesk(lights,keyed,pressed,t){return desk3.update(lights,keyed,pressed,t)},
+  // Straight-on view of the desk for the panel beside the station view.
+  renderPanel(canvas,changed){
+   if(!canvas.clientWidth)return
+   const now=performance.now()
+   if(changed)panel.until=now+450
+   const w=Math.round(canvas.clientWidth*Math.min(2,Math.max(1.5,devicePixelRatio))),h=Math.round(w*660/1200)
+   if(w===canvas.width&&now>panel.until&&now-panel.at<400)return
+   panel.at=now
+   if(!panel.renderer){
+    panel.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
+    panel.renderer.toneMapping=T.ACESFilmicToneMapping;panel.renderer.toneMappingExposure=renderer.toneMappingExposure
+    panel.cam=new T.OrthographicCamera(-.57,.57,.3135,-.3135,.01,3);panel.cam.layers.set(1)
+    for(const o of scene.children)if(o.isLight)o.layers.enableAll()
+   }
+   if(w!==canvas.width)panel.renderer.setSize(w,h,false)
+   panelFrame.updateWorldMatrix(true,false)
+   panelFrame.getWorldQuaternion(panel.cam.quaternion)
+   panel.cam.position.copy(panelFrame.localToWorld(V(0,0,900)))
+   const fog=scene.fog;scene.fog=null
+   panel.renderer.render(scene,panel.cam)
+   scene.fog=fog
+  },
   setMode(m){if(!['follow','ride'].includes(m))rideCar=null;mode=m;look.yaw=look.pitch=0;look.dist=1},
   get mode(){return mode},
   get tracked(){return mode==='follow'||mode==='ride'?rideCar:null},

@@ -1,4 +1,4 @@
-import {deskPainter,splash} from './hardware.js'
+import {splash} from './hardware.js'
 import {soundscape} from './sound.js'
 // Demon Drop app shell: shift selection, the operator console, the
 // attendant's platform panel, the career clock and the render loop.
@@ -57,7 +57,7 @@ const careerMode=careerScreens({
 // ---- Operator console, after the photograph of the real panel.
 id('consoleMount').innerHTML=consoleHTML
 document.head.insertAdjacentHTML('beforeend','<style>'+consoleCSS+'</style>')
-const plate=id('ddPlate'),drawPanel=deskPainter(plate),pressed=new Set()
+const plate=id('ddPlate'),pressed=new Set()
 const soundBank=soundscape()
 id('pvScreen').style.setProperty('--logo','url('+splash()+')')
 function zoom(state){
@@ -93,7 +93,8 @@ function paintConsole(s){
  const keyed={mode:s.mode==='manual',park:s.parkEnable,lockout:s.lockout,estop:s.estop}
  for(const b of document.querySelectorAll('#ddc [data-key]'))b.classList.toggle('on',!!keyed[b.dataset.key])
  keyed.parkKey=keyed.park
- if(drawPanel(L,keyed,pressed,s.time))v.paintDesk(plate)
+ const changed=v.updateDesk(L,keyed,pressed,s.time)
+ if(!id('opPanel').hidden)v.renderPanel(plate,changed)
  pv.paint(s)
  const log=s.radio.slice(0,4).map(r=>'<li><b>'+r.from+'</b> · '+r.text+'</li>').join('')
  if(id('radioLog').dataset.v!==log){id('radioLog').innerHTML=log;id('radioLog').dataset.v=log}

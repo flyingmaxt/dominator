@@ -2,7 +2,11 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop photo references and operation
+## Latest session — Demon Drop desk in 3D
+
+The operator desk is now 3D, built like the Dominator's. `engine/ab800t.js` models Allen-Bradley 800T 30 mm operators in millimetres, using the same profiles as the Dominator booth (`rides/dominator/booth.js`, Rockwell 800-TD009): gasket, polished bezel, knurled locking ring, pierced finger guard and prismatic lens for the illuminated pushbuttons, a flush black button, a jumbo illuminated mushroom, the red twist-release E-stop, keyed selectors with the key in (the park key with its tag), and the red rotary lockout handle on a yellow plate. `setLamp`, `setPressed` and `setTurn` drive them. `rides/demon-drop/desk.js` lays them out on Codex's printed sheet (`plateCanvas()` in hardware.js; the 2D hardware painter is gone), with a raised PanelView Plus 1000 housing and raised velcro strips. The station desk and the panel beside the view are the same object: `view.renderPanel(canvas)` renders it straight on with an orthographic camera on layer 1, into `#ddPlate`, under the existing click targets and the live PanelView screen. Scale: 1.6 sheet units per millimetre, taken from the hardware spacing on the photo; the real desk was not measured. `booth.js` still has its own copy of the 800T profiles; moving it onto `engine/ab800t.js` would remove the duplicate.
+
+## Previous session — Demon Drop photo references and operation
 
 Built on `ba6b817`. The player supplied the Demon Drop desk, two cabin views and three tower views and asked for the entire simulation and panel to be improved. This supersedes the narrow 3D brief below. The shared engine and Dominator are unchanged.
 
