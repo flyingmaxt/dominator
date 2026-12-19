@@ -7,7 +7,8 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 - Lower track (station and the run out to the ramp) is now a steel track bed instead of bare ties on concrete: gravel ballast, teal crossbeams on base plates, two black stringers, a black centre girder and a galvanised running plate. Track steel is darker (0x2e3133), matching the black girders in the park footage.
 - Grated catwalks with toe edges and handrails line the lower track beyond both station ends; teal stairs climb beside the ramp to the run-out level, and catwalks run along both sides of the elevated run-out (as in the POV still gXMyEOwP3w0_hq3).
 - Entrance pavilion at the midway end of the queue: four teal posts, a ribbed teal hip roof, the ride sign front and back, and a hazard-striped bollard (from still 8HJxVQdsbYk_hq2).
-- All in rides/demon-drop/view.js; no sim changes. `npm test` passes.
+- Station details from still uEnNvHWj1fs_hq2: yellow and black hazard tape up the track-side canopy posts; white box CCTV cameras hung under both track-side fascias at the entry end, aimed along the cars (scenery only, no extra feed); car number plates high on both back posts under a round spoked guide-wheel hub, readable from behind (cabin.js).
+- Changes are in rides/demon-drop/view.js and cabin.js; no sim changes. `npm test` passes.
 
 ## Earlier session — Demon Drop matched to park videos
 

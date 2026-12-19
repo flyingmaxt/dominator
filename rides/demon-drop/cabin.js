@@ -186,12 +186,26 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   g.fillStyle='#ffffff';g.textAlign='center';g.font='bold 62px Arial Black,Arial,sans-serif';g.fillText('DO NOT',w/2,88);g.fillText('TOUCH',w/2,156)
  })})
  for(const z of [-.62,.62]){const n=push(panel,new T.PlaneGeometry(.16,.12),touch,-.213,1.05,z);n.rotation.y=-pi/2}
+ const hubGeo=new T.CircleGeometry(.13,28)
+ const hubMat=mat(0xffffff,.5,.4,{map:canvasTex(128,128,(g,w,h)=>{
+  g.fillStyle='#1b1d1f';g.beginPath();g.arc(64,64,63,0,2*pi);g.fill()
+  g.fillStyle='#c9ccc8';g.beginPath();g.arc(64,64,52,0,2*pi);g.fill()
+  g.strokeStyle='#6d7174';g.lineWidth=7;for(let a=0;a<6;a++){g.beginPath();g.moveTo(64,64);g.lineTo(64+48*Math.cos(a*pi/3),64+48*Math.sin(a*pi/3));g.stroke()}
+  g.fillStyle='#3a3e41';g.beginPath();g.arc(64,64,14,0,2*pi);g.fill()
+ }),transparent:true})
  const rigid=pack(panel),hoop=pack(pad)
  return id=>{
   const car=rigid.clone()
   for(const d of [-1,1]){
    const no=label(String(id+1),.254,.248,{bg:'#ece9dd',fg:'#201b18',font:'serif'})
    no.position.set(-.216,1.913,(W+.1)*d);if(d<0)no.rotation.y=pi;car.add(no)
+  }
+  // Car number plates high on the back posts, under the round guide-wheel
+  // hubs, readable from behind as in the station footage.
+  for(const d of [-1,1]){
+   const no=label(String(id+1),.2,.2,{bg:'#ece9dd',fg:'#201b18',font:'serif'})
+   no.position.set(-.215,1.86,(W-.44)*d);no.rotation.y=-pi/2;car.add(no)
+   const h=new T.Mesh(hubGeo,hubMat);h.position.set(-.22,2.14,(W-.44)*d);h.rotation.y=-pi/2;car.add(h)
   }
   // Seat numbers on the headrests, 1 to 4 across the car.
   for(let i=0;i<4;i++){const n=label(String(i+1),.09,.09,{bg:'#f2efe4',fg:'#15181c',font:'Arial Black, sans-serif'});n.position.set(seatX+.2,1.86,seatZ(i));n.rotation.y=pi/2;car.add(n)}

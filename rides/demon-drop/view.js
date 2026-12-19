@@ -526,6 +526,7 @@ export function view(canvas){
  // Outer posts on the fence line, inner posts near the platform edge; the
  // roof spans the platform between them and stops short of the track bed.
  const PO=fenceZ+.78,PI=pit+.35,RZ=(pit+.1+PO+.1)/2,RW=PO-pit
+ const hazTape=new T.MeshStandardMaterial({roughness:.6,map:canvasTex(32,512,(g,w,h)=>{g.fillStyle='#f2c200';g.fillRect(0,0,w,h);g.fillStyle='#141414';for(let y=-32;y<h;y+=48){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+20);g.lineTo(w,y+44);g.lineTo(0,y+24);g.fill()}})})
  for(const z of [-1,1]){
   B(station,roof,cx,cy,z*RZ,cl,.06,RW)
   // Fascia, cornice cap and dentils on the outer edge.
@@ -543,6 +544,8 @@ export function view(canvas){
     B(station,stDark,x,.18+deckTop,z*pz,.22,.36,.22)
     B(station,cornice,x,lowY+2.5,z*pz,.17,.05,.17,{r:.5,m:0})
    }
+   // Yellow and black hazard tape up the track-side posts, as in the station footage.
+   if(inner){const t=new T.Mesh(new T.PlaneGeometry(.1,1.9),hazTape);t.position.set(x,deckTop+1.15,z*(PI-.068));if(z>0)t.rotation.y=pi;t.userData.keep=true;station.add(t)}
    B(station,stBlue,x,lowY+2.73,z*RZ,.095,.128,RW)
    // Curved brackets each side of both posts: short struts approximating the arc.
    const a=[[0,2.05],[.25,2.36],[.55,2.56],[.94,2.73]]
@@ -564,6 +567,16 @@ export function view(canvas){
   cap.rotation.y=pi/4;cap.position.set(tx,ty+1.38,tz);cap.castShadow=true;cap.userData.keep=true;station.add(cap)
   B(station,cornice,tx,ty+1.9,tz,.05,.3,.05,{r:.4,m:.3})
   const fin=new T.Mesh(new T.SphereGeometry(.06,12,8),new T.MeshStandardMaterial({color:cornice,roughness:.4}));fin.position.set(tx,ty+2.07,tz);fin.userData.keep=true;station.add(fin)}
+ // Station CCTV: white box cameras hung under the track-side fascia at the
+ // entry end, looking down along the cars, as in the station footage.
+ for(const z of [-1,1]){
+  const at=V(deckX0+.5,cy-.42,z*(pit+.2)),aim=V(slots[2],lowY+1,z*.4)
+  B(station,stDark,at.x,cy-.25,at.z,.05,.2,.05,{m:.3})
+  const head=new T.Group();head.position.copy(at);head.lookAt(aim);head.userData.keep=true;station.add(head)
+  B(head,0xe6e8e6,0,0,0,.16,.14,.3,{r:.4,m:.15})
+  B(head,0xe6e8e6,0,.085,.04,.2,.02,.36,{r:.4,m:.15})
+  const lens=new T.Mesh(new T.CircleGeometry(.045,16),new T.MeshStandardMaterial({color:0x15181b,roughness:.1,metalness:.5}));lens.position.z=.152;head.add(lens)
+ }
  // White dome skylight on the exit-side canopy.
  {const d=new T.Mesh(new T.SphereGeometry(.75,24,12,0,2*pi,0,pi/2),new T.MeshStandardMaterial({color:0xf2f4f4,roughness:.35}));d.scale.y=.45;d.position.set(deckX0+2.2,cy+.03,RZ);d.castShadow=true;d.userData.keep=true;station.add(d)
   B(station,cornice,deckX0+2.2,cy+.05,RZ,1.7,.08,1.7,{r:.5,m:0})}
