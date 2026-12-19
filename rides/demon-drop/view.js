@@ -435,8 +435,10 @@ export function view(canvas){
  B(booth,0x10161d,.1,1.38,-BW+.135,.07,.2,.05,{r:.4,m:.1})
  // The console: a white steel desk, its top sloping up toward the wall.
  const white=0xe8e6de
- B(booth,white,.72,.44,0,.66,.88,1.02,{r:.55,m:.05})
- B(booth,0xd4d1c8,.39,.44,0,.02,.8,.96,{r:.6,m:0})
+ B(booth,white,.72,.39,0,.66,.78,1.02,{r:.55,m:.05})
+ B(booth,0xd4d1c8,.39,.39,0,.02,.72,.96,{r:.6,m:0})
+ // Sloped cheeks under the tilted top.
+ for(const z of [-.5,.5]){const c=B(booth,white,.71,.84,z,.72,.1,.02,{r:.55,m:.05});c.rotation.z=.2}
  const deskTop=new T.Group();deskTop.position.set(.71,.9,0);deskTop.rotation.z=.2;booth.add(deskTop)
  B(deskTop,white,0,-.012,0,.7,.024,1.02,{r:.5,m:.05})
  B(deskTop,white,-.352,.004,0,.016,.03,1.02,{r:.5,m:.05})
@@ -566,10 +568,10 @@ export function view(canvas){
    if(op){
     // Standing behind the desk: look down over the panel and out along the platform.
     booth.updateWorldMatrix(true,false)
-    eye=booth.localToWorld(V(.2,1.58,0))
-    const p=-.66+look.pitch,y=look.yaw
+    eye=booth.localToWorld(V(.3,1.52,0))
+    const p=-.8+look.pitch,y=look.yaw
     const dir=V(Math.cos(p)*Math.cos(y),Math.sin(p),-Math.cos(p)*Math.sin(y)).applyQuaternion(booth.getWorldQuaternion(new T.Quaternion()))
-    cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(95,(cam.aspect<1?82:64)*look.dist);cam.updateProjectionMatrix()
+    cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(100,Math.max(60,2*Math.atan(Math.tan(.57)/cam.aspect)*180/pi)*look.dist);cam.updateProjectionMatrix()
     return
    }
    else{
@@ -723,11 +725,17 @@ export function view(canvas){
  const panel={at:0,until:0},ray=new T.Raycaster()
  const api={
   draw,renderer,scene,cam,free:null,
-  updateDesk(s,lights,keyed,pressed,page){return desk3.update(s,lights,keyed,pressed,page)},
+  updateDesk(s,lights,keyed,pressed,page,ui){return desk3.update(s,lights,keyed,pressed,page,ui)},
   // What the pointer is over on the desk, in the operator's own view.
   pick(nx,ny){
    if(mode!=='post')return null
    ray.setFromCamera(new T.Vector2(nx,ny),cam)
+   return desk3.pick(ray)
+  },
+  // The same, on the straight-on render beside the station view.
+  pickPanel(nx,ny){
+   if(!panel.cam)return null
+   ray.setFromCamera(new T.Vector2(nx,ny),panel.cam)
    return desk3.pick(ray)
   },
   // Straight-on view of the desk for the panel beside the station view.

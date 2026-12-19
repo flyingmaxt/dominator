@@ -1,4 +1,4 @@
-import {splash} from './hardware.js'
+import {controls,lampKey} from './hardware.js'
 import {soundscape} from './sound.js'
 // Demon Drop app shell: shift selection, the operator console, the
 // attendant's platform panel, the career clock and the render loop.
@@ -9,7 +9,7 @@ import {newShift} from './shift.js'
 import {view} from './view.js'
 import {carPose,geo} from './sim.js'
 import {demonDrop} from './ride.js'
-import {consoleHTML,consoleCSS,lamps,panelView} from './console.js'
+import {consoleHTML,consoleCSS,lamps} from './console.js'
 
 const id=k=>document.getElementById(k)
 const roles=id('roles'),canvas=id('scene'),v=view(canvas)
@@ -29,7 +29,7 @@ function startShift(job,over={}){
  v.setMode(job==='staff'?'tower':'post');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}[job]
  id('opPanel').hidden=job==='attendant';id('attPanel').hidden=job!=='attendant';id('feed').hidden=job!=='attendant'
- pvHeld.clear();pv.page='login'
+ pvHeld.clear();page='login'
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 id('newShift').onclick=()=>roles.showModal()
@@ -54,20 +54,18 @@ const careerMode=careerScreens({
  startShift:(job,o)=>startShift(job,{career:true,startHour:o.startHour,crowd:o.crowd,weather:o.weather,risk:o.risk,day:o.day}),
  takePost,postFree,getSim:()=>sim,roles,ride:demonDrop.id,dayDone})
 
-// ---- Operator console, after the photograph of the real panel.
+// ---- Operator console: the 3D desk. The station view and the straight-on
+// render beside it are the same model; both are worked by pointing at it.
 id('consoleMount').innerHTML=consoleHTML
 document.head.insertAdjacentHTML('beforeend','<style>'+consoleCSS+'</style>')
 const plate=id('ddPlate'),pressed=new Set()
 const soundBank=soundscape()
-id('pvScreen').style.setProperty('--logo','url('+splash()+')')
 function zoom(state){
  id('opPanel').classList.toggle('zoom',state)
  id('deskZoom').setAttribute('aria-pressed',String(state))
  id('deskZoom').textContent=state?'Return to station':'Enlarge panel'
 }
 id('deskZoom').onclick=()=>zoom(!id('opPanel').classList.contains('zoom'))
-const contact=e=>{const b=e.target.closest('button');if(b)pressed.add(b.dataset.lamp||b.dataset.cmd)}
-id('ddc').addEventListener('pointerdown',contact)
 for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>pressed.clear())
 function press(k,arg){
  if(role!=='operator'||paused)return
@@ -76,29 +74,57 @@ function press(k,arg){
  pressed.add(token);setTimeout(()=>pressed.delete(token),140)
  if(sim.command(k,arg)){sim.commandAt=sim.time}
 }
-for(const b of document.querySelectorAll('#ddc [data-cmd]'))b.onclick=()=>press(b.dataset.cmd,b.dataset.pos==null?undefined:Number(b.dataset.pos))
 // PANELVIEW ENABLE is held while touching the screen. With a mouse one hand is
-// busy, so a click holds it for five seconds; the P key holds it for real.
-let pvUntil=0,deskHold=false
-id('pvEnable').onclick=()=>{if(role==='operator'&&!paused)pvUntil=performance.now()+5000}
+// busy, so a click enables touch for ten seconds, and each touch accepted in
+// that time keeps it enabled; the P key holds it for real.
+let pvUntil=0,deskHold=false,page='login',deniedUntil=0
 const enabled=()=>role==='operator'&&!paused&&(pressed.has('pv')||deskHold||pvHeld.size>0||performance.now()<pvUntil)
-const pv=panelView(id('pvScreen'),{enabled})
+// Work one control of the desk: down on press, up on release over the same control.
+function operate(c,down){
+ const [name,,,,,,k]=c,key=lampKey(c)
+ if(role!=='operator'||paused)return
+ if(down){pressed.add(key);if(name==='pv')deskHold=true;return}
+ if(name==='pv'){pvUntil=performance.now()+10000;soundBank.play('button');return}
+ press(name,k)
+}
+function touch(hit){
+ if(!hit.go)return
+ if(enabled()){page=hit.go;soundBank.play('button');if(performance.now()<pvUntil)pvUntil=performance.now()+10000}
+ else deniedUntil=performance.now()+2500
+}
 function paintConsole(s){
  const L=lamps(s)
- for(const b of document.querySelectorAll('#ddc [data-lamp]')){
-  const st=L[b.dataset.lamp]||{}
-  b.classList.toggle('on',!!st.on);b.classList.toggle('flash',!st.on&&!!st.flash)
- }
- id('pvEnable').classList.toggle('held',enabled())
- const keyed={mode:s.mode==='manual',park:s.parkEnable,lockout:s.lockout,estop:s.estop}
- for(const b of document.querySelectorAll('#ddc [data-key]'))b.classList.toggle('on',!!keyed[b.dataset.key])
- keyed.parkKey=keyed.park
- const changed=v.updateDesk(s,L,keyed,pressed,pv.page)
+ const keyed={mode:s.mode==='manual',parkKey:s.parkEnable,lockout:s.lockout,estop:s.estop}
+ const changed=v.updateDesk(s,L,keyed,pressed,page,{enabled:enabled(),denied:performance.now()<deniedUntil})
  if(!id('opPanel').hidden)v.renderPanel(plate,changed)
- pv.paint(s)
  const log=s.radio.slice(0,4).map(r=>'<li><b>'+r.from+'</b> · '+r.text+'</li>').join('')
  if(id('radioLog').dataset.v!==log){id('radioLog').innerHTML=log;id('radioLog').dataset.v=log}
 }
+// Pointer on a view of the desk: the station canvas or the side panel.
+function deskInput(el,pickAt,{look}={}){
+ let hit=null,drag=null
+ const at=e=>{
+  if(role!=='operator'||paused)return null
+  const r=el.getBoundingClientRect()
+  return pickAt((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)
+ }
+ el.addEventListener('pointerdown',e=>{
+  drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)
+  hit=at(e)
+  if(hit?.screen)touch(hit)
+  else if(hit)operate(hit.control,true)
+ })
+ el.addEventListener('pointermove',e=>{
+  if(!drag){const h=at(e);el.style.cursor=h&&(h.control||h.go)?'pointer':'';el.title=h?.label||'';return}
+  if(!hit&&look)look(e.clientX-drag.x,e.clientY-drag.y)
+  drag={x:e.clientX,y:e.clientY}
+ })
+ el.addEventListener('pointerup',e=>{
+  if(hit?.control){const h=at(e);if(h?.control===hit.control)operate(hit.control,false)}
+  hit=null;deskHold=false;drag=null
+ })
+}
+deskInput(plate,(x,y)=>v.pickPanel(x,y))
 id('callMaint').onclick=()=>{
  if(sim.tech)sim.radio.unshift({at:sim.time,from:'Maint',text:'Still working the '+sim.tech.f.id+' fault.'})
  else if(!sim.callTech())sim.radio.unshift({at:sim.time,from:'Maint',text:'Nothing on our board. Call back if it faults.'})
@@ -176,42 +202,7 @@ addEventListener('blur',()=>{pvHeld.clear();pvUntil=0})
 // ---- Views and camera.
 function syncViews(){for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===v.mode))}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{v.setMode(b.dataset.view);syncViews()}
-let drag=null
-// In the operator's own view the desk is live: click a control to work it, the
-// PanelView to touch it (with PANELVIEW ENABLE held). Dragging looks around.
-function deskAt(e){
- if(role!=='operator'||paused)return null
- const r=canvas.getBoundingClientRect()
- return v.pick((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)
-}
-function useDesk(hit,down){
- if(hit.screen){
-  if(!down)return
-  if(!hit.go)return
-  if(enabled())pv.page=hit.go
-  else{const h=id('pvScreen').querySelector('.hint');h?.classList.add('show');setTimeout(()=>h?.classList.remove('show'),1400)}
-  return
- }
- const b=[...document.querySelectorAll('#ddc>button')].find(b=>b.getAttribute('aria-label')===hit.label)
- if(!b)return
- if(down){pressed.add(b.dataset.lamp||b.dataset.cmd);if(b.id==='pvEnable')deskHold=true}
- else b.click()
-}
-let deskHit=null
-canvas.onpointerdown=e=>{
- drag={x:e.clientX,y:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)
- deskHit=deskAt(e);if(deskHit)useDesk(deskHit,true)
-}
-canvas.onpointermove=e=>{
- if(!drag){const h=deskAt(e);canvas.style.cursor=h&&(h.label||h.go)?'pointer':'';canvas.title=h?.label||'';return}
- drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)
- if(!deskHit)v.drag(e.clientX-drag.x,e.clientY-drag.y)
- drag={...drag,x:e.clientX,y:e.clientY}
-}
-canvas.onpointerup=e=>{
- if(deskHit&&!deskHit.screen){const h=deskAt(e);if(h?.label===deskHit.label)useDesk(deskHit,false)}
- deskHit=null;deskHold=false;drag=null
-}
+deskInput(canvas,(x,y)=>v.pick(x,y),{look:(dx,dy)=>v.drag(dx,dy)})
 canvas.onwheel=e=>{e.preventDefault();v.zoom(e.deltaY>0?1.08:.93)}
 
 function sound(name){soundBank.play(name)}
@@ -260,6 +251,6 @@ function frame(now){
  status(sim)
  requestAnimationFrame(frame)
 }
-if(debug)window.__dd={get sim(){return sim},view:v,startShift}
+if(debug)window.__dd={get sim(){return sim},view:v,startShift,get desk(){return {page,enabled:enabled(),denied:performance.now()<deniedUntil}}}
 roles.showModal()
 requestAnimationFrame(frame)

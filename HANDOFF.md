@@ -2,7 +2,32 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop operator booth, first-person desk and station
+## Latest session — Demon Drop desk fully 3D, no image
+
+The player rejected the printed-sheet desk and the 2D overlays and asked for the Dominator's standard. What changed:
+- **No artwork image.** The printed sheet (`plateCanvas`) is gone. `desk.js` builds the desk from the following:
+  - a pale grey steel face
+  - raised, bevelled enamel panels: green columns and car row, red key block, yellow E-stop block, with an orange-peel bump
+  - one sharp text decal per legend
+  - fuzzy hook-and-loop strips
+  - a moulded PanelView Plus 1000 with corner screws
+- **No HTML on the desk.** The 17 HTML buttons and the HTML PanelView are removed. `console.js` now only provides the canvas for the side render and the lamp logic.
+- **Clicking.** `main.js` `deskInput()` raycasts the 3D model in both views:
+  - the station view, via `v.pick`
+  - the side panel, via `v.pickPanel` through the orthographic camera
+  - Press and release on the same control operates it.
+- **The PanelView application** is drawn on the 3D screen at 800 × 600, in FactoryTalk View ME style:
+  - Login, as in the photo.
+  - Main: tower zones, cars 3·2·1 with four seats each (CLSD, LOCK, OPEN), gates, mode, park enable, alarm, ride and station, and a status banner.
+  - Cars: a dispatch permissive checklist for each car.
+  - Alarms: a timestamped log.
+  - I/O: inputs and the seat latch and closed switches.
+  - Touch keys run along the bottom. Every value shown is sensed.
+- **PANELVIEW ENABLE.** Touch needs it held (P). A click enables touch for ten seconds, and each accepted touch extends that. A touch without it shows "TOUCH DISABLED" on the screen.
+- **Booth camera** is closer and steeper, so the desk fills the view, as on Dominator. The cabinet no longer pokes through the sloped top.
+- **Checked in Chromium.** ESTOP clicked on the side panel trips the ride. ENABLE, then Login, then Cars switches pages. A dispatch dome clicked in the first-person view dispatches.
+
+## Previous session — Demon Drop operator booth, first-person desk and station
 
 The player compared the Demon Drop desk with the Dominator booth and asked for the same standard, plus a station that matches the real ride.
 
