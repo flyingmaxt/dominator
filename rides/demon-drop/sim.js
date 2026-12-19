@@ -440,8 +440,9 @@ export class DemonDrop{
    feed(this,'Guest ready for a fresh restraint check.')
   }else if(action==='unload'){
    m.awaitRelease=true
-   radio(this,'Platform','Release position '+(m.car.slot+1)+' for a guest exit. Hold dispatch.')
-   feed(this,'Waiting for RESTRAINT RELEASE at position '+(m.car.slot+1)+'.')
+   // No radio between the platform and the booth: the operator sees the
+   // attendant standing at the car and the stop signal still up.
+   feed(this,'Waiting for the operator to release position '+(m.car.slot+1)+' so the guest can leave.')
    if(!x.locked)this.finishUnload()
   }else return false
   return true
@@ -584,14 +585,14 @@ export class DemonDrop{
   if(!a||!a.signal||a.signal==='stop'||!a.enable||!this.inZone(side))return false
   a.signal=null;a.wait=0;a.task='check';a.until=this.time+.9+side*.18
   this.repeats++
-  radio(this,'Booth','Please repeat the '+(side?'unload':'load')+' side signal.')
+  feed(this,'The operator asks the '+(side?'unload':'load')+' side to give the signal again.',{who:'Booth',heard:false})
   return true
  }
  handover(){
   const note=Array.from(this.faults.filter(f=>f.active),f=>f.id).join(', ')||'No active defects'
   const report=note+' · '+this.cars.filter(c=>c.seats.some(x=>x.p)).length+' occupied vehicles'+(this.proofPending?' · proof due':'')
   this.relief.push({time:this.time,report})
-  radio(this,'Lead',report)
+  feed(this,'Handover to the relief operator: '+report,{who:'Booth'})
  }
  // A game-only control power interruption leaves drive requests dropped out.
  setPower(on){
@@ -1045,7 +1046,7 @@ export class DemonDrop{
    if(this.canReset&&(!this.tech||this.tech.phase==='Verify')){
     if(this.resetAfter==null){
      this.resetAfter=this.time+5
-     radio(this,'Booth','All stops released. Holding for a restart check.')
+     feed(this,'All stops released. The operator looks over the platform before the restart.',{who:'Booth'})
     }else if(this.time>=this.resetAfter){this.resetAfter=null;return act('reset')}
     return
    }
