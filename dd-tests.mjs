@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 let seed=21
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const {newShift}=await import('./rides/demon-drop/shift.js')
-const {geo,carPose}=await import('./rides/demon-drop/sim.js')
+const {geo,carPose,transferPose}=await import('./rides/demon-drop/sim.js')
 const {conductPoints}=await import('./engine/conduct.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);if(each&&each(s))return true}return false}
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
@@ -24,8 +24,11 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  assert(near(back.x,geo.runEnd)&&near(back.y,geo.runY),'pushed back onto the tilt section')
  const foot=carPose({sec:'right',d:t.total})
  assert(near(foot.y,geo.lowY)&&near(foot.tilt,0)&&near(foot.x,geo.landX),'upright on the pre-station track')
- // A quarter turn is rigid: the car stays the same distance from the pivot.
- for(const f of [0,.25,.5,.75,1]){const q=carPose({sec:'right',d:t.out+t.settle+t.back+f*t.flip});assert(near(Math.hypot(q.x-geo.tiltX,q.y-geo.tiltY),Math.hypot(geo.runEnd-geo.tiltX,geo.runY-geo.tiltY)))}
+ // The inclined stage translates without changing pitch.
+ const a=transferPose(.35),b=transferPose(.55)
+ assert(near(a.tilt,Math.PI/4)&&near(a.tilt,b.tilt)&&a.x-b.x>.3&&a.y-b.y>.3)
+ assert(near(transferPose(.91).y,geo.lowY)&&near(transferPose(.91).withdraw,0))
+ assert(near(transferPose(1).withdraw,1))
  assert(geo.runEnd+geo.overrun-geo.liftX<57,'end tyres inside the published 57 m footprint')
  assert(geo.runEnd-geo.liftX<57,'inside the published 57 m footprint')
 }
@@ -350,9 +353,8 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
 // actual wheel centreline at both straight-to-curve joins, not just the floor.
 {
  const {guides}=await import('./rides/demon-drop/motion.js')
- const {ram,tiltAngle}=await import('./rides/demon-drop/sim.js')
  const radius=geo.R+guides.offset
- let error=0,last=Infinity
+ let error=0,last=transferPose(0)
  for(let i=0;i<=1000;i++){
   const p=carPose({sec:'drop',d:geo.fall-1+(geo.level-geo.fall+2)*i/1000})
   for(const y of [guides.lower,guides.upper]){
@@ -360,12 +362,19 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
    const y0=p.y-guides.offset*Math.sin(p.tilt)+y*Math.cos(p.tilt)-geo.runY-geo.R
    error=Math.max(error,Math.abs(Math.hypot(Math.min(0,x0),Math.min(0,y0))-radius))
   }
-  const a=tiltAngle(geo.transfer.flip*i/1000)
-  const stroke=Math.hypot(ram.crank*Math.cos(a)-ram.x,-ram.crank*Math.sin(a)-ram.y)
-  assert(stroke<last,'no reversal or dead centre mid-stroke');last=stroke
+  const q=transferPose(i/1000)
+  const c=Math.cos(q.tilt),s=Math.sin(q.tilt)
+  assert(near(q.x-guides.offset*c-guides.upper*s,q.headX))
+  assert(near(q.y-guides.offset*s+guides.upper*c,q.headY))
+  const a=geo.guideStart,b=geo.guideEnd
+  assert(near((q.headX-a.x)*(b.y-a.y),(q.headY-a.y)*(b.x-a.x)))
+  assert(q.headX<=last.headX&&q.tilt<=last.tilt&&q.y>=geo.lowY-1e-6)
+  assert(Math.hypot(q.x-last.x,q.y-last.y)<.02,'continuous transfer')
+  assert(!q.withdraw||near(q.y,geo.lowY),'rails must carry cabin until set down')
+  last=q
  }
  assert(error<.0001,'roller departure '+error)
- console.log('Rail contact and actuator travel passed. Maximum guide error '+(error*1000).toFixed(4)+' mm.')
+ console.log('Rail contact and guided return passed. Maximum guide error '+(error*1000).toFixed(4)+' mm.')
 }
 {
  const {DemonDrop}=await import('./rides/demon-drop/sim.js')
@@ -388,6 +397,9 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(run(s,10,()=>s.sensed.tiltHome))
  assert(c.x+geo.carDepth<geo.landX)
  const trace=phase=>s.traces.find(x=>x.phase===phase).t
+ assert.deepEqual(s.traces.filter(x=>['tilt','setDown','land','clear'].includes(x.phase)).map(x=>x.phase),
+  ['tilt','setDown','land','clear'],'one touchdown, then release, then empty return')
+ assert(near(trace('land')-trace('setDown'),geo.transfer.flip*.09,.025))
  assert(near(trace('pullout')-trace('release'),1.95,.04))
  s.setPower(false);assert(!s.canReset&&!s.rideRun&&!s.stationRun)
  s.setPower(true);assert(s.canReset&&!s.rideRun&&!s.stationRun)
@@ -551,4 +563,18 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert.deepEqual([...phases],['Queue','Boarding','Seated','Riding','Unloading','Exit','Midway'])
  assert.equal(cars.size,1)
  console.log('Continuous passenger identity from queue to midway passed.')
+}
+
+// The same goals are used by the 3D platform and the attendant seat list.
+{
+ const s=newShift({role:'attendant',hour:11})
+ assert(s.enableHold(0,true))
+ s.attendTo(0,{k:1,i:2})
+ assert(run(s,12,()=>s.crew.goal===null))
+ assert(s.stationCars[1].seats[2].checked&&!s.crew.enable)
+ assert(!s.enableHold(0,true))
+ s.attendTo(0,'zone')
+ assert(run(s,12,()=>s.crew.goal===null))
+ assert(s.inZone(0)&&s.crew.seat===-1&&s.crew.slot===-1&&s.enableHold(0,true))
+ console.log('Attendant walk, seat contact and safe-zone return passed.')
 }

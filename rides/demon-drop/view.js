@@ -3,7 +3,7 @@ import {seatedAt,standingAt} from './platform.js'
 // Demon Drop in three.js: an Intamin first-generation Freefall. A braced steel
 // tower holds the lift inside and the vertical drop track on its front face;
 // the drop track bends through a 33 ft curve into an elevated runout lined with
-// fin brakes; end drive tyres and a quarter-turn tilt section bring each car down
+// fin brakes; end drive tyres and an inclined transfer bring each car down
 // to the lower track, which runs back under the runout to a three-car station
 // and on into the foot of the tower. The sequence and the main dimensions follow
 // published descriptions; member sizes, bracing pattern, colours and the
@@ -20,7 +20,7 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {geo,ram,tiltAngle,carPose,seatZ,zonePoint,station as plan,sideSeats} from './sim.js'
+import {geo,transferPose,carPose,seatZ,zonePoint,station as plan,sideSeats} from './sim.js'
 import {operator,setLamp,setPressed} from '../../engine/ab800t.js'
 import {path as queuePath} from './queue.js'
 
@@ -31,7 +31,7 @@ export {seatZ}
 // Car frame: origin at the back of the floor on the centreline, +x the way the
 // riders face, +y up. The main wheels ride rails RAIL metres behind the back.
 const seatX=.36,RAIL=guides.offset,W=1.66,CAR_D=geo.carDepth,CAR_H=2.42
-const {slots,lowY,runY,liftX,dropX,R,fall,top,runEnd,rampFoot,brakeFrom,stopAt,tiltX,tiltY,overrun}=geo
+const {slots,lowY,runY,liftX,dropX,R,fall,top,runEnd,rampFoot,brakeFrom,stopAt,overrun}=geo
 const runStart=geo.runStart,Cx=dropX+R,Cy=runY+R
 const front=k=>slots[k]+CAR_D
 // Station layout, world metres.
@@ -333,7 +333,7 @@ export function view(canvas){
  {const [xa,ya]=curveAt(.72,RAIL+1.05),[xb,yb]=curveAt(.98,RAIL+1.05);for(const z of [-3.1,3.1]){beam(track,towerC,[xa,ya*.45,z],[xb,yb*.45,z],.14,.14);beam(track,towerC,[xa,.6,z],[xb,yb*.45,z],.08,.08)}}
 
  // ---- Runout: elevated twin rails over the lower track, on portal bents.
- const brakeEnd=tiltX
+ const brakeEnd=geo.guideEnd.x
  const railY=runY-RAIL
  for(const z of [-1.45,1.45]){
   B(track,trackC,(runStart+brakeEnd)/2,railY,z,brakeEnd-runStart,.215,.32)
@@ -360,52 +360,67 @@ export function view(canvas){
   B(track,yellow,x,railY-.16,z,1.0,.1,.34)
   beam(track,0x9aa0a6,[x,railY-.12,z+.2],[x,railY-.12,z+.42],.07,.07,{round:true,prof:metal,shadow:false})
  }
- // Tilt section: a quarter-turn frame on a torque tube under the end of the
- // runout. Short inner rails carry the car off the fixed runout; outboard
- // side rails, clear of the car body, carry it the rest of the way, so that
- // once the section has flipped down the car drives out between them.
- const tilt=new T.Group();tilt.position.set(tiltX,tiltY,0);tilt.userData.keep=true;track.add(tilt)
- const tr=railY-tiltY,tEnd=runEnd+.25-tiltX
- for(const z of [-1.45,1.45]){B(tilt,trackC,.68,tr,z,1.16,.215,.32);B(tilt,0x888987,.68,tr+.116,z,1.16,.034,.315,{m:.67,prof:metal})}
- for(const z of [-1.86,1.86]){
-  // Black box girders under each rail, as on the section in the park footage.
-  B(tilt,trackC,(1.3+tEnd)/2,tr,z,tEnd-1.3,.24,.22)
-  B(tilt,trackC,(1.1+tEnd)/2,tr-.34,z,tEnd-1.1,.46,.2,{m:.35})
-  B(tilt,0x888987,(1.3+tEnd)/2,tr+.13,z,tEnd-1.3,.03,.22,{m:.67,prof:metal})
-  // Side frame: arm to the torque tube and a truss under each rail.
-  beam(tilt,towerC,[0,0,z],[1.4,tr,z],.22,.2)
-  beam(tilt,towerC,[0,-.05,z],[tEnd-.15,tr-.42,z],.14,.14)
-  for(let x=.9;x<tEnd;x+=.8)beam(tilt,towerC,[x,tr-.1,z],[x,tr-.05-.36*(1-x/tEnd)-.06,z],.09,.09)
-  // Crank lug for the cylinder.
-  beam(tilt,towerC,[.8,tr-.15,z],[ram.crank,0,z+Math.sign(z)*.24],.12,.12)
+ // Return switch. Use the same head roller datum as the rigid cabin.
+ // The rail tongues, outboard carriages and their release are inferred.
+ const switchSides=[],a=geo.guideStart,b=geo.guideEnd
+ const railStart=a.x-.39,railEnd=runEnd+.29
+ for(const d of [-1,1]){
+  const z=d*2.13
+  const blade=new T.Group(),bridge=new T.Group()
+  blade.userData.keep=bridge.userData.keep=true
+  track.add(blade,bridge)
+  switchSides.push({blade,bridge,d})
+  const u=guides.upper
+  // The switch blade is built in upright cabin coordinates.
+  const y0=runEnd-railEnd,y1=runEnd-railStart
+  B(blade,trackC,-RAIL,(y0+y1)/2,d*1.45,.215,y1-y0,.32)
+  for(const dx of [-.116,.116])B(blade,galv,-RAIL+dx,(y0+y1)/2,d*1.45,.034,y1-y0,.315,{m:.65,prof:metal})
+  B(blade,trackC,-RAIL,(y0+y1)/2,d*1.85,.4,y1-y0,.19)
+  for(const y of [.02,.62,1.22,1.82,2.46]){
+   B(blade,trackC,-RAIL,y,d*1.69,.15,.13,.37)
+   nut(blade,-RAIL,y,d*1.96,.036)
+  }
+  wheel(blade,galv,-RAIL,u,d*1.93,.103,.55)
+  wheel(blade,trackC,-RAIL,u,d*2.24,.154,.114)
+  // Short split approach clears the roof before the head starts down.
+  const len=railStart-brakeEnd-.02
+  B(bridge,trackC,brakeEnd+len/2,railY,d*1.45,len,.22,.32)
+  B(bridge,galv,brakeEnd+len/2,railY+.117,d*1.45,len,.028,.315)
+  for(const x of [brakeEnd+.15,railStart-.17])B(bridge,trackC,x,railY-.04,d*1.85,.14,.14,.76)
+  // Fixed diagonal channels, webs, wear strips, bearing bosses and feet.
+  const dx=a.x-b.x,dy=a.y-b.y
+  for(const [off,w,c] of [[0,.28,trackC],[.13,.036,galv],[-.13,.036,galv]]){
+   const x=off*dy/Math.hypot(dx,dy),y=-off*dx/Math.hypot(dx,dy)
+   beam(track,c,[b.x+x,b.y+y,z],[a.x+x,a.y+y,z],w,.17)
+  }
+  for(const {x,y} of [a,b]){
+   B(track,towerC,x,y/2,d*2.37,.23,y,.21)
+   B(track,concrete,x,.2,d*2.37,.73,.4,.71)
+   B(track,towerC,x,y,d*2.31,.49,.42,.24)
+   for(const q of [-1,1])nut(track,x+.17*q,y,d*2.445,.031)
+  }
+  flange(track,[b.x,railY-.24,d*2.38],[railEnd+.66,railY-.24,d*2.38],.33,.21)
+  flange(track,[a.x,.42,d*2.37],[railEnd+.71,railY-.28,d*2.37],.22,.19)
+  B(track,towerC,b.x,(b.y+railY)/2,d*2.37,.23,railY-b.y,.21)
+  // Catwalk, receiver, pipe clamps and hanging cable loops.
+  const y=railY-.36,end=runEnd+overrun+.5
+  B(track,grate,(45.7+end)/2,y-.025,d*2.67,end-45.7,.05,.92)
+  handrail(track,45.7,y,d*3.1,end,y,d*3.1)
+  handrail(track,end,y,d*2.23,end,y,d*3.1)
+  for(let x=45.8;x<end;x+=1.15)B(track,towerC,x,y-.14,d*2.67,.13,.18,1.07)
+  const tank=railEnd+.8
+  wheel(track,0x136c79,tank,y+.54,d*2.85,.206,1.52,'x')
+  for(const f of [-1,1]){
+   wheel(track,galv,tank+f*.54,y+.54,d*2.85,.214,.044,'x')
+   B(track,trackC,tank+f*.54,y+.18,d*2.85,.097,.35,.22)
+   wheel(track,towerC,tank+f*.76,y+.54,d*2.85,.174,.089,'x')
+   const curve=new T.QuadraticBezierCurve3(V(tank+f*.79,y+.54,d*2.86),V(tank-1,y-1.92,d*3.24),V(tank-1.7,y+.33,d*2.96))
+   track.add(new T.Mesh(new T.TubeGeometry(curve,16,.02,6,false),M(rubber)))
+  }
+  B(track,galv,tank-1.74,y+.47,d*2.94,.47,.57,.18)
+  for(const dx of [-.22,.22])B(track,galv,45.86+dx,y/2,d*3.11,.049,y,.047)
+  for(let h=.32;h<y;h+=.31)B(track,galv,45.86,h,d*3.11,.48,.033,.034)
  }
- for(const z of [-1.45,1.45])beam(tilt,towerC,[.1,tr-.1,z],[.1,tr-.1,z*1.28],.12,.12)
- beam(tilt,0x4a5054,[0,0,-2.15],[0,0,2.15],.32,.32,{round:true,m:.5,prof:metal})
- beam(tilt,towerC,[.55,tr-.18,-1.86],[.55,tr-.18,1.86],.16,.16)
- // Bearing pedestals either side, outside the car's path.
- for(const z of [-2.3,2.3]){
-  B(track,towerC,tiltX,tiltY/2,z,.3,tiltY,.3)
-  B(track,0x3b4148,tiltX,tiltY,z,.42,.34,.3,{m:.4})
-  B(track,concrete,tiltX,.2,z,.8,.4,.8,{shadow:false})
- }
- // Access ladder beside the section, up to the runout catwalk.
- {const lx=tiltX-.7,lz=-2.75,ly=runY-RAIL-.36
-  for(const dz of [-.22,.22])B(track,0xb9bdb9,lx,ly/2,lz+dz,.05,ly,.05,{m:.6})
-  for(let y=.3;y<ly;y+=.3)B(track,0xb9bdb9,lx,y,lz,.03,.03,.44,{m:.6,shadow:false})}
- // Hydraulic cylinders, one each side, anchored at the far end.
- const cylBase=[-1,1].map(sg=>V(tiltX+ram.x,tiltY+ram.y,sg*2.1))
- const piston=cylBase.flatMap(()=>[0x274258,0xb6c0c8].map(c=>{
-  const o=beam(track,c,[0,0,0],[0,1,0],.14,.14,{round:true,m:.68,prof:metal});o.userData.keep=true;return o
- }))
- for(const b of cylBase)B(track,concrete,b.x,.2,b.z,.7,.4,.6)
- // The tyre tread contacts the .21 m deep cabin backplate. Each
- // drive runs in a fork with a through axle, outboard gearbox and bed.
- // The centre carrier folds to the side before upright set-down. This
- // support detail is inferred, not documented mechanical hardware.
- const liftOff=new T.Group(),carrier=new T.Group()
- liftOff.userData.keep=true;tilt.add(liftOff);liftOff.add(carrier)
- const hingeZ=2.12,hingeY=tr-.61
- liftOff.position.set(0,hingeY,hingeZ);carrier.position.set(0,-hingeY,-hingeZ)
  function driveBox(parent,x,localX,y,r,width){
   const rotor=pulley(parent,localX,y,0,r,width,rubber)
   drives.push({rotor,r,x})
@@ -419,14 +434,13 @@ export function view(canvas){
   B(parent,trackC,localX,y-.38,.054,.44,.094,.61)
  }
  driveBox(track,stopAt-.08,stopAt-.08,runY-.45,.24,.19)
- B(carrier,trackC,2.17,tr-.486,0,3.38,.17,.27)
- for(const u of [.79,3.16]){
-  beam(carrier,towerC,[u,tr-.48,0],[u,hingeY,hingeZ],.15,.15)
-  B(tilt,trackC,u,hingeY+.17,hingeZ,.32,.48,.17)
-  B(tilt,trackC,u,tr-.32,2,.22,.18,.38)
-  wheel(tilt,galv,u,hingeY,hingeZ,.108,.43,'x')
+ // Side drives at the ends of the tilting rails contact the back plate.
+ for(const {blade,d} of switchSides)for(const y of [.46,1.26,2.06]){
+  const r=.24,rotor=pulley(blade,-.45,y,d*1.055,r,.17,rubber)
+  drives.push({rotor,r,x:runEnd-y})
+  B(blade,trackC,-.68,y,d*1.44,.095,.13,.87)
+  B(blade,galv,-.55,y,d*1.18,.32,.096,.06)
  }
- for(let x=stopAt+.7;x<runEnd;x+=.78)driveBox(carrier,x,x-tiltX,tr,.24,.19)
  // End of the runout beyond the tilt section: fixed rails and the drive
  // tyres that take the car past the section and push it back, a portal and
  // an end stop.
@@ -956,8 +970,26 @@ export function view(canvas){
    cam.position.set(at.x,groundY(at.x,at.z)+1.64+bob,at.z)
    cam.lookAt(at.x+Math.sin(h),cam.position.y-.09+look.pitch,at.z+Math.cos(h))
    cam.fov=78*look.dist**.28
-  }else if(mode==='runout'){
-   cam.position.set(51+look.yaw*6,4.7+look.pitch*8,-9*look.dist);cam.lookAt(47,3.1,0);cam.fov=52
+  }else if(mode==='summit'||mode==='runout'){
+   const high=mode==='summit',x=high?dropX:47.9,y=high?top+1.34:2.82
+   const a=(high?1.03:pi-.31)+look.yaw,r=(high?8.66:8.6)*look.dist
+   cam.position.set(x+r*Math.sin(a),y+(high?1.38:-.85)+look.pitch*7,-r*Math.cos(a))
+   cam.lookAt(x,y,0);cam.fov=high?43:49
+  }else if(mode==='platform'&&role==='attendant'){
+   const k=api.platform
+   let at,eye
+   if(k==='zone'){
+    const p=zonePoint(0)
+    at=V(p.x,deckTop+1.08,-penOut+.27);eye=V(p.x,deckTop+1.38,-penOut+.86)
+   }else if(k==='gates'){
+    eye=V(gateX(1)-1.56,deckTop+1.68,-2.19);at=V(gateX(1),deckTop+.79,-fenceZ)
+   }else{
+    const x=slots[Number(k)]
+    eye=V(x+2.56,deckTop+1.7,-1.71);at=V(x+.63,deckTop+1.12,-.52)
+   }
+   const delta=eye.sub(at).applyAxisAngle(up,look.yaw).multiplyScalar(look.dist)
+   cam.position.copy(at).add(delta);cam.lookAt(at.x,at.y+look.pitch*delta.length(),at.z)
+   cam.fov=k==='zone'?39:67
   }else if(mode==='platform'){
    booth.updateWorldMatrix(true,false)
    cam.position.copy(booth.localToWorld(V(.24,1.67,.26)))
@@ -1003,10 +1035,10 @@ export function view(canvas){
    if(op){
     // Standing behind the desk: look down over the panel and out along the platform.
     booth.updateWorldMatrix(true,false)
-    eye=booth.localToWorld(V(.2,1.52,0))
-    const p=-.8+look.pitch,y=look.yaw
+    eye=booth.localToWorld(V(.015,1.6,0))
+    const p=-.73+look.pitch,y=look.yaw-.12
     const dir=V(Math.cos(p)*Math.cos(y),Math.sin(p),-Math.cos(p)*Math.sin(y)).applyQuaternion(booth.getWorldQuaternion(new T.Quaternion()))
-    cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(100,Math.max(60,2*Math.atan(Math.tan(.57)/cam.aspect)*180/pi)*look.dist);cam.updateProjectionMatrix()
+    cam.position.copy(eye);cam.lookAt(eye.clone().add(dir));cam.fov=Math.min(100,Math.max(66,2*Math.atan(Math.tan(.703)/cam.aspect)*180/pi)*look.dist);cam.updateProjectionMatrix()
     return
    }
    else{
@@ -1131,19 +1163,11 @@ export function view(canvas){
    drive.rotor.rotation.z-=direction*dt*speed/drive.r
    drive.rotor.scale.y=1-Math.min(.034,speed*.035)
   }
-  // The tilt section flips with the car on it, and back up once it is empty.
-  const ta=tiltAngle(s.tilt*geo.transfer.flip)
-  liftOff.rotation.x=-pi*.615*smooth((s.tilt-.12)/.55)
-  tilt.rotation.z=-ta
-  for(const [k,b] of cylBase.entries()){
-   const mount=V(ram.crank,0,b.z).applyAxisAngle(V(0,0,1),-ta).add(tilt.position);mount.z=b.z
-   const dir=mount.sub(b),len=dir.length();dir.normalize()
-   for(let i=0;i<2;i++){
-    const o=piston[k*2+i],l=i?len-3.25:3.36
-    o.scale.set(i?.092:.166,l,i?.092:.166)
-    o.position.copy(b).addScaledVector(dir,(i?3.25:0)+l/2)
-    o.quaternion.setFromUnitVectors(up,dir)
-   }
+  const q=transferPose(s.tilt)
+  for(const {blade,bridge,d} of switchSides){
+   blade.position.set(q.x,q.y,d*.84*q.withdraw)
+   blade.rotation.z=q.tilt
+   bridge.position.z=d*.56*smooth(s.tilt/.12)
   }
   // Queue.
   used.clear()
@@ -1202,7 +1226,7 @@ export function view(canvas){
   s.crews.forEach((crew,side)=>{
    const fig=crewFigs[side],car=crew.slot>=0&&s.stationCars[crew.slot],checking=crew.seat>=0&&car
    const manual=role==='attendant'&&side===0
-   fig.root.visible=!manual||mode!=='post'
+   fig.root.visible=!manual||mode!=='post'&&!(mode==='platform'&&api.platform==='zone')
    const age=checking?t-(car.seats[crew.seat].testAt??-9):9
    const reach=smooth(age/.17)*(1-smooth((age-.65)/.26))
    fig.root.position.set(crew.x,deckTop,crew.z)
@@ -1242,18 +1266,55 @@ export function view(canvas){
  }
  const panel=panelView(panelFrame),ray=new T.Raycaster()
  const api={
-  draw,renderer,scene,cam,free:null,
+  draw,renderer,scene,cam,free:null,platform:'0',
+  // Work directly at the load positions. Use the moving meshes for
+  // buttons and gates, and a hand-sized target over each restraint.
+  platformHit(nx,ny,s){
+   if(mode!=='post'&&mode!=='platform')return null
+   ray.setFromCamera(new T.Vector2(nx,ny),cam)
+   const zone=zones[0],inPen=s.inZone(0)
+   const hits=[]
+   const offer=(distance,action,label,extra={})=>{
+    if(distance!=null)hits.push({distance,action,label,...extra})
+   }
+   const mesh=o=>ray.intersectObject(o,true)[0]?.distance
+   const box=(center,size)=>{
+    const p=ray.ray.intersectBox(new T.Box3().setFromCenterAndSize(center,size),V())
+    return p?.distanceTo(ray.ray.origin)
+   }
+   if(inPen){
+    offer(mesh(zone.enable.base),'hold','Hold ENABLE · N')
+    offer(mesh(zone.stop.base),'stop',s.crew.stop?'Pull out E-STOP':'E-STOP')
+   }else{
+    offer(mesh(zone.gate),'zone','Walk back to the safe zone')
+    offer(box(V(zonePoint(0).x,deckTop+.97,-penOut+.2),V(.34,.49,.24)),'zone','Walk back to the safe zone')
+   }
+   for(const {g,kind} of gates)if(kind==='entry')offer(mesh(g),'entry',s.entry?'Close load gates':'Open load gates')
+   s.stationCars.forEach((car,k)=>{
+    if(!car||s.releasing(car))return
+    for(const i of sideSeats[0]){
+     const seat=car.seats[i]
+     if(seat.p&&(seat.sit<1||seat.p.rode))continue
+     const height=1.27+.72*(1-seat.bar)
+     const dist=box(V(slots[k]+.81,lowY+.565+height/2,seatZ(i)),V(.34,height,.63))
+     offer(dist,'check:'+k+':'+i+':'+car.id,'Check position '+(k+1)+' · seat '+(i+1),{k,i})
+    }
+   })
+   return hits.sort((a,b)=>a.distance-b.distance)[0]||null
+  },
   updateDesk(s,lights,keyed,pressed,page,ui){return desk3.update(s,lights,keyed,pressed,page,ui)},
   // What the pointer is over on the desk, in the operator's own view.
   pick(nx,ny){
    if(mode!=='post'&&mode!=='platform')return null
    ray.setFromCamera(new T.Vector2(nx,ny),cam)
+   if(ray.intersectObject(screen)[0])return {action:'summit',label:'View summit'}
    return desk3.pick(ray)
   },
   // The same, on the angled render beside the station view.
   pickPanel(nx,ny){
    if(!panel.cam)return null
    ray.setFromCamera(new T.Vector2(nx,ny),panel.cam)
+   if(ray.intersectObject(screen)[0])return {action:'summit',label:'View summit'}
    return desk3.pick(ray)
   },
   renderPanel:panel.render,

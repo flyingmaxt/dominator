@@ -1,6 +1,7 @@
 import pages from './pa/messages.json'
 import {jobs} from './service.js'
 import {controls,lampKey} from './hardware.js'
+import {recordings} from './recordings.js'
 import {soundscape} from './sound.js'
 // Demon Drop app shell: shift selection, the operator console, the
 // attendant's platform panel, the career clock and the render loop.
@@ -40,7 +41,7 @@ for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.d
 id('newShift').onclick=()=>roles.showModal()
 id('cancelShift').onclick=()=>roles.close()
 roles.oncancel=e=>{if(!started)e.preventDefault()}
-id('help').onclick=()=>id('guide').showModal()
+id('help').onclick=()=>{releaseDesk();releaseEnable();id('guide').showModal()}
 id('pause').onclick=()=>{paused=!paused;releaseDesk();releaseEnable();id('overlay').hidden=!paused}
 id('resume').onclick=()=>{paused=false;id('overlay').hidden=true}
 id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
@@ -67,6 +68,7 @@ id('consoleMount').innerHTML=consoleHTML
 document.head.insertAdjacentHTML('beforeend','<style>'+consoleCSS+'</style>')
 const plate=id('ddPlate'),pressed=new Set()
 const soundBank=soundscape()
+recordings(id,soundBank)
 function zoom(state){
  id('opPanel').classList.toggle('zoom',state)
  id('deskZoom').setAttribute('aria-pressed',String(state))
@@ -179,9 +181,10 @@ function paintConsole(s){
 // Pointer on a view of the desk: the station canvas or the side panel.
 function deskInput(el,pickAt,{look}={}){
  const at=e=>{
-  if(role!=='operator'||paused)return null
+  if(paused||role!=='operator'&&!(role==='attendant'&&el===canvas))return null
   const r=el.getBoundingClientRect()
-  return pickAt((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)
+  const x=(e.clientX-r.left)/r.width*2-1,y=1-(e.clientY-r.top)/r.height*2
+  return role==='attendant'?v.platformHit(x,y,sim):pickAt(x,y)
  }
  el.addEventListener('pointerdown',e=>{
   if(e.button!==0)return
@@ -190,19 +193,39 @@ function deskInput(el,pickAt,{look}={}){
   // A stop takes effect on contact. Pulling it out requires a separate click.
   const trip=hit?.control?.[0]==='estop'&&!sim.estop
   drags.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,trip})
+  if(hit?.action){
+   if(hit.action==='hold'){syncEnable();sound('button')}
+   if(hit.action==='stop'&&!sim.crew.stop){
+    drags.get(e.pointerId).trip=true;sim.attendantStop(0)
+   }
+   return
+  }
   if(trip)activate(hit.control)
   if(hit?.screen)touch(hit)
   else if(hit)down(e.pointerId,hit.control)
  })
  el.addEventListener('pointermove',e=>{
   const drag=drags.get(e.pointerId)
-  if(!drag){const h=at(e);el.style.cursor=h&&(h.control||h.go)?'pointer':'';el.title=h?.label||'';return}
-  if(!drag.hit&&look)look(e.clientX-drag.x,e.clientY-drag.y)
+  if(!drag){const h=at(e);el.style.cursor=h&&(h.control||h.go||h.action)?'pointer':'';el.title=h?.label||'';return}
+  if(look&&(!drag.hit||drag.hit.action&&!['stop','hold'].includes(drag.hit.action))){
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+   if(drag.hit&&Math.hypot(dx,dy)<5)return
+   drag.hit=null;look(dx,dy)
+  }
   drag.x=e.clientX;drag.y=e.clientY
  })
  function release(e){
   const drag=drags.get(e.pointerId),control=drag?.hit?.control
   contacts.delete(e.pointerId);drags.delete(e.pointerId)
+  const hit=drag?.hit
+  if(hit?.action==='hold')syncEnable()
+  if(e.type==='pointerup'&&hit?.action&&!drag.trip&&at(e)?.action===hit.action){
+   if(hit.action==='summit'){v.setMode('summit');syncViews()}
+   if(hit.action==='zone')sim.attendTo(0,'zone')
+   if(hit.action==='entry')sim.gate('entry')
+   if(hit.action==='stop'&&sim.crew.stop)sim.attendantStop(0)
+   if(hit.k!=null)check(hit.k,hit.i)
+  }
   if(e.type==='pointerup'&&control&&!drag.trip&&at(e)?.control===control)activate(control)
  }
  for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,release)
@@ -267,7 +290,7 @@ function releaseEnable(){
  enableKey=enableLatch=false
  if(role==='attendant')sim.enableHold(0,false)
 }
-const syncEnable=()=>{if(role==='attendant'&&!paused)sim.enableHold(0,enableKey||enableLatch)}
+const syncEnable=()=>{if(role==='attendant'&&!paused)sim.enableHold(0,enableKey||enableLatch||[...drags.values()].some(d=>d.hit?.action==='hold'))}
 id('toZone').onclick=()=>{if(role==='attendant'&&!paused)sim.attendTo(0,'zone')}
 id('enable').onclick=()=>{if(role==='attendant'&&!paused&&sim.inZone(0)){enableLatch=!enableLatch;syncEnable()}}
 id('attStop').onclick=()=>{if(role==='attendant'&&!paused)sim.attendantStop(0)}
@@ -310,7 +333,7 @@ addEventListener('keyup',e=>{const k=e.key.toLowerCase();contacts.delete(k);if(k
 addEventListener('blur',()=>{releaseDesk();releaseEnable()})
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
-  releaseDesk();releaseEnable();soundBank.update(sim,v.cam,true)
+  releaseDesk();releaseEnable();soundBank.update(sim,v.cam,true,true)
  }
 })
 
@@ -318,6 +341,7 @@ document.addEventListener('visibilitychange',()=>{
 const cars=id('viewCar'),seats=id('viewSeat')
 for(let i=0;i<6;i++)cars.add(new Option('Vehicle '+(i+1),String(i)))
 cars.onchange=seats.onchange=()=>v.track(cars.value===''?null:Number(cars.value),Number(seats.value))
+id('platformView').onchange=e=>{v.platform=e.target.value;v.setMode('platform')}
 function syncViews(){
  const guest=v.mode==='guest',follow=['ride','follow'].includes(v.mode)
  for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===v.mode))
@@ -325,7 +349,9 @@ function syncViews(){
  if(role==='staff')id('job').textContent=guest?'Guest':'Watching the crew'
  id('paSection').hidden=role!=='operator'
  id('ticket').hidden=!guest;cars.hidden=seats.hidden=!follow
- id('cameraChoice').hidden=!guest&&!follow
+ const atPlatform=role==='attendant'&&v.mode==='platform'
+ id('platformView').hidden=!atPlatform
+ id('cameraChoice').hidden=!guest&&!follow&&!atPlatform
  if(!follow){cars.value='';seats.value='0'}
 }
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{v.setMode(b.dataset.view);syncViews()}
@@ -390,13 +416,14 @@ function status(s){
 let last=performance.now()
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
- if(!paused&&!careerMode.blocked()&&!document.querySelector('dialog#roles[open]')){
+ if(!paused&&!careerMode.blocked()&&!document.querySelector('dialog#roles[open],dialog#guide[open]')){
   sim.tick(dt*speed)
   careerMode.step()
  }
  paintConsole(sim)
  if(role==='attendant')paintSeats(sim)
- soundBank.update(sim,v.cam,muted||paused||document.hidden||!!document.querySelector('dialog[open]'))
+ const frozen=paused||document.hidden||!!document.querySelector('dialog[open]')
+ soundBank.update(sim,v.cam,muted||frozen,frozen,speed)
  v.draw(sim,role)
  status(sim)
  requestAnimationFrame(frame)

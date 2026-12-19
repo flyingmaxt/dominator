@@ -2,7 +2,18 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop braking, guest view and station PA
+## Latest session — Demon Drop release bay, inclined return and platform controls
+
+Started from `9fda867` on main. [Summit](docs/demon-drop-summit.png) · [Return](docs/demon-drop-return.png) · [Evidence and replay](docs/demon-drop-audit.md). These notes supersede the fixed-pivot return described in older entries.
+
+- **References.** Watch [the Dorney clip](https://www.flickr.com/photos/vjnet/9776732452/) around 6–10 seconds. It shows a car inclined under the upper run and coming upright. The camera pans between cars. Do not derive a complete cycle time from the clip. See `REALISM.md` for the front, side and underside photographs. A continuous side view covering overrun through departure would help verify the hidden switch.
+- **Structure.** `structure.js` extends the grated side walks and front beam beyond the cabin. Keep the opening clear. The model still uses the overhead latch and moving guide inserts. The photographs do not identify exactly how the catch carries the vehicle.
+- **Return.** `sim.js` keeps the end tyre overrun and reverse. `transferPose` takes normalized progress, moves the upper roller along an incline and solves the floor position from the cabin angle. `view.js` drives the side rails from the same pose. The `setDown` trace and audio cue precede `land` by about 0.54 s while the rails withdraw. Empty return starts after the car clears the section. Angles, side withdrawal and timing are inferred. Keep the drive stops, station stop and home proof independent.
+- **Interaction.** Keep all 17 photographed controls. Operator Post has a clickable CCTV monitor. Attendant Platform has its own position selector, moving gate hit tests, harness targets and safe-zone controls. A held ENABLE releases on pointer cancellation, focus loss or departure. The red stop trips on contact. `main.js` routes actions through the same sim methods as keyboard controls.
+- **Audio.** `sound.js` uses synthesized machinery and event cues. The field recording is rights reserved and is absent from the repository. `recordings.js` lets the player trim local audio or browser-decodable video in Guide → Ride recordings. The selected clips stay in the tab until reload. Do not add source recordings to the distribution without permission.
+- **Validation.** Rebuild with `node build.cjs`. Run `npm test`, `node dd-replay.mjs 421 1800` and `SEED=2322096168 node soak.mjs 2 4`. New tests cover continuous guide travel, set-down before release, one touchdown across a stop and a hands-on seat check followed by return to the pen. Browser checks used Chromium with `?debug&quality=fast`, including a WAV and MP4 decode, clip trimming, pause and restore, the attendant controls and loaded-car views.
+
+## Previous session — Demon Drop braking, guest view and station PA
 
 Started from `ccd9e65` on main. [First-person screenshot](docs/demon-drop-rider.png) · [Updated accuracy review and replay](docs/demon-drop-audit.md) · [Player guide](README.md#demon-drop).
 

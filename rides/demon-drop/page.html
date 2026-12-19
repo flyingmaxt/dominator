@@ -136,7 +136,8 @@ aside h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c2c
 #pageText{flex:1;min-width:0}
 #stationPage .crewbtn{width:auto;min-width:72px}
 #caption{font-size:13px;background:#101a25eb;max-width:min(85%,530px);position:absolute;left:50%;transform:translateX(-50%);padding:8px 10px;border-radius:6px;bottom:122px;pointer-events:none}
-#cameraChoice:has(#viewSeat:not([hidden])) ~ #feed{bottom:126px}
+#cameraChoice:not([hidden]) ~ #feed{bottom:126px;pointer-events:none}
+@media(max-width:820px){#cameraChoice:not([hidden]) ~ #feed{bottom:92px;max-height:15%;font-size:10px;padding:3px 6px}}
 #coaching[aria-pressed=true],#mute[aria-pressed=true]{background:#485f70;color:#fff}
 body.expert .stats,body.expert .status,body.passenger .status,body.passenger .stats,body.passenger #feed{display:none}
 body.passenger .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -144,6 +145,11 @@ body.passenger aside{display:none}
 body.passenger #caption{bottom:64px}
 body.passenger #cameraChoice{top:15px;bottom:auto}
 @media(max-width:820px){#cameraChoice{bottom:48px;padding:3px;font-size:11px}#caption{bottom:97px;font-size:11px}.views{width:max-content;max-width:98%}.views button{padding:7px 5px;font-size:10px}body.passenger #cameraChoice{top:8px}}
+#recordings label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0;font-size:14px}
+#recordings :is(input,select){width:60%;padding:6px;border:1px solid #566b7c;border-radius:5px;background:#15202b;color:#fff}
+#recordings div{display:flex;gap:6px;margin:8px 0}
+#recordings button{margin:0;padding:9px 4px}
+#recordings button:disabled{opacity:.45}
 </style></head><body>
 <header><div class="brand">DEMON <i>DROP</i><small>DORNEY PARK</small></div>
 <span id="job">Shift selection</span>
@@ -154,13 +160,17 @@ body.passenger #cameraChoice{top:15px;bottom:auto}
 <div class="glass status" role="status"><h2 id="title">Choose a shift</h2><p id="hint"></p></div>
 <div class="glass stats"><div class="row">Car<b id="carNo">–</b><small></small></div><div class="row">Height<b id="height">0</b><small>ft</small></div><div class="row">Speed<b id="speedo">0</b><small>mph</small></div></div>
 <div id="cameraChoice" class="glass" hidden>
+ <select id="platformView" aria-label="Platform viewpoint" hidden>
+  <option value="0">Position 1</option><option value="1">Position 2</option><option value="2">Position 3</option>
+  <option value="gates">Load gates</option><option value="zone">Safe zone</option>
+ </select>
  <span id="ticket" hidden></span>
  <select id="viewCar" aria-label="Follow physical vehicle"><option value="">Auto</option></select>
  <select id="viewSeat" aria-label="Seat"><option value="0">Seat 1</option><option value="1">Seat 2</option><option value="2">Seat 3</option><option value="3">Seat 4</option></select>
 </div>
 <div id="caption" aria-live="polite" hidden></div>
 <ol class="glass" id="feed" aria-live="polite" hidden></ol>
-<div class="glass views"><button data-view="post" aria-pressed="true">Post</button><button data-view="platform" aria-pressed="false">Platform</button><button data-view="tower" aria-pressed="false">Tower</button><button data-view="runout" aria-pressed="false">Return</button><button data-view="follow" aria-pressed="false">Follow</button><button data-view="ride" aria-pressed="false">Ride</button><button data-view="guest" aria-pressed="false">Guest</button></div>
+<div class="glass views"><button data-view="post" aria-pressed="true">Post</button><button data-view="platform" aria-pressed="false">Platform</button><button data-view="tower" aria-pressed="false">Tower</button><button data-view="summit" aria-pressed="false">Summit</button><button data-view="runout" aria-pressed="false">Return</button><button data-view="follow" aria-pressed="false">Follow</button><button data-view="ride" aria-pressed="false">Ride</button><button data-view="guest" aria-pressed="false">Guest</button></div>
 <div id="overlay" hidden><button id="resume">Resume</button></div>
 </main>
 <aside>
@@ -230,14 +240,31 @@ body.passenger #cameraChoice{top:15px;bottom:auto}
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide"><h2>Demon Drop</h2>
- <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Six cars of four riders in over-the-shoulder harnesses. The station loads three cars at once. Each car rolls backwards to the foot of the tower and waits; it is lifted only after the car before it has finished its descent. At the top it moves out onto the drop track, hangs, and falls 60 ft before the curve lays the riders on their backs. After braking, tyres carry the car beyond the tilt section and reverse it onto the frame. The frame rotates a quarter turn to set the car upright on the return track.</p>
+ <p>An Intamin first-generation Freefall, built for Cedar Point in 1983 and moved to Dorney Park for 2010. Six cars of four riders in over-the-shoulder harnesses. The station loads three cars at once. Each car rolls backwards to the foot of the tower and waits; it is lifted only after the car before it has finished its descent. At the top it moves out onto the drop track, hangs, and falls 60 ft before the curve lays the riders on their backs. After braking, tyres carry the car beyond the tilt section and reverse it onto the frame. The floor tips down, the car travels back along inclined guides and straightens onto the return track.</p>
  <p><b>Views</b> · Drag to look around and scroll to zoom. Follow tracks a car from outside. Ride puts you in its first seat. Use Enlarge panel to read the controls, then Return to station or Esc to close the enlarged view.</p>
  <p><b>Operator.</b> The console follows a photo of the real Demon Drop desk. Open the shift with PARK RIDE ENABLE on (K) and OPERATION MODE in AUTO (O). Then RIDE START (Z) runs the lift, top and tilt section, and STATION START (V) runs the station track. When cars come back, press that car's RESTRAINT RELEASE (Q, W, E for cars 1, 2, 3) so the riders can get off. The two attendants work the gates. Guests pull their own harnesses down and the ratchets lock. When both attendants hold ENABLE and give the thumbs up, press DISPATCH CAR 1, then CAR 2, then CAR 3 (1, 2, 3). Car 1 is the front position. ACKNOWLEDGE (A) silences an alarm and must be pressed before any dispatch. ESTOP (X) or E-STOP LOCKOUT (L) latches a stop. A released car completes its descent and braking. Check the two attendant stops on the I/O screen as well. Once all pressed stops have been released and the lockout is off, press EMERGENCY RESET (F), then RIDE START and STATION START again. The desk is 3D: click its buttons and keys in your own view or on the panel beside it. The PanelView touchscreen responds only while PANELVIEW ENABLE is held: hold P, or click the button to enable touch for ten seconds (each touch keeps it enabled). Touch the keys along the bottom of the screen for Main, Cars, Alarms and I/O. Lit buttons flash when they are available and stay lit while active. Lightning holds come from Park Ops on the phone: release the cars, unload them, and do not dispatch.</p>
  <p><b>Attendant.</b> There are two attendants, one on each platform; the track runs between them. You are on the load side: guests come through your entry gates (G), cross the car's floor and take their seats; riders coming back leave through the unload side, where your partner works the exit gates. Open the entry gates to let the next groups in and close them once all three cars are seated. Mind the height marker. Check your side's two seats in all three cars, empty seats included (K, or click a seat): you walk to the car and push each harness to the last click. Then go to your safe zone at the tower end of the platform (Z), hold ENABLE (hold N, or click to hold it) and give the thumbs up (H). Leaving the safe zone lets go of ENABLE. Show a closed fist after you fix an issue. Stop (crossed arms) warns the operator off, and the E-STOP on your safe-zone panel (X) stops the ride.</p>
  <p><b>Shift log &amp; maintenance.</b> Open the log below the phone to track physical vehicle numbers, opening coverage, unresolved faults and repairs. Technicians normally work automatically. Choose repairs during inspection for a hands-on shift. After a repair, cycle empty cars until the proof car returns. A simulated evacuation requires a latched stop and a vehicle held for three minutes. Sandbox scenarios are fictional and unavailable during career shifts.</p>
  <p><b>Guests.</b> A rider may need help, want to leave or be unable to fit safely. Check the seat, assist or request an exit, then have the operator release that position. Both sides recheck the car. Watch for a phone after the all-clear.</p>
+ <p>As load attendant, select <b>Platform</b> and a position. Click harness 3 or 4 to walk over and check it. Click a gate in Load gates to operate its bank. In Safe zone, click the pedestal to return, hold the green button and press H to signal. The red stop trips on contact. At the operator post, click the CCTV screen for the summit view.</p>
  <p><b>Guest and Ride views.</b> Guest follows one visitor from the queue to the midway. It follows another visitor when that trip ends. Ride and Follow let you select a physical vehicle and seat. Drag to look down at the harness, or scroll to change zoom.</p>
  <p><b>Station PA.</b> Select a message and press Announce. Some guests respond to a reminder about phones or restraints. Still check every seat. Expert hides the coaching and telemetry overlays. Use the desk, crew and radio. Mute keeps captions visible.</p>
+ <details id="recordings" class="card">
+  <summary>Ride recordings</summary>
+  <p>Use a recording you own for one or more cues. Clips stay in this tab until you reload. WAV and MP3 work best. Video sound depends on browser support.</p>
+  <label>Source file <input type="file" id="clipFile" accept="audio/*,video/mp4,video/webm"></label>
+  <small id="clipFileInfo" role="status"></small>
+  <label>Ride cue <select id="clipKey">
+   <option value="hoist">Lift starts</option><option value="latch">Top catch</option>
+   <option value="release">Free fall</option><option value="brake">Fin brakes</option>
+   <option value="reverse">Reverse tyres</option><option value="tilt">Inclined return</option>
+   <option value="setDown">Touchdown</option>
+  </select></label>
+  <label>Start (s) <input id="clipStart" type="number" value="0" min="0" step="0.01"></label>
+  <label>Length (s) <input id="clipLength" type="number" value="2" min="0.05" max="30" step="0.01"></label>
+  <div><button id="clipPreview" disabled>Preview</button><button id="clipUse" disabled>Use clip</button><button id="clipClear" disabled>Restore</button></div>
+  <small id="clipInfo" role="status"></small>
+ </details>
  <p><b>Sources.</b> Published facts: 131 ft tower, 60 ft fall then 33 ft more while levelling out, six cars of four, 48 in minimum, three cars loaded at a time, the backwards roll to the tower, and the lift interlock. The cabins, steelwork and operator desk follow photos of Demon Drop. The control logic, station layout, timings and fault list are reconstructions. REALISM.md lists the sources and assumptions.</p>
  <button onclick="this.closest('dialog').close()">Close</button>
 </dialog>

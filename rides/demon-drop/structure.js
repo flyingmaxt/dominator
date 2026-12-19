@@ -98,13 +98,27 @@ export function structure({B,beam,M,wheel,canvasTex,towerC,trackC,galv,metal,con
     B(p,deep,x+(X-x)*t+d*.102,y+h*t-.032,z,.028,.048,1.05)
    }
   }
-  // Landing and top transfer machinery. Leave the centre of the path open.
+  // Cantilevered release bay. The lip is beyond the footboard. A clear
+  // opening runs from the vertical guides right out to this crossmember.
+  const nose=dropX+2.18,back=x0-.85,span=nose-back
+  flange(p,[nose,top-.22,-2.94],[nose,top-.22,2.94],.31,.21,deep,[1,0,0])
+  B(p,edge,nose,top-.04,0,.162,.075,5.9)
+  B(p,steel,nose,top+.32,0,.115,.084,3.78)
+  B(p,joint,nose+.088,top+.16,0,.032,.37,.48)
   for(const d of [-1,1]){
    const z=d*2.38
-   B(p,grate,mid+.65,top-.095,z,5.9,.07,1.03)
-   B(p,towerC,mid+.65,top-.23,z+d*.47,5.9,.22,.11)
-   handrail(p,x0-.85,top,z+d*.47,dropX+1.29,top,z+d*.47)
-   for(let i=0;i<5;i++)B(p,deep,x0-.75+i*1.34,top-.23,z,.14,.22,1.4)
+   B(p,grate,back+span/2,top-.058,z,span,.07,1.03)
+   for(const v of [d*1.88,d*2.86])flange(p,[back,top-.22,v],[nose,top-.22,v],.29,.128)
+   handrail(p,back,top,d*2.86,nose,top,d*2.86)
+   handrail(p,nose,top,d*2.86,nose,top,d*1.88)
+   for(let i=0;i<=6;i++)B(p,deep,back+i*span/6,top-.21,z,.105,.19,1.07)
+   flange(p,[x1,top-1.78,z],[nose-.28,top-.32,z],.163,.14,deep)
+   flange(p,[x1,deckY-.2,z],[dropX+.62,top+2.33,z],.163,.14)
+   B(p,joint,nose,top-.19,z+d*.56,.34,.34,.04)
+   for(const u of [-.11,.11])for(const v of [-.094,.094])nut(p,nose+u,top-.19+v,z+d*.59,.019)
+   B(p,steel,nose,top+.17,d*1.89,.087,.36,.09)
+   B(p,deep,dropX-.21,top+2.8,d*1.87,.45,.4,.47)
+   flange(p,[dropX-.21,deckY-.07,0],[dropX-.21,top+2.69,d*1.94],.16,.14,deep,[1,0,0])
    for(const x of [x0,x1,dropX+.62]){
     B(p,towerC,x,(deckY+top)/2,z,.17,deckY-top,.19)
     B(p,steel,x,top+2.68,z*.74,.4,.29,.39)

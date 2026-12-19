@@ -13,7 +13,7 @@ import {approach,enter,leave,crossing,walkAway,returnToMidway} from './platform.
 //    the end of the runout;
 //  - the drive tyres carry the car past the tilt section onto the drive
 //    tyres at the end of the runout, then push it back onto the tilt section,
-//    which flips down a quarter turn and sets it upright on the pre-station
+//    which guides it down an incline and sets it upright on the pre-station
 //    track; the car drives out between the section's side rails, and the
 //    section swings back up to close the runout;
 //  - a car may not enter the lift until the previous car has completed its
@@ -69,13 +69,12 @@ geo.curve=Math.PI*geo.R/2
 geo.level=geo.fall+geo.curve+guides.upper
 geo.runStart=geo.dropX+geo.R
 geo.dropLength=geo.fall+geo.curve+(geo.runEnd-geo.runStart)
-// Tilt section: a quarter-turn frame hinged on a torque tube under the
-// runout rails. A car on its back with its origin at runEnd is turned
-// upright and set down at landX on the pre-station track. With the pivot at
-// (tiltX,tiltY) those two poses are one rigid quarter turn apart.
-geo.tiltY=geo.runY-.6
-geo.landX=geo.runEnd-(2*geo.tiltY-geo.lowY-geo.runY)
-geo.tiltX=(geo.lowY+geo.runEnd+geo.landX-geo.runY)/2
+// Two landmarks visible from beneath the return. The upper pack starts
+// at the end of the level track and travels down a sloping guide while
+// the floor swings in. Positions and intermediate angles are estimates.
+geo.landX=46.75
+geo.guideStart={x:geo.runEnd-guides.upper,y:geo.runY-guides.offset}
+geo.guideEnd={x:geo.landX-guides.offset,y:geo.lowY+guides.upper}
 // How far past the tilt section the end drive tyres carry the car first.
 geo.overrun=2.7
 // Transfer timing, seconds: out onto the end tyres, settle, pushed back, flip.
@@ -99,19 +98,19 @@ export const checkPoint=(k,i)=>({x:geo.slots[k]+station.aisle,z:seatZ(i)})
 const seatSide=i=>seatZ(i)>0?1:0
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-// Tilt section angle, 0 level with the runout to PI/2 hanging, after f
-// seconds of the flip.
-// Estimated non-over-centre linkage. Drive a damped stroke, then solve
-// the triangle for the frame angle shared by the frame, cabin and ram.
-export const ram={x:-3.6,y:.42-geo.tiltY,crank:1.25}
-const span=Math.hypot(ram.x,ram.y),start=Math.atan2(-ram.y,ram.x)
-const lengthAt=a=>Math.hypot(ram.crank*Math.cos(a)-ram.x,-ram.crank*Math.sin(a)-ram.y)
-const extended=lengthAt(0),retracted=lengthAt(Math.PI/2)
-export function tiltAngle(f){
- if(f<=0)return 0
- if(f>=geo.transfer.flip)return Math.PI/2
- const length=extended+(retracted-extended)*smooth(f/geo.transfer.flip)
- return start-Math.acos((span*span+ram.crank**2-length*length)/(2*span*ram.crank))
+// The top roller stays high as the floor tips, then both roller packs
+// travel together on the incline. In the lower throat the floor swings
+// underneath the roof. Last travel withdraws the switch rails sideways
+// so the car can roll backwards through them on the station track.
+export function transferPose(progress){
+ const a=geo.guideStart,b=geo.guideEnd
+ const travel=smooth((progress-.12)/.79)
+ const angle=Math.PI/4*(2-smooth(progress/.34)-smooth((progress-.55)/.36))
+ const headX=a.x+(b.x-a.x)*travel,headY=a.y+(b.y-a.y)*travel
+ const sin=Math.sin(angle),cos=Math.cos(angle)
+ return {x:headX+guides.offset*cos+guides.upper*sin,
+  y:headY+guides.offset*sin-guides.upper*cos,tilt:angle,
+  headX,headY,withdraw:smooth((progress-.91)/.09)}
 }
 
 // Where a car is and how it is turned. tilt 0 is upright, PI/2 lying on its
@@ -125,15 +124,13 @@ export function carPose(c){
   case 'drop':return path.pose(c.d)
   case 'right':{
    // Out past the tilt section onto the end drive tyres, pushed back onto
-   // it, then turned a quarter turn about its pivot onto the lower track.
+   // it, then guided down and back onto the lower track.
    const t=geo.transfer,d=c.d,ov=geo.overrun
    if(d<t.out)return {x:runEnd+ov*smooth(d/t.out),y:runY,tilt:Math.PI/2}
    if(d<t.out+t.settle)return {x:runEnd+ov,y:runY,tilt:Math.PI/2}
    const b=d-t.out-t.settle
    if(b<t.back)return {x:runEnd+ov*(1-smooth(b/t.back)),y:runY,tilt:Math.PI/2}
-   const a=tiltAngle(b-t.back)
-   const rx=runEnd-geo.tiltX,ry=runY-geo.tiltY,ca=Math.cos(a),sa=Math.sin(a)
-   return {x:geo.tiltX+rx*ca+ry*sa,y:geo.tiltY-rx*sa+ry*ca,tilt:Math.PI/2-a}
+   return transferPose((b-t.back)/t.flip)
   }
  }
  return {x:0,y:0,tilt:0}
@@ -705,10 +702,12 @@ export class DemonDrop{
     else if(last<geo.landX-geo.pitch)c.d=Math.min(t.total,c.d+h)
     if(before<t.out+t.settle&&c.d>=t.out+t.settle){this.trace(c,'reverse');this.event('reverse');this.bankWear.reverse++;this.maybeFault('tyre',c,{bank:'reverse'});this.maybeFault('tilt',c)}
     if(before===flipAt&&c.d>before){this.trace(c,'tilt');this.event('tilt')}
+    const setDown=flipAt+.91*t.flip
+    if(before<setDown&&c.d>=setDown){this.trace(c,'setDown');this.event('setDown')}
     const p=carPose(c),prev=carPose({sec:'right',d:before})
     c.v=Math.hypot(p.x-prev.x,p.y-prev.y)/h
     this.tilt=c.d>flipAt?Math.min(1,(c.d-flipAt)/t.flip):0
-    if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=0;c.mode='return';c.slot=-1;this.landing=c;this.trace(c,'land');this.wear.tilt++}
+    if(c.d>=t.total){c.sec='track';c.x=geo.landX;c.v=0;c.mode='return';c.slot=-1;this.landing=c;this.trace(c,'land');this.event('land');this.wear.tilt++}
    }
   }
   // The empty tilt section swings back up to close the runout.
@@ -856,7 +855,7 @@ export class DemonDrop{
  playerCrew(h){
   const crew=this.crews[0],goal=crew.goal
   if(!goal){crew.walking=false;return}
-  if(goal==='zone'){if(this.walkCrew(0,zonePoint(0),h)){crew.goal=null;crew.heading=Math.PI/2}return}
+  if(goal==='zone'){crew.seat=crew.slot=-1;if(this.walkCrew(0,zonePoint(0),h)){crew.goal=null;crew.heading=Math.PI/2}return}
   const c=this.stationCars[goal.k]
   if(!c||seatSide(goal.i)!==0){crew.goal=null;return}
   crew.seat=-1
