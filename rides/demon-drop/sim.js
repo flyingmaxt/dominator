@@ -217,6 +217,7 @@ export class DemonDrop{
  // A car's harnesses are held open for a moment after RESTRAINT RELEASE.
  releasing(c){return !!c&&this.time<c.releaseUntil}
 
+ get canReset(){return this.tripped&&!this.estop&&!this.lockout&&this.parkEnable&&!this.crews.some(c=>c.stop)}
  // ---- Operator console. Each command returns true when accepted.
  command(k,arg){
   const ok=v=>{if(!v&&this.role==='operator')this.denied++;return v}
@@ -232,7 +233,7 @@ export class DemonDrop{
     if(this.lockout)trip('E-STOP LOCKOUT ON');else record(this,'E-STOP LOCKOUT OFF')
     return true
    case 'reset':
-    if(!this.tripped||this.estop||this.lockout||!this.parkEnable||this.crews.some(c=>c.stop))return ok(false)
+    if(!this.canReset)return ok(false)
     this.tripped=false;record(this,'EMERGENCY RESET');return true
    case 'ack':
     if(!this.alarm)return ok(false)

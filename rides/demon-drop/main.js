@@ -14,13 +14,12 @@ import {consoleHTML,consoleCSS,lamps} from './console.js'
 const id=k=>document.getElementById(k)
 const roles=id('roles'),canvas=id('scene'),v=view(canvas)
 let sim=newShift({role:'staff',hour:11,crowd:.8}),role='staff',started=false,paused=false,speed=1
-const pvHeld=new Set()
 const debug=new URLSearchParams(location.search).has('debug')
 
 // ---- Shift selection.
 function startShift(job,over={}){
  const pick=k=>id(k).value
- roles.close();started=true;paused=false;pvUntil=0;zoom(false);soundBank.start();id("overlay").hidden=true
+ roles.close();started=true;paused=false;zoom(false);soundBank.start();id("overlay").hidden=true
  if(careerMode?.active&&!over.career)careerMode.leave()
  role=job
  sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
@@ -29,14 +28,14 @@ function startShift(job,over={}){
  v.setMode(job==='staff'?'tower':'post');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}[job]
  id('opPanel').hidden=job==='attendant';id('attPanel').hidden=job!=='attendant';id('feed').hidden=job!=='attendant'
- pvHeld.clear();page='login'
+ releaseDesk();page='login'
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 id('newShift').onclick=()=>roles.showModal()
 id('cancelShift').onclick=()=>roles.close()
 roles.oncancel=e=>{if(!started)e.preventDefault()}
 id('help').onclick=()=>id('guide').showModal()
-id('pause').onclick=()=>{paused=!paused;id('overlay').hidden=!paused}
+id('pause').onclick=()=>{paused=!paused;releaseDesk();id('overlay').hidden=!paused}
 id('resume').onclick=()=>{paused=false;id('overlay').hidden=true}
 id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
 
@@ -45,7 +44,7 @@ function takePost(tower,job){
  role=job;sim.role=job
  id('job').textContent={operator:'Operator',attendant:'Load attendant'}[job]
  id('opPanel').hidden=job==='attendant';id('attPanel').hidden=job!=='attendant';id('feed').hidden=job!=='attendant'
- pvHeld.clear()
+ releaseDesk()
 }
 // A relief can take over when no car in the station holds guests.
 const postFree=s=>s.held.length>0&&!s.held.some(c=>c.seats.some(x=>x.p))&&!s.marker
@@ -54,7 +53,7 @@ const careerMode=careerScreens({
  startShift:(job,o)=>startShift(job,{career:true,startHour:o.startHour,crowd:o.crowd,weather:o.weather,risk:o.risk,day:o.day}),
  takePost,postFree,getSim:()=>sim,roles,ride:demonDrop.id,dayDone})
 
-// ---- Operator console: the 3D desk. The station view and the straight-on
+// ---- Operator console: the 3D desk. The station view and the angled
 // render beside it are the same model; both are worked by pointing at it.
 id('consoleMount').innerHTML=consoleHTML
 document.head.insertAdjacentHTML('beforeend','<style>'+consoleCSS+'</style>')
@@ -66,63 +65,75 @@ function zoom(state){
  id('deskZoom').textContent=state?'Return to station':'Enlarge panel'
 }
 id('deskZoom').onclick=()=>zoom(!id('opPanel').classList.contains('zoom'))
-for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>pressed.clear())
-function press(k,arg){
- if(role!=='operator'||paused)return
- soundBank.play('button')
- const token=k+(arg??'')
- pressed.add(token);setTimeout(()=>pressed.delete(token),140)
- if(sim.command(k,arg)){sim.commandAt=sim.time}
+// Track contacts independently, so lifting one finger never releases another.
+// Keep short taps visible even if both events arrive in the same render frame.
+const contacts=new Map(),pulses=new Map(),drags=new Map()
+let pvUntil=0,page='login',deniedUntil=0
+function releaseDesk(){
+ contacts.clear();pulses.clear();drags.clear()
+ pvUntil=deniedUntil=0
 }
-// PANELVIEW ENABLE is held while touching the screen. With a mouse one hand is
-// busy, so a click enables touch for ten seconds, and each touch accepted in
-// that time keeps it enabled; the P key holds it for real.
-let pvUntil=0,deskHold=false,page='login',deniedUntil=0
-const enabled=()=>role==='operator'&&!paused&&(pressed.has('pv')||deskHold||pvHeld.size>0||performance.now()<pvUntil)
-// Work one control of the desk: down on press, up on release over the same control.
-function operate(c,down){
- const [name,,,,,,k]=c,key=lampKey(c)
+function down(id,c){
+ const key=lampKey(c)
+ contacts.set(id,key)
+ pulses.set(key,performance.now()+115)
+}
+// Only a real hold or a completed click grants touch access, never a visual pulse.
+const enabled=()=>role==='operator'&&!paused&&([...contacts.values()].includes('pv')||performance.now()<pvUntil)
+function activate([name,,,,type,,k]){
  if(role!=='operator'||paused)return
- if(down){pressed.add(key);if(name==='pv')deskHold=true;return}
- if(name==='pv'){pvUntil=performance.now()+10000;soundBank.play('button');return}
- press(name,k)
+ const sound=type==='stop'||type==='dome'?'mushroom':type==='key'||type==='tag'||type==='lock'?'selector':'button'
+ soundBank.play(sound)
+ if(name==='pv'){pvUntil=performance.now()+10000;return}
+ if(sim.command(name,k))sim.commandAt=sim.time
 }
 function touch(hit){
  if(!hit.go)return
- if(enabled()){page=hit.go;soundBank.play('button');if(performance.now()<pvUntil)pvUntil=performance.now()+10000}
+ if(enabled()){deniedUntil=0;page=hit.go;soundBank.play('button');if(performance.now()<pvUntil)pvUntil=performance.now()+10000}
  else deniedUntil=performance.now()+2500
 }
 function paintConsole(s){
+ const now=performance.now()
+ pressed.clear()
+ for(const key of contacts.values())pressed.add(key)
+ for(const [key,until] of pulses)if(until>now)pressed.add(key);else pulses.delete(key)
  const L=lamps(s)
  const keyed={mode:s.mode==='manual',parkKey:s.parkEnable,lockout:s.lockout,estop:s.estop}
  const changed=v.updateDesk(s,L,keyed,pressed,page,{enabled:enabled(),denied:performance.now()<deniedUntil})
- if(!id('opPanel').hidden)v.renderPanel(plate,changed)
+ v.renderPanel(plate,changed)
  const log=s.radio.slice(0,4).map(r=>'<li><b>'+r.from+'</b> · '+r.text+'</li>').join('')
  if(id('radioLog').dataset.v!==log){id('radioLog').innerHTML=log;id('radioLog').dataset.v=log}
 }
 // Pointer on a view of the desk: the station canvas or the side panel.
 function deskInput(el,pickAt,{look}={}){
- let hit=null,drag=null
  const at=e=>{
   if(role!=='operator'||paused)return null
   const r=el.getBoundingClientRect()
   return pickAt((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)
  }
  el.addEventListener('pointerdown',e=>{
-  drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)
-  hit=at(e)
+  if(e.button!==0)return
+  el.setPointerCapture(e.pointerId)
+  const hit=at(e)
+  // A stop takes effect on contact. Pulling it out requires a separate click.
+  const trip=hit?.control?.[0]==='estop'&&!sim.estop
+  drags.set(e.pointerId,{x:e.clientX,y:e.clientY,hit,trip})
+  if(trip)activate(hit.control)
   if(hit?.screen)touch(hit)
-  else if(hit)operate(hit.control,true)
+  else if(hit)down(e.pointerId,hit.control)
  })
  el.addEventListener('pointermove',e=>{
+  const drag=drags.get(e.pointerId)
   if(!drag){const h=at(e);el.style.cursor=h&&(h.control||h.go)?'pointer':'';el.title=h?.label||'';return}
-  if(!hit&&look)look(e.clientX-drag.x,e.clientY-drag.y)
-  drag={x:e.clientX,y:e.clientY}
+  if(!drag.hit&&look)look(e.clientX-drag.x,e.clientY-drag.y)
+  drag.x=e.clientX;drag.y=e.clientY
  })
- el.addEventListener('pointerup',e=>{
-  if(hit?.control){const h=at(e);if(h?.control===hit.control)operate(hit.control,false)}
-  hit=null;deskHold=false;drag=null
- })
+ function release(e){
+  const drag=drags.get(e.pointerId),control=drag?.hit?.control
+  contacts.delete(e.pointerId);drags.delete(e.pointerId)
+  if(e.type==='pointerup'&&control&&!drag.trip&&at(e)?.control===control)activate(control)
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,release)
 }
 deskInput(plate,(x,y)=>v.pickPanel(x,y))
 id('callMaint').onclick=()=>{
@@ -184,19 +195,21 @@ id('gateEntry').onclick=()=>role==='attendant'&&sim.gate('entry');id('gateExit')
 id('admit').onclick=()=>role==='attendant'&&sim.decideHeight('admit');id('refuse').onclick=()=>role==='attendant'&&sim.decideHeight('refuse')
 
 // ---- Keyboard.
-const keys={x:'estop',l:'lockout',f:'reset',a:'ack',k:'parkKey',o:'mode',z:'rideStart',c:'rideStop',v:'stationStart',b:'stationStop'}
-const releaseKeys={q:0,w:1,e:2}
+const shortcuts=new Map(controls.map(c=>[c[5].toLowerCase(),c]))
 addEventListener('keydown',e=>{
  if(e.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]'))return
  const k=e.key.toLowerCase()
  if(k==='escape'){zoom(false);return}
  if(paused&&k!==' ')return
  if(role==='operator'){
-  if(e.repeat&&k!=='p')return
-  if(keys[k]){press(keys[k]);return}
-  if('123'.includes(k)&&k){press('dispatch',Number(k)-1);return}
-  if(k in releaseKeys){press('release',releaseKeys[k]);return}
-  if(k==='p')pvHeld.add('key')
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+  const control=shortcuts.get(k)
+  if(control){
+   down(k,control)
+   if(k==='p')soundBank.play('button')
+   else activate(control)
+   return
+  }
   if(k==='t')id('callMaint').click()
  }
  if(role==='attendant'){
@@ -210,8 +223,8 @@ addEventListener('keydown',e=>{
  }
  if(k===' '){e.preventDefault();id('pause').click()}
 })
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='p')pvHeld.delete('key');if(k==='n'){enableKey=false;syncEnable()}})
-addEventListener('blur',()=>{pvHeld.clear();pvUntil=0})
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();contacts.delete(k);if(k==='n'){enableKey=false;syncEnable()}})
+addEventListener('blur',releaseDesk)
 
 // ---- Views and camera.
 function syncViews(){for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===v.mode))}
@@ -225,8 +238,16 @@ function status(s){
  const held=s.held,seats=held.flatMap(c=>c.seats),riders=seats.filter(x=>x.p),toSend=riders.filter(x=>!x.p.rode)
  const op=role==='operator'
  let title='Running',hint=''
- if(s.weatherHold){title='Weather hold';hint='Lightning in the area. Release the loaded cars so the guests come off, and do not dispatch until Park Ops lifts the hold.'}
- else if(s.tripped){title='Emergency stop';hint=s.crew.stop&&role==='attendant'?'Pull out your E-STOP (X); then the operator resets the ride.':op?(s.estop?'Pull out the ESTOP (X)':s.lockout?'Turn the E-STOP LOCKOUT off (L)':!s.parkEnable?'Turn PARK RIDE ENABLE on (K)':'EMERGENCY RESET (F)')+', then RIDE START and STATION START.':'The operator is resetting the ride.'}
+ if(s.tripped){
+  title='Emergency stop'
+  if(!op)hint=s.crew.stop&&role==='attendant'?'Pull out your E-STOP (X).':'The operator is resetting the ride.'
+  else if(s.estop)hint='Pull out the ESTOP (X).'
+  else if(s.lockout)hint='Turn the E-STOP LOCKOUT off (L).'
+  else if(!s.parkEnable)hint='Turn PARK RIDE ENABLE on (K).'
+  else if(!s.canReset)hint='Waiting for the '+(s.crews[0].stop?'load':'unload')+' side E-STOP to be released.'
+  else hint='Press EMERGENCY RESET (F).'
+ }
+ else if(s.weatherHold){title='Weather hold';hint='Lightning in the area. Release the loaded cars so the guests come off, and do not dispatch until Park Ops lifts the hold.'}
  else if(!s.parkEnable){title='Ride disabled';hint=op?'Turn the PARK RIDE ENABLE key on (K).':''}
  else if(!s.rideOn||!s.stationOn){title='Stopped';hint=op?'RIDE START (Z) and STATION START (V).':'The ride is stopped.'}
  else if(s.alarm){title='Alarm';hint=op?'Check the PanelView, then ACKNOWLEDGE (A).':'The operator has an alarm.'}

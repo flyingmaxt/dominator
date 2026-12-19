@@ -22,11 +22,13 @@ export const SHEET={w:800,h:440}
 const K=SHEET.w/1200
 export const toMM=(x,y)=>[(x-600)*K,(330-y)*K]
 const HW=1.08
-// PanelView Plus 1000 (touch): bezel 340 x 290 mm, 10.4 in 800 x 600 screen,
-// 211 x 158 mm. In the photograph the grey inner frame sits high in the
+// PanelView Plus 1000 (touch): Rockwell 2711P-UM001K, 329 x 248 mm, 640 x 480 pixels,
+// 211 x 158 mm active area. In the photograph the grey inner frame sits high in the
 // bezel, with the name strip above it and a deeper margin below.
-const PVC=toMM(602,249.5),BEZEL={w:340,h:290},FRAME={w:244,h:204,y:14},GLASS={w:211,h:158,x:4}
-export const SW=800,SH=600
+const PVC=toMM(600,254),BEZEL={w:329,h:248},FRAME={w:250,h:192,y:1},GLASS={w:211,h:158,x:3}
+export const SW=640,SH=480
+// Touch regions use the same logical drawing coordinates as the painter.
+const W=800,H=600
 
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function texture(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
@@ -43,7 +45,8 @@ function screenPainter(){
  const c=canvas(SW,SH),g=c.getContext('2d'),splash=canvas(760,325)
  logo(splash.getContext('2d'),0,0,760,325,'login')
  let regions=[],last=''
- const text=(t,x,y,size,color=C.text,align='left',weight='bold')=>{g.font=weight+' '+size+'px Arial, Helvetica, sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(t,x,y)}
+ g.scale(SW/W,SH/H)
+ const text=(t,x,y,size,color=C.text,align='left',weight='bold',limit=W)=>{g.font=weight+' '+size+'px Arial, Helvetica, sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(t,x,y,limit)}
  const rect=(x,y,w,h,fill,stroke,lw=2)=>{g.fillStyle=fill;g.fillRect(x,y,w,h);if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.strokeRect(x+lw/2,y+lw/2,w-lw,h-lw)}}
  // A raised touch key with a bevel, as ME draws its buttons.
  function key(label,x,y,w,h,go,on){
@@ -55,7 +58,7 @@ function screenPainter(){
  }
  const lamp=(label,x,y,w,on,col=C.ok,txt=C.okText,h=34)=>{rect(x,y,w,h,on?col:C.off,'#0c121b');text(label,x+w/2,y+h/2+1,h<30?16:18,on?txt:C.dim,'center')}
  function header(title,s,n,ui){
-  rect(0,0,SW,62,C.bar)
+  rect(0,0,W,62,C.bar)
   text(title,18,31,26,C.text,'left','500')
   text(clock(s),470,31,22,C.text,'center','500')
   text('Ride '+(n.ride?'ON':'OFF'),590,31,22,n.ride?'#8dffab':C.text,'center','500')
@@ -90,27 +93,40 @@ function screenPainter(){
    :!n.parkEnable?['PARK RIDE ENABLE OFF',C.warn,'#221800']:n.fault?['FAULT · '+n.fault.toUpperCase(),C.bad,'#fff']
    :n.windHold?['WIND HOLD · '+Math.round(n.wind)+' MPH',C.warn,'#221800']:!n.ride||!n.station?['STOPPED',C.warn,'#221800']
    :n.alarm?['ALARM · PRESS ACKNOWLEDGE',C.warn,'#221800']:n.tests?['TEST CYCLES · '+n.tests+' TO GO',C.warn,'#221800']:['RUN · '+n.mode.toUpperCase(),C.ok,C.okText]
-  rect(10,470,780,44,col,'#0c121b');text(msg,400,493,26,ink,'center')
+  rect(10,470,780,44,col,'#0c121b');text(msg,400,493,26,ink,'center','bold',754)
  }
  const label=f=>f.id==='prox'?'VEH '+(f.car+1)+' SEAT '+(f.seat+1)+' PROX':f.id==='short'?'BRAKE RUN STOP':f.id==='wind'?'HIGH WIND':f.id.toUpperCase()
  function paint(s,page,ui){
   const n=s.sensed,deny=ui.denied
   const ready=[0,1,2].map(k=>s.canDispatch(k))
-  const sig=page+'|'+clock(s)+'|'+JSON.stringify(n)+ready.join()+ui.enabled+deny+(page==='cars'?[0,1,2].map(k=>JSON.stringify(s.permissives(k))).join():'')+(page==='alarms'?s.faults.length+''+s.faults.filter(f=>f.active).length:'')+(page==='io'?s.stationCars.map(c=>c?.id).join():'')
+  // Only redraw for displayed changes. Raw wind fluctuates every tick.
+  const readings=page==='login'?[n.ride,n.station]:{...n,wind:Math.round(n.wind)}
+  const extra=page==='cars'?s.stationCars.map((car,k)=>[car?.id,s.permissives(k)])
+   :page==='alarms'?s.faults.slice(-10).map(f=>[f.at,label(f),f.active])
+   :page==='main'?ready:null
+  const sig=JSON.stringify([page,clock(s),readings,extra,ui.enabled,deny])
   if(sig===last)return false
   last=sig;regions=[]
   if(page==='login'){
-   rect(0,0,SW,72,C.bar)
-   text('Demon Drop',20,24,24,C.text,'left','500');text('Login Screen',20,50,24,C.text,'left','500')
-   text(clock(s),420,37,22,C.text,'center','500');text('Ride '+(n.ride?'ON':'OFF'),560,37,22,C.text,'center','500');text('Station '+(n.station?'ON':'OFF'),705,37,22,C.text,'center','500')
-   rect(0,72,SW,SH-72,'#83939f')
+   rect(0,0,W,72,C.bar)
+   rect(12,10,104,52,C.key,'#465569')
+   text('Main Menu',64,27,16,C.dim,'center','500');text('↑',64,49,22,C.dim,'center')
+   text('Demon Drop',132,24,21,C.text,'left','500');text('Login Screen',132,49,21,C.text,'left','500')
+   text(clock(s),470,36,20,C.text,'center','500')
+   for(const [x,label,on] of [[552,'Ride',n.ride],[670,'Station',n.station]]){
+    rect(x,10,110,52,C.key,on?'#579376':C.edge)
+    text(label,x+55,26,17,C.text,'center','500')
+    text(on?'ON':'OFF',x+55,47,17,on?'#82dea5':C.dim,'center')
+   }
+   rect(0,72,W,H-72,'#83939f')
    rect(26,88,748,348,'#b5adad');rect(32,94,736,336,'#b39582');rect(42,104,716,316,'#121928')
    g.drawImage(splash,52,110,696,298)
    text('Current User:',300,470,24,'#12171b','right','500');rect(312,454,170,34,'#ced0cb');text('ops',397,471,22,'#12171b','center','500')
-   key('Login',310,512,180,56,'main')
+   key('Login',310,510,180,76,'main')
+   g.strokeStyle=ui.enabled?'#6cd694':'#45765e';g.lineWidth=3;g.strokeRect(310,510,180,76)
   }else{
    header({main:'Main',cars:'Car Status',alarms:'Alarms',io:'I/O Status'}[page],s,n,ui)
-   rect(0,62,SW,SH-62,C.page)
+   rect(0,62,W,H-62,C.page)
    if(page==='main'){
     // Cars in the order of the buttons below the screen: 3, 2, 1.
     tower(n,10,74)
@@ -125,7 +141,7 @@ function screenPainter(){
     text('CLSD = harness locked and proven closed',478,410,17,C.dim,'center','normal')
     banner(n)
    }else if(page==='cars'){
-    const names=[['auto','AUTO'],['ride','RIDE ON'],['station','STATION ON'],['car','CAR IN POS'],['ahead','CARS AHEAD'],['restraints','RESTRAINTS'],['gates','GATES CLOSED'],['wind','WIND OK'],['fault','NO FAULT'],['ack','ALARMS ACK'],['enables','ATT ENABLES']]
+    const names=[['auto','AUTO'],['ride','RIDE ON'],['station','STATION ON'],['car','CAR IN POS'],['ahead','AHEAD CLEAR'],['restraints','RESTRAINTS'],['gates','GATES CLOSED'],['wind','WIND OK'],['fault','NO FAULT'],['ack','ALARMS ACK'],['enables','ATT ENABLES']]
     ;[2,1,0].forEach((k,i)=>{
      const x=10+i*262,p=s.permissives(k)
      rect(x,74,256,446,C.panel,C.edge)
@@ -149,10 +165,10 @@ function screenPainter(){
    }else{
     const io=[['ESTOP CIRCUIT',!n.estop],['E-STOP LOCKOUT OFF',!n.lockout],['PARK RIDE ENABLE',n.parkEnable],['MODE AUTO',n.mode==='auto'],
      ['ENTRY GATES CLOSED',!n.entry],['EXIT GATES CLOSED',!n.exit],['TOWER BASE PROX',n.base>0],['LIFT OCCUPIED',n.lift],
-     ['TOP HOLD',n.top],['DROP / BRAKES',n.drop],['TRANSFER RAMP',n.transfer],['WIND BELOW LIMIT',!n.windHold],
+     ['TOP HOLD',n.top],['DROP / BRAKES',n.drop],['TILT OCCUPIED',n.transfer],['TILT HOME',n.tiltHome],['WIND BELOW LIMIT',!n.windHold],
      ['LOAD SIDE ENABLE',n.enables[0]],['UNLOAD SIDE ENABLE',n.enables[1]],['LOAD SIDE ESTOP OK',!n.attStops[0]],['UNLOAD SIDE ESTOP OK',!n.attStops[1]]]
     rect(10,74,384,446,C.panel,C.edge);text('INPUTS',202,96,20,C.text,'center')
-    io.forEach(([l,on],i)=>lamp(l,24,112+i*25,356,on,C.ok,C.okText,22))
+    io.forEach(([l,on],i)=>lamp(l,24,112+i*23.6,356,on,C.ok,C.okText,22))
     rect(406,74,384,446,C.panel,C.edge);text('SEAT SWITCHES',598,96,20,C.text,'center')
     ;[2,1,0].forEach((k,i)=>{
      const y=134+i*120
@@ -166,7 +182,7 @@ function screenPainter(){
    }
    PAGES.forEach(([go,l],i)=>key(l,10+i*158,530,150,60,go,go===page))
   }
-  if(deny){
+  if(deny&&!ui.enabled){
    rect(150,240,500,120,'#0a1118ee','#ffd776',3)
    text('TOUCH DISABLED',400,282,28,'#ffd776','center')
    text('Press PANELVIEW ENABLE first',400,322,22,'#fff','center','500')
@@ -174,7 +190,7 @@ function screenPainter(){
   return true
  }
  // u, v: 0..1 from the screen's top left. Returns the page to go to.
- const hit=(u,v)=>regions.find(r=>u*SW>=r.x&&u*SW<=r.x+r.w&&v*SH>=r.y&&v*SH<=r.y+r.h)?.go
+ const hit=(u,v)=>regions.find(r=>u*W>=r.x&&u*W<=r.x+r.w&&v*H>=r.y&&v*H<=r.y+r.h)?.go
  return {canvas:c,paint,hit}
 }
 
@@ -203,7 +219,7 @@ export function createDesk(){
  const add=(o,x,y,z,p=frame)=>{o.position.set(x,y,z);p.add(o);return o}
  const rbox=(mat,x,y,z,w,h,d,r,p)=>add(new T.Mesh(new RoundedBoxGeometry(w,h,d,3,r),mat),x,y,z,p)
  const peel=noise(256,7,.5)
- const enamel=(color,rough=.42)=>new T.MeshStandardMaterial({color,roughness:rough,metalness:0,bumpMap:peel,bumpScale:.25})
+ const enamel=(color,rough=.66)=>new T.MeshStandardMaterial({color,roughness:rough,metalness:0,bumpMap:peel,bumpScale:.25})
  // Steel face and its folded edge.
  rbox(enamel(0xd8dee2,.5),0,0,-2,SHEET.w,SHEET.h,4,1.6)
  // Enamel panels, raised a little off the face.
@@ -211,16 +227,16 @@ export function createDesk(){
   const geo=new T.ExtrudeGeometry(plateShape(x,y,w,h,r),{depth:t,bevelEnabled:true,bevelThickness:.25,bevelSize:.35,bevelSegments:2,curveSegments:10})
   return add(new T.Mesh(geo,enamel(color)),0,0,z)
  }
- const green=0x00805e,red=0xa8222b,yellow=0xdcc22d
- panel(26,39,248,510,[13,13,13,13],green,0)
- panel(924,39,248,508,[13,13,13,13],green,0)
- panel(26,473,1146,164,[8,8,8,8],green,0)
+ const green=0x00865e,red=0xa61923,yellow=0xe0c526
+ panel(26,39,248,415,[13,13,0,0],green,0)
+ panel(924,39,248,415,[13,13,0,0],green,0)
+ panel(26,455,1146,182,[0,0,8,8],green,0)
  panel(26,10,248,153,[14,14,0,0],red,.8)
  panel(924,10,248,153,[14,14,0,0],yellow,.8)
  // Legends printed on the enamel above each control, and the AUTO / MANUAL
  // positions of the mode switch. One crisp decal per legend.
  const ink='#122823'
- function legend(x,y,rows,size=15,w=130){
+ function legend(x,y,rows,size=14,w=116){
   const px=8,lh=size+1,ch=rows.length*lh+6,cw=w
   const c=canvas(cw*px,ch*px),g=c.getContext('2d')
   g.scale(px,px);g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle';g.font='bold '+size+'px Arial, Helvetica, sans-serif'
@@ -232,31 +248,52 @@ export function createDesk(){
  }
  for(const [,x,y,txt] of controls){
   const rows=lines(txt)
-  legend(x,y-(y>500?58:y===109?65:62)-((rows.length-1)*16)/2-8,rows)
+  const gap=y>500?(rows.length===3?71:78):y<150?(rows.length===1?76:69):68
+  legend(x,y-gap-(rows.length-1)*7.5-8,rows)
  }
- legend(56,62,['AUTO'],10,50);legend(131,62,['MANUAL'],10,60)
+ legend(56,55,['AUTO'],10,50);legend(131,55,['MANUAL'],10,60)
+ // Soft contact shadows stay attached to the hardware in both views.
+ const shade=canvas(128,128),sg=shade.getContext('2d')
+ const falloff=sg.createRadialGradient(64,64,0,64,64,64)
+ for(const [t,a] of [[0,.68],[.48,.53],[.62,.26],[.82,.08],[1,0]])falloff.addColorStop(t,'rgba(12,19,28,'+a+')')
+ sg.fillStyle=falloff;sg.fillRect(0,0,128,128)
+ const shadow=flat({map:texture(shade),transparent:true,depthWrite:false})
+ const mark=canvas(800,640),mg=mark.getContext('2d')
+ mg.fillStyle='#101421';mg.shadowColor='#0a101999';mg.shadowBlur=22;mg.shadowOffsetY=14
+ mg.beginPath();mg.roundRect(71,72,658,496,14);mg.fill()
+ // Speckling at the exposed ends of the two adhesive strips.
+ mg.shadowColor='transparent'
+ let seed=97
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(const sign of [-1,1])for(let j=0;j<95;j++){
+  mg.fillStyle=rand()<.6?'#4527175c':'#95634678'
+  mg.fillRect(400+sign*(366+rand()*24),556+rand()*28,rand()*4,rand()*7)
+ }
+ add(new T.Mesh(new T.PlaneGeometry(400,320),flat({map:texture(mark),transparent:true,depthWrite:false})),PVC[0],PVC[1],.2)
  // Hook-and-loop strips either side of the terminal, as tall as the bezel.
  const fuzz=noise(128,3,1.2,'#1a1c22')
  const loop=new T.MeshStandardMaterial({color:0x202228,roughness:1,map:fuzz,bumpMap:fuzz,bumpScale:.8})
  for(const x of [294,879])rbox(loop,toMM(x+15,0)[0],PVC[1],1.2,20,BEZEL.h,2.4,1)
  // PanelView Plus 1000: light grey moulded bezel, the darker grey frame round
- // the touchscreen, corner screws and the Allen-Bradley name strip.
+ // the touchscreen, and the Allen-Bradley name strip.
  const pv=new T.Group();pv.position.set(PVC[0],PVC[1],0);frame.add(pv)
  const bw=BEZEL.w,bh=BEZEL.h
- rbox(new T.MeshStandardMaterial({color:0xcfd4d8,roughness:.6}),0,0,11,bw,bh,22,7,pv)
+ rbox(new T.MeshStandardMaterial({color:0xcfd4d8,roughness:.6}),0,0,7,bw,bh,14,6,pv)
  const ox=GLASS.x,oy=FRAME.y,scw=GLASS.w,sch=GLASS.h
- rbox(new T.MeshStandardMaterial({color:0x9aa1a8,roughness:.5}),0,FRAME.y,21.5,FRAME.w,FRAME.h,6,6,pv)
- rbox(flat({color:0x0c0f14}),ox,oy,24,scw+5,sch+5,3,1.5,pv)
- for(const [dx,dy] of [[-1,1],[1,1],[-1,-1],[1,-1]])
-  add(new T.Mesh(new T.CylinderGeometry(3.2,3.2,1.6,20).rotateX(pi/2),new T.MeshStandardMaterial({color:0x8d949b,roughness:.35,metalness:.6})),dx*(bw/2-10),dy*(bh/2-10),22.4,pv)
+ rbox(new T.MeshStandardMaterial({color:0x9aa1a8,roughness:.5}),0,FRAME.y,13.5,FRAME.w,FRAME.h,6,6,pv)
+ rbox(flat({color:0x0c0f14}),ox,oy,16,scw+5,sch+5,3,1.5,pv)
  const head=canvas(1024,48),hg=head.getContext('2d')
  hg.fillStyle='#cfd4d8';hg.fillRect(0,0,1024,48);hg.fillStyle='#2462aa';hg.beginPath();hg.roundRect(8,8,1008,32,6);hg.fill()
  hg.fillStyle='#fff';hg.beginPath();hg.arc(30,24,11,0,7);hg.fill();hg.fillStyle='#2462aa';hg.font='bold italic 11px Arial';hg.textAlign='center';hg.fillText('AB',30,28)
  hg.fillStyle='#eef';hg.font='bold italic 22px Arial';hg.textAlign='left';hg.fillText('Allen-Bradley',50,32);hg.textAlign='right';hg.fillText('PanelView Plus 1000',1004,32)
- add(new T.Mesh(new T.PlaneGeometry(bw-44,(bw-44)*48/1024),flat({map:texture(head)})),0,FRAME.y+FRAME.h/2+14,22.1,pv)
+ add(new T.Mesh(new T.PlaneGeometry(bw-44,(bw-44)*48/1024),flat({map:texture(head)})),0,FRAME.y+FRAME.h/2+14,14.1,pv)
  const screen=screenPainter(),screenMap=texture(screen.canvas)
- const lcd=add(new T.Mesh(new T.PlaneGeometry(scw,sch),flat({map:screenMap})),ox,oy,25.7,pv)
- add(new T.Mesh(new T.PlaneGeometry(scw,sch),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.04,depthWrite:false})),ox,oy,25.9,pv)
+ const lcd=add(new T.Mesh(new T.PlaneGeometry(scw,sch),flat({map:screenMap})),ox,oy,17.7,pv)
+ const glare=canvas(512,384),gg=glare.getContext('2d')
+ const sky=gg.createLinearGradient(0,0,460,240)
+ for(const [t,a] of [[0,.02],[.2,.04],[.21,.13],[.3,.07],[.31,.01],[.72,.02],[1,.13]])sky.addColorStop(t,'rgba(202,231,255,'+a+')')
+ gg.fillStyle=sky;gg.fillRect(0,0,512,384)
+ add(new T.Mesh(new T.PlaneGeometry(scw,sch),flat({map:texture(glare),transparent:true,depthWrite:false})),ox,oy,17.9,pv)
  lcd.userData.screen=true
  // Hardware, with an invisible disc over each control for pointing.
  const targets=[lcd]
@@ -264,7 +301,11 @@ export function createDesk(){
  const ops=controls.map(c=>{
   const [name,x,y,label,type]=c
   const [mx,my]=toMM(x,y)
-  const op=operator(frame,{type,x:mx,y:my,scale:HW,keyIn:name!=='mode'})
+  const op=operator(frame,{type,x:mx,y:my,scale:type==='lock'?1:HW,keyIn:name!=='mode',pullRing:name==='estop'})
+  op.base.position.z=y<150?1.8:1
+  op.base.userData.control=c
+  const span=type==='lock'?105:type==='dome'?94:76
+  add(new T.Mesh(new T.PlaneGeometry(span,span),shadow),mx+4,my-5,op.base.position.z+.05)
   const r=(type==='lock'?38:type==='dome'?34:type==='stop'?34:28)*HW
   const t=add(new T.Mesh(hitGeo,hide),mx,my,op.depth*.9);t.scale.set(r,r,1);t.userData.control=c;t.userData.label=label;targets.push(t)
   return {name,key:lampKey(c),op}
@@ -275,19 +316,19 @@ export function createDesk(){
  // keys of buttons held down; ui: {enabled, denied} for the PanelView.
  // Returns true when anything visible changed.
  function update(s,lights,keyed,pressed,page,ui={}){
-  const t=s.time,dt=last<0||t<last?1:Math.max(0,Math.min(.1,t-last));last=t
+  const t=performance.now()/1000,dt=last<0?1:Math.min(.1,t-last);last=t
   const mix=dt>=1?1:1-Math.exp(-dt*22),blink=t%1<.5
   let sig=''
   for(const {name,key,op} of ops){
    if(op.sel){
     const goal=name==='mode'?(keyed.mode?-.55:.55):name==='parkKey'?(keyed.parkKey?-.55:.55):keyed.lockout?-pi/2:0
-    setTurn(op,goal,mix);sig+=goal>0?'r':'l'
+    setTurn(op,goal,mix);sig+=op.head.rotation.z.toFixed(3)
    }else{
     const st=lights[key],lit=!!(st?.on||st?.flash&&blink)
     setLamp(op,lit)
     const down=name==='estop'?!!keyed.estop:pressed.has(key)
     setPressed(op,down,Math.min(1,2*mix))
-    sig+=(lit?1:0)+(down?2:0)
+    sig+=(lit?'*':'-')+op.head.position.z.toFixed(2)
    }
   }
   const drawn=screen.paint(s,page,ui)
@@ -297,11 +338,54 @@ export function createDesk(){
  }
  // A ray against the desk: {control, label} for hardware, or {screen, go} for
  // a touch on the PanelView (go is the page key touched, if any).
+ const mounts=ops.map(o=>o.op.base)
  function pick(ray){
   const r=ray.intersectObjects(targets,false)[0]
-  if(!r)return null
+  if(!r){
+   // At a grazing angle a guard or hanging key can extend beyond its hit disc.
+   let part=ray.intersectObjects(mounts,true)[0]?.object
+   while(part&&!part.userData.control)part=part.parent
+   const c=part?.userData.control
+   return c?{control:c,label:c[3]}:null
+  }
   if(r.object.userData.screen)return {screen:true,go:screen.hit(r.uv.x,1-r.uv.y),label:'PanelView touchscreen'}
   return {control:r.object.userData.control,label:r.object.userData.label}
  }
  return {frame,update,pick}
+}
+
+// The side view uses the same 1:1000 desk and ray targets as the station.
+// Its own camera lights keep labels readable independent of the park clock.
+export function panelView(frame){
+ const tilt=31*pi/180,distance=2120,height=458
+ const cam=new T.PerspectiveCamera(2*Math.atan(height/2/distance)*180/pi,SHEET.w/height,.01,4)
+ cam.layers.set(1)
+ const only=o=>{o.layers.set(1);frame.add(o);return o}
+ only(new T.AmbientLight(0xe6efff,1.95))
+ const key=only(new T.DirectionalLight(0xfffaf1,1.55))
+ key.position.set(-310,440,740);key.target=frame
+ // Desk surround and the blue siding visible above the back edge.
+ const surround=only(new T.Mesh(new T.PlaneGeometry(1060,650),new T.MeshStandardMaterial({color:0xd2d9df})))
+ surround.position.z=-6
+ const blue=new T.MeshStandardMaterial({color:0x15749a,roughness:.68})
+ const board=new RoundedBoxGeometry(133,120,10,2,4)
+ for(let i=-4;i<=4;i++)only(new T.Mesh(board,blue)).position.set(i*134,282,-6)
+ let renderer,dirty=true
+ function render(canvas,changed){
+  dirty||=changed
+  if(!canvas.clientWidth)return
+  const w=Math.min(2400,Math.round(canvas.clientWidth*Math.max(1.75,devicePixelRatio)))
+  if(!renderer){
+   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
+   canvas.addEventListener('webglcontextrestored',()=>{dirty=true})
+  }
+  if(w!==canvas.width){renderer.setSize(w,Math.round(w*height/SHEET.w),false);dirty=true}
+  if(!dirty)return
+  frame.updateWorldMatrix(true,true)
+  frame.getWorldQuaternion(cam.quaternion);cam.rotateX(tilt)
+  cam.position.copy(frame.localToWorld(new T.Vector3(0,-4-distance*Math.sin(tilt),distance*Math.cos(tilt))))
+  renderer.render(frame,cam)
+  dirty=false
+ }
+ return {cam,render}
 }

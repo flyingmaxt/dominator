@@ -211,6 +211,15 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  const {lamps}=await import('./rides/demon-drop/console.js')
  const {DemonDrop}=await import('./rides/demon-drop/sim.js')
  assert.equal(controls.length,17)
+ assert.equal(new Set(controls.map(c=>c[5].toLowerCase())).size,17)
+ const stops=new DemonDrop({role:'operator'})
+ for(const side of [0,1])stops.attendantStop(side)
+ for(const side of [1,0]){
+  assert(!lamps(stops).reset.flash&&!stops.command('reset'))
+  stops.attendantStop(side)
+ }
+ assert(lamps(stops).reset.flash&&stops.command('reset'))
+ assert(!lamps(stops).reset.flash)
  assert.equal(new Set(controls.map(lampKey)).size,17)
  assert.deepEqual(controls.slice(-7).map(lampKey),['dispatch2','dispatch1','dispatch0','pv','release2','release1','release0'])
  const s=new DemonDrop({role:'attendant'})

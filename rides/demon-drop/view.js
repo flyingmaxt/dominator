@@ -11,7 +11,7 @@ import {structure} from './structure.js'
 import {surrounds} from './surrounds.js'
 import {cabinKit,cabinHarness} from './cabin.js'
 import {logo} from './artwork.js'
-import {createDesk} from './desk.js'
+import {createDesk,panelView} from './desk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,walkPose,standPose,crewPose,lookFor,crewVariant} from '../../engine/people.js'
@@ -1070,7 +1070,7 @@ export function view(canvas){
   followShadow(sun,wide?V(18,12,0):V(cam.position.x-3,cam.position.y,cam.position.z),wide?48:mode==='post'?18:23)
   post.render(ms,now/1000)
  }
- const panel={at:0,until:0},ray=new T.Raycaster()
+ const panel=panelView(panelFrame),ray=new T.Raycaster()
  const api={
   draw,renderer,scene,cam,free:null,
   updateDesk(s,lights,keyed,pressed,page,ui){return desk3.update(s,lights,keyed,pressed,page,ui)},
@@ -1080,34 +1080,13 @@ export function view(canvas){
    ray.setFromCamera(new T.Vector2(nx,ny),cam)
    return desk3.pick(ray)
   },
-  // The same, on the straight-on render beside the station view.
+  // The same, on the angled render beside the station view.
   pickPanel(nx,ny){
    if(!panel.cam)return null
    ray.setFromCamera(new T.Vector2(nx,ny),panel.cam)
    return desk3.pick(ray)
   },
-  // Straight-on view of the desk for the panel beside the station view.
-  renderPanel(canvas,changed){
-   if(!canvas.clientWidth)return
-   const now=performance.now()
-   if(changed)panel.until=now+450
-   const w=Math.round(canvas.clientWidth*Math.min(2,Math.max(1.5,devicePixelRatio))),h=Math.round(w*440/800)
-   if(w===canvas.width&&now>panel.until&&now-panel.at<400)return
-   panel.at=now
-   if(!panel.renderer){
-    panel.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
-    panel.renderer.toneMapping=T.ACESFilmicToneMapping;panel.renderer.toneMappingExposure=renderer.toneMappingExposure
-    panel.cam=new T.OrthographicCamera(-.4,.4,.22,-.22,.01,2);panel.cam.layers.set(1)
-    for(const o of scene.children)if(o.isLight)o.layers.enableAll()
-   }
-   if(w!==canvas.width)panel.renderer.setSize(w,h,false)
-   panelFrame.updateWorldMatrix(true,false)
-   panelFrame.getWorldQuaternion(panel.cam.quaternion)
-   panel.cam.position.copy(panelFrame.localToWorld(V(0,0,600)))
-   const fog=scene.fog;scene.fog=null
-   panel.renderer.render(scene,panel.cam)
-   scene.fog=fog
-  },
+  renderPanel:panel.render,
   setMode(m){if(!['follow','ride'].includes(m))rideCar=null;mode=m;look.yaw=look.pitch=0;look.dist=1},
   get mode(){return mode},
   get tracked(){return mode==='follow'||mode==='ride'?rideCar:null},

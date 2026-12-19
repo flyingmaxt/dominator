@@ -2,7 +2,7 @@
 // publication 800-TD009 (pp. 63–67) and close-up photographs: knurled locking
 // ring, polished bezel, pierced finger guard, illuminated lenses with moulded
 // prisms, keyed selectors, jumbo mushroom heads and the twist-release
-// emergency stop. Shared by every ride; the Dominator's booth desk has its own
+// emergency stop or a pull ring. Shared by every ride; the Dominator's booth desk has its own
 // copy of the same profiles. Needs the DOM (canvas textures).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -37,9 +37,9 @@ function materials(){
   nickel:finish([[0,'#77797c'],[.1,'#eff0f2'],[.18,'#858588'],[.26,'#444348'],[.31,'#f8faff'],[.52,'#d8d7d3'],[.67,'#858685'],[.79,'#eeeff0'],[.96,'#fafafa'],[1,'#565252']]),
   satin:finish([[0,'#afb3b7'],[.15,'#f6f4f5'],[.32,'#a9aaad'],[.57,'#eceaeb'],[.76,'#dad9dc'],[.92,'#fff'],[1,'#747174']],.82),
   phenolic:finish([[0,'#16171c'],[.24,'#252731'],[.31,'#0b0a0e'],[.7,'#151619'],[.83,'#44444a'],[1,'#101216']],.26),
-  ruby:finish([[0,'#56000c'],[.25,'#c31423'],[.4,'#8a0010'],[.76,'#c52127'],[1,'#86040e']],.38),
+  ruby:finish([[0,'#56000c'],[.25,'#891222'],[.4,'#630819'],[.76,'#920c23'],[1,'#65040e']],.38),
   ivory:finish([[0,'#bdbcb1'],[.21,'#f5f4ed'],[.6,'#e5e2d9'],[.83,'#fff'],[1,'#e7e4d9']],.64),
-  yellow:finish([[0,'#9a7a06'],[.2,'#ffe14a'],[.45,'#e8c21c'],[.7,'#f7d636'],[1,'#a88405']],.45),
+  yellow:finish([[0,'#9a7a06'],[.2,'#ffb237'],[.45,'#ec9b1e'],[.7,'#f1ac33'],[1,'#a88405']],.45),
   tagWhite:finish([[0,'#c9ccce'],[.3,'#ffffff'],[.7,'#eceeef'],[1,'#b9bcbf']],.4),
   seal:flat(null,{color:0x18171a}),slot:flat(null,{color:0x070709})
  }
@@ -57,15 +57,24 @@ function materials(){
  })))
  M.lens={green:optics('#04130f','#00442d','#47ff62'),red:optics('#31040b','#8e1021','#ff2d15'),amber:optics('#3d1503','#b64a03','#ffb411')}
  // Jumbo mushroom skirts: translucent coloured plastic, dark and lit.
- M.dome=[finish([[0,'#02200f'],[.27,'#0f6a37'],[.55,'#063a1d'],[.8,'#138a45'],[1,'#03230f']],.42),
+ M.dome=[finish([[0,'#02200f'],[.12,'#073418'],[.17,'#548979'],[.23,'#073a16'],[.4,'#074124'],[.57,'#032217'],[.75,'#117242'],[.82,'#124632'],[.87,'#36685b'],[1,'#021410']],.55),
   finish([[0,'#16b24a'],[.27,'#d4ffb0'],[.55,'#6dff83'],[.8,'#34e866'],[1,'#13a843']],.22)]
  M.domeGlass=[false,true].map(on=>flat(bitmap(256,c=>{
-  c.fillStyle=gradient(c.createRadialGradient(118,112,0,128,128,128),on?[[0,'#f4ffd9'],[.45,'#7dff8f'],[.85,'#2fe064'],[1,'#139a40']]:[[0,'#2a7a4a'],[.5,'#0b4a26'],[.9,'#0a3a1e'],[1,'#03200e']])
+  // Reflections over the broad green skirt, with a dark socket for the pilot.
+  c.fillStyle=gradient(c.createRadialGradient(128,128,0,128,128,128),[
+   [0,'#060e14'],[.56,'#061313'],[.66,'#12251c'],[.78,on?'#23904c':'#0d4b28'],[1,'#072b19']])
   c.fillRect(0,0,256,256)
-  for(let i=0;i<64;i++){c.save();c.translate(128,128);c.rotate(i*tau/64);c.fillStyle=on?'#ffffff30':'#ffffff14';c.fillRect(0,20,2,100);c.restore()}
-  c.fillStyle='#ffffff55';c.beginPath();c.ellipse(96,70,52,22,-.5,0,tau);c.fill()
+  c.fillStyle=gradient(c.createLinearGradient(0,18,210,147),[
+   [0,'#d1eaff88'],[.28,'#e6ffff18'],[.59,'#07152122'],[.82,'#cfeaff45'],[1,'#08131733']])
+  c.fillRect(0,0,256,256)
+  c.fillStyle='#d3efff56';c.beginPath();c.ellipse(55,51,40,9,-.74,0,tau);c.fill()
  })))
- M.flatBlack=[flat(bitmap(128,c=>{c.fillStyle=gradient(c.createRadialGradient(54,48,2,64,64,64),[[0,'#3a3d44'],[.6,'#15171b'],[1,'#07080a']]);c.fillRect(0,0,128,128)}))]
+ M.flatBlack=[flat(bitmap(128,c=>{
+  c.fillStyle=gradient(c.createRadialGradient(54,48,2,64,64,64),[[0,'#3a3d44'],[.6,'#15171b'],[1,'#07080a']]);c.fillRect(0,0,128,128)
+  for(let r=7;r<59;r+=8){
+   c.beginPath();c.arc(64,64,r,0,tau);c.lineWidth=3;c.strokeStyle='#060a1366';c.stroke()
+  }
+ }))]
  M.flatBlack.push(M.flatBlack[0])
  M.lettering=flat(bitmap(512,c=>{
   c.translate(256,256)
@@ -90,7 +99,7 @@ function sleeve(){
  for(let i=1;i<=12;i++)section.lineTo(i*w/12,10)
  for(let i=12;i>=0;i--)section.lineTo(i*w/12,36.6)
  section.closePath()
- const hole=new T.Path();hole.absarc(w/2,24.3,4.95,0,tau,true);section.holes.push(hole)
+ const hole=new T.Path();hole.absarc(w/2,24.3,5.65,0,tau,true);section.holes.push(hole)
  const g=new T.ExtrudeGeometry(section,{depth:1.1,curveSegments:24,bevelEnabled:false})
  const p=g.attributes.position,n=g.attributes.normal,positions=[],normals=[],colors=[]
  for(let j=0;j<6;j++)for(let i=0;i<p.count;i++){
@@ -120,8 +129,8 @@ function barcode(){
  if(bars)return bars
  return bars=new T.MeshBasicMaterial({toneMapped:false,map:bitmap(128,(c,n)=>{
   c.fillStyle='#f4f4f0';c.fillRect(0,0,n,n)
-  let x=10,seed=7;while(x<n-10){seed=(seed*16807)%2147483647;const w=1+seed%4;c.fillStyle='#151515';c.fillRect(x,8,w,n-34);x+=w+1+(seed>>3)%3}
-  c.font='bold 14px monospace';c.fillStyle='#222';c.textAlign='center';c.fillText('0042 7713',n/2,n-8)
+  c.translate(n,0);c.rotate(pi/2)
+  let x=10,seed=7;while(x<n-10){seed=(seed*16807)%2147483647;const w=1+seed%4;c.fillStyle='#151515';c.fillRect(x,7,w,n-14);x+=w+1+(seed>>3)%3}
  })})
 }
 const disc=new T.CircleGeometry(1,64),cube=new T.BoxGeometry(),rounds=new Map(),rims=new Map()
@@ -133,7 +142,7 @@ const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rou
 // (two-position keyed selector with the key in), tag (the same with a key tag),
 // lock (red rotary lockout handle on a yellow base). x, y in the parent's
 // units; scale is parent units per millimetre.
-export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true}){
+export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false}){
  const m=materials()
  const base=new T.Group();base.position.set(x,y,0);base.scale.setScalar(scale);parent.add(base)
  const head=new T.Group();base.add(head)
@@ -143,13 +152,13 @@ export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true}){
  if(type==='lock'){
   // Rotary lockout: yellow square base with a raised rim, round red knob with a
   // grip bar across it and a white index line; turns a quarter to lock out.
-  pad(base,m.seal,0,0,.4,66,66,1,1)
-  pad(base,m.yellow,0,0,3,64,64,6,3)
-  pad(base,m.yellow,0,0,6.5,52,52,2,2)
+  pad(base,m.seal,0,0,.4,54,54,1,1)
+  pad(base,m.yellow,0,0,3,53,53,6,3)
+  pad(base,m.yellow,0,0,6.5,48,48,2,2)
   lathe(base,m.phenolic,[20,7],[20,8.5],[0,8.5])
   lathe(head,m.ruby,[23,8],[24,10],[24,18],[22.5,21],[0,21.5])
   pad(head,m.ruby,0,0,26,12,46,11,4.5)
-  pad(head,m.ivory,0,-14,31.6,2.4,14,.5,.3)
+  pad(head,m.ivory,0,12,31.6,2.4,9,.5,.3)
   return {type,base,head,sel:true,depth:32*scale}
  }
  // Every 30 mm operator: gasket, polished bezel and the knurled locking ring.
@@ -172,8 +181,16 @@ export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true}){
   lathe(base,m.phenolic,[13,9],[13,11],[12,11.6],[10,11.6])
   mats=m.dome
   lensFace=lathe(head,mats[0],[10.6,6],[10.6,17],[11.4,18.6],[13,19.8],[25,22.5],[27.6,24],[28.4,26],[28.4,32],[27.8,34],[26,35.4],[23,36.3],[20,36.7],[0,36.7])
-  const glass=cap(head,m.domeGlass[0],20,36.8);glass.userData.glass=true;lensFace.userData.glass=glass
-  depth=36.8;travel=-5
+  const glass=cap(head,m.domeGlass[0],20,36.8);lensFace.userData.glass=glass
+  lathe(head,m.phenolic,[13.8,36.7],[13,37.2],[11.1,37.25],[10.9,37])
+  lensFace.userData.pilot=cap(head,m.lens.green[0],11,37.1)
+  depth=37.25;travel=-5
+ }else if(type==='stop'&&pullRing){
+  // Operator's desk: rolled silver pull ring with the red centre set into it.
+  lathe(base,m.nickel,[16,9],[16,13],[15,14],[13,14])
+  lathe(head,m.ruby,[12,5],[12.5,23],[15,26],[17,27],[17,29])
+  lathe(head,m.nickel,[15,26],[18.3,27],[19.4,28],[19.4,34],[18.8,35.2],[18,35.8],[12,35.8],[11,35],[10.6,34],[10.6,32])
+  cap(head,m.lens.red[0],10.7,32.1);depth=36;travel=-8
  }else if(type==='stop'){
   lathe(base,m.nickel,[16,9],[16,13],[15,14],[13,14])
   // Chrome protective collar: the red head sits down inside it.
@@ -194,12 +211,12 @@ export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true}){
   }
   if(type==='tag'){
    // Split ring through the key bow, a second key and a white barcode tag.
-   const r=add(head,new T.TorusGeometry(8,.8,6,28),m.nickel,0,0,47);r.rotation.y=pi/2
-   const hang=new T.Group();hang.position.set(0,-6,47);head.add(hang)
+   const r=add(head,new T.TorusGeometry(8,.8,6,28),m.nickel,0,0,44);r.rotation.y=1.08
+   const hang=new T.Group();hang.position.set(0,-5,44);hang.rotation.order='ZXY';hang.rotation.x=.51;head.add(hang)
    const spare=new T.Group();spare.position.set(1.5,-2,0);spare.rotation.z=.35;hang.add(spare)
    pad(spare,m.nickel,0,-8,0,2,16,9,1);add(spare,cube,m.nickel,0,-22,0,1.6,14,5)
-   const tag=new T.Group();tag.position.set(-1.2,-2,0);tag.rotation.z=-.25;hang.add(tag)
-   pad(tag,m.tagWhite,0,-30,0,18,52,1.8,2)
+   const tag=new T.Group();tag.position.set(-1.2,-2,0);hang.add(tag)
+   pad(tag,m.tagWhite,0,-30,0,21,52,1.8,2)
    const code=new T.Mesh(new T.PlaneGeometry(14,30),barcode());code.position.set(0,-34,.95);tag.add(code)
    const back=code.clone();back.position.z=-.95;back.rotation.y=pi;tag.add(back)
    add(tag,disc,m.slot,0,-7,.95,2.2,2.2,1)
@@ -217,11 +234,14 @@ export function setLamp(op,on){
  if(!op.lensFace)return
  op.lensFace.material=op.mats[on?1:0]
  const glass=op.lensFace.userData.glass
- if(glass)glass.material=materials().domeGlass[on?1:0]
+ if(glass){
+  glass.material=materials().domeGlass[on?1:0]
+  op.lensFace.userData.pilot.material=materials().lens.green[on?1:0]
+ }
 }
 export function setPressed(op,down,mix=1){if(!op.sel)op.head.position.z+=((down?op.travel:0)-op.head.position.z)*mix}
 export function setTurn(op,angle,mix=1){
  op.head.rotation.z+=(angle-op.head.rotation.z)*mix
  const tag=op.head.userData.tag
- if(tag)tag.rotation.z=-op.head.rotation.z
+ if(tag)tag.rotation.z=.54-op.head.rotation.z
 }

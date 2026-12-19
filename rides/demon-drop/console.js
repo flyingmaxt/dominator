@@ -3,7 +3,7 @@
 // block top right, an Allen-Bradley PanelView Plus 1000 in the middle and a row
 // of car buttons along the bottom. Labels are as photographed. What each
 // control does beyond its label, and the screen pages, are reconstructions.
-// The desk itself is 3D (desk.js). The side panel is a straight-on render of
+// The desk itself is 3D (desk.js). The side panel is an angled render of
 // the same model into this canvas; pointing at it works the 3D controls.
 export const consoleHTML=`<div class="ddc" id="ddc"><canvas id="ddPlate" role="img" aria-label="Operator desk"></canvas></div>`
 export const consoleCSS=`
@@ -16,7 +16,7 @@ export function lamps(s){
  const held=s.stationCars
  const L={
   ack:{flash:s.alarm},
-  reset:{flash:s.tripped&&!s.estop&&!s.lockout&&s.parkEnable},
+  reset:{flash:s.canReset},
   rideStart:{on:s.rideOn,flash:!s.rideOn&&s.run},
   rideStop:{on:!s.rideOn},
   stationStart:{on:s.stationOn,flash:!s.stationOn&&s.run},

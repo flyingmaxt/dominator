@@ -2,7 +2,17 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop runout end and tilt section
+## Latest session — Demon Drop operator desk
+
+Built on the quarter-turn tilt revision at `625bfcd`. [Current panel screenshot](docs/demon-drop-panel.png) · [43 proposed realism improvements](docs/demon-drop-realism.md). These proposals are a backlog. The next priority is a measured six-car circuit, including tyre reversal, the tilt and the empty return.
+
+- The player’s photo still defines all 17 controls. Keep the 3–2–1 layout on both sides of PANELVIEW ENABLE. `hardware.js` provides positions and keyboard bindings. In `desk.js` both cameras use the same physical model and touch regions. The side view uses an angled perspective and independent layer 1 lighting. Raycasts also catch the sides of the guards and key tag.
+- Rockwell 2711P-UM001K-EN-P confirms the touch-only PanelView Plus 1000 has a 329 × 248 mm front, 211 × 158 mm screen and 640 × 480 pixels. This supersedes the older dimensions below. The painter scales its logical 800 × 600 layout to the native bitmap. Only Login has a photo reference. The I/O page now shows tilt occupancy and home. REALISM.md links the manual.
+- `engine/ab800t.js` has revised guards, green dispatch lens assemblies, the hanging barcode tag, lockout handle and optional E-stop pull ring. Only the operator desk uses that ring. Exact catalog suffixes, travel, sounds, lamp timing and control logic are estimates. Dominator uses its own hardware copy.
+- Pointer contacts and key holds are tracked separately. Hold P or PANELVIEW ENABLE for touch, or click for the existing ten-second mouse allowance. Unrelated releases cannot cancel a hold. Blur, pause and job changes clear held inputs. ESTOP trips on press and needs a separate action to pull out. `sim.canReset` drives both the reset contact and its lamp. Check both attendant stops before resetting.
+- Validation covers the two attendant stops and unique shortcuts in `dd-tests.mjs`. For browser checks, start an operator shift with `?debug&quality=fast`, enlarge the panel, check all control centers with `__dd.view.pickPanel`, try Login with and without P, visit all four tabs, and test the E-stop, lockout and reset. Repeat with a narrow viewport and try holding PANELVIEW ENABLE with a second touch. Build with `node build.cjs` and commit `dist/DemonDrop.html` with edits.
+
+## Previous session — Demon Drop runout end and tilt section
 
 - Replaced the swing-and-45°-ramp return with the sequence a Demon Drop operator described: after the fin brakes, the drive tyres take the car past the tilt section onto the end drive tyres (`geo.overrun` 2.7 m), push it back onto the section, and the section flips down a quarter turn and sets the car upright on the pre-station track at `geo.landX`. The car drives out between the section's outboard side rails (z ±1.86, outside the 1.66 m body). The empty section then swings back up over 5 s.
 - `sim.js`: the `right` section now runs in seconds through `geo.transfer` {out, settle, back, flip}. `carPose` is a rigid quarter turn about the pivot (`geo.tiltX`, `geo.tiltY` = 0.6 m under the runout level). `tiltAngle(f)` is exported. `this.tilt` is 0 (up) to 1 (down). A release waits for `tilt<=0`, `sensed.tiltHome` reports the section-up prox. The flip waits for room at the landing. Events: `reverse` when pushed back, `tilt` when the flip starts (with a hydraulic sound). `geo.rampFoot` is now an alias for `landX`.

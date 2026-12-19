@@ -31,6 +31,8 @@ export function soundscape(){
  function play(k){
   if(!ac)return
   if(k==='ratchet'){pulse(3600,.034,.08);pulse(690,.026,.02,'triangle');return}
+  if(k==='selector'){pulse(3200,.028,.09);pulse(1250,.058,.18,'noise',.042);pulse(240,.052,.04,'triangle',.043);return}
+  if(k==='mushroom'){pulse(1450,.075,.22);pulse(165,.095,.09,'triangle');pulse(2100,.038,.11,'noise',.023);return}
   if(k==='button'){pulse(2400,.039,.16);pulse(330,.06,.06,'triangle');return}
   if(k==='brake'){pulse(1900,1.9,.21);pulse(1280,.66,.022,'sine',.1);return}
   if(k==='alarm'||k==='estop'){for(const t of [0,.28,.56])pulse(810,.22,.13,'square',t);return}
