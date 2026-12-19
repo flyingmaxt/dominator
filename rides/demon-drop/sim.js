@@ -214,6 +214,10 @@ export class DemonDrop{
  get stationCars(){return [0,1,2].map(k=>this.cars.find(c=>c.mode==='held'&&c.slot===k)||null)}
  get held(){return this.cars.filter(c=>c.mode==='held')}
  // A car is still rolling into a load position: the train is not yet in.
+ // A returned train that a fault has left short: no car is pulling in and
+ // maintenance is out or a fault is active. The operator then releases
+ // the cars already in with RESTRAINT RELEASE instead of waiting.
+ get heldUp(){return !this.arriving&&this.held.length<SLOTS&&this.held.some(c=>c.fresh)&&(!!this.tech||this.faults.some(f=>f.active&&f.id!=='wind'))}
  get arriving(){return this.cars.some(c=>c.mode==='return'&&c.target>=0)}
  occupied(sec){return this.cars.some(c=>c.sec===sec)}
  get waiting(){return this.cars.filter(c=>c.sec==='track'&&c.mode==='go')}
@@ -791,7 +795,7 @@ export class DemonDrop{
    if(gap<=.004){c.x=goal;c.v=0}else c.x=Math.max(goal,c.x-c.v*h)
    // Arrived in its load position.
    if(c.mode==='return'&&c.target>=0&&c.v===0&&Math.abs(c.x-want)<.01){
-    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.trace(c,'station');this.event('arrive');c.fresh=true
+    c.mode='held';c.slot=c.target;record(this,'CAR '+(c.id+1)+' IN POSITION '+(c.slot+1));this.trace(c,'station');this.event('arrive');c.fresh=true;c.arrivedAt=this.time
     if(this.proving===c){
      this.proving=null;this.proofPending=!!this.tech
      record(this,'PROOF RETURN VEH '+(c.id+1));radio(this,'Maint','Empty car returned. Proof run complete.')
@@ -1058,7 +1062,7 @@ export class DemonDrop{
    const pos=c=>this.stationCars.indexOf(c)
    // Returned riders: the harnesses release on their own once all three
    // cars are in. A car still locked after that is released by hand.
-   const locked=back.find(c=>!c.fresh&&c.seats.some(x=>x.locked&&x.p?.rode))
+   const locked=back.find(c=>(!c.fresh||this.heldUp&&this.time-c.arrivedAt>6)&&c.seats.some(x=>x.locked&&x.p?.rode))
    if(locked)return act('release',pos(locked))
    if(back.length)return
    // In a weather hold a loaded car does not leave: release it and the riders come off.

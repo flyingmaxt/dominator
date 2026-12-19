@@ -722,3 +722,26 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(moving>0);assert.equal(bad,0,'crew in the path of a moving car')
  console.log('Crew clear of moving cars passed.')
 }
+
+// A fault leaves the returning train short: its last car stops in the
+// brakes while the station is empty. The operator releases the two cars
+// already in by hand rather than keep the riders locked in until the third
+// car is recovered.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2,incidents:false})
+ let third=null,released=0,sawHeldUp=false
+ for(let t=0;t<900&&!released;t+=.05){
+  s.tick(.05)
+  if(!third&&s.cycles>=6&&!s.held.length&&s.cars.filter(c=>c.mode==='return'&&c.seats.some(x=>x.p)).length===2){
+   third=s.cars.find(c=>c.sec==='drop'&&c.seats.some(x=>x.p))
+   if(third)s.forceShort=true
+  }
+  if(third&&s.heldUp)sawHeldUp=true
+  if(sawHeldUp&&s.held.length===2&&s.held.every(c=>c.seats.every(x=>!x.p||!x.locked)))released=s.time
+ }
+ assert(third,'a loaded train came round');assert(sawHeldUp,'the train came back short');assert(released,'both cars released by hand')
+ assert(third.mode!=='held'&&s.faults.some(f=>f.active&&f.id==='short'),'the third car is still held up')
+ assert(s.history.some(e=>/^CAR \d RESTRAINT RELEASE$/.test(e.message)))
+ assert.equal(conductPoints(s),0)
+ console.log('Manual release of a short train passed.')
+}
