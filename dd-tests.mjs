@@ -677,3 +677,20 @@ const ready=s=>s.held.length===3&&s.held.every(c=>c.loaded)&&!s.boarding&&!s.mar
  assert(s.handSignal('fist',0)!==false,'fist after a loose article')
  console.log('Routine harness push without a fist passed.')
 }
+
+// No radio between the booth and the platform: only hand signals. The phone
+// log (radio) carries maintenance, Park Ops and supervisor calls only.
+{
+ const allowed=new Set(['Maint','Park Ops','Lead','Scenario'])
+ for(const settings of [{faultRate:3},{weather:'storm'},{crowd:1.4}]){
+  const s=newShift({role:'staff',hour:13,...settings})
+  for(let t=0;t<1500;t+=.1){
+   s.tick(.1)
+   if(s.held.length&&s.crews[0].signal==='clear'&&Math.random()<.002)s.repeatSignal(0)
+  }
+  s.handover()
+  const bad=s.radio.filter(r=>!allowed.has(r.from))
+  assert.equal(bad.length,0,'booth or platform call on the phone: '+JSON.stringify(bad[0]))
+ }
+ console.log('No booth-platform radio passed.')
+}
