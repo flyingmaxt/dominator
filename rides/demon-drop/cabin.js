@@ -22,11 +22,12 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   g.save()
   if(far){g.translate(w,0);g.scale(-1,1)}
   const grad=g.createLinearGradient(0,0,w,h)
-  grad.addColorStop(0,'#161c25');grad.addColorStop(.54,'#234659');grad.addColorStop(1,'#169bcc')
+  // Teal body, as on the cars in the park videos.
+  grad.addColorStop(0,'#0d4f53');grad.addColorStop(.5,'#178f92');grad.addColorStop(1,'#2bb7b8')
   g.fillStyle=grad;g.fillRect(0,0,w,h)
-  g.strokeStyle='#52b9e4';g.lineWidth=8;g.beginPath();g.moveTo(128,h);g.lineTo(128,44);g.stroke()
+  g.strokeStyle='#5fd3d2';g.lineWidth=8;g.beginPath();g.moveTo(128,h);g.lineTo(128,44);g.stroke()
   for(let i=0;i<12;i++){
-   g.fillStyle=i%2?'#97d9ec':'#3690b7'
+   g.fillStyle=i%2?'#9fe6e3':'#2a9fa2'
    g.beginPath();g.moveTo(86+i*9,520);g.lineTo(102+i*8,47+i*22);g.lineTo(119+i*7,480);g.fill()
   }
   g.restore()
@@ -46,9 +47,9 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
  const skin=new T.ShapeGeometry(outline,20)
  const header=canvasTex(1024,148,(g,w,h)=>{
   const grad=g.createLinearGradient(0,0,0,h)
-  grad.addColorStop(0,'#121c28');grad.addColorStop(1,'#1f7790');g.fillStyle=grad;g.fillRect(0,0,w,h)
-  g.textAlign='center';g.font='bold italic 112px Georgia,serif';g.strokeStyle='#16354c';g.lineWidth=10;g.strokeText('Dorney Park',w/2,112)
-  g.fillStyle='#f2f2e7';g.fillText('Dorney Park',w/2,112)
+  grad.addColorStop(0,'#2f86c2');grad.addColorStop(1,'#7fc0e6');g.fillStyle=grad;g.fillRect(0,0,w,h)
+  g.textAlign='center';g.font='bold italic 118px Arial Black,Arial,sans-serif';g.strokeStyle='#1b4f86';g.lineWidth=12;g.strokeText('Dorney Park',w/2,116)
+  g.fillStyle='#ffffff';g.fillText('Dorney Park',w/2,116)
  })
  const banner=mat(0xffffff,.08,.48,{map:header})
  const panel=new T.Group(),pad=new T.Group()
@@ -170,6 +171,21 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   pin(silver,x,.01,.158,.051,.012,'z',16,pad)
  }
  block(black,0,-.605,.357,.313,.109,.121,.052,pad)
+ // Rider notices on the inside of the front railing, as in the on-ride
+ // videos: yellow, Demon Drop logo tags, two lines of instruction.
+ const notice=mat(0xffffff,0,.6,{map:canvasTex(640,224,(g,w,h)=>{
+  g.fillStyle='#6b1d10';g.fillRect(0,0,w,h);g.fillStyle='#f4c430';g.fillRect(8,8,w-16,h-16)
+  for(const x of [16,w-136]){g.fillStyle='#1a1a1a';g.fillRect(x,20,120,52);logo(g,x+4,24,112,44,'car')}
+  g.fillStyle='#8a1d12';g.textAlign='center';g.font='bold 62px Arial Black,Arial,sans-serif';g.fillText('ATTENTION!',w/2,72)
+  g.fillStyle='#1a1a1a';g.font='bold 36px Arial,sans-serif';g.fillText('Sit Upright In Seat At All Times',w/2,136);g.fillText('Keep Head and Shoulders Against Seat',w/2,186)
+ })})
+ for(const z of [-.82,.82]){const n=push(panel,new T.PlaneGeometry(.52,.18),notice,D-.1,.5,z);n.rotation.y=-pi/2}
+ // DO NOT TOUCH stickers on the back plate.
+ const touch=mat(0xffffff,0,.55,{map:canvasTex(256,192,(g,w,h)=>{
+  g.fillStyle='#f4f2ec';g.fillRect(0,0,w,h);g.fillStyle='#c4161c';g.fillRect(14,14,w-28,h-28)
+  g.fillStyle='#ffffff';g.textAlign='center';g.font='bold 62px Arial Black,Arial,sans-serif';g.fillText('DO NOT',w/2,88);g.fillText('TOUCH',w/2,156)
+ })})
+ for(const z of [-.62,.62]){const n=push(panel,new T.PlaneGeometry(.16,.12),touch,-.213,1.05,z);n.rotation.y=-pi/2}
  const rigid=pack(panel),hoop=pack(pad)
  return id=>{
   const car=rigid.clone()

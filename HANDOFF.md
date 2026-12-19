@@ -2,7 +2,15 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop tower-top CCTV
+## Latest session — Demon Drop matched to park videos
+
+YouTube was allowed for this repository through a personal `dominator` environment (`www.youtube.com`, `i.ytimg.com`). Video downloads are refused by YouTube's bot check from cloud servers. The references are therefore each video's thumbnail and its stills at about 25%, 50% and 75% of the way through, for 12 Demon Drop videos (on-ride POV, off-ride and a review), 48 frames in all. What changed to match them:
+- **Turquoise steel.** The tower, track structure, station steel, fence posts and rails were blue and are now turquoise. `towerC` is 0x1aa6aa; the structure.js `edge`/`deep`/`joint` and the grating are retinted. The videos read about rgb(25–45, 190–230, 190–240), and the game uses less saturated values.
+- **Station.** Dark roof and trim (0x34393d / 0x2b2f33) on teal posts and fascia. The station fence has black pickets between teal posts and rails.
+- **Cars.** The teal side wrap with the orange Demon Drop logo. A bright blue interior header with white bold italic "Dorney Park". Two yellow "ATTENTION! Sit Upright In Seat At All Times / Keep Head and Shoulders Against Seat" signs on the inside of the front railing, as in the POV frames. Red DO NOT TOUCH stickers on the back plate.
+- **Tower-top CCTV** moved to where the POV frames show it: a white box housing with a dome lens on a teal post and arm off the top landing, just ahead of the car's front-left at rider head height, with its cable along the arm and down the post.
+
+## Previous session — Demon Drop tower-top CCTV
 
 - **Camera** (`view.js`, `camAt`/`camAim`): mounted on an arm off the front crown column at the −z side, ahead of and above the car waiting to drop. It looks back at the four riders' faces and clears the car on its transfer and its fall.
 - **Booth monitor**: a small screen on a pedestal at the right of the desk (the car side), turned toward the operator. It shows the feed from a 400×300 render target, refreshed about nine times a second. The feed renders only in the operator's post view or the free camera. The caption is camera name and clock only (`CAM 03 TOWER TOP hh:mm:ss`), the same rule as Dominator's CCTV.

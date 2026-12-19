@@ -74,7 +74,9 @@ export function view(canvas){
   if(!mats.has(k)){const mat=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});if(prof)weather(mat,{...prof,seed:c%13});mats.set(k,mat)}
   return mats.get(k)
  }
- const towerC=0x277f9a,trackC=0x444649,galv=0x9aa3a7,yellow=0xf0c22e,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
+ // Turquoise steel, sampled from 2023-24 park videos and toned down for
+ // their oversaturation.
+ const towerC=0x1aa6aa,trackC=0x444649,galv=0x9aa3a7,yellow=0xf0c22e,concreteC=0xbab5ab,brakeC=0x737b82,rubber=0x18191b
  const box=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,16),cyl8=new T.CylinderGeometry(1,1,1,8)
  function B(p,c,x,y,z,w,h,d,{r=.55,m=.25,prof=paint,shadow=true}={}){
   const o=new T.Mesh(box,typeof c==='object'?c:M(c,r,m,prof));o.position.set(x,y,z);o.scale.set(w,h,d)
@@ -245,7 +247,7 @@ export function view(canvas){
  // lacing, propped by portal frames and struts to the tower.
  const track=new T.Group();world.add(track)
  const curveAt=(a,off)=>[Cx-(R+off)*Math.cos(a),Cy-(R+off)*Math.sin(a)]
- const deepRail=0x23556b,N=60
+ const deepRail=0x167478,N=60
  for(let i=0;i<N;i++){
   const a0=i/N*pi/2,a1=(i+1)/N*pi/2
   const [x0,y0]=curveAt(a0,RAIL),[x1,y1]=curveAt(a1,RAIL)
@@ -376,7 +378,7 @@ export function view(canvas){
  }
  for(const z of [-fenceZ+.08,fenceZ-.08])B(station,yellow,(deckX0+deckX1)/2,deckTop+.004,z,deckX1-deckX0,.01,.08,{shadow:false})
  // Fences.
- const rail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(station,galv,[x0,deckTop+h,z0],[x1,deckTop+h,z1],.045,.045,{round:true,prof:metal,shadow:false});beam(station,galv,[x0,deckTop,z0],[x0,deckTop+1.1,z0],.055,.055,{round:true,prof:metal});beam(station,galv,[x1,deckTop,z1],[x1,deckTop+1.1,z1],.055,.055,{round:true,prof:metal})}
+ const rail=(x0,z0,x1,z1)=>{for(const h of [.5,1.07])beam(station,towerC,[x0,deckTop+h,z0],[x1,deckTop+h,z1],.045,.045,{round:true,prof:metal,shadow:false});beam(station,towerC,[x0,deckTop,z0],[x0,deckTop+1.1,z0],.055,.055,{round:true});beam(station,towerC,[x1,deckTop,z1],[x1,deckTop+1.1,z1],.055,.055,{round:true})}
  for(const z of [-fenceZ,fenceZ]){
   let x=deckX0
   for(let k=0;k<3;k++){const g0=gateX(k)-.7;for(let a=x;a<g0-.01;a+=Math.min(2.2,g0-a))rail(a,z,Math.min(g0,a+2.2),z);x=gateX(k)+.7}
@@ -473,13 +475,14 @@ export function view(canvas){
  // Guard pickets, non-slip surface strips and the load box boundary.
  for(const z of [-fenceZ,fenceZ]){
   for(let x=deckX0;x<deckX1;x+=.115)if(slots.every((_,k)=>Math.abs(x-gateX(k))>.76))
-   B(station,0x286582,x,deckTop+.58,z,.023,.985,.023)
+   B(station,0x17191b,x,deckTop+.58,z,.023,.985,.023)
  }
  // Covered walkways along both sides, as in the park photographs: a flat
  // blue canopy on blue posts with curved brackets, a deep fascia with a
  // white cornice and dentil course, a corner turret and a dome skylight.
- const stBlue=0x2c6f92,stDark=0x1f5674,cornice=0xe9ecea
- const roof=new T.MeshStandardMaterial({color:0x3a7f9f,roughness:.6,side:T.DoubleSide})
+ // Teal steel under a dark roof, as in the park videos.
+ const stBlue=0x1aa6aa,stDark=0x137a7e,cornice=0x2b2f33
+ const roof=new T.MeshStandardMaterial({color:0x34393d,roughness:.7,side:T.DoubleSide})
  const cx=(deckX0+deckX1)/2,cl=deckX1-deckX0+.6,cy=lowY+2.82
  // Outer posts on the fence line, inner posts near the platform edge; the
  // roof spans the platform between them and stops short of the track bed.
@@ -596,12 +599,20 @@ export function view(canvas){
  // CCTV camera at the top of the tower: on an arm off the front crown column,
  // ahead of and above the car waiting to drop, looking back at the riders'
  // faces so the operator can watch them before each release.
- const camAt=V(dropX+2.4,top+2.25,-1.8),camAim=V(dropX+.62,top+1.15,0)
- {const col=V(dropX+.62,top+2.25,-2.38)
-  beam(tower,towerC,[col.x,col.y,col.z],[camAt.x-.12,camAt.y+.12,camAt.z],.09,.09)
+ // As in the riders' videos: a white box housing with a dome lens on a teal
+ // post and arm off the top landing, just ahead of the car's front-left
+ // corner at about rider head height, the lens facing the seats.
+ const camAt=V(dropX+2.35,top+1.4,-1.3),camAim=V(dropX+.6,top+1.3,.15)
+ {const post=V(dropX+1.2,top-.1,-1.98)
+  B(tower,towerC,post.x,(post.y+camAt.y+.1)/2,post.z,.1,camAt.y+.1-post.y,.1)
+  beam(tower,towerC,[post.x,camAt.y-.14,post.z],[camAt.x,camAt.y-.14,camAt.z],.08,.08)
+  B(tower,towerC,camAt.x,camAt.y-.07,camAt.z,.08,.14,.08)
+  beam(tower,0x202326,[camAt.x,camAt.y-.2,camAt.z],[post.x+.06,camAt.y-.2,post.z+.06],.012,.012,{round:true,shadow:false})
+  beam(tower,0x202326,[post.x+.06,camAt.y-.2,post.z+.06],[post.x+.06,top+.1,post.z+.06],.012,.012,{round:true,shadow:false})
   const head=new T.Group();head.position.copy(camAt);head.lookAt(camAim);head.userData.keep=true;tower.add(head)
-  B(head,0xe9ecee,0,0,0,.16,.15,.36,{r:.4,m:.2});B(head,0x14171a,0,0,.185,.12,.1,.014)
-  B(head,0xe9ecee,0,.095,.03,.2,.014,.42,{r:.4,m:.2});B(head,0x5d6468,0,-.11,-.05,.06,.08,.06)}
+  B(head,0xe6e8e6,0,0,0,.2,.2,.12,{r:.4,m:.15})
+  for(const sx of [-1,1])for(const sy of [-1,1])B(head,0x9aa0a3,sx*.08,sy*.08,.062,.015,.015,.006)
+  const dome=new T.Mesh(new T.SphereGeometry(.05,16,10,0,2*pi,0,pi/2),new T.MeshStandardMaterial({color:0x2a2d30,roughness:.1,metalness:.4}));dome.rotation.x=pi/2;dome.position.z=.06;head.add(dome)}
  // The booth monitor: a small screen on a stand at the right of the desk,
  // turned toward the operator, showing the tower-top feed with its caption.
  const feed=new T.WebGLRenderTarget(400,300,{depthBuffer:true});feed.texture.colorSpace=T.SRGBColorSpace

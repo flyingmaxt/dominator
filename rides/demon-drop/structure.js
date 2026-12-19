@@ -3,7 +3,7 @@ import * as T from 'three'
 import {logo} from './artwork.js'
 const pi=Math.PI,V=(...v)=>new T.Vector3(...v)
 export function structure({B,beam,M,wheel,canvasTex,towerC,trackC,galv,metal,concrete}){
- const edge=0x408eaa,deep=0x185671,joint=0x276f89,steel=0x555a60
+ const edge=0x3bbdc0,deep=0x147a7e,joint=0x1c9497,steel=0x555a60
  const bolt=M(0x879298,.43,.59,metal),hex=new T.CylinderGeometry(1,1,1,6)
  const line=(p,c,a,b,r=.021)=>beam(p,c,a,b,r,r,{round:true,shadow:false})
  const nut=(p,x,y,z,r=.016,dir='z')=>{
@@ -63,7 +63,7 @@ export function structure({B,beam,M,wheel,canvasTex,towerC,trackC,galv,metal,con
    for(let i=0;i<h;i+=28)g.fillRect(0,i,w,4)
   })
   mesh.wrapS=mesh.wrapT=T.RepeatWrapping;mesh.repeat.set(1.4,1)
-  const grate=new T.MeshStandardMaterial({color:0x65adbf,map:mesh,roughness:.58,metalness:.38,alphaTest:.36,side:T.DoubleSide})
+  const grate=new T.MeshStandardMaterial({color:0x6cc3c5,map:mesh,roughness:.58,metalness:.38,alphaTest:.36,side:T.DoubleSide})
   const z=-z0-.79,n=8,h=(top-.46)/n,L=x0-.32,R=x1+.32
   for(let i=0;i<=n;i++){
    const y=.46+h*i,d=i%2?1:-1,x=d>0?R:L,u=x+d*.602
