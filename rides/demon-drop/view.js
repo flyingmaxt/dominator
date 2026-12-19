@@ -718,7 +718,7 @@ export function view(canvas){
   const g=new T.Mesh(new T.SphereGeometry(.22,18,12),globeMat());g.position.set(x,3.36,z);g.userData.keep=true;world.add(g);lightStrips.push(g)
  }
  const arch=canvasTex(1024,256,(g,w,h)=>{
-  g.fillStyle='#133648';g.fillRect(0,0,w,h);logo(g,65,22,894,198)
+  g.fillStyle='#111214';g.fillRect(0,0,w,h);logo(g,65,22,894,198)
  })
  // Entrance pavilion where the queue leaves the midway: teal posts and a
  // ribbed teal hip roof, as in the park footage, with the ride sign on the front.
@@ -732,12 +732,34 @@ export function view(canvas){
   for(const dx of [-hw,hw])B(world,towerC,px+dx,eave,pz,.14,.22,2*hd+.2,{m:.3})
   const ribs=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#1b9ea2';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='#27b9bc';g.fillRect(x,0,5,h);g.fillStyle='#137377';g.fillRect(x+5,0,2,h)}})
   ribs.wrapS=ribs.wrapT=T.RepeatWrapping;ribs.repeat.set(4,1)
-  const roof=new T.Mesh(new T.ConeGeometry(1,1,4,1,true),new T.MeshStandardMaterial({color:0xbfdcdc,map:ribs,roughness:.75,metalness:.15,side:T.DoubleSide,flatShading:true}))
-  roof.rotation.y=pi/4;roof.scale.set((hw+.45)*Math.SQRT2,1.45,(hd+.45)*Math.SQRT2);roof.position.set(px,eave+.11+.72,pz);roof.castShadow=true;roof.userData.keep=true;world.add(roof)
-  B(world,cornice,px,eave+.13,pz,2*hw+.95,.06,2*hd+.95,{r:.5,m:.2})
-  B(world,cornice,px,eave+1.6,pz,.06,.22,.06,{m:.4})
-  const entrance=new T.Mesh(new T.PlaneGeometry(3.4,.82),new T.MeshStandardMaterial({map:arch}));entrance.position.set(px+hw+.09,eave-.42,pz);entrance.rotation.y=pi/2;entrance.userData.keep=true;world.add(entrance)
-  const back=entrance.clone();back.position.x=px-hw-.09;back.rotation.y=-pi/2;world.add(back)
+  const tin=new T.MeshStandardMaterial({color:0xbfdcdc,map:ribs,roughness:.75,metalness:.15,side:T.DoubleSide,flatShading:true})
+  const bx=hw+.45,bz=hd+.45,y0=eave+.13
+  // Lower hip roof, a glazed lantern, then a small hip cap with finials, as
+  // in the entrance footage.
+  const lower=new T.Mesh(new T.CylinderGeometry(.42,1,1,4,1,true),tin)
+  lower.rotation.y=pi/4;lower.scale.set(bx*Math.SQRT2,1,bz*Math.SQRT2);lower.position.set(px,y0+.5,pz);lower.castShadow=true;lower.userData.keep=true;world.add(lower)
+  const lx=bx*.42,lz=bz*.42
+  B(world,0x1d3a40,px,y0+1.22,pz,2*lx-.12,.44,2*lz-.12,{r:.1,m:.5})
+  for(const sx of [-1,1])for(const sz of [-1,1])B(world,towerC,px+sx*(lx-.08),y0+1.22,pz+sz*(lz-.08),.07,.46,.07)
+  for(const a of [-.5,0,.5]){B(world,towerC,px+(lx-.055),y0+1.22,pz+a*lz,.03,.44,.05);B(world,towerC,px-(lx-.055),y0+1.22,pz+a*lz,.03,.44,.05)}
+  const cap=new T.Mesh(new T.ConeGeometry(1,1,4,1,true),tin)
+  cap.rotation.y=pi/4;cap.scale.set((lx+.15)*Math.SQRT2,.62,(lz+.15)*Math.SQRT2);cap.position.set(px,y0+1.44+.31,pz);cap.castShadow=true;cap.userData.keep=true;world.add(cap)
+  B(world,cornice,px,y0+1.45,pz,2*lx+.32,.05,2*lz+.32,{r:.5,m:.2})
+  B(world,cornice,px,y0,pz,2*bx+.1,.06,2*bz+.1,{r:.5,m:.2})
+  for(const [fx,fz,fy] of [[0,0,y0+2.06],[0,-lz,y0+1.5],[0,lz,y0+1.5]]){
+   B(world,0x2a2e31,px+fx,fy+.2,pz+fz,.035,.4,.035,{m:.5})
+   const f=new T.Mesh(new T.SphereGeometry(.045,10,8),new T.MeshStandardMaterial({color:0x2a2e31,metalness:.5,roughness:.4}));f.position.set(px+fx,fy+.42,pz+fz);f.userData.keep=true;world.add(f)
+  }
+  // Slatted teal frieze under the eaves.
+  for(const dz of [-hd,hd])for(let x=px-hw+.12;x<px+hw;x+=.12)B(world,stDark,x,eave-.27,pz+dz,.04,.32,.03,{shadow:false})
+  for(const dx of [-hw,hw])for(let z=pz-hd+.12;z<pz+hd;z+=.12)B(world,stDark,px+dx,eave-.27,z,.03,.32,.04,{shadow:false})
+  for(const dz of [-hd,hd])B(world,towerC,px,eave-.45,pz+dz,2*hw,.06,.1)
+  for(const dx of [-hw,hw])B(world,towerC,px+dx,eave-.45,pz,.1,.06,2*hd)
+  // The ride sign stands on the front slope of the roof: black board, logo lettering.
+  const sx=px+bx*.8,sy=y0+.88
+  B(world,0x111214,sx-.06,sy,pz,.1,.95,3.5,{r:.4,m:.3})
+  for(const dz of [-1.1,1.1])beam(world,0x2a2e31,[sx-.12,sy-.1,pz+dz],[px+bx*.45,y0+.62,pz+dz],.05,.05)
+  const entrance=new T.Mesh(new T.PlaneGeometry(3.4,.85),new T.MeshStandardMaterial({map:arch,emissive:0xffffff,emissiveMap:arch,emissiveIntensity:.12}));entrance.position.set(sx-.005,sy,pz);entrance.rotation.y=pi/2;entrance.userData.keep=true;world.add(entrance)
   // Hazard-striped bollard at the pavilion corner, as at the park.
   const haz=canvasTex(64,256,(g,w,h)=>{g.fillStyle='#f2c200';g.fillRect(0,0,w,h);g.fillStyle='#141414';for(let y=-64;y<h;y+=48){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+40);g.lineTo(w,y+64);g.lineTo(0,y+24);g.fill()}})
   const bol=new T.Mesh(new T.CylinderGeometry(.08,.08,1.15,16),new T.MeshStandardMaterial({map:haz,roughness:.6}));bol.position.set(px+hw+.6,.575,pz-hd-.2);bol.castShadow=true;bol.userData.keep=true;world.add(bol)}

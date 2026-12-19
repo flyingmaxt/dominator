@@ -16,6 +16,7 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
  const mat=(color,metalness=.3,roughness=.5,opts={})=>new T.MeshStandardMaterial({color,metalness,roughness,...opts})
  const alloy=mat(0xd1d3ce,.53,.41),silver=mat(0xe4ebea,.75,.32),frame=mat(0xe6e6df,.24,.49)
  const black=mat(0x14181c,.05,.46),trim=mat(0x252a31,.21,.55),tire=mat(0x262322,.01,.8)
+ const backPaint=mat(0x1c1f22,.35,.5),stainless=mat(0xa9afb1,.72,.34)
  const steel=mat(0x666b6d,.66,.43),rust=mat(0x775340,.38,.79)
  // Mirror the wrap and the angle of the print, leaving the lettering legible.
  const wrap=far=>mat(0xffffff,.23,.41,{map:canvasTex(768,1024,(g,w,h)=>{
@@ -83,7 +84,9 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
   return combined
  }
  // Backplate, roof lip, underframe and perforated kick plate.
- block(frame,-.085,H/2,0,.25,H,3.29,.02)
+ // Brushed stainless back plate with stiffeners (on-ride footage), between
+ // black corner posts (station footage).
+ block(stainless,-.085,H/2,0,.25,H,3.29,.02)
  block(alloy,.44,H-.136,0,1.02,.067,3.34,.016)
  block(silver,.943,H-.153,0,.046,.105,3.35,.009)
  block(steel,.27,H-.238,0,.38,.12,3.23)
@@ -96,7 +99,7 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
  for(const y of [.08,.367,.665])block(alloy,D-.115+y*.16,y,0,.052,.054,3.33,.007)
  for(let z=-1.63;z<1.65;z+=.043)block(silver,D-.061,.36,z,.022,.594,.013).rotation.z=-.16
  for(const z of [-1.63,0,1.63])block(alloy,D-.06,.365,z,.07,.643,.055).rotation.z=-.16
- for(const z of [-.45,.45])block(silver,-.467,1.16,z,.34,2.05,.025)
+ for(const z of [-.45,.45])block(stainless,-.467,1.16,z,.34,2.05,.025)
  for(const x of [.35,1.35]){block(steel,x,-.125,0,.36,.14,.26);pin(tire,x,-.188,0,.117,.12)}
  for(const d of [-1,1]){
   const z=d*W
@@ -119,8 +122,8 @@ export function cabinKit({canvasTex,label,seatZ,seatX,W,CAR_H:H,CAR_D:D}){
     for(const x of [.012,1.335-y*.256])pin(steel,x,y,z+a*.035,.009,.012,'z',6)
    }
   }
-  block(alloy,-.215,1.19,z,.326,2.4,.09)
-  block(frame,-.21,1.19,z+d*.05,.282,2.4,.018)
+  block(backPaint,-.215,1.19,z,.326,2.4,.09)
+  block(backPaint,-.21,1.19,z+d*.05,.282,2.4,.018)
   for(let i=0;i<19;i++)pin(steel,-.305,.05+i*.125,z+d*.063,.008,.009,'z',6)
   for(const y of [.263,2.184]){
    block(steel,-.3,y,d*1.463,.17,.34,.348)
