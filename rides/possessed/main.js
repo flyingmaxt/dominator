@@ -145,6 +145,7 @@ function status(s){
  else if(s.away){title='Train in cycle · pass '+Math.min(5,tr.pass+1)+' of 5';hint=tr.phase==='creep'?'Creeping back to the mark.':tr.phase==='return'?'Braking back into the station.':'Launching between the spikes.'}
  else if(!s.home&&op){title='Train off its mark';hint='Turn MAN/AUTO to MAN (M), press HOME POSITION (H), then back to AUTO.'}
  else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then RIDE RESET.':op?'Clear the cause, then RIDE RESET (K). PUMP ON (P) restarts the pump.':'The operator is working the fault.'}
+ else if(op&&s.home&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&s.all.some(x=>!x.p&&x.locked)&&!s.all.some(x=>x.p&&!x.p.rode)){title='Harnesses closed';hint='The crew closed the empty harnesses. Press HARNESS RELEASE (R) before opening the gates for the next riders.'}
  else if(s.all.some(x=>x.locked&&x.p?.rode)){title='Train home';hint=op?'Press HARNESS RELEASE (R), then open the exit gate (X) and the entrance gates (G).':'The booth releases the harnesses.'}
  else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Close both gate selectors when the riders are seated and the platform is clear.':'Riders swapping.'}
  else if(inh.length){title='Not ready';hint=inh[0]+(s.signals.some(x=>x.state==='clear')?'':' · attendants checking harnesses')}

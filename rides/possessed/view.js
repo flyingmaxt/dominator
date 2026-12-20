@@ -272,7 +272,11 @@ export function view(canvas){
  const deskTilt=.55
  deskFace.position.set(-bw/2+.48,.98,-.15);deskFace.rotation.set(0,pi/2,0);deskFace.rotateX(-pi/2+deskTilt)
  booth.add(deskFace)
- B(booth,0x5d6266,-bw/2+.45,.47,-.15,.55,.94,deskW+.06)
+ // Housing: a sloped top under the face, on a cabinet.
+ const lid=B(booth,0x5d6266,0,0,0,deskW+.06,deskH+.06,.05)
+ lid.quaternion.copy(deskFace.quaternion);lid.position.copy(deskFace.position).add(V(0,0,-.03).applyQuaternion(deskFace.quaternion))
+ const lowY=deskFace.position.y-Math.cos(deskTilt)*deskH/2
+ B(booth,0x5d6266,-bw/2+.48,lowY/2,-.15,Math.sin(deskTilt)*deskH+.04,lowY,deskW+.06)
  const opSpot=V(bo.x-bw/2+1.05,floorY,bo.z-.15)
 
  // ---- The train.
@@ -338,11 +342,13 @@ export function view(canvas){
  function camera(s,role){
   cam.fov=55
   if(mode==='booth'){
-   const e=V(opSpot.x+.05,floorY+1.66,opSpot.z)
+   // Standing back from the desk: the whole desk below, the platform
+   // through the window above it.
+   const e=V(opSpot.x+.38,floorY+1.68,opSpot.z)
    cam.position.copy(e)
-   const yaw=-pi/2+look.yaw,pitch=-.32+look.pitch
+   const yaw=-pi/2+look.yaw,pitch=-.5+look.pitch
    cam.lookAt(e.x+Math.sin(yaw)*Math.cos(pitch),e.y+Math.sin(pitch),e.z+Math.cos(yaw)*Math.cos(pitch))
-   cam.fov=62*look.dist**.3
+   cam.fov=Math.max(66,2*Math.atan(Math.tan(.5)/cam.aspect)*180/pi)*look.dist**.3
   }else if(mode==='platform'){
    // The attendant's own eyes; anyone else stands at the front of the
    // load side, a step behind the attendant's post.

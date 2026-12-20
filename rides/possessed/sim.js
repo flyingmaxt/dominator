@@ -234,7 +234,8 @@ export class Possessed{
   if(this.faultRate<=0||this.away)return
   // Equipment faults, rare: a harness switch that fails to make, a gate
   // that is not proven closed, the pump tripping.
-  if(Math.random()<dt*this.faultRate/3600*4){
+  // About one every 45 minutes in the station at rate 1.
+  if(Math.random()<dt*this.faultRate/2700){
    const pick=Math.random()
    if(pick<.45){
     if(this.fault('switch'))return

@@ -92,6 +92,26 @@ The photos establish the visible details. These parts of the simulation remain e
 
 See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measurements, remaining limits and coverage of all [43 priorities](docs/demon-drop-realism.md).
 
+## Possessed: what is sourced and what is assumed
+
+- **Published figures** (RCDB, Coasterpedia, pasted by the player): Intamin Impulse, Twist & Spike (56 m) model; 629.9 ft of track; 185 ft high; 70 mph; 90° spikes; a twisted vertical spike and a straight vertical spike; a multi-pass LIM launch; the train crosses the station five times per cycle; one train of seven cars, two across in two rows, 28 riders; yellow track and aqua supports. Height limits 52 in and 78 in are from the park's attraction page (sixflags.com/dorneypark/attractions/possessed).
+- **From the three videos the player uploaded** (front-seat POV, off-ride, station):
+  - The train leaves forwards towards the twisted spike. Frame-to-frame motion in the POV puts the first stop 6.75 s after the train starts to move, then a turn every 8.85, 9.1, 9.0 and 9.0 s. The motion falls smoothly to a single minimum at each top and rises again. There is no flat stretch, so the train is not held at the top of the straight spike.
+  - After the last climb of the twisted spike the train comes back into the station and creeps; it is still moving slowly when the video ends 13 s later.
+  - The station: the load side has a row of silver row gates and a grey block building at the front; the exit side has yellow railings and a shelf of grey bins; the booth is at the front of the exit side, with grey siding, teal corner posts and a big window facing down the platform. The train hangs under a yellow truss girder; the roof is on aqua columns. The cars have magenta frames, purple seats and orange over-the-shoulder harnesses.
+- **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo: TROUBLE (only "…BLE" shows), LAMP TEST (only "…ST" shows) and DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
+- **Estimated:**
+  - the pull-up radius, transitions, the quarter-turn twist and its direction, the hooked tops, the support layout;
+  - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing (within about half a second a pass);
+  - the brakes, the creep speed and the E-stop behaviour.
+  The last pass is capped at 67 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
+- **Operations are game assumptions:**
+  - what each lamp means, and that the harnesses lock themselves as they are pulled down;
+  - that HARNESS RELEASE opens all 28 at once, and that the PLC holds the gates shut while the train is away;
+  - the two attendants each checking one side and signalling with a thumbs up, the row-lane grouping, bins on the way in;
+  - the fault list (a harness switch, a gate not proven, pump pressure, high wind), the wind limit, the queue layout and every dimension.
+  The player has not yet confirmed any Possessed procedure.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

@@ -231,6 +231,20 @@ Open `dist/DemonDrop.html` offline or use the ride selector. The model has six f
 - **Closing.** Finish loading the last group even if it has fewer than four people. If empty cars block the last riders from reaching the platform, check the empty seats and dispatch the cars on the all clear. The shift ends after the final passengers unload.
 - **Career.** Demon Drop adds two posts to the shared career. Clocking in for a shift on the other ride opens that ride's page.
 
+## Possessed
+
+[Play Possessed](https://flyingmaxt.github.io/dominator/dist/Possessed.html)
+
+Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Intamin Impulse (Twist & Spike) at Dorney Park: a suspended U shuttle with 629.9 ft of track, 185 ft spikes, a twisted front spike and a straight rear spike, and one train of seven cars with two rows of two (28 riders). Height limits are 52 to 78 inches. Possessed is not on the career yet.
+
+- **The cycle.** Linear induction motors line the flat track through the station. The train leaves forwards, up the twisted spike, and turns at the top of a spike every 9 seconds: straight, twisted, straight, twisted. That is five passes and five crossings of the station after it leaves. On the return the stators brake it, the brake fins trim it, and it creeps back to its mark about a minute after dispatch. The timing is fitted to a front-seat video. The simulated train tops out at about 67 mph rather than the published 70 mph (see REALISM.md).
+- **Operator.** Work the desk in the booth view (click the 3D desk) or in the side panel. Its layout is based on the photographed Vertical Velocity desk, without its guarded second dispatch button. When the train is home, press **HARNESS RELEASE** (R) and turn **EXIT GATE** (X) and **ENTRANCE GATES** (G) to OPEN. Close both once the riders are seated and the old ones are out. The attendants check every harness and give you the thumbs up. **DISPATCH** (D) lights only when the PLC sees every harness locked, both gates closed, the train home, the pump running and auto mode. Dispatching without both thumbs up is written up.
+- **Stops and recovery.** Either mushroom (Esc) is an emergency stop. The stators drop out and the spring-applied brake fins in the station catch the train as it swings back through. Pull the mushrooms out (click or C), turn **RIDE RESET** (K), and if the train stopped off its mark, turn **MAN/AUTO** to MAN (M), press **HOME POSITION** (H) and return to AUTO. **PUMP ON** (P) restarts the hydraulic pump after a pressure trip. The jog buttons move the train slowly in MAN.
+- **Screen.** The PanelView 550 has five pages: Main, Harness, Alarms, Cycle and Events. Use keys 1 to 5, or click the screen in the side panel.
+- **Station.** Guests wait two to a row behind fourteen silver row gates on the load side. Loose articles go in the bins on the exit side before guests sit. Riders pull their harness down; it locks as it goes down. On the way out they collect their bins and leave through the exit gate at the rear.
+- **Attendant.** As load attendant, check seat 1 of every row with the Row buttons, including empty seats. Then give the thumbs up, or the stop signal if something needs attention. Your partner checks seat 2.
+- **Views.** Booth, Platform, Front seat (front row), Off-ride, Follow and Orbit. Drag to look around, scroll to zoom, V cycles views.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.

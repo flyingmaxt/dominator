@@ -2,7 +2,14 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Demon Drop operations
+## Latest session — Possessed, the third ride
+
+- New ride in `rides/possessed/`: `track.js` (geometry solved from the published length and height; `frame(s)` gives the rail centreline, tangent, up and lateral vectors with the front spike's roll), `launch.js` (the multi-pass LIM program and train physics, `Launch` with phases idle, launch, return, creep, stopped, coast), `sim.js` (station operations: 14 row lanes, seats with harness travel and ratchet lock, gates held shut while away, crew checks and signals, dispatch inhibits, faults, E-stop recovery, the simulated operator), `queue.js`, `day.js`, `shift.js`, `desk.js` (the desk and PanelView drawn on any 2D canvas, lamps, hit test), `view.js`, `main.js`, `sound.js`, `page.html`. Built to `dist/Possessed.html`; linked from `index.html`. Tests in `possessed-tests.mjs` (in `npm test`).
+- The launch is fitted to the player's front-seat POV (`launch.js` header lists the measured apex times). If you change the track or masses, rerun the fit: the tests check the first climb (6.75 s ± 0.8), the pass times (8.3–9.5 s), the top speed (64–70.5 mph) and that the lead car stays on the track for 0, 14 and 28 riders.
+- The desk copies the Vertical Velocity desk photo the player supplied (same model). The player said to leave out the guarded second dispatch button. Keep the desk to the photographed controls.
+- Not yet: career registration (Possessed is not in `rides/index.js`), the player's confirmation of Possessed procedures (crew size, who checks which seat, hand signals, gate and harness logic), rider issues, a guest view, and detailed 3D car and support modelling.
+
+## Earlier session — Demon Drop operations
 
 - No radio between the booth and the platform (user rule). The guest-exit release request, the operator's "repeat the signal", the simulated operator's restart check and the relief handover were filed as `radio()` calls from Platform or Booth, so they appeared in the maintenance phone log. They now go to the platform `feed`; the operator still sees the release request in the status line. `radio()` stays for Maint, Park Ops and Lead (supervisor) calls only.
 - The Post view in the Watching the crew role looks through the load attendant's eyes, but that body was still drawn, so the camera sat inside the head (a skin-coloured screen). `view.js` now hides the side-0 crew figure in Post for every role but the operator.
