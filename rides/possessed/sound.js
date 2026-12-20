@@ -1,106 +1,77 @@
-// Short location sounds cut from the supplied off-ride and front-seat
-// videos. See REALISM.md for source windows. The generated bed covers
-// speed, distance and browsers without MP3 decoding.
-import launch from './audio/launch.mp3'
-import onboard from './audio/onboard.mp3'
-import inbound from './audio/pass-back.mp3'
-import outbound from './audio/pass-out.mp3'
-import braking from './audio/brake.mp3'
-import jog from './audio/jog.mp3'
+// Only recordings from the supplied videos. The two perspectives share a
+// launch-time origin. Muting, changing views and coming back from fast
+// forward all seek to the current train time. See REALISM.md for sources.
+import platform from './audio/platform.mp3'
+import front from './audio/front.mp3'
+import station from './audio/station.mp3'
+import contact from './audio/contact.mp3'
+import tooth0 from './audio/tooth0.mp3'
+import tooth1 from './audio/tooth1.mp3'
+import tooth2 from './audio/tooth2.mp3'
+import tooth3 from './audio/tooth3.mp3'
+
 export function soundscape(){
- let ctx=null,master,lim,limGain,roar,roarGain,noise
- const buffers={}
- let train,active,played
- function stop(){
-  if(active){active.stop();active=null}
- }
- function play(name,offset){
-  if(!buffers[name]||offset>=buffers[name].duration)return
-  stop()
-  const src=ctx.createBufferSource()
-  src.buffer=buffers[name]
-  src.connect(master);src.start(0,offset)
-  active=src
-  src.onended=()=>{if(active===src)active=null}
- }
- function sync(tr,quiet,seat){
-  if(train!==tr){stop();train=tr;played=new Set()}
-  if(quiet||tr.estop||tr.done){stop();return}
-  // A different load changes the arrival time. Trigger each pass by
-  // remaining distance rather than playing a fixed one-minute soundtrack.
-  const p=tr.pass
-  if(tr.phase==='launch'&&p===0&&tr.t<3){
-   const name=seat?'onboard':'launch'
-   if(buffers[name]&&!played.has(p)){played.add(p);play(name,tr.t)}
-  }else if(tr.phase==='launch'&&p>0&&!played.has(p)){
-   const inboundLeg=p%2===1,dir=inboundLeg?-1:1
-   if(dir*tr.v>0&&-dir*tr.s<(inboundLeg?45:32)){
-    played.add(p);play(inboundLeg?'inbound':'outbound',0)
-   }
-  }else if(tr.phase==='return'&&tr.s<62&&!played.has('brake')){
-   played.add('brake');play('braking',0)
-  }else if(tr.phase==='creep'&&p===5&&!played.has('jog')){
-   played.add('jog');play('jog',0)
-  }
- }
+ let ctx,master,ride,room,sim
+ const buffers={},playing=new Set()
  function start(){
-  if(ctx){ctx.resume?.();return}
+  if(ctx){ctx.resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext
   if(!AC)return
-  ctx=new AC();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination)
-  for(const [name,url] of Object.entries({launch,onboard,inbound,outbound,braking,jog})){
+  ctx=new AC()
+  master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination)
+  for(const [name,url] of Object.entries({platform,front,station,contact,tooth0,tooth1,tooth2,tooth3})){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
    ctx.decodeAudioData(data.buffer).then(buf=>{buffers[name]=buf}).catch(()=>{})
   }
-  const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0)
-  for(let i=0;i<len;i++)d[i]=Math.random()*2-1
-  noise=buf
-  lim=ctx.createOscillator();lim.type='sawtooth';lim.frequency.value=120
-  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900
-  limGain=ctx.createGain();limGain.gain.value=0
-  lim.connect(lp).connect(limGain).connect(master);lim.start()
-  roar=ctx.createBufferSource();roar.buffer=noise;roar.loop=true
-  const bp=ctx.createBiquadFilter();bp.type='lowpass';bp.frequency.value=500
-  roarGain=ctx.createGain();roarGain.gain.value=0
-  roar.connect(bp).connect(roarGain).connect(master);roar.start()
  }
- function burst(dur,freq,gain,type='highpass'){
-  if(!ctx)return
-  const src=ctx.createBufferSource();src.buffer=noise
-  const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq
-  const g=ctx.createGain(),t=ctx.currentTime
-  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)
-  src.connect(f).connect(g).connect(master);src.start(t);src.stop(t+dur+.05)
+ function play(name,volume,offset=0,delay=0){
+  const buffer=buffers[name]
+  if(!buffer||offset>=buffer.duration)return
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),when=ctx.currentTime+delay
+  src.buffer=buffer;src.loop=name==='station'
+  gain.gain.setValueAtTime(0,when)
+  gain.gain.linearRampToValueAtTime(volume,when+(offset||src.loop?.055:.003))
+  src.connect(gain).connect(master)
+  const clip={src,gain,name,origin:when-offset}
+  src.onended=()=>playing.delete(clip)
+  src.start(when,offset);playing.add(clip)
+  return clip
  }
- function tone(freq,dur,gain=.15,type='square'){
-  if(!ctx)return
-  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime
-  o.type=type;o.frequency.value=freq
-  g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)
-  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.05)
+ function stop(clip){
+  if(!playing.delete(clip))return
+  const now=ctx.currentTime
+  clip.gain.gain.cancelScheduledValues(now)
+  clip.gain.gain.setTargetAtTime(0,now,.009)
+  clip.src.stop(now+.05)
  }
  return {
   start,
-  click(kind){if(kind==='key'||kind==='sel')tone(1800,.03,.08,'triangle');else tone(2400,.02,.06,'triangle')},
-  event(e){
-   if(e==='magnet'){burst(.083,620,.21,'lowpass');tone(372,.08,.12,'triangle')}
-   else if(e==='tug'){burst(.065,1250,.085);tone(640,.085,.08,'triangle')}
-   else if(e==='release')burst(1.1,1800,.35)
-   else if(e==='home')burst(.7,900,.25)
-   else if(e==='lock')tone(900,.025,.05,'square')
-   else if(e==='estop'){tone(70,.4,.3,'sine');burst(.5,300,.3,'lowpass')}
-   else if(e==='refused')tone(320,.18,.08)
-   else if(e==='fault'){tone(880,.25,.06);setTimeout(()=>tone(660,.25,.06),260)}
-  },
-  update(s,quiet,seat){
+  update(s,quiet,seat,events){
    if(!ctx)return
-   const t=ctx.currentTime,tr=s.train,v=Math.abs(tr.v)
-   sync(tr,quiet,seat)
-   const blend=active?.17:1
-   const push=quiet?0:Math.min(1,Math.abs(tr.thrust)/3.5)
-   lim.frequency.setTargetAtTime(90+v*11,t,.05)
-   limGain.gain.setTargetAtTime(push*.17*blend,t,.06)
-   roarGain.gain.setTargetAtTime(quiet?0:Math.min(.5,(v/30)**2*.46*blend),t,.1)
+   if(sim!==s||quiet){
+    for(const clip of playing)stop(clip)
+    sim=s;ride=room=null
+   }
+   if(quiet)return
+   const tr=s.train,name=seat?'front':'platform'
+   const moving=!tr.estop&&(tr.phase==='launch'||tr.phase==='return'||tr.phase==='creep'&&tr.pass===5)
+   if(!room&&!moving)room=play('station',.107)
+   if(room&&moving){stop(room);room=null}
+   if(ride&&(!moving||ride.name!==name||Math.abs(ctx.currentTime-ride.origin-tr.t)>.32)){
+    stop(ride);ride=null
+   }
+   if(!ride&&moving)ride=play(name,1,tr.t)
+
+   // Preserve tooth spacing even when several crossings arrive in a
+   // single frame. Limit the combined gain of simultaneous seat checks.
+   const teeth=events.filter(e=>e.kind==='tooth')
+   const voices=new Set(teeth.map(e=>e.seat)).size
+   const earliest=teeth.reduce((t,e)=>Math.min(t,e.at),s.time)
+   for(const e of teeth){
+    const sample=(e.seat+[0,2,1,3,2,0,3,1,2,3][e.i])%4
+    play('tooth'+sample,(e.i===9?.34:.23)/Math.max(1,voices**.72),0,e.at-earliest)
+   }
+   if(events.includes('contact'))play('contact',.91)
   }
  }
 }

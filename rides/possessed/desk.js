@@ -40,7 +40,7 @@ export function lamps(s,t){
   jogR:jog&&(d.jog===-1||flash),jogF:jog&&(d.jog===1||flash),
   home:on&&manual&&(s.train.phase==='creep'||jog&&!s.home&&flash),
   release:on&&(s.canRelease&&flash||t-s.releasedAt<2.5&&s.home),
-  dispatch:on&&(s.canDispatch&&flash||s.train.phase==='launch')
+  dispatch:on&&(s.canDispatch&&flash||s.dispatching||s.train.phase==='launch')
  }
  l.dispatchLeft=l.dispatch
  if(on&&d.test)for(const id in l)l[id]=true
@@ -70,13 +70,13 @@ export function drawHMI(ctx,w,h,s,page=0){
  const inh=s.inhibits
  if(page===0){
   line(1.4,'MODE    '+(S.auto?'AUTO':d.mode==='manual'?'MANUAL':'SYSTEM '+d.system.toUpperCase()))
-  line(2.4,'TRAIN   '+(S.home?'HOME':S.phase==='stopped'?'NOT HOME':'IN CYCLE  PASS '+Math.min(5,S.pass+1)))
+  line(2.4,'TRAIN   '+(S.home?'HOME':s.dispatching?'DISPATCH':S.phase==='stopped'?'NOT HOME':'IN CYCLE  PASS '+Math.min(5,S.pass+1)))
   line(3.4,'PUMP    '+(S.pump?'RUNNING':'OFF'))
   line(4.4,'GATES   ENT '+(S.entranceClosed?'LOCKED':'FREE  ')+' EXIT '+(S.exitClosed?'LOCKED':'FREE'))
-  line(5.4,'HARNESS '+S.locked.filter(Boolean).length+'/28 LOCKED')
+  line(5.4,s.contacts?'HARNESS CONTACTS '+(s.contacts===1?'OUT':'IN TRANSIT'):'HARNESS '+S.locked.filter(Boolean).length+'/28 LOCKED')
   line(6.4,'WIND    '+Math.round(S.wind)+' MPH   RIDE '+(S.rideOn?'ON':'OFF')+'  ENABLE '+(S.enable?'ON':'OFF'))
-  line(8,inh.length?'NOT READY: '+inh[0]:'READY TO DISPATCH')
-  if(inh.length>1)line(9,'          '+inh[1])
+  line(8,s.dispatching?'DISPATCH IN PROGRESS':inh.length?'NOT READY: '+inh[0]:'READY TO DISPATCH')
+  if(!s.dispatching&&inh.length>1)line(9,'          '+inh[1])
  }else if(page===1){
   // Two seats per row, row 1 at the front.
   const cw=w*.065
@@ -89,7 +89,7 @@ export function drawHMI(ctx,w,h,s,page=0){
     if(ok)ctx.fillRect(x+2,y+2,cw*.8-4,f*1.2-4)
    }
   }
-  line(7,'FILLED = HARNESS LOCKED')
+  line(7,s.contacts?'CONTACTS DISCONNECTED':'FILLED = HARNESS LOCKED')
   line(8,'SEAT 1 LOAD SIDE  SEAT 2 EXIT SIDE')
  }else if(page===2){
   const active=S.faults
@@ -100,9 +100,9 @@ export function drawHMI(ctx,w,h,s,page=0){
   line(9.6,'TROUBLE RESET TO CLEAR')
  }else if(page===3){
   line(1.4,'PHASE   '+(S.phase==='creep'?'JOG TO HOME':S.phase.toUpperCase()))
-  line(2.4,'PASS    '+(S.phase==='stopped'||S.phase==='idle'?'-':Math.min(5,S.pass+1)+' OF 5'))
+  line(2.4,'PASS    '+(s.dispatching||S.phase==='stopped'||S.phase==='idle'?'-':Math.min(5,S.pass+1)+' OF 5'))
   line(3.4,'SPEED   '+S.speed.toFixed(1)+' MPH')
-  line(4.4,'CYCLE   '+(s.away?(s.train.t).toFixed(1)+' S':'-'))
+  line(4.4,'CYCLE   '+(s.away&&!s.dispatching?(s.train.t).toFixed(1)+' S':'-'))
   line(5.4,'CYCLES  '+s.cycles)
   line(6.4,'RIDERS  '+s.riders)
  }else{

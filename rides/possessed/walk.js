@@ -1,5 +1,5 @@
 // First-person station movement, independent of the simulation time multiplier.
-import {station} from './sim.js'
+import {station,loadFence} from './sim.js'
 const bo=station.booth,doorX=bo.x-bo.w/2
 export const atDesk=p=>Math.abs(p.x-bo.x)<1&&p.z>=bo.z-.45&&p.z<=bo.z+.94
 export const inDoor=p=>Math.abs(p.x-doorX)<.94&&p.z>3.02
@@ -16,7 +16,7 @@ function clear(side,x,z){
  const lateral=side===0?-z:z
  if(x<k.x1+.18)return lateral>=1.89&&lateral<=2.77
  if(lateral<.85)return false
- if(side===0)return lateral<=(x<-8.02?3.14:1.72)
+ if(side===0)return z>=(x<loadFence[1][0]-.19?loadFence[0][1]:station.gateZ)+.19
  if(z>3.29)return false
  if(z>2.59&&station.shelves.some(a=>Math.abs(a-x)<1.39))return false
  if(z>2.54&&[2.78,-8.45].some(a=>Math.abs(a-x)<.39))return false

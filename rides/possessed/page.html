@@ -135,10 +135,10 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
   <li>Train home: press <b>HARNESS RELEASE</b>. Turn <b>EXIT GATE</b> and <b>ENTRANCE GATES</b> to OPEN.</li>
   <li>OPEN releases the magnets. Guests push through and the springs close each gate behind them. Loose articles go in the bins on the exit side. Guests pull the harness down until it locks. The belt connects to its outer edge.</li>
   <li>Set both selectors to CLOSE to lock the magnets. The load attendant pulls each row gate and the unload attendant pulls the exit gate. Then both attendants push and pull every harness, closing the empty ones, then walk back to their posts at the back of the platform and give you the thumbs up.</li>
-  <li>With both thumbs up, the load attendant presses <b>ENABLE</b> at the load-side post. <b>DISPATCH</b> flashes when the PLC sees every harness locked, both gates closed, the train home, the pump running, the ride on and auto mode. It glows steadily during launch.</li>
+  <li>With both thumbs up, the load attendant presses <b>ENABLE</b> at the load-side post. <b>DISPATCH</b> flashes when the PLC sees every harness locked, both gates closed, the train home, the pump running, the ride on and auto mode. Press either DISPATCH button. The electrical contacts retract with a click and the train waits about five seconds before launch. Both buttons glow steadily during this sequence.</li>
   <li>Faults: clear the cause, then press <b>TROUBLE RESET</b>. E-stop: the stators drop out and the spring brakes in the station catch the train. Pull the mushroom out, turn <b>RIDE RESET</b>, press <b>RIDE ON</b>, then <b>MAN</b> and <b>HOME POSITION</b> if the train stopped off its mark.</li>
  </ol>
- <p>Either guarded DISPATCH button sends the same request. Hold TEST to check lamps. RIDE STOP cuts drive and lets the train coast to the station brakes. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
+ <p>At 1× the simulator plays the recorded sounds of the ride. Choose Front seat for onboard audio. Hold TEST to check lamps. RIDE STOP cuts drive and lets the train coast to the station brakes. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>
 <script>/*BUNDLE*/</script>

@@ -1,5 +1,6 @@
 // Fixed station approach. Use the same pavement limits as the guest route.
 import * as T from 'three'
+import {station} from './sim.js'
 import {yard,apron,queueY} from './queue.js'
 export function buildApproach(st,{B,M,beam,paving,silver}){
  const {cross,back,near,edge,width,runs}=yard
@@ -56,6 +57,8 @@ export function buildApproach(st,{B,M,beam,paving,silver}){
   rail(-23,-6.38+.65*d,-20,-4.225+d*1.125,orange)
   rail(-20,-4.225+d*1.125,apron,-4.225+d*1.125,orange)
  }
+ const load=station.areas[0]
+ rail(apron,-3.1,load.x0,load.z0,orange)
  rail(-20,-4.225,apron,-4.225,silver)
  rail(apron,-5.35,8.85,-5.35,orange)
  // Rear gravel enclosure and exterior switchback boundary.

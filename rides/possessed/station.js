@@ -3,7 +3,7 @@
 // stored articles out of the fixed structure's instancing pass.
 import * as T from 'three'
 import {floorY as F,railY as Y,geo} from './track.js'
-import {station as S,ROWS,rowX} from './sim.js'
+import {station as S,ROWS,rowX,loadFence} from './sim.js'
 
 export const girderEnd=16
 export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkSteel}){
@@ -152,6 +152,25 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
    for(const y of [.53,1.18])beam(st,silver,[x+dx,F+y,gate],[x+dx,F+y,-3.31],.05,.05,{round:true})
   }
  }
+ // Finish the queue barrier without closing the opening in front of
+ // the load attendant. The short return meets the existing lane divider.
+ const [[x0,z0],[x1]]=loadFence
+ const spans=Math.ceil((x1-x0)/1.55)
+ for(let j=0;j<=spans;j++){
+  const x=x0+(x1-x0)*j/spans
+  if(j){
+   B(st,silver,x,F+.596,z0,.064,1.19,.064)
+   B(st,silver,x,F+.06,z0,.131,.12,.128)
+  }
+  if(j===spans)break
+  const dx=(x1-x0)/spans
+  for(const h of [.181,1.053])beam(st,silver,[x,F+h,z0],[x+dx,F+h,z0],.052,.052,{round:true})
+  const count=Math.ceil(dx/.122)
+  for(let i=1;i<count;i++)B(st,silver,x+i*dx/count,F+.616,z0,.024,.87,.027)
+ }
+ // Infill the end of the last lane under its stainless handrail.
+ for(let i=1;i<9;i++)B(st,silver,x1,F+.67,z0+(gate-z0)*i/9,.023,1.009,.023)
+ B(st,silver,x1,F+.166,(z0+gate)/2,.042,.046,gate-z0)
  for(const x of [-5,0,5]){
   for(const dx of [-1.1,1.1])B(st,ink,x+dx,3.85,-2,.019,1.87,.019)
   sign(st,x,2.952,-2,2.55,.423,['STORE ALL LOOSE ITEMS IN THE','STORAGE BINS ON THE EXIT SIDE'],'#f0ede5','#201e1d',pi)

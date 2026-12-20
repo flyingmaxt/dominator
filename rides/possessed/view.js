@@ -13,6 +13,7 @@
 // REALISM.md).
 import * as T from 'three'
 import {platform as buildPlatform,girderEnd} from './station.js'
+import {restraintContacts} from './contacts.js'
 import {seatKit} from './seats.js'
 import {swing} from './gates.js'
 import {inDoor} from './walk.js'
@@ -315,6 +316,7 @@ export function view(canvas){
  // ---- Station.
  const st=new T.Group();world.add(st)
  const silver=M(0xc9cdd1,.39,.64,null)
+ const contacts=restraintContacts(st,{B,M,beam,batch,silver})
  const {gates,exits,bags}=buildPlatform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkSteel})
  // The grey block building at the front of the load side, benches on its wall.
  const cmu=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b4b4ae';g.fillRect(0,0,w,h);g.strokeStyle='#9c9c96';g.lineWidth=3;for(let y=0;y<h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();for(let x=(y/32)%2*32;x<w;x+=64){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+32);g.stroke()}}})
@@ -567,6 +569,7 @@ export function view(canvas){
  }
  for(let k=0;k<CARS;k++){
   const car=new T.Group();world.add(car)
+  contacts.fit(car,frameM)
   // Spine, its numbered sides, and the post up to the LIM reaction fin.
   B(car,frameM,0,(spineTop+spineBot)/2,0,carLen,spineTop-spineBot,.46)
   for(const side of [-1,1]){
@@ -705,6 +708,7 @@ export function view(canvas){
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   // Train: each car at its own track address.
   const tr=s.train
+  contacts.lift(smooth(s.contacts))
   for(let k=0;k<CARS;k++){
    const c=cars[k],m=carMatrix(carAt(tr.s,k))
    c.car.matrixAutoUpdate=false;c.car.matrix.copy(m);c.car.matrixWorldNeedsUpdate=true

@@ -2,7 +2,14 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed crew movement, magnetic gates and final return
+## Latest session — Possessed dispatch contacts, real recordings and load fencing
+
+- **Dispatch.** The player specified the sequence. Compare `7yQ9BDrO6I4` around 12.13, 12.87 and 17.45 s. In `sim.js`, dispatch consumes ENABLE, retracts the contacts and holds the train for 5.3 seconds. A cancelled dispatch earns no cycles, tests or riders. The launch clock starts with movement. Keep `parked` distinct from `home` so the station waits for the electrical contacts to reconnect before release. The station contact heads in `contacts.js` lift clear of the fixed car pads. Keep the moving group out of the static station batch. See REALISM.md for the estimated dimensions and interlocks.
+- **Recordings.** This supersedes the earlier six-clip sound system. Possessed uses only the eight embedded MP3s in `rides/possessed/audio`. The 1× platform and POV tracks follow `train.t`, including after a pause or perspective change. The mechanical contact clack, room tone and four brief clicks are from the supplied station recording. Inward travel triggers individual ratchet teeth. The original mechanism behind those four clicks cannot be confirmed. Leave unsupported effects silent. No source videos are committed.
+- **Fencing.** `loadFence` in `sim.js` keeps the row 14 barrier in `station.js` and first-person bounds in `walk.js` aligned. The ramp rail meets the other corner in `approach.js`. Keep the staff gate swing and the path into the aisle clear.
+- **Verification.** Run `node build.cjs`, `npm test` and `node soak.mjs 2 4`. New Possessed tests cover prelaunch cancellation, contact proof and return, inward-only clicks, partial closure and fence bounds. Chromium checks covered engagement and retraction, the fence at the post, sample decoding, the delayed launch and seeking after pause or camera changes.
+
+## Earlier session — Possessed crew movement, magnetic gates and final return
 
 - **Controls.** WASD moves the current operator or attendant in first person. Shift speeds up walking, drag or arrows turn the view, F checks a nearby gate or harness, and B returns to the console or guides the attendant home. Dispatch moved from D to Space. Unload is available as a standalone shift. The existing career path stays unchanged.
 - **Station.** `rides/possessed/gates.js` separates magnet release, individual leaf motion and aggregate lock proof. The physical row gates swing toward the train. Both exit leaves open toward the ramp. `sim.js` routes a guest through a leaf before the next person advances. The AI stops admitting late guests once it locks the magnets. Attendants pull the 14 load gates or the paired exit gate before their own 14 harness checks. Both return to the rear posts before signalling. A release invalidates checks. Walking off post withdraws clearance.

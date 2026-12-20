@@ -24,6 +24,8 @@ import {geo,CARS,carAt,floorY} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 
+// 7yQ9BDrO6I4: break at ~12.15 s, clack at 12.25, first drive at 17.45.
+export const contactStroke=.21,dispatchDelay=5.3
 export const ROWS=CARS*2,ACROSS=2,SEATS=ROWS*ACROSS
 // Six Flags' Possessed page: 52 in minimum, 78 in maximum.
 export const minHeight=52,maxHeight=78
@@ -54,6 +56,13 @@ export const station={
  post:[[-H-2.1,-2.33],[-H-2.1,2.33]],
  block:{x0:H-.6,x1:H+11.8,z0:-2.3,z1:-8.5}
 }
+// Return from the last row divider to the queue-side corner of the
+// load post. The attendant gate swings along the inside of this run.
+export const loadFence=[
+ [station.areas[0].x1,station.areas[0].z0],
+ [rowX(ROWS-1)-.26,station.areas[0].z0],
+ [rowX(ROWS-1)-.26,station.gateZ]
+]
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 
 export class Possessed{
@@ -61,6 +70,8 @@ export class Possessed{
   Object.assign(this,{role,faultRate,windLimit,time:0,history:[],radio:[],feed:[],events:[],conduct:[],
    riders:0,cycles:0,testsDone:0,testCycles,closed:false,tech:null,run:true,flashAt:-99})
   this.train=new Launch(0);this.train.phase='stopped'
+  this.contacts=0 // station heads: 0 seated, 1 fully retracted
+  this.dispatchAt=null
   this.seats=Array.from({length:ROWS},(_,r)=>[0,1].map(a=>({r,a,p:null,h:1,belt:0,locked:false,checked:false,sensed:false})))
   this.lanes=Array.from({length:ROWS},()=>[])
   this.walkers=[]
@@ -99,7 +110,9 @@ export class Possessed{
  get postFree(){return this.home&&!this.desk.estop.some(Boolean)&&!this.all.some(x=>x.p)&&!this.walkers.some(p=>p.st==='boarding'||p.st==='sitting')}
  get dayDone(){return !!(this.closing&&this.closed&&this.home&&!this.all.some(x=>x.p)&&!this.walkers.length)}
  get all(){return this.seats.flat()}
- get home(){return this.train.phase==='stopped'&&Math.abs(this.train.s)<.4}
+ get parked(){return this.train.phase==='stopped'&&Math.abs(this.train.s)<.04}
+ get home(){return this.parked&&this.contacts===0}
+ get dispatching(){return this.train.phase==='dispatch'}
  get away(){return !this.home}
  get seated(){return this.all.filter(x=>x.p&&x.p.st==='seated')}
  get loading(){return this.walkers.some(p=>p.st==='boarding')||this.all.some(x=>x.p&&x.p.st!=='seated')}
@@ -108,7 +121,7 @@ export class Possessed{
  fault(id){return this.faults.find(f=>f.id===id)}
  // What the PLC can sense. The HMI and lamps show only these.
  get sensed(){
-  return {home:this.home,locked:this.all.map(x=>x.locked&&!x.switchFault),
+  return {home:this.home,locked:this.all.map(x=>this.contacts===0&&x.locked&&!x.switchFault),
    entranceClosed:this.gates.entrance===0,exitClosed:this.gates.exit===0,
    pump:this.desk.pump&&this.desk.power,estop:this.desk.estop.some(Boolean),
    auto:this.desk.mode==='auto'&&this.desk.system==='auto',rideOn:this.desk.rideOn,enable:this.enabled,
@@ -178,12 +191,13 @@ export class Possessed{
  pullEstop(i){if(this.desk.estop[i]){this.desk.estop[i]=false;record(this,'E-STOP '+(i+1)+' PULLED OUT')}}
  turn(name,value){
   const d=this.desk
-  if(name==='power'){d.power=value;record(this,'CONTROL POWER '+(value?'ON':'OFF'));if(!value){d.pump=false;d.system='off';d.rideOn=false;this.enabled=false}return}
+  if(name==='power'){if(!value&&this.dispatching)this.cancelDispatch();d.power=value;record(this,'CONTROL POWER '+(value?'ON':'OFF'));if(!value){d.pump=false;d.system='off';d.rideOn=false;this.enabled=false}return}
   if(name==='system'){
+   if(value!=='auto'&&this.dispatching)this.cancelDispatch()
    if(value==='start'){if(d.power&&!d.estop.some(Boolean)){d.system='start';this.startAt=this.time;record(this,'SYSTEM START')}return}
    d.system=value;record(this,'SYSTEM '+value.toUpperCase());return
   }
-  if(name==='mode'){d.mode=value;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
+  if(name==='mode'){if(value!=='auto'&&this.dispatching)this.cancelDispatch();d.mode=value;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
   if(name==='reset'){this.reset();return}
   if(name==='entrance'||name==='exit'){
    if(value&&!d[name]&&this.home){this.resetChecks();this.event('magnet')}
@@ -218,6 +232,7 @@ export class Possessed{
   d.rideOn=true;record(this,'RIDE ON')
  }
  stopTrain(){
+  if(this.dispatching)this.cancelDispatch()
   this.train.estop=true;this.train.limOn=false
   if(['launch','return','creep'].includes(this.train.phase))this.train.phase='coast'
  }
@@ -228,8 +243,8 @@ export class Possessed{
  }
  goHome(){
   // HOME POSITION: in manual, the stators creep the train to the mark.
-  if(this.desk.mode!=='manual'||!this.desk.power||this.desk.estop.some(Boolean)||this.desk.latched||!this.desk.rideOn||!this.train.inStation)return
-  if(this.home)return
+  if(this.desk.mode!=='manual'||!this.desk.power||this.desk.estop.some(Boolean)||this.desk.latched||!this.desk.rideOn||!this.train.inStation||this.train.phase!=='stopped')return
+  if(this.parked)return
   this.train.phase='creep';this.train.limOn=true;this.train.estop=false
   record(this,'HOME POSITION')
  }
@@ -245,19 +260,29 @@ export class Possessed{
   if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');if(this.player==='operator')this.denied++;return false}
   if(this.weatherHold)noteConduct(this,'weatherDispatch','',this.player==='operator'?'operator':null)
   if(this.player==='operator'&&this.signals.some(sg=>sg.state!=='clear'))noteConduct(this,'noAllClear',this.signals.some(sg=>sg.state==='stop')?'a stop signal was up':'','operator')
-  const riders=this.all.filter(x=>x.p).length
-  this.enabled=false
-  this.train=Object.assign(new Launch(riders),{});this.train.start()
-  for(const x of this.all)if(x.p)x.p.st='riding'
-  this.signals.forEach(sg=>{sg.state='none';sg.at=this.time})
+  this.dispatchAt=this.time
+  this.train.phase='dispatch';this.train.limOn=false;this.train.brake=true
   this.resetChecks()
+  this.event('contact')
+  record(this,'CONTACTS RETRACTING')
+  return true
+ }
+ cancelDispatch(){
+  this.train.phase='stopped';this.dispatchAt=null
+  this.homeAt=this.time
+  record(this,'DISPATCH CANCELLED')
+ }
+ startLaunch(){
+  const riders=this.all.filter(x=>x.p).length
+  this.train=new Launch(riders);this.train.start()
+  this.dispatchAt=null
+  for(const x of this.all)if(x.p)x.p.st='riding'
   this.cycles++;this.cycleAt=this.time
   // Full-queue pace: the spacing of dispatches while a full load waited.
   if(riders&&this.lastDispatch!=null&&this.dispatchLine>=SEATS)this.stats.busyIntervals.push(this.time-this.lastDispatch)
   if(riders){this.lastDispatch=this.time;this.dispatchLine=(this.line?.people.length||0)+(this.line?.fast.length||0)}
   if(!riders)this.testsDone++
   record(this,riders?'DISPATCH · '+riders+' RIDERS':'DISPATCH · TEST CYCLE');this.event('dispatch')
-  return true
  }
  // ---- Simulation ----
  tick(dt){
@@ -284,13 +309,25 @@ export class Possessed{
   if(d.system==='start'&&this.time-this.startAt>2.5){d.system='auto';record(this,'SYSTEM RUNNING')}
   // ENABLE drops out as soon as anything it proved changes.
   if(this.enabled&&this.enableBlocks.length){this.enabled=false;record(this,'DISPATCH ENABLE DROPPED')}
-  // Manual jog: slow stator moves in the station only.
-  if(d.power&&d.rideOn&&!d.latched&&d.mode==='manual'&&d.jog&&this.train.inStation&&d.pump&&!d.estop.some(Boolean)&&this.train.phase==='stopped'){
-   this.train.s=Math.min(H,Math.max(-H,this.train.s+d.jog*.25*dt))
-  }
  }
  trainStep(dt){
-  const t=this.train,was=t.phase
+  const t=this.train,was=t.phase,d=this.desk
+  const jog=d.power&&d.rideOn&&!d.latched&&d.mode==='manual'&&d.jog&&t.inStation&&d.pump&&!d.estop.some(Boolean)&&was==='stopped'
+  const target=this.parked&&!jog?0:1
+  this.contacts=Math.max(0,Math.min(1,this.contacts+(target?1:-1)*dt/contactStroke))
+  if(this.dispatching){
+   // Keep the brakes set during withdrawal and the launch delay. Gate
+   // selector requests remain held out until home, as on a moving train.
+   if(!d.power||!d.rideOn||d.estop[0]||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||
+      this.windy||this.faults.some(f=>f.active)||this.crews.some(c=>!this.atPost(c))||
+      this.gates.entrance||this.gates.exit||this.all.some(x=>!x.locked||x.switchFault)){
+    this.cancelDispatch();return
+   }
+   if(this.contacts===1&&this.time-this.dispatchAt>=dispatchDelay-1e-8)this.startLaunch()
+   return
+  }
+  if(jog&&this.contacts===1)t.s=Math.min(H,Math.max(-H,t.s+d.jog*.25*dt))
+  if(was==='creep'&&this.contacts<1)return
   t.update(dt)
   // After an E-stop the train swings until the spring brakes in the
   // station catch it.
@@ -301,7 +338,7 @@ export class Possessed{
  }
  arrived(){
   this.homeAt=this.time
-  if(this.home){record(this,'TRAIN HOME');this.event('home')}
+  if(this.parked){record(this,'TRAIN HOME');this.event('home')}
   for(const x of this.all)if(x.p&&x.p.st==='riding'){x.p.st='seated';x.p.rode=true;this.riders++}
  }
  gateStep(dt){stepGates(this,station,dt)}
@@ -441,7 +478,16 @@ export class Possessed{
    const want=x.locked?Math.min(x.h,x.target??x.h):x.target??1
    const released=this.releasedAt!=null&&this.time-this.releasedAt<2.5&&!x.locked
    const goal=released?1:want
+   const before=x.h
    x.h+=Math.max(-dt*1.2,Math.min(dt*1.6,goal-x.h))
+   // A tooth clicks only when the pad travels inward past it. A partial
+   // closure and a later push finish the same run of teeth.
+   if(x.h<before){
+    for(let i=0;i<10;i++){
+     const notch=.89-.095*i
+     if(before>notch&&x.h<=notch)this.event({kind:'tooth',seat:2*x.r+x.a,i,at:this.time-dt*(notch-x.h)/(before-x.h)})
+    }
+   }
    if(!x.locked&&x.h<.12&&x.target===0&&!released){x.locked=true;x.h=Math.max(0,x.h);this.event('lock')}
    // Outboard webbing clips to the lap end after the bar seats.
    // A mechanical detail, not another simulated PLC input.
@@ -628,7 +674,7 @@ export class Possessed{
   if(!d.rideOn){if(ai.t>1.5){this.rideOnPress();ai.t=0}return}
   // A train stopped short of the mark (after an E-stop): HOME POSITION in
   // manual, then back to auto.
-  if(this.train.phase==='stopped'&&!this.home&&this.train.inStation){if(d.mode!=='manual')this.turn('mode','manual');this.goHome();return}
+  if(this.train.phase==='stopped'&&!this.parked&&this.train.inStation){if(d.mode!=='manual')this.turn('mode','manual');this.goHome();return}
   if(d.mode==='manual'&&this.home){this.turn('mode','auto');return}
   if(d.system!=='auto')return
   if(this.faults.some(f=>f.active)){

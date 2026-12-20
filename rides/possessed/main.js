@@ -95,7 +95,7 @@ function down(c){
  if(role!=='operator')return
  if(!atDesk(sim.boothOp)&&c.id!=='estop0')return
  const s=sim,d=s.desk
- pressed.add(c.id);sound.click(c.kind)
+ pressed.add(c.id)
  if(c.kind==='pb'){
   if(c.hold)s.press(c.id,true)
   else if(['dispatch','dispatchLeft','release','home','troubleReset','rideOn'].includes(c.id))s.press(c.id)
@@ -168,7 +168,7 @@ addEventListener('keydown',e=>{
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
  if(/^F?[1-5]$/.test(k)){e.preventDefault();page=Number(k.at(-1))-1;return}
  if(k==='C'&&role==='operator'){sim.pullEstop(0);return}
- if(k==='E'&&role==='attendant'){if(sim.attendantEnable())sound.click('pb');return}
+ if(k==='E'&&role==='attendant'){sim.attendantEnable();return}
  const c=controls.find(c=>c.key===k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
 })
@@ -190,7 +190,7 @@ function configureRole(){
   for(let r=0;r<n;r++){
    const b=document.createElement('button')
    b.textContent=kind==='checking'?'Row '+(r+1):side?'Pull exit gate':'Gate '+(r+1)
-   b.onclick=()=>{if(sim.attendantAction(kind,r))sound.click('pb')}
+   b.onclick=()=>{sim.attendantAction(kind,r)}
    box.append(b)
   }
  }
@@ -198,7 +198,7 @@ function configureRole(){
 id('post').onclick=back
 id('clear').onclick=()=>sim.attendantSignal('clear')
 id('stopSig').onclick=()=>sim.attendantSignal('stop')
-id('enableBtn').onclick=()=>{if(sim.attendantEnable())sound.click('pb')}
+id('enableBtn').onclick=()=>{sim.attendantEnable()}
 function paintRows(){
  const s=sim,side=s.playerSide,c=s.crews[side],near=s.nearest(),ready=s.groupBoarded&&!s.fault('gate')&&(s.testsDone<s.testCycles||s.all.some(x=>x.p))
  const checked=s.seats.map(row=>row[side].checked)
@@ -228,6 +228,8 @@ function status(s){
  if(s.desk.estop.some(Boolean)){title='Emergency stop';hint=op?'Pull out the E-stop (click it or C), then RIDE RESET (K) and RIDE ON (O).':'The operator has an E-stop in.'}
  else if(s.desk.latched&&!s.away){title='E-stop circuit tripped';hint=op?'Turn RIDE RESET (K), then press RIDE ON (O).':'The booth is re-arming the ride.'}
  else if(!s.desk.rideOn&&s.desk.power&&!s.away){title='Ride off';hint=op?'Press RIDE ON (O).':'The booth is turning the ride back on.'}
+ else if(s.dispatching){title='Dispatch';hint=s.contacts<1?'Restraint contacts retracting.':'Contacts clear. Waiting for launch.'}
+ else if(s.parked&&s.contacts){title='Train at mark';hint='Restraint contacts reconnecting.'}
  else if(s.away&&tr.phase!=='stopped'){title='Train in cycle · pass '+Math.min(5,tr.pass+1)+' of 5';hint=tr.phase==='creep'?'Jogging to the platform mark.':tr.phase==='return'?'Braking back into the station.':'Launching between the spikes.'}
  else if(!s.home&&op){title='Train off its mark';hint='Turn MAN/AUTO to MAN (M), press HOME POSITION (H), then back to AUTO.'}
  else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then TROUBLE RESET.':op?'Clear the cause, then TROUBLE RESET (T). RIDE ON (O) restarts the pump.':'The operator is working the fault.'}
@@ -278,8 +280,7 @@ function frame(now){
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const quiet=paused||document.hidden||speed!==1||!!document.querySelector('dialog[open]')
- for(const e of sim.events.splice(0))if(!quiet)sound.event(e)
- sound.update(sim,quiet,v.mode==='pov')
+ sound.update(sim,quiet,v.mode==='pov',sim.events.splice(0))
  v.draw(sim,role,{pressed,page})
  paintDesk();if(sim.playerSide>=0)paintRows()
  status(sim)

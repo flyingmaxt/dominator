@@ -188,6 +188,50 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.home,'train home after a test cycle')
 }
 
+// Dispatch lifts the station contacts and holds the train on the mark.
+// A stop during that interval must never credit a cycle or launch later.
+for(const stop of ['rideStop','estop0','power','manual',null]){
+ const {Possessed,dispatchDelay}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({testCycles:1})
+ for(const x of s.all){x.h=0;x.locked=true}
+ assert(s.enable()&&s.dispatch())
+ assert(s.dispatching&&!s.home&&!s.canRelease&&!s.canDispatch&&!s.train.limOn)
+ s.tick(.1)
+ assert(s.contacts>0&&s.contacts<1&&s.train.s===0&&s.train.v===0)
+ assert(s.events.filter(e=>e==='contact').length===1)
+ assert(s.all.every(x=>x.locked)&&!s.sensed.locked.some(Boolean))
+ for(let n=0;n<49;n++)s.tick(.1)
+ assert.equal(s.contacts,1)
+ assert(s.dispatching&&s.train.t===0&&s.testsDone===0&&s.cycles===0)
+ assert.equal(s.events.filter(e=>e==='contact').length,1)
+ if(stop){
+  if(stop==='power')s.turn('power',false)
+  else if(stop==='manual')s.turn('mode','manual')
+  else s.press(stop)
+  run(s,7)
+  assert(s.home&&s.train.s===0&&s.contacts===0&&s.testsDone===0&&!s.cycles&&!s.riders)
+ }else{
+  assert(run(s,1,()=>s.cycles===1))
+  assert(near(s.time,dispatchDelay,.051)&&s.train.phase==='launch')
+  assert(run(s,70,()=>s.parked))
+  assert(s.contacts===1&&!s.home&&!s.canRelease)
+  assert(run(s,.4,()=>s.home)&&s.canRelease&&s.sensed.locked.every(Boolean))
+ }
+}
+// A pad stopped short leaves its final teeth for the attendant. Opening
+// and sitting still must not produce any additional clicks.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed(),x=s.seats[0][0]
+ const ticks=()=>s.events.filter(e=>e.kind==='tooth').map(e=>e.i)
+ x.target=.18
+ for(let n=0;n<10;n++)s.guestStep(.1)
+ assert.deepEqual(ticks(),[0,1,2,3,4,5,6,7])
+ x.target=0;s.guestStep(.2)
+ assert(x.locked&&s.release());s.guestStep(1)
+ assert.deepEqual(ticks(),[0,1,2,3,4,5,6,7,8,9])
+}
+
 // The operator dispatching without both thumbs up is written up.
 {
  const s=newShift({role:'operator',hour:13,crowd:0})
@@ -271,6 +315,20 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  run(s,400,s=>s.cycles>before)
  assert(s.cycles>before,'the crew carries on after the handover')
 }
+// The station barrier meets the post, and the walkable route stays
+// inside the fence from the staff gate to the first inspection.
+{
+ const {Possessed,loadFence,station}=await import('./rides/possessed/sim.js')
+ const {walk}=await import('./rides/possessed/walk.js')
+ const s=new Possessed({role:'attendant'}),c=s.crews[0]
+ assert.deepEqual(loadFence[0],[station.areas[0].x1,station.areas[0].z0])
+ walk(s,Math.PI/2,1,0,1.25)
+ walk(s,Math.PI,1,0,1)
+ assert(c.x>loadFence[0][0]&&c.x<loadFence[1][0]&&c.z>loadFence[0][1])
+ walk(s,0,1,0,.81)
+ walk(s,Math.PI/2,1,0,1.2)
+ assert(c.x>loadFence[1][0]&&c.z>station.gateZ)
+}
 // Magnet release permits passage but never swings a vacant gate. The last
 // person already through can finish crossing even on an early CLOSE.
 {
@@ -317,7 +375,9 @@ for(const role of ['attendant','unload']){
  assert(s.atPost(c)&&s.attendantSignal('clear'))
  assert(run(s,30,()=>s.signals.every(sg=>sg.state==='clear')))
  assert.equal(s.attendantEnable(),!side)
- assert(run(s,4,()=>s.cycles===1))
+ assert(run(s,4,()=>s.dispatching))
+ assert.equal(s.cycles,0)
+ assert(run(s,6,()=>s.cycles===1))
  assert.equal(s.lanes[5].length,1)
  assert(s.crews.every(c=>!c.pulls.some(Boolean)))
 }
