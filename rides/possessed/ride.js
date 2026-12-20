@@ -11,8 +11,10 @@ export const possessed=addRide({
  },
  path:['po.att','po.op'],
  // The simulated crew's pace with a full line, in seconds per dispatch
- // (about 59 s of ride and a minute to swap 28 riders).
- targetInterval:120,
+ // (the 115 s cool-down from park, 5.3 s for the pins and about 61 s of
+ // ride: a train about every three minutes, as the Vertical Velocity lead
+ // describes).
+ targetInterval:182,
  minHeight:52,
  page:'Possessed.html'
 })

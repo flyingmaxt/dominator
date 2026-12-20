@@ -17,7 +17,8 @@ export function stepGates(s,station,dt){
  }
  for(const k of ['entrance','exit']){
   const leaves=k==='entrance'?rows:out
-  const released=s.desk[k]&&s.home&&s.desk.power
+  // The exit gate quirk: released after a start with no train home.
+  const released=s.desk[k]&&(s.home||k==='exit'&&s.exitQuirk)&&s.desk.power
   let open=released
   for(const l of leaves){
    // Damped closer, faster under a guest's hand. Substep at high game speed.

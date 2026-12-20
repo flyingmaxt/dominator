@@ -1,10 +1,14 @@
 // Only recordings from the supplied videos. The two perspectives share a
 // launch-time origin. Muting, changing views and coming back from fast
 // forward all seek to the current train time. See REALISM.md for sources.
+// The startup horn and the light curtain tone are from the Vertical
+// Velocity control system video (one beep of the horn, and the tone).
 import platform from './audio/platform.mp3'
 import front from './audio/front.mp3'
 import station from './audio/station.mp3'
 import contact from './audio/contact.mp3'
+import horn from './audio/horn.mp3'
+import curtain from './audio/curtain.mp3'
 
 export function soundscape(){
  let ctx,master,ride,room,sim
@@ -15,7 +19,7 @@ export function soundscape(){
   if(!AC)return
   ctx=new AC()
   master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination)
-  for(const [name,url] of Object.entries({platform,front,station,contact})){
+  for(const [name,url] of Object.entries({platform,front,station,contact,horn,curtain})){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
    ctx.decodeAudioData(data.buffer).then(buf=>{buffers[name]=buf}).catch(()=>{})
   }
@@ -50,15 +54,20 @@ export function soundscape(){
    }
    if(quiet)return
    const tr=s.train,name=seat?'front':'platform'
-   const moving=!tr.estop&&(tr.phase==='launch'||tr.phase==='return'||tr.phase==='creep'&&tr.pass===5)
-   if(!room&&!moving)room=play('station',.107)
-   if(room&&moving){stop(room);room=null}
+   const moving=!tr.estop&&s.run!==false&&(tr.phase==='launch'||tr.phase==='return'||tr.phase==='creep'&&tr.pass===5)
+   // The station room tone is mostly the LIM cooling fans: an E-stop
+   // turns them off and the station goes quiet.
+   const fans=s.fans??true
+   if(!room&&!moving&&fans)room=play('station',.107)
+   if(room&&(moving||!fans)){stop(room);room=null}
    if(ride&&(!moving||ride.name!==name||Math.abs(ctx.currentTime-ride.origin-tr.t)>.32)){
     stop(ride);ride=null
    }
    if(!ride&&moving)ride=play(name,1,tr.t)
 
    if(events.includes('contact'))play('contact',.91)
+   if(events.includes('horn'))play('horn',.5)
+   if(events.includes('curtain'))play('curtain',.5)
   }
  }
 }

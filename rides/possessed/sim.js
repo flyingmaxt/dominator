@@ -19,14 +19,29 @@
 // the gates are held shut while the train is away, who checks which seat,
 // the queue layout, the fault list, the dimensions.
 import {newGates,stepGates} from './gates.js'
-import {Launch} from './launch.js'
-import {geo,CARS,carAt,rowOffset,rowPitch,floorY} from './track.js'
+import {Launch,creep} from './launch.js'
+import {geo,CARS,carAt,rowOffset,rowPitch,floorY,pitch} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {checks,seatTraits,BAR,nextPart} from './checks.js'
 
 // 7yQ9BDrO6I4: break at ~12.15 s, clack at 12.25, first drive at 17.45.
 export const contactStroke=.21,dispatchDelay=5.3
+// From the Vertical Velocity (Six Flags Great America Impulse) control
+// system video narrated by its 2014 lead: the harnesses unlock by
+// themselves when the train arrives and lock again 15 s later; the
+// cool-down between launches starts when the train parks, 115 s there now.
+export const unlockWindow=15,coolDown=115
+// The startup horn on START AUTO (the same video, 5:26-5:35): a two-tone
+// horn, 550 and 638 Hz, eight beeps 1.22 s apart for a normal quick start.
+// After an E-stop or the first start of the day it plays much longer and
+// the beeps get further apart. The longer pattern is an estimate.
+export const hornGap=1.22
+export function hornBeeps(long){
+ const t=Array.from({length:8},(_,i)=>i*hornGap)
+ if(long)for(let gap=hornGap*1.25;t.length<14;gap*=1.25)t.push(t.at(-1)+gap)
+ return t
+}
 export const ROWS=CARS*2,ACROSS=2,SEATS=ROWS*ACROSS
 // Six Flags' Possessed page: 52 in minimum, 78 in maximum.
 export const minHeight=52,maxHeight=78
@@ -62,6 +77,13 @@ export const station={
  post:[[-H-2.1,-2.33],[-H-2.1,2.33]],
  block:{x0:laneEnd+.24,x1:21.55,z0:-2.3,z1:-8.5}
 }
+// Light curtains across the track at the front and the back of the
+// station, between the yellow posts on the platform edges (track address,
+// metres). The train itself passes through them, so they are muted while
+// any car is in the beam.
+export const curtains=[{name:'front',s:station.front-.06},{name:'rear',s:station.rear+.11}]
+const trainHalf=(CARS*pitch)/2
+export const curtainMuted=(t,c)=>Math.abs(t.s-c.s)<trainHalf+.6
 // Return from the last row divider to the queue-side corner of the
 // load post. The attendant gate swings along the inside of this run.
 export const loadFence=[
@@ -84,7 +106,12 @@ export class Possessed{
   this.walkers=[]
   this.binItems=[];this.lostFound=[];this.recovered=0
   // The desk. Keys and selectors hold their position; lamps are outputs.
-  this.desk={power:true,system:'auto',mode:'auto',pump:true,rideOn:true,latched:false,entrance:false,exit:false,estop:[false],test:false,jog:0,home:false}
+  this.desk={power:true,system:'auto',mode:'auto',pump:true,rideOn:true,latched:false,entrance:false,exit:false,estop:[false],test:false,jog:0,home:false,releaseHeld:false,dispatchHeld:false}
+  // The PLC: running an auto program (fans on, the brake run open) or
+  // stopped and waiting for START AUTO. stop says why it last stopped.
+  this.run=true;this.stop=null;this.horn=null;this.longStart=false
+  this.coolFrom=-1e9;this.unlockDue=false;this.exitQuirk=false;this.enableHeld=false
+  this.curtain=curtains.map(c=>({...c,broken:false}))
   // DISPATCH is armed by the ENABLE button at the load-side post.
   this.enabled=false
   this.gates=newGates(ROWS)
@@ -133,7 +160,8 @@ export class Possessed{
    pump:this.desk.pump&&this.desk.power,estop:this.desk.estop.some(Boolean),
    auto:this.desk.mode==='auto'&&this.desk.system==='auto',rideOn:this.desk.rideOn,enable:this.enabled,
    wind:this.wind,speed:Math.abs(this.train.v)*2.237,
-   pass:this.train.pass,phase:this.train.phase,faults:this.faults.filter(f=>f.active).map(f=>f.text)}
+   pass:this.train.pass,phase:this.train.phase,faults:this.faults.filter(f=>f.active).map(f=>f.text),
+   run:this.run,curtains:this.curtain.map(c=>c.broken),swings:this.train.swings}
  }
  // Every condition the PLC checks before it lights DISPATCH, as text.
  get inhibits(){
@@ -144,14 +172,17 @@ export class Possessed{
    else if(d.latched)o.push('RIDE RESET NEEDED')
    if(this.faults.some(f=>f.active))o.push('FAULT ACTIVE')
    if(!d.rideOn&&!d.latched&&!d.estop.some(Boolean))o.push('RIDE NOT ON')
-   if(d.system!=='auto'||d.mode!=='auto')o.push('NOT IN AUTO')
+   if(d.system==='off'||d.mode!=='auto')o.push('NOT IN AUTO')
+   else if(!this.run||d.system==='start')o.push(this.horn?'STARTING':'START AUTO NEEDED')
    if(!d.pump)o.push('PUMP OFF')
+   if(d.test)o.push('LIM TEST')
    if(!this.home)o.push('TRAIN NOT HOME')
    if(this.gates.entrance||d.entrance)o.push('ENTRANCE GATES OPEN')
    if(this.gates.exit||d.exit)o.push('EXIT GATE OPEN')
    const open=this.all.filter(x=>!x.locked||x.switchFault).length
    if(open)o.push(open+' HARNESS'+(open>1?'ES':'')+' NOT LOCKED')
    if(this.windy)o.push('HIGH WIND')
+   if(this.coolLeft>0)o.push('COOL DOWN '+Math.ceil(this.coolLeft)+' S')
    if(!o.length&&(!this.enabled||this.crews.some(c=>!this.atPost(c))))o.push('NO DISPATCH ENABLE')
   }
   return o
@@ -159,7 +190,7 @@ export class Possessed{
  // What the PLC wants before it accepts ENABLE from the load-side post.
  get enableBlocks(){
   const d=this.desk,o=[]
-  if(!d.power||!d.pump||d.estop.some(Boolean)||d.latched||!d.rideOn)o.push('RIDE NOT READY')
+  if(!d.power||!d.pump||d.estop.some(Boolean)||d.latched||!d.rideOn||!this.run)o.push('RIDE NOT READY')
   if(!this.home)o.push('TRAIN NOT HOME')
   if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
   if(this.gates.entrance||this.gates.exit||d.entrance||d.exit)o.push('GATES OPEN')
@@ -167,8 +198,14 @@ export class Possessed{
   return o
  }
  get canDispatch(){return !this.inhibits.length}
+ get coolLeft(){return Math.max(0,coolDown-(this.time-this.coolFrom))}
+ // The LIM cooling fans run whenever the ride is on; an E-stop drops them
+ // and the station goes quiet.
+ get fans(){return this.desk.power&&this.desk.rideOn}
+ // Stopped off the mark after a stop: brought in by hold-to-run.
+ get recovering(){return this.run&&this.desk.mode==='auto'&&!this.parked&&(this.train.phase==='stopped'||this.train.phase==='drive')}
  get releaseReady(){return this.desk.power&&this.home&&this.desk.pump&&!this.desk.estop.some(Boolean)}
- get releasing(){return this.time<this.releaseUntil&&this.releaseReady}
+ get releasing(){return (this.time<this.releaseUntil||this.desk.releaseHeld)&&this.releaseReady}
  get canRelease(){return this.releaseReady&&!this.releasing&&this.all.some(x=>x.h<1||x.locked)}
  // ENABLE, at the load-side post.
  enable(){
@@ -180,40 +217,74 @@ export class Possessed{
   return true
  }
  // ---- Desk actions ----
+ // Momentary push buttons report press and release; the held ones
+ // (DISPATCH in hold-to-run, HARNESS RELEASE, HOME POSITION, TEST, the
+ // jogs) act only while held.
  press(name,on=true){
   const d=this.desk
-  if(name==='dispatch'||name==='dispatchLeft')return this.dispatch()
-  if(name==='release')return this.release()
-  if(name==='test'){d.test=on;return}
-  if(name==='estop0'&&!d.estop[0]){d.estop[0]=true;this.emergency();return}
-  if(name==='rideStop'&&d.power&&on){
-   d.rideOn=false;this.enabled=false
-   // Non-latching stop. An away train coasts to the station brakes.
-   if(this.away)this.stopTrain()
-   record(this,'RIDE STOP');return
+  if(name==='dispatch'||name==='dispatchLeft'){
+   d.dispatchHeld=on
+   if(!on)return false
+   return this.recovering?true:this.dispatch()
   }
+  if(name==='release'){
+   if(!on){d.releaseHeld=false;return false}
+   if(!this.releaseReady){if(this.player==='operator')this.denied++;return false}
+   this.unlock(this.time,'HARNESS RELEASE');d.releaseHeld=true;return true
+  }
+  if(name==='test'){
+   d.test=on
+   if(on)record(this,this.home&&this.run?'LIM TEST':'LIM TEST · TRAIN NOT HOME')
+   return
+  }
+  if(name==='estop0'&&!d.estop[0]){d.estop[0]=true;this.emergency();return}
+  if(name==='rideStop'&&d.power&&on){this.halt('quick','QuickStop on OP1 pressed');return}
   if(name==='troubleReset'){if(on)this.troubleReset();return}
   if(name==='rideOn'){if(on)this.rideOnPress();return}
   if(name==='jogF'||name==='jogR'){d.jog=on?(name==='jogF'?1:-1):0;return}
-  if(name==='home'){if(on)this.goHome();return}
+  if(name==='home'){d.home=on;if(on)this.goHome();return}
  }
  pullEstop(i){if(this.desk.estop[i]){this.desk.estop[i]=false;record(this,'E-STOP '+(i+1)+' PULLED OUT')}}
  turn(name,value){
   const d=this.desk
-  if(name==='power'){if(!value&&this.dispatching)this.cancelDispatch();d.power=value;record(this,'CONTROL POWER '+(value?'ON':'OFF'));if(!value){d.pump=false;d.system='off';d.rideOn=false;this.enabled=false}return}
+  if(name==='power'){
+   if(!value)this.halt('power','Control power off',true)
+   d.power=value;record(this,'CONTROL POWER '+(value?'ON':'OFF'))
+   if(!value){d.pump=false;d.system='off';d.rideOn=false;this.enabled=false}else this.longStart=true
+   return
+  }
   if(name==='system'){
    if(value!=='auto'&&this.dispatching)this.cancelDispatch()
-   if(value==='start'){if(d.power&&!d.estop.some(Boolean)){d.system='start';this.startAt=this.time;record(this,'SYSTEM START')}return}
+   if(value==='start')return this.startAuto()
+   if(value==='off'){this.horn=null;if(this.run)this.halt('off','System off',true)}
    d.system=value;record(this,'SYSTEM '+value.toUpperCase());return
   }
-  if(name==='mode'){if(value!=='auto'&&this.dispatching)this.cancelDispatch();d.mode=value;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
+  if(name==='mode'){if(value!=='auto'&&this.dispatching)this.cancelDispatch();d.mode=value;d.home=false;if(this.train.phase==='drive'&&value!=='auto')this.train.hold=false;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
   if(name==='reset'){this.reset();return}
   if(name==='entrance'||name==='exit'){
    if(value&&!d[name]&&this.home){this.resetChecks();this.event('magnet')}
+   // The entrance gates start the load spiel on the station speakers.
+   if(name==='entrance'&&value&&!d.entrance&&this.home){this.event('spiel');feed(this,'Load spiel plays on the station speakers.',{who:'PA'})}
    d[name]=value
-   if(value&&this.away)record(this,(name==='entrance'?'ENTRANCE GATES':'EXIT GATE')+' HELD CLOSED · TRAIN NOT HOME')
+   if(name==='exit'&&!value)this.exitQuirk=false
+   if(value&&this.away&&!(name==='exit'&&this.exitQuirk))record(this,(name==='entrance'?'ENTRANCE GATES':'EXIT GATE')+' HELD CLOSED · TRAIN NOT HOME')
    return
   }
+ }
+ // START AUTO (the key, sprung back to AUTO): the startup horn, then the
+ // program runs. Refused with the E-stop circuit open or the ride off.
+ startAuto(){
+  const d=this.desk
+  if(!d.power||d.estop.some(Boolean)||d.latched){record(this,'START REFUSED · E-STOP CIRCUIT',true);return}
+  if(!d.rideOn){record(this,'START REFUSED · RIDE NOT ON',true);return}
+  if(this.faults.some(f=>f.active)){record(this,'START REFUSED · FAULT ACTIVE',true);return}
+  if(this.train.phase!=='stopped'&&this.train.phase!=='idle'){record(this,'START REFUSED · TRAIN MOVING',true);return}
+  if(this.horn||this.run&&d.system==='auto')return
+  const long=this.longStart
+  d.system='start';this.startAt=this.time
+  this.horn={at:this.time,beeps:hornBeeps(long),next:0,long}
+  this.horn.end=this.horn.beeps.at(-1)+hornGap
+  record(this,'START AUTO'+(long?' · FULL START':''))
  }
  // RIDE RESET (keyed): re-arms the ride after an emergency stop, once the
  // mushroom is pulled out.
@@ -222,48 +293,74 @@ export class Possessed{
   if(d.estop.some(Boolean)){record(this,'RESET REFUSED · E-STOP STILL PRESSED',true);return}
   const was=d.latched
   d.latched=false
-  if(this.train.phase!=='coast')this.train.estop=false
   record(this,'RIDE RESET'+(was?' · E-STOP CIRCUIT RE-ARMED':''))
  }
- // TROUBLE RESET: clears every fault whose cause has gone.
- troubleReset(){
-  let n=0
-  for(const f of this.faults)if(f.active&&f.resettable&&!f.cause?.())f.active=false,n++
+ // TROUBLE RESET: clears every fault whose cause has gone. A light curtain
+ // needs a supervisor; the other ride errors need maintenance.
+ troubleReset(by){
+  let n=0,held=null
+  for(const f of this.faults){
+   if(!f.active||!f.resettable||f.cause?.())continue
+   if(f.supervisor&&by!=='supervisor'||f.needsTech&&by!=='maintenance'){held=f;continue}
+   f.active=false;n++
+  }
   this.faults=this.faults.filter(f=>f.active)
-  record(this,'TROUBLE RESET'+(n?' · '+n+' CLEARED':''))
+  record(this,'TROUBLE RESET'+(n?' · '+n+' CLEARED':'')+(held?' · '+(held.supervisor?'SUPERVISOR':'MAINTENANCE')+' RESET NEEDED':''))
  }
  // RIDE ON: energises the ride again after an E-stop or control power off.
  rideOnPress(){
   const d=this.desk
-  if(!d.power||d.estop.some(Boolean)||d.latched||this.train.phase==='coast')return
+  if(!d.power||d.estop.some(Boolean)||d.latched)return
   if(!d.pump){d.pump=true;record(this,'HYDRAULIC PUMP ON');this.event('pump')}
   if(d.rideOn)return
   d.rideOn=true;record(this,'RIDE ON')
  }
- stopTrain(){
+ // Every stop: the program ends, the stators drop out and the brake run
+ // closes. A moving train swings until the brake run holds it. The pins
+ // that connect the harnesses lift off the train. RIDE STOP is Intamin's
+ // quick stop: on Wicked Twister, Cedar Fair's sister ride, a quick stop
+ // parks the train again by itself (Six Flags disabled that on Vertical
+ // Velocity). An E-stop or a light curtain leaves it in the brake run.
+ halt(kind,text,quiet=false){
+  const d=this.desk,t=this.train
   if(this.dispatching)this.cancelDispatch()
-  this.train.estop=true;this.train.limOn=false
-  if(['launch','return','creep'].includes(this.train.phase))this.train.phase='coast'
+  if(d.system==='start')d.system='auto'
+  const was=this.run||this.horn
+  this.horn=null;this.run=false;this.enabled=false;this.exitQuirk=false;d.home=false
+  if(['launch','return','creep','drive'].includes(t.phase)){t.estop=true;t.limOn=false;t.hold=false;t.phase='coast'}
+  this.parkAfter=kind==='quick'
+  if(!was&&this.stop)return
+  this.stop={kind,text,at:this.time}
+  if(!quiet)record(this,text.toUpperCase(),kind!=='quick')
+  this.event('halt')
  }
  emergency(){
-  this.stopTrain()
-  this.desk.latched=true;this.desk.rideOn=false;this.enabled=false
+  const d=this.desk
+  this.halt('estop','EmergencyStop on OP1 pressed',true)
+  d.latched=true;d.rideOn=false;this.longStart=true
   record(this,'EMERGENCY STOP',true);this.event('estop')
  }
  goHome(){
-  // HOME POSITION: in manual, the stators creep the train to the mark.
-  if(this.desk.mode!=='manual'||!this.desk.power||this.desk.estop.some(Boolean)||this.desk.latched||!this.desk.rideOn||!this.train.inStation||this.train.phase!=='stopped')return
-  if(this.parked)return
-  this.train.phase='creep';this.train.limOn=true;this.train.estop=false
+  // HOME POSITION (push and hold): in manual, the stators creep the
+  // train to the mark while the button is held.
+  const d=this.desk,t=this.train
+  if(d.mode!=='manual'||!d.power||d.estop.some(Boolean)||d.latched||!d.rideOn||!t.inStation||t.phase!=='stopped'||this.parked)return
+  t.phase='creep';t.limOn=true;t.estop=false;t.homing=true
   record(this,'HOME POSITION')
  }
- release(){
-  if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
-  // Riders unbuckle first: a fastened belt holds the harness down. The
-  // crew unclips the belts on the seats they closed empty.
+ // Unlock every harness (the hydraulic valves open and the bars lift until
+ // `until`, or for as long as HARNESS RELEASE is held). Riders unbuckle
+ // first: a fastened belt holds the harness down. The crew unclips the
+ // belts on the seats they closed empty.
+ unlock(until,text){
   for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1;x.buckled=false;x.checks=0;x.pushes=0;x.snug=0;x.barPending=false}
-  record(this,'HARNESS RELEASE');this.event('release')
-  this.resetChecks();this.releaseUntil=this.time+2.5
+  record(this,text);this.event('release')
+  this.resetChecks();this.releaseUntil=Math.max(this.releaseUntil,until)
+ }
+ // A HARNESS RELEASE held for `hold` seconds (the simulated operator).
+ release(hold=2.5){
+  if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
+  this.unlock(this.time+hold,'HARNESS RELEASE')
   return true
  }
  dispatch(){
@@ -278,7 +375,7 @@ export class Possessed{
    if(miss)noteConduct(this,'missedLoose','row '+(miss.r+1)+(miss.buckled?' · phone out':' · belt open'),this.role)
   }
   this.dispatchAt=this.time
-  this.train.phase='dispatch';this.train.limOn=false;this.train.brake=true
+  this.train.phase='dispatch';this.train.limOn=false
   this.resetChecks()
   this.event('contact')
   record(this,'CONTACTS RETRACTING')
@@ -314,8 +411,10 @@ export class Possessed{
   this.guestStep(dt)
   this.crewStep(dt)
   this.lateStep()
+  this.curtainStep()
   if(this.player!=='operator')this.operatorAI(dt)
   this.faultStep(dt)
+  this.serviceStep()
  }
  windStep(){
   this.wind=this.sharedWind??9
@@ -323,20 +422,38 @@ export class Possessed{
   if(this.windy&&!f){this.faults.push({id:'wind',text:'HIGH WIND '+Math.round(this.wind)+' MPH',active:true,resettable:true,cause:()=>this.wind>this.windLimit-4});record(this,'HIGH WIND · DISPATCH INHIBITED',true)}
  }
  deskStep(dt){
-  const d=this.desk
-  if(d.system==='start'&&this.time-this.startAt>2.5){d.system='auto';record(this,'SYSTEM RUNNING')}
+  const d=this.desk,h=this.horn
+  // The startup horn, then the program runs and the key springs to AUTO.
+  if(h){
+   while(h.next<h.beeps.length&&this.time-h.at>=h.beeps[h.next]){h.next++;this.event('horn')}
+   if(this.time-h.at>=h.end){
+    this.horn=null;this.run=true;this.longStart=false;this.stop=null;d.system='auto'
+    const t=this.train;t.estop=false;t.limOn=true
+    record(this,'AUTO CYCLE RUNNING')
+    // A Vertical Velocity bug: with the exit gate selector left at OPEN,
+    // starting the ride released the exit gate with no train in the station.
+    if(d.exit&&!this.parked){this.exitQuirk=true;record(this,'EXIT GATE RELEASED · TRAIN NOT HOME',true)}
+   }
+  }
   // ENABLE drops out as soon as anything it proved changes.
   if(this.enabled&&this.enableBlocks.length){this.enabled=false;record(this,'DISPATCH ENABLE DROPPED')}
  }
  trainStep(dt){
   const t=this.train,was=t.phase,d=this.desk
   const jog=d.power&&d.rideOn&&!d.latched&&d.mode==='manual'&&d.jog&&t.inStation&&d.pump&&!d.estop.some(Boolean)&&was==='stopped'
-  const target=this.parked&&!jog?0:1
+  // The harness pins are down only with the train on the mark and the
+  // program running; any stop lifts them off the train.
+  const target=this.parked&&!jog&&this.run?0:1
+  const before=this.contacts
   this.contacts=Math.max(0,Math.min(1,this.contacts+(target?1:-1)*dt/contactStroke))
+  if(before===0&&this.contacts>0&&!this.dispatching)this.event('contact')
+  // Arrival: the harnesses unlock by themselves for 15 s once the pins
+  // are back on the train, then lock again.
+  if(this.unlockDue&&this.home){this.unlockDue=false;this.unlock(this.time+unlockWindow,'HARNESSES UNLOCKED · '+unlockWindow+' S')}
   if(this.dispatching){
-   // Keep the brakes set during withdrawal and the launch delay. Gate
-   // selector requests remain held out until home, as on a moving train.
-   if(!d.power||!d.rideOn||d.estop[0]||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||
+   // Keep the train on the mark during withdrawal and the launch delay.
+   // Gate selector requests remain held out until home, as on a moving train.
+   if(!d.power||!d.rideOn||d.estop[0]||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||!this.run||
       this.windy||this.faults.some(f=>f.active)||this.crews.some(c=>!this.atPost(c))||
       this.gates.entrance||this.gates.exit||this.all.some(x=>!x.locked||x.switchFault)){
     this.cancelDispatch();return
@@ -345,25 +462,102 @@ export class Possessed{
    return
   }
   if(jog&&this.contacts===1)t.s=Math.min(H,Math.max(-H,t.s+d.jog*.25*dt))
-  if(was==='creep'&&this.contacts<1)return
+  // HOME POSITION moves the train only while it is held.
+  if(t.phase==='creep'&&t.homing&&!d.home){t.phase='drive';t.hold=false;t.homing=false}
+  // Hold-to-run: DISPATCH at the desk and ENABLE at the load post, both
+  // held, with both attendants in their posts.
+  if(this.recovering){
+   const hold=d.dispatchHeld&&this.enableHeld&&this.crews.every(c=>this.atPost(c))&&d.rideOn&&d.power&&!this.faults.some(f=>f.active)
+   if(hold&&t.phase==='stopped'){t.phase='drive';t.estop=false;t.limOn=true;record(this,'HOLD TO RUN · REVERSING TO THE PLATFORM')}
+   if(t.phase==='drive')t.hold=hold
+  }else if(t.phase==='drive')t.hold=false
+  // Nothing moves until the pins are clear of the train.
+  if((was==='creep'||was==='drive')&&this.contacts<1)return
+  const misses=t.misses||0
   t.update(dt)
-  // After an E-stop the train swings until the spring brakes in the
-  // station catch it.
-  if(t.phase==='coast'&&t.v===0&&t.inStation){t.phase='stopped';record(this,'TRAIN STOPPED BY STATION BRAKES')}
+  if((t.misses||0)>misses)record(this,'MISSED PARK · TRAIN PAST THE MARK',true)
+  if(t.phase==='drive'&&!t.hold&&t.v===0)t.phase='stopped'
+  if(t.phase==='coast'&&t.v===0){
+   t.phase='stopped'
+   record(this,t.inBrakeRun?'TRAIN STOPPED IN THE BRAKE RUN':'TRAIN STOPPED · OFF THE MARK')
+   // After a quick stop the stators bring it back to the mark.
+   if(this.parkAfter&&d.rideOn&&d.power&&!this.parked){this.parkAfter=false;t.phase='creep';t.estop=false;t.limOn=true;record(this,'AUTO PARK')}
+  }
   if(was!==t.phase&&t.phase==='stopped')this.arrived()
   if(was==='return'&&t.phase==='creep')record(this,'POSITIONING · REVERSE JOG')
-  if(t.passed!==t.pass){t.passed=t.pass;if(t.pass>0&&t.phase!=='stopped')this.event('apex')}
+  if(t.passed!==t.pass){t.passed=t.pass;if(t.pass>0&&t.phase!=='stopped'&&t.phase!=='coast')this.passStep()}
  }
  arrived(){
+  const t=this.train
   this.homeAt=this.time
-  if(this.parked){record(this,'TRAIN HOME');this.event('home')}
+  t.homing=false
+  if(!this.parked)return
+  record(this,'TRAIN HOME');this.event('home');this.exitQuirk=false
+  // The cool-down starts when the train parks; the harnesses unlock as
+  // soon as the pins are back on the train.
+  if(this.all.some(x=>x.p&&x.p.st==='riding')||t.t>0)this.coolFrom=this.time,this.unlockDue=true,this.called=false
   for(const x of this.all)if(x.p&&x.p.st==='riding'){x.p.st='seated';x.p.rode=true;this.riders++}
+ }
+ // At each spike: a loose article can go, and the rare ride errors.
+ passStep(){
+  this.event('apex')
+  for(const x of this.all){
+   const p=x.p
+   if(!p||p.st!=='riding'||!(p.phoneOut||p.item&&!p.itemTaken))continue
+   if(Math.random()<.12){
+    p.item=null;p.phoneOut=false;this.lostItems++;this.riderStats.items++
+    // Most land under the track. Some come down across a station end and
+    // lie in a light curtain.
+    if(Math.random()<.3)this.curtain[Math.random()<.5?0:1].blocked=true
+   }
+  }
+  if(this.faultRate>0&&!this.faults.some(f=>f.active)&&Math.random()<this.faultRate/45/5){
+   // The Vertical Velocity lead: most errors were the train too high on
+   // the front spike or too fast through the station. Intamin meant them
+   // as warnings; at Six Flags only maintenance could reset them.
+   const high=this.train.pass%2===1
+   const text=high?'TRAIN TOO HIGH ON FRONT SPIKE':'OVERSPEED THROUGH STATION'
+   this.addFault(high?'high':'speed',text,{needsTech:true,cause:()=>false})
+   this.halt('fault',high?'Train too high on front spike':'Overspeed through station',true)
+  }
+ }
+ // An object lying in a beam trips it as soon as the train is clear.
+ curtainStep(){
+  for(const c of this.curtain)if(c.blocked&&!curtainMuted(this.train,c)&&!this.fault('curtain'))this.breakCurtain(c.name)
+ }
+ breakCurtain(name){
+  const c=this.curtain.find(c=>c.name===name)
+  if(!c||curtainMuted(this.train,c)||!this.desk.power)return false
+  // The curtain plays its tone (the same horn, one blast) and stops the ride.
+  this.event('curtain')
+  if(!this.fault('curtain'))this.addFault('curtain','LIGHT CURTAIN '+name.toUpperCase()+' INTERRUPTED',{supervisor:true,curtain:name,cause:()=>c.blocked})
+  this.halt('curtain','LightCurtain '+(name==='front'?'Front':'Rear')+' interrupted',true)
+  return true
  }
  gateStep(dt){stepGates(this,station,dt)}
  addFault(id,text,o={}){
   if(this.fault(id))return
-  this.faults.push({id,text,active:true,resettable:true,...o})
+  this.faults.push({id,text,active:true,resettable:true,...o,at:this.time})
   record(this,text,true);this.event('fault')
+ }
+ // The booth phone: maintenance for the ride errors and failed switches,
+ // a supervisor for a light curtain. They come, clear the cause and turn
+ // the reset themselves.
+ serviceStep(){
+  const f=this.faults.find(f=>f.active&&(f.needsTech||f.supervisor))
+  if(!f){this.tech=null;return}
+  if(!this.tech){
+   const sup=!!f.supervisor
+   this.tech={at:this.time,until:this.time+(sup?60+Math.random()*60:120+Math.random()*120),fault:f,who:sup?'supervisor':'maintenance'}
+   radio(this,'Booth',(sup?'Supervisor':'Maintenance')+' to Possessed: '+f.text.toLowerCase()+'.')
+  }
+  if(this.time>this.tech.until){
+   const {who}=this.tech
+   if(f.curtain)for(const c of this.curtain)c.blocked=false
+   f.cause=()=>false;if(f.seat)f.seat.switchFault=false
+   radio(this,who==='supervisor'?'Supervisor':'Maint',who==='supervisor'?'Light curtain is clear. Reset at the desk, you are good to start.':'Checked and reset. You are good to start.')
+   this.tech=null;this.troubleReset(who)
+  }
  }
  faultStep(dt){
   if(this.faultRate<=0||this.away)return
@@ -557,6 +751,10 @@ export class Possessed{
   this.enabled=false
  }
  crewStep(dt){
+  // Hold-to-run: the load attendant holds ENABLE at the post.
+  const c0=this.crews[0]
+  if(this.playerSide!==0)this.enableHeld=this.recovering&&this.atPost(c0)&&!c0.action
+  else if(!this.atPost(c0))this.enableHeld=false
   const ready=this.groupBoarded&&!this.fault('gate')
   const loaded=this.all.some(x=>x.p)||this.testsDone<this.testCycles||this.player==='operator'&&this.time-this.homeAt>15&&!this.lanes.some(l=>l.length)
   for(const c of this.crews){
@@ -725,34 +923,58 @@ export class Possessed{
   if(this.playerSide!==0||!this.atPost(this.crews[0])||!this.signals.every(s=>s.state==='clear'))return false
   return this.enable()
  }
+ // ENABLE held down (E), for hold-to-run after a stop.
+ attendantHold(on){
+  if(this.playerSide!==0)return false
+  this.enableHeld=on&&this.atPost(this.crews[0])
+  if(on&&!this.recovering)return this.attendantEnable()
+  return this.enableHeld
+ }
  // Loading is over: both gates shut, everyone seated, nobody walking.
  get groupBoarded(){return this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
-  const d=this.desk,ai=this.ai??={t:0,step:'idle'}
+  const d=this.desk,ai=this.ai??={t:0,step:'idle'},t=this.train
   ai.t+=dt
   if(d.estop.some(Boolean)||!d.power)return
+  // Let the train come to rest before touching anything.
+  if(t.phase==='coast'||!this.run&&t.phase!=='stopped'){ai.t=0;return}
   // After an E-stop: RIDE RESET, then RIDE ON.
-  if(d.latched&&this.train.phase!=='coast'){if(ai.t>2){this.reset();ai.t=0}return}
+  if(d.latched){if(ai.t>2){this.reset();ai.t=0}return}
   if(!d.rideOn){if(ai.t>1.5){this.rideOnPress();ai.t=0}return}
-  // A train stopped short of the mark (after an E-stop): HOME POSITION in
-  // manual, then back to auto.
-  if(this.train.phase==='stopped'&&!this.parked&&this.train.inStation){if(d.mode!=='manual')this.turn('mode','manual');this.goHome();return}
-  if(d.mode==='manual'&&this.home){this.turn('mode','auto');return}
-  if(d.system!=='auto')return
   if(this.faults.some(f=>f.active)){
-   // Call maintenance for anything a reset will not clear.
+   // Reset what clears; maintenance and the supervisor reset the rest.
    const f=this.faults.find(f=>f.active)
    if(f.id==='pump'&&!d.pump&&ai.t>3){this.rideOnPress();ai.t=0}
-   if(f.needsTech&&!this.tech){this.tech={at:this.time,until:this.time+120+Math.random()*120,fault:f};radio(this,'Booth','Maintenance to Possessed: '+f.text.toLowerCase()+'.')}
-   if(this.tech&&this.time>this.tech.until){f.cause=()=>false;if(f.seat)f.seat.switchFault=false;this.tech=null;radio(this,'Maint','Switch replaced and tested. You are good to reset.');this.troubleReset()}
-   if(!f.needsTech&&ai.t>4){this.troubleReset();ai.t=0}
+   if(!f.needsTech&&!f.supervisor&&ai.t>4){this.troubleReset();ai.t=0}
    return
   }
+  if(d.mode==='manual'&&!d.home){this.turn('mode','auto');return}
+  // Restart: the exit selector to CLOSE first (with no train in the
+  // station it would release the exit gate), then START AUTO.
+  if(!this.run){
+   if(this.horn){ai.t=0;return}
+   if(d.exit&&!this.parked){this.turn('exit',false);return}
+   if(ai.t>2){this.turn('system','start');ai.t=0}
+   return
+  }
+  // Hold-to-run with the load attendant on ENABLE. Coming into the
+  // station too fast it would miss park, so let go, let the stators stop
+  // it, then hold again to creep onto the mark.
+  if(this.recovering){
+   if(Math.abs(t.v)>creep+.1&&Math.abs(t.s)<H)ai.letGo=true
+   if(ai.letGo&&t.v===0)ai.letGo=false
+   d.dispatchHeld=!ai.letGo&&ai.t>1.5
+   return
+  }
+  d.dispatchHeld=false;ai.letGo=false
   if(!this.home)return
+  // "115" over the station microphone once the cool-down is met.
+  if(!this.called&&this.coolLeft===0&&this.cycles){this.called=true;feed(this,String(coolDown)+'.',{who:'Operator (PA)'})}
   if(this.time-this.homeAt<2)return
-  // Release, then open both gate sets.
-  if(this.canRelease&&this.unloading&&ai.t>1.2){this.release();ai.t=0;return}
+  // The harnesses unlock by themselves on arrival; hold HARNESS RELEASE
+  // for any rider still held after that.
+  if(this.canRelease&&this.unloading&&this.time-this.homeAt>unlockWindow+2&&ai.t>1.2){this.release();ai.t=0;return}
   const waiting=this.lanes.some(l=>l.length)
   // Empty harnesses closed by the crew open again for the next group.
   if(this.testsDone>=this.testCycles&&waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.canRelease&&ai.t>1){this.release();ai.t=0;return}

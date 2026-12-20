@@ -82,30 +82,62 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
   assert(jogStart&&r.stopAt-jogStart>13)
   assert(r.stopAt>50&&r.stopAt<75,'ride time '+r.stopAt.toFixed(1))
  }
- // E-stop mid-cycle: the stators drop out and the spring brakes in the
- // station catch the train as it swings back through.
+ // E-stop mid-cycle: the stators drop out. There are no brakes in the
+ // station; the train swings through it until the brake run, at the end of
+ // the launch track past the front of the station, holds it.
+ assert(L.brakeRun.from>T.geo.stationHalf&&L.brakeRun.to<=T.geo.limTo)
  const r=new L.Launch(28);r.start()
  while(r.t<20)r.update(1/60)
- r.estop=true
- while(r.t<200&&!(r.v===0&&r.inStation))r.update(1/60)
- assert(r.v===0&&r.inStation,'stopped in the station after an E-stop')
+ r.estop=true;r.phase='coast'
+ let through=0,last=r.s
+ while(r.t<200&&r.v!==0){r.update(1/60);if(Math.sign(r.s)!==Math.sign(last))through++;last=r.s}
+ assert(r.v===0&&r.inBrakeRun&&!r.inStation,'held in the brake run after an E-stop')
+ assert(through>0,'swung back through the station first')
+ // The swing sensor: one reading per pass of the flag, fast through the
+ // station (about 53 ms for a 1 m flag, as on the Vertical Velocity screen).
+ const n=new L.Launch(28);n.start()
+ while(!n.done)n.update(1/60)
+ assert.equal(n.swings.length,6)
+ assert(n.swings.slice(1,5).every(v=>1000/v>30&&1000/v<60))
 }
 // A stop can occur in a powered section, on either spike or during
-// braking. A stopped train must still be reachable from the brake zone.
+// braking. The train always comes to rest on the level within reach of
+// the stators, nearly always in the brake run.
 for(const riders of [0,14,28]){
  const t=new L.Launch(riders);t.start()
+ let held=0
  for(let i=0;i<120;i++){
   t.update(.5)
   const c=Object.assign(new L.Launch(riders),t,{phase:'coast',estop:true,limOn:false})
-  for(let j=0;j<1200&&(c.v||!c.inStation);j++)c.update(.1)
-  assert(c.inStation&&c.v===0,'brake capture at '+t.t+' with '+riders+' riders')
+  for(let j=0;j<1200&&(c.v||j<2);j++)c.update(.1)
+  assert(c.v===0&&(c.inBrakeRun||Math.abs(c.s)<T.geo.flat),'at rest after a stop at '+t.t+' with '+riders+' riders')
   assert(L.carsOver(c.s,T.geo.limFrom,T.geo.limTo)>0)
+  if(c.inBrakeRun)held++
  }
+ assert(held>=90,'brake run holds '+held+' of 120')
+}
+// Hold-to-run: held all the way from the far end it misses park, then
+// backs onto the mark at creep speed; a slow approach parks first time.
+{
+ const d=new L.Launch(28);Object.assign(d,{phase:'drive',s:22,hold:true})
+ for(let i=0;i<4000&&d.phase!=='stopped';i++)d.update(.02)
+ assert(d.phase==='stopped'&&Math.abs(d.s)<.03&&d.misses===1,'missed park once, then parked')
+ const e=new L.Launch(28);Object.assign(e,{phase:'drive',s:-6,hold:true})
+ for(let i=0;i<4000&&e.phase!=='stopped';i++){e.update(.02);assert(Math.abs(e.v)<=L.creep+.06)}
+ assert(e.phase==='stopped'&&Math.abs(e.s)<.03&&!e.misses)
+ // Let go and the stators stop it where it is.
+ const f=new L.Launch(28);Object.assign(f,{phase:'drive',s:20,hold:true})
+ for(let i=0;i<300;i++)f.update(.02)
+ f.hold=false;const at=f.s
+ for(let i=0;i<600&&f.v;i++)f.update(.02)
+ assert(f.v===0&&f.s<at&&f.s>at-5)
 }
 // Station operations.
 const {newShift}=await import('./rides/possessed/shift.js')
 const {SEATS,ROWS}=await import('./rides/possessed/sim.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(each&&each(s))return true}return false}
+// Run until `until` and count one kind of sim event on the way.
+const count=(s,sec,name,until)=>{let n=0;for(let t=0;t<sec;t+=.05){s.tick(.05);n+=s.events.filter(e=>e===name).length;s.events.length=0;if(until(s))break}return n}
 // The player's hands-on check at one seat: every part, in order, pulled to
 // the stop. Returns true once the seat is checked.
 const hands=(s,r)=>{
@@ -149,9 +181,13 @@ const hands=(s,r)=>{
  assert.equal(at(.337,.33),'RIDE ON')
  assert.equal(at(.337,.5),'TEST')
  for(const x of [.8,.952])assert.equal(at(x,.88),'DISPATCH')
- s.press('test');assert(Object.values(lamps(s,0)).every(Boolean)&&!s.canDispatch)
- s.press('test',false);assert(!lamps(s,0).dispatchLeft)
- s.press('rideStop');assert(!s.desk.latched&&!s.desk.rideOn)
+ // TEST runs the LIM test while held; it is not a lamp test.
+ s.press('test');assert(lamps(s,0).test&&!lamps(s,0).dispatchLeft&&s.inhibits.includes('LIM TEST')&&!s.canDispatch)
+ s.press('test',false);assert(!s.inhibits.includes('LIM TEST'))
+ // RIDE STOP is the quick stop: the program stops, the ride stays on.
+ s.press('rideStop');assert(!s.desk.latched&&s.desk.rideOn&&!s.run&&s.stop.text==='QuickStop on OP1 pressed')
+ assert(s.inhibits.includes('START AUTO NEEDED'))
+ for(const t of [0,.1,.2])assert(lamps(s,t).autoLamp!==lamps(s,t+1/6).autoLamp,'AUTO MODE blinks rapidly after a stop')
  s.desk.pump=false;s.press('rideOn');assert(s.desk.pump&&s.desk.rideOn)
  const {path,queueY,yard}=await import('./rides/possessed/queue.js')
  const head=path.at(0),positions=[]
@@ -166,23 +202,26 @@ const hands=(s,r)=>{
  assert(positions.some(q=>q.z>yard.edge&&q.x>yard.near-.1))
 }
 
-// The simulated crew alone: full trains, a cycle about every two minutes,
-// the gates never open while the train is away.
+// The simulated crew alone: full trains, a cycle about every three
+// minutes (the 115 s cool-down from park, then the cycle), the gates never
+// open while the train is away.
 {
  const s=newShift({role:'staff',hour:13,crowd:1.2})
  let gateAway=0
  run(s,1500,s=>{if(s.away&&(s.gates.entrance||s.gates.exit))gateAway++})
- assert(s.cycles>=8,'cycles '+s.cycles)
- assert(s.riders>=8*SEATS-4,'riders '+s.riders)
+ assert(s.cycles>=7,'cycles '+s.cycles)
+ assert(s.riders>=7*SEATS-4,'riders '+s.riders)
  assert.equal(gateAway,0,'gates held shut while the train is away')
  assert.equal(s.conduct.length,0)
  const dispatches=s.history.filter(h=>h.message.startsWith('DISPATCH ·')).map(h=>h.at).reverse()
- for(let i=2;i<dispatches.length;i++){const d=dispatches[i]-dispatches[i-1];assert(d>95&&d<200,'interval '+d.toFixed(0))}
+ for(let i=2;i<dispatches.length;i++){const d=dispatches[i]-dispatches[i-1];assert(d>=175&&d<200,'interval '+d.toFixed(0))}
+ assert(s.feed.some(f=>f.who==='Operator (PA)'&&f.text==='115.'),'115 over the microphone')
 }
 
 // Interlocks: DISPATCH stays dark with a gate open, a harness unlocked,
 // in manual, with the pump off or an E-stop in.
 {
+ const {station}=await import('./rides/possessed/sim.js')
  const s=newShift({role:'operator',hour:13,crowd:0})
  run(s,2)
  assert(s.inhibits.some(t=>t.includes('HARNESS')),'empty harnesses up')
@@ -204,14 +243,21 @@ const hands=(s,r)=>{
  s.all[5].locked=false;run(s,.1);assert(s.inhibits.includes('1 HARNESS NOT LOCKED')&&!s.enabled);s.all[5].locked=true
  s.enable()
  s.turn('mode','manual');assert(s.inhibits.includes('NOT IN AUTO'));s.turn('mode','auto')
- // E-stop: RIDE RESET only with the mushroom out, then RIDE ON, then a new
- // ENABLE.
- s.press('estop0');assert(s.inhibits.includes('E-STOP PRESSED')&&!s.desk.rideOn&&!s.enabled)
+ // E-stop: RIDE RESET only with the mushroom out, then RIDE ON, then
+ // START AUTO with the long horn, then a new ENABLE.
+ s.press('estop0');assert(s.inhibits.includes('E-STOP PRESSED')&&!s.desk.rideOn&&!s.enabled&&!s.fans)
  s.turn('reset');assert(s.inhibits.includes('E-STOP PRESSED'),'reset refused with the mushroom in')
  s.pullEstop(0);assert(s.inhibits.includes('RIDE RESET NEEDED'))
  s.press('rideOn');assert(!s.desk.rideOn,'RIDE ON waits for RIDE RESET')
+ s.turn('system','start');assert(!s.horn,'no start with the E-stop circuit open')
  s.turn('reset');assert(s.inhibits.includes('RIDE NOT ON'))
- s.press('rideOn');assert(s.desk.rideOn)
+ s.press('rideOn');assert(s.desk.rideOn&&s.fans&&s.inhibits.includes('START AUTO NEEDED'))
+s.turn('system','start');assert(s.horn?.long&&s.inhibits.includes('STARTING'))
+ const beeps=count(s,40,'horn',s=>s.run)
+ assert(beeps>8&&s.desk.system==='auto','full start: '+beeps+' beeps')
+ run(s,.5)
+ for(const c of s.crews)Object.assign(c,{x:station.post[c.side][0],z:station.post[c.side][1],action:null,goal:null,state:'post'})
+ for(const x of s.all){x.locked=true;x.h=0}
  assert(s.enable()&&s.canDispatch,s.inhibits.join(', '))
  // The gates stay shut while the train is out, whatever the selectors say.
  assert(s.press('dispatchLeft'))
@@ -244,13 +290,31 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
   else if(stop==='manual')s.turn('mode','manual')
   else s.press(stop)
   run(s,7)
-  assert(s.home&&s.train.s===0&&s.contacts===0&&s.testsDone===0&&!s.cycles&&!s.riders)
+  assert(s.parked&&s.train.s===0&&s.testsDone===0&&!s.cycles&&!s.riders)
+  if(stop!=='manual'){
+   // Any stop lifts the harness pins off the train until START AUTO.
+   assert(s.contacts===1&&!s.home&&!s.run)
+   if(stop==='estop0'){s.pullEstop(0);s.turn('reset')}
+   if(stop==='power')s.turn('power',true)
+   s.rideOnPress();s.turn('system','start')
+   assert(run(s,40,()=>s.run))
+   run(s,.5)
+  }
+  assert(s.home&&s.contacts===0&&!s.releasing)
  }else{
   assert(run(s,1,()=>s.cycles===1))
   assert(near(s.time,dispatchDelay,.051)&&s.train.phase==='launch')
   assert(run(s,70,()=>s.parked))
   assert(s.contacts===1&&!s.home&&!s.canRelease)
-  assert(run(s,.4,()=>s.home)&&s.canRelease&&s.sensed.locked.every(Boolean))
+  // The harnesses unlock by themselves on arrival for 15 s, then lock.
+  assert(run(s,.4,()=>s.home)&&s.releasing&&!s.sensed.locked.some(Boolean))
+  assert(s.coolLeft>110&&s.inhibits.some(i=>i.startsWith('COOL DOWN')))
+  run(s,10);assert(s.releasing&&s.all.every(x=>x.h===1))
+  run(s,6);assert(!s.releasing)
+  // Held, HARNESS RELEASE keeps them unlocked; let go and they lock.
+  assert(s.press('release',true));run(s,20);assert(s.releasing)
+  s.press('release',false);assert(!s.releasing)
+  run(s,100);assert(s.coolLeft===0&&!s.inhibits.some(i=>i.startsWith('COOL DOWN')))
  }
 }
 // A hydraulic restraint holds any partial stroke without proving closed.
@@ -292,19 +356,95 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
  assert(s.conduct.some(c=>c.code==='noAllClear'))
 }
 
-// E-stop during the launch: the train swings back and the spring brakes
-// catch it; the simulated operator brings it home in manual and carries on.
+// E-stop during the launch: the fans stop and the train swings until the
+// brake run holds it; the riders wait on board. The simulated operator
+// re-arms, restarts with the long horn and brings the train in by
+// hold-to-run with the load attendant on ENABLE, and carries on.
 {
  const s=newShift({role:'staff',hour:13,crowd:1})
- run(s,900,s=>s.train.phase==='launch'&&s.train.t>12)
+ run(s,900,s=>s.train.phase==='launch'&&s.train.t>20)
  s.press('estop0')
+ assert(!s.fans&&!s.run)
  run(s,240,s=>s.train.phase==='stopped')
- assert(s.train.phase==='stopped'&&s.train.inStation,'caught in the station')
- assert(s.all.every(x=>!x.p||x.p.st!=='riding'),'riders stopped with the train')
+ assert(s.train.phase==='stopped'&&!s.parked&&s.train.inBrakeRun,'held in the brake run')
+ assert(s.all.some(x=>x.p?.st==='riding'),'riders wait on the train')
  s.pullEstop(0)
+ let held=0,drove=false
+ assert(run(s,200,s=>{if(s.enableHeld&&s.desk.dispatchHeld)held++;if(s.train.phase==='drive'&&s.train.v)drove=true;return s.home}))
+ assert(held>0&&drove,'hold-to-run brought it in')
+ assert(s.history.some(h=>h.message==='START AUTO · FULL START'))
+ assert(s.all.every(x=>!x.p||x.p.st!=='riding'),'riders off the ride at the platform')
  const before=s.cycles
- run(s,400,s=>s.cycles>before+1)
+ run(s,600,s=>s.cycles>before+1)
  assert(s.cycles>before+1,'operations resume')
+}
+// RIDE STOP mid-cycle (a quick stop): the train stops in the brake run,
+// parks itself, and the operator restarts with the short horn.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1})
+ run(s,900,s=>s.train.phase==='launch'&&s.train.t>20)
+ s.press('rideStop')
+ assert(s.fans&&!s.run&&s.desk.rideOn)
+ const beeps=count(s,200,'horn',s=>s.home)
+ assert(s.history.some(h=>h.message==='AUTO PARK')&&!s.history.some(h=>h.message.startsWith('HOLD TO RUN')))
+ assert.equal(beeps,8,'quick start: eight beeps')
+}
+// Light curtains: an article lying across the front curtain trips it as
+// soon as the train clears the beam. The tone plays, the ride stops in the
+// brake run, a supervisor resets it, then START AUTO and hold-to-run.
+{
+ const {curtains,curtainMuted}=await import('./rides/possessed/sim.js')
+ const s=newShift({role:'staff',hour:13,crowd:1})
+ assert(Math.abs(curtains[0].s-14.1)<.2&&Math.abs(curtains[1].s+14)<.2)
+ assert(!curtainMuted(s.train,curtains[0])&&!curtainMuted(s.train,curtains[1]),'live with the train parked')
+ run(s,900,s=>s.train.phase==='launch'&&s.train.t>3)
+ s.curtain[0].blocked=true
+ let tone=count(s,60,'curtain',s=>!!s.fault('curtain'))
+ tone+=count(s,90,'curtain',s=>s.train.phase==='stopped')
+ assert(tone===1&&!s.run&&s.stop.text==='LightCurtain Front interrupted')
+ s.troubleReset();assert(s.fault('curtain'),'only a supervisor resets a light curtain')
+ assert(run(s,200,s=>!s.fault('curtain')))
+ assert(!s.curtain[0].blocked&&s.radio.some(r=>/Supervisor/.test(r.text||r.message||JSON.stringify(r))))
+ assert(run(s,200,s=>s.home))
+ assert(s.history.some(h=>h.message.startsWith('HOLD TO RUN')))
+}
+// The exit gate bug: restarting with the exit selector at OPEN and no
+// train in the station releases the exit gate.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({testCycles:1})
+ for(const x of s.all){x.h=0;x.locked=true}
+ assert(s.enable()&&s.dispatch())
+ run(s,30)
+ s.press('estop0');run(s,120,s=>s.train.phase==='stopped');s.pullEstop(0);s.turn('reset');s.rideOnPress()
+ assert(!s.parked)
+ s.turn('exit',true);run(s,1);assert(s.gates.exit===0,'held shut while the ride is stopped')
+ s.turn('system','start');run(s,40,()=>s.run)
+ run(s,.2);assert(s.exitQuirk&&s.gates.exit===1,'released with no train home')
+ s.turn('exit',false);run(s,.2);assert(!s.exitQuirk&&s.gates.exit===0)
+}
+// A loose article left with a rider can go during the ride: lost, and
+// sometimes across a light curtain.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1})
+ run(s,900,s=>s.train.phase==='launch')
+ for(const x of s.all)if(x.p){x.p.item='phone';x.p.itemTaken=false}
+ const lost=s.lostItems
+ run(s,70)
+ assert(s.lostItems>lost,'articles lost on the ride')
+}
+// Maintenance-only ride errors stop the ride; maintenance resets them,
+// whoever is on the desk.
+{
+ const s=newShift({role:'operator',hour:13,crowd:0})
+ run(s,1)
+ s.addFault('high','TRAIN TOO HIGH ON FRONT SPIKE',{needsTech:true,cause:()=>false});s.halt('fault','Train too high on front spike',true)
+ const {lamps}=await import('./rides/possessed/desk.js')
+ assert(lamps(s,0).troubleReset&&lamps(s,1/6).troubleReset,'severe: trouble lamp solid')
+ s.press('troubleReset');assert(s.fault('high'))
+ assert(run(s,300,s=>!s.fault('high')))
+ s.addFault('gate','ENTRANCE GATE 2 NOT PROVEN CLOSED',{cause:()=>false})
+ assert(lamps(s,0).troubleReset!==lamps(s,1/6).troubleReset,'resettable: rapid blink')
 }
 
 // The crew: both attendants check, walk back to their posts at the rear of
@@ -353,7 +493,7 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
  let busy=0
  run(s,1800,s=>{if(s.line.people.length+s.line.fast.length>=8)busy+=.05})
  const r=C.scoreRotation(s,snap,'po.op',{busySeconds:busy})
- assert(r.cycles>=12,'rotation cycles '+r.cycles)
+ assert(r.cycles>=9,'rotation cycles '+r.cycles)
  assert(r.overall>=75,'crew-paced rotation passes: '+JSON.stringify(r))
  if(process.env.SHOW)console.log(r)
  run(s,400,s=>s.postFree)

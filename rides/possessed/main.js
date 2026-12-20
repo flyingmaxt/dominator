@@ -9,7 +9,7 @@ import {newShift} from './shift.js'
 import {view,views} from './view.js'
 import {controls,pages} from './desk.js'
 import {atDesk,walk} from './walk.js'
-import {station,ROWS} from './sim.js'
+import {station,ROWS,coolDown} from './sim.js'
 import {partName} from './checks.js'
 import {carAt,height,railY,CARS} from './track.js'
 import {soundscape} from './sound.js'
@@ -127,7 +127,8 @@ function down(c){
  else if(c.id==='reset')s.turn('reset')
  else if(c.id==='mode')s.turn('mode',d.mode==='auto'?'manual':'auto')
  else if(c.id==='power')s.turn('power',!d.power)
- else if(c.id==='system')s.turn('system',d.system==='off'?'start':'off')
+ // START AUTO from AUTO or OFF; a turn during the start horn goes to OFF.
+ else if(c.id==='system')s.turn('system',d.system==='start'?'off':'start')
 }
 function up(c){
  pressed.delete(c.id)
@@ -199,7 +200,7 @@ addEventListener('keydown',e=>{
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
  if(/^F?[1-5]$/.test(k)){e.preventDefault();page=Number(k.at(-1))-1;return}
  if(k==='C'&&role==='operator'){sim.pullEstop(0);return}
- if(k==='E'&&role==='attendant'){sim.attendantEnable();return}
+ if(k==='E'&&role==='attendant'){sim.attendantHold(true);return}
  const c=controls.find(c=>c.key===k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
 })
@@ -207,6 +208,7 @@ addEventListener('keyup',e=>{
  const k=keyName(e)
  moves.delete(k)
  if(k==='F'&&sim.pull?.key){sim.endPull();note(sim.note)}
+ if(k==='E'&&role==='attendant')sim.attendantHold(false)
  for(const c of [...held])if(c.key===k){held.delete(c);up(c)}
 })
 
@@ -230,7 +232,9 @@ function configureRole(){
 id('post').onclick=back
 id('clear').onclick=()=>sim.attendantSignal('clear')
 id('stopSig').onclick=()=>sim.attendantSignal('stop')
-id('enableBtn').onclick=()=>{sim.attendantEnable()}
+// ENABLE is held for hold-to-run after a stop.
+id('enableBtn').onpointerdown=()=>{sim.attendantHold(true)}
+for(const ev of ['pointerup','pointerleave','pointercancel'])id('enableBtn').addEventListener(ev,()=>sim.attendantHold(false))
 function paintRows(){
  const s=sim,side=s.playerSide,c=s.crews[side],near=s.nearest(),ready=s.groupBoarded&&!s.fault('gate')&&(s.testsDone<s.testCycles||s.all.some(x=>x.p))
  const checked=s.seats.map(row=>row[side].checked)
@@ -243,7 +247,7 @@ function paintRows(){
   })
  }
  id('clear').disabled=!ready||!s.atPost(c)||!s.sideClear(c)||!!c.action
- id('enableBtn').disabled=s.enabled||!s.signals.every(sg=>sg.state==='clear')||!!s.enableBlocks.length
+ id('enableBtn').disabled=!s.recovering&&(s.enabled||!s.signals.every(sg=>sg.state==='clear')||!!s.enableBlocks.length)
  id('post').disabled=s.away
 }
 
@@ -257,19 +261,27 @@ function status(s){
  id('height').textContent=Math.round((lead-railY)*3.281)
  let title='Possessed',hint=''
  const op=role==='operator',inh=s.inhibits
- if(s.desk.estop.some(Boolean)){title='Emergency stop';hint=op?'Pull out the E-stop (click it or C), then RIDE RESET (K) and RIDE ON (O).':'The operator has an E-stop in.'}
- else if(s.desk.latched&&!s.away){title='E-stop circuit tripped';hint=op?'Turn RIDE RESET (K), then press RIDE ON (O).':'The booth is re-arming the ride.'}
- else if(!s.desk.rideOn&&s.desk.power&&!s.away){title='Ride off';hint=op?'Press RIDE ON (O).':'The booth is turning the ride back on.'}
+ const fault=s.faults.find(f=>f.active)
+ if(s.desk.estop.some(Boolean)){title='Emergency stop';hint=op?'The fans are off and the train swings into the brake run. Pull out the E-stop (click it or C), RIDE RESET (K), RIDE ON (O), then START AUTO (U).':'The operator has an E-stop in.'}
+ else if(tr.phase==='coast'){title=s.stop?.text||'Ride stopped';hint='No brakes in the station: the train swings until the brake run holds it.'}
+ else if(s.desk.latched){title='E-stop circuit tripped';hint=op?'Turn RIDE RESET (K), then press RIDE ON (O), then START AUTO (U).':'The booth is re-arming the ride.'}
+ else if(!s.desk.rideOn&&s.desk.power){title='Ride off';hint=op?'Press RIDE ON (O), then START AUTO (U).':'The booth is turning the ride back on.'}
+ else if(fault&&(fault.supervisor||fault.needsTech)){title='Fault: '+fault.text;hint=(fault.supervisor?'A supervisor':'Maintenance')+' is on the way to reset it. Then START AUTO'+(op?' (U)':'')+'.'}
+ else if(s.horn){title='Starting';hint='Startup horn'+(s.horn.long?' (full start after an E-stop or power up)':'')+'. The ride runs when it ends.'}
+ else if(!s.run&&s.desk.power&&tr.phase==='creep'){title='Auto park';hint='After a quick stop the stators bring the train back to the mark.'}
+ else if(!s.run&&s.desk.power&&!s.faults.some(f=>f.active)){title=s.stop?.text||'Ride stopped';hint=op?(s.desk.exit&&!s.parked?'Exit selector to CLOSE first, then ':'')+'Turn the key to START AUTO (U).':'The operator restarts the ride.'}
+ else if(s.recovering){title='Hold to run';hint=op?'Hold DISPATCH (Space) while the load attendant holds ENABLE. Let go before the station if it is coming in fast, or it misses park.':role==='attendant'?'Hold ENABLE (E) at your post while the operator holds DISPATCH.':'The crew is bringing the train back by hold-to-run.'}
  else if(s.dispatching){title='Dispatch';hint=s.contacts<1?'Restraint contacts retracting.':'Contacts clear. Waiting for launch.'}
  else if(s.parked&&s.contacts){title='Train at mark';hint='Restraint contacts reconnecting.'}
  else if(s.away&&tr.phase!=='stopped'){title='Train in cycle · pass '+Math.min(5,tr.pass+1)+' of 5';hint=tr.phase==='creep'?'Jogging to the platform mark.':tr.phase==='return'?'Braking back into the station.':'Launching between the spikes.'}
- else if(!s.home&&op){title='Train off its mark';hint='Turn MAN/AUTO to MAN (M), press HOME POSITION (H), then back to AUTO.'}
+ else if(!s.home&&op&&tr.phase==='stopped'){title='Train off its mark';hint='Hold DISPATCH with the attendant on ENABLE, or in MAN (M) hold HOME POSITION (H).'}
  else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then TROUBLE RESET.':op?'Clear the cause, then TROUBLE RESET (T). RIDE ON (O) restarts the pump.':'The operator is working the fault.'}
- else if(s.releasing){title='Harness release';hint=op?'Open the exit gate (X) and entrance gates (G) for the rider change.':'Hydraulic release active.'}
- else if(op&&s.canRelease&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&!s.all.some(x=>x.p)){title='Harnesses closed';hint='Press HARNESS RELEASE (R) before opening the gates for the next riders.'}
- else if(s.canRelease&&s.unloading){title='Train home';hint=op?'Press HARNESS RELEASE (R), then open the exit gate (X) and the entrance gates (G).':'The booth releases the harnesses.'}
+ else if(s.releasing){title='Harnesses unlocked';hint=op?'They lock again after 15 s; hold HARNESS RELEASE (R) to keep them open. Open the exit gate (X) and entrance gates (G).':'Hydraulic release active.'}
+ else if(op&&s.canRelease&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&!s.all.some(x=>x.p)){title='Harnesses closed';hint='Hold HARNESS RELEASE (R) before opening the gates for the next riders.'}
+ else if(s.canRelease&&s.unloading){title='Riders still held';hint=op?'Hold HARNESS RELEASE (R) until the harnesses are up.':'The booth releases the harnesses.'}
  else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Set both selectors to CLOSE to lock the magnets once guests are through.':'Riders swapping.'}
  else if(inh.length===1&&inh[0]==='NO DISPATCH ENABLE'){title='Waiting for ENABLE';hint=role==='attendant'?(s.signals[1].state==='clear'?'Both sides are clear: press ENABLE at your post (E) and keep the thumbs up.':'Wait at your post for the exit side\'s thumbs up, then ENABLE.'):'The load attendant presses ENABLE at the post once both sides give the thumbs up.'}
+ else if(inh.length===1&&inh[0].startsWith('COOL DOWN')){title='Cool-down · '+Math.ceil(s.coolLeft)+' s';hint='The LIMs need '+coolDown+' s from park before the next launch.'}
  else if(inh.length){title='Not ready';hint=inh[0]+(s.signals.some(x=>x.state==='clear')?'':' · crew checks in progress')}
  else{const ok=s.signals.every(x=>x.state==='clear');title=ok?'Ready: both thumbs up':'Ready to dispatch';hint=op?(ok?'Press DISPATCH (Space).':'Wait for both attendants to give the thumbs up.'):''}
  const c=s.crews[s.playerSide]
