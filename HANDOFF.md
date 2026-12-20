@@ -24,6 +24,33 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
   - The player attendant's ENABLE (E, or the yellow button) calls `attendantEnable()`.
   - The semantics of RIDE ON and ENABLE are estimates, listed in REALISM.md.
 - Not yet: rider issues, a guest view.
+- **Next for Possessed: rebuild the station to match the footage.** The user called the current look unacceptable. Their videos are the station video (YouTube 7yQ9BDrO6I4) and the off-ride video (mKlszrH1-AQ). In the off-ride video, 1–20 s looks into the station from the booth end, 25 s, 35 s and 80–87 s show the exit side, and 37–40 s show the outside. What the frames show, and how `view.js` differs:
+  - **Yellow station girder.** It is a deep Warren truss with verticals, about 2 m deep, over a wide yellow box bottom chord. The box has vertical stiffener plates along both faces, and the bogies run under it. The girder carries on past both roof ends on square orange-yellow columns; one has a floodlight on top. The model's thin girder should be replaced.
+  - **Roof underside.** Dark grey steel beams run across the track, with purlins and a light grey deck, cable trays and hanging lights, about 4.5–5 m up. Outside, it is a grey flat roof with a white fascia on aqua I-section portal columns.
+  - **Columns.** Square teal columns, about 0.5 m, stand along the exit-side edge, with orange railings between them. There is one at each front corner, including the booth's track-side corner.
+  - **Exit side.** A concrete walkway sits one curb step above the asphalt and is lined with orange railings: top and bottom rails, close vertical pickets, posts about 1.5 m apart. There are at least two solid orange gate panels marked EXIT, with an emblem. Behind the railing stand free-standing grey cubby shelves for the bins: about 2.4 m by 1 m, two rows of about 10 cubbies on a steel stand. A ramp with orange railings runs down beside the booth.
+  - **Booth.** It sits on the raised concrete at the front of the exit side. The face toward the track is silver corrugated, with a window. The face looking down the platform is white siding, with a window and a door, under a shallow gable roof.
+  - **Load side.**
+    - At the front, a tall grey block wall rises to the roof, with a teal column, a yellow light-curtain post and a grey bench in front of it. A "CORRECT RIDING POSITION" sign hangs on a block pier.
+    - Silver railings and row gates lead from a raised queue walkway, with a sign: STORE ALL LOOSE ITEMS IN THE STORAGE BINS ON THE EXIT SIDE.
+    - The platform is dark asphalt, with a white painted line on the load side.
+    - The front end of the platform has a concrete curb, a black rubber edge and a step down to gravel.
+  - **Outside.**
+    - A black iron picket perimeter fence with DANGER DO NOT ENTER signs.
+    - An orange barrel-vault canopy (orange arched trusses, a brown translucent roof) over the exit area at the rear of the station.
+    - Yellow V/X posts with pink pennants along the exit side, and orange railings on a dark base.
+    - A long switchback ramp with silver railings, and a big orange flag on a pole.
+    - Red ribbed silos beyond the exit side, and barn-style wooden buildings.
+  - Use `view.aim(from, at, fov)` (debug) to frame the same shots and compare.
+- **Still open for Possessed:**
+  - The cars, seats and harnesses need rounder shapes; materials and lighting need work.
+  - A true 3D desk, built like Demon Drop's.
+  - The grey plates up the front spike's vertical.
+- **To confirm with the user:**
+  - what RIDE ON really does (modelled as switching back on after an E-stop or power-off);
+  - whether ENABLE is a press or a hold, and whether it times out;
+  - the cage positions;
+  - the first climb's height.
 
 ## Earlier session — Demon Drop operations
 
