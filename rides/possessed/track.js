@@ -24,7 +24,12 @@ export const floorY=.25         // station slab above grade
 export const railY=floorY+3.32  // running rails above grade in the station
 const spine=1.25                // rails to the top of the truss
 export const twistAngle=pi/2    // front spike: a quarter turn about the rails
-export const pitch=2.33         // car to car along the rails
+// In the side view at 10 s (mKlszrH1-AQ) the hinge spacing across
+// the joint at rows 12/13 matches that within rows 13/14. Estimated
+// scale from the seat depth and spine height, in metres.
+export const rowPitch=1.52
+export const pitch=2*rowPitch
+export const rowOffset=r=>(r&1?-.5:.5)*rowPitch
 export const CARS=7,ROWS=2,ACROSS=2,SEATS=CARS*ROWS*ACROSS
 export const scale=.958         // the NoLimits model to Possessed
 
@@ -98,7 +103,7 @@ export const geo={
  // beside the last straight portal. Endpoints estimated from those cues.
  limFrom:-CARS*pitch/2,limTo:F.flat-1.5,
  // Station: the train stops centred on s = 0.
- stationHalf:CARS*pitch/2+1.6
+ stationHalf:CARS*pitch/2+.46
 }
 // Where each pull-up starts, as an address on its own side (positive).
 geo.curveFrom=geo.flat

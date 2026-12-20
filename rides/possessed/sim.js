@@ -20,7 +20,7 @@
 // the queue layout, the fault list, the dimensions.
 import {newGates,stepGates} from './gates.js'
 import {Launch} from './launch.js'
-import {geo,CARS,carAt,floorY} from './track.js'
+import {geo,CARS,carAt,rowOffset,rowPitch,floorY} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 
@@ -30,12 +30,16 @@ export const ROWS=CARS*2,ACROSS=2,SEATS=ROWS*ACROSS
 // Six Flags' Possessed page: 52 in minimum, 78 in maximum.
 export const minHeight=52,maxHeight=78
 // Row r: 0 is the front row of the front car (towards +x, the twisted spike).
-export const rowX=r=>carAt(0,r>>1)+(r&1?-.56:.56)
+export const rowX=r=>carAt(0,r>>1)+rowOffset(r)
+export const laneX=r=>rowX(r)+.3
 // Seat across: 0 on the load side (-z), 1 on the exit side (+z).
 export const seatZ=a=>a?.37:-.37
-const H=geo.stationHalf
+const H=geo.stationHalf,laneEnd=laneX(0)+rowPitch/2
 export const station={
  floorY,
+ laneWidth:rowPitch,
+ laneStart:laneX(ROWS-1)-rowPitch/2,
+ laneEnd,
  gateZ:-1.9,            // the row gates on the load side
  laneZ:[-2.45,-3.0],    // the two places behind each row gate
  walkZ:-3.7,            // the walkway behind the row lanes
@@ -46,22 +50,23 @@ export const station={
  railZ:3.55,
  exitGate:[4.28,3.55], // paired leaves in the exit railing, toward the booth
  away:[14.8,11.5],
- booth:{x:H+.28,z:2.7,w:3.2,d:2.6},
+ booth:{x:H+1.28,z:2.7,w:3.2,d:2.6},
  // The platform's front edge (the booth's front wall is flush with it).
- front:H+2.05,
+ front:H+3.05,
+ rear:-H-3,
  // The attendants' posts at the back (rear) end of the platform, one each
  // side of the track; the load-side post has the ENABLE button. Each
  // attendant waits, signals and rides out the cycle at their post.
  areas:[{x0:-H-2.6,x1:-H-1.6,z0:-2.95,z1:-1.71},{x0:-H-2.6,x1:-H-1.6,z0:1.71,z1:2.95}],
  post:[[-H-2.1,-2.33],[-H-2.1,2.33]],
- block:{x0:H-.6,x1:H+11.8,z0:-2.3,z1:-8.5}
+ block:{x0:laneEnd+.24,x1:21.55,z0:-2.3,z1:-8.5}
 }
 // Return from the last row divider to the queue-side corner of the
 // load post. The attendant gate swings along the inside of this run.
 export const loadFence=[
  [station.areas[0].x1,station.areas[0].z0],
- [rowX(ROWS-1)-.26,station.areas[0].z0],
- [rowX(ROWS-1)-.26,station.gateZ]
+ [station.laneStart,station.areas[0].z0],
+ [station.laneStart,station.gateZ]
 ]
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 
@@ -72,7 +77,8 @@ export class Possessed{
   this.train=new Launch(0);this.train.phase='stopped'
   this.contacts=0 // station heads: 0 seated, 1 fully retracted
   this.dispatchAt=null
-  this.seats=Array.from({length:ROWS},(_,r)=>[0,1].map(a=>({r,a,p:null,h:1,belt:0,locked:false,checked:false,sensed:false})))
+  this.releaseUntil=0
+  this.seats=Array.from({length:ROWS},(_,r)=>[0,1].map(a=>({r,a,p:null,h:1,target:1,stroke:null,belt:0,locked:false,checked:false})))
   this.lanes=Array.from({length:ROWS},()=>[])
   this.walkers=[]
   this.binItems=[];this.lostFound=[];this.recovered=0
@@ -152,7 +158,7 @@ export class Possessed{
  // What the PLC wants before it accepts ENABLE from the load-side post.
  get enableBlocks(){
   const d=this.desk,o=[]
-  if(!d.power||d.estop.some(Boolean)||d.latched||!d.rideOn)o.push('RIDE NOT READY')
+  if(!d.power||!d.pump||d.estop.some(Boolean)||d.latched||!d.rideOn)o.push('RIDE NOT READY')
   if(!this.home)o.push('TRAIN NOT HOME')
   if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
   if(this.gates.entrance||this.gates.exit||d.entrance||d.exit)o.push('GATES OPEN')
@@ -160,7 +166,9 @@ export class Possessed{
   return o
  }
  get canDispatch(){return !this.inhibits.length}
- get canRelease(){return this.desk.power&&this.home&&this.desk.pump&&!this.desk.estop.some(Boolean)&&this.all.some(x=>x.locked)}
+ get releaseReady(){return this.desk.power&&this.home&&this.desk.pump&&!this.desk.estop.some(Boolean)}
+ get releasing(){return this.time<this.releaseUntil&&this.releaseReady}
+ get canRelease(){return this.releaseReady&&!this.releasing&&this.all.some(x=>x.h<1||x.locked)}
  // ENABLE, at the load-side post.
  enable(){
   if(this.enabled)return true
@@ -252,7 +260,7 @@ export class Possessed{
   if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
   for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1}
   record(this,'HARNESS RELEASE');this.event('release')
-  this.resetChecks();this.releasedAt=this.time
+  this.resetChecks();this.releaseUntil=this.time+2.5
   return true
  }
  dispatch(){
@@ -383,9 +391,9 @@ export class Possessed{
     if(!pick)break
     const q=p.fastLane?line.fastSpot(p.d):line.path.at(p.d)
     p.row=pick.r;p.st='toLane';p.pos=[q.x,q.z]
-    const rx=rowX(p.row)+.3
-    p.path=[[-9.47,station.walkZ],[rx,station.walkZ],[rx,station.laneZ[1]]]
-    if(p.fastLane)p.path.unshift([-10.55,q.z])
+    const rx=laneX(p.row)
+    p.path=[[loadFence[1][0]-.45,station.walkZ],[rx,station.walkZ],[rx,station.laneZ[1]]]
+    if(p.fastLane)p.path.unshift([station.entry[0]+.6,q.z])
     this.walkers.push(p)
    }
    break
@@ -423,7 +431,7 @@ export class Possessed{
    }
   }
   // Lane guests step up to the gate.
-  for(const lane of this.lanes)lane.forEach((p,i)=>{p.pos=[rowX(p.row)+.3,station.laneZ[i]];p.heading=0;p.moving=false})
+  for(const lane of this.lanes)lane.forEach((p,i)=>{p.pos=[laneX(p.row),station.laneZ[i]];p.heading=0;p.moving=false})
   // Entrance gates open and the seats of the row empty: walk in.
   if(this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
    for(let r=0;r<ROWS;r++){
@@ -451,6 +459,10 @@ export class Possessed{
     }
    }
   }
+  // A hydraulic hold needs no continued station connection. If release
+  // power is interrupted, stop the opening stroke until a new request.
+  if(this.releaseUntil>this.time&&!this.releaseReady)this.releaseUntil=0
+  const releasing=this.releasing
   // Seated guests pull the harness down; it locks if it goes far enough.
   for(const x of this.all){
    const p=x.p
@@ -471,29 +483,29 @@ export class Possessed{
     this.walkers.push(p)
    }
   }
-  // Harness travel: up on release, down as pulled, locked by the ratchet.
+  // A push can stop anywhere along the hydraulic stroke. Only an
+  // energised release lets a bar move out. The switch proves a seated
+  // restraint after travel ends. Stroke times are simulation estimates.
   for(const x of this.all){
-   // The pawl prevents opening, but the pad can continue inward to
-   // the last notch. Do not freeze it at the first switch crossing.
-   const want=x.locked?Math.min(x.h,x.target??x.h):x.target??1
-   const released=this.releasedAt!=null&&this.time-this.releasedAt<2.5&&!x.locked
-   const goal=released?1:want
-   const before=x.h
-   x.h+=Math.max(-dt*1.2,Math.min(dt*1.6,goal-x.h))
-   // A tooth clicks only when the pad travels inward past it. A partial
-   // closure and a later push finish the same run of teeth.
-   if(x.h<before){
-    for(let i=0;i<10;i++){
-     const notch=.89-.095*i
-     if(before>notch&&x.h<=notch)this.event({kind:'tooth',seat:2*x.r+x.a,i,at:this.time-dt*(notch-x.h)/(before-x.h)})
+   const goal=releasing?1:Math.min(x.h,x.target)
+   if(goal!==x.h){
+    if(x.stroke?.goal!==goal){
+     const duration=Math.max(.22,Math.abs(goal-x.h)*(releasing?.75:.84))
+     x.stroke={from:x.h,goal,duration,elapsed:0}
     }
+    const stroke=x.stroke
+    stroke.elapsed+=dt
+    const u=Math.min(1,stroke.elapsed/stroke.duration)
+    x.h=u===1?goal:stroke.from+(goal-stroke.from)*u*u*(3-2*u)
    }
-   if(!x.locked&&x.h<.12&&x.target===0&&!released){x.locked=true;x.h=Math.max(0,x.h);this.event('lock')}
+   if(x.h===goal)x.stroke=null
+   if(!x.locked&&!releasing&&x.h===0&&x.target===0){
+    x.locked=true;this.event('lock')
+   }
    // Outboard webbing clips to the lap end after the bar seats.
    // A mechanical detail, not another simulated PLC input.
    x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.locked&&x.h<.01?4:-8)))
    if(x.p&&x.p.rode&&!x.locked)x.target=1
-   if(!x.p&&!x.locked&&x.target==null)x.target=1
   }
   this.walkers=this.walkers.filter(p=>p.st!=='gone'&&p.st!=='lane'&&p.st!=='seated')
  }
@@ -512,7 +524,7 @@ export class Possessed{
    this.signal(c.side,'none')
   }
  }
- gatePoint(side,r){return side?[station.exitGate[0],station.exitGate[1]-.59]:[rowX(r)+.3,station.gateZ+.55]}
+ gatePoint(side,r){return side?[station.exitGate[0],station.exitGate[1]-.59]:[laneX(r),station.gateZ+.55]}
  seatPoint(side,r){return [rowX(r)+.38,side?1.02:-1.02]}
  pullGate(c,r){
   if(!this.groupBoarded||this.fault('gate')||r<0||r>=c.pulls.length)return false
@@ -601,8 +613,8 @@ export class Possessed{
   c.x+=(g[0]-c.x)/d*step;c.z+=(g[1]-c.z)/d*step
   return false
  }
- // The attendant pushes the harness down until the ratchet holds, then
- // pulls on it. An empty seat's harness is closed too.
+ // The attendant pushes down, then checks the hydraulic hold.
+ // An empty seat's harness is closed too.
  check(x){
   // The same travel and switch logic handles both crew and player input.
   // A check during boarding can't pull a restraint onto a walking guest.
@@ -663,7 +675,7 @@ export class Possessed{
   return this.enable()
  }
  // Loading is over: both gates shut, everyone seated, nobody walking.
- get groupBoarded(){return this.home&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
+ get groupBoarded(){return this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
   const d=this.desk,ai=this.ai??={t:0,step:'idle'}
@@ -689,10 +701,10 @@ export class Possessed{
   if(!this.home)return
   if(this.time-this.homeAt<2)return
   // Release, then open both gate sets.
-  if(this.all.some(x=>x.locked&&x.p?.rode)&&ai.t>1.2){this.release();ai.t=0;return}
+  if(this.canRelease&&this.unloading&&ai.t>1.2){this.release();ai.t=0;return}
   const waiting=this.lanes.some(l=>l.length)
   // Empty harnesses closed by the crew open again for the next group.
-  if(this.testsDone>=this.testCycles&&waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.all.some(x=>x.locked)&&ai.t>1){this.release();ai.t=0;return}
+  if(this.testsDone>=this.testCycles&&waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.canRelease&&ai.t>1){this.release();ai.t=0;return}
   const swapping=this.unloading||this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')
   // Hold one boarding window per train. Late arrivals for a partial
   // load stay in their lanes after the crew starts the gate checks.

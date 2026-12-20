@@ -15,7 +15,7 @@ for(let i=0;i<runs;i++){
 }
 nodes.push([back,12.35],[back+4,12.35])
 export const path=route(nodes,()=>.62)
-export const apron=-12.755
+export const apron=station.rear
 export function queueY(x,z){
  if(z>0)return .03
  return .03+.22*Math.max(0,Math.min(1,(x+20)/(apron+20)))

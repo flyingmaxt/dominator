@@ -12,7 +12,7 @@ export function stepGates(s,station,dt){
  // passed through. A CLOSE request never cuts across a crossing.
  for(const p of s.walkers){
   const z=p.pos[1]
-  if((p.st==='boarding'||p.st==='toBin')&&z>station.gateZ-.63&&z<station.gateZ+1.04)rows[p.row].push=true
+  if((p.st==='boarding'||p.st==='toBin')&&z>station.gateZ-.63&&z<station.gateZ+station.laneWidth-.08)rows[p.row].push=true
   if(p.st==='out'&&z<station.exitGate[1]+.94)out[Number(p.exitX>station.exitGate[0])].push=true
  }
  for(const k of ['entrance','exit']){

@@ -38,7 +38,9 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  assert(geo.limFrom> -geo.stationHalf&&geo.limFrom<T.carAt(0,T.CARS-1),'rear bank ends under the train')
  assert(geo.limTo>geo.stationHalf&&geo.limTo<geo.front.flat,'front bank stops short of pull-up')
  assert.equal(L.carsOver(0,geo.limFrom,geo.limTo),T.CARS)
- assert.equal(L.carsOver(-16,geo.limFrom,geo.limTo),0)
+ const rearLimit=geo.limFrom-T.carAt(0,0)
+ assert.equal(L.carsOver(rearLimit-.01,geo.limFrom,geo.limTo),0)
+ assert.equal(L.carsOver(rearLimit+.01,geo.limFrom,geo.limTo),1)
 }
 
 // The launch program against the front-seat POV: the first climb tops out
@@ -72,6 +74,9 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
   for(let i=1;i<5;i++){const d=a[i].t-a[i-1].t;assert(d>8.3&&d<9.5,'pass '+i+' takes '+d.toFixed(2))}
   for(let i=1;i<5;i++)assert(a[i].top>a[i-1].top-1e-9||i===3,'climbs build')
   assert(maxLead<T.geo.half-1.5,'lead car stays on the track ('+maxLead.toFixed(1)+')')
+  // Include the half car from body centre to end truck, plus the
+  // wheel offset and radius beyond the centre of the truck.
+  assert(maxLead+T.pitch/2+.32<T.geo.half,'outer wheels clear the rail ends')
   assert(r.maxSpeed*2.237>64&&r.maxSpeed*2.237<70.5,'top speed '+(r.maxSpeed*2.237).toFixed(1)+' mph')
   assert.equal(crossings,4,'four crossings between the five climbs')
   assert(jogStart&&r.stopAt-jogStart>13)
@@ -101,6 +106,21 @@ for(const riders of [0,14,28]){
 const {newShift}=await import('./rides/possessed/shift.js')
 const {SEATS,ROWS}=await import('./rides/possessed/sim.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(each&&each(s))return true}return false}
+
+// Uniform centres across the joints. Boarding lanes straddle each
+// seat and neither end of the inspection route crosses a wall.
+{
+ const {rowX,laneX,station,loadFence}=await import('./rides/possessed/sim.js')
+ assert(T.rowPitch>=1.5&&T.rowPitch<=1.6)
+ for(let r=0;r<ROWS;r++){
+  if(r)assert(near(rowX(r-1)-rowX(r),T.rowPitch))
+  assert(near(laneX(r),station.laneEnd-(r+.5)*station.laneWidth))
+  if(!(r&1))assert(near((rowX(r)+rowX(r+1))/2,T.carAt(0,r/2)))
+ }
+ assert(near(laneX(ROWS-1)-station.laneWidth/2,loadFence[1][0]))
+ assert(station.laneEnd<station.block.x0&&rowX(0)+.75<station.booth.x-station.booth.w/2)
+ assert(station.laneStart>station.areas[0].x1+1.55)
+}
 
 // Panel and release logic. A lamp check never energises the drive.
 {
@@ -218,18 +238,33 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
   assert(run(s,.4,()=>s.home)&&s.canRelease&&s.sensed.locked.every(Boolean))
  }
 }
-// A pad stopped short leaves its final teeth for the attendant. Opening
-// and sitting still must not produce any additional clicks.
+// A hydraulic restraint holds any partial stroke without proving closed.
+// Only a powered release can lift it, including after an interruption.
 {
  const {Possessed}=await import('./rides/possessed/sim.js')
  const s=new Possessed(),x=s.seats[0][0]
- const ticks=()=>s.events.filter(e=>e.kind==='tooth').map(e=>e.i)
- x.target=.18
+ x.target=.183
  for(let n=0;n<10;n++)s.guestStep(.1)
- assert.deepEqual(ticks(),[0,1,2,3,4,5,6,7])
- x.target=0;s.guestStep(.2)
- assert(x.locked&&s.release());s.guestStep(1)
- assert.deepEqual(ticks(),[0,1,2,3,4,5,6,7,8,9])
+ assert.equal(x.h,.183)
+ assert(!x.locked&&!s.sensed.locked[0]&&s.canRelease)
+ x.target=1;s.guestStep(1)
+ assert.equal(x.h,.183)
+ s.check(x);s.guestStep(.1)
+ assert(x.h>0&&x.h<.183&&!x.locked)
+ s.guestStep(.2)
+ assert(x.locked&&s.sensed.locked[0])
+ s.desk.pump=false
+ assert(!s.release()&&x.locked)
+ s.rideOnPress();assert(s.release())
+ s.guestStep(.25)
+ const held=x.h
+ assert(held>0&&held<1&&!x.locked)
+ s.desk.pump=false;s.guestStep(.1)
+ s.rideOnPress();s.guestStep(.3)
+ assert.equal(x.h,held)
+ assert(s.release());s.guestStep(1)
+ assert.equal(x.h,1)
+ assert(!s.events.some(e=>e.kind==='tooth'||e==='contact'))
 }
 
 // The operator dispatching without both thumbs up is written up.
@@ -383,7 +418,7 @@ for(const role of ['attendant','unload']){
 }
 // A second release invalidates the physical inspection and signal.
 {
- const {Possessed}=await import('./rides/possessed/sim.js')
+ const {Possessed,station}=await import('./rides/possessed/sim.js')
  const {walk,atDesk}=await import('./rides/possessed/walk.js')
  const s=new Possessed({testCycles:1})
  assert(run(s,90,()=>s.enabled))
@@ -392,12 +427,12 @@ for(const role of ['attendant','unload']){
  assert(s.crews.every(c=>!c.pulls.some(Boolean))&&s.all.every(x=>!x.checked))
  walk(s,Math.PI,1,0,1);assert(s.boothOp.z>2.36)
  walk(s,Math.PI,-1,0,.68);walk(s,Math.PI,0,-1,1.2)
- assert(!atDesk(s.boothOp)&&s.boothOp.x<8.3)
+ assert(!atDesk(s.boothOp)&&s.boothOp.x<station.booth.x-station.booth.w/2-.13)
  walk(s,Math.PI,1,0,.9);walk(s,Math.PI,0,-1,3)
- assert(s.boothOp.x<4&&s.boothOp.z>.8)
+ assert(s.boothOp.x<station.booth.x-6&&s.boothOp.z>.8)
 }
 // A check starts physical travel. No contact is proven until the
-// restraint actually reaches the ratchet. It then seats fully.
+// restraint seats fully and holds.
 {
  const {Possessed}=await import('./rides/possessed/sim.js')
  const s=new Possessed(),x=s.seats[0][0]

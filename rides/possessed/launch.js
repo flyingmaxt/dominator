@@ -15,12 +15,10 @@
 // What is estimated: car and rider masses, drag, rolling resistance, LIM
 // thrust, the speed the controller asks for on each pass, the brakes. The
 // estimates were fitted to the video timing above (a full train tops out
-// 6.7 s after it starts, then 8.9, 8.7, 8.6, 8.9 s apart), keeping every
-// climb but the last below 46 m. The last pass is capped at 66 mph, not the published
-// 70 mph: with any believable losses a train at 70 mph would climb past the
-// top of a 185 ft spike, and the cap keeps an empty train (lighter, so it
-// accelerates harder) from climbing higher than a full one.
-import {geo,slope,height,curvature,carAt,CARS,pitch} from './track.js'
+// 6.7 s after it starts, then 8.9, 8.8, 8.6, 8.9 s apart). The last
+// pass is capped at about 64.4 mph to keep the outer wheels of the
+// seven-car train below the end of the twisted spike at every load.
+import {geo,slope,height,curvature,carAt,CARS} from './track.js'
 
 export const g=9.81
 export const carMass=1900,riderMass=78
@@ -36,10 +34,11 @@ export const passes=[
  {dir:-1,v:23},
  {dir:1,v:26.9},
  {dir:-1,v:26.9},
- {dir:1,v:29.5},
+ {dir:1,v:28.8},
  {dir:-1,v:0,ret:true}
 ]
-export const creep=.84, jogAt=geo.stationHalf+1.65
+// The POV and jog recording fix the remaining travel independently of train length.
+export const creep=.84, jogAt=11.405
 // Brake fins in the station: friction calipers that close on the fins when
 // the train must stop. They are spring applied and opened by hydraulic
 // pressure (RIDE ON), so they close on a power loss or an E-stop.

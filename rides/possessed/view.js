@@ -21,7 +21,7 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {geo,frame,railY,floorY,CARS,carAt,pitch,height,ends} from './track.js'
+import {geo,frame,railY,floorY,CARS,carAt,pitch,rowOffset,height,ends} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
 import {makePanel} from './panel.js'
 import {buildMotors} from './motors.js'
@@ -108,15 +108,15 @@ export function view(canvas){
  const asphalt=weather(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#7b7d7d'),color:0x938f89,roughness:.93}),1.6),{scale:.3,amount:.12,macro:.2,rough:.05,grime:[.3,.3,.3],seed:9})
  const slab=(x0,x1,z0,z1,y=.012,mat=paving)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,.04,z1-z0),mat);o.position.set((x0+x1)/2,y,(z0+z1)/2);o.receiveShadow=true;world.add(o);return o}
  // Station floor, the walk under the track out to both spikes, the queue yard.
- const front=station.front
- {const o=new T.Mesh(new T.BoxGeometry(front+H+3,floorY,10.2),asphalt);o.position.set((front-H-3)/2,floorY/2,-.55);o.receiveShadow=true;world.add(o)}
+ const {front,rear}=station
+ {const o=new T.Mesh(new T.BoxGeometry(front-rear,floorY,10.2),asphalt);o.position.set((front+rear)/2,floorY/2,-.55);o.receiveShadow=true;world.add(o)}
  // Gravel under the track outside the station, as in the POV.
  const gravelTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#6a6964';g.fillRect(0,0,256,256)
   let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647
   for(let i=0;i<11000;i++){const v=55+rnd()*115|0;g.fillStyle=`rgb(${v},${v-2},${v-6})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*2.5,1+rnd()*2.5)}
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t})()
  const gravel=worldMapped(new T.MeshStandardMaterial({map:gravelTex,roughness:1}),1.4)
- slab(front,62,-2.7,2.7,.02,gravel);slab(-62,-H-3,-2.7,2.7,.02,gravel)
+ slab(front,62,-2.7,2.7,.02,gravel);slab(-62,rear,-2.7,2.7,.02,gravel)
  slab(-41,6,13.76,16,.01)
  slab(-13.9,H+10,4.6,13.76,.01)
  const flora=foliage()
@@ -221,7 +221,7 @@ export function view(canvas){
  }
  const crossY=railY+1.95
  for(const sg of [-1,1]){
-  const x0=sg>0?station.front:H+3,x1=geo.flat+1
+  const x0=sg>0?front:-rear,x1=geo.flat+1
   const xs=Array.from({length:4},(_,i)=>sg*(x0+.15+i*(x1-x0-.15)/3))
   xs.forEach((x,i)=>{
    const left=!i&&sg<0?-1.48:-2.05,right=i?2.05:sg<0?1.48:1.3
@@ -342,12 +342,12 @@ export function view(canvas){
   B(st,0x1d2022,station.front-.08,floorY+3.3,1.3,.16,.28,.2)
   // Grey metal bench on the block wall by the front row.
   const back=o.clone()
-  back.rotation.set(-pi/2,0,-pi/2);back.position.set(-H-2.73,floorY+.006,0);st.add(back)
+  back.rotation.set(-pi/2,0,-pi/2);back.position.set(rear+.27,floorY+.006,0);st.add(back)
   for(const d of [-1,1]){
-   B(st,0xf2c21a,-H-2.89,floorY+1.05,d*1.28,.074,1.7,.062)
-   B(st,0x15171a,-H-2.89,floorY+1.05,d*1.24,.042,1.55,.01)
+   B(st,0xf2c21a,rear+.11,floorY+1.05,d*1.28,.074,1.7,.062)
+   B(st,0x15171a,rear+.11,floorY+1.05,d*1.24,.042,1.55,.01)
   }
-  const bx=H+.22
+  const bx=block.x0+.82
   B(st,0x9ea3a6,bx,floorY+.44,-2.12,1.5,.06,.32,{m:.5})
   for(let k=0;k<10;k++)B(st,0x9ea3a6,bx-.66+k*.147,floorY+.21,-2.12,.025,.42,.025,{m:.5,shadow:false})
  }
@@ -457,7 +457,7 @@ export function view(canvas){
  // The camera looks down the load aisle from above the rear post. Mount
  // the LCD and bracket fully inside the booth, clear of the window frame.
  const feedCam=new T.PerspectiveCamera(45,16/9,.075,120)
- feedCam.position.set(-10.68,3.31,-1.34);feedCam.lookAt(-4.2,1.41,-1.66)
+ feedCam.position.set(station.areas[0].x1+.675,3.31,-1.34);feedCam.lookAt(feedCam.position.x+6.48,1.41,-1.66)
  const feed=new T.WebGLRenderTarget(640,360)
  const mount=new T.Group()
  mount.position.set(0,2.418,-bd/2+.165);mount.rotation.x=.245
@@ -497,7 +497,7 @@ export function view(canvas){
  })
  const inkM=M(0x191316,.62,.1,null),frameM=M(magenta,.32,.19),kit=seatKit()
  const wheelM=M(0x9e998e,.75,0,null),hubM=M(0xc4c8cb,.35,.8,null),greyM=M(0xbcc0c3,.35,.7,null),finM=M(0xa9aeb2,.4,.7,null),footM=M(0xf2c21a,.5,.1)
- const hingeY=1.69,spineTop=-.62,spineBot=-1.02,carLen=pitch-.06
+ const hingeY=1.69,spineTop=-.62,spineBot=-1.02,carLen=pitch-.16
  const legDepth=.255,legWidth=.43,fillet=.3,legLen=1.46
  const legGeo=(()=>{
   const d=legDepth/2,sh=new T.Shape()
@@ -549,7 +549,13 @@ export function view(canvas){
   }
   B(car,frameM,x,-.36,0,.28,.132,2*(gauge+.23))
   B(car,frameM,x,-.48,0,.92,.16,.38)
-  const pv=mesh(car,cyl,greyM,x,-.585,0);pv.scale.set(.17,.07,.17)
+  // The shared kingpin bridges the expansion gap between the two
+  // frames. The overlapping cheeks turn with the truck in a pull-up.
+  const pv=mesh(car,cyl,greyM,x,-.805,0);pv.scale.set(.139,.52,.139)
+  for(const y of [-.704,-.936]){
+   const collar=mesh(car,cyl,frameM,x,y,0);collar.scale.set(.252,.13,.252)
+   B(car,frameM,x,y,0,.68,.13,.39)
+  }
  }
  function numberTex(k,side){
   return canvasTex(512,96,(g,w,h)=>{
@@ -558,7 +564,7 @@ export function view(canvas){
    g.fillStyle='rgba(255,255,255,.22)';for(let x=10;x<w;x+=22)g.fillRect(x,h*.03,3,3)
    g.strokeStyle='#202224';g.lineWidth=4;g.beginPath();g.moveTo(w*.12,h*.42);g.bezierCurveTo(w*.3,h*.55,w*.6,h*.3,w*.88,h*.42);g.stroke()
    g.fillStyle='#f2c21a';g.font='bold 40px Arial, sans-serif';g.textAlign='center';g.textBaseline='middle'
-   for(const row of [0,1]){const lx=row?-.56:.56,u=(lx+carLen/2)/carLen;g.fillText(String(2*k+row+1),(side>0?u:1-u)*w,h*.72)}
+   for(const row of [0,1]){const lx=rowOffset(row),u=(lx+carLen/2)/carLen;g.fillText(String(2*k+row+1),(side>0?u:1-u)*w,h*.72)}
   })
  }
  // Sample each joint separately from the car body. On the pull-ups
@@ -576,8 +582,9 @@ export function view(canvas){
    const o=new T.Mesh(new T.PlaneGeometry(carLen,spineTop-spineBot),new T.MeshStandardMaterial({map:numberTex(k,side),roughness:.42,metalness:.3}))
    o.position.set(0,(spineTop+spineBot)/2,side*.232);if(side<0)o.rotation.y=pi;o.receiveShadow=true;o.userData.keep=true;car.add(o)
    B(car,finM,0,-.643,side*.237,carLen,.056,.022)
-   for(let i=0;i<14;i++){
-    const bolt=mesh(car,cyl8,hubM,-1.06+i*.16,-.643,side*.253)
+   const intervals=Math.round((carLen-.18)/.16)
+   for(let i=0;i<=intervals;i++){
+    const bolt=mesh(car,cyl8,hubM,(carLen-.18)*(i/intervals-.5),-.643,side*.253)
     bolt.rotation.x=pi/2;bolt.scale.set(.032,.018,.032)
    }
    const cable=[[-.9,-.756],[-.64,-.805],[-.43,-.81],[-.28,-.753]]
@@ -592,7 +599,7 @@ export function view(canvas){
   }
   const seats=[]
   for(let row=0;row<2;row++){
-   const rx=row?-.56:.56,lx=rx-.185
+   const rx=rowOffset(row),lx=rx-.185
    mesh(car,legGeo,frameM,lx,spineBot,0);mesh(car,footGeo,footM,lx,spineBot-legLen,0)
    // Mounting plate behind the two seat backs.
    B(car,frameM,rx-.067,-seatDrop+1.42,0,.11,.28,1.22)
@@ -661,14 +668,14 @@ export function view(canvas){
   }else if(mode==='trackside'){
    // Look back across the outer lap ends from the row gates.
    const angle=-.49+look.yaw
-   cam.position.set(5.61,1.78,-1.81)
-   cam.lookAt(5.61+Math.sin(angle),1.615+look.pitch,-1.81+Math.cos(angle))
+   cam.position.set(rowX(3)+.39,1.78,-1.81)
+   cam.lookAt(rowX(3)+.39+Math.sin(angle),1.615+look.pitch,-1.81+Math.cos(angle))
    cam.fov=69*look.dist**.43
   }else if(mode==='pov'){
    // Front row, chosen seat; riders' eyes, facing the way the cars face.
    const row=0,a=seatPick,k=0
    const m=carMatrix(carAt(s.train.s,k))
-   const eye=V(.56+.57,-seatDrop+1.65,seatZ(a)).applyMatrix4(m)
+   const eye=V(rowOffset(row)+.57,-seatDrop+1.65,seatZ(a)).applyMatrix4(m)
    const f=frame(carAt(s.train.s,k)),fwd=V(...f.t),upv=V(...f.u)
    const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(V(...f.b),look.pitch)
    cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=83*look.dist**.3
@@ -719,8 +726,8 @@ export function view(canvas){
   for(const {bolts,rate} of spinners)bolts.rotation.z=tr.s*rate
   shadows.forEach((o,r)=>{
    const x=tr.s+rowX(r)+.22
-   o.visible=x> -H-3&&x<front
-   if(o.visible){o.position.set(x,floorY+.002,0);o.scale.x=Math.min(1,(front-x)*.96,(x+H+3)*.96)}
+   o.visible=x>rear&&x<front
+   if(o.visible){o.position.set(x,floorY+.002,0);o.scale.x=Math.min(1,(front-x)*.96,(x-rear)*.96)}
   })
   const g=1+(tr.thrust?Math.abs(tr.thrust)/9.81*.5:0)
   // Seats and riders.
@@ -741,7 +748,8 @@ export function view(canvas){
   const place=(key,p,x,z,heading,moving,phase,y)=>{
    const f=fig(key,lookFor(p.id,p))
    const ramp=z>4.48?Math.min(1,Math.max(0,(x-6)/6.5)):0
-   const level=z>2.5?.105-.3*ramp:z<=station.gateZ&&Math.abs(x)<9?.06:0
+   const lane=z<=station.gateZ&&x>=station.laneStart&&x<=station.laneEnd
+   const level=z>2.5?.105-.3*ramp:lane?.06:0
    f.root.position.set(x,y??(floorY+level),z);f.root.rotation.y=heading
    const entry=p.st==='boarding'||p.st==='toBin',exit=p.st==='out'
    const gap=(entry?station.gateZ:station.exitGate[1])-z

@@ -60,7 +60,7 @@ export function buildApproach(st,{B,M,beam,paving,silver}){
  const load=station.areas[0]
  rail(apron,-3.1,load.x0,load.z0,orange)
  rail(-20,-4.225,apron,-4.225,silver)
- rail(apron,-5.35,8.85,-5.35,orange)
+ rail(apron,-5.35,station.block.x0,-5.35,orange)
  // Rear gravel enclosure and exterior switchback boundary.
  for(const d of [-1,1]){
   rail(-26.41,2.455*d,-28,3.07*d,iron)

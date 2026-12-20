@@ -39,7 +39,7 @@ export function lamps(s,t){
   rideOn:on&&(d.rideOn&&d.pump||!d.latched&&!d.estop.some(Boolean)&&flash),
   jogR:jog&&(d.jog===-1||flash),jogF:jog&&(d.jog===1||flash),
   home:on&&manual&&(s.train.phase==='creep'||jog&&!s.home&&flash),
-  release:on&&(s.canRelease&&flash||t-s.releasedAt<2.5&&s.home),
+  release:on&&(s.canRelease&&flash||s.releasing),
   dispatch:on&&(s.canDispatch&&flash||s.dispatching||s.train.phase==='launch')
  }
  l.dispatchLeft=l.dispatch

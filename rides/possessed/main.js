@@ -233,14 +233,15 @@ function status(s){
  else if(s.away&&tr.phase!=='stopped'){title='Train in cycle · pass '+Math.min(5,tr.pass+1)+' of 5';hint=tr.phase==='creep'?'Jogging to the platform mark.':tr.phase==='return'?'Braking back into the station.':'Launching between the spikes.'}
  else if(!s.home&&op){title='Train off its mark';hint='Turn MAN/AUTO to MAN (M), press HOME POSITION (H), then back to AUTO.'}
  else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then TROUBLE RESET.':op?'Clear the cause, then TROUBLE RESET (T). RIDE ON (O) restarts the pump.':'The operator is working the fault.'}
- else if(op&&s.home&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&s.all.some(x=>!x.p&&x.locked)&&!s.all.some(x=>x.p&&!x.p.rode)){title='Harnesses closed';hint='The crew closed the empty harnesses. Press HARNESS RELEASE (R) before opening the gates for the next riders.'}
- else if(s.all.some(x=>x.locked&&x.p?.rode)){title='Train home';hint=op?'Press HARNESS RELEASE (R), then open the exit gate (X) and the entrance gates (G).':'The booth releases the harnesses.'}
+ else if(s.releasing){title='Harness release';hint=op?'Open the exit gate (X) and entrance gates (G) for the rider change.':'Hydraulic release active.'}
+ else if(op&&s.canRelease&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&!s.all.some(x=>x.p)){title='Harnesses closed';hint='Press HARNESS RELEASE (R) before opening the gates for the next riders.'}
+ else if(s.canRelease&&s.unloading){title='Train home';hint=op?'Press HARNESS RELEASE (R), then open the exit gate (X) and the entrance gates (G).':'The booth releases the harnesses.'}
  else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Set both selectors to CLOSE to lock the magnets once guests are through.':'Riders swapping.'}
  else if(inh.length===1&&inh[0]==='NO DISPATCH ENABLE'){title='Waiting for ENABLE';hint=role==='attendant'?(s.signals[1].state==='clear'?'Both sides are clear: press ENABLE at your post (E) and keep the thumbs up.':'Wait at your post for the exit side\'s thumbs up, then ENABLE.'):'The load attendant presses ENABLE at the post once both sides give the thumbs up.'}
  else if(inh.length){title='Not ready';hint=inh[0]+(s.signals.some(x=>x.state==='clear')?'':' · crew checks in progress')}
  else{const ok=s.signals.every(x=>x.state==='clear');title=ok?'Ready: both thumbs up':'Ready to dispatch';hint=op?(ok?'Press DISPATCH (Space).':'Wait for both attendants to give the thumbs up.'):''}
  const c=s.crews[s.playerSide]
- if(s.home&&s.groupBoarded&&!s.all.some(x=>x.p)&&s.testsDone>=s.testCycles&&!s.faults.length&&s.desk.rideOn&&!s.all.some(x=>x.locked)){
+ if(s.home&&s.groupBoarded&&!s.all.some(x=>x.p)&&s.testsDone>=s.testCycles&&!s.faults.length&&s.desk.rideOn&&!s.canRelease){
   title='Train home';hint=op?'Turn ENTRANCE GATES to OPEN (G) to release the magnets.':'Waiting for guests and magnetic gate release.'
  }
  if(op&&!atDesk(s.boothOp))hint='Away from the console · B to return to the desk.'

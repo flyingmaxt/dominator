@@ -5,10 +5,6 @@ import platform from './audio/platform.mp3'
 import front from './audio/front.mp3'
 import station from './audio/station.mp3'
 import contact from './audio/contact.mp3'
-import tooth0 from './audio/tooth0.mp3'
-import tooth1 from './audio/tooth1.mp3'
-import tooth2 from './audio/tooth2.mp3'
-import tooth3 from './audio/tooth3.mp3'
 
 export function soundscape(){
  let ctx,master,ride,room,sim
@@ -19,15 +15,15 @@ export function soundscape(){
   if(!AC)return
   ctx=new AC()
   master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination)
-  for(const [name,url] of Object.entries({platform,front,station,contact,tooth0,tooth1,tooth2,tooth3})){
+  for(const [name,url] of Object.entries({platform,front,station,contact})){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
    ctx.decodeAudioData(data.buffer).then(buf=>{buffers[name]=buf}).catch(()=>{})
   }
  }
- function play(name,volume,offset=0,delay=0){
+ function play(name,volume,offset=0){
   const buffer=buffers[name]
   if(!buffer||offset>=buffer.duration)return
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),when=ctx.currentTime+delay
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),when=ctx.currentTime
   src.buffer=buffer;src.loop=name==='station'
   gain.gain.setValueAtTime(0,when)
   gain.gain.linearRampToValueAtTime(volume,when+(offset||src.loop?.055:.003))
@@ -62,15 +58,6 @@ export function soundscape(){
    }
    if(!ride&&moving)ride=play(name,1,tr.t)
 
-   // Preserve tooth spacing even when several crossings arrive in a
-   // single frame. Limit the combined gain of simultaneous seat checks.
-   const teeth=events.filter(e=>e.kind==='tooth')
-   const voices=new Set(teeth.map(e=>e.seat)).size
-   const earliest=teeth.reduce((t,e)=>Math.min(t,e.at),s.time)
-   for(const e of teeth){
-    const sample=(e.seat+[0,2,1,3,2,0,3,1,2,3][e.i])%4
-    play('tooth'+sample,(e.i===9?.34:.23)/Math.max(1,voices**.72),0,e.at-earliest)
-   }
    if(events.includes('contact'))play('contact',.91)
   }
  }

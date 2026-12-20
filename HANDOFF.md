@@ -2,7 +2,13 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed dispatch contacts, real recordings and load fencing
+## Latest session — Possessed hydraulic restraints and car spacing
+
+- **Restraints.** The player corrected the mechanism to hydraulic. This supersedes all earlier Possessed references to ratchets. In `sim.js`, a partial pull holds at any point, but only a seated harness proves locked. Loss of release power stops outward travel. After restoring power, issue HARNESS RELEASE again. The pump and contact timing are simulation choices. The four former restraint clicks were removed. Keep the separate recorded dispatch contact clack in `sound.js`.
+- **Train.** Compare rows 12–14 in `mKlszrH1-AQ` at 10.01 and 14.95 s. In `track.js`, `rowPitch` is estimated at 1.52 m. Keep seat transforms, row numbering, cameras, gates, attendant stops, station contacts and the shared trucks driven by the same dimensions. The station extends to clear the end rows. Its rear stator boundary follows the rear truck. The jog still starts about 11.4 m from home.
+- **Motion and verification.** The last drive target is 28.8 m/s to leave room for the front truck. A local sweep of 0–28 riders at 30, 60, 90, 120 and 144 Hz completed all five climbs with at least 0.46 m beyond the outer wheel and cycle times of 61.04–61.47 s. `possessed-tests.mjs` covers wheel clearance, lane spacing, hydraulic hold, interrupted release and contact proof. Checked the side view, front aisle, Trackside, CCTV and booth in Chromium. Rebuild with `node build.cjs`, run `npm test` and `node soak.mjs 2 4`.
+
+## Earlier session — Possessed dispatch contacts, real recordings and load fencing
 
 - **Dispatch.** The player specified the sequence. Compare `7yQ9BDrO6I4` around 12.13, 12.87 and 17.45 s. In `sim.js`, dispatch consumes ENABLE, retracts the contacts and holds the train for 5.3 seconds. A cancelled dispatch earns no cycles, tests or riders. The launch clock starts with movement. Keep `parked` distinct from `home` so the station waits for the electrical contacts to reconnect before release. The station contact heads in `contacts.js` lift clear of the fixed car pads. Keep the moving group out of the static station batch. See REALISM.md for the estimated dimensions and interlocks.
 - **Recordings.** This supersedes the earlier six-clip sound system. Possessed uses only the eight embedded MP3s in `rides/possessed/audio`. The 1× platform and POV tracks follow `train.t`, including after a pause or perspective change. The mechanical contact clack, room tone and four brief clicks are from the supplied station recording. Inward travel triggers individual ratchet teeth. The original mechanism behind those four clicks cannot be confirmed. Leave unsupported effects silent. No source videos are committed.

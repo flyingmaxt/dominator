@@ -3,7 +3,7 @@
 // stored articles out of the fixed structure's instancing pass.
 import * as T from 'three'
 import {floorY as F,railY as Y,geo} from './track.js'
-import {station as S,ROWS,rowX,loadFence} from './sim.js'
+import {station as S,ROWS,laneX,loadFence} from './sim.js'
 
 export const girderEnd=16
 export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkSteel}){
@@ -66,13 +66,14 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   B(st,ink,d*(L-.4),top+.75,2.8,.2,.35,.6)
   B(st,light,d*(L-.4)-d*.105,top+.75,2.8,.02,.29,.53)
  }
+ const startX=S.rear-.05,endX=S.front+.05,roofLen=endX-startX,midX=(startX+endX)/2
  // Roof wings, underside joists, service trays and strip lights.
  for(const d of [-1,1]){
   const near=.78,far=2.47,z=d*(near+far)/2
-  B(st,M(0xb6babc,.74,.2),.42,roof,z,26.5,.14,far-near)
-  B(st,white,.42,roof,d*far,26.55,.36,.105)
-  for(const x of [-12.8,13.64])B(st,white,x,roof,z,.115,.37,far-near)
-  for(let u=1;u<far;u+=.55)B(st,darkSteel,.42,roof-.125,d*u,26.48,.13,.056)
+  B(st,M(0xb6babc,.74,.2),midX,roof,z,roofLen,.14,far-near)
+  B(st,white,midX,roof,d*far,roofLen+.05,.36,.105)
+  for(const x of [startX,endX])B(st,white,x,roof,z,.115,.37,far-near)
+  for(let u=1;u<far;u+=.55)B(st,darkSteel,midX,roof-.125,d*u,roofLen,.13,.056)
   for(const x of [-12.1,-6.9,-1.7,3.5,8.7,13.3]){
    B(st,darkSteel,x,roof-.292,z,.16,.37,far-near)
    B(st,darkSteel,x,roof-.302,d*.69,.25,.388,.24)
@@ -81,16 +82,16 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
    B(st,darkSteel,x,roof-.54,d*1.45,1.38,.13,.43)
    for(const shift of [-.1,.1])B(st,light,x,roof-.612,d*1.45+shift,1.29,.034,.066)
   }
-  for(const dz of [1.92,2.27])B(st,darkSteel,.42,roof-.54,d*dz,26.4,.115,.046)
-  for(let x=-12.5;x<13.6;x+=.23)B(st,darkSteel,x,roof-.585,d*2.095,.04,.04,.38)
-  for(let i=0;i<3;i++)B(st,ink,.42,roof-.546,d*(1.985+i*.105),26.36,.058,.07)
+  for(const dz of [1.92,2.27])B(st,darkSteel,midX,roof-.54,d*dz,roofLen,.115,.046)
+  for(let x=startX+.2;x<endX;x+=.23)B(st,darkSteel,x,roof-.585,d*2.095,.04,.04,.38)
+  for(let i=0;i<3;i++)B(st,ink,midX,roof-.546,d*(1.985+i*.105),roofLen,.058,.07)
  }
  // Orange arched canopy and triangulated side uprights visible from the midway.
  const arch=(a,y=0)=>[roof+.47+1.56*Math.cos(a)+y,-.3+5.27*Math.sin(a)]
  const verts=[],idx=[]
  for(let i=0;i<=24;i++){
   const j=2*i
-  for(const x of [-12.7,13.54])verts.push(x,...arch(i*pi/24-pi/2,.075))
+  for(const x of [startX,endX])verts.push(x,...arch(i*pi/24-pi/2,.075))
   if(i)idx.push(j-2,j-1,j,j,j-1,j+1)
  }
  const skin=new T.BufferGeometry()
@@ -99,29 +100,29 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  // Pendant lamps hang under the canvas beyond the steel service deck.
  const shade=new T.CylinderGeometry(.076,.214,.168,16)
  for(const z of [-4.48,3.92]){
-  B(st,orange,.42,7.045,z,26.21,.093,.087)
-  for(let x=-10.076;x<13;x+=5.248){
+  B(st,orange,midX,7.045,z,roofLen,.093,.087)
+  for(let x=startX+roofLen/10;x<endX;x+=roofLen/5){
    B(st,ink,x,6.13,z,.021,1.88,.021)
    const dome=new T.Mesh(shade,white);dome.position.set(x,5.14,z);st.add(dome)
    beam(st,light,[x,5.039,z],[x,5.06,z],.375,.375,{round:true})
   }
  }
  for(let n=0;n<=5;n++){
-  const x=-12.7+n*5.248
+  const x=startX+n*roofLen/5
   for(let j=0;j<16;j++){
    const a=-pi/2+j*pi/16,b=a+pi/16
    for(const y of [0,-.32])beam(st,orange,[x,...arch(a,y)],[x,...arch(b,y)],.086)
    beam(st,orange,[x,...arch(a,j%2?0:-.32)],[x,...arch(b,j%2?-.32:0)],.047)
   }
   for(const z of [-5.57,4.97]){
-   if(n===0)B(st,orange,.42,roof+.49,z,26.42,.123,.12)
+   if(n===0)B(st,orange,midX,roof+.49,z,roofLen,.123,.12)
    B(st,orange,x,roof+.33,z,.1,.55,.1)
    if(n===5)continue
-   if(z>0&&x+2.624>2)continue
-   for(const dx of [-1.38,1.38])beam(st,orange,[x+2.624,1.48,z],[x+2.624+dx,roof+.53,z],.121)
-   B(st,orange,x+2.624,3.64,z,.138,6.85,.138)
-   B(st,orange,x+2.624,7.66,z,.058,1.53,.058)
-   B(st,0xdc2462,x+3.02,8.19,z,.76,.36,.016)
+   if(z>0&&x+roofLen/10>2)continue
+   for(const dx of [-1.38,1.38])beam(st,orange,[x+roofLen/10,1.48,z],[x+roofLen/10+dx,roof+.53,z],.121)
+   B(st,orange,x+roofLen/10,3.64,z,.138,6.85,.138)
+   B(st,orange,x+roofLen/10,7.66,z,.058,1.53,.058)
+   B(st,0xdc2462,x+roofLen/10+.4,8.19,z,.76,.36,.016)
   }
  }
  for(const x of [2.91,12.8]){
@@ -131,20 +132,23 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  }
  // Stainless row gates and kick plates. Each leaf hinges at its lane divider.
  const gates=[],gate=S.gateZ
- B(st,paving,-.1,F+.03,-3.76,18.55,.06,3.72)
+ const span=S.laneEnd-S.laneStart,centre=(S.laneStart+S.laneEnd)/2
+ const half=S.laneWidth/2,width=S.laneWidth-.08,bays=Math.ceil((width-.06)/.124)
+ B(st,paving,centre,F+.03,-3.76,span+.16,.06,3.72)
  for(let r=0;r<ROWS;r++){
-  const x=rowX(r)+.3
-  const g=new T.Group();g.userData.keep=true;g.position.set(x+.55,F+.06,gate);st.add(g);gates.push(g)
-  for(const y of [.235,1.02])B(g,silver,-.533,y,0,1.04,.066,.044)
-  for(let i=0;i<9;i++)B(g,silver,-.045-i*.124,.627,0,.035,.784,.033)
-  B(g,silver,-.533,.18,0,1.04,.163,.046)
-  // Steel armature against the fixed magnet and a spring barrel at the hinge.
-  B(st,ink,x-.512,F+.922,gate-.059,.128,.198,.071)
-  B(g,silver,-.996,.862,.005,.107,.187,.055)
-  beam(st,silver,[x+.55,F+.55,gate],[x+.55,F+.87,gate],.097,.097,{round:true})
-  sign(g,-.893,.662,.023,.196,.125,[String(r+1)],'#193744','#f4f6f8')
-  for(const y of [.35,.94])B(g,ink,-.039,y,0,.057,.1,.065)
-  for(const dx of r===ROWS-1?[.55,-.56]:[.55]){
+  const x=laneX(r)
+  const g=new T.Group();g.userData.keep=true;g.position.set(x+half,F+.06,gate);st.add(g);gates.push(g)
+  for(const y of [.235,1.02])B(g,silver,-half,y,0,width,.066,.044)
+  for(let i=0;i<=bays;i++)B(g,silver,-.07-i*(width-.06)/bays,.627,0,.035,.784,.033)
+  B(g,silver,-half,.18,0,width,.163,.046)
+  // The armature and magnet meet beside the next lane's hinge post.
+  const catchX=x-half+.107
+  B(st,ink,catchX,F+.922,gate-.059,.128,.198,.071)
+  B(g,silver,catchX-g.position.x,.862,.005,.107,.187,.055)
+  beam(st,silver,[x+half,F+.55,gate],[x+half,F+.87,gate],.097,.097,{round:true})
+  sign(g,-width+.13,.662,.023,.196,.125,[String(r+1)],'#193744','#f4f6f8')
+  for(const y of [.35,.94])B(g,ink,-.055,y,0,.057,.1,.065)
+  for(const dx of r===ROWS-1?[half,-half]:[half]){
    for(const z of [gate,-3.31]){
     B(st,silver,x+dx,F+.63,z,.068,1.14,.071)
     B(st,silver,x+dx,F+.116,z,.13,.113,.14)
@@ -175,12 +179,13 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   for(const dx of [-1.1,1.1])B(st,ink,x+dx,3.85,-2,.019,1.87,.019)
   sign(st,x,2.952,-2,2.55,.423,['STORE ALL LOOSE ITEMS IN THE','STORAGE BINS ON THE EXIT SIDE'],'#f0ede5','#201e1d',pi)
  }
- sign(st,9.75,2.09,-2.289,.56,.26,['CORRECT RIDING POSITION'])
- B(st,white,0,F+.005,gate+.21,18.23,.01,.063)
+ sign(st,S.block.x0+.65,2.09,-2.289,.56,.26,['CORRECT RIDING POSITION'])
+ B(st,white,centre,F+.005,gate+.21,span,.01,.063)
  B(st,white,S.front-.81,F+.005,-.4,.09,.012,3.65)
  // Curb, railings and two leaves at the exit.
  const [ex,ez]=S.exitGate
- B(st,paving,.1,F+.05,3.506,25.7,.11,1.99)
+ const door=S.booth.x-S.booth.w/2
+ B(st,paving,(S.rear+S.front)/2,F+.05,3.506,S.front-S.rear,.11,1.99)
  const rail=(a,b,z,y=lip)=>{
   for(const h of [.12,1.08])B(st,orange,(a+b)/2,y+h,z,b-a,.05,.046)
   const n=Math.ceil((b-a)/1.5)
@@ -189,7 +194,7 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
    B(st,orange,a+j*(b-a)/(n*12),y+.55,z,w,big?1.11:.95,w)
   }
  }
- rail(-12.6,ex-1.05,edge);rail(ex+1.05,8.39,edge)
+ rail(S.rear+.15,ex-1.05,edge);rail(ex+1.05,door-.045,edge)
  post(ex,edge,roof+.47,orange)
  B(st,orange,ex,roof+.42,3.72,.19,.19,2.66)
  for(const d of [-1,1]){
@@ -240,12 +245,12 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  for(const h of [.14,1.06])B(st,orange,2.91,lip+h,4.742,.051,.051,2.28)
  for(let i=0;i<19;i++)B(st,orange,2.91,lip+.54,3.63+i*.122,.026,1.08,.026)
  // Blue lidded container beside the operator's window.
- B(st,0x245997,7.96,lip+.56,3.91,.64,1.12,.53)
- B(st,0x214775,7.96,lip+1.22,3.91,.68,.36,.56).rotation.x=-.23
- B(st,ink,7.96,lip+1.21,3.61,.45,.15,.04)
+ B(st,0x245997,door-.475,lip+.56,3.91,.64,1.12,.53)
+ B(st,0x214775,door-.475,lip+1.22,3.91,.68,.36,.56).rotation.x=-.23
+ B(st,ink,door-.475,lip+1.21,3.61,.45,.15,.04)
  // Track-side safety fence, with posts and a warning facing the midway.
  for(const d of [-1,1]){
-  const start=d>0?S.front:12.755,end=26.41
+  const start=d>0?S.front:-S.rear,end=26.41
   for(const h of [.18,1.48])B(st,ink,d*(start+end)/2,h,2.455,end-start,.042,.044)
   for(let i=0;i<=110;i++)B(st,ink,d*(start+i*(end-start)/110),.83,2.455,.023,1.66,.023)
   sign(st,d*17,1.13,2.426,.824,.422,['DANGER','KEEP OUT'],'#fcf5ea','#b31616',pi)
