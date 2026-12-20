@@ -2,9 +2,21 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed, the third ride
+## Latest session — Possessed station, train and 3D controls
 
-- New ride in `rides/possessed/`: `track.js` (geometry solved from the published length and height; `frame(s)` gives the rail centreline, tangent, up and lateral vectors with the front spike's roll), `launch.js` (the multi-pass LIM program and train physics, `Launch` with phases idle, launch, return, creep, stopped, coast), `sim.js` (station operations: 14 row lanes, seats with harness travel and ratchet lock, gates held shut while away, crew checks and signals, dispatch inhibits, faults, E-stop recovery, the simulated operator), `queue.js`, `day.js`, `shift.js`, `desk.js` (the desk and PanelView drawn on any 2D canvas, lamps, hit test), `view.js`, `main.js`, `sound.js`, `page.html`. Built to `dist/Possessed.html`; linked from `index.html`. Tests in `possessed-tests.mjs` (in `npm test`).
+Built on Claude’s `1dbd030`. This pass is confined to Possessed. The paused Demon Drop work is separate. The published ride dimensions, launch timing, masses, two rear cages and load-side ENABLE are unchanged.
+
+- **Station.** `rides/possessed/station.js` builds the yellow girder, stiffened box, canopy, grey roof wings, joists, cable trays, lights, gates, raised walkways, cubbies and ramp. The corrugated booth, block building and light curtains live in `view.js`. The rigid parts are instanced. Never batch a moving gate or the operator panel into the fixed geometry.
+- **Footage.** In `mKlszrH1-AQ`, compare 10–15 s for the Y-shaped frame, domes, lap grips and wheel packs, 17–26 s and 81–85 s for the booth and exits, 38 s for the exterior and 51–61 s for the opposite view. `7yQ9BDrO6I4` shows the seated side profile. `x1ILMAtjusc` shows the sightline out of the front row. Use Platform, Trackside, Front seat or the existing debug camera. The media files are not bundled.
+- **Train.** `seats.js` builds a reusable bucket and a separate restraint in the shared rider pose coordinates. Steel and plastic are merged separately. The eight wheel assemblies sample the track at the car joints, with wheel bolt circles turning from signed travel. `view.js` keeps the open truss inboard of the running rails and stops it at each end of the station girder. The dark strip on the spine is still a simplification.
+- **Station logic.** The exit selector operates both orange leaves. Guests put bags in individual cells, collect them from the same positions and wait before the ramp if the gate is shut. The AI waits for `collecting` and `leaving`. Harnesses travel through the ratchet on an attendant check. A gate request inhibits dispatch immediately. A held jog releases when the window loses focus.
+- **Operator.** `panel.js` builds one 3D panel in millimetres and reuses it for the booth and the side view. Both raycast the same controls. `desk.js` holds the labels, lamp logic and dynamic monochrome screen. Use Enlarge, PanelView and the top row of blue F keys. The keypad and lower function row are modeled for appearance only. Keep the single dispatch button and the load-cage ENABLE.
+- **Checks.** Run `node build.cjs`, `npm test` and `node soak.mjs 2 4`. `possessed-tests.mjs` now exercises a full 28-bag exchange, the lamp and gate interlocks, restraint travel and seat geometry. Chromium checks covered both desk views, the 18 panel locations, emergency reset, both gate selectors, F1–F5, terminal zoom and occupied train views.
+- **Open estimates.** The exact station distances, operator terminal model, lamp timing, wiring, suspension details and park background are reconstructed. Verify the twist and the plate layout with more close-ups before changing the track fit. The switchback queue, individual guest interactions and movement around crowded gates could use more work.
+
+## Earlier session — Possessed, the third ride
+
+- New ride in `rides/possessed/`: `track.js` (geometry solved from the published length and height; `frame(s)` gives the rail centreline, tangent, up and lateral vectors with the front spike's roll), `launch.js` (the multi-pass LIM program and train physics, `Launch` with phases idle, launch, return, creep, stopped, coast), `sim.js` (station operations: 14 row lanes, seats with harness travel and ratchet lock, gates held shut while away, crew checks and signals, dispatch inhibits, faults, E-stop recovery, the simulated operator), `queue.js`, `day.js`, `shift.js`, `desk.js` (PanelView graphics and lamps), `panel.js` (3D desk), `view.js`, `main.js`, `sound.js`, `page.html`. Built to `dist/Possessed.html`; linked from `index.html`. Tests in `possessed-tests.mjs` (in `npm test`).
 - The launch is fitted to the player's front-seat POV (`launch.js` header lists the measured apex times). If you change the track or masses, rerun the fit: the tests check the first climb (6.75 s ± 0.8), the pass times (8.3–9.5 s), the top speed (64–70.5 mph) and that the lead car stays on the track for 0, 14 and 28 riders.
 - The desk copies the Vertical Velocity desk photo the player supplied (same model). The player said to leave out the guarded second dispatch button. Keep the desk to the photographed controls.
 - **Career.** `rides/possessed/ride.js` registers posts `po.att` and `po.op` (training order after Demon Drop), `targetInterval` 120 s (the crew's pace with a full line: about 59 s of ride plus a minute to swap). `rides/index.js` imports it, so the career path is the same on all three pages. The sim keeps the counters `engine/career.js` reads (`denied`, `stats.busyIntervals`, `served`, `wait`, `riderStats`). `handover(role)` and the getters `postFree` (train home, nobody on it) and `dayDone` drive rotations. That window opens every cycle, at most about 3.5 min apart.
@@ -24,28 +36,6 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
   - The player attendant's ENABLE (E, or the yellow button) calls `attendantEnable()`.
   - The semantics of RIDE ON and ENABLE are estimates, listed in REALISM.md.
 - Not yet: rider issues, a guest view.
-- **Next for Possessed: rebuild the station to match the footage.** The user called the current look unacceptable. Their videos are the station video (YouTube 7yQ9BDrO6I4) and the off-ride video (mKlszrH1-AQ). In the off-ride video, 1–20 s looks into the station from the booth end, 25 s, 35 s and 80–87 s show the exit side, and 37–40 s show the outside. What the frames show, and how `view.js` differs:
-  - **Yellow station girder.** It is a deep Warren truss with verticals, about 2 m deep, over a wide yellow box bottom chord. The box has vertical stiffener plates along both faces, and the bogies run under it. The girder carries on past both roof ends on square orange-yellow columns; one has a floodlight on top. The model's thin girder should be replaced.
-  - **Roof underside.** Dark grey steel beams run across the track, with purlins and a light grey deck, cable trays and hanging lights, about 4.5–5 m up. Outside, it is a grey flat roof with a white fascia on aqua I-section portal columns.
-  - **Columns.** Square teal columns, about 0.5 m, stand along the exit-side edge, with orange railings between them. There is one at each front corner, including the booth's track-side corner.
-  - **Exit side.** A concrete walkway sits one curb step above the asphalt and is lined with orange railings: top and bottom rails, close vertical pickets, posts about 1.5 m apart. There are at least two solid orange gate panels marked EXIT, with an emblem. Behind the railing stand free-standing grey cubby shelves for the bins: about 2.4 m by 1 m, two rows of about 10 cubbies on a steel stand. A ramp with orange railings runs down beside the booth.
-  - **Booth.** It sits on the raised concrete at the front of the exit side. The face toward the track is silver corrugated, with a window. The face looking down the platform is white siding, with a window and a door, under a shallow gable roof.
-  - **Load side.**
-    - At the front, a tall grey block wall rises to the roof, with a teal column, a yellow light-curtain post and a grey bench in front of it. A "CORRECT RIDING POSITION" sign hangs on a block pier.
-    - Silver railings and row gates lead from a raised queue walkway, with a sign: STORE ALL LOOSE ITEMS IN THE STORAGE BINS ON THE EXIT SIDE.
-    - The platform is dark asphalt, with a white painted line on the load side.
-    - The front end of the platform has a concrete curb, a black rubber edge and a step down to gravel.
-  - **Outside.**
-    - A black iron picket perimeter fence with DANGER DO NOT ENTER signs.
-    - An orange barrel-vault canopy (orange arched trusses, a brown translucent roof) over the exit area at the rear of the station.
-    - Yellow V/X posts with pink pennants along the exit side, and orange railings on a dark base.
-    - A long switchback ramp with silver railings, and a big orange flag on a pole.
-    - Red ribbed silos beyond the exit side, and barn-style wooden buildings.
-  - Use `view.aim(from, at, fov)` (debug) to frame the same shots and compare.
-- **Still open for Possessed:**
-  - The cars, seats and harnesses need rounder shapes; materials and lighting need work.
-  - A true 3D desk, built like Demon Drop's.
-  - The grey plates up the front spike's vertical.
 - **To confirm with the user:**
   - what RIDE ON really does (modelled as switching back on after an E-stop or power-off);
   - whether ENABLE is a press or a hold, and whether it times out;

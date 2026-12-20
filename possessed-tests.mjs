@@ -102,7 +102,11 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  // Everything proved but DISPATCH waits for ENABLE from the load cage.
  assert.deepEqual(s.inhibits,['NO DISPATCH ENABLE'])
  assert(s.enable()&&s.canDispatch,'ready: '+s.inhibits.join(', '))
- s.turn('entrance',true);run(s,2)
+ const {lamps}=await import('./rides/possessed/desk.js')
+ assert(lamps(s,2).dispatch&&!lamps(s,2.6).dispatch,'ready lamp flashes')
+ s.turn('entrance',true)
+ assert(!s.canDispatch,'gate request blocks dispatch before the next motion tick')
+ run(s,2)
  assert(!s.canDispatch&&s.inhibits.includes('ENTRANCE GATES OPEN'))
  assert(!s.enabled,'opening a gate drops the enable')
  assert.equal(s.dispatch(),false)
@@ -122,6 +126,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.enable()&&s.canDispatch,s.inhibits.join(', '))
  // The gates stay shut while the train is out, whatever the selectors say.
  assert(s.dispatch())
+ assert(lamps(s,2).dispatch&&lamps(s,2.6).dispatch,'launch indication steady')
  s.turn('entrance',true);s.turn('exit',true);run(s,5)
  assert(s.gates.entrance===0&&s.gates.exit===0)
  s.turn('entrance',false);s.turn('exit',false)
@@ -211,5 +216,59 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  s.handover('staff')
  run(s,400,s=>s.cycles>before)
  assert(s.cycles>before,'the crew carries on after the handover')
+}
+// A check starts physical travel. No contact is proven until the
+// restraint actually reaches the ratchet. It then seats fully.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({role:'attendant'}),x=s.seats[0][0]
+ assert(s.attendantCheck(0))
+ s.guestStep(.25)
+ assert(x.h>0&&x.h<1&&!x.locked&&!s.sensed.locked[0])
+ for(let i=0;i<20;i++)s.guestStep(.05)
+ assert(x.locked&&x.h===0&&s.sensed.locked[0])
+ assert(s.release())
+ s.guestStep(.25)
+ assert(!x.locked&&x.h>0&&x.h<1)
+}
+// A complete load with a loose article per rider. Verify the shelf
+// addresses, retrieval, gate hold and the walk out onto the ramp.
+{
+ const {Possessed,station}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({role:'operator'})
+ for(const [row,lane] of s.lanes.entries()){
+  for(let j=0;j<2;j++)lane.push({row,id:2*row+j,bag:true,st:'lane'})
+ }
+ s.gates.entrance=1
+ for(let i=0;i<450;i++){s.time+=.05;s.guestStep(.05)}
+ assert.equal(s.binItems.length,28)
+ assert.equal(new Set(s.binItems.map(b=>b.slot)).size,28)
+ assert(s.binItems.every(b=>b.slot>=0&&b.slot<station.shelves.length*10))
+ for(const x of s.all){x.p.rode=true;x.h=1;x.target=1;x.locked=false}
+ for(let i=0;i<450;i++){s.time+=.05;s.guestStep(.05)}
+ assert.equal(s.binItems.length,0)
+ assert.equal(s.walkers.length,28)
+ assert(s.walkers.every(p=>p.st==='leaving'&&p.pos[1]<station.exitGate[1]))
+ s.gates.exit=1
+ for(let i=0;i<700;i++)s.guestStep(.05)
+ assert.equal(s.walkers.length,0)
+}
+// The seat kit has two reusable assemblies. Hinge and grip distances
+// match the seat-space targets used by engine/rider-pose.
+{
+ const {seatKit}=await import('./rides/possessed/seats.js')
+ const {body,bar}=seatKit()
+ for(const g of [body,bar]){
+  assert.equal(g.children.length,2)
+  for(const m of g.children){
+   m.geometry.computeBoundingSphere()
+   assert(Number.isFinite(m.geometry.boundingSphere.radius))
+  }
+ }
+ const {Box3}=await import('three')
+ const b=new Box3().setFromObject(bar)
+ assert(b.min.x<-.208&&b.max.x>.208&&b.max.z>.524)
+ bar.rotation.x=-2.2
+ assert(new Box3().setFromObject(bar).max.y+1.69<3.49-1.02,'open pad clears the spine')
 }
 console.log('possessed tests passed')

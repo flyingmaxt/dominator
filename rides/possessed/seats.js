@@ -1,0 +1,85 @@
+// Possessed seat coordinates match engine/rider-pose. +Z is forward.
+// Section outlines below are (forward, height), in metres. The off-ride
+// close-up at 10 s shows the stepped shell, curved rim and separate pan.
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+
+const V=(...p)=>new T.Vector3(...p),half=Math.PI/2
+const plum=0x491438,vinyl=0x672167,rim=0x883ca0,black=0x24152a,frame=0xc51e54,orange=0xff7709
+// Bake one stationary bucket and one moving restraint. All 28 seats share
+// the geometry, including the separate steel surfaces.
+export function seatKit(){
+ const body=new T.Group(),bar=new T.Group()
+ const steel=new T.MeshStandardMaterial({color:0xc5c5bf,metalness:.72,roughness:.29})
+ const plastic=new T.MeshStandardMaterial({vertexColors:true,metalness:.08,roughness:.34})
+ function put(p,g,c,x=0,y=0,z=0){
+  if(c!==steel){
+   const col=new T.Color(c),rgb=new Float32Array(g.attributes.position.count*3)
+   for(let i=0;i<rgb.length;i+=3)col.toArray(rgb,i)
+   g.setAttribute('color',new T.BufferAttribute(rgb,3))
+  }
+  g.translate(x,y,z)
+  p.add(new T.Mesh(g,c===steel?steel:plastic))
+ }
+ function bake(p){
+  for(const mat of [plastic,steel]){
+   const list=p.children.filter(o=>o.material===mat)
+   const m=new T.Mesh(mergeGeometries(list.map(o=>o.geometry.index?o.geometry.toNonIndexed():o.geometry)),mat)
+   m.castShadow=m.receiveShadow=true
+   p.remove(...list);p.add(m)
+  }
+ }
+ const pad=(p,c,x,y,z,w,h,l,r,tilt=0)=>put(p,new RoundedBoxGeometry(w,h,l,2,r).rotateX(tilt),c,x,y,z)
+ const pin=(p,c,x,y,z,r,len)=>put(p,new T.CylinderGeometry(r,r,len,18).rotateZ(half),c,x,y,z)
+ function profile(c,points,x,w,b){
+  const sh=new T.Shape(points.map(([z,y])=>new T.Vector2(-z,y)))
+  const g=new T.ExtrudeGeometry(sh,{depth:w,bevelSize:b,bevelThickness:b,bevelSegments:3})
+  put(body,g.rotateY(half),c,x-w/2)
+ }
+ function tube(p,c,x,path,r){
+  const curve=new T.CatmullRomCurve3(path.map(([z,y])=>V(x,y,z)))
+  put(p,new T.TubeGeometry(curve,20,r,8),c)
+ }
+ profile(plum,[[-.055,.78],[.02,.67],[.16,.67],[.25,.79],[.23,1.1],[.14,1.43],[.14,1.81],[.05,1.89],[-.065,1.8]],0,.46,.044)
+ pad(body,vinyl,0,1.285,.121,.5,.86,.159,.077,-.12)
+ pad(body,vinyl,0,1.787,.096,.386,.355,.185,.09,-.08)
+ pad(body,black,0,.745,.392,.48,.13,.51,.06,-.1)
+ pad(body,vinyl,0,.844,.392,.51,.108,.54,.053,-.085)
+ pin(body,frame,0,.63,.23,.024,.56)
+ pin(body,frame,0,.63,.57,.024,.56)
+ pin(body,steel,0,1.69,.105,.064,.656)
+ for(const d of [-1,1]){
+  const x=d*.264
+  profile(plum,[[.02,1.9],[.166,1.86],[.205,1.62],[.288,1.38],[.16,1.16],[.151,.991],[.076,.947],[.007,1.04],[-.035,1.72]],x,.054,.022)
+  tube(body,rim,d*.292,[[.052,1.921],[.172,1.862],[.206,1.59],[.338,1.349],[.249,1.134],[.252,.98],[.385,.908],[.602,.931],[.69,.861],[.656,.731]],.036)
+  tube(body,plum,x,[[.612,.62],[.653,.781],[.598,.857],[.42,.835],[.174,.778],[.159,.682],[.201,.61]],.028)
+  pad(body,black,x,.907,.511,.062,.028,.235,.009,-.08)
+  for(const z of [.407,.596])pad(body,steel,x,.878,z,.081,.082,.05,.009,.24)
+  // Hinge carrier, bright inspection plate and the two clamp studs.
+  pad(body,frame,d*.292,1.51,.105,.115,.172,.255,.021)
+  pad(body,steel,d*.303,1.61,.105,.082,.078,.234,.012)
+  for(const z of [.036,.174])pin(body,steel,d*.348,1.602,z,.015,.018)
+  pin(body,black,d*.316,1.69,.105,.121,.062)
+  put(body,new T.SphereGeometry(1,16,10).scale(.055,.113,.113),steel,d*.338,1.69,.105)
+  pin(body,black,d*.392,1.69,.105,.015,.008)
+  pin(body,steel,d*.397,1.69,.105,.007,.009)
+  for(const y of [1.443,1.546])pin(body,steel,d*.35,y,.168,.011,.012)
+  pin(body,steel,d*.286,1.31,.205,.024,.065)
+  // A slim waist below the thick shoulder pad, then a rolled lap end.
+  const path=new T.CatmullRomCurve3([[.2,0,0],[.203,.047,.176],[.205,.021,.32],[.203,-.091,.41],[.19,-.282,.425],[.179,-.446,.452],[.161,-.552,.42]].map(([x,y,z])=>V(d*x,y,z)))
+  const geo=new T.TubeGeometry(path,24,1,12),pos=geo.attributes.position
+  for(let i=0;i<pos.count;i++){
+   const t=Math.floor(i/13)/24,q=path.getPointAt(t),n=V().fromBufferAttribute(pos,i).sub(q)
+   const bulge=Math.exp(-((t-.28)**2)/.055)
+   pos.setXYZ(i,q.x+n.x*(.052+.035*bulge),q.y+n.y*(.043+.051*bulge),q.z+n.z*(.05+.044*bulge))
+  }
+  geo.computeVertexNormals();put(bar,geo,orange)
+  pin(bar,vinyl,d*.221,0,0,.062,.14)
+  tube(bar,steel,d*.208,[[.415,-.157],[.472,-.171],[.496,-.25],[.551,-.428],[.545,-.465],[.449,-.49]],.013)
+ }
+ pad(bar,orange,0,-.546,.423,.403,.105,.115,.05)
+ pad(bar,black,0,-.585,.436,.128,.055,.106,.02)
+ bake(body);bake(bar)
+ return {body,bar}
+}

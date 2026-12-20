@@ -3,7 +3,7 @@
 // From the videos: the station sits in the middle of the U; the train hangs
 // under a yellow box girder; guests wait behind a row of silver row gates on
 // the load side (a grey block building at its front end); the exit side has
-// yellow railings with a shelf of grey bins; the operator's booth (grey
+// orange railings with a shelf of grey bins; the operator's booth (grey
 // siding, a big window over the platform, teal corner posts) stands at the
 // front end of the exit side; seven cars, two rows of two, orange
 // over-the-shoulder harnesses.
@@ -42,10 +42,11 @@ export const station={
  walkZ:-3.7,            // the walkway behind the row lanes
  entry:[-H-1.4,-3.7],   // where the queue reaches the platform
  exitZ:2.05,            // the exit-side walkway beside the train
- binZ:2.95,             // the bin shelf along the exit railing
- railZ:3.35,
- exitGate:[-H-.9,2.55], // the exit gate at the rear end of the exit side
- away:[-H-9,7.5],
+ binZ:3.05,             // the bin shelf along the exit railing
+ shelves:[-6.2,-2.2,1.55,8.27],
+ railZ:3.55,
+ exitGate:[5.42,3.55], // paired leaves in the exit railing, toward the booth
+ away:[-H-9,8.8],
  booth:{x:H+2.1,z:2.7,w:3.2,d:2.6},
  // The platform's front edge (the booth's front wall is flush with it).
  front:H+3.85,
@@ -128,8 +129,8 @@ export class Possessed{
    if(d.system!=='auto'||d.mode!=='auto')o.push('NOT IN AUTO')
    if(!d.pump)o.push('PUMP OFF')
    if(!this.home)o.push('TRAIN NOT HOME')
-   if(this.gates.entrance)o.push('ENTRANCE GATES OPEN')
-   if(this.gates.exit)o.push('EXIT GATE OPEN')
+   if(this.gates.entrance||d.entrance)o.push('ENTRANCE GATES OPEN')
+   if(this.gates.exit||d.exit)o.push('EXIT GATE OPEN')
    const open=this.all.filter(x=>!x.locked||x.switchFault).length
    if(open)o.push(open+' HARNESS'+(open>1?'ES':'')+' NOT LOCKED')
    if(this.windy)o.push('HIGH WIND')
@@ -273,8 +274,8 @@ export class Possessed{
   // ENABLE drops out as soon as anything it proved changes.
   if(this.enabled&&this.enableBlocks.length){this.enabled=false;record(this,'DISPATCH ENABLE DROPPED')}
   // Manual jog: slow stator moves in the station only.
-  if(d.mode==='manual'&&d.jog&&this.train.inStation&&d.pump&&!d.estop.some(Boolean)&&this.train.phase==='stopped'){
-   this.train.s+=d.jog*.25*dt
+  if(d.power&&d.rideOn&&!d.latched&&d.mode==='manual'&&d.jog&&this.train.inStation&&d.pump&&!d.estop.some(Boolean)&&this.train.phase==='stopped'){
+   this.train.s=Math.min(H,Math.max(-H,this.train.s+d.jog*.25*dt))
   }
  }
  trainStep(dt){
@@ -359,15 +360,20 @@ export class Possessed{
     if(walk(p)){p.st='lane';this.lanes[p.row].push(p)}
    }else if(p.st==='boarding'){
     if(walk(p)){p.st='sitting';p.sitAt=this.time}
+   }else if(p.st==='collecting'){
+    if(walk(p)){
+     const i=this.binItems.indexOf(p.bagged)
+     if(i>=0)this.binItems.splice(i,1)
+     p.bagged=null;p.st='leaving';p.path=p.after
+    }
    }else if(p.st==='leaving'){
     if(walk(p)){
-     if(p.bagged){const i=this.binItems.indexOf(p.bagged);if(i>=0)this.binItems.splice(i,1);p.bagged=null}
      if(this.gates.exit<1){p.moving=false;continue}
-     p.st='out';p.path=[[station.exitGate[0]-1.2,station.exitGate[1]],station.away]
+     p.st='out';p.path=[station.exitGate,[station.exitGate[0],8.8],station.away]
     }
    }else if(p.st==='out'){if(walk(p))p.st='gone'}
    else if(p.st==='toBin'){
-    if(walk(p)){this.binItems.push(p.bag===true?{owner:p.id}:p.bag);p.bagged=this.binItems.at(-1);p.st='boarding';p.path=p.after}
+    if(walk(p)){this.binItems.push({owner:p.id,slot:p.slot});p.bagged=this.binItems.at(-1);p.st='boarding';p.path=p.after}
    }
   }
   // Lane guests step up to the gate.
@@ -384,7 +390,15 @@ export class Possessed{
      const rx=rowX(r)+.42,stand=[rx,seatZ(x.a)]
      p.path=[[rx,station.gateZ+.2],stand]
      // Loose articles go in a bin on the exit side first.
-     if(p.bag){p.st='toBin';p.path=[[rx,station.gateZ+.2],[rx,station.exitZ],[rx-.3,station.binZ-.35]];p.after=[[rx,station.exitZ],stand]}
+     if(p.bag){
+      // Stable cubby per seat, on the nearest rack. Number along the
+      // shelves in row order so bags stay put as other guests collect.
+      const rack=station.shelves.reduce((a,b)=>Math.abs(b-rx)<Math.abs(a-rx)?b:a)
+      const cell=2*(r%5)+x.a
+      p.slot=station.shelves.indexOf(rack)*10+cell
+      p.bin=[rack-1.08+cell*.24,station.binZ-.45]
+      p.st='toBin';p.path=[[rx,station.gateZ+.2],[rx,station.exitZ],p.bin];p.after=[[rx,station.exitZ],stand]
+     }
      this.walkers.push(p)
     }
    }
@@ -402,18 +416,21 @@ export class Possessed{
    if(p.st==='seated'&&p.rode&&x.h>.92){
     p.st='leaving';p.pos=[rowX(x.r)+.42,seatZ(x.a)];x.p=null;x.pulled=false;x.target=1
     p.path=[[rowX(x.r)+.42,station.exitZ]]
-    if(p.bagged)p.path.push([rowX(x.r)+.1,station.binZ-.35])
-    p.path.push([station.exitGate[0]+.4,station.exitGate[1]])
+    const exit=[[station.exitGate[0],station.exitZ],[station.exitGate[0],station.exitGate[1]-.48]]
+    if(p.bagged){p.st='collecting';p.path.push(p.bin);p.after=exit}
+    else p.path.push(...exit)
     this.walkers.push(p)
    }
   }
   // Harness travel: up on release, down as pulled, locked by the ratchet.
   for(const x of this.all){
-   const want=x.locked?x.h:x.target??1
+   // The pawl prevents opening, but the pad can continue inward to
+   // the last notch. Do not freeze it at the first switch crossing.
+   const want=x.locked?Math.min(x.h,x.target??x.h):x.target??1
    const released=this.releasedAt!=null&&this.time-this.releasedAt<2.5&&!x.locked
    const goal=released?1:want
    x.h+=Math.max(-dt*1.2,Math.min(dt*1.6,goal-x.h))
-   if(!x.locked&&x.h<.12&&x.target!==1&&!released){x.locked=true;x.h=Math.max(0,x.h);this.event('lock')}
+   if(!x.locked&&x.h<.12&&x.target===0&&!released){x.locked=true;x.h=Math.max(0,x.h);this.event('lock')}
    if(x.p&&x.p.rode&&!x.locked)x.target=1
    if(!x.p&&!x.locked&&x.target==null)x.target=1
   }
@@ -436,7 +453,9 @@ export class Possessed{
     c.goal=at
     if(this.walkCrew(c,dt)){
      c.t+=dt
-     if(c.t>1.15){this.check(x,c);c.row++;c.t=0}
+     if(!groupDone){c.state='return';c.goal=station.post[c.side];continue}
+     if(c.t>.15&&!x.locked)x.target=0
+     if(c.t>1.15&&x.locked){this.check(x);c.row++;c.t=0}
     }
     if(c.row>=ROWS){c.state='return';c.goal=station.post[c.side]}
    }else if(c.state==='return'){
@@ -467,10 +486,12 @@ export class Possessed{
  }
  // The attendant pushes the harness down until the ratchet holds, then
  // pulls on it. An empty seat's harness is closed too.
- check(x,c){
-  if(!x.locked){x.target=0;x.h=Math.min(x.h,.1);x.locked=true;this.event('lock')}
-  x.checked=true
-  if(x.switchFault){/* the harness is locked but its switch reads open */}
+ check(x){
+  // The same travel and switch logic handles both crew and player input.
+  // A check during boarding can't pull a restraint onto a walking guest.
+  if(x.p&&x.p.st!=='seated')return false
+  x.target=0;x.checked=true
+  return true
  }
  signal(side,state){
   const sg=this.signals[side]
@@ -484,8 +505,7 @@ export class Possessed{
   if(!this.home)return false
   if(!this.groupBoarded){if(x.p&&x.p.st!=='seated')noteConduct(this,'restraintEarly','row '+(r+1),'attendant')}
   c.goal=[rowX(r)+.55,-.95];c.x=c.goal[0];c.z=c.goal[1]
-  this.check(x,c)
-  return true
+  return this.check(x)
  }
  attendantSignal(state){
   const c=this.crews[0],mine=this.seats.map(row=>row[0])
@@ -532,7 +552,7 @@ export class Possessed{
   const waiting=this.lanes.some(l=>l.length)
   // Empty harnesses closed by the crew open again for the next group.
   if(waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.all.some(x=>x.locked)&&ai.t>1){this.release();ai.t=0;return}
-  const swapping=this.unloading||this.walkers.some(p=>p.st==='leaving')
+  const swapping=this.unloading||this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')
   // Open the entrance only while an empty seat's harness is still up: once
   // the crew has closed the empty ones, the train goes as it is.
   if((swapping||waiting&&this.all.some(x=>!x.p&&!x.locked)&&!this.closed)&&!this.all.some(x=>x.locked&&x.p?.rode)){
@@ -543,7 +563,7 @@ export class Possessed{
   const full=this.lanes.every((l,r)=>!l.length||this.seats[r].every(x=>x.p))
   const filling=this.walkers.some(p=>p.st==='boarding'||p.st==='toBin'||p.st==='sitting')
   if(d.entrance&&!filling&&!this.unloading&&(full||ai.t>14)){this.turn('entrance',false);ai.t=0}
-  if(d.exit&&!this.walkers.some(p=>p.st==='leaving')&&!this.unloading){this.turn('exit',false)}
+  if(d.exit&&!this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')&&!this.unloading){this.turn('exit',false)}
   if(this.canDispatch&&this.signals.every(sg=>sg.state==='clear')&&ai.t>1.5&&this.time-this.enabledAt>1.2){
    if(this.closed&&!this.all.some(x=>x.p))return
    const occupied=this.all.some(x=>x.p)

@@ -7,7 +7,7 @@ import {careerScreens} from '../../engine/careerui.js'
 import {possessed} from './ride.js'
 import {newShift} from './shift.js'
 import {view,views} from './view.js'
-import {drawDesk,drawHMI,lamps,deskHit,controls,screen as hmiRect,pages} from './desk.js'
+import {controls,pages} from './desk.js'
 import {ROWS} from './sim.js'
 import {carAt,height,railY,CARS} from './track.js'
 import {soundscape} from './sound.js'
@@ -26,7 +26,7 @@ function startShift(job,over={}){
  role=job;started=true;paused=false;id('overlay').hidden=true
  sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),weather:over.weather??pick('weather'),
   faultRate:Number(over.risk??pick('risk')),day:over.day||{}})
- page=0;pressed.clear()
+ expandDesk(false);focusTerminal(false);page=0;pressed.clear()
  v.setMode(job==='operator'?'booth':job==='attendant'?'platform':'offride');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}[job]
  id('opPanel').hidden=job==='attendant';id('att').hidden=job!=='attendant'
@@ -37,7 +37,7 @@ roles.oncancel=e=>{if(!started)e.preventDefault()}
 id('newShift').onclick=()=>roles.showModal()
 // ---- Career: rotations hand the post over when the train is home and empty.
 function takePost(tower,job){
- sim.handover(job);role=job;page=0;pressed.clear()
+ sim.handover(job);role=job;expandDesk(false);focusTerminal(false);page=0;pressed.clear()
  v.setMode(job==='operator'?'booth':'platform');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant'}[job]
  id('opPanel').hidden=job==='attendant';id('att').hidden=job!=='attendant'
@@ -49,16 +49,16 @@ id('help').onclick=()=>id('guide').showModal()
 id('closeGuide').onclick=()=>id('guide').close()
 id('pause').onclick=()=>{paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
 id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
-id('deskShow').onclick=()=>{const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
+id('deskShow').onclick=()=>{expandDesk(false);const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('expand').hidden=id('terminal').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
 
 // ---- Views.
-const names={booth:'Booth',platform:'Platform',pov:'Front seat',offride:'Off-ride',follow:'Follow',free:'Orbit'}
+const names={booth:'Booth',platform:'Platform',trackside:'Trackside',pov:'Front seat',offride:'Off-ride',follow:'Follow',free:'Orbit'}
 for(const m of views){const b=document.createElement('button');b.textContent=names[m];b.dataset.mode=m;b.onclick=()=>{v.setMode(m);syncViews()};id('views').append(b)}
 function syncViews(){for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 let drag=null
 canvas.addEventListener('pointerdown',e=>{
  const c=pickAt(e)
- if(c&&role==='operator'){canvas.setPointerCapture(e.pointerId);down(c);drag={control:c};return}
+ if(c&&(role==='operator'||c.kind==='page')){canvas.setPointerCapture(e.pointerId);down(c);drag={control:c};return}
  drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
 })
 canvas.addEventListener('pointermove',e=>{
@@ -77,8 +77,20 @@ function pickAt(e){
 const controlName=c=>(c.label||'').replace(/\n/g,' ').replace(/\s+/g,' ').trim()||(c.kind==='mush'?'EMERGENCY STOP':c.id)
 
 // ---- The desk.
-const deskEl=id('desk'),dctx=deskEl.getContext('2d')
+const deskEl=id('desk'),panelWrap=id('opPanel')
+function focusTerminal(on){
+ v.panel.focusTerminal(on)
+ id('terminal').setAttribute('aria-pressed',String(on))
+ id('terminal').textContent=on?'Whole desk':'PanelView'
+}
+id('terminal').onclick=()=>focusTerminal(id('terminal').getAttribute('aria-pressed')!=='true')
+function expandDesk(on){
+ panelWrap.classList.toggle('large',on)
+ id('expand').textContent=on?'Shrink':'Enlarge'
+}
+id('expand').onclick=()=>expandDesk(!panelWrap.classList.contains('large'))
 function down(c){
+ if(c.kind==='page'){page=c.page??(page+1)%pages.length;return}
  if(role!=='operator')return
  const s=sim,d=s.desk
  pressed.add(c.id);sound.click(c.kind)
@@ -99,33 +111,36 @@ function up(c){
  if(c.id==='jogF'||c.id==='jogR')sim.press(c.id,false)
 }
 let deskDrag=null
+function deskPick(e){
+ const r=deskEl.getBoundingClientRect()
+ return v.panel.pick(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height)
+}
+deskEl.addEventListener('pointermove',e=>{
+ const c=deskPick(e)
+ deskEl.title=c?controlName(c)+(c.key?' ('+c.key+')':''):''
+ deskEl.style.cursor=c?'pointer':'default'
+})
 deskEl.addEventListener('pointerdown',e=>{
- const r=deskEl.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width,ny=(e.clientY-r.top)/r.height
- // The PanelView's function keys pick its page.
- if(nx>hmiRect.x&&nx<hmiRect.x+hmiRect.w&&ny>hmiRect.y&&ny<hmiRect.y+hmiRect.h){page=(page+1)%pages.length;return}
- const c=deskHit(nx,ny);if(!c)return
+ const c=deskPick(e);if(!c)return
  deskEl.setPointerCapture(e.pointerId);down(c);deskDrag=c
 })
 const deskUp=()=>{if(deskDrag)up(deskDrag);deskDrag=null}
 deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercancel',deskUp)
 function paintDesk(){
- if(deskEl.hidden||id('opPanel').hidden)return
- const w=deskEl.width,h=deskEl.height,t=sim.time
- drawDesk(dctx,w,h,{lamps:lamps(sim,t),pressed,desk:sim.desk})
- const r=hmiRect
- dctx.fillStyle='#202426';dctx.fillRect(r.x*w,r.y*h,r.w*w,r.h*h)
- dctx.save();dctx.translate((r.x+.02)*w,(r.y+.05)*h);drawHMI(dctx,r.w*w*.6,r.h*h*.72,sim,page);dctx.restore()
- dctx.fillStyle='#3d78c8';for(let i=0;i<5;i++)dctx.fillRect((r.x+.02+i*.042)*w,(r.y+r.h*.82)*h,.035*w,.035*h)
- dctx.fillStyle='#454a4e';for(let i=0;i<12;i++)dctx.fillRect((r.x+r.w*.68+(i%3)*.032)*w,(r.y+.04+Math.floor(i/3)*.05)*h,.026*w,.038*h)
+ if(!deskEl.hidden&&!panelWrap.hidden)v.panel.render(deskEl)
 }
-
 // ---- Keyboard.
 const held=new Set()
+addEventListener('blur',()=>{
+ endDrag();deskUp()
+ for(const c of held)up(c)
+ held.clear()
+})
 addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.repeat)return
  const k=e.key.length===1?e.key.toUpperCase():e.key
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
- if(/^[1-5]$/.test(k)){page=+k-1;return}
+ if(/^F?[1-5]$/.test(k)){e.preventDefault();page=Number(k.at(-1))-1;return}
  if(k==='C'&&role==='operator'){sim.pullEstop(0);sim.pullEstop(1);return}
  if(k==='E'&&role==='attendant'){if(sim.attendantEnable())sound.click('pb');return}
  const c=controls.find(c=>c.key===k)
