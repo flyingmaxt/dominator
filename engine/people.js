@@ -561,7 +561,8 @@ export function crewPose(person,p,t){
    // The left hand steadies the padded crossbar. The right drops to the
    // belt and pulls the webbing towards the checker on the second tug.
    const low=k==='R'?smooth(belt*1.5):0
-   const contact=atSeat?V(d*(.12-.105*low),1.067+.022*bar-.196*low,.575-.031*bar-.05*belt*low):V(d*.17*s,shoulderY-.48*s,.47*s)
+   // A ride can place each hand on its own hardware (character space).
+   const contact=p.hands?.[k]?.clone()??(atSeat?V(d*(.12-.105*low),1.067+.022*bar-.196*low,.575-.031*bar-.05*belt*low):V(d*.17*s,shoulderY-.48*s,.47*s))
    const weight=smooth(reach*1.42)
    arms[k]={hand:contact,from:hang,mix:weight,grip:true,pinky:V(0,-1,0),palm:V(-d*.68,0,.73),
     elbow:V(d*.6,-.8,-.4),forward:.16*weight,fingers:blendHands('relaxed',atSeat?'grip':'phone',smooth((weight-.48)*2))}

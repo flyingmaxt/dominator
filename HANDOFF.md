@@ -2,7 +2,38 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed seat size
+## Latest session — Possessed harness shape and hands-on attendant checks
+
+- **Harness geometry (`seats.js`).** The player said the restraints looked short and the seats had a crotch notch. The notch was the black block under the old boxy orange crossbar. Both are gone, along with the CatmullRom tube bar.
+  - **The shape.** The harness is now two extruded leg slabs (`leg` outline, bar space, modelled fully down on an empty seat) joined by one smooth extruded orange U across the lap, as in the 53 s front view of `mKlszrH1-AQ`.
+  - **Measured against the side-on row 13 frame at 10.6 s.** The top is about .11 above the hinge, the front face vertical about .42 forward of it. The bottom is about .53 below, just above the rear pan bracket. A steel grip loop stands about .07 proud of each leg's front face.
+  - **Estimates.** Thickness and the exact top curvature are estimates. The real top arches back into the seat shell a little more than the model's.
+  - **Rider stop angle.** `view.js` `riderStop()` stops the harness on a rider at a chest angle set by body height and build. The harness rotation is `-(closed + h*(harnessOpen-closed))` with `harnessOpen` 2.45.
+- **Seatbelt.** `beltAnchor` (bar space, on the harness leg about 78% down) to `beltReceiver` (seat space, the rear silver bracket on the pan).
+  - **Unbuckled:** the strap hangs from the harness leg with its tongue, as in the 100 s unload frames.
+  - **`belt.set(t,yank)`:** follows the harness rotation; a yank bows the webbing out.
+  - **`x.buckled`:** drives `x.belt`. While `x.belt>=.5` the harness can't lift, so riders unbuckle first.
+- **Hands-on checks (`checks.js`, DOM-free, mixed into `Possessed.prototype`).**
+  - **Per-guest traits.** `seatTraits(p)` is deterministic per guest id: `noBelt`, `beltDelay`, `fitShort` (one click short until a breath out), `item` (a phone or sunglasses still in hand) and `latePhone` (pulls out a phone after the thumbs up).
+  - **Seat state.** Each seat has `checks` (BAR=1, BELT=2) and `buckled`, plus the view drivers `push`, `tug` and `yank`.
+  - **Order.** `nextPart(x)` gives item → bar → buckle → belt.
+  - **Simulated crew.** `crewCheck(c,x)` runs the same parts on a timeline. It sets `c.part` for the view, waits for the hydraulic stroke and pushes again for a short fit.
+  - **Player.** The player uses `beginPull(r,part,key)` → `tension(0..1)` (taut at 1) → `endPull()`, like Dominator's `shift.js`, plus `attendantTake()` for items. Walking to a row no longer checks it; `c.arrivals` counts arrivals so `main.js` turns the view to the seat.
+  - **After the all clear.** `lateStep()` handles late phones: the simulated attendant withdraws its signal and goes back.
+  - **Conduct.** `dispatch()` marks `missedLoose` on the player's side for an open belt or a phone out. This and `prematureClear` now use `this.role`, so the unload post is scored too.
+- **View.** Crew hands go to real points: the front hand is on the shoulder bar or grip when pushing, and on the webbing when yanking. `engine/people.js` crewPose takes optional `hands` contacts and is backward compatible. The player's arm reuses the inspector rig. `view.pickSeat()` raycasts harness and belt roots for mouse drags; `main.js` turns drags and held F into tension.
+- **Checks.** `possessed-tests.mjs` covers:
+  - the harness length and belt anchor and receiver;
+  - the guided walk done hands-on at every seat;
+  - a phone, short-fit, no-belt guest at the exit side, including refusals and the short pull;
+  - a guest buckling unaided;
+  - the simulated crew clearing every problem;
+  - the late phone;
+  - `missedLoose` for both posts.
+
+  The issue rates and AI timings are game estimates. A 1200 s staff shift ran 8 cycles.
+
+## Earlier session — Possessed seat size
 
 - **Row spacing kept, seats resized.** The player felt the rows were too close. Measured against the seated rider in row 14 (`mKlszrH1-AQ`, 12.5 s), the rows are about 1.35–1.5 m apart, so `rowPitch` stays 1.52 m. The seats were oversized.
   - The harness hinge and grey domes moved from 1.69 to 1.48 m in seat space (`hinge` in `seats.js`), at shoulder height beside the jaw.

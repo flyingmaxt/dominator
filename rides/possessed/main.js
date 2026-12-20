@@ -10,6 +10,7 @@ import {view,views} from './view.js'
 import {controls,pages} from './desk.js'
 import {atDesk,walk} from './walk.js'
 import {station,ROWS} from './sim.js'
+import {partName} from './checks.js'
 import {carAt,height,railY,CARS} from './track.js'
 import {soundscape} from './sound.js'
 
@@ -57,18 +58,39 @@ const names={booth:'Booth',platform:'Platform',cctv:'CCTV',queue:'Queue',tracksi
 for(const m of views){const b=document.createElement('button');b.textContent=names[m];b.dataset.mode=m;b.onclick=()=>{v.setMode(m);syncViews()};id('views').append(b)}
 function syncViews(){for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 let drag=null
+// Attendants: press on a harness and drag down to push it; press on the
+// seatbelt and drag to yank it (the first pull fastens an open belt).
+function seatAt(e){
+ const r=canvas.getBoundingClientRect()
+ return sim.playerSide>=0?v.pickSeat(sim,(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1):null
+}
 canvas.addEventListener('pointerdown',e=>{
  const c=pickAt(e)
  if(c&&(role==='operator'||c.kind==='page')){canvas.setPointerCapture(e.pointerId);down(c);drag={control:c};return}
+ const h=seatAt(e)
+ if(h&&sim.beginPull(h.r,h.part)){canvas.setPointerCapture(e.pointerId);drag={pull:sim.pull.part,x:e.clientX,y:e.clientY};return}
+ if(h)note(sim.note)
  drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
 })
 canvas.addEventListener('pointermove',e=>{
+ if(drag?.pull){
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,h=canvas.clientHeight
+  sim.tension(drag.pull==='bar'?dy/(.09*h):Math.hypot(dx,dy)/(.09*h))
+  return
+ }
  if(drag&&!drag.control){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
- const c=pickAt(e),tip=id('tip')
- canvas.classList.toggle('hot',!!c&&role==='operator')
- tip.hidden=!(c&&role==='operator');if(c){tip.textContent=controlName(c);const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
+ const c=pickAt(e),tip=id('tip'),h=!c&&seatAt(e)
+ canvas.classList.toggle('hot',!!c&&role==='operator'||!!h)
+ const text=c&&role==='operator'?controlName(c):h?'Row '+(h.r+1)+' · '+(h.part==='bar'?'Push the harness down ↓':sim.seats[h.r][sim.playerSide].buckled?'Yank the seatbelt':'Fasten the seatbelt'):''
+ tip.hidden=!text;if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
 })
-const endDrag=()=>{if(drag?.control)up(drag.control);drag=null}
+const endDrag=()=>{
+ if(drag?.control)up(drag.control)
+ if(drag?.pull){sim.endPull();note(sim.note)}
+ drag=null
+}
+let noteText='',noteUntil=0
+function note(t){if(t){noteText=t;noteUntil=performance.now()+2600;sim.note=''}}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(e.deltaY>0?1.08:1/1.08)},{passive:false})
 function pickAt(e){
@@ -162,8 +184,17 @@ addEventListener('keydown',e=>{
  if(k==='B'){back();return}
  if(k==='F'&&sim.playerSide>=0){
   const near=sim.nearest()
-  if(near)sim.attendantAction(near.kind,near.r,true)
+  if(near?.kind==='checking'){
+   const part=sim.handsOn(near.r)
+   if(part==='item'){sim.attendantTake();return}
+   if(part&&!sim.beginPull(near.r,part,true))note(sim.note)
+  }else if(near)sim.attendantAction(near.kind,near.r,true)
   return
+ }
+ if(sim.playerSide>=0){
+  if(k==='I'){if(!sim.attendantTake())note('No loose article in reach.');return}
+  if(k==='H'){sim.attendantSignal('clear');return}
+  if(k==='X'){sim.attendantSignal('stop');return}
  }
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
  if(/^F?[1-5]$/.test(k)){e.preventDefault();page=Number(k.at(-1))-1;return}
@@ -175,6 +206,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
  const k=keyName(e)
  moves.delete(k)
+ if(k==='F'&&sim.pull?.key){sim.endPull();note(sim.note)}
  for(const c of [...held])if(c.key===k){held.delete(c);up(c)}
 })
 
@@ -203,7 +235,7 @@ function paintRows(){
  const s=sim,side=s.playerSide,c=s.crews[side],near=s.nearest(),ready=s.groupBoarded&&!s.fault('gate')&&(s.testsDone<s.testCycles||s.all.some(x=>x.p))
  const checked=s.seats.map(row=>row[side].checked)
  id('gateTitle').textContent=(side?'Exit gate':'Load gates')+' · '+c.pulls.filter(Boolean).length+' / '+c.pulls.length
- id('seatTitle').textContent='Seat '+(side+1)+' · '+checked.filter(Boolean).length+' / '+ROWS
+ id('seatTitle').textContent=(side?'Exit-side seats':'Load-side seats')+' · '+checked.filter(Boolean).length+' / '+ROWS
  for(const [name,kind,done] of [['attGates','gates',c.pulls],['attRows','checking',checked]]){
   ;[...id(name).children].forEach((b,r)=>{
    b.disabled=!ready||(kind==='checking'&&c.pulls.includes(false))
@@ -255,13 +287,18 @@ function status(s){
  if(c&&s.groupBoarded&&!s.faults.length&&(s.testsDone<s.testCycles||s.all.some(x=>x.p))){
   const near=s.nearest(),gates=c.pulls.includes(false)
   title=gates?'Pull the locked gates':!s.sideClear(c)?'Check the harnesses':!s.atPost(c)?'Return to your post':s.signals[c.side].state!=='clear'?'Give the thumbs up':s.enabled?'Dispatch enabled':'Waiting for clear'
-  if(c.action)hint=c.action==='return'?'Walking to your post.':(c.action==='gates'?'Pulling '+(c.side?'exit gate':'gate '+(c.row+1)):'Checking row '+(c.row+1))+'. WASD to take over.'
-  else if(near)hint='F · '+(gates?(c.side?'Pull exit gate':'Pull gate '+(near.r+1)):'Check seat '+(c.side+1)+' in row '+(near.r+1))
+  const part=near&&!gates?s.handsOn(near.r):null
+  const phone=s.seats.find(row=>row[c.side].p?.phoneOut)
+  if(phone&&s.signals[c.side].state==='clear'){title='Phone out in row '+(phone[c.side].r+1);hint='Put up a stop (X), take it (I), recheck the seat and give the thumbs up again.'}
+  else if(s.pull)hint='Row '+(s.pull.r+1)+' · '+(s.pull.part==='bar'?'Pushing the harness down':s.pull.part==='buckle'?'Fastening the seatbelt':'Yanking the seatbelt')+(s.pull.taut?' · solid, let go':'')
+  else if(c.action)hint=c.action==='return'?'Walking to your post.':(c.action==='gates'?'Pulling '+(c.side?'exit gate':'gate '+(c.row+1)):'Walking to row '+(c.row+1))+'. WASD to take over.'
+  else if(near)hint=gates?'F · '+(c.side?'Pull exit gate':'Pull gate '+(near.r+1)):'Row '+(near.r+1)+' · '+(part==='item'?'I · ':'Hold F or drag · ')+partName[part==='belt'&&!s.seats[near.r][c.side].buckled?'buckle':part]
   else if(!s.sideClear(c))hint='Use F nearby or select '+(gates?'a gate':'a row')+' to walk there and check it.'
   else if(!s.atPost(c))hint='Walk back or press B to return.'
   else if(s.signals[c.side].state!=='clear')hint='Confirm your side is clear from inside your post.'
   else hint=!c.side&&s.signals[1].state==='clear'&&!s.enabled?'Press ENABLE (E).':'Hold your signal until dispatch.'
  }
+ if(performance.now()<noteUntil&&s.playerSide>=0)hint=noteText
  id('title').textContent=title;id('hint').textContent=hint
  // Event log.
  const log=id('log'),top=s.history[0]
@@ -272,13 +309,18 @@ const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
 
 // ---- Loop.
 let last=performance.now()
+let arrivals=0
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
  if(!paused&&!document.querySelector('dialog[open]')){
   move(dt)
+  if(sim.pull?.key)sim.tension((sim.time-sim.pull.start)/.46)
   const steps=Math.ceil(speed)
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }
+ // Arriving at a seat, the attendant turns to face the harness.
+ const me=sim.crews[sim.playerSide]
+ if(me){if((me.arrivals||0)!==arrivals&&v.mode==='platform')v.face(me.side?Math.PI:0,-.5);arrivals=me.arrivals||0}
  if(!paused&&!careerMode.blocked())careerMode.step()
  const quiet=paused||document.hidden||speed!==1||!!document.querySelector('dialog[open]')
  sound.update(sim,quiet,v.mode==='pov',sim.events.splice(0))

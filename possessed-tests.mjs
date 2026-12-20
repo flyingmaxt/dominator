@@ -106,6 +106,21 @@ for(const riders of [0,14,28]){
 const {newShift}=await import('./rides/possessed/shift.js')
 const {SEATS,ROWS}=await import('./rides/possessed/sim.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(each&&each(s))return true}return false}
+// The player's hands-on check at one seat: every part, in order, pulled to
+// the stop. Returns true once the seat is checked.
+const hands=(s,r)=>{
+ const x=s.seats[r][s.playerSide]
+ if(x.checked)return false
+ for(let k=0;k<8&&!x.checked;k++){
+  const part=s.handsOn(r)
+  if(part==='item'){if(!s.attendantTake())return false;continue}
+  if(!s.beginPull(r,part))return false
+  s.tension(1)
+  if(!s.endPull())return false
+  if(part==='bar'&&!run(s,4,()=>x.locked&&x.checks&1))return false
+ }
+ return x.checked&&x.locked&&x.buckled
+}
 
 // Uniform centres across the joints. Boarding lanes straddle each
 // seat and neither end of the inspection route crosses a wall.
@@ -404,7 +419,12 @@ for(const role of ['attendant','unload']){
  for(let i=c.pulls.length-1;i>=0;i--)action('gates',i)
  assert(c.pulls.every(Boolean))
  assert(!s.attendantEnable())
- for(let r=0;r<ROWS;r++)action('checking',r)
+ // Walking to a seat proves nothing: the attendant pushes the harness,
+ // fastens the belt if the guest has not, and yanks it.
+ for(let r=0;r<ROWS;r++){
+  action('checking',r)
+  assert(hands(s,r))
+ }
  assert(s.sideClear(c)&&!s.atPost(c)&&!s.attendantSignal('clear'))
  action('return')
  assert(s.atPost(c)&&s.attendantSignal('clear'))
@@ -430,6 +450,87 @@ for(const role of ['attendant','unload']){
  assert(!atDesk(s.boothOp)&&s.boothOp.x<station.booth.x-station.booth.w/2-.13)
  walk(s,Math.PI,1,0,.9);walk(s,Math.PI,0,-1,3)
  assert(s.boothOp.x<station.booth.x-6&&s.boothOp.z>.8)
+}
+// Hands-on at the exit side. A guest with a phone, one click too big and
+// no belt: the item comes first, a short pull proves nothing, the bar
+// needs a breath out and a second push, the belt is fastened and yanked.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const {BAR,BELT,nextPart}=await import('./rides/possessed/checks.js')
+ const s=new Possessed({role:'unload'}),c=s.crews[1]
+ const p={id:17,row:2,st:'lane',kg:96,traits:true,noBelt:true,fitShort:true,item:'phone',latePhone:false,beltDelay:1}
+ s.lanes[2].push(p)
+ assert(run(s,30,()=>s.groupBoarded&&p.st==='seated'))
+ const x=p.seat;assert.equal(x.a,1)
+ assert(run(s,6,()=>x.h<.1))
+ assert(!x.locked&&x.h>.03,'the guest stops one click short')
+ assert(!s.beginPull(2,'bar'),'not in reach from the post')
+ assert(s.attendantAction('gates',0));assert(run(s,22,()=>!c.action))
+ assert(s.attendantAction('checking',2));assert(run(s,22,()=>!c.action))
+ assert(!x.checked,'walking to a seat checks nothing')
+ assert.equal(nextPart(x),'item')
+ assert(!s.beginPull(2,'bar')&&/take it first/.test(s.note))
+ assert(s.attendantTake()&&p.itemTaken&&s.binItems.length===1)
+ assert(!s.beginPull(2,'belt')&&/harness down first/.test(s.note))
+ assert(s.beginPull(2,'bar'));s.tension(.5);assert(!s.endPull())
+ assert(/Short pull/.test(s.note)&&!(x.checks&BAR))
+ assert(s.beginPull(2,'bar'));s.tension(1);assert(!s.endPull(),'one click short')
+ assert(!x.locked&&!(x.checks&BAR))
+ assert(s.beginPull(2,'bar'));s.tension(1);assert(s.endPull())
+ assert(p.breathed)
+ assert(run(s,4,()=>x.locked&&x.checks&BAR))
+ run(s,3);assert(!x.buckled,'this guest never buckles')
+ assert.equal(s.handsOn(2),'belt')
+ assert(s.beginPull(2,'belt'));assert.equal(s.pull.part,'buckle');s.tension(1);assert(s.endPull())
+ assert(x.buckled&&!(x.checks&BELT)&&!x.checked)
+ assert(s.beginPull(2,'belt'));s.tension(1);assert(s.endPull())
+ assert(x.checked&&!s.sideClear(c),"the other seats still need hands")
+ assert(!s.beginPull(2,'bar')&&/Already/.test(s.note))
+ // A guest buckles on their own after the lock; empty seats close fully.
+ const q=new Possessed({role:'staff'})
+ const g={id:30,row:4,st:'lane',traits:true,noBelt:false,fitShort:false,item:null,beltDelay:.8}
+ q.lanes[4].push(g)
+ assert(run(q,40,()=>g.st==='seated'&&g.seat.locked&&g.seat.buckled))
+ assert(run(q,120,()=>q.signals.every(sg=>sg.state==='clear')))
+ assert(q.all.every(x=>x.checked&&x.locked&&x.buckled&&x.h===0))
+}
+// The simulated attendants find every problem before their all clear.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({role:'staff'})
+ const odd=[{noBelt:true},{fitShort:true,kg:99},{item:'sunglasses'},{item:'phone'}]
+ odd.forEach((o,i)=>{
+  for(const a of [0,1])s.lanes[3+i].push({id:40+2*i+a,row:3+i,st:'lane',traits:true,noBelt:false,fitShort:false,item:null,beltDelay:.9,...o})
+ })
+ assert(run(s,120,()=>s.signals.every(sg=>sg.state==='clear')))
+ for(const x of s.all){
+  assert(x.checked&&x.locked&&x.buckled)
+  if(x.p)assert(!x.p.item||x.p.itemTaken)
+ }
+ assert.equal(s.binItems.length,4)
+ assert(!(s.conduct||[]).length)
+}
+// A guest pulls out a phone after the thumbs up. The simulated attendant
+// withdraws the signal, takes it and signals again. A player attendant who
+// dispatches past it, or past an open belt, is marked.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed({role:'staff'})
+ const p={id:60,row:6,st:'lane',traits:true,noBelt:false,fitShort:false,item:null,beltDelay:.8,latePhone:true,lateAt:.5}
+ s.lanes[6].push(p)
+ assert(run(s,90,()=>p.phoneOut))
+ assert(run(s,6,()=>s.signals[p.seat.a].state!=='clear'))
+ assert(run(s,30,()=>p.itemTaken&&!p.phoneOut&&s.signals.every(sg=>sg.state==='clear')))
+ for(const role of ['attendant','unload']){
+  const t=new Possessed({role}),side=t.playerSide
+  for(const x of t.all){x.target=0;x.h=0;x.locked=true}
+  const x=t.seats[5][side]
+  x.p={id:70,st:'seated',seat:x,traits:true};x.buckled=false
+  // Every PLC permissive made: the open belt is not a PLC input.
+  Object.defineProperty(t,'inhibits',{value:[]})
+  t.dispatch()
+  assert(t.conduct?.some(e=>e.code==='missedLoose'&&/belt open/.test(e.text)),role)
+ }
 }
 // A check starts physical travel. No contact is proven until the
 // restraint seats fully and holds.
@@ -472,18 +573,20 @@ for(const role of ['attendant','unload']){
 // The seat kit has two reusable assemblies. Hinge and grip distances
 // match the seat-space targets used by engine/rider-pose.
 {
- const {seatKit,hinge}=await import('./rides/possessed/seats.js')
+ const {seatKit,hinge,beltReceiver}=await import('./rides/possessed/seats.js')
  const {body,bar,belt}=seatKit()
  for(const d of [-1,1]){
-  const strap=belt(d,bar.clone())
+  const harness=bar.clone();harness.position.copy(hinge)
+  const strap=belt(d,harness)
   assert(strap.root.userData.keep)
   for(const t of [0,.33,.67,1]){
    strap.set(t)
    const {Box3}=await import('three')
    const b=new Box3().setFromObject(strap.root)
    assert(d>0?b.min.x>.15:b.max.x<-.15,'webbing stays outboard')
-   if(t===1)assert(b.max.y>1.09)
-   if(t===0)assert(b.max.y<.97)
+   // The belt is sewn to the harness leg and latches in the pan bracket.
+   if(t===1)assert(strap.end.distanceTo(beltReceiver(d))<.001,'tongue in the receiver')
+   if(t===0)assert(strap.end.y<strap.anchor.y-.2,'open belt hangs from the harness')
   }
  }
  for(const g of [body,bar]){
@@ -495,7 +598,10 @@ for(const role of ['attendant','unload']){
  }
  const {Box3}=await import('three')
  const b=new Box3().setFromObject(bar)
- assert(b.min.x<-.208&&b.max.x>.208&&b.max.z>.524)
+ assert(b.min.x<-.208&&b.max.x>.208&&b.max.z>.48)
+ // Closed on an empty seat, the yoke reaches down to the seat pan (pan
+ // top about .9, hinge 1.48) as on the off-ride footage.
+ assert(b.min.y<-.52&&b.min.y>-.58,'harness length')
  // The back stops below a seated rider's head (pan top .9, head about
  // 1.79); the domes sit at shoulder height.
  assert(new Box3().setFromObject(body).max.y<1.76)

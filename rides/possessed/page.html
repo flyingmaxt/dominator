@@ -102,7 +102,7 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
   <div id="status"><h2 id="title">Possessed</h2><p id="hint"></p></div>
   <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
    <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for lamp test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
-  <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F check nearby · B walk to post</div>
+  <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F pull a gate · Hold F at a seat (or drag the harness down, then the belt) · I take a loose article · H thumbs up · X stop · B walk to post</div>
    <h3 id="gateTitle"></h3><div class="rows" id="attGates"></div>
    <h3 id="seatTitle"></h3><div class="rows" id="attRows"></div>
    <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (post) · E</button></div></div>
@@ -113,8 +113,8 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  <div class="eyebrow">DORNEY PARK · POSSESSED</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the desk in the booth: harness release, the gates, dispatch.</small></button>
- <button data-job="attendant">Load attendant<small>Pull all fourteen gates, check seat 1 in every row and return to give the thumbs up and ENABLE.</small></button>
- <button data-job="unload">Unload attendant<small>Pull the exit gate, check seat 2 in every row and return to give the thumbs up.</small></button>
+ <button data-job="attendant">Load attendant<small>Pull all fourteen gates, push down every seat-1 harness and yank its seatbelt, then give the thumbs up and ENABLE.</small></button>
+ <button data-job="unload">Unload attendant<small>Pull the exit gate, push down every seat-2 harness and yank its seatbelt, then give the thumbs up.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the ride; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
@@ -129,7 +129,7 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>
  <p>Use <b>WASD</b> to walk, Shift to hurry, and drag or use the arrow keys to look around. <b>B</b> returns to your desk or guides you to your post. Choose CCTV for a closer look at the load platform.</p>
- <p>Attendants can use <b>F</b> near each gate or harness, or select its number to walk there and check it. Return to your post for thumbs up. Only the load attendant presses <b>E</b> to enable dispatch. The operator dispatches with <b>Space</b>.</p>
+ <p>Attendants pull each gate with <b>F</b>. At a seat, drag the orange harness down (or hold <b>F</b>) until it stops: a harness short of its lock travels down and locks, a locked one takes up a little slack and holds. Then grab the black seatbelt and yank it; if the rider left it open, the first pull fastens it into the receiver on the pan. Take any phone or sunglasses still in a rider's hand with <b>I</b> (it waits in a bin on the exit side). Select a row number to walk there. Return to your post for the thumbs up (<b>H</b>); <b>X</b> puts up a stop. Keep watching your side until the train leaves: a rider who pulls out a phone after your thumbs up is still yours. Only the load attendant presses <b>E</b> to enable dispatch. The operator dispatches with <b>Space</b>.</p>
  <p>Use <b>Enlarge</b> for the full desk or <b>PanelView</b> for a close look at the terminal. Select a page with the blue F1–F5 keys or press 1–5. Use <b>Trackside</b> to see the belts or <b>Queue</b> to look back at the station.</p>
  <ol>
   <li>Train home: press <b>HARNESS RELEASE</b>. Turn <b>EXIT GATE</b> and <b>ENTRANCE GATES</b> to OPEN.</li>

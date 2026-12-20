@@ -32,7 +32,13 @@ const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const H=geo.stationHalf
 const gauge=.56          // rail centre to each running rail
-const harnessOpen=2.2   // open harnesses stand almost straight up (off-ride close-ups)
+const harnessOpen=2.45  // open: the lap end up above the rider's head (off-ride 100.6 s)
+// How far a seated rider holds the hydraulic bar up off its empty-seat
+// stop (radians): the yoke rests on the shoulders and the U on the lap.
+function riderStop(f,p){
+ const s=f.height/1.75,big=(p.kg??0)>=93||p.oversize
+ return Math.min(.42,Math.max(.13,.24+.55*(s-1)+(big?.08:0)))
+}
 const chord=gauge-.17     // the chord tubes, inboard of the rails (road wheels ride on top)
 const seatDrop=3.49      // rails down to the seat origin (feet ~0.3 m off the floor)
 const aqua=0x22a9a6,magenta=0xcd1a50
@@ -629,8 +635,66 @@ export function view(canvas){
  const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+2*i);world.add(f.root);return f})
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
 
+ // ---- Hands on the restraint.
+ // Points on the harness (bar space, fully down) and the webbing, for the
+ // simulated crew's hands and the player's arm.
+ const barTop=a=>V((a?-1:1)*.2,.115,.22),barFront=a=>V((a?-1:1)*.2,-.1,.43)
+ const tmpA=V(),tmpB=V()
+ function grip(sc,part,a,out){
+  sc.seat.updateWorldMatrix(true,true)
+  if(part==='belt'||part==='buckle'){
+   const b=sc.belt
+   out.copy(part==='belt'?tmpA.lerpVectors(b.anchor,b.end,.5):b.end)
+   return sc.seat.localToWorld(out)
+  }
+  return sc.harness.localToWorld(out.copy(part==='top'?barTop(a):barFront(a)))
+ }
+ function crewHands(f,c,i){
+  const sc=cars[c.row>>1].seats[(c.row&1)*2+i],x=s0.seats[c.row][i],p=x.p
+  f.root.updateMatrixWorld()
+  // Facing the seat, the hand towards the seat front does the work.
+  const front=Math.cos(c.heading)>0?'L':'R',back=front==='L'?'R':'L'
+  const work=c.part==='item'&&p?f.root.worldToLocal(tmpB.set(0,0,0).applyMatrix4(sc.seat.matrixWorld).add(V(.45,1.02,0))):
+   f.root.worldToLocal(grip(sc,c.part==='bar'?'front':c.part,i,tmpB))
+  const hold=f.root.worldToLocal(grip(sc,'top',i,V()))
+  return {[front]:work.clone(),[back]:hold}
+ }
+ let s0=null
+ const inspector=new Person(crewVariant('crew')),hand=inspector.root
+ inspector.armOnly();scene.add(hand);hand.visible=false
+ function handPose(s){
+  const pl=s.pull,side=s.playerSide
+  hand.visible=!!pl&&mode==='platform'&&side>=0
+  if(!hand.visible)return
+  const sc=cars[pl.r>>1].seats[(pl.r&1)*2+side]
+  const pos=grip(sc,pl.part==='bar'?'front':pl.part,side,V())
+  const v=smooth((s.time-pl.start)/.16)
+  pos.y-=.35*(1-v)
+  hand.position.copy(pos)
+  hand.rotation.y=side?pi:0
+  const start=V(.26,-.46,.065).applyQuaternion(cam.quaternion).add(cam.position)
+  inspector.inspectArm(hand.worldToLocal(start),pl.part==='bar',smooth((v-.38)/.62),pl.part==='bar')
+ }
+ // The harness or webbing under the pointer, on the player's side.
+ const ray=new T.Raycaster()
+ function pickSeat(s,nx,ny){
+  const side=s.playerSide
+  if(mode!=='platform'||side<0)return null
+  ray.setFromCamera({x:nx,y:ny},cam);ray.far=2.6
+  let best=null
+  for(let r=0;r<ROWS;r++){
+   const sc=cars[r>>1].seats[(r&1)*2+side]
+   for(const [part,obj] of [['bar',sc.harness],['belt',sc.belt.root]]){
+    const hit=ray.intersectObject(obj,true)[0]
+    if(hit&&(!best||hit.distance<best.distance))best={r,part,distance:hit.distance}
+   }
+  }
+  return best
+ }
+
  // ---- Camera.
  const look={yaw:0,pitch:0,dist:1}
+ let turn=null
  let mode='booth',width=0,height2=0,lastScale=0,last=performance.now(),seatPick=1
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
@@ -656,6 +720,12 @@ export function view(canvas){
    const e=cctv?feedCam.position:desk?V(op.x,floorY+1.68+(op.x>bo.x-bw/2?.105:0),op.z)
     :me?V(me.x,floorY+1.64,me.z):V(front-.78,floorY+1.73,-1.33)
    cam.position.copy(e)
+   // After walking to a seat, ease round to face it.
+   if(turn&&mode==='platform'){
+    const dy=Math.atan2(Math.sin(turn.yaw-look.yaw),Math.cos(turn.yaw-look.yaw))
+    look.yaw+=dy*.16;look.pitch+=(turn.pitch-look.pitch)*.16
+    if(Math.abs(dy)<.004&&Math.abs(turn.pitch-look.pitch)<.004)turn=null
+   }
    const yaw=(cctv?Math.atan2(6.48,-.32):desk?pi:me?pi/2:-pi/2+.32)+look.yaw
    const pitch=Math.max(-1.5,Math.min(1.5,(cctv?-.285:desk?-.105:me?-.14:.018)+look.pitch))
    cam.lookAt(e.x+Math.sin(yaw)*Math.cos(pitch),e.y+Math.sin(pitch),e.z+Math.cos(yaw)*Math.cos(pitch))
@@ -731,16 +801,24 @@ export function view(canvas){
   })
   const g=1+(tr.thrust?Math.abs(tr.thrust)/9.81*.5:0)
   // Seats and riders.
+  s0=s
   for(let r=0;r<ROWS;r++)for(let a=0;a<2;a++){
    const x=s.seats[r][a],c=cars[r>>1].seats[(r&1)*2+a],f=riderFigs[r*2+a]
-   c.harness.rotation.x=-x.h*harnessOpen
-   c.belt.set(x.belt)
    const p=x.p
    const show=p&&(p.st==='seated'||p.st==='riding'||p.st==='sitting')
+   // An empty seat lets the bar close to the pan; a rider stops it on the
+   // lap. A push takes up a little slack; a pull up finds it solid.
+   let stop=0
+   if(show){f.setVariant(lookFor(p.id,p));stop=riderStop(f,p)}
+   const closed=stop?stop*(1-.07*x.snug)-.02*x.push+.006*x.tug:.006*x.tug
+   const turn=-(closed+x.h*(harnessOpen-closed))
+   c.harness.rotation.x=turn
+   c.belt.set(x.belt,x.yank)
    f.root.visible=!!show&&!(mode==='pov'&&r===0&&a===seatPick)
    if(show){
     const walk=p.st==='sitting'?1-smooth((t-p.sitAt)/.9):0
-    poseRider(f,{p,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn:-x.h*harnessOpen,walk,g,lean:0,look:0,moving:false,phase:0})
+    const prop=p.item&&!p.itemTaken&&p.st==='seated'?p.item:undefined
+    poseRider(f,{p,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g,lean:0,look:0,moving:false,phase:0,prop,raise:!!p.phoneOut})
    }
   }
   // Guests off the train.
@@ -784,9 +862,10 @@ export function view(canvas){
    f.root.position.set(c.x,floorY,c.z)
    const signalling=sg.state!=='none'
    f.root.rotation.y=signalling?Math.atan2(station.booth.x-c.x,station.booth.z-c.z):c.heading
-   const check=c.action==='checking'&&!c.moving
-   crewPose(f,{reach:c.action&&!c.moving?.76+.2*Math.sin(c.t*13):0,seat:check?c.row:-1,
-    barPull:check?Math.sin(Math.min(1,c.t*2)*pi):0,beltPull:check?Math.sin(Math.max(0,c.t-.5)*pi*2):0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
+   const check=c.action==='checking'&&!c.moving&&!!c.part
+   const hands=check?crewHands(f,c,i):null
+   crewPose(f,{reach:check?1:c.action==='gates'&&!c.moving?.8:0,seat:check?c.row:-1,hands,
+    barPull:0,beltPull:check&&c.part==='belt'?s.seats[c.row][i].yank:0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
     signal:signalling?(sg.state==='clear'?'clear':'stop'):'',signalT:t-sg.at},t)
   })
   const op=s.boothOp
@@ -798,6 +877,7 @@ export function view(canvas){
   gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
   exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
   bags.forEach((m,i)=>m.visible=s.binItems.some(b=>b.slot===i))
+  handPose(s)
   panel.update(s,ui)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='free'||mode==='follow'
@@ -814,13 +894,15 @@ export function view(canvas){
 
  return {
   draw,cam,renderer,panel,
-  setMode(m){mode=m;look.yaw=look.pitch=0;look.dist=1},
+  setMode(m){mode=m;look.yaw=look.pitch=0;look.dist=1;turn=null},
+  // Turn the first-person view to a world heading (0 faces +z) and pitch.
+  face(yaw,pitch=0){turn={yaw:yaw-pi/2,pitch}},
   get mode(){return mode},
   get yaw(){return look.yaw+(mode==='booth'?pi:pi/2)},
   setSeat(a){seatPick=a},
   // A fixed camera for comparison shots (debug only); null to clear.
   aim(from,at,fov){fixed=from?{from,at,fov}:null},
-  drag(dx,dy){look.yaw-=dx*.004;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003))},
+  drag(dx,dy){turn=null;look.yaw-=dx*.004;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003))},
   zoom(k){look.dist=Math.max(.3,Math.min(2.5,look.dist*k))},
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
@@ -828,6 +910,8 @@ export function view(canvas){
   pick(nx,ny){
    if(mode!=='booth')return null
    return panel.pick(nx,ny,cam)
-  }
+  },
+  // A harness or seatbelt under the pointer (attendants, platform view).
+  pickSeat(s,nx,ny){return pickSeat(s,nx,ny)}
  }
 }

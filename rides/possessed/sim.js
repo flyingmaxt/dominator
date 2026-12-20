@@ -23,6 +23,7 @@ import {Launch} from './launch.js'
 import {geo,CARS,carAt,rowOffset,rowPitch,floorY} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
+import {checks,seatTraits,BAR,nextPart} from './checks.js'
 
 // 7yQ9BDrO6I4: break at ~12.15 s, clack at 12.25, first drive at 17.45.
 export const contactStroke=.21,dispatchDelay=5.3
@@ -78,7 +79,7 @@ export class Possessed{
   this.contacts=0 // station heads: 0 seated, 1 fully retracted
   this.dispatchAt=null
   this.releaseUntil=0
-  this.seats=Array.from({length:ROWS},(_,r)=>[0,1].map(a=>({r,a,p:null,h:1,target:1,stroke:null,belt:0,locked:false,checked:false})))
+  this.seats=Array.from({length:ROWS},(_,r)=>[0,1].map(a=>({r,a,p:null,h:1,target:1,stroke:null,belt:0,buckled:false,checks:0,push:0,tug:0,yank:0,snug:0,pushes:0,locked:false,checked:false})))
   this.lanes=Array.from({length:ROWS},()=>[])
   this.walkers=[]
   this.binItems=[];this.lostFound=[];this.recovered=0
@@ -258,7 +259,9 @@ export class Possessed{
  }
  release(){
   if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
-  for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1}
+  // Riders unbuckle first: a fastened belt holds the harness down. The
+  // crew unclips the belts on the seats they closed empty.
+  for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1;x.buckled=false;x.checks=0;x.pushes=0;x.snug=0;x.barPending=false}
   record(this,'HARNESS RELEASE');this.event('release')
   this.resetChecks();this.releaseUntil=this.time+2.5
   return true
@@ -268,6 +271,12 @@ export class Possessed{
   if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');if(this.player==='operator')this.denied++;return false}
   if(this.weatherHold)noteConduct(this,'weatherDispatch','',this.player==='operator'?'operator':null)
   if(this.player==='operator'&&this.signals.some(sg=>sg.state!=='clear'))noteConduct(this,'noAllClear',this.signals.some(sg=>sg.state==='stop')?'a stop signal was up':'','operator')
+  // Only the attendant sees belts and loose articles; the PLC does not.
+  const side=this.playerSide
+  if(side>=0){
+   const miss=this.seats.map(row=>row[side]).find(x=>x.p&&(!x.buckled||x.p.phoneOut||x.p.item&&!x.p.itemTaken))
+   if(miss)noteConduct(this,'missedLoose','row '+(miss.r+1)+(miss.buckled?' · phone out':' · belt open'),this.role)
+  }
   this.dispatchAt=this.time
   this.train.phase='dispatch';this.train.limOn=false;this.train.brake=true
   this.resetChecks()
@@ -304,6 +313,7 @@ export class Possessed{
   this.queueStep(dt)
   this.guestStep(dt)
   this.crewStep(dt)
+  this.lateStep()
   if(this.player!=='operator')this.operatorAI(dt)
   this.faultStep(dt)
  }
@@ -448,10 +458,7 @@ export class Possessed{
      if(p.bag){
       // Stable cubby per seat, on the nearest rack. Number along the
       // shelves in row order so bags stay put as other guests collect.
-      const rack=station.shelves.reduce((a,b)=>Math.abs(b-rx)<Math.abs(a-rx)?b:a)
-      const cell=2*(r%5)+x.a
-      p.slot=station.shelves.indexOf(rack)*10+cell
-      p.bin=[rack-1.08+cell*.24,station.binZ-.45]
+      Object.assign(p,this.binSlot(x))
       p.st='toBin';p.path=[[rx,station.gateZ+.2],[rx,station.exitZ],p.bin];p.after=[[rx,station.exitZ],stand]
      }
      this.walkers.push(p)
@@ -467,11 +474,14 @@ export class Possessed{
   for(const x of this.all){
    const p=x.p
    if(!p)continue
-   if(p.st==='sitting'&&this.time-p.sitAt>.9){p.st='seated';p.moving=false}
+   if(p.st==='sitting'&&this.time-p.sitAt>.9){p.st='seated';p.moving=false;seatTraits(p)}
    if(p.st==='seated'&&!p.rode&&!x.locked&&!x.pulled&&this.time-(p.sitAt||0)>1.6+(1-(p.cooperation??.5))*3){
     x.pulled=true
-    x.target=(p.cooperation??.5)<.14?.18:.0
+    // A reluctant guest leaves it high; a big guest stops a click short.
+    x.target=(p.cooperation??.5)<.14?.18:p.fitShort&&!p.breathed?.06:0
    }
+   // Then the seatbelt, unless they forget it.
+   if(p.st==='seated'&&!p.rode&&x.locked&&!x.buckled&&!p.noBelt&&this.time-(x.lockedAt??this.time)>p.beltDelay)x.buckled=true
    // Riders stand up once the harness is up.
    if(p.st==='seated'&&p.rode&&x.h>.92){
     p.st='leaving';p.pos=[rowX(x.r)+.42,seatZ(x.a)];x.p=null;x.pulled=false;x.target=1
@@ -487,7 +497,10 @@ export class Possessed{
   // energised release lets a bar move out. The switch proves a seated
   // restraint after travel ends. Stroke times are simulation estimates.
   for(const x of this.all){
-   const goal=releasing?1:Math.min(x.h,x.target)
+   // The outboard webbing: its tongue in the receiver or hanging from the
+   // harness leg. Not a PLC input.
+   x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.buckled?3.5:-7)))
+   const goal=releasing&&x.belt<.5?1:Math.min(x.h,x.target)
    if(goal!==x.h){
     if(x.stroke?.goal!==goal){
      const duration=Math.max(.22,Math.abs(goal-x.h)*(releasing?.75:.84))
@@ -500,11 +513,10 @@ export class Possessed{
    }
    if(x.h===goal)x.stroke=null
    if(!x.locked&&!releasing&&x.h===0&&x.target===0){
-    x.locked=true;this.event('lock')
+    x.locked=true;x.lockedAt=this.time;this.event('lock')
    }
-   // Outboard webbing clips to the lap end after the bar seats.
-   // A mechanical detail, not another simulated PLC input.
-   x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.locked&&x.h<.01?4:-8)))
+   if(x.barPending&&x.locked){x.barPending=false;x.checks|=BAR
+    if(x.checks===3&&x.buckled&&!(x.p?.item&&!x.p.itemTaken)){x.checked=true;this.event('tick')}}
    if(x.p&&x.p.rode&&!x.locked)x.target=1
   }
   this.walkers=this.walkers.filter(p=>p.st!=='gone'&&p.st!=='lane'&&p.st!=='seated')
@@ -517,7 +529,8 @@ export class Possessed{
  }
  resetChecks(){
   this.enabled=false
-  for(const x of this.all)x.checked=false
+  this.pull=null
+  for(const x of this.all){x.checked=false;x.checks=0;x.barPending=false;x.push=x.tug=x.yank=0}
   for(const c of this.crews){
    c.pulls.fill(false);c.action=null;c.t=0;c.goal=null;c.moving=false
    c.state=this.atPost(c)?'post':'return'
@@ -585,11 +598,11 @@ export class Possessed{
    }else{
     const x=this.seats[c.row][side]
     c.heading=side?Math.PI:0
-    if(c.t>.12&&!x.locked)x.target=0
-    if(c.t<.95||!x.locked)continue
-    this.check(x)
+    // The player walked here; the hands-on check is theirs (F or the mouse).
+    if(!player&&!this.crewCheck(c,x))continue
+    if(player)c.arrivals=(c.arrivals||0)+1
    }
-   c.action=null;c.goal=null;c.t=0
+   c.action=null;c.goal=null;c.t=0;c.part=null;c.pushed=false
   }
  }
  walkCrew(c,dt){
@@ -619,14 +632,52 @@ export class Possessed{
   // The same travel and switch logic handles both crew and player input.
   // A check during boarding can't pull a restraint onto a walking guest.
   if(x.p&&x.p.st!=='seated')return false
-  x.target=0;x.checked=true
+  x.target=0;x.buckled=true;x.checks=3;x.checked=true
   return true
+ }
+ feedLine(text,x){feed(this,text,{who:x.a?'Exit side':'Load side',seat:x.r})}
+ binSlot(x){
+  const rx=rowX(x.r)+.42,rack=station.shelves.reduce((a,b)=>Math.abs(b-rx)<Math.abs(a-rx)?b:a)
+  const cell=2*(x.r%5)+x.a
+  return {slot:station.shelves.indexOf(rack)*10+cell,bin:[rack-1.08+cell*.24,station.binZ-.45]}
+ }
+ // After the thumbs up a guest may pull out a phone to film the launch.
+ // Each attendant watches their side until the train leaves.
+ lateStep(){
+  if(!this.home||this.dispatching)return
+  for(const c of this.crews){
+   const sg=this.signals[c.side]
+   if(sg.state!=='clear')continue
+   for(const row of this.seats){
+    const x=row[c.side],p=x.p
+    if(!p||!p.latePhone||p.lateDone||p.rode||p.st!=='seated')continue
+    p.lateAt??=.8+3*Math.random()
+    if(this.time-sg.at>p.lateAt){p.lateDone=true;p.item='phone';p.itemTaken=false;p.phoneOut=true;p.phoneAt=this.time;this.event('phone')}
+   }
+   // The simulated attendant spots it and goes back to that seat.
+   if(this.playerSide===c.side)continue
+   const x=this.seats.map(r=>r[c.side]).find(x=>x.p?.phoneOut&&x.checked)
+   if(x&&this.time-x.p.phoneAt>1.3){
+    x.checked=false
+    feed(this,(c.side?'Exit':'Load')+' side attendant: stop, phone out in row '+(x.r+1)+'.',{who:c.side?'Exit side':'Load side'})
+   }
+  }
+ }
+ // I: take a loose article from a guest in reach.
+ attendantTake(){
+  const c=this.crews[this.playerSide]
+  if(!c||c.action||!this.home)return false
+  for(const row of this.seats){
+   const x=row[c.side],[px,pz]=this.seatPoint(c.side,x.r)
+   if(x.p?.item&&!x.p.itemTaken&&Math.hypot(c.x-px,c.z-pz)<=.83)return this.takeItem(x)
+  }
+  return false
  }
  signal(side,state){
   const sg=this.signals[side]
   if(sg.state===state)return
   sg.state=state;sg.at=this.time
-  if(state!=='none')feed(this,(side?'Exit':'Load')+' side attendant: '+(state==='clear'?'thumbs up, all clear':'stop, a harness needs attention'),{who:side?'Exit side':'Load side'})
+  if(state!=='none')feed(this,(side?'Exit':'Load')+' side attendant: '+(state==='clear'?'thumbs up, all clear':'stop, hold the train'),{who:side?'Exit side':'Load side'})
  }
  // Row buttons guide the player to the contact. F works only in reach.
  attendantAction(kind,r=0,near=false){
@@ -662,7 +713,7 @@ export class Possessed{
   const c=this.crews[this.playerSide]
   if(!c)return false
   if(state==='clear'&&(!this.groupBoarded||!this.atPost(c)||!this.sideClear(c)||c.action)){
-   noteConduct(this,'prematureClear','','attendant');return false
+   noteConduct(this,'prematureClear','',this.role);return false
   }
   this.enabled=false
   this.signal(c.side,state)
@@ -728,3 +779,5 @@ export class Possessed{
   }
  }
 }
+// The hands-on restraint checks (checks.js).
+Object.assign(Possessed.prototype,checks)

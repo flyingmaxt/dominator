@@ -10,9 +10,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {tongue as threadPath} from '../../engine/rider-pose.js'
 
 const V=(...p)=>new T.Vector3(...p),half=Math.PI/2
-// The harness hinge in seat space, and the grips the riders hold.
+// The harness hinge in seat space, and the grips the riders hold. The bar
+// is modelled fully down, as it closes on an empty seat; a rider stops it
+// higher, on the lap (the view turns it up by the rider's stop angle).
 export const hinge=V(0,1.48,.105)
-export const harnessPose={hinge,gripCentre:d=>V(.208*d,-.207,.524),gripAxis:()=>V(0,-.89,.45),tongue:threadPath}
+export const harnessPose={hinge,gripCentre:d=>V(.2*d,-.3,.487),gripAxis:()=>V(0,-.99,.1),tongue:threadPath}
+// The webbing hangs from the outer face of each leg and clips into the
+// rear steel bracket on the pan (off-ride close-ups at 10.6 and 100 s).
+export const beltAnchor=d=>V(.252*d,-.405,.398)
+export const beltReceiver=d=>V(.276*d,.912,.407)
 const plum=0x491438,vinyl=0x672167,rim=0x883ca0,black=0x24152a,frame=0xc51e54,orange=0xff7709
 // Bake one stationary bucket and one moving restraint. All 28 seats share
 // the geometry, including the separate steel surfaces.
@@ -74,46 +80,65 @@ export function seatKit(){
   pin(body,steel,d*.397,hy,hz,.007,.009)
   for(const y of [hy-.247,hy-.144])pin(body,steel,d*.35,y,.168,.011,.012)
   pin(body,steel,d*.286,1.248,.205,.024,.065)
-  // A slim waist below the thick shoulder pad, then a rolled lap end.
-  const path=new T.CatmullRomCurve3([[.2,0,0],[.203,.047,.176],[.205,.021,.32],[.203,-.056,.41],[.19,-.172,.425],[.179,-.273,.452],[.161,-.342,.42]].map(([x,y,z])=>V(d*x,y,z)))
-  const geo=new T.TubeGeometry(path,24,1,12),pos=geo.attributes.position
-  for(let i=0;i<pos.count;i++){
-   const t=Math.floor(i/13)/24,q=path.getPointAt(t),n=V().fromBufferAttribute(pos,i).sub(q)
-   const bulge=Math.exp(-((t-.28)**2)/.055)
-   pos.setXYZ(i,q.x+n.x*(.052+.035*bulge),q.y+n.y*(.043+.051*bulge),q.z+n.z*(.05+.044*bulge))
-  }
-  geo.computeVertexNormals();put(bar,geo,orange)
   pin(bar,vinyl,d*.221,0,0,.062,.14)
-  tube(bar,steel,d*.208,[[.415,-.096],[.472,-.105],[.496,-.153],[.551,-.262],[.545,-.284],[.449,-.299]],.013)
+  // Silver grip loop on the front face of each leg.
+  tube(bar,steel,d*.2,[[.41,-.165],[.462,-.18],[.487,-.24],[.487,-.36],[.462,-.425],[.41,-.44]],.013)
  }
- pad(bar,orange,0,-.336,.423,.403,.105,.115,.05)
- pad(bar,black,0,-.375,.436,.128,.055,.106,.02)
+ // One moulded orange yoke: a flat-topped bar over each shoulder, a long
+ // straight leg down the chest and one rounded U across the lap. The off-ride
+ // close-ups (10.6 s side, 53 s front) show no separate lap bar or crotch
+ // block. Outline (forward, up) from the hinge, fully down on an empty seat.
+ const leg=[[-.05,-.06],[-.065,.02],[-.03,.085],[.06,.11],[.2,.115],[.32,.104],[.385,.08],[.415,.03],[.424,-.04],
+  [.426,-.17],[.421,-.31],[.41,-.42],[.395,-.48],[.37,-.522],[.34,-.535],[.305,-.522],[.283,-.485],[.271,-.41],
+  [.27,-.25],[.275,-.12],[.258,-.06],[.215,-.036],[.12,-.03],[.04,-.045]]
+ for(const d of [-1,1]){
+  const sh=new T.Shape(leg.map(([z,y])=>new T.Vector2(-z,y)))
+  const g=new T.ExtrudeGeometry(sh,{depth:.056,bevelSize:.022,bevelThickness:.022,bevelOffset:-.022,bevelSegments:3,curveSegments:6})
+  put(bar,g.rotateY(half),orange,d*.2-.028)
+ }
+ // The U across the lap, seen from the front: outer bottom at the leg
+ // ends, the opening rounded above it.
+ const u=new T.Shape(),k=28,arc=(r,h,i)=>[-r*Math.cos(Math.PI*i/k),-.38-h*Math.sin(Math.PI*i/k)]
+ u.moveTo(-.25,-.3)
+ for(let i=0;i<=k;i++)u.lineTo(...arc(.25,.155,i))
+ u.lineTo(.25,-.3);u.lineTo(.15,-.3)
+ for(let i=k;i>=0;i--)u.lineTo(...arc(.15,.055,i))
+ u.lineTo(-.15,-.3)
+ const lap=new T.ExtrudeGeometry(u,{depth:.09,bevelSize:.022,bevelThickness:.022,bevelOffset:-.022,bevelSegments:3,curveSegments:6})
+ put(bar,lap,orange,0,0,.296)
  bake(body);bake(bar)
- // Only the outer rim of each pair has a belt. The tongue travels
- // with the orange restraint and the loose buckle falls back on the pan.
+ // Only the outer rim of each pair has a belt. The webbing hangs from the
+ // harness leg; its tongue clips into a receiver on the rear pan bracket.
+ // A rider buckles it after pulling the harness down; the attendant yanks
+ // it to prove it. set(t, yank): t 0 hanging, 1 latched; yank 0..1.
  const nylon=new T.MeshStandardMaterial({color:0x17161b,roughness:.92})
- const web=new T.BoxGeometry(.009,1,.052)
- const clasp=new RoundedBoxGeometry(.022,.061,.066,2,.007)
- const trim=new RoundedBoxGeometry(.027,.014,.072,2,.004)
+ const web=new T.BoxGeometry(.009,1,.048)
+ const clasp=new RoundedBoxGeometry(.026,.058,.064,2,.007)
+ const trim=new RoundedBoxGeometry(.022,.07,.05,2,.005)
  function belt(side,harness){
   const root=new T.Group();root.userData.keep=true
-  const anchor=V(side*.309,.897,.412),end=V(),bend=V(),axis=V(0,1,0),dir=V()
+  const anchorLocal=beltAnchor(side),receiver=beltReceiver(side)
+  const anchor=V(),end=V(),bend=V(),hang=V(),axis=V(0,1,0),dir=V(),X=V(1,0,0)
   const piece=(geo,parent=root,mat=steel)=>{
    const o=new T.Mesh(geo,mat);parent.add(o);o.castShadow=o.receiveShadow=true;return o
   }
-  const tongue=piece(trim,harness)
-  tongue.position.set(side*.204,-.367,.438)
-  const bracket=piece(clasp);bracket.position.copy(anchor)
-  bracket.rotation.x=.32
+  // The receiver block on the bracket, and the loop sewn to the harness.
+  const socket=piece(clasp,root,nylon);socket.position.copy(receiver).add(V(0,.02,0));socket.rotation.x=.24
+  const loop=piece(trim,harness);loop.position.copy(anchorLocal)
   const strap=[piece(web,root,nylon),piece(web,root,nylon)]
-  const socket=piece(clasp),lip=piece(trim)
-  let last
-  function set(t){
-   if(last===t)return
-   last=t
-   end.set(side*(.319-.115*t),.883+.217*t,.598-.055*t)
-   bend.lerpVectors(anchor,end,.55)
-   bend.x+=side*.022*(1-t);bend.y+=.05*(1-t)
+  const tongue=piece(trim)
+  let last=''
+  function set(t,yank=0){
+   const key=t+','+yank+','+harness.rotation.x
+   if(last===key)return
+   last=key
+   anchor.copy(anchorLocal).applyAxisAngle(X,harness.rotation.x).add(harness.position)
+   hang.copy(anchor).add(V(side*.012,-.27,-.03))
+   end.lerpVectors(hang,receiver,t)
+   end.y+=.06*Math.sin(Math.PI*t)
+   bend.lerpVectors(anchor,end,.5)
+   // A yank pulls the middle out and up; latched webbing barely gives.
+   bend.x+=side*(.07*yank*(t>.99?.45:1));bend.y+=.03*yank
    for(let j=0;j<2;j++){
     const o=strap[j],a=j?bend:anchor,b=j?end:bend
     dir.subVectors(b,a)
@@ -121,13 +146,11 @@ export function seatKit(){
     o.position.lerpVectors(a,b,.5)
     o.quaternion.setFromUnitVectors(axis,dir.normalize())
    }
-   socket.position.copy(end).addScaledVector(dir,-.018)
-   socket.quaternion.copy(strap[1].quaternion)
-   lip.position.copy(end).addScaledVector(dir,-.044)
-   lip.quaternion.copy(socket.quaternion)
+   tongue.position.copy(end).addScaledVector(dir,-.02)
+   tongue.quaternion.copy(strap[1].quaternion)
   }
   set(0)
-  return {root,set}
+  return {root,set,anchor,end}
  }
  return {body,bar,belt}
 }
