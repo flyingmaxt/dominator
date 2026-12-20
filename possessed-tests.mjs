@@ -99,16 +99,27 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.inhibits.some(t=>t.includes('HARNESS')),'empty harnesses up')
  for(const x of s.all){x.locked=true;x.h=0}
  s.signals.forEach(sg=>sg.state='clear')
- assert(s.canDispatch,'ready: '+s.inhibits.join(', '))
+ // Everything proved but DISPATCH waits for ENABLE from the load cage.
+ assert.deepEqual(s.inhibits,['NO DISPATCH ENABLE'])
+ assert(s.enable()&&s.canDispatch,'ready: '+s.inhibits.join(', '))
  s.turn('entrance',true);run(s,2)
  assert(!s.canDispatch&&s.inhibits.includes('ENTRANCE GATES OPEN'))
+ assert(!s.enabled,'opening a gate drops the enable')
  assert.equal(s.dispatch(),false)
- s.turn('entrance',false);run(s,2);assert(s.canDispatch)
- s.all[5].locked=false;assert(s.inhibits.includes('1 HARNESS NOT LOCKED'));s.all[5].locked=true
+ assert.equal(s.enable(),false,'no enable with a gate open')
+ s.turn('entrance',false);run(s,2);assert(s.enable()&&s.canDispatch)
+ s.all[5].locked=false;run(s,.1);assert(s.inhibits.includes('1 HARNESS NOT LOCKED')&&!s.enabled);s.all[5].locked=true
+ s.enable()
  s.turn('mode','manual');assert(s.inhibits.includes('NOT IN AUTO'));s.turn('mode','auto')
- s.press('estop1');assert(s.inhibits.includes('E-STOP PRESSED'))
+ // E-stop: RIDE RESET only with the mushroom out, then RIDE ON, then a new
+ // ENABLE.
+ s.press('estop1');assert(s.inhibits.includes('E-STOP PRESSED')&&!s.desk.rideOn&&!s.enabled)
  s.turn('reset');assert(s.inhibits.includes('E-STOP PRESSED'),'reset refused with the mushroom in')
- s.pullEstop(1);s.turn('reset');assert(s.canDispatch,s.inhibits.join(', '))
+ s.pullEstop(1);assert(s.inhibits.includes('RIDE RESET NEEDED'))
+ s.press('rideOn');assert(!s.desk.rideOn,'RIDE ON waits for RIDE RESET')
+ s.turn('reset');assert(s.inhibits.includes('RIDE NOT ON'))
+ s.press('rideOn');assert(s.desk.rideOn)
+ assert(s.enable()&&s.canDispatch,s.inhibits.join(', '))
  // The gates stay shut while the train is out, whatever the selectors say.
  assert(s.dispatch())
  s.turn('entrance',true);s.turn('exit',true);run(s,5)
@@ -124,7 +135,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  run(s,1)
  for(const x of s.all){x.locked=true;x.h=0}
  s.signals[0].state='clear'
- assert(s.dispatch())
+ assert(s.enable()&&s.dispatch())
  assert(s.conduct.some(c=>c.code==='noAllClear'))
 }
 
@@ -137,12 +148,36 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  run(s,240,s=>s.train.phase==='stopped')
  assert(s.train.phase==='stopped'&&s.train.inStation,'caught in the station')
  assert(s.all.every(x=>!x.p||x.p.st!=='riding'),'riders stopped with the train')
- s.pullEstop(0);s.turn('reset')
+ s.pullEstop(0)
  const before=s.cycles
  run(s,400,s=>s.cycles>before+1)
  assert(s.cycles>before+1,'operations resume')
 }
 
+// The crew: both attendants check, walk back to their cages at the rear of
+// the platform and give the thumbs up; the load attendant presses ENABLE
+// in the cage only after both thumbs are up; nobody leaves a cage while
+// the train is out.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2})
+ const {station}=await import('./rides/possessed/sim.js')
+ let enabledEarly=0,outOfCage=0,enables=0
+ const inCage=(c,i)=>{const k=station.cages[i];return c.x>=k.x0&&c.x<=k.x1&&c.z>=k.z0&&c.z<=k.z1}
+ const enable=s.enable.bind(s)
+ s.enable=()=>{const was=s.enabled,ok=enable();if(ok&&!was){enables++;if(!s.signals.every(sg=>sg.state==='clear'))enabledEarly++;if(!inCage(s.crews[0],0))outOfCage++}return ok}
+ run(s,1200,s=>{if(s.away&&s.crews.some((c,i)=>!inCage(c,i)))outOfCage++})
+ assert(s.cycles>=6&&enables>=6,'cycles '+s.cycles+' enables '+enables)
+ assert.equal(enabledEarly,0,'enable only after both thumbs up')
+ assert.equal(outOfCage,0,'crew in their cages during the cycle')
+}
+// TROUBLE RESET clears a fault whose cause has gone; RIDE RESET does not.
+{
+ const s=newShift({role:'operator',hour:13,crowd:0})
+ run(s,1)
+ s.addFault('gate','ENTRANCE GATE 3 NOT PROVEN CLOSED',{cause:()=>false})
+ s.turn('reset');assert(s.faults.length===1,'RIDE RESET leaves the fault')
+ s.press('troubleReset');assert(s.faults.length===0,'TROUBLE RESET clears it')
+}
 // Equipment faults with maintenance: the station never stalls for good.
 {
  const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:3})

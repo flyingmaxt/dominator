@@ -116,7 +116,7 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
     - **Straight spike:** a single flanged column, reached by two very large inclined tubes that rise from the station side, one each side of the track. Short arms near the top hold the truss.
   - **The twist** is all above the twisted spike's tower. Seen from the train, the twisting truss curls towards its end like a scroll. The tops end square, with an end plate.
 - **The track's shape:** the two pull-ups (how the curvature builds from the flat into each vertical) are read from the spline of an Intamin Impulse that JAKool1 modelled in NoLimits 2 ("Intamin Impulse"; the package asks for credit). That model has 200.3 m of track and is 59.9 m high. Scaled by 0.958, it matches Possessed's published 629.9 ft and 185 ft. Each pull-up runs about 27 m out and 24 to 26 m up, with radii mostly 21 to 25 m. It is a model of the ride type, not a survey of Possessed.
-- **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo: TROUBLE (only "…BLE" shows), LAMP TEST (only "…ST" shows) and DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
+- **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo, and named by the player: TROUBLE RESET (only "…BLE" shows) and RIDE ON (only "…ST" shows), plus DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
 - **Estimated:**
   - how closely the NoLimits pull-ups match Possessed's, the quarter-turn twist and its direction, and the station centred on the flat;
   - tower heights and member sizes, the portals on the lower pull-ups, and the column spacing;
@@ -124,12 +124,28 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing: a full train tops out 7.1 s after it starts, then every 9.2, 8.6, 8.7 and 8.8 s;
   - the brakes, the creep speed and the E-stop behaviour.
   The last pass is capped at 66 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
-- **Operations are game assumptions:**
-  - what each lamp means, and that the harnesses lock themselves as they are pulled down;
-  - that HARNESS RELEASE opens all 28 at once, and that the PLC holds the gates shut while the train is away;
-  - the two attendants each checking one side and signalling with a thumbs up, the row-lane grouping, bins on the way in;
-  - the fault list (a harness switch, a gate not proven, pump pressure, high wind), the wind limit, the queue layout and every dimension.
-  The player has not yet confirmed any Possessed procedure.
+- **Operations confirmed by the player:**
+  - two attendants, one on each side; each has a cage at the back of the platform, opposite the booth;
+  - the load-side cage has the dispatch ENABLE button (it is not on the desk);
+  - the harnesses lock by themselves as they are pulled down;
+  - the bins are on the exit side;
+  - the all clear is a thumbs up;
+  - the desk buttons are TROUBLE RESET and RIDE ON.
+- **Operations that are game assumptions:**
+  - The cages: where they sit at the back of the platform, their size, and the ENABLE push station on the load cage's front post.
+  - What the controls do:
+    - ENABLE is one press after both thumbs up. Any change that breaks the ready state drops it: a gate opening, a harness coming unlocked, or the train not home. Opening the gates for the next load also drops it.
+    - TROUBLE RESET clears a fault once its cause is gone.
+    - RIDE RESET re-arms the E-stop circuit after the mushrooms are pulled out.
+    - RIDE ON switches the ride back on after an E-stop or a power-off. DISPATCH needs it.
+  - What each lamp means.
+  - HARNESS RELEASE opens all 28 harnesses at once.
+  - The PLC holds the gates shut while the train is away.
+  - Each attendant checks their own side.
+  - The row-lane grouping.
+  - The bins are used on the way in.
+  - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
+  - The wind limit, the queue layout and every dimension.
 
 ## Progress against the 110-item roadmap
 

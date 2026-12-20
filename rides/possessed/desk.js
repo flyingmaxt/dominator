@@ -5,18 +5,19 @@
 // Three painted zones: yellow (ride mode and manual moves), a red strip
 // (emergency stops and control power) and green (the Allen-Bradley PanelView
 // 550 keypad terminal, the gate selectors, HARNESS RELEASE and DISPATCH).
-// Labels are as printed on that desk; three are only partly legible in the
-// photo (TROUBLE, LAMP TEST, DISPATCH) and the two mushroom heads carry no
-// visible label. What each lamp means is a game assumption.
+// Labels are as printed on that desk. Two are only partly legible in the
+// photo; the player, who works the ride, reads them as TROUBLE RESET and
+// RIDE ON. DISPATCH is cut off in the photo, and the two mushroom heads
+// carry no visible label. What each lamp means is a game assumption.
 // The drawing works on any 2D canvas context: the side panel draws it in
 // the page and the booth view draws it into the desk's texture.
 export const controls=[
  // id, kind, x, y (fractions of the desk), label, colour
  {id:'autoLamp',kind:'pb',x:.115,y:.15,label:'AUTO\nMODE',color:'green'},
  {id:'manualLamp',kind:'pb',x:.235,y:.15,label:'MANUAL\nMODE',color:'amber'},
- {id:'trouble',kind:'pb',x:.355,y:.15,label:'TROUBLE',color:'red'},
+ {id:'troubleReset',kind:'pb',x:.355,y:.15,label:'TROUBLE\nRESET',color:'red',key:'T'},
  {id:'pump',kind:'pb',x:.355,y:.33,label:'PUMP ON',color:'white',key:'P'},
- {id:'lampTest',kind:'pb',x:.355,y:.5,label:'LAMP TEST',color:'amber',hold:true,key:'T'},
+ {id:'rideOn',kind:'pb',x:.355,y:.5,label:'RIDE ON',color:'amber',key:'O'},
  {id:'jogR',kind:'pb',x:.115,y:.69,label:'JOG\nREVERSE',color:'amber',hold:true},
  {id:'jogF',kind:'pb',x:.235,y:.69,label:'JOG\nFORWARD',color:'amber',hold:true},
  {id:'home',kind:'pb',x:.355,y:.69,label:'HOME\nPOSITION',color:'amber',key:'H'},
@@ -38,20 +39,21 @@ const colors={
 }
 // Lamp states from what the PLC knows. flash is a 1 Hz square wave.
 export function lamps(s,t){
- const d=s.desk,on=d.power,flash=Math.floor(t*2)%2===0,test=on&&d.lampTest
+ const d=s.desk,on=d.power,flash=Math.floor(t*2)%2===0
  const manual=d.mode==='manual'
  const jog=on&&manual&&s.train.phase==='stopped'&&s.train.inStation&&d.pump&&!d.estop.some(Boolean)
  const l={
   autoLamp:on&&d.mode==='auto'&&d.system==='auto',
   manualLamp:on&&manual,
-  trouble:on&&(s.faults.some(f=>f.active)||d.estop.some(Boolean))&&flash,
+  // TROUBLE RESET flashes while a fault or the E-stop circuit needs it.
+  troubleReset:on&&(s.faults.some(f=>f.active)||d.estop.some(Boolean)||d.latched)&&flash,
   pump:on&&d.pump,
-  lampTest:test,
+  // RIDE ON: lit while the ride is on; flashes when it can be pressed.
+  rideOn:on&&(d.rideOn||!d.latched&&!d.estop.some(Boolean)&&flash),
   jogR:jog,jogF:jog,home:jog&&!s.home,
   release:on&&s.canRelease,
   dispatch:on&&s.canDispatch
  }
- if(test)for(const k in l)l[k]=true
  return l
 }
 function wrap(ctx,text,x,y,size){
@@ -149,7 +151,7 @@ export function drawHMI(ctx,w,h,s,page=0){
   line(3.4,'PUMP    '+(S.pump?'RUNNING':'OFF'))
   line(4.4,'GATES   ENT '+(S.entranceClosed?'CLOSED':'OPEN  ')+' EXIT '+(S.exitClosed?'CLOSED':'OPEN'))
   line(5.4,'HARNESS '+S.locked.filter(Boolean).length+'/28 LOCKED')
-  line(6.4,'WIND    '+Math.round(S.wind)+' MPH')
+  line(6.4,'WIND    '+Math.round(S.wind)+' MPH   RIDE '+(S.rideOn?'ON':'OFF')+'  ENABLE '+(S.enable?'ON':'OFF'))
   line(8,inh.length?'NOT READY: '+inh[0]:'READY TO DISPATCH')
   if(inh.length>1)line(9,'          '+inh[1])
  }else if(page===1){
@@ -172,7 +174,7 @@ export function drawHMI(ctx,w,h,s,page=0){
   let i=1.4
   if(S.estop){line(i,'E-STOP PRESSED');i++}
   for(const a of active.slice(0,6)){line(i,a);i++}
-  line(9.6,'RIDE RESET TO CLEAR')
+  line(9.6,'TROUBLE RESET TO CLEAR')
  }else if(page===3){
   line(1.4,'PHASE   '+S.phase.toUpperCase())
   line(2.4,'PASS    '+(S.phase==='stopped'||S.phase==='idle'?'-':Math.min(5,S.pass+1)+' OF 5'))

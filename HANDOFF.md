@@ -16,7 +16,14 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
   - **Station front:** the corrugated booth with a rounded corner, light curtains, the drop-off mat, gravel, and the vertical aqua I-column corridor with catwalks.
   - **Spikes:** pull-ups from the NoLimits Impulse model (track.js `pullups`), towers about 60% of the way up (a ladder A-frame at the twisted spike, an inverted-Y column at the straight spike), the twist above the tower, square tops.
   - **Debug camera:** `view.aim(from, at, fov)` fixes the camera for comparison shots.
-- Not yet: the player's confirmation of Possessed procedures (crew size, who checks which seat, hand signals, gate and harness logic), rider issues, a guest view.
+- **Player-confirmed procedure.** Two attendants, each with a cage at the back of the platform (the end away from the booth). The load-side cage has the dispatch ENABLE, so the desk keeps only its photographed controls. Harnesses lock by themselves, the bins are on the exit side, and the all clear is a thumbs up. The two partly legible desk buttons are TROUBLE RESET and RIDE ON (not TROUBLE and LAMP TEST).
+  - In `sim.js`, `station.cages` and `station.post` give the cages.
+  - `enable()` and `enableBlocks` handle the enable. `deskStep` drops the enable when the ready state breaks, and `dispatch` consumes it. Inhibits end with `NO DISPATCH ENABLE`.
+  - `reset()` (RIDE RESET) re-arms after an E-stop (`desk.latched`). `rideOnPress()` sets `desk.rideOn`. `troubleReset()` clears faults whose cause has gone.
+  - The simulated load attendant presses ENABLE 0.8 s after both thumbs up. The simulated operator waits 1.2 s after the enable before it dispatches.
+  - The player attendant's ENABLE (E, or the yellow button) calls `attendantEnable()`.
+  - The semantics of RIDE ON and ENABLE are estimates, listed in REALISM.md.
+- Not yet: rider issues, a guest view.
 
 ## Earlier session — Demon Drop operations
 

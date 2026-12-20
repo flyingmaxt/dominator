@@ -345,6 +345,31 @@ export function view(canvas){
   B(st,0x9ea3a6,bx,floorY+.44,-2.12,1.5,.06,.32,{m:.5})
   for(let k=0;k<10;k++)B(st,0x9ea3a6,bx-.66+k*.147,floorY+.21,-2.12,.025,.42,.025,{m:.5,shadow:false})
  }
+ // The attendants' cages at the back of the platform (the player): mesh
+ // on three sides, open towards the booth; the ENABLE push station on the
+ // load-side cage.
+ {
+  const mesh=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#d9d6cf';g.lineWidth=3;for(let i=0;i<=w;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}})
+  mesh.wrapS=mesh.wrapT=T.RepeatWrapping
+  const meshM=worldMapped(new T.MeshStandardMaterial({map:mesh,transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.5,metalness:.6}),.5)
+  const postM=M(0xe8b21c,.45,.4),ch=2.15
+  station.cages.forEach((k,i)=>{
+   const y0=floorY
+   for(const [x,z] of [[k.x0,k.z0],[k.x1,k.z0],[k.x0,k.z1],[k.x1,k.z1]])B(st,postM,x,y0+ch/2,z,.06,ch,.06)
+   for(const y of [y0+.06,y0+1.1,y0+ch])for(const [a,b] of [[[k.x0,k.z0],[k.x0,k.z1]],[[k.x0,k.z0],[k.x1,k.z0]],[[k.x0,k.z1],[k.x1,k.z1]]])beam(st,postM,[a[0],y,a[1]],[b[0],y,b[1]],.045,.045)
+   // Mesh on the back and both long sides; the +x side is the way in.
+   const panel=(x,z,w,d)=>{const o=new T.Mesh(new T.BoxGeometry(w,ch-.1,d),meshM);o.position.set(x,y0+ch/2,z);o.castShadow=true;st.add(o)}
+   panel(k.x0,(k.z0+k.z1)/2,.01,k.z1-k.z0);panel((k.x0+k.x1)/2,k.z0,k.x1-k.x0,.01);panel((k.x0+k.x1)/2,k.z1,k.x1-k.x0,.01)
+   if(i===0){
+    // ENABLE: a yellow push station on the inner post, green button.
+    const zx=k.x1-.05,zz=k.z1-.02
+    B(st,0xf2c21a,zx,y0+1.18,zz-.02,.12,.2,.1,{prof:null})
+    const b=new T.Mesh(cyl,M(0x2fbf4f,.35,.1,null));b.scale.set(.032,.035,.032);b.rotation.x=pi/2;b.position.set(zx,y0+1.2,zz+.045);st.add(b)
+    const lbl=canvasTex(128,48,(g,w,h)=>{g.fillStyle='#f2c21a';g.fillRect(0,0,w,h);g.fillStyle='#111';g.font='bold 30px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('ENABLE',w/2,h/2)})
+    const t=new T.Mesh(new T.PlaneGeometry(.11,.04),new T.MeshStandardMaterial({map:lbl,roughness:.7}));t.position.set(zx,y0+1.11,zz+.031);st.add(t)
+   }
+  })
+ }
  // Ride sign at the queue entrance.
  {
   const t=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#3d3a38';g.fillRect(0,0,w,h);g.fillStyle='#e9e2d6';g.font='bold 96px Georgia, serif';g.textAlign='center';g.textBaseline='middle';g.fillText('POSSESSED',w/2,h*.48);g.font='28px Arial';g.fillText('MINIMUM HEIGHT 52 IN',w/2,h*.82)})
@@ -566,7 +591,9 @@ export function view(canvas){
    const c=s.crews[0],me=role==='attendant'
    const e=me?V(c.x,floorY+1.64,c.z):V(H+1.2,floorY+1.95,-1.25)
    cam.position.copy(e)
-   const yaw=(me&&c.state==='checking'?pi/2:-pi/2-.06)+look.yaw,pitch=-.14+look.pitch
+   // At the cage the attendant faces down the platform to the booth; at a
+   // row, the harness.
+   const yaw=(me?(c.state==='checking'&&!c.moving?0:pi/2):-pi/2-.06)+look.yaw,pitch=-.14+look.pitch
    cam.lookAt(e.x+Math.sin(yaw),e.y+Math.sin(pitch),e.z+Math.cos(yaw))
   }else if(mode==='pov'){
    // Front row, chosen seat; riders' eyes, facing the way the cars face.
