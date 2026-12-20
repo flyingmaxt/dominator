@@ -312,7 +312,7 @@ export function view(canvas){
  siding.wrapS=siding.wrapT=T.RepeatWrapping
  const sideM=worldMapped(new T.MeshStandardMaterial({map:siding,roughness:.42,metalness:.55}),1.2)
  const sideM2=worldMapped(new T.MeshStandardMaterial({map:siding,roughness:.42,metalness:.55,side:T.DoubleSide}),1.2)
- const bw=bo.w,bd=bo.d,bh=2.7,sill=1.05,head=2.1,cr=.6
+ const bw=bo.w,bd=bo.d,bh=2.7,sill=1.0,head=2.15,cr=.4
  // Walls: windows in the -x wall (down the platform) and the -z wall (the
  // track); the corner between them is rounded.
  const wallX=(z0,z1,w0,w1)=>{const x=-bw/2,zc=(a,b)=>(a+b)/2
@@ -321,7 +321,7 @@ export function view(canvas){
  const wallZ=(x0,x1,w0,w1)=>{const z=-bd/2,xc=(a,b)=>(a+b)/2
   B(booth,sideM,xc(x0,x1),sill/2,z,x1-x0,sill,.12);B(booth,sideM,xc(x0,x1),(head+bh)/2,z,x1-x0,bh-head,.12)
   B(booth,sideM,xc(x0,w0),(sill+head)/2,z,w0-x0,head-sill,.12);B(booth,sideM,xc(w1,x1),(sill+head)/2,z,x1-w1,head-sill,.12)}
- const winX=[-bd/2+cr+.08,1.0],winZ=[-bw/2+cr+.08,1.3]
+ const winX=[-bd/2+cr+.05,1.05],winZ=[-bw/2+cr+.05,1.3]
  wallX(-bd/2+cr,bd/2,...winX);wallZ(-bw/2+cr,bw/2,...winZ)
  {const o=new T.Mesh(new T.CylinderGeometry(cr,cr,bh,14,1,true,pi,pi/2),sideM2);o.position.set(-bw/2+cr,bh/2,-bd/2+cr);o.castShadow=o.receiveShadow=true;booth.add(o)}
  B(booth,sideM,bw/2,bh/2,0,.12,bh,bd);B(booth,sideM,0,bh/2,bd/2,bw,bh,.12)
@@ -341,14 +341,14 @@ export function view(canvas){
  const deskW=1.2,deskH=deskW/1.85
  const deskFace=new T.Mesh(new T.PlaneGeometry(deskW,deskH),new T.MeshStandardMaterial({map:deskTex,roughness:.55,metalness:.1,emissive:0xffffff,emissiveMap:deskTex,emissiveIntensity:.12}))
  const deskTilt=.55
- deskFace.position.set(-bw/2+.48,.98,-.15);deskFace.rotation.set(0,pi/2,0);deskFace.rotateX(-pi/2+deskTilt)
+ deskFace.position.set(-bw/2+.48,.98,-.3);deskFace.rotation.set(0,pi/2,0);deskFace.rotateX(-pi/2+deskTilt)
  booth.add(deskFace)
  // Housing: a sloped top under the face, on a cabinet.
  const lid=B(booth,0x5d6266,0,0,0,deskW+.06,deskH+.06,.05)
  lid.quaternion.copy(deskFace.quaternion);lid.position.copy(deskFace.position).add(V(0,0,-.03).applyQuaternion(deskFace.quaternion))
  const lowY=deskFace.position.y-Math.cos(deskTilt)*deskH/2
- B(booth,0x5d6266,-bw/2+.48,lowY/2,-.15,Math.sin(deskTilt)*deskH+.04,lowY,deskW+.06)
- const opSpot=V(bo.x-bw/2+1.05,floorY,bo.z-.15)
+ B(booth,0x5d6266,-bw/2+.48,lowY/2,-.3,Math.sin(deskTilt)*deskH+.04,lowY,deskW+.06)
+ const opSpot=V(bo.x-bw/2+1.05,floorY,bo.z-.3)
 
  // ---- The train, as the off-ride close-ups show it: a magenta spine under
  // the rails with a portal leg behind each row (an arch between legs, a
@@ -493,9 +493,9 @@ export function view(canvas){
   if(mode==='booth'){
    // Standing back from the desk: the whole desk below, the platform
    // through the window above it.
-   const e=V(opSpot.x+.38,floorY+1.68,opSpot.z)
+   const e=V(opSpot.x+.34,floorY+1.72,opSpot.z-.06)
    cam.position.copy(e)
-   const yaw=-pi/2+look.yaw,pitch=-.5+look.pitch
+   const yaw=-pi/2-.09+look.yaw,pitch=-.48+look.pitch
    cam.lookAt(e.x+Math.sin(yaw)*Math.cos(pitch),e.y+Math.sin(pitch),e.z+Math.cos(yaw)*Math.cos(pitch))
    cam.fov=Math.max(66,2*Math.atan(Math.tan(.5)/cam.aspect)*180/pi)*look.dist**.3
   }else if(mode==='platform'){
