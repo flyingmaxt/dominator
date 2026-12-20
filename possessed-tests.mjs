@@ -66,4 +66,83 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  while(r.t<200&&!(r.v===0&&r.inStation))r.update(1/60)
  assert(r.v===0&&r.inStation,'stopped in the station after an E-stop')
 }
+// Station operations.
+const {newShift}=await import('./rides/possessed/shift.js')
+const {SEATS,ROWS}=await import('./rides/possessed/sim.js')
+const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(each&&each(s))return true}return false}
+
+// The simulated crew alone: full trains, a cycle about every two minutes,
+// the gates never open while the train is away.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2})
+ let gateAway=0
+ run(s,1500,s=>{if(s.away&&(s.gates.entrance||s.gates.exit))gateAway++})
+ assert(s.cycles>=8,'cycles '+s.cycles)
+ assert(s.riders>=8*SEATS-4,'riders '+s.riders)
+ assert.equal(gateAway,0,'gates held shut while the train is away')
+ assert.equal(s.conduct.length,0)
+ const dispatches=s.history.filter(h=>h.message.startsWith('DISPATCH ·')).map(h=>h.at).reverse()
+ for(let i=2;i<dispatches.length;i++){const d=dispatches[i]-dispatches[i-1];assert(d>95&&d<200,'interval '+d.toFixed(0))}
+}
+
+// Interlocks: DISPATCH stays dark with a gate open, a harness unlocked,
+// in manual, with the pump off or an E-stop in.
+{
+ const s=newShift({role:'operator',hour:13,crowd:0})
+ run(s,2)
+ assert(s.inhibits.some(t=>t.includes('HARNESS')),'empty harnesses up')
+ for(const x of s.all){x.locked=true;x.h=0}
+ s.signals.forEach(sg=>sg.state='clear')
+ assert(s.canDispatch,'ready: '+s.inhibits.join(', '))
+ s.turn('entrance',true);run(s,2)
+ assert(!s.canDispatch&&s.inhibits.includes('ENTRANCE GATES OPEN'))
+ assert.equal(s.dispatch(),false)
+ s.turn('entrance',false);run(s,2);assert(s.canDispatch)
+ s.all[5].locked=false;assert(s.inhibits.includes('1 HARNESS NOT LOCKED'));s.all[5].locked=true
+ s.turn('mode','manual');assert(s.inhibits.includes('NOT IN AUTO'));s.turn('mode','auto')
+ s.press('estop1');assert(s.inhibits.includes('E-STOP PRESSED'))
+ s.turn('reset');assert(s.inhibits.includes('E-STOP PRESSED'),'reset refused with the mushroom in')
+ s.pullEstop(1);s.turn('reset');assert(s.canDispatch,s.inhibits.join(', '))
+ // The gates stay shut while the train is out, whatever the selectors say.
+ assert(s.dispatch())
+ s.turn('entrance',true);s.turn('exit',true);run(s,5)
+ assert(s.gates.entrance===0&&s.gates.exit===0)
+ s.turn('entrance',false);s.turn('exit',false)
+ run(s,90,s=>s.home)
+ assert(s.home,'train home after a test cycle')
+}
+
+// The operator dispatching without both thumbs up is written up.
+{
+ const s=newShift({role:'operator',hour:13,crowd:0})
+ run(s,1)
+ for(const x of s.all){x.locked=true;x.h=0}
+ s.signals[0].state='clear'
+ assert(s.dispatch())
+ assert(s.conduct.some(c=>c.code==='noAllClear'))
+}
+
+// E-stop during the launch: the train swings back and the spring brakes
+// catch it; the simulated operator brings it home in manual and carries on.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1})
+ run(s,900,s=>s.train.phase==='launch'&&s.train.t>12)
+ s.press('estop0')
+ run(s,240,s=>s.train.phase==='stopped')
+ assert(s.train.phase==='stopped'&&s.train.inStation,'caught in the station')
+ assert(s.all.every(x=>!x.p||x.p.st!=='riding'),'riders stopped with the train')
+ s.pullEstop(0);s.turn('reset')
+ const before=s.cycles
+ run(s,400,s=>s.cycles>before+1)
+ assert(s.cycles>before+1,'operations resume')
+}
+
+// Equipment faults with maintenance: the station never stalls for good.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:3})
+ let last=0,prev=0,gap=0
+ run(s,3600,s=>{if(s.cycles!==prev){gap=Math.max(gap,s.time-last);last=s.time;prev=s.cycles}})
+ assert(s.cycles>=16,'cycles '+s.cycles)
+ assert(gap<420,'longest wait '+gap.toFixed(0))
+}
 console.log('possessed tests passed')
