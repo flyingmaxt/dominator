@@ -20,7 +20,7 @@
 // the queue layout, the fault list, the dimensions.
 import {newGates,stepGates} from './gates.js'
 import {Launch,creep} from './launch.js'
-import {geo,CARS,carAt,rowOffset,rowPitch,floorY,pitch} from './track.js'
+import {geo,CARS,carAt,rowOffset,floorY,pitch} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {checks,seatTraits,BAR,nextPart} from './checks.js'
@@ -47,14 +47,18 @@ export const ROWS=CARS*2,ACROSS=2,SEATS=ROWS*ACROSS
 export const minHeight=52,maxHeight=78
 // Row r: 0 is the front row of the front car (towards +x, the twisted spike).
 export const rowX=r=>carAt(0,r>>1)+rowOffset(r)
+// Place each divider halfway between neighbouring boarding lines.
+// Gate centres and seat centres differ slightly on alternate rows.
 export const laneX=r=>rowX(r)+.3
+const laneWidth=pitch/2
+export const gateX=r=>(laneX(r)+laneX(r^1))/2+(r&1?-.5:.5)*laneWidth
 // Seat across: 0 on the load side (-z), 1 on the exit side (+z).
 export const seatZ=a=>a?.37:-.37
-const H=geo.stationHalf,laneEnd=laneX(0)+rowPitch/2
+const H=geo.stationHalf,laneEnd=gateX(0)+laneWidth/2
 export const station={
  floorY,
- laneWidth:rowPitch,
- laneStart:laneX(ROWS-1)-rowPitch/2,
+ laneWidth,
+ laneStart:gateX(ROWS-1)-laneWidth/2,
  laneEnd,
  gateZ:-1.9,            // the row gates on the load side
  laneZ:[-2.45,-3.0],    // the two places behind each row gate
@@ -731,7 +735,7 @@ export class Possessed{
    this.signal(c.side,'none')
   }
  }
- gatePoint(side,r){return side?[station.exitGate[0],station.exitGate[1]-.59]:[laneX(r),station.gateZ+.55]}
+ gatePoint(side,r){return side?[station.exitGate[0],station.exitGate[1]-.59]:[gateX(r),station.gateZ+.55]}
  seatPoint(side,r){return [rowX(r)+.38,side?1.02:-1.02]}
  pullGate(c,r){
   if(!this.groupBoarded||this.fault('gate')||r<0||r>=c.pulls.length)return false

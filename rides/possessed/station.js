@@ -3,7 +3,7 @@
 // stored articles out of the fixed structure's instancing pass.
 import * as T from 'three'
 import {floorY as F,railY as Y,geo} from './track.js'
-import {station as S,ROWS,laneX,loadFence} from './sim.js'
+import {station as S,ROWS,gateX,loadFence} from './sim.js'
 
 export const girderEnd=16
 export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkSteel}){
@@ -136,7 +136,7 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  const half=S.laneWidth/2,width=S.laneWidth-.08,bays=Math.ceil((width-.06)/.124)
  B(st,paving,centre,F+.03,-3.76,span+.16,.06,3.72)
  for(let r=0;r<ROWS;r++){
-  const x=laneX(r)
+  const x=gateX(r)
   const g=new T.Group();g.userData.keep=true;g.position.set(x+half,F+.06,gate);st.add(g);gates.push(g)
   for(const y of [.235,1.02])B(g,silver,-half,y,0,width,.066,.044)
   for(let i=0;i<=bays;i++)B(g,silver,-.07-i*(width-.06)/bays,.627,0,.035,.784,.033)

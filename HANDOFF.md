@@ -2,7 +2,12 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed safety systems from the Vertical Velocity video
+## Latest session — Possessed two-row cars
+
+- This overlays the resized seats and safety updates at 9f222f6. The previous uniform spacing missed the wider gap at each joint. Following the player's correction, `track.js` uses estimated pivot spacings of 1.38 m inside a car and 1.66 m across a shared truck. See REALISM.md for the two video angles. Their sum preserves the 3.04 m car pitch, station contacts, LIM span, launch tuning and jog timing.
+- Use `rowOffset` for the local seat, number and camera transforms and `rowX` for platform positions. In `sim.js`, `laneX` follows the passenger's row and `gateX` centres the leaf and attendant pull between the fixed dividers. The dividers fall halfway between neighbouring paths. `possessed-tests.mjs` checks all 13 intervals, car centres, gate pulls, seat checks and boarding clearances.
+
+## Earlier session — Possessed safety systems from the Vertical Velocity video
 
 The player supplied the Vertical Velocity control-system walkthrough and asked for its safety systems and sounds. REALISM.md lists what the narration says, the timestamps and which parts are assumptions for Possessed.
 

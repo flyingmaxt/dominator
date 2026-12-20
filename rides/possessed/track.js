@@ -24,14 +24,12 @@ export const floorY=.25         // station slab above grade
 export const railY=floorY+3.32  // running rails above grade in the station
 const spine=1.25                // rails to the top of the truss
 export const twistAngle=pi/2    // front spike: a quarter turn about the rails
-// In the side view at 10 s (mKlszrH1-AQ) the hinge spacing across
-// the joint at rows 12/13 matches that within rows 13/14. Estimated
-// scale from the seat depth and spine height, in metres. Checked against
-// the seated rider in row 14 at 12.5 s (head, shoes, seated height): the
-// rows are about 1.35 to 1.5 m apart, so 1.52 m is not too close.
-export const rowPitch=1.52
-export const pitch=2*rowPitch
-export const rowOffset=r=>(r&1?-.5:.5)*rowPitch
+// The two rows sit closer together on each rigid frame. Leave the
+// wider interval across the shared truck (rows 2–3, 4–5, etc.).
+// Estimated hinge centres in metres. The truck spacing stays 3.04 m.
+export const pairSpacing=1.38,jointSpacing=1.66
+export const pitch=pairSpacing+jointSpacing
+export const rowOffset=r=>(r&1?-.5:.5)*pairSpacing
 export const CARS=7,ROWS=2,ACROSS=2,SEATS=CARS*ROWS*ACROSS
 export const scale=.958         // the NoLimits model to Possessed
 

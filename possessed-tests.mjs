@@ -154,17 +154,25 @@ const hands=(s,r)=>{
  return x.checked&&x.locked&&x.buckled
 }
 
-// Uniform centres across the joints. Boarding lanes straddle each
-// seat and neither end of the inspection route crosses a wall.
+// Seven two-row cars. Each joint is wider than the gap within a car.
+// The stationary dividers bisect the alternating passenger paths.
 {
- const {rowX,laneX,station,loadFence}=await import('./rides/possessed/sim.js')
- assert(T.rowPitch>=1.5&&T.rowPitch<=1.6)
+ const {rowX,laneX,gateX,station,loadFence,Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed()
+ assert(T.jointSpacing>T.pairSpacing&&near(T.pitch,3.04))
  for(let r=0;r<ROWS;r++){
-  if(r)assert(near(rowX(r-1)-rowX(r),T.rowPitch))
-  assert(near(laneX(r),station.laneEnd-(r+.5)*station.laneWidth))
+  if(r){
+   assert(near(rowX(r-1)-rowX(r),r%2?T.pairSpacing:T.jointSpacing))
+   assert(near((laneX(r-1)+laneX(r))/2,gateX(r)+station.laneWidth/2))
+  }
   if(!(r&1))assert(near((rowX(r)+rowX(r+1))/2,T.carAt(0,r/2)))
+  assert(near(gateX(r),station.laneEnd-(r+.5)*station.laneWidth))
+  assert(near(s.gatePoint(0,r)[0],gateX(r)))
+  assert(near(s.seatPoint(1,r)[0],rowX(r)+.38))
+  for(const x of [laneX(r),rowX(r)+.42])
+   assert(Math.abs(x-gateX(r))+.3<station.laneWidth/2,'boarding clearance at row '+(r+1))
  }
- assert(near(laneX(ROWS-1)-station.laneWidth/2,loadFence[1][0]))
+ assert(near(gateX(ROWS-1)-station.laneWidth/2,loadFence[1][0]))
  assert(station.laneEnd<station.block.x0&&rowX(0)+.75<station.booth.x-station.booth.w/2)
  assert(station.laneStart>station.areas[0].x1+1.55)
 }
