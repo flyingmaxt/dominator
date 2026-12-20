@@ -43,6 +43,8 @@ export const station={
  exitGate:[-H-.9,2.55], // the exit gate at the rear end of the exit side
  away:[-H-9,7.5],
  booth:{x:H+2.1,z:2.7,w:3.2,d:2.6},
+ // The platform's front edge (the booth's front wall is flush with it).
+ front:H+3.85,
  // Where each attendant stands to signal the booth.
  post:[[H-.9,-1.55],[H-1.1,1.55]],
  block:{x0:H-.6,x1:H+7,z0:-2.3,z1:-8.5}

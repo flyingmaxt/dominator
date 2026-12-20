@@ -99,9 +99,22 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The train leaves forwards towards the twisted spike. Frame-to-frame motion in the POV puts the first stop 6.75 s after the train starts to move, then a turn every 8.85, 9.1, 9.0 and 9.0 s. The motion falls smoothly to a single minimum at each top and rises again. There is no flat stretch, so the train is not held at the top of the straight spike.
   - After the last climb of the twisted spike the train comes back into the station and creeps; it is still moving slowly when the video ends 13 s later.
   - The station: the load side has a row of silver row gates and a grey block building at the front; the exit side has yellow railings and a shelf of grey bins; the booth is at the front of the exit side, with grey siding, teal corner posts and a big window facing down the platform. The train hangs under a yellow truss girder; the roof is on aqua columns. The cars have magenta frames, purple seats and orange over-the-shoulder harnesses.
+  - Close-ups in the off-ride video show how the train is built, and the model follows them:
+    - **Spine and legs:** a magenta spine under the rails, with a portal leg behind each row. Arches run between the legs, and each leg ends in a rounded foot with a yellow tip.
+    - **Seats:** each row's two seats are mounted on the front of its leg. Each seat has a purple shell, a brighter purple side loop, and a magenta block and grey dome on each side of the head.
+    - **Row numbers:** yellow numbers 1–14 are painted on the spine above each row.
+    - **Bogies:** at each car joint there is a magenta bogie with grey polyurethane wheels.
+    - **Harnesses:** open harnesses stand almost straight up.
+  - The POV shows the station front, and the model follows it:
+    - **Booth:** silver corrugated siding with horizontal ribs, a rounded corner where the platform wall meets the track wall, a framed window in each wall and a dome camera.
+    - **Block wall:** it runs beside the train, with a grey metal bench by the front row.
+    - **Platform edge:** a yellow light-curtain post on the front column on each side, a CAUTION / DROP OFF mat across the end of the platform, and a step down to gravel.
+    - **Outside the station:** the track runs between vertical aqua I-columns, under dark crossbeams with a grating catwalk on each side.
 - **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo: TROUBLE (only "…BLE" shows), LAMP TEST (only "…ST" shows) and DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
 - **Estimated:**
-  - the pull-up radius, transitions, the quarter-turn twist and its direction, the hooked tops, the support layout;
+  - the pull-up radius, transitions, the quarter-turn twist and its direction, the hooked tops;
+  - the support layout away from the station (the spike towers, the legs at the curves), and the column spacing;
+  - the wheel and bogie details hidden inside the track, and the LIM reaction fin on each car;
   - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing (within about half a second a pass);
   - the brakes, the creep speed and the E-stop behaviour.
   The last pass is capped at 67 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
