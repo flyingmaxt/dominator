@@ -139,10 +139,10 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
 - **Operations confirmed by the player:**
   - two attendants, one on each side; each has a gated post at the back of the platform, opposite the booth;
   - the load-side post has the dispatch ENABLE button (it is not on the desk);
-  - the harnesses lock by themselves as they are pulled down;
+  - the harnesses are hydraulic and lock on their own;
   - the bins are on the exit side;
   - the all clear is a thumbs up;
-  - the desk buttons are TROUBLE RESET and RIDE ON.
+  - the desk has TROUBLE RESET, a white RIDE ON, an amber TEST, the upper E STOP and lower RIDE STOP, and two level guarded DISPATCH buttons with no hinged cover.
 - **Operations that are game assumptions:**
   - The size and swing of the rear gates and the exact ENABLE mounting position.
   - What the controls do:
