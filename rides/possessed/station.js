@@ -138,6 +138,11 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   for(const y of [.235,1.02])B(g,silver,-.533,y,0,1.04,.066,.044)
   for(let i=0;i<9;i++)B(g,silver,-.045-i*.124,.627,0,.035,.784,.033)
   B(g,silver,-.533,.18,0,1.04,.163,.046)
+  // Steel armature against the fixed magnet and a spring barrel at the hinge.
+  B(st,ink,x-.512,F+.922,gate-.059,.128,.198,.071)
+  B(g,silver,-.996,.862,.005,.107,.187,.055)
+  beam(st,silver,[x+.55,F+.55,gate],[x+.55,F+.87,gate],.097,.097,{round:true})
+  sign(g,-.893,.662,.023,.196,.125,[String(r+1)],'#193744','#f4f6f8')
   for(const y of [.35,.94])B(g,ink,-.039,y,0,.057,.1,.065)
   for(const dx of r===ROWS-1?[.55,-.56]:[.55]){
    for(const z of [gate,-3.31]){
@@ -183,6 +188,8 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  for(const d of [-1,1]){
   const g=new T.Group();g.userData.keep=true;g.position.set(ex+d*1.05,lip,ez);st.add(g);exits.push(g)
   B(g,orange,-d*.415,.6,0,.806,.988,.055)
+  B(st,ink,ex+d*.216,lip+.95,ez+.062,.109,.184,.09)
+  B(g,silver,-d*.76,.95,0,.105,.178,.081)
   sign(g,-d*.415,.729,-.031,.513,.193,['EXIT'],'#322f29','#fff3cd',pi)
   for(const y of [.28,.98])B(g,silver,-d*.055,y,0,.102,.096,.072)
  }

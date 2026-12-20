@@ -27,7 +27,7 @@ export const carMass=1900,riderMass=78
 const rho=1.2
 // Drag area of the train with riders, rolling resistance of the wheels, and
 // the thrust per car whose reaction fin is over an energised stator (N).
-export const tune={CdA:6,mu:.012,limForce:8250,returnBrake:4}
+export const tune={CdA:6,mu:.012,limForce:8250,returnBrake:8.1}
 // Each pass through the stators: direction and the speed the controller
 // drives the train to (m/s). Pass 0 leaves the station from rest; pass 5 is
 // the return, when the stators brake the train to a creep.
@@ -39,7 +39,7 @@ export const passes=[
  {dir:1,v:29.5},
  {dir:-1,v:0,ret:true}
 ]
-export const creep=1.1
+export const creep=.84, jogAt=geo.stationHalf+1.65
 // Brake fins in the station: friction calipers that close on the fins when
 // the train must stop. They are spring applied and opened by hydraulic
 // pressure (RIDE ON), so they close on a power loss or an E-stop.
@@ -88,12 +88,12 @@ export class Launch{
   // Linear induction motors along the flat track.
   this.thrust=0
   const over=this.limOn&&!this.estop?carsOver(s,geo.limFrom,geo.limTo):0
-  if(over&&(this.phase==='launch'||this.phase==='return'||this.phase==='creep')){
+  if(over&&(this.phase==='launch'||this.phase==='creep')){
    const p=this.current,F=tune.limForce*over/this.mass
    if(this.phase==='launch'){
     if(p.dir*v<p.v)this.thrust=p.dir*Math.min(F,(p.v-p.dir*v)/dt)
    }else{
-    // Return: drive the train towards the stopping point at creep speed.
+    // Home positioning: drive the train towards the stopping point at creep speed.
     const want=-Math.sign(s)*Math.min(creep,Math.sqrt(2*1.2*Math.abs(s))+.05)
     const err=want-v
     this.thrust=Math.sign(err)*Math.min(F,Math.abs(err)/dt)
@@ -101,33 +101,43 @@ export class Launch{
   }
   a+=this.thrust
   // Station brakes: closed when stopped, on an E-stop, or for the final stop.
-  this.brake=this.phase==='stopped'||this.phase==='idle'||this.estop&&this.inStation||this.phase==='creep'&&Math.abs(s)<.35
+  this.brake=this.phase==='stopped'||this.phase==='idle'||this.estop&&this.inStation||this.phase==='creep'&&Math.abs(s)<.03
   let nv=v+a*dt
-  // On the return the brake fins trim the train down to a creep.
-  const trim=this.phase==='return'&&Math.abs(nv)>creep
-  if((this.brake||trim)&&s>=stationBrake.from&&s<=stationBrake.to){
+  // Last twisted climb, then one continuous backward approach. Fit a
+  // stopping curve to the POV (61–75 s). This is an effective speed
+  // envelope, not a claim that there are stators up the curved track.
+  // Solve over the step to meet jog speed without overshooting the handoff.
+  if(this.phase==='return'&&!this.estop&&nv<0){
+   const b=tune.returnBrake,remaining=s-jogAt
+   const limit=Math.sqrt(creep*creep+2*b*Math.max(0,remaining))
+   if(-nv>=limit-b*dt){
+    nv=-Math.max(creep,limit-b*dt)
+    this.brake=true
+    if(over)this.thrust=Math.min(tune.limForce*over/this.mass,b)
+    if(remaining<=creep*dt+.5*b*dt*dt)this.phase='creep'
+   }
+  }else if(this.brake&&this.inStation){
    // Estimated brake staging. On a high-energy pass, trim only down
    // to rollback speed until the remaining run can absorb the stop.
    // Otherwise the train can strand just beyond the last brake on
    // the long unpowered flat at the rear.
    const run=dir>0?stationBrake.to-s:s-stationBrake.from
-   const decel=trim&&!this.brake?tune.returnBrake:stationBrake.decel
+   const decel=stationBrake.decel
    const through=this.estop&&v*v>2*decel*run
    const b=through?Math.min(decel*dt,Math.max(0,Math.abs(nv)-4.5)):decel*dt
    nv=Math.abs(nv)<=b?0:nv-Math.sign(nv)*b
   }
   // Apex: the train has stopped climbing and starts back.
-  if(this.phase==='launch'||this.phase==='return'){
+  if(this.phase==='launch'){
    if(v!==0&&Math.sign(nv)!==Math.sign(v)&&Math.abs(s)>geo.curveFrom){
     this.apexes.push({t:this.t,s,h:meanHeight(s),top:height(carAt(s,s>0?0:CARS-1))})
     this.pass++
     if(this.pass>=passes.length-1&&this.phase==='launch')this.phase='return'
    }
   }
-  if(this.phase==='return'&&Math.abs(s)<geo.stationHalf&&Math.abs(nv)<creep*1.3)this.phase='creep'
   this.v=nv;this.s=s+nv*dt;this.t+=dt
   this.peak=Math.max(this.peak,Math.abs(this.s));this.maxSpeed=Math.max(this.maxSpeed,Math.abs(nv))
-  if(this.phase==='creep'&&Math.abs(this.s)<.35&&Math.abs(this.v)<.05){this.v=0;this.phase='stopped';this.stopAt=this.t}
+  if(this.phase==='creep'&&Math.abs(this.s)<.03&&Math.abs(this.v)<.05){this.v=0;this.phase='stopped';this.stopAt=this.t}
   if((this.phase==='stopped'||this.phase==='idle')&&this.v===0&&!this.inStation)this.phase='stuck'
  }
  get inStation(){return this.s>=stationBrake.from&&this.s<=stationBrake.to}

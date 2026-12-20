@@ -18,6 +18,7 @@
 // energises the ride, ENABLE arms DISPATCH until something changes), that
 // the gates are held shut while the train is away, who checks which seat,
 // the queue layout, the fault list, the dimensions.
+import {newGates,stepGates} from './gates.js'
 import {Launch} from './launch.js'
 import {geo,CARS,carAt,floorY} from './track.js'
 import {record,radio,feed} from '../../engine/messages.js'
@@ -39,7 +40,7 @@ export const station={
  entry:[-H-1.4,-3.7],   // where the queue reaches the platform
  exitZ:2.05,            // the exit-side walkway beside the train
  binZ:3.05,             // the bin shelf along the exit railing
- shelves:[-6.25,-2.15,1.3,7.02],
+ shelves:[-6.25,-2.15,1.3,6.79],
  railZ:3.55,
  exitGate:[4.28,3.55], // paired leaves in the exit railing, toward the booth
  away:[14.8,11.5],
@@ -68,10 +69,11 @@ export class Possessed{
   this.desk={power:true,system:'auto',mode:'auto',pump:true,rideOn:true,latched:false,entrance:false,exit:false,estop:[false],test:false,jog:0,home:false}
   // DISPATCH is armed by the ENABLE button at the load-side post.
   this.enabled=false
-  this.gates={entrance:0,exit:0}
+  this.gates=newGates(ROWS)
+  this.boothOp={x:station.booth.x,z:station.booth.z+.39,heading:Math.PI}
   this.faults=[]
   this.signals=[{state:'none',at:0},{state:'none',at:0}]
-  this.crews=[0,1].map(side=>({side,x:station.post[side][0],z:station.post[side][1],state:'post',row:-1,t:0,heading:0,gate:0}))
+  this.crews=[0,1].map(side=>({side,x:station.post[side][0],z:station.post[side][1],state:'post',row:-1,t:0,heading:Math.PI/2,gate:0,pulls:Array(side?1:ROWS).fill(false)}))
   this.cycleAt=-99;this.homeAt=0;this.dispatchReady=false
   this.group=SEATS
   this.player=role==='staff'?null:role
@@ -87,8 +89,8 @@ export class Possessed{
  handover(role){
   const was=this.player
   this.role=role;this.player=role==='staff'?null:role
-  const c=this.crews[0]
-  if(c.state==='checking'){c.state='return';c.goal=station.post[0]}
+  this.resetChecks()
+  for(const c of this.crews)if(!this.atPost(c))this.startAction(c,'return')
   if(was==='operator'||role==='operator')this.ai={t:0,step:'idle'}
   record(this,'HANDOVER · '+(role==='operator'?'OPERATOR':role==='attendant'?'ATTENDANT':'CREW'))
  }
@@ -130,7 +132,7 @@ export class Possessed{
    const open=this.all.filter(x=>!x.locked||x.switchFault).length
    if(open)o.push(open+' HARNESS'+(open>1?'ES':'')+' NOT LOCKED')
    if(this.windy)o.push('HIGH WIND')
-   if(!o.length&&!this.enabled)o.push('NO DISPATCH ENABLE')
+   if(!o.length&&(!this.enabled||this.crews.some(c=>!this.atPost(c))))o.push('NO DISPATCH ENABLE')
   }
   return o
  }
@@ -139,6 +141,7 @@ export class Possessed{
   const d=this.desk,o=[]
   if(!d.power||d.estop.some(Boolean)||d.latched||!d.rideOn)o.push('RIDE NOT READY')
   if(!this.home)o.push('TRAIN NOT HOME')
+  if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
   if(this.gates.entrance||this.gates.exit||d.entrance||d.exit)o.push('GATES OPEN')
   if(this.all.some(x=>!x.locked||x.switchFault))o.push('HARNESS NOT LOCKED')
   return o
@@ -183,6 +186,7 @@ export class Possessed{
   if(name==='mode'){d.mode=value;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
   if(name==='reset'){this.reset();return}
   if(name==='entrance'||name==='exit'){
+   if(value&&!d[name]&&this.home){this.resetChecks();this.event('magnet')}
    d[name]=value
    if(value&&this.away)record(this,(name==='entrance'?'ENTRANCE GATES':'EXIT GATE')+' HELD CLOSED · TRAIN NOT HOME')
    return
@@ -233,7 +237,7 @@ export class Possessed{
   if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
   for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1}
   record(this,'HARNESS RELEASE');this.event('release')
-  this.releasedAt=this.time
+  this.resetChecks();this.releasedAt=this.time
   return true
  }
  dispatch(){
@@ -246,7 +250,7 @@ export class Possessed{
   this.train=Object.assign(new Launch(riders),{});this.train.start()
   for(const x of this.all)if(x.p)x.p.st='riding'
   this.signals.forEach(sg=>{sg.state='none';sg.at=this.time})
-  for(const c of this.crews)c.state='post'
+  this.resetChecks()
   this.cycles++;this.cycleAt=this.time
   // Full-queue pace: the spacing of dispatches while a full load waited.
   if(riders&&this.lastDispatch!=null&&this.dispatchLine>=SEATS)this.stats.busyIntervals.push(this.time-this.lastDispatch)
@@ -292,6 +296,7 @@ export class Possessed{
   // station catch it.
   if(t.phase==='coast'&&t.v===0&&t.inStation){t.phase='stopped';record(this,'TRAIN STOPPED BY STATION BRAKES')}
   if(was!==t.phase&&t.phase==='stopped')this.arrived()
+  if(was==='return'&&t.phase==='creep')record(this,'POSITIONING · REVERSE JOG')
   if(t.passed!==t.pass){t.passed=t.pass;if(t.pass>0&&t.phase!=='stopped')this.event('apex')}
  }
  arrived(){
@@ -299,13 +304,7 @@ export class Possessed{
   if(this.home){record(this,'TRAIN HOME');this.event('home')}
   for(const x of this.all)if(x.p&&x.p.st==='riding'){x.p.st='seated';x.p.rode=true;this.riders++}
  }
- gateStep(dt){
-  // Both gate sets are held shut while the train is away from home.
-  for(const k of ['entrance','exit']){
-   const want=this.desk[k]&&this.home&&this.desk.power?1:0
-   this.gates[k]=Math.max(0,Math.min(1,this.gates[k]+(want?1:-1)*dt/1.4))
-  }
- }
+ gateStep(dt){stepGates(this,station,dt)}
  addFault(id,text,o={}){
   if(this.fault(id))return
   this.faults.push({id,text,active:true,resettable:true,...o})
@@ -378,7 +377,7 @@ export class Possessed{
     }
    }else if(p.st==='leaving'){
     if(walk(p)){
-     if(this.gates.exit<1){p.moving=false;continue}
+     if(!this.desk.exit||!this.gates.exit||!this.home||!this.desk.power||this.walkers.some(q=>q.st==='out'&&q.exitX===p.exitX&&q.pos[1]<station.exitGate[1]+.18)){p.moving=false;continue}
      p.st='out';p.path=[[p.exitX,station.exitGate[1]],[p.exitX,5.14],[6,5.14],[12.5,5.14],station.away]
     }
    }else if(p.st==='out'){if(walk(p))p.st='gone'}
@@ -389,10 +388,11 @@ export class Possessed{
   // Lane guests step up to the gate.
   for(const lane of this.lanes)lane.forEach((p,i)=>{p.pos=[rowX(p.row)+.3,station.laneZ[i]];p.heading=0;p.moving=false})
   // Entrance gates open and the seats of the row empty: walk in.
-  if(this.gates.entrance>=1){
+  if(this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
    for(let r=0;r<ROWS;r++){
     const lane=this.lanes[r],row=this.seats[r]
     if(!lane.length||row.some(x=>x.p&&x.p.rode))continue
+    if(row.some(x=>x.p&&['toBin','boarding'].includes(x.p.st)&&x.p.pos[1]<station.gateZ+.15))continue
     for(const x of [row[1],row[0]]){
      if(x.p||!lane.length||x.h<.95)continue
      const p=lane.shift()
@@ -410,6 +410,7 @@ export class Possessed{
       p.st='toBin';p.path=[[rx,station.gateZ+.2],[rx,station.exitZ],p.bin];p.after=[[rx,station.exitZ],stand]
      }
      this.walkers.push(p)
+     break
     }
    }
   }
@@ -451,47 +452,86 @@ export class Possessed{
   this.walkers=this.walkers.filter(p=>p.st!=='gone'&&p.st!=='lane'&&p.st!=='seated')
  }
  // ---- Crew ----
- crewStep(dt){
-  const boarded=this.home&&!this.unloading&&!this.loading&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>p.st==='boarding'||p.st==='toBin')
-  const groupDone=boarded&&this.all.every(x=>x.p?x.p.st==='seated':true)
+ get playerSide(){return this.player==='attendant'?0:this.player==='unload'?1:-1}
+ atPost(c){
+  const k=station.areas[c.side]
+  return c.x>=k.x0&&c.x<=k.x1&&c.z>=k.z0&&c.z<=k.z1
+ }
+ resetChecks(){
+  this.enabled=false
+  for(const x of this.all)x.checked=false
   for(const c of this.crews){
-   // Open only for passage, then swing shut behind the attendant.
-   const edge=station.areas[c.side].x1
-   const crossing=c.x<edge+1.42&&(c.x>edge-.43||c.moving||c.state==='checking')
+   c.pulls.fill(false);c.action=null;c.t=0;c.goal=null;c.moving=false
+   c.state=this.atPost(c)?'post':'return'
+   this.signal(c.side,'none')
+  }
+ }
+ gatePoint(side,r){return side?[station.exitGate[0],station.exitGate[1]-.59]:[rowX(r)+.3,station.gateZ+.55]}
+ seatPoint(side,r){return [rowX(r)+.38,side?1.02:-1.02]}
+ pullGate(c,r){
+  if(!this.groupBoarded||this.fault('gate')||r<0||r>=c.pulls.length)return false
+  if(dist([c.x,c.z],this.gatePoint(c.side,r))>.78)return false
+  c.pulls[r]=true
+  for(const l of c.side?this.gates.out:[this.gates.rows[r]])l.tug=.3
+  this.event('tug')
+  return true
+ }
+ sideClear(c){return c.pulls.every(Boolean)&&this.seats.every(row=>row[c.side].checked&&row[c.side].locked)}
+ // Both AI and guided player actions walk to the same physical contact,
+ // take the same time to check it and use the same completion criteria.
+ startAction(c,kind,r){
+  c.state=kind;c.row=r;c.t=0;c.action=kind
+  c.goal=kind==='gates'?this.gatePoint(c.side,r):kind==='checking'?this.seatPoint(c.side,r):station.post[c.side]
+  this.signal(c.side,'none')
+  this.enabled=false
+ }
+ crewStep(dt){
+  const ready=this.groupBoarded&&!this.fault('gate')
+  const loaded=this.all.some(x=>x.p)||this.testsDone<this.testCycles||this.player==='operator'&&this.time-this.homeAt>15&&!this.lanes.some(l=>l.length)
+  for(const c of this.crews){
+   const side=c.side,player=this.playerSide===side
+   const edge=station.areas[side].x1
+   const crossing=c.x<edge+1.42&&(c.x>edge-.43||c.moving||c.action)
    c.gate=Math.min(1,Math.max(0,c.gate+(crossing?3:-2.5)*dt))
-   const mine=this.seats.map(row=>row[c.side])
-   if(this.player==='attendant'&&c.side===0){this.walkCrew(c,dt);continue}
-   if(c.state==='post'){
-    if(groupDone&&mine.some(x=>!x.checked)){c.state='checking';c.row=0;c.t=0}
-    this.walkCrew(c,dt)
-   }else if(c.state==='checking'){
-    // Walk to each row on this side; push down and pull on the harness.
-    const x=mine[c.row]
-    const at=[rowX(c.row)+.55,c.side?.95:-.95]
-    c.goal=at
-    if(this.walkCrew(c,dt)){
-     c.t+=dt
-     if(!groupDone){c.state='return';c.goal=station.post[c.side];continue}
-     if(c.t>.15&&!x.locked)x.target=0
-     if(c.t>1.15&&x.locked){this.check(x);c.row++;c.t=0}
-    }
-    if(c.row>=ROWS){c.state='return';c.goal=station.post[c.side]}
-   }else if(c.state==='return'){
-    c.goal=station.post[c.side]
-    if(this.walkCrew(c,dt)){
-     const ok=mine.every(x=>x.locked&&x.checked)
-     this.signal(c.side,ok?'clear':'stop')
-     c.state='signal';c.t=0
-    }
-   }else if(c.state==='signal'){
-    // Hold the thumbs up until dispatch; re-check if anything changes. The
-    // load-side attendant presses ENABLE once the exit side is clear too.
-    if(mine.some(x=>!x.checked||!x.locked)&&this.home){c.state='post';this.signal(c.side,'none')}
-    if(!this.home)c.state='post'
-    else if(c.side===0&&!this.enabled&&this.signals[0].state==='clear'&&this.signals[1].state==='clear'){
+   if(c.state==='signal'){
+    if(!ready||!this.sideClear(c)||!this.atPost(c)){
+     this.signal(side,'none');c.state='post';this.enabled=false
+    }else if(!player&&!side&&!this.enabled&&this.signals.every(s=>s.state==='clear')){
      c.t+=dt;if(c.t>.8){this.enable();c.t=0}
     }
+    continue
    }
+   if(!player&&!c.action){
+    if(!ready||!loaded){
+     if(!this.atPost(c))this.startAction(c,'return')
+     else continue
+    }else{
+     // Walk the load gates from rear to front. Turn back along the seats.
+     const gate=c.pulls.lastIndexOf(false),row=this.seats.findIndex(xs=>!xs[side].checked||!xs[side].locked)
+     if(gate>=0)this.startAction(c,'gates',gate)
+     else if(row>=0)this.startAction(c,'checking',row)
+     else this.startAction(c,'return')
+    }
+   }
+   if(!c.action)continue
+   if(c.action!=='return'&&!ready){c.action=null;c.moving=false;continue}
+   if(!this.walkCrew(c,dt))continue
+   c.t+=dt
+   if(c.action==='return'){
+    c.heading=Math.PI/2;c.state='post'
+    if(!player&&ready&&this.sideClear(c)){this.signal(side,'clear');c.state='signal'}
+   }else if(c.action==='gates'){
+    c.heading=side?0:Math.PI
+    if(c.t<.38)continue
+    this.pullGate(c,c.row)
+   }else{
+    const x=this.seats[c.row][side]
+    c.heading=side?Math.PI:0
+    if(c.t>.12&&!x.locked)x.target=0
+    if(c.t<.95||!x.locked)continue
+    this.check(x)
+   }
+   c.action=null;c.goal=null;c.t=0
   }
  }
  walkCrew(c,dt){
@@ -500,8 +540,16 @@ export class Possessed{
   // Approach the gate squarely, without walking through a side rail.
   const leaving=target[0]>door&&c.x<through[0]-.01
   const returning=target[0]<door&&c.x>through[0]+.01
-  const g=leaving||returning?through:target,d=dist([c.x,c.z],g),step=1.25*dt
-  if(d<.01){c.moving=false;return true}
+  // Stay in the clear aisle until level with the exit opening.
+  const aisle=c.side?1.83:-1.29
+  const waypoint=target[1]>2.7&&Math.abs(c.x-target[0])>.01?[target[0],aisle]
+   :c.z>2.6&&target[1]<2.5?[c.x,aisle]:null
+  const turn=[door+1.55,aisle]
+  const enterAisle=target[0]>door&&c.x<turn[0]-.01
+  const leaveAisle=returning&&c.x>turn[0]+.01
+  const g=leaving?through:waypoint||(enterAisle||leaveAisle?turn:returning?through:target)
+  const d=dist([c.x,c.z],g),step=1.52*dt
+  if(d<.01){c.moving=false;return g===target}
   c.moving=true;c.heading=Math.atan2(g[0]-c.x,g[1]-c.z)
   if(d<=step){c.x=g[0];c.z=g[1];c.moving=g!==target;return g===target}
   c.x+=(g[0]-c.x)/d*step;c.z+=(g[1]-c.z)/d*step
@@ -522,30 +570,54 @@ export class Possessed{
   sg.state=state;sg.at=this.time
   if(state!=='none')feed(this,(side?'Exit':'Load')+' side attendant: '+(state==='clear'?'thumbs up, all clear':'stop, a harness needs attention'),{who:side?'Exit side':'Load side'})
  }
- // Player as the load-side attendant.
- attendantCheck(r){
-  const c=this.crews[0],x=this.seats[r][0]
-  if(!this.home)return false
-  if(!this.groupBoarded){if(x.p&&x.p.st!=='seated')noteConduct(this,'restraintEarly','row '+(r+1),'attendant')}
-  c.goal=[rowX(r)+.55,-.95];c.x=c.goal[0];c.z=c.goal[1]
-  return this.check(x)
+ // Row buttons guide the player to the contact. F works only in reach.
+ attendantAction(kind,r=0,near=false){
+  const c=this.crews[this.playerSide]
+  if(!c||this.away||c.action&&near)return false
+  if(kind!=='return'){
+   if(!this.groupBoarded||this.fault('gate')||!Number.isInteger(r)||r<0)return false
+   if(this.testsDone>=this.testCycles&&!this.all.some(x=>x.p))return false
+   if(kind==='checking'){
+    if(!c.pulls.every(Boolean)||r>=ROWS)return false
+   }else if(kind!=='gates'||r>=c.pulls.length)return false
+   const pt=kind==='checking'?this.seatPoint(c.side,r):this.gatePoint(c.side,r)
+   if(near&&dist([c.x,c.z],pt)>.83)return false
+  }
+  this.startAction(c,kind,r)
+  return true
  }
+ nearest(){
+  const c=this.crews[this.playerSide]
+  if(!c||c.action||!this.groupBoarded)return null
+  const gate=c.pulls.includes(false),kind=gate?'gates':'checking'
+  let best=.83,match=null
+  for(let r=0;r<(gate?c.pulls.length:ROWS);r++){
+   if(gate?c.pulls[r]:this.seats[r][c.side].checked)continue
+   const at=gate?this.gatePoint(c.side,r):this.seatPoint(c.side,r)
+   const d=dist([c.x,c.z],at)
+   if(d<=best){best=d;match={kind,r}}
+  }
+  return match
+ }
+ attendantCheck(r){return this.attendantAction('checking',r)}
  attendantSignal(state){
-  const c=this.crews[0],mine=this.seats.map(row=>row[0])
-  if(state==='clear'&&mine.some(x=>!x.checked))noteConduct(this,'prematureClear','','attendant')
-  c.goal=station.post[0];c.x=c.goal[0];c.z=c.goal[1]
-  this.signal(0,state)
-  c.state=state==='clear'?'signal':'post'
+  const c=this.crews[this.playerSide]
+  if(!c)return false
+  if(state==='clear'&&(!this.groupBoarded||!this.atPost(c)||!this.sideClear(c)||c.action)){
+   noteConduct(this,'prematureClear','','attendant');return false
+  }
+  this.enabled=false
+  this.signal(c.side,state)
+  c.state=state==='clear'?'signal':'stop'
+  c.action=null;c.moving=false
+  return true
  }
- // Player as the load-side attendant: ENABLE at the post.
  attendantEnable(){
-  const c=this.crews[0],mine=this.seats.map(row=>row[0])
-  if(mine.some(x=>!x.checked))noteConduct(this,'prematureClear','enable before the checks','attendant')
-  c.goal=station.post[0];c.x=c.goal[0];c.z=c.goal[1]
+  if(this.playerSide!==0||!this.atPost(this.crews[0])||!this.signals.every(s=>s.state==='clear'))return false
   return this.enable()
  }
  // Loading is over: both gates shut, everyone seated, nobody walking.
- get groupBoarded(){return this.home&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>p.st==='boarding'||p.st==='toBin'||p.st==='sitting')&&this.all.every(x=>x.p?x.p.st==='seated':true)}
+ get groupBoarded(){return this.home&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
   const d=this.desk,ai=this.ai??={t:0,step:'idle'}
@@ -574,18 +646,21 @@ export class Possessed{
   if(this.all.some(x=>x.locked&&x.p?.rode)&&ai.t>1.2){this.release();ai.t=0;return}
   const waiting=this.lanes.some(l=>l.length)
   // Empty harnesses closed by the crew open again for the next group.
-  if(waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.all.some(x=>x.locked)&&ai.t>1){this.release();ai.t=0;return}
+  if(this.testsDone>=this.testCycles&&waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.all.some(x=>x.locked)&&ai.t>1){this.release();ai.t=0;return}
   const swapping=this.unloading||this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')
-  // Open the entrance only while an empty seat's harness is still up: once
-  // the crew has closed the empty ones, the train goes as it is.
-  if((swapping||waiting&&this.all.some(x=>!x.p&&!x.locked)&&!this.closed)&&!this.all.some(x=>x.locked&&x.p?.rode)){
-   if(!d.exit&&swapping)this.turn('exit',true)
-   if(!d.entrance&&waiting&&!this.closed)this.turn('entrance',true)
+  // Hold one boarding window per train. Late arrivals for a partial
+  // load stay in their lanes after the crew starts the gate checks.
+  if(swapping&&!d.exit)this.turn('exit',true)
+  const available=this.lanes.some((l,r)=>l.length&&this.seats[r].some(x=>!x.p&&!x.locked))
+  if(!d.entrance&&ai.sealed!==this.cycles&&available&&!this.closed){
+   this.turn('entrance',true);ai.opened=this.time
   }
-  // Close the gates once the row is filled and the old riders are out.
-  const full=this.lanes.every((l,r)=>!l.length||this.seats[r].every(x=>x.p))
-  const filling=this.walkers.some(p=>p.st==='boarding'||p.st==='toBin'||p.st==='sitting')
-  if(d.entrance&&!filling&&!this.unloading&&(full||ai.t>14)){this.turn('entrance',false);ai.t=0}
+  const filling=this.walkers.some(p=>['boarding','toBin','sitting'].includes(p.st))
+  const full=this.all.every(x=>x.p)
+  if(d.entrance&&!filling&&!this.unloading&&!available&&(full||this.time-(ai.opened??this.homeAt)>12)){
+   this.turn('entrance',false);ai.t=0
+   if(this.all.some(x=>x.p))ai.sealed=this.cycles
+  }
   if(d.exit&&!this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')&&!this.unloading){this.turn('exit',false)}
   if(this.canDispatch&&this.signals.every(sg=>sg.state==='clear')&&ai.t>1.5&&this.time-this.enabledAt>1.2){
    if(this.closed&&!this.all.some(x=>x.p))return

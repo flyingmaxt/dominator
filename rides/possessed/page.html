@@ -22,7 +22,7 @@ main{flex:1;display:flex;min-height:0}
 .hud{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;pointer-events:none}
 .hud div{background:#0b0f13cc;border:1px solid #ffffff22;border-radius:8px;padding:6px 10px;font-size:11px;color:#b6c2cc}
 .hud b{display:block;font:700 18px var(--mono);color:white}
-#status{position:absolute;left:12px;top:12px;right:12px;max-width:620px;background:#0b0f13d9;border:1px solid #ffffff22;border-radius:10px;padding:10px 13px;pointer-events:none}
+#status{margin:10px 10px 0;background:#0b0f13d9;border:1px solid #ffffff22;border-radius:10px;padding:10px 13px;pointer-events:none}
 #status h2{margin:0 0 3px;font-size:15px}#status p{margin:0;font-size:13px;color:#cbd6de;line-height:1.4}
 aside{width:min(46vw,560px);background:#171d23;border-left:1px solid #000;display:flex;flex-direction:column;min-height:0;overflow:auto}
 aside h3{margin:10px 12px 6px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#ffcf6d;display:flex;justify-content:space-between;align-items:center}
@@ -34,6 +34,14 @@ aside h3 button{font-size:11px;letter-spacing:0;text-transform:none;color:#cfe;b
 #log{margin:0 12px 12px;font:12px var(--mono);color:#c7d3dc;max-height:30vh;overflow:auto}
 #log div{padding:2px 0;border-bottom:1px solid #ffffff10}#log .alarm{color:#ff9a8a}
 #att{margin:0 12px}
+#att h3{margin-left:0;margin-right:0}
+#att button:disabled{opacity:.52;cursor:default}
+#att button.current{box-shadow:inset 0 0 0 2px #ffcf6d}
+#att button.near{box-shadow:inset 0 0 0 2px #61cee9}
+#att .sig #post{background:#314352}
+#att .rows button:only-child{grid-column:1/-1}
+#walkHelp{font-size:12px;line-height:1.55;color:#b6c2cc;margin:9px 0}
+#scene{touch-action:none}
 #att .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 #att .rows button{background:#26313b;border-radius:6px;padding:8px 2px;font-size:12px}
 #att .rows button.done{background:#1f5b39}#att .rows button.open{background:#6a2a22}
@@ -86,15 +94,18 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
 </header>
 <main>
  <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
-  <div id="status"><h2 id="title">Possessed</h2><p id="hint"></p></div>
+
   <div class="hud"><div>Cycles<b id="cycles">0</b></div><div>Riders<b id="riders">0</b></div><div>Speed mph<b id="speedo">0</b></div><div>Lead car ft<b id="height">0</b></div></div>
   <div id="overlay" hidden>Paused</div>
  </div>
  <aside>
+  <div id="status"><h2 id="title">Possessed</h2><p id="hint"></p></div>
   <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
-   <div id="keys"><kbd>D</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for lamp test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
-  <div id="att" hidden><h3>Load side: seat 1 of each row</h3><div class="rows" id="attRows"></div>
-   <div class="sig"><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (post) · E</button></div></div>
+   <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for lamp test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
+  <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F check nearby · B walk to post</div>
+   <h3 id="gateTitle"></h3><div class="rows" id="attGates"></div>
+   <h3 id="seatTitle"></h3><div class="rows" id="attRows"></div>
+   <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (post) · E</button></div></div>
   <h3>Event log</h3><div id="log"></div>
  </aside>
 </main>
@@ -102,7 +113,8 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  <div class="eyebrow">DORNEY PARK · POSSESSED</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the desk in the booth: harness release, the gates, dispatch.</small></button>
- <button data-job="attendant">Load attendant<small>Check the load-side harness on every row, then from your post give the thumbs up and press ENABLE.</small></button>
+ <button data-job="attendant">Load attendant<small>Pull all fourteen gates, check seat 1 in every row and return to give the thumbs up and ENABLE.</small></button>
+ <button data-job="unload">Unload attendant<small>Pull the exit gate, check seat 2 in every row and return to give the thumbs up.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the ride; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
@@ -116,11 +128,13 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>
+ <p>Use <b>WASD</b> to walk, Shift to hurry, and drag or use the arrow keys to look around. <b>B</b> returns to your desk or guides you to your post. Choose CCTV for a closer look at the load platform.</p>
+ <p>Attendants can use <b>F</b> near each gate or harness, or select its number to walk there and check it. Return to your post for thumbs up. Only the load attendant presses <b>E</b> to enable dispatch. The operator dispatches with <b>Space</b>.</p>
  <p>Use <b>Enlarge</b> for the full desk or <b>PanelView</b> for a close look at the terminal. Select a page with the blue F1–F5 keys or press 1–5. Use <b>Trackside</b> to see the belts or <b>Queue</b> to look back at the station.</p>
  <ol>
   <li>Train home: press <b>HARNESS RELEASE</b>. Turn <b>EXIT GATE</b> and <b>ENTRANCE GATES</b> to OPEN.</li>
-  <li>Riders swap. Loose articles go in the bins on the exit side. Guests pull the harness down until it locks. The belt connects to its outer edge.</li>
-  <li>Close both gate selectors. The two attendants push and pull every harness, closing the empty ones, then walk back to their posts at the back of the platform and give you the thumbs up.</li>
+  <li>OPEN releases the magnets. Guests push through and the springs close each gate behind them. Loose articles go in the bins on the exit side. Guests pull the harness down until it locks. The belt connects to its outer edge.</li>
+  <li>Set both selectors to CLOSE to lock the magnets. The load attendant pulls each row gate and the unload attendant pulls the exit gate. Then both attendants push and pull every harness, closing the empty ones, then walk back to their posts at the back of the platform and give you the thumbs up.</li>
   <li>With both thumbs up, the load attendant presses <b>ENABLE</b> at the load-side post. <b>DISPATCH</b> flashes when the PLC sees every harness locked, both gates closed, the train home, the pump running, the ride on and auto mode. It glows steadily during launch.</li>
   <li>Faults: clear the cause, then press <b>TROUBLE RESET</b>. E-stop: the stators drop out and the spring brakes in the station catch the train. Pull the mushroom out, turn <b>RIDE RESET</b>, press <b>RIDE ON</b>, then <b>MAN</b> and <b>HOME POSITION</b> if the train stopped off its mark.</li>
  </ol>

@@ -14,6 +14,8 @@
 import * as T from 'three'
 import {platform as buildPlatform,girderEnd} from './station.js'
 import {seatKit} from './seats.js'
+import {swing} from './gates.js'
+import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
@@ -33,7 +35,7 @@ const harnessOpen=2.2   // open harnesses stand almost straight up (off-ride clo
 const chord=gauge-.17     // the chord tubes, inboard of the rails (road wheels ride on top)
 const seatDrop=3.49      // rails down to the seat origin (feet ~0.3 m off the floor)
 const aqua=0x22a9a6,magenta=0xcd1a50
-export const views=['booth','platform','queue','trackside','pov','offride','follow','free']
+export const views=['booth','platform','cctv','queue','trackside','pov','offride','follow','free']
 
 export function view(canvas){
  preloadPeopleTextures()
@@ -412,14 +414,17 @@ export function view(canvas){
   B(booth,sideM,xc(x0,x1),sill/2,z,x1-x0,sill,.12);B(booth,sideM,xc(x0,x1),(head+bh)/2,z,x1-x0,bh-head,.12)
   B(booth,sideM,xc(x0,w0),(sill+head)/2,z,w0-x0,head-sill,.12);B(booth,sideM,xc(w1,x1),(sill+head)/2,z,x1-w1,head-sill,.12)}
  const winX=[-bd/2+cr+.035,.44],winZ=[-bw/2+cr+.05,1.3]
- wallX(-bd/2+cr,bd/2,...winX);wallZ(-bw/2+cr,bw/2,...winZ)
+ wallX(-bd/2+cr,.477,...winX);wallZ(-bw/2+cr,bw/2,...winZ)
  {const o=new T.Mesh(new T.CylinderGeometry(cr,cr,bh,14,1,true,pi,pi/2),sideM2);o.position.set(-bw/2+cr,bh/2,-bd/2+cr);o.castShadow=o.receiveShadow=true;booth.add(o)}
  B(booth,sideM,bw/2,bh/2,0,.12,bh,bd);B(booth,sideM,0,bh/2,bd/2,bw,bh,.12)
  B(booth,0xeeeae3,0,bh+.12,0,bw+.05,.27,bd+.055)
  for(const d of [-1,1])B(booth,0x787f81,0,bh+.23,d*.71,bw+.39,.096,1.5).rotation.x=d*.18
- B(booth,0xd5d7d4,-bw/2-.067,1.085,.844,.058,2.17,.736)
- B(booth,0x425460,-bw/2-.1,1.535,.844,.031,.887,.54)
- B(booth,silver,-bw/2-.14,.976,.587,.099,.043,.115)
+ B(booth,0xeeeae3,-bw/2,2.435,.885,.12,.53,.83)
+ const door=new T.Group();booth.add(door);door.position.set(-bw/2-.067,0,1.213)
+ door.userData.keep=true
+ B(door,0xd5d7d4,0,1.085,-.368,.058,2.17,.736)
+ B(door,0x425460,0,1.535,-.368,.078,.887,.54)
+ B(door,silver,0,.976,-.625,.194,.043,.115)
  for(const [x,z] of [[1,-1],[1,1],[-1,1]])B(booth,aqua,x*bw/2,bh/2,z*bd/2,.16,bh+.05,.16)
  // Light window frames, the glass, a dome camera on the corner.
  const frameW=M(0xdadcdb,.5,.2,null)
@@ -447,8 +452,28 @@ export function view(canvas){
  const cheek=new T.ExtrudeGeometry(cheekShape,{depth:deskW+.03,bevelEnabled:false})
  const wedge=new T.Mesh(cheek,M(0x52585d,.6,.37))
  wedge.rotation.y=-pi/2;wedge.position.set((deskW+.03)/2,lowY-.025,deskFace.position.z);booth.add(wedge)
+ // The camera looks down the load aisle from above the rear post. Mount
+ // the LCD and bracket fully inside the booth, clear of the window frame.
+ const feedCam=new T.PerspectiveCamera(45,16/9,.075,120)
+ feedCam.position.set(-10.68,3.31,-1.34);feedCam.lookAt(-4.2,1.41,-1.66)
+ const feed=new T.WebGLRenderTarget(640,360)
+ const mount=new T.Group()
+ mount.position.set(0,2.418,-bd/2+.165);mount.rotation.x=.245
+ booth.add(mount)
+ B(booth,0x24272a,0,2.419,-bd/2+.093,.31,.18,.065)
+ B(mount,0x1d2024,0,0,0,.831,.487,.061)
+ B(mount,0x080a0b,0,.005,.031,.793,.45,.009)
+ const screen=new T.Mesh(new T.PlaneGeometry(.78,.439),new T.MeshBasicMaterial({map:feed.texture}))
+ screen.position.set(0,.005,.037);screen.userData.keep=true;mount.add(screen)
+ B(mount,new T.MeshBasicMaterial({color:0x63de87}),.363,-.228,.033,.017,.004,.004)
+ const label=canvasTex(256,32,(g,w,h)=>{
+  g.fillStyle='#0c1619';g.fillRect(0,0,w,h);g.fillStyle='#eff8f8'
+  g.font='bold 24px monospace';g.fillText('CAM 01  LOAD SIDE',6,25)
+ })
+ const channel=new T.Mesh(new T.PlaneGeometry(.274,.034),new T.MeshBasicMaterial({map:label}))
+ channel.position.set(-.245,.198,.038);mount.add(channel)
+ let feedAt=-Infinity
  batch(booth)
- const opSpot=V(bo.x,floorY+.105,bo.z-.25)
 
  // ---- The train, as the off-ride close-ups show it: a magenta spine under
  // the rails with a portal leg behind each row (an arch between legs, a
@@ -615,24 +640,16 @@ export function view(canvas){
  function camera(s,role){
   cam.fov=55;cam.up.set(0,1,0)
   if(fixed){cam.position.set(...fixed.from);cam.up.set(0,1,0);cam.lookAt(...fixed.at);cam.fov=fixed.fov||55;cam.updateProjectionMatrix();return}
-  if(mode==='booth'){
-   // Standing back from the desk: the whole desk below, the platform
-   // through the window above it.
-   const e=V(opSpot.x,opSpot.y+1.72,opSpot.z+.34)
+  if(mode==='booth'||mode==='platform'||mode==='cctv'){
+   const desk=mode==='booth',cctv=mode==='cctv',me=s.crews[s.playerSide]
+   const op=role==='operator'?s.boothOp:{x:bo.x,z:bo.z+.39}
+   const e=cctv?feedCam.position:desk?V(op.x,floorY+1.68+(op.x>bo.x-bw/2?.105:0),op.z)
+    :me?V(me.x,floorY+1.64,me.z):V(front-.78,floorY+1.73,-1.33)
    cam.position.copy(e)
-   const yaw=pi+look.yaw,pitch=-.48+look.pitch
+   const yaw=(cctv?Math.atan2(6.48,-.32):desk?pi:me?pi/2:-pi/2+.32)+look.yaw
+   const pitch=Math.max(-1.5,Math.min(1.5,(cctv?-.285:desk?-.105:me?-.14:.018)+look.pitch))
    cam.lookAt(e.x+Math.sin(yaw)*Math.cos(pitch),e.y+Math.sin(pitch),e.z+Math.cos(yaw)*Math.cos(pitch))
-   cam.fov=Math.max(66,2*Math.atan(Math.tan(.5)/cam.aspect)*180/pi)*look.dist**.3
-  }else if(mode==='platform'){
-   // The attendant's own eyes; anyone else stands at the front of the
-   // load side, a step behind the attendant's post.
-   const c=s.crews[0],me=role==='attendant'
-   const e=me?V(c.x,floorY+1.64,c.z):V(front-.78,floorY+1.73,-1.33)
-   cam.position.copy(e)
-   // At the post the attendant faces down the platform to the booth; at a
-   // row, the harness.
-   const yaw=(me?(c.state==='checking'&&!c.moving?0:pi/2):-pi/2+.32)+look.yaw,pitch=.018+look.pitch
-   cam.lookAt(e.x+Math.sin(yaw),e.y+Math.sin(pitch),e.z+Math.cos(yaw))
+   cam.fov=Math.min(110,(cctv?45:desk?Math.max(82,2*Math.atan(.61/cam.aspect)*180/pi):74)*look.dist**.37)
   }else if(mode==='queue'){
    const yaw=2.04+look.yaw
    cam.position.set(-31.25,1.72,9.12)
@@ -722,7 +739,18 @@ export function view(canvas){
    const ramp=z>4.48?Math.min(1,Math.max(0,(x-6)/6.5)):0
    const level=z>2.5?.105-.3*ramp:z<=station.gateZ&&Math.abs(x)<9?.06:0
    f.root.position.set(x,y??(floorY+level),z);f.root.rotation.y=heading
-   if(moving)walkPose(f,phase,1);else standPose(f,t,p.id)
+   const entry=p.st==='boarding'||p.st==='toBin',exit=p.st==='out'
+   const gap=(entry?station.gateZ:station.exitGate[1])-z
+   if(moving&&(entry||exit)&&gap<.72&&gap>-.51){
+    // Put the palm forward as the rider reaches the free edge and
+    // ease the arm down again as the panel swings past the shoulder.
+    const side=exit&&p.exitX<station.exitGate[0]?1:-1
+    const mix=smooth((.72-gap)/.34)*smooth((gap+.51)/.61)
+    const hand=V(side*.21,1.02,.48).lerp(V(side*.25,.82,.04),1-mix)
+    const arm={hand,palm:V(0,0,1),fdir:V(0,1,0),elbow:V(side*.58,-.8,-.4)}
+    walkPose(f,phase,1,{lean:.055*mix,arms:{[side>0?'L':'R']:arm}})
+   }else if(moving)walkPose(f,phase,1)
+   else standPose(f,t,p.id)
   }
   for(const p of s.line?.people||[]){
    const q=queuePath.at(p.d);if(Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>70)continue
@@ -740,25 +768,35 @@ export function view(canvas){
   s.crews.forEach((c,i)=>{
    staffGates[i].rotation.y=(i?-1:1)*1.56*smooth(c.gate)
    const f=crewFigs[i],sg=s.signals[i]
-   f.root.visible=!(role==='attendant'&&i===0&&mode==='platform')
+   f.root.visible=!(s.playerSide===i&&mode==='platform')
    f.root.position.set(c.x,floorY,c.z)
-   const signalling=c.state==='signal'&&sg.state!=='none'
-   f.root.rotation.y=signalling?Math.atan2(station.booth.x-c.x,station.booth.z-c.z):c.state==='checking'&&!c.moving?(c.side?pi:0):c.heading||0
-   crewPose(f,{reach:c.state==='checking'&&!c.moving?.8:0,seat:-1,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
+   const signalling=sg.state!=='none'
+   f.root.rotation.y=signalling?Math.atan2(station.booth.x-c.x,station.booth.z-c.z):c.heading
+   const check=c.action==='checking'&&!c.moving
+   crewPose(f,{reach:c.action&&!c.moving?.76+.2*Math.sin(c.t*13):0,seat:check?c.row:-1,
+    barPull:check?Math.sin(Math.min(1,c.t*2)*pi):0,beltPull:check?Math.sin(Math.max(0,c.t-.5)*pi*2):0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
     signal:signalling?(sg.state==='clear'?'clear':'stop'):'',signalT:t-sg.at},t)
   })
+  const op=s.boothOp
+  door.rotation.y=inDoor(op)?-1.57:0
   opFig.root.visible=mode!=='booth'
-  opFig.root.position.copy(opSpot);opFig.root.rotation.y=pi
-  crewPose(opFig,{reach:.2,seat:-1},t)
+  opFig.root.position.set(op.x,floorY+(op.x>bo.x-bw/2?.105:0),op.z);opFig.root.rotation.y=op.heading
+  crewPose(opFig,{reach:.13,seat:-1,swing:op.moving?Math.sin(t*7):0,stride:op.moving?1:0},t)
   // Gates.
-  gates.forEach(g=>g.rotation.y=-1.55*smooth(s.gates.entrance))
-  exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*1.54*smooth(s.gates.exit))
+  gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
+  exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
   bags.forEach((m,i)=>m.visible=s.binItems.some(b=>b.slot===i))
   panel.update(s,ui)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='free'||mode==='follow'
   followShadow(sun,wide?V(0,10,0):V(cam.position.x-2,cam.position.y,cam.position.z),wide?70:22)
   sun.position.copy(sun.target.position).addScaledVector(sunlight,160)
+  if(mode==='booth'&&now-feedAt>100){
+   const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate
+   feedAt=now;screen.visible=false;renderer.shadowMap.autoUpdate=false
+   renderer.setRenderTarget(feed);renderer.render(scene,feedCam)
+   renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;screen.visible=true
+  }
   post.render(ms,now/1000)
  }
 
@@ -766,6 +804,7 @@ export function view(canvas){
   draw,cam,renderer,panel,
   setMode(m){mode=m;look.yaw=look.pitch=0;look.dist=1},
   get mode(){return mode},
+  get yaw(){return look.yaw+(mode==='booth'?pi:pi/2)},
   setSeat(a){seatPick=a},
   // A fixed camera for comparison shots (debug only); null to clear.
   aim(from,at,fov){fixed=from?{from,at,fov}:null},

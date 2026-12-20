@@ -2,7 +2,15 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed footage comparison and operator corrections
+## Latest session — Possessed crew movement, magnetic gates and final return
+
+- **Controls.** WASD moves the current operator or attendant in first person. Shift speeds up walking, drag or arrows turn the view, F checks a nearby gate or harness, and B returns to the console or guides the attendant home. Dispatch moved from D to Space. Unload is available as a standalone shift. The existing career path stays unchanged.
+- **Station.** `rides/possessed/gates.js` separates magnet release, individual leaf motion and aggregate lock proof. The physical row gates swing toward the train. Both exit leaves open toward the ramp. `sim.js` routes a guest through a leaf before the next person advances. The AI stops admitting late guests once it locks the magnets. Attendants pull the 14 load gates or the paired exit gate before their own 14 harness checks. Both return to the rear posts before signalling. A release invalidates checks. Walking off post withdraws clearance.
+- **Views.** `walk.js` contains station movement boundaries. Keep its clearances aligned with `station` in sim.js and the booth door in view.js. The CCTV renders a second camera into a 640 × 360 target above the long window at up to 10 Hz in the booth. Keep the screen out of its own render pass. CCTV in the camera list enlarges the load-side view.
+- **Cycle and audio.** `launch.js` removes the extra sixth turn. After the final twisted climb the train brakes to a reverse jog, then homes. The fitted curve and the exact source windows for the six MP3 excerpts are documented in REALISM.md. `sound.js` uses esbuild’s existing data URL loader for offline playback. Keep the original uploads out of git.
+- **Verification.** Rebuild with `node build.cjs`, run `npm test` and `node soak.mjs 2 4`. The Possessed tests now check individual leaves, early CLOSE, both player routes, late arrivals, gate resets, booth access and reverse approach under three loads. Chromium checks include 19 panel hit targets in both views, CCTV framing, keyboard movement, both attendant controls, audio decoding and playback through the final jog.
+
+## Earlier session — Possessed footage comparison and operator corrections
 
 This supersedes earlier panel and queue notes. Only Possessed changed. The separate Demon Drop work remains paused.
 

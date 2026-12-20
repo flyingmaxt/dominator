@@ -43,28 +43,38 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
 
 // The launch program against the front-seat POV: the first climb tops out
 // about 6.8 s after the train moves, then a turn every 9 s; five passes,
-// five crossings of the station after leaving it; never off the end.
+// four through crossings after departure; never off the end.
 {
  for(const riders of [28,14,0]){
   const r=new L.Launch(riders);r.start()
-  let crossings=0,last=r.s,maxLead=0
+  let crossings=0,last=r.s,maxLead=0,jogStart=null,braked=false
   while(!r.done&&r.t<120){
    r.update(1/60)
-   if(last<0!==r.s<0&&Math.abs(r.s)>0)crossings++
+   if(last<0!==r.s<0&&Math.abs(r.s)>0&&r.pass<5)crossings++
+   if(r.pass===5){
+    if(r.phase==='return'&&r.brake&&r.s>T.geo.stationHalf)braked=true
+    if(r.phase==='creep'&&!jogStart){
+     assert(r.s>T.geo.stationHalf&&braked,'slow before the station')
+     jogStart=r.t
+    }
+    assert(r.s>=-.03&&r.s<=last+.001,'no extra reverse crossing')
+    if(jogStart)assert(r.v<=.01&&r.v>=-L.creep-.01)
+   }
    last=r.s
    maxLead=Math.max(maxLead,Math.abs(r.s)+(T.CARS-1)/2*T.pitch)
   }
   assert(r.done,'train home with '+riders+' riders')
   assert(Math.abs(r.s)<.4&&r.v===0,'stopped on the mark')
   const a=r.apexes
-  assert.equal(a.length,6,'five launch passes and the return')
+  assert.equal(a.length,5,'five climbs with no sixth swing')
   assert(a[0].s>0&&a[1].s<0&&a[2].s>0&&a[3].s<0&&a[4].s>0,'twisted spike first, then alternate')
   assert(Math.abs(a[0].t-6.75)<.8,'first climb tops out at '+a[0].t.toFixed(2))
   for(let i=1;i<5;i++){const d=a[i].t-a[i-1].t;assert(d>8.3&&d<9.5,'pass '+i+' takes '+d.toFixed(2))}
   for(let i=1;i<5;i++)assert(a[i].top>a[i-1].top-1e-9||i===3,'climbs build')
   assert(maxLead<T.geo.half-1.5,'lead car stays on the track ('+maxLead.toFixed(1)+')')
   assert(r.maxSpeed*2.237>64&&r.maxSpeed*2.237<70.5,'top speed '+(r.maxSpeed*2.237).toFixed(1)+' mph')
-  assert(crossings>=5,'crosses the station at least five times')
+  assert.equal(crossings,4,'four crossings between the five climbs')
+  assert(jogStart&&r.stopAt-jogStart>13)
   assert(r.stopAt>50&&r.stopAt<75,'ride time '+r.stopAt.toFixed(1))
  }
  // E-stop mid-cycle: the stators drop out and the spring brakes in the
@@ -261,12 +271,77 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  run(s,400,s=>s.cycles>before)
  assert(s.cycles>before,'the crew carries on after the handover')
 }
+// Magnet release permits passage but never swings a vacant gate. The last
+// person already through can finish crossing even on an early CLOSE.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed()
+ s.turn('entrance',true);run(s,1)
+ assert(s.gates.rows.every(l=>!l.angle)&&!s.sensed.entranceClosed)
+ s.lanes[3].push({id:1,row:3,st:'lane'})
+ run(s,.45)
+ assert(s.gates.rows[3].angle>.75&&s.gates.rows.filter(l=>l.angle).length===1)
+ s.turn('entrance',false)
+ run(s,.2);assert(!s.sensed.entranceClosed&&!s.canDispatch)
+ run(s,3);assert(s.sensed.entranceClosed&&!s.gates.rows[3].angle)
+ const x=s.seats[3][1]
+ x.p.rode=true;x.h=1;x.locked=false;x.target=1
+ s.turn('exit',true)
+ assert(run(s,18,()=>s.gates.out[1].angle>.6))
+ assert.equal(s.gates.out[0].angle,0)
+ run(s,4);assert(!s.gates.out[1].angle&&!s.sensed.exitClosed)
+ s.turn('exit',false);s.tick(.05);assert(s.sensed.exitClosed)
+}
+// The same guided walk works from either post. Late arrivals stay behind
+// the magnets, pulling precedes restraint checks, and only load has ENABLE.
+for(const role of ['attendant','unload']){
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const {walk}=await import('./rides/possessed/walk.js')
+ const s=new Possessed({role}),side=s.playerSide,c=s.crews[side]
+ s.lanes[2].push({id:17,row:2,st:'lane'})
+ assert(run(s,30,()=>s.groupBoarded&&s.seated.length===1))
+ s.lanes[5].push({id:18,row:5,st:'lane'})
+ assert(!s.attendantCheck(0)&&!s.attendantAction('gates',0,true))
+ walk(s,Math.PI/2,1,0,1)
+ assert(!s.atPost(c))
+ const action=(kind,r)=>{
+  assert(s.attendantAction(kind,r))
+  assert(run(s,22,()=>!c.action))
+ }
+ for(let i=c.pulls.length-1;i>=0;i--)action('gates',i)
+ assert(c.pulls.every(Boolean))
+ assert(!s.attendantEnable())
+ for(let r=0;r<ROWS;r++)action('checking',r)
+ assert(s.sideClear(c)&&!s.atPost(c)&&!s.attendantSignal('clear'))
+ action('return')
+ assert(s.atPost(c)&&s.attendantSignal('clear'))
+ assert(run(s,30,()=>s.signals.every(sg=>sg.state==='clear')))
+ assert.equal(s.attendantEnable(),!side)
+ assert(run(s,4,()=>s.cycles===1))
+ assert.equal(s.lanes[5].length,1)
+ assert(s.crews.every(c=>!c.pulls.some(Boolean)))
+}
+// A second release invalidates the physical inspection and signal.
+{
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const {walk,atDesk}=await import('./rides/possessed/walk.js')
+ const s=new Possessed({testCycles:1})
+ assert(run(s,90,()=>s.enabled))
+ s.turn('entrance',true)
+ assert(!s.enabled&&s.signals.every(sg=>sg.state==='none'))
+ assert(s.crews.every(c=>!c.pulls.some(Boolean))&&s.all.every(x=>!x.checked))
+ walk(s,Math.PI,1,0,1);assert(s.boothOp.z>2.36)
+ walk(s,Math.PI,-1,0,.68);walk(s,Math.PI,0,-1,1.2)
+ assert(!atDesk(s.boothOp)&&s.boothOp.x<8.3)
+ walk(s,Math.PI,1,0,.9);walk(s,Math.PI,0,-1,3)
+ assert(s.boothOp.x<4&&s.boothOp.z>.8)
+}
 // A check starts physical travel. No contact is proven until the
 // restraint actually reaches the ratchet. It then seats fully.
 {
  const {Possessed}=await import('./rides/possessed/sim.js')
- const s=new Possessed({role:'attendant'}),x=s.seats[0][0]
- assert(s.attendantCheck(0))
+ const s=new Possessed(),x=s.seats[0][0]
+ assert(s.check(x))
  s.guestStep(.25)
  assert(x.h>0&&x.h<1&&!x.locked&&!s.sensed.locked[0])
  for(let i=0;i<20;i++)s.guestStep(.05)
@@ -285,7 +360,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  for(const [row,lane] of s.lanes.entries()){
   for(let j=0;j<2;j++)lane.push({row,id:2*row+j,bag:true,st:'lane'})
  }
- s.gates.entrance=1
+ s.turn("entrance",true);s.gateStep(.05)
  for(let i=0;i<450;i++){s.time+=.05;s.guestStep(.05)}
  assert.equal(s.binItems.length,28)
  assert.equal(new Set(s.binItems.map(b=>b.slot)).size,28)
@@ -295,7 +370,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert.equal(s.binItems.length,0)
  assert.equal(s.walkers.length,28)
  assert(s.walkers.every(p=>p.st==='leaving'&&p.pos[1]<station.exitGate[1]))
- s.gates.exit=1
+ s.turn("exit",true);s.gateStep(.05)
  for(let i=0;i<700;i++)s.guestStep(.05)
  assert.equal(s.walkers.length,0)
 }

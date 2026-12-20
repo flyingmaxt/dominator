@@ -21,7 +21,7 @@ export const controls=[
  {id:'exit',kind:'sel',x:.8,y:.68,label:'EXIT\nGATE\nCLOSE        OPEN',key:'X'},
  {id:'release',kind:'pb',x:.952,y:.66,label:'HARNESS\nRELEASE',color:'green',key:'R'},
  {id:'dispatchLeft',kind:'pb',x:.8,y:.88,label:'DISPATCH',color:'green'},
- {id:'dispatch',kind:'pb',x:.952,y:.88,label:'DISPATCH',color:'green',key:'D'}
+ {id:'dispatch',kind:'pb',x:.952,y:.88,label:'DISPATCH',color:'green',key:'Space'}
 ]
 export const zones={yellow:[.012,.418],red:[.418,.528],green:[.528,.988]}
 // Lamp states from what the PLC knows. flash is a 1 Hz square wave.
@@ -72,7 +72,7 @@ export function drawHMI(ctx,w,h,s,page=0){
   line(1.4,'MODE    '+(S.auto?'AUTO':d.mode==='manual'?'MANUAL':'SYSTEM '+d.system.toUpperCase()))
   line(2.4,'TRAIN   '+(S.home?'HOME':S.phase==='stopped'?'NOT HOME':'IN CYCLE  PASS '+Math.min(5,S.pass+1)))
   line(3.4,'PUMP    '+(S.pump?'RUNNING':'OFF'))
-  line(4.4,'GATES   ENT '+(S.entranceClosed?'CLOSED':'OPEN  ')+' EXIT '+(S.exitClosed?'CLOSED':'OPEN'))
+  line(4.4,'GATES   ENT '+(S.entranceClosed?'LOCKED':'FREE  ')+' EXIT '+(S.exitClosed?'LOCKED':'FREE'))
   line(5.4,'HARNESS '+S.locked.filter(Boolean).length+'/28 LOCKED')
   line(6.4,'WIND    '+Math.round(S.wind)+' MPH   RIDE '+(S.rideOn?'ON':'OFF')+'  ENABLE '+(S.enable?'ON':'OFF'))
   line(8,inh.length?'NOT READY: '+inh[0]:'READY TO DISPATCH')
@@ -99,7 +99,7 @@ export function drawHMI(ctx,w,h,s,page=0){
   for(const a of active.slice(0,6)){line(i,a);i++}
   line(9.6,'TROUBLE RESET TO CLEAR')
  }else if(page===3){
-  line(1.4,'PHASE   '+S.phase.toUpperCase())
+  line(1.4,'PHASE   '+(S.phase==='creep'?'JOG TO HOME':S.phase.toUpperCase()))
   line(2.4,'PASS    '+(S.phase==='stopped'||S.phase==='idle'?'-':Math.min(5,S.pass+1)+' OF 5'))
   line(3.4,'SPEED   '+S.speed.toFixed(1)+' MPH')
   line(4.4,'CYCLE   '+(s.away?(s.train.t).toFixed(1)+' S':'-'))
