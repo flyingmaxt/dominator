@@ -43,7 +43,7 @@ function enamel(g,w,h){
   if(!c.label)continue
   const lines=c.label.split('\n')
   g.fillStyle='#16170f';g.font='bold 19px Arial'
-  lines.forEach((l,i)=>g.fillText(l,x,y-(c.id==='release'?103:c.kind==='key'?94:83)-(lines.length-1-i)*21,c.id==='power'?191:232))
+  lines.forEach((l,i)=>g.fillText(l,x,y-(c.kind==='mush'?119:c.id==='release'||c.id.startsWith('dispatch')?103:c.kind==='key'?94:83)-(lines.length-1-i)*21,c.id==='power'?191:232))
  }
 }
 function mesh(parent,geometry,mat,x=0,y=0,z=0){
@@ -66,7 +66,7 @@ function lens(color,on){
 // Use the same knurled bezel as the guarded harness release. The other
 // controls in the photo have exposed lens caps, selectors and plain stops.
 function hardware(p,c){
- const key=c.kind==='key',guard=c.id==='release'
+ const key=c.kind==='key',guard=c.id==='release'||c.id.startsWith('dispatch')
  const op=operator(p,{x:X(c.x),y:Y(c.y),type:key?'key':guard?'green':'black',keyIn:c.id==='system'})
  const {head,base}=op
  base.userData.control=c
@@ -93,9 +93,9 @@ function hardware(p,c){
   pad(head,flat(0xf2f3ff),0,3,33.6,3.7,21,.6)
   op.sel=true
  }else if(c.kind==='mush'){
-  const red=c.color==='red',r=red?19:26
+  const r=c.id==='estop0'?26:19
   turn(head,metal,[[10,8],[11,22],[r-4,26]])
-  const m=new T.MeshPhongMaterial({color:red?0xc02026:0xe4d9d5,specular:0x9b8a88,shininess:44})
+  const m=new T.MeshPhongMaterial({color:0xc02026,specular:0x9b8a88,shininess:44})
   turn(head,m,[[11,16],[r-1,23],[r,25],[r,29],[r-1,31],[r-3,32],[r-7,32],[r-8,31],[0,31]])
   op.travel=-9
  }else{
@@ -171,7 +171,7 @@ export function makePanel(){
    }else{
     const on=!!L[id]
     setLamp(op,on);if(op.skirt)op.skirt.material=op.caps[+on]
-    setPressed(op,c.kind==='mush'?d.estop[+id.at(-1)]:down)
+    setPressed(op,id==='estop0'?d.estop[0]:down)
    }
   })
   drawHMI(lcd.image.getContext('2d'),lcd.image.width,lcd.image.height,s,ui.page||0)

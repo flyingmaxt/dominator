@@ -81,5 +81,45 @@ export function seatKit(){
  pad(bar,orange,0,-.546,.423,.403,.105,.115,.05)
  pad(bar,black,0,-.585,.436,.128,.055,.106,.02)
  bake(body);bake(bar)
- return {body,bar}
+ // Only the outer rim of each pair has a belt. The tongue travels
+ // with the orange restraint and the loose buckle falls back on the pan.
+ const nylon=new T.MeshStandardMaterial({color:0x17161b,roughness:.92})
+ const web=new T.BoxGeometry(.009,1,.052)
+ const clasp=new RoundedBoxGeometry(.022,.061,.066,2,.007)
+ const trim=new RoundedBoxGeometry(.027,.014,.072,2,.004)
+ function belt(side,harness){
+  const root=new T.Group();root.userData.keep=true
+  const anchor=V(side*.309,.897,.412),end=V(),bend=V(),axis=V(0,1,0),dir=V()
+  const piece=(geo,parent=root,mat=steel)=>{
+   const o=new T.Mesh(geo,mat);parent.add(o);o.castShadow=o.receiveShadow=true;return o
+  }
+  const tongue=piece(trim,harness)
+  tongue.position.set(side*.204,-.577,.438)
+  const bracket=piece(clasp);bracket.position.copy(anchor)
+  bracket.rotation.x=.32
+  const strap=[piece(web,root,nylon),piece(web,root,nylon)]
+  const socket=piece(clasp),lip=piece(trim)
+  let last
+  function set(t){
+   if(last===t)return
+   last=t
+   end.set(side*(.319-.115*t),.883+.217*t,.598-.055*t)
+   bend.lerpVectors(anchor,end,.55)
+   bend.x+=side*.022*(1-t);bend.y+=.05*(1-t)
+   for(let j=0;j<2;j++){
+    const o=strap[j],a=j?bend:anchor,b=j?end:bend
+    dir.subVectors(b,a)
+    o.scale.y=dir.length()+.004
+    o.position.lerpVectors(a,b,.5)
+    o.quaternion.setFromUnitVectors(axis,dir.normalize())
+   }
+   socket.position.copy(end).addScaledVector(dir,-.018)
+   socket.quaternion.copy(strap[1].quaternion)
+   lip.position.copy(end).addScaledVector(dir,-.044)
+   lip.quaternion.copy(socket.quaternion)
+  }
+  set(0)
+  return {root,set}
+ }
+ return {body,bar,belt}
 }

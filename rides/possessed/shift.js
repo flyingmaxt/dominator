@@ -6,6 +6,8 @@ export function newShift({role='operator',hour=11,testCycles=hour<10?2:0,crowd=1
  const s=new Possessed({role,faultRate,testCycles})
  s.line=makeLine()
  startDay([s],hour,crowd,weather,day)
+ // An afternoon shift inherits guests already walking from the midway.
+ if(hour>10&&crowd>0)for(let n=0;n<1600;n++)s.line.update(.1,null,1)
  s.updateDay=()=>updateDay(s)
  return s
 }

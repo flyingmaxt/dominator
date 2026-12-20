@@ -93,8 +93,10 @@ export const geo={
  // The twist starts above the tower at the front spike (about 33 m up) and
  // is done 3 m below the top.
  twistFrom:F.verticalFrom+(33.5-(railY+F.rise)),twistTo:F.verticalTo-3,
- // LIM stators line the flat track through the station on both sides.
- limFrom:-(Rr.flat-1.5),limTo:F.flat-1.5,
+ // Front POV 27.55–27.62 s: the paired plates give way to open
+ // bracing before the rear threshold. At 18.2 s the front bank ends
+ // beside the last straight portal. Endpoints estimated from those cues.
+ limFrom:-CARS*pitch/2,limTo:F.flat-1.5,
  // Station: the train stops centred on s = 0.
  stationHalf:CARS*pitch/2+1.6
 }

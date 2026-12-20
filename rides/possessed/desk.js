@@ -1,33 +1,26 @@
-// Possessed's operator desk, drawn from a photograph of the desk at
-// Vertical Velocity (Six Flags Great America), an Intamin Impulse of the
-// same generation. The player says Possessed's is similar, without the
-// guarded second dispatch button, which is left off here.
-// Three painted zones: yellow (ride mode and manual moves), a red strip
-// (emergency stops and control power) and green (the Allen-Bradley PanelView
-// 550 keypad terminal, the gate selectors, HARNESS RELEASE and DISPATCH).
-// Labels are as printed on that desk. Two are only partly legible in the
-// photo; the player, who works the ride, reads them as TROUBLE RESET and
-// RIDE ON. DISPATCH is cut off in the photo, and the two mushroom heads
-// carry no visible label. What each lamp means is a game assumption.
+// Vertical Velocity reference panel with the player's Dorney Park corrections.
+// The two uncovered guarded buttons share the simulator's dispatch request.
+// Lamp test and the stop sequence are simulator assumptions.
 export const controls=[
  // id, kind, x, y (fractions of the desk), label, colour
  {id:'autoLamp',kind:'pb',x:.084,y:.15,label:'AUTO\nMODE',color:'green'},
  {id:'manualLamp',kind:'pb',x:.212,y:.15,label:'MANUAL\nMODE',color:'amber'},
  {id:'troubleReset',kind:'pb',x:.337,y:.15,label:'TROUBLE\nRESET',color:'red',key:'T'},
- {id:'pump',kind:'pb',x:.337,y:.33,label:'PUMP ON',color:'white',key:'P'},
- {id:'rideOn',kind:'pb',x:.337,y:.5,label:'RIDE ON',color:'amber',key:'O'},
+ {id:'rideOn',kind:'pb',x:.337,y:.33,label:'RIDE ON',color:'white',key:'O'},
+ {id:'test',kind:'pb',x:.337,y:.5,label:'TEST',color:'amber',key:'P',hold:true},
  {id:'jogR',kind:'pb',x:.084,y:.68,label:'JOG\nREVERSE',color:'amber',hold:true},
  {id:'jogF',kind:'pb',x:.212,y:.68,label:'JOG\nFORWARD',color:'amber',hold:true},
  {id:'home',kind:'pb',x:.337,y:.68,label:'HOME\nPOSITION',color:'amber',key:'H'},
  {id:'reset',kind:'key',x:.084,y:.89,label:'RIDE\nRESET',pos:['','RESET'],spring:true,key:'K'},
  {id:'mode',kind:'key',x:.212,y:.89,label:'MAN     AUTO',pos:['manual','auto'],key:'M'},
  {id:'system',kind:'key',x:.337,y:.89,label:'OFF   START\nAUTO',pos:['off','start','auto']},
- {id:'estop0',kind:'mush',x:.472,y:.13,color:'clear',key:'Escape'},
- {id:'estop1',kind:'mush',x:.472,y:.32,color:'red'},
+ {id:'estop0',kind:'mush',x:.472,y:.15,label:'E STOP',color:'red',key:'Escape'},
+ {id:'rideStop',kind:'mush',x:.472,y:.33,label:'RIDE STOP',color:'red'},
  {id:'power',kind:'key',x:.472,y:.89,label:'CONTROL\nPOWER\nOFF        ON',pos:[false,true]},
  {id:'entrance',kind:'sel',x:.635,y:.68,label:'ENTRANCE\nGATES\nCLOSE        OPEN',key:'G'},
  {id:'exit',kind:'sel',x:.8,y:.68,label:'EXIT\nGATE\nCLOSE        OPEN',key:'X'},
  {id:'release',kind:'pb',x:.952,y:.66,label:'HARNESS\nRELEASE',color:'green',key:'R'},
+ {id:'dispatchLeft',kind:'pb',x:.8,y:.88,label:'DISPATCH',color:'green'},
  {id:'dispatch',kind:'pb',x:.952,y:.88,label:'DISPATCH',color:'green',key:'D'}
 ]
 export const zones={yellow:[.012,.418],red:[.418,.528],green:[.528,.988]}
@@ -41,14 +34,16 @@ export function lamps(s,t){
   manualLamp:on&&manual,
   // TROUBLE RESET flashes while a fault or the E-stop circuit needs it.
   troubleReset:on&&(s.faults.some(f=>f.active)||d.estop.some(Boolean)||d.latched)&&flash,
-  pump:on&&(d.pump||flash),
+  test:on&&!!d.test,
   // RIDE ON: lit while the ride is on; flashes when it can be pressed.
-  rideOn:on&&(d.rideOn||!d.latched&&!d.estop.some(Boolean)&&flash),
+  rideOn:on&&(d.rideOn&&d.pump||!d.latched&&!d.estop.some(Boolean)&&flash),
   jogR:jog&&(d.jog===-1||flash),jogF:jog&&(d.jog===1||flash),
   home:on&&manual&&(s.train.phase==='creep'||jog&&!s.home&&flash),
   release:on&&(s.canRelease&&flash||t-s.releasedAt<2.5&&s.home),
   dispatch:on&&(s.canDispatch&&flash||s.train.phase==='launch')
  }
+ l.dispatchLeft=l.dispatch
+ if(on&&d.test)for(const id in l)l[id]=true
  return l
 }
 // The control under a point on the desk (fractions).

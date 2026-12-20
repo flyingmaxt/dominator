@@ -21,7 +21,9 @@ import {poseRider} from '../../engine/rider-pose.js'
 import {geo,frame,railY,floorY,CARS,carAt,pitch,height,ends} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
 import {makePanel} from './panel.js'
-import {path as queuePath} from './queue.js'
+import {buildMotors} from './motors.js'
+import {buildApproach} from './approach.js'
+import {path as queuePath,queueY} from './queue.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -31,7 +33,7 @@ const harnessOpen=2.2   // open harnesses stand almost straight up (off-ride clo
 const chord=gauge-.17     // the chord tubes, inboard of the rails (road wheels ride on top)
 const seatDrop=3.49      // rails down to the seat origin (feet ~0.3 m off the floor)
 const aqua=0x22a9a6,magenta=0xcd1a50
-export const views=['booth','platform','trackside','pov','offride','follow','free']
+export const views=['booth','platform','queue','trackside','pov','offride','follow','free']
 
 export function view(canvas){
  preloadPeopleTextures()
@@ -112,13 +114,14 @@ export function view(canvas){
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t})()
  const gravel=worldMapped(new T.MeshStandardMaterial({map:gravelTex,roughness:1}),1.4)
  slab(front,62,-2.7,2.7,.02,gravel);slab(-62,-H-3,-2.7,2.7,.02,gravel)
- slab(station.entry[0]-15,station.entry[0]+1,-15,-4.2,.01)
- slab(-H-12,H+10,4.6,9,.01)
+ slab(-41,6,13.76,16,.01)
+ slab(-13.9,H+10,4.6,13.76,.01)
  const flora=foliage()
  for(let i=0;i<46;i++){const a=i*2.39,r=70+(i*37)%60;flora.tree(Math.cos(a)*r,0,Math.sin(a)*r*.8+18,8+(i*13)%7,i%5)}
- for(const [x,z] of [[14,-11],[20,-7],[-30,9],[30,10],[-14,12],[8,13]])flora.tree(x,0,z,7+Math.abs(x)%4,(x+40)%5)
- for(let i=0;i<10;i++)flora.bush(-40+i*8,.4,-6.5,1.5,.7,1.1)
+ for(const [x,z] of [[14,-11],[20,-7],[-37,17],[30,10],[-13.3,10.9],[8,13]])flora.tree(x,0,z,7+Math.abs(x)%4,(x+40)%5)
+ for(let i=0;i<10;i++)flora.bush(-40+i*8,.4,-9.95,1.5,.7,1.1)
  for(let i=0;i<110;i++){const t=i/110*pi*2;flora.crown(Math.cos(t)*230,-14,Math.sin(t)*200,34,30,30,260,14,[.62,.8,.52])}
+ for(let i=0;i<19;i++)flora.bush(-15.2-i*.86,.28,3.94,.62,.65,.71)
  flora.build(world)
 
  // ---- Track (off-ride close-ups): a box truss over the running rails,
@@ -164,8 +167,7 @@ export function view(canvas){
    B(truss,trackM,end,railY+.73,0,.12,1.16,.82)
    for(const side of [-1,1])B(truss,trackM,end,railY+.205,side*tw,.18,.24,.17)
   }
-  // LIM stators between the rails along the flat track.
-  for(let s=geo.limFrom;s<geo.limTo;s+=1.2)for(const z of [-.09,.09])B(truss,0x34383b,s,railY+.04,z,1.08,.16,.12,{r:.5,m:.5})
+  buildMotors(truss,{B,M,trackM})
   batch(truss)
  }
  // Each top ends square: an end frame and a plate over the truss end.
@@ -216,15 +218,28 @@ export function view(canvas){
  }
  const crossY=railY+1.95
  for(const sg of [-1,1]){
-  const x0=station.front,x1=geo.flat+1
-  const xs=[];for(let x=x0+.15;x<=x1;x+=(x1-x0)/3)xs.push(sg*x)
+  const x0=sg>0?station.front:H+3,x1=geo.flat+1
+  const xs=Array.from({length:4},(_,i)=>sg*(x0+.15+i*(x1-x0-.15)/3))
   xs.forEach((x,i)=>{
-   column(x,-2.05,crossY);column(x,i||sg<0?2.05:1.3,crossY)
-   if(Math.abs(x)>girderEnd){beam(steel,darkSteel,[x,crossY+.15,-2.2],[x,crossY+.15,2.2],.3,.36);hang(x,crossY)}else for(const z of [-2.05,sg>0?1.3:2.05])B(steel,darkSteel,x,crossY+.15,z,.41,.3,.44)
+   const left=!i&&sg<0?-1.48:-2.05,right=i?2.05:sg<0?1.48:1.3
+   column(x,left,crossY);column(x,right,crossY)
+   if(Math.abs(x)>girderEnd){
+    beam(steel,darkSteel,[x,crossY+.15,-2.2],[x,crossY+.15,2.2],.3,.36)
+    hang(x,crossY)
+   }else for(const z of [left,right]){
+    const end=Math.sign(z)*.61
+    B(steel,darkSteel,x,crossY+.15,(z+end)/2,.31,.3,Math.abs(z-end)+.32)
+   }
+   if(i){
+    B(steel,0x303337,x,.21,1.52,.07,.34,.058)
+    B(steel,0x26272c,x,.385,1.52,.252,.186,.15).rotation.x=-.77
+   }
   })
   for(const z of [-1.55,1.55]){
    const a=sg*x0,b=sg*x1
    B(steel,darkSteel,(a+b)/2,crossY+.36,z,Math.abs(b-a),.05,.9)
+   B(steel,darkSteel,(a+b)/2,crossY+.13,z,Math.abs(b-a),.21,.098)
+   for(let i=0;i<40;i++)B(steel,darkSteel,a+(b-a)*i/40,crossY+.25,z,.046,.112,1.02)
    beam(steel,darkSteel,[a,crossY+1.4,z+Math.sign(z)*.43],[b,crossY+1.4,z+Math.sign(z)*.43],.05,.05,{round:true})
    for(let x=Math.min(a,b);x<=Math.max(a,b);x+=1.8)B(steel,darkSteel,x,crossY+.9,z+Math.sign(z)*.43,.05,1.05,.05)
   }
@@ -306,7 +321,11 @@ export function view(canvas){
  {const m=worldMapped(new T.MeshStandardMaterial({map:cmu,roughness:.9}),1.6);B(st,m,(block.x0+block.x1)/2,2.2,(block.z0+block.z1)/2,block.x1-block.x0,4.4,block.z0-block.z1)}
  for(const x of [-H+1.5,-1,3.5])B(st,0x9ea3a6,x,floorY+.42,-4.85,1.8,.08,.4,{m:.5})
  // Carry the load-side wall through to the first portal.
- B(st,paving,12.7,4.59,-5.42,7.78,.38,6.41)
+ B(st,paving,(block.x0+block.x1)/2,4.59,-5.42,block.x1-block.x0+.25,.38,6.41)
+ B(st,0xc3bbb0,(block.x0+block.x1)/2,.42,-2.295,block.x1-block.x0,.84,.019)
+ for(const h of [.18,1.48])B(st,0x292830,29,h,-2.455,14.9,.044,.046)
+ for(let i=0;i<=115;i++)B(st,0x292830,21.55+i*.13,.83,-2.455,.024,1.66,.024)
+ slab(22,38,-2.35,2.35,.029,paving)
  // The front edge (POV, off-ride): a CAUTION DROP OFF mat across the end
  // of the platform, a curb and the step down to gravel, a yellow light
  // curtain post on each front column.
@@ -318,55 +337,60 @@ export function view(canvas){
   for(const z of [-1.82,1.08]){B(st,M(0xf2c21a,.5,.1,null),station.front-.06,floorY+1.05,z,.07,1.7,.07);B(st,0x15171a,station.front-.06,floorY+1.05,z-Math.sign(z)*.04,.035,1.55,.012)}
   B(st,0x1d2022,station.front-.08,floorY+3.3,1.3,.16,.28,.2)
   // Grey metal bench on the block wall by the front row.
-  const bx=H+.95
+  const back=o.clone()
+  back.rotation.set(-pi/2,0,-pi/2);back.position.set(-H-2.73,floorY+.006,0);st.add(back)
+  for(const d of [-1,1]){
+   B(st,0xf2c21a,-H-2.89,floorY+1.05,d*1.28,.074,1.7,.062)
+   B(st,0x15171a,-H-2.89,floorY+1.05,d*1.24,.042,1.55,.01)
+  }
+  const bx=H+.22
   B(st,0x9ea3a6,bx,floorY+.44,-2.12,1.5,.06,.32,{m:.5})
   for(let k=0;k<10;k++)B(st,0x9ea3a6,bx-.66+k*.147,floorY+.21,-2.12,.025,.42,.025,{m:.5,shadow:false})
  }
- // The attendants' cages at the back of the platform (the player): mesh
- // on three sides, open towards the booth; the ENABLE push station on the
- // load-side cage.
- {
-  const mesh=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#d9d6cf';g.lineWidth=3;for(let i=0;i<=w;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}})
-  mesh.wrapS=mesh.wrapT=T.RepeatWrapping
-  const meshM=worldMapped(new T.MeshStandardMaterial({map:mesh,transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.5,metalness:.6}),.5)
-  const postM=M(0xe8b21c,.45,.4),ch=2.15
-  station.cages.forEach((k,i)=>{
-   const y0=floorY
-   for(const [x,z] of [[k.x0,k.z0],[k.x1,k.z0],[k.x0,k.z1],[k.x1,k.z1]])B(st,postM,x,y0+ch/2,z,.06,ch,.06)
-   for(const y of [y0+.06,y0+1.1,y0+ch])for(const [a,b] of [[[k.x0,k.z0],[k.x0,k.z1]],[[k.x0,k.z0],[k.x1,k.z0]],[[k.x0,k.z1],[k.x1,k.z1]]])beam(st,postM,[a[0],y,a[1]],[b[0],y,b[1]],.045,.045)
-   // Mesh on the back and both long sides; the +x side is the way in.
-   const panel=(x,z,w,d)=>{const o=new T.Mesh(new T.BoxGeometry(w,ch-.1,d),meshM);o.position.set(x,y0+ch/2,z);o.castShadow=true;st.add(o)}
-   panel(k.x0,(k.z0+k.z1)/2,.01,k.z1-k.z0);panel((k.x0+k.x1)/2,k.z0,k.x1-k.x0,.01);panel((k.x0+k.x1)/2,k.z1,k.x1-k.x0,.01)
-   if(i===0){
-    // ENABLE: a yellow push station on the inner post, green button.
-    const zx=k.x1-.05,zz=k.z1-.02
-    B(st,0xf2c21a,zx,y0+1.18,zz-.02,.12,.2,.1,{prof:null})
-    const b=new T.Mesh(cyl,M(0x2fbf4f,.35,.1,null));b.scale.set(.032,.035,.032);b.rotation.x=pi/2;b.position.set(zx,y0+1.2,zz+.045);st.add(b)
-    const lbl=canvasTex(128,48,(g,w,h)=>{g.fillStyle='#f2c21a';g.fillRect(0,0,w,h);g.fillStyle='#111';g.font='bold 30px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('ENABLE',w/2,h/2)})
-    const t=new T.Mesh(new T.PlaneGeometry(.11,.04),new T.MeshStandardMaterial({map:lbl,roughness:.7}));t.position.set(zx,y0+1.11,zz+.031);st.add(t)
+ // Rear attendant stations. The swing leaves open away from the posts.
+ const staffGates=[]
+ const enableLens=new T.MeshStandardMaterial({color:0x16713c,emissive:0x22e65a})
+ station.areas.forEach((k,i)=>{
+  const side=i?1:-1,outer=i?k.z1:k.z0,inner=i?k.z0:k.z1
+  const paint=M(0xfa961c,.47,.2),w=k.x1-k.x0,l=k.z1-k.z0
+  function rail(parent,x,z,dx,dz){
+   const n=Math.ceil(Math.hypot(dx,dz)/.12)
+   for(const h of [.13,1.03])beam(parent,paint,[x,floorY+h,z],[x+dx,floorY+h,z+dz],.05)
+   for(let j=1;j<n;j++)B(parent,paint,x+dx*j/n,floorY+.58,z+dz*j/n,.024,.9,.024)
+  }
+  for(const x of [k.x0,k.x1])for(const z of [inner,outer]){
+   B(st,paint,x,floorY+.53,z,.069,1.06,.069)
+   B(st,silver,x,floorY+.014,z,.129,.028,.129)
+  }
+  rail(st,k.x0,k.z0,0,l)
+  for(const z of [inner,outer])rail(st,k.x0,z,w,0)
+  const g=new T.Group();g.userData.keep=true;g.position.set(k.x1,0,outer)
+  st.add(g);staffGates.push(g)
+  rail(g,0,-side*.045,0,-side*(l-.1))
+  for(const z of [-side*.045,-side*(l-.055)])B(g,paint,0,floorY+.58,z,.049,.94,.048)
+  for(const h of [.22,.94])B(st,silver,k.x1,floorY+h,outer,.084,.087,.116)
+  if(!i){
+   const x=k.x1,z=inner
+   B(st,0xf2c21a,x,floorY+1.16,z,.117,.196,.156)
+   for(const [m,dx,r] of [[silver,-.062,.042],[enableLens,-.077,.029]]){
+    const o=new T.Mesh(cyl,m);o.position.set(x+dx,floorY+1.145,z)
+    o.rotation.z=pi/2;o.scale.set(r,.027,r);st.add(o)
    }
-  })
- }
+   const label=canvasTex(128,48,(c,w,h)=>{
+    c.fillStyle='#f2c21a';c.fillRect(0,0,w,h);c.fillStyle='#111'
+    c.font='bold 30px Arial';c.textAlign='center';c.fillText('ENABLE',64,34)
+   })
+   const t=new T.Mesh(new T.PlaneGeometry(.128,.048),new T.MeshStandardMaterial({map:label}))
+   t.rotation.y=-pi/2;t.position.set(x-.06,floorY+1.218,z);st.add(t)
+  }
+ })
+ buildApproach(st,{B,M,beam,paving,silver})
  batch(st)
  // Ride sign at the queue entrance.
  {
   const t=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#3d3a38';g.fillRect(0,0,w,h);g.fillStyle='#e9e2d6';g.font='bold 96px Georgia, serif';g.textAlign='center';g.textBaseline='middle';g.fillText('POSSESSED',w/2,h*.48);g.font='28px Arial';g.fillText('MINIMUM HEIGHT 52 IN',w/2,h*.82)})
   const stone=new T.Mesh(new T.BoxGeometry(3.2,2.2,.7),[M(0x6f6b67,.9,0,null),M(0x6f6b67,.9,0,null),M(0x6f6b67,.9,0,null),M(0x6f6b67,.9,0,null),new T.MeshStandardMaterial({map:t,roughness:.8}),M(0x6f6b67,.9,0,null)])
-  const end=queuePath.at(queuePath.total);stone.position.set(end.x+1.5,1.1,end.z-2.2);stone.castShadow=true;world.add(stone)
- }
- // Queue rails both sides of the route.
- {
-  const q=new T.Group();world.add(q)
-  for(let u=0;u<queuePath.total-1;u+=1.4){
-   const a=queuePath.at(u),b=queuePath.at(Math.min(queuePath.total,u+1.4))
-   for(const side of [-.55,.55]){
-    const off=p=>[p.x+Math.cos(p.heading)*side,floorY+.95,p.z-Math.sin(p.heading)*side]
-    const pa=off(a),pb=off(b)
-    beam(q,silver,pa,pb,.045,.045,{round:true,shadow:false})
-    B(q,silver,pa[0],.5,pa[2],.05,.95,.05,{shadow:false})
-   }
-  }
-  batch(q)
+  const end=queuePath.at(queuePath.total);stone.position.set(end.x+2.57,1.1,end.z-.31);stone.castShadow=true;world.add(stone)
  }
  // ---- The booth: grey siding, teal corner posts, a big window over the
  // platform, the desk under it.
@@ -410,21 +434,21 @@ export function view(canvas){
  const deskW=1.18,deskH=deskW*432/800
  deskFace.userData.keep=true
  deskFace.scale.setScalar(deskW/800)
- deskFace.position.set(-bw/2+.48,.98,-.455);deskFace.rotation.set(0,pi/2,0);deskFace.rotateX(-pi/2+deskTilt)
+ deskFace.position.set(0,.98,-bd/2+.44);deskFace.rotation.x=-pi/2+deskTilt
  booth.add(deskFace)
  // Housing: a sloped top under the face, on a cabinet.
  const lid=B(booth,0x5d6266,0,0,0,deskW+.06,deskH+.06,.05)
  lid.quaternion.copy(deskFace.quaternion);lid.position.copy(deskFace.position).add(V(0,0,-.03).applyQuaternion(deskFace.quaternion))
  const lowY=deskFace.position.y-Math.sin(deskTilt)*deskH/2
- B(booth,0x5d6266,-bw/2+.48,lowY/2,-.455,Math.cos(deskTilt)*deskH+.04,lowY,deskW+.06)
+ B(booth,0x5d6266,0,lowY/2,deskFace.position.z,deskW+.06,lowY,Math.cos(deskTilt)*deskH+.04)
  // Triangular end cheeks close the gap between the cabinet and the slope.
  const cheekShape=new T.Shape()
  cheekShape.moveTo(-.251,0);cheekShape.lineTo(.251,0);cheekShape.lineTo(-.251,.306);cheekShape.closePath()
  const cheek=new T.ExtrudeGeometry(cheekShape,{depth:deskW+.03,bevelEnabled:false})
  const wedge=new T.Mesh(cheek,M(0x52585d,.6,.37))
- wedge.position.set(-bw/2+.48,lowY-.025,-.455-(deskW+.03)/2);booth.add(wedge)
+ wedge.rotation.y=-pi/2;wedge.position.set((deskW+.03)/2,lowY-.025,deskFace.position.z);booth.add(wedge)
  batch(booth)
- const opSpot=V(bo.x-bw/2+1.05,floorY+.105,bo.z-.455)
+ const opSpot=V(bo.x,floorY+.105,bo.z-.25)
 
  // ---- The train, as the off-ride close-ups show it: a magenta spine under
  // the rails with a portal leg behind each row (an arch between legs, a
@@ -549,7 +573,9 @@ export function view(canvas){
     seat.add(kit.body.clone())
     const harness=kit.bar.clone()
     harness.position.set(0,hingeY,.105);harness.userData.keep=true;seat.add(harness)
-    seats.push({seat,harness,row,a})
+    const belt=kit.belt(a?-1:1,harness)
+    seat.add(belt.root)
+    seats.push({seat,harness,belt,row,a})
    }
   }
   batch(car)
@@ -592,35 +618,40 @@ export function view(canvas){
   if(mode==='booth'){
    // Standing back from the desk: the whole desk below, the platform
    // through the window above it.
-   const e=V(opSpot.x+.34,opSpot.y+1.72,opSpot.z-.06)
+   const e=V(opSpot.x,opSpot.y+1.72,opSpot.z+.34)
    cam.position.copy(e)
-   const yaw=-pi/2-.14+look.yaw,pitch=-.48+look.pitch
+   const yaw=pi+look.yaw,pitch=-.48+look.pitch
    cam.lookAt(e.x+Math.sin(yaw)*Math.cos(pitch),e.y+Math.sin(pitch),e.z+Math.cos(yaw)*Math.cos(pitch))
    cam.fov=Math.max(66,2*Math.atan(Math.tan(.5)/cam.aspect)*180/pi)*look.dist**.3
   }else if(mode==='platform'){
    // The attendant's own eyes; anyone else stands at the front of the
    // load side, a step behind the attendant's post.
    const c=s.crews[0],me=role==='attendant'
-   const e=me?V(c.x,floorY+1.64,c.z):V(H+2.43,floorY+1.73,-1.33)
+   const e=me?V(c.x,floorY+1.64,c.z):V(front-.78,floorY+1.73,-1.33)
    cam.position.copy(e)
-   // At the cage the attendant faces down the platform to the booth; at a
+   // At the post the attendant faces down the platform to the booth; at a
    // row, the harness.
    const yaw=(me?(c.state==='checking'&&!c.moving?0:pi/2):-pi/2+.32)+look.yaw,pitch=.018+look.pitch
    cam.lookAt(e.x+Math.sin(yaw),e.y+Math.sin(pitch),e.z+Math.cos(yaw))
+  }else if(mode==='queue'){
+   const yaw=2.04+look.yaw
+   cam.position.set(-31.25,1.72,9.12)
+   cam.lookAt(-31.25+Math.sin(yaw),1.84+look.pitch,9.12+Math.cos(yaw))
+   cam.fov=63*look.dist**.43
   }else if(mode==='trackside'){
-   // Load-side camera looks toward the booth, as in the off-ride film.
-   const angle=.62+look.yaw
-   cam.position.set(-5.61,2.02,-1.76)
-   cam.lookAt(-5.61+Math.sin(angle),2.1+look.pitch,-1.76+Math.cos(angle))
-   cam.fov=61*look.dist**.43
+   // Look back across the outer lap ends from the row gates.
+   const angle=-.49+look.yaw
+   cam.position.set(5.61,1.78,-1.81)
+   cam.lookAt(5.61+Math.sin(angle),1.615+look.pitch,-1.81+Math.cos(angle))
+   cam.fov=69*look.dist**.43
   }else if(mode==='pov'){
    // Front row, chosen seat; riders' eyes, facing the way the cars face.
    const row=0,a=seatPick,k=0
    const m=carMatrix(carAt(s.train.s,k))
-   const eye=V(.56+.423,-seatDrop+1.607,seatZ(a)).applyMatrix4(m)
+   const eye=V(.56+.57,-seatDrop+1.65,seatZ(a)).applyMatrix4(m)
    const f=frame(carAt(s.train.s,k)),fwd=V(...f.t),upv=V(...f.u)
    const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(V(...f.b),look.pitch)
-   cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=88
+   cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=83*look.dist**.3
    cam.updateProjectionMatrix();return
   }else if(mode==='offride'){
    // Far enough out on the exit side to see both spikes.
@@ -675,6 +706,7 @@ export function view(canvas){
   for(let r=0;r<ROWS;r++)for(let a=0;a<2;a++){
    const x=s.seats[r][a],c=cars[r>>1].seats[(r&1)*2+a],f=riderFigs[r*2+a]
    c.harness.rotation.x=-x.h*harnessOpen
+   c.belt.set(x.belt)
    const p=x.p
    const show=p&&(p.st==='seated'||p.st==='riding'||p.st==='sitting')
    f.root.visible=!!show&&!(mode==='pov'&&r===0&&a===seatPick)
@@ -685,16 +717,18 @@ export function view(canvas){
   }
   // Guests off the train.
   for(const f of pool.values())f.used=false
-  const place=(key,p,x,z,heading,moving,phase)=>{
-   const f=fig(key,lookFor(p.id,p));const level=z>2.5?.105-.3*smooth((z-4.48)/4.35):z<=station.gateZ&&Math.abs(x)<9?.06:0
-   f.root.position.set(x,floorY+level,z);f.root.rotation.y=heading
+  const place=(key,p,x,z,heading,moving,phase,y)=>{
+   const f=fig(key,lookFor(p.id,p))
+   const ramp=z>4.48?Math.min(1,Math.max(0,(x-6)/6.5)):0
+   const level=z>2.5?.105-.3*ramp:z<=station.gateZ&&Math.abs(x)<9?.06:0
+   f.root.position.set(x,y??(floorY+level),z);f.root.rotation.y=heading
    if(moving)walkPose(f,phase,1);else standPose(f,t,p.id)
   }
   for(const p of s.line?.people||[]){
    const q=queuePath.at(p.d);if(Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>70)continue
-   place(p.id,p,q.x,q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi))
+   place(p.id,p,q.x,q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi),queueY(q.x,q.z))
   }
-  for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p.id,p,q.x,q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi))}
+  for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p.id,p,q.x,q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi),queueY(q.x,q.z))}
   for(const lane of s.lanes)for(const p of lane)place(p.id,p,p.pos[0],p.pos[1],0,false,0)
   for(const p of s.walkers){
    if(p.st==='sitting'||!p.pos)continue
@@ -702,7 +736,9 @@ export function view(canvas){
   }
   for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
   // Crew.
+  enableLens.emissiveIntensity=s.enabled?1:!s.enableBlocks.length&&Math.floor(t*2)%2===0?.82:0
   s.crews.forEach((c,i)=>{
+   staffGates[i].rotation.y=(i?-1:1)*1.56*smooth(c.gate)
    const f=crewFigs[i],sg=s.signals[i]
    f.root.visible=!(role==='attendant'&&i===0&&mode==='platform')
    f.root.position.set(c.x,floorY,c.z)
@@ -712,7 +748,7 @@ export function view(canvas){
     signal:signalling?(sg.state==='clear'?'clear':'stop'):'',signalT:t-sg.at},t)
   })
   opFig.root.visible=mode!=='booth'
-  opFig.root.position.copy(opSpot);opFig.root.rotation.y=-pi/2
+  opFig.root.position.copy(opSpot);opFig.root.rotation.y=pi
   crewPose(opFig,{reach:.2,seat:-1},t)
   // Gates.
   gates.forEach(g=>g.rotation.y=-1.55*smooth(s.gates.entrance))

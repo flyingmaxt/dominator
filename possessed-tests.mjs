@@ -35,7 +35,10 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  assert(frame(-geo.rear.verticalTo).u[2]===0&&Math.abs(frame(geo.front.verticalTo).u[2])>.99)
  // The twist is all above the front tower (about 33 m up).
  assert(height(geo.twistFrom)>33&&T.roll(geo.twistFrom-.5)===0,'twist above the tower')
- assert(geo.limFrom<-geo.stationHalf&&geo.limTo>geo.stationHalf,'stators run through the station')
+ assert(geo.limFrom> -geo.stationHalf&&geo.limFrom<T.carAt(0,T.CARS-1),'rear bank ends under the train')
+ assert(geo.limTo>geo.stationHalf&&geo.limTo<geo.front.flat,'front bank stops short of pull-up')
+ assert.equal(L.carsOver(0,geo.limFrom,geo.limTo),T.CARS)
+ assert.equal(L.carsOver(-16,geo.limFrom,geo.limTo),0)
 }
 
 // The launch program against the front-seat POV: the first climb tops out
@@ -72,10 +75,51 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  while(r.t<200&&!(r.v===0&&r.inStation))r.update(1/60)
  assert(r.v===0&&r.inStation,'stopped in the station after an E-stop')
 }
+// A stop can occur in a powered section, on either spike or during
+// braking. A stopped train must still be reachable from the brake zone.
+for(const riders of [0,14,28]){
+ const t=new L.Launch(riders);t.start()
+ for(let i=0;i<120;i++){
+  t.update(.5)
+  const c=Object.assign(new L.Launch(riders),t,{phase:'coast',estop:true,limOn:false})
+  for(let j=0;j<1200&&(c.v||!c.inStation);j++)c.update(.1)
+  assert(c.inStation&&c.v===0,'brake capture at '+t.t+' with '+riders+' riders')
+  assert(L.carsOver(c.s,T.geo.limFrom,T.geo.limTo)>0)
+ }
+}
 // Station operations.
 const {newShift}=await import('./rides/possessed/shift.js')
 const {SEATS,ROWS}=await import('./rides/possessed/sim.js')
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(each&&each(s))return true}return false}
+
+// Panel and release logic. A lamp check never energises the drive.
+{
+ const {controls,lamps,deskHit}=await import('./rides/possessed/desk.js')
+ const {Possessed,station}=await import('./rides/possessed/sim.js')
+ const s=new Possessed()
+ const at=(x,y)=>deskHit(x,y).label
+ assert.equal(controls.length,19)
+ assert.equal(at(.472,.15),'E STOP')
+ assert.equal(at(.472,.33),'RIDE STOP')
+ assert.equal(at(.337,.33),'RIDE ON')
+ assert.equal(at(.337,.5),'TEST')
+ for(const x of [.8,.952])assert.equal(at(x,.88),'DISPATCH')
+ s.press('test');assert(Object.values(lamps(s,0)).every(Boolean)&&!s.canDispatch)
+ s.press('test',false);assert(!lamps(s,0).dispatchLeft)
+ s.press('rideStop');assert(!s.desk.latched&&!s.desk.rideOn)
+ s.desk.pump=false;s.press('rideOn');assert(s.desk.pump&&s.desk.rideOn)
+ const {path,queueY,yard}=await import('./rides/possessed/queue.js')
+ const head=path.at(0),positions=[]
+ assert(near(head.x,station.entry[0])&&near(head.z,station.entry[1]))
+ assert(near(queueY(head.x,head.z),T.floorY))
+ for(let u=0;u<path.total;u+=.4){
+  const q=path.at(u)
+  assert(!positions.slice(0,-4).some(p=>Math.hypot(p.x-q.x,p.z-q.z)<.85),'queue doubles back at '+u)
+  positions.push(q)
+ }
+ assert(positions.some(q=>q.x<yard.cross+.1&&Math.abs(q.z)<.5))
+ assert(positions.some(q=>q.z>yard.edge&&q.x>yard.near-.1))
+}
 
 // The simulated crew alone: full trains, a cycle about every two minutes,
 // the gates never open while the train is away.
@@ -99,7 +143,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.inhibits.some(t=>t.includes('HARNESS')),'empty harnesses up')
  for(const x of s.all){x.locked=true;x.h=0}
  s.signals.forEach(sg=>sg.state='clear')
- // Everything proved but DISPATCH waits for ENABLE from the load cage.
+ // Everything proved but DISPATCH waits for ENABLE from the load post.
  assert.deepEqual(s.inhibits,['NO DISPATCH ENABLE'])
  assert(s.enable()&&s.canDispatch,'ready: '+s.inhibits.join(', '))
  const {lamps}=await import('./rides/possessed/desk.js')
@@ -117,15 +161,15 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  s.turn('mode','manual');assert(s.inhibits.includes('NOT IN AUTO'));s.turn('mode','auto')
  // E-stop: RIDE RESET only with the mushroom out, then RIDE ON, then a new
  // ENABLE.
- s.press('estop1');assert(s.inhibits.includes('E-STOP PRESSED')&&!s.desk.rideOn&&!s.enabled)
+ s.press('estop0');assert(s.inhibits.includes('E-STOP PRESSED')&&!s.desk.rideOn&&!s.enabled)
  s.turn('reset');assert(s.inhibits.includes('E-STOP PRESSED'),'reset refused with the mushroom in')
- s.pullEstop(1);assert(s.inhibits.includes('RIDE RESET NEEDED'))
+ s.pullEstop(0);assert(s.inhibits.includes('RIDE RESET NEEDED'))
  s.press('rideOn');assert(!s.desk.rideOn,'RIDE ON waits for RIDE RESET')
  s.turn('reset');assert(s.inhibits.includes('RIDE NOT ON'))
  s.press('rideOn');assert(s.desk.rideOn)
  assert(s.enable()&&s.canDispatch,s.inhibits.join(', '))
  // The gates stay shut while the train is out, whatever the selectors say.
- assert(s.dispatch())
+ assert(s.press('dispatchLeft'))
  assert(lamps(s,2).dispatch&&lamps(s,2.6).dispatch,'launch indication steady')
  s.turn('entrance',true);s.turn('exit',true);run(s,5)
  assert(s.gates.entrance===0&&s.gates.exit===0)
@@ -140,7 +184,7 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  run(s,1)
  for(const x of s.all){x.locked=true;x.h=0}
  s.signals[0].state='clear'
- assert(s.enable()&&s.dispatch())
+ assert(s.enable()&&s.press('dispatch'))
  assert(s.conduct.some(c=>c.code==='noAllClear'))
 }
 
@@ -159,21 +203,21 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.cycles>before+1,'operations resume')
 }
 
-// The crew: both attendants check, walk back to their cages at the rear of
+// The crew: both attendants check, walk back to their posts at the rear of
 // the platform and give the thumbs up; the load attendant presses ENABLE
-// in the cage only after both thumbs are up; nobody leaves a cage while
+// at the post only after both thumbs are up; nobody leaves a post while
 // the train is out.
 {
  const s=newShift({role:'staff',hour:13,crowd:1.2})
  const {station}=await import('./rides/possessed/sim.js')
- let enabledEarly=0,outOfCage=0,enables=0
- const inCage=(c,i)=>{const k=station.cages[i];return c.x>=k.x0&&c.x<=k.x1&&c.z>=k.z0&&c.z<=k.z1}
+ let enabledEarly=0,outOfArea=0,enables=0
+ const inArea=(c,i)=>{const k=station.areas[i];return c.x>=k.x0&&c.x<=k.x1&&c.z>=k.z0&&c.z<=k.z1}
  const enable=s.enable.bind(s)
- s.enable=()=>{const was=s.enabled,ok=enable();if(ok&&!was){enables++;if(!s.signals.every(sg=>sg.state==='clear'))enabledEarly++;if(!inCage(s.crews[0],0))outOfCage++}return ok}
- run(s,1200,s=>{if(s.away&&s.crews.some((c,i)=>!inCage(c,i)))outOfCage++})
+ s.enable=()=>{const was=s.enabled,ok=enable();if(ok&&!was){enables++;if(!s.signals.every(sg=>sg.state==='clear'))enabledEarly++;if(!inArea(s.crews[0],0))outOfArea++}return ok}
+ run(s,1200,s=>{if(s.away&&s.crews.some((c,i)=>!inArea(c,i)))outOfArea++})
  assert(s.cycles>=6&&enables>=6,'cycles '+s.cycles+' enables '+enables)
  assert.equal(enabledEarly,0,'enable only after both thumbs up')
- assert.equal(outOfCage,0,'crew in their cages during the cycle')
+ assert.equal(outOfArea,0,'crew in their posts during the cycle')
 }
 // TROUBLE RESET clears a fault whose cause has gone; RIDE RESET does not.
 {
@@ -227,9 +271,11 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(x.h>0&&x.h<1&&!x.locked&&!s.sensed.locked[0])
  for(let i=0;i<20;i++)s.guestStep(.05)
  assert(x.locked&&x.h===0&&s.sensed.locked[0])
+ assert.equal(x.belt,1,'belt joins the closed lap end')
  assert(s.release())
  s.guestStep(.25)
  assert(!x.locked&&x.h>0&&x.h<1)
+ assert.equal(x.belt,0,'webbing returns to the pan on release')
 }
 // A complete load with a loose article per rider. Verify the shelf
 // addresses, retrieval, gate hold and the walk out onto the ramp.
@@ -257,7 +303,19 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
 // match the seat-space targets used by engine/rider-pose.
 {
  const {seatKit}=await import('./rides/possessed/seats.js')
- const {body,bar}=seatKit()
+ const {body,bar,belt}=seatKit()
+ for(const d of [-1,1]){
+  const strap=belt(d,bar.clone())
+  assert(strap.root.userData.keep)
+  for(const t of [0,.33,.67,1]){
+   strap.set(t)
+   const {Box3}=await import('three')
+   const b=new Box3().setFromObject(strap.root)
+   assert(d>0?b.min.x>.15:b.max.x<-.15,'webbing stays outboard')
+   if(t===1)assert(b.max.y>1.09)
+   if(t===0)assert(b.max.y<.97)
+  }
+ }
  for(const g of [body,bar]){
   assert.equal(g.children.length,2)
   for(const m of g.children){

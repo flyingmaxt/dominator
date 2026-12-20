@@ -118,28 +118,33 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
 - **The track's shape:** the two pull-ups (how the curvature builds from the flat into each vertical) are read from the spline of an Intamin Impulse that JAKool1 modelled in NoLimits 2 ("Intamin Impulse"; the package asks for credit). That model has 200.3 m of track and is 59.9 m high. Scaled by 0.958, it matches Possessed's published 629.9 ft and 185 ft. Each pull-up runs about 27 m out and 24 to 26 m up, with radii mostly 21 to 25 m. It is a model of the ride type, not a survey of Possessed.
 - **Station reference frames.** The off-ride video (`mKlszrH1-AQ`, 10–18 s, 26 s, 38 s, 81–85 s) shows a deep yellow truss over a stiffened box, dark roof framing, an arched orange canopy and the raised exit walkway. The station clip (`7yQ9BDrO6I4`, 2–13 s) shows handgrips, the hinged shoulder pads and seat attachment. The front-seat clip (`x1ILMAtjusc`, 1–7 s) shows the booth corner, block wall, gravel and yellow light curtains. Shelf positions, gate swing, guest routing, lighting and structural dimensions are estimates.
 - **Operator display.** The game uses a PanelView 550-style monochrome display and 800T-style hardware. The photo supports the painted zones and keypad arrangement. The precise terminal model, screen pages, assignments of F1–F5, available-action flashes and steady running lamps are simulation choices.
-- **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo, and named by the player: TROUBLE RESET (only "…BLE" shows) and RIDE ON (only "…ST" shows), plus DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
+- **Panel corrections from the player.** The long wall faces the track. The Vertical Velocity photo supplies the painted zones and positions. The player identified the top red E STOP, lower RIDE STOP, white RIDE ON and amber TEST. Both dispatch buttons are level, with 800T guards and no hinged cover.
+- **LIM placement.** In `x1ILMAtjusc`, follow the pale paired plates at 3 and 15 s. They end near the last forward portal at about 18.2 s. On the backward pass at 27.49–27.68 s, open yellow bracing appears just before the rear platform edge. The simulated span is about −8.2 to +25.2 m relative to the stationary train centre. Exact coordinates and the twelve module pairs are visual estimates. The contact calculation uses the same endpoints.
+- **Station and queue.** The 27.5–29.1 s reverse pass shows the two gated attendant posts, orange approach, covered turn and midway-side silver returns. The roof obscures the crossover. The lane count, turn geometry, slopes and Fast Lane merge are estimates. Compare `mKlszrH1-AQ` at 38 and 83 s for the canopy, fencing, paired exit gates, ramp and bins.
+- **Seatbelts.** The off-ride frame at 10.6 s and station clip around 4 s show the black webbing and bright outboard fittings. The simulated strap settles with the harness. It has no independent PLC sensor.
 - **Estimated:**
   - how closely the NoLimits pull-ups match Possessed's, the quarter-turn twist and its direction, and the station centred on the flat;
   - tower heights and member sizes, the portals on the lower pull-ups, and the column spacing;
   - the wheel and bogie details hidden inside the track, and the LIM reaction fin on each car;
-  - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing: a full train tops out 7.1 s after it starts, then every 9.2, 8.6, 8.7 and 8.8 s;
+  - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing: a full train tops out 6.7 s after it starts, then at intervals of 8.9, 8.7, 8.6 and 8.9 s;
   - the brakes, the creep speed and the E-stop behaviour.
   The last pass is capped at 66 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
 - **Operations confirmed by the player:**
-  - two attendants, one on each side; each has a cage at the back of the platform, opposite the booth;
-  - the load-side cage has the dispatch ENABLE button (it is not on the desk);
+  - two attendants, one on each side; each has a gated post at the back of the platform, opposite the booth;
+  - the load-side post has the dispatch ENABLE button (it is not on the desk);
   - the harnesses lock by themselves as they are pulled down;
   - the bins are on the exit side;
   - the all clear is a thumbs up;
   - the desk buttons are TROUBLE RESET and RIDE ON.
 - **Operations that are game assumptions:**
-  - The cages: where they sit at the back of the platform, their size, and the ENABLE push station on the load cage's front post.
+  - The size and swing of the rear gates and the exact ENABLE mounting position.
   - What the controls do:
     - ENABLE is one press after both thumbs up. Any change that breaks the ready state drops it: a gate opening, a harness coming unlocked, or the train not home. Opening the gates for the next load also drops it.
     - TROUBLE RESET clears a fault once its cause is gone.
-    - RIDE RESET re-arms the E-stop circuit after the mushrooms are pulled out.
-    - RIDE ON switches the ride back on after an E-stop or a power-off. DISPATCH needs it.
+    - RIDE RESET re-arms the E-stop circuit after the upper mushroom is pulled out.
+    - RIDE ON starts the pump and re-enables the ride after reset. TEST lights the lamps while held.
+    - Either DISPATCH button sends one request. A two-hand timing requirement has not been verified.
+    - RIDE STOP is momentary. It drops propulsion and uses the simulated station brakes without latching the E-stop circuit. High-speed brake passes trim the train until it can stop within the brake zone.
   - What each lamp means.
   - HARNESS RELEASE opens all 28 harnesses at once.
   - The PLC holds the gates shut while the train is away.

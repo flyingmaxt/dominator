@@ -52,7 +52,7 @@ id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textConten
 id('deskShow').onclick=()=>{expandDesk(false);const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('expand').hidden=id('terminal').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
 
 // ---- Views.
-const names={booth:'Booth',platform:'Platform',trackside:'Trackside',pov:'Front seat',offride:'Off-ride',follow:'Follow',free:'Orbit'}
+const names={booth:'Booth',platform:'Platform',queue:'Queue',trackside:'Trackside',pov:'Front seat',offride:'Off-ride',follow:'Follow',free:'Orbit'}
 for(const m of views){const b=document.createElement('button');b.textContent=names[m];b.dataset.mode=m;b.onclick=()=>{v.setMode(m);syncViews()};id('views').append(b)}
 function syncViews(){for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 let drag=null
@@ -95,11 +95,10 @@ function down(c){
  const s=sim,d=s.desk
  pressed.add(c.id);sound.click(c.kind)
  if(c.kind==='pb'){
-  if(c.id==='jogF'||c.id==='jogR')s.press(c.id,true)
-  else if(['dispatch','release','pump','home','troubleReset','rideOn'].includes(c.id))s.press(c.id)
+  if(c.hold)s.press(c.id,true)
+  else if(['dispatch','dispatchLeft','release','home','troubleReset','rideOn'].includes(c.id))s.press(c.id)
  }else if(c.kind==='mush'){
-  const i=+c.id.at(-1)
-  if(d.estop[i])s.pullEstop(i);else s.press(c.id)
+  if(c.id==='estop0'&&d.estop[0])s.pullEstop(0);else s.press(c.id)
  }else if(c.kind==='sel')s.turn(c.id,!d[c.id])
  else if(c.id==='reset')s.turn('reset')
  else if(c.id==='mode')s.turn('mode',d.mode==='auto'?'manual':'auto')
@@ -108,7 +107,7 @@ function down(c){
 }
 function up(c){
  pressed.delete(c.id)
- if(c.id==='jogF'||c.id==='jogR')sim.press(c.id,false)
+ if(c.hold)sim.press(c.id,false)
 }
 let deskDrag=null
 function deskPick(e){
@@ -141,7 +140,7 @@ addEventListener('keydown',e=>{
  const k=e.key.length===1?e.key.toUpperCase():e.key
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
  if(/^F?[1-5]$/.test(k)){e.preventDefault();page=Number(k.at(-1))-1;return}
- if(k==='C'&&role==='operator'){sim.pullEstop(0);sim.pullEstop(1);return}
+ if(k==='C'&&role==='operator'){sim.pullEstop(0);return}
  if(k==='E'&&role==='attendant'){if(sim.attendantEnable())sound.click('pb');return}
  const c=controls.find(c=>c.key===k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
@@ -176,15 +175,15 @@ function status(s){
  else if(!s.desk.rideOn&&s.desk.power&&!s.away){title='Ride off';hint=op?'Press RIDE ON (O).':'The booth is turning the ride back on.'}
  else if(s.away){title='Train in cycle · pass '+Math.min(5,tr.pass+1)+' of 5';hint=tr.phase==='creep'?'Creeping back to the mark.':tr.phase==='return'?'Braking back into the station.':'Launching between the spikes.'}
  else if(!s.home&&op){title='Train off its mark';hint='Turn MAN/AUTO to MAN (M), press HOME POSITION (H), then back to AUTO.'}
- else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then TROUBLE RESET.':op?'Clear the cause, then TROUBLE RESET (T). PUMP ON (P) restarts the pump.':'The operator is working the fault.'}
+ else if(s.faults.some(f=>f.active)){title='Fault: '+s.faults.find(f=>f.active).text;hint=s.tech?'Maintenance is on the way. Wait for their call, then TROUBLE RESET.':op?'Clear the cause, then TROUBLE RESET (T). RIDE ON (O) restarts the pump.':'The operator is working the fault.'}
  else if(op&&s.home&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&s.all.some(x=>!x.p&&x.locked)&&!s.all.some(x=>x.p&&!x.p.rode)){title='Harnesses closed';hint='The crew closed the empty harnesses. Press HARNESS RELEASE (R) before opening the gates for the next riders.'}
  else if(s.all.some(x=>x.locked&&x.p?.rode)){title='Train home';hint=op?'Press HARNESS RELEASE (R), then open the exit gate (X) and the entrance gates (G).':'The booth releases the harnesses.'}
  else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Close both gate selectors when the riders are seated and the platform is clear.':'Riders swapping.'}
- else if(inh.length===1&&inh[0]==='NO DISPATCH ENABLE'){title='Waiting for ENABLE';hint=role==='attendant'?(s.signals[1].state==='clear'?'Both sides are clear: press ENABLE in your cage (E) and keep the thumbs up.':'Wait in your cage for the exit side\'s thumbs up, then ENABLE.'):'The load attendant presses ENABLE in the cage once both sides give the thumbs up.'}
+ else if(inh.length===1&&inh[0]==='NO DISPATCH ENABLE'){title='Waiting for ENABLE';hint=role==='attendant'?(s.signals[1].state==='clear'?'Both sides are clear: press ENABLE at your post (E) and keep the thumbs up.':'Wait at your post for the exit side\'s thumbs up, then ENABLE.'):'The load attendant presses ENABLE at the post once both sides give the thumbs up.'}
  else if(inh.length){title='Not ready';hint=inh[0]+(s.signals.some(x=>x.state==='clear')?'':' · attendants checking harnesses')}
  else{const ok=s.signals.every(x=>x.state==='clear');title=ok?'Ready: both thumbs up':'Ready to dispatch';hint=op?(ok?'Press DISPATCH (D).':'Wait for both attendants to give the thumbs up.'):''}
- if(role==='attendant'&&s.home&&s.groupBoarded&&!s.away&&s.seats.some(row=>!row[0].checked))hint='Check each load-side harness (Row buttons), then go back to your cage and give the thumbs up.'
- if(role==='attendant'&&s.away)hint='Stay in your cage while the train is out.'
+ if(role==='attendant'&&s.home&&s.groupBoarded&&!s.away&&s.seats.some(row=>!row[0].checked))hint='Check each load-side harness (Row buttons), then go back to your post and give the thumbs up.'
+ if(role==='attendant'&&s.away)hint='Stay at your post while the train is out.'
  id('title').textContent=title;id('hint').textContent=hint
  // Event log.
  const log=id('log'),top=s.history[0]

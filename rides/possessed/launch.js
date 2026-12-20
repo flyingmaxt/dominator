@@ -15,7 +15,7 @@
 // What is estimated: car and rider masses, drag, rolling resistance, LIM
 // thrust, the speed the controller asks for on each pass, the brakes. The
 // estimates were fitted to the video timing above (a full train tops out
-// 7.1 s after it starts, then 9.2, 8.6, 8.7, 8.8 s apart), keeping every
+// 6.7 s after it starts, then 8.9, 8.7, 8.6, 8.9 s apart), keeping every
 // climb but the last below 46 m. The last pass is capped at 66 mph, not the published
 // 70 mph: with any believable losses a train at 70 mph would climb past the
 // top of a 185 ft spike, and the cap keeps an empty train (lighter, so it
@@ -27,7 +27,7 @@ export const carMass=1900,riderMass=78
 const rho=1.2
 // Drag area of the train with riders, rolling resistance of the wheels, and
 // the thrust per car whose reaction fin is over an energised stator (N).
-export const tune={CdA:6,mu:.012,limForce:6800,returnBrake:4}
+export const tune={CdA:6,mu:.012,limForce:8250,returnBrake:4}
 // Each pass through the stators: direction and the speed the controller
 // drives the train to (m/s). Pass 0 leaves the station from rest; pass 5 is
 // the return, when the stators brake the train to a creep.
@@ -42,7 +42,7 @@ export const passes=[
 export const creep=1.1
 // Brake fins in the station: friction calipers that close on the fins when
 // the train must stop. They are spring applied and opened by hydraulic
-// pressure (PUMP ON), so they close on a power loss or an E-stop.
+// pressure (RIDE ON), so they close on a power loss or an E-stop.
 export const stationBrake={from:-geo.stationHalf-2,to:geo.stationHalf+2,decel:3.2}
 
 export function trainMass(riders){return CARS*carMass+riders*riderMass}
@@ -106,7 +106,14 @@ export class Launch{
   // On the return the brake fins trim the train down to a creep.
   const trim=this.phase==='return'&&Math.abs(nv)>creep
   if((this.brake||trim)&&s>=stationBrake.from&&s<=stationBrake.to){
-   const b=(trim&&!this.brake?tune.returnBrake:stationBrake.decel)*dt
+   // Estimated brake staging. On a high-energy pass, trim only down
+   // to rollback speed until the remaining run can absorb the stop.
+   // Otherwise the train can strand just beyond the last brake on
+   // the long unpowered flat at the rear.
+   const run=dir>0?stationBrake.to-s:s-stationBrake.from
+   const decel=trim&&!this.brake?tune.returnBrake:stationBrake.decel
+   const through=this.estop&&v*v>2*decel*run
+   const b=through?Math.min(decel*dt,Math.max(0,Math.abs(nv)-4.5)):decel*dt
    nv=Math.abs(nv)<=b?0:nv-Math.sign(nv)*b
   }
   // Apex: the train has stopped climbing and starts back.

@@ -92,9 +92,9 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  </div>
  <aside>
   <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
-   <div id="keys"><kbd>D</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> pump on · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stops · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
+   <div id="keys"><kbd>D</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for lamp test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
   <div id="att" hidden><h3>Load side: seat 1 of each row</h3><div class="rows" id="attRows"></div>
-   <div class="sig"><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (cage) · E</button></div></div>
+   <div class="sig"><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (post) · E</button></div></div>
   <h3>Event log</h3><div id="log"></div>
  </aside>
 </main>
@@ -102,7 +102,7 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  <div class="eyebrow">DORNEY PARK · POSSESSED</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the desk in the booth: harness release, the gates, dispatch.</small></button>
- <button data-job="attendant">Load attendant<small>Check the load-side harness on every row, then from your cage give the thumbs up and press ENABLE.</small></button>
+ <button data-job="attendant">Load attendant<small>Check the load-side harness on every row, then from your post give the thumbs up and press ENABLE.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the ride; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
@@ -116,15 +116,15 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>
- <p>Use <b>Enlarge</b> for the full desk or <b>PanelView</b> for a close look at the terminal. Select a page with the blue F1–F5 keys or press 1–5. Use <b>Trackside</b> for a view across the train.</p>
+ <p>Use <b>Enlarge</b> for the full desk or <b>PanelView</b> for a close look at the terminal. Select a page with the blue F1–F5 keys or press 1–5. Use <b>Trackside</b> to see the belts or <b>Queue</b> to look back at the station.</p>
  <ol>
   <li>Train home: press <b>HARNESS RELEASE</b>. Turn <b>EXIT GATE</b> and <b>ENTRANCE GATES</b> to OPEN.</li>
-  <li>Riders swap. Loose articles go in the bins on the exit side. Guests pull their harness down; it locks as it goes down.</li>
-  <li>Close both gate selectors. The two attendants push and pull every harness, closing the empty ones, then walk back to their cages at the back of the platform and give you the thumbs up.</li>
-  <li>With both thumbs up, the load attendant presses <b>ENABLE</b> in the load-side cage. <b>DISPATCH</b> flashes when the PLC sees every harness locked, both gates closed, the train home, the pump running, the ride on and auto mode. It glows steadily during launch.</li>
+  <li>Riders swap. Loose articles go in the bins on the exit side. Guests pull the harness down until it locks. The belt connects to its outer edge.</li>
+  <li>Close both gate selectors. The two attendants push and pull every harness, closing the empty ones, then walk back to their posts at the back of the platform and give you the thumbs up.</li>
+  <li>With both thumbs up, the load attendant presses <b>ENABLE</b> at the load-side post. <b>DISPATCH</b> flashes when the PLC sees every harness locked, both gates closed, the train home, the pump running, the ride on and auto mode. It glows steadily during launch.</li>
   <li>Faults: clear the cause, then press <b>TROUBLE RESET</b>. E-stop: the stators drop out and the spring brakes in the station catch the train. Pull the mushroom out, turn <b>RIDE RESET</b>, press <b>RIDE ON</b>, then <b>MAN</b> and <b>HOME POSITION</b> if the train stopped off its mark.</li>
  </ol>
- <p>The desk copies the Vertical Velocity desk (the same model of ride) without its guarded second dispatch button. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
+ <p>Either guarded DISPATCH button sends the same request. Hold TEST to check lamps. RIDE STOP cuts drive and lets the train coast to the station brakes. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>
 <script>/*BUNDLE*/</script>
