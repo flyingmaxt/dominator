@@ -110,16 +110,20 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
     - **Block wall:** it runs beside the train, with a grey metal bench by the front row.
     - **Platform edge:** a yellow light-curtain post on the front column on each side, a CAUTION / DROP OFF mat across the end of the platform, and a step down to gravel.
     - **Outside the station:** the track runs between vertical aqua I-columns, under dark crossbeams with a grating catwalk on each side.
-  - **Spike tops (POV):** past each hook the track curls into a tightening yellow scroll.
-  - **Spike towers (off-ride):** the twisted spike rises beside a ladder of two big aqua tubes joined by rungs, and the curve at its foot passes between the tubes; the straight spike has an aqua lattice tower.
+  - **Track (off-ride close-ups):** a box truss over the running rails. Yellow chords and Warren webs run up both sides, with a dark grey plate along the spine face: on top over the flat track, and on the station side up the spikes.
+  - **Spike towers (off-ride):** each tower stands on the station side of its vertical, about 60% of the way up, and the track runs on alone above it.
+    - **Twisted spike:** a ladder of two aqua legs that close in from a wide base to a platform about 24 m up, joined by tube rungs. A single flanged column carries on to about 33 m, with arms out to the truss. The train passes between the legs on the pull-up.
+    - **Straight spike:** a single flanged column, reached by two very large inclined tubes that rise from the station side, one each side of the track. Short arms near the top hold the truss.
+  - **The twist** is all above the twisted spike's tower. Seen from the train, the twisting truss curls towards its end like a scroll. The tops end square, with an end plate.
+- **The track's shape:** the two pull-ups (how the curvature builds from the flat into each vertical) are read from the spline of an Intamin Impulse that JAKool1 modelled in NoLimits 2 ("Intamin Impulse"; the package asks for credit). That model has 200.3 m of track and is 59.9 m high. Scaled by 0.958, it matches Possessed's published 629.9 ft and 185 ft. Each pull-up runs about 27 m out and 24 to 26 m up, with radii mostly 21 to 25 m. It is a model of the ride type, not a survey of Possessed.
 - **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo: TROUBLE (only "…BLE" shows), LAMP TEST (only "…ST" shows) and DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
 - **Estimated:**
-  - the pull-up radius, transitions, the quarter-turn twist and its direction, the hooked tops;
-  - the support layout away from the station (the spike towers, the legs at the curves), and the column spacing;
+  - how closely the NoLimits pull-ups match Possessed's, the quarter-turn twist and its direction, and the station centred on the flat;
+  - tower heights and member sizes, the portals on the lower pull-ups, and the column spacing;
   - the wheel and bogie details hidden inside the track, and the LIM reaction fin on each car;
-  - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing (within about half a second a pass);
+  - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing: a full train tops out 7.1 s after it starts, then every 9.2, 8.6, 8.7 and 8.8 s;
   - the brakes, the creep speed and the E-stop behaviour.
-  The last pass is capped at 67 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
+  The last pass is capped at 66 mph. With believable losses a train at the published 70 mph would climb past the top of a 185 ft spike, and the cap keeps an empty train from climbing higher than a full one.
 - **Operations are game assumptions:**
   - what each lamp means, and that the harnesses lock themselves as they are pulled down;
   - that HARNESS RELEASE opens all 28 at once, and that the PLC holds the gates shut while the train is away;

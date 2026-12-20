@@ -2,9 +2,14 @@
 // suspended U shuttle. Published figures (RCDB, Coasterpedia): 629.9 ft
 // (192.0 m) of track, 185 ft (56.4 m) high, 70 mph, 90° vertical, a twisted
 // vertical spike and a straight vertical spike, one train of seven cars.
-// Everything else here (curve radius, transitions, the twist angle, the
-// hooked tops, the station height) is a reconstruction from POV and off-ride
-// video frames; see REALISM.md.
+// The shape of the two pull-ups (how the curvature builds from the flat
+// track into each vertical) comes from an Intamin Impulse modelled in
+// NoLimits 2 by JAKool1 ("Intamin Impulse", credit asked for in the
+// package): 200.3 m of track, 59.9 m high, read from its spline and scaled
+// by 0.958, which lands it on Possessed's published length and height. The
+// twist angle and where it sits (above the tower, as the off-ride video
+// shows), the station height and the scroll at the twisted top are a
+// reconstruction from POV and off-ride video frames; see REALISM.md.
 //
 // Track address s runs along the rails in metres, 0 at the middle of the
 // station, positive towards the front (twisted) spike at +x, negative towards
@@ -17,26 +22,30 @@ export const LENGTH=191.99      // 629.9 ft
 export const HEIGHT=56.39       // 185 ft, top of the structure above grade
 export const floorY=.25         // station slab above grade
 export const railY=floorY+3.32  // running rails above grade in the station
-const spine=1.25                // rails to the top of the triangular truss
-export const R=20             // pull-up radius at the foot of each spike
-const ease=4                    // curvature ramps in and out over this length
-const hookLength=6,hookAngle=.42 // each top curls back over the station side
+const spine=1.25                // rails to the top of the truss
 export const twistAngle=pi/2    // front spike: a quarter turn about the rails
 export const pitch=2.33         // car to car along the rails
 export const CARS=7,ROWS=2,ACROSS=2,SEATS=CARS*ROWS*ACROSS
+export const scale=.958         // the NoLimits model to Possessed
 
-// One half of the track from the station centre outwards, as curvature
-// against distance: flat, an eased pull-up into the vertical (curvature
-// ramps linearly to 1/R over `ease`, holds, then ramps back, turning exactly
-// a right angle), the vertical, then the hook. Solve the flat and vertical
-// lengths so the whole track is LENGTH and the rails top out just under
-// HEIGHT.
-const curveLen=R*pi/2+ease
-function half(flat,vertical){
- const k=1/R,kh=hookAngle/hookLength
- return [[flat,0,0],[ease,0,k],[curveLen-2*ease,k,k],[ease,k,0],[vertical,0,0],[hookLength,kh,kh]]
+// Curvature (radians turned per metre of the model) every metre of each
+// pull-up, from the end of the flat to the start of the vertical, smoothed
+// over three samples. Both turn a right angle; the small residue left by
+// sampling is spread over the table.
+const pullups={
+ front:[0.0067,0.0121,0.016,0.0195,0.0235,0.0276,0.0312,0.0336,0.0343,0.0343,0.0352,0.0368,0.0385,0.0392,0.0392,0.0399,0.0412,0.042,0.0423,0.0431,0.044,0.0444,0.0446,0.045,0.0456,0.0457,0.0456,0.0462,0.0463,0.0463,0.0465,0.0462,0.0468,0.0472,0.0448,0.0435,0.0437,0.0391,0.0311,0.0243,0.0195,0.0162,0.0139,0.0098,0.0037],
+ rear:[0.0045,0.01,0.0139,0.0166,0.0203,0.0249,0.0301,0.0344,0.0361,0.0365,0.0382,0.0402,0.0408,0.0401,0.0395,0.0392,0.039,0.0395,0.0411,0.0424,0.0425,0.0423,0.0426,0.0432,0.0433,0.0428,0.0421,0.0421,0.0428,0.0435,0.0444,0.0462,0.0481,0.0484,0.0496,0.054,0.0533,0.045,0.0365,0.0305,0.0267,0.0204,0.0095]
 }
-function integrate(segs,step=.02){
+// Segments [length, curvature at start, curvature at end], curvature linear
+// along each; a pull-up as one segment per sample of the table.
+function pullup(table){
+ const node=table.map((k,i)=>i?(table[i-1]+k)/2:0).concat(0)
+ // Trapezoids under the node curvatures, normalised to a right angle.
+ let sum=0;for(let i=0;i<table.length;i++)sum+=(node[i]+node[i+1])/2
+ const n=pi/2/sum
+ return table.map((k,i)=>[scale,node[i]*n/scale,node[i+1]*n/scale])
+}
+function integrate(segs,step=.01){
  const pts=[{s:0,x:0,y:railY,a:0}]
  let s=0,x=0,y=railY,a=0
  for(const [len,ka,kb] of segs){
@@ -50,39 +59,60 @@ function integrate(segs,step=.02){
  }
  return pts
 }
-export const railTop=HEIGHT-.6 // rail head under the top of the structure
-function build(){
- // The curve and hook rise the same whatever the flat and vertical are.
- const rise=integrate(half(0,0)).at(-1).y-railY
- const vertical=railTop-railY-rise
- const flat=LENGTH/2-curveLen-vertical-hookLength
- const pts=integrate(half(flat,vertical),.01)
- return {flat,vertical,curveLen,pts,total:pts.at(-1).s}
+// The same points every .01 m of s, so a lookup is a division.
+function even(pts,ds=.01){
+ const out=[],end=pts.at(-1).s
+ let j=0
+ for(let s=0;s<end+ds/2;s+=ds){
+  const u=Math.min(s,end)
+  while(j<pts.length-2&&pts[j+1].s<u)j++
+  const a=pts[j],b=pts[j+1],f=(u-a.s)/(b.s-a.s)
+  out.push({s:u,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,a:a.a+(b.a-a.a)*f})
+ }
+ return out
 }
-const H=build()
+export const railTop=HEIGHT-.6 // rail head at the top of each vertical
+// One half of the track from the station centre outwards: flat, the
+// pull-up, the vertical to the top. Both halves are half the track long and
+// top out at the same height, so the flat on each side takes up the rest.
+function half(table){
+ const curve=pullup(table)
+ const bend=integrate(curve),curveLen=bend.at(-1).s,rise=bend.at(-1).y-railY,run=bend.at(-1).x
+ const vertical=railTop-railY-rise
+ const flat=LENGTH/2-curveLen-vertical
+ const pts=even(integrate([[flat,0,0],...curve,[vertical,0,0]]))
+ return {flat,curveLen,vertical,run,rise,pts,
+  curveFrom:flat,verticalFrom:flat+curveLen,verticalTo:flat+curveLen+vertical,end:pts.at(-1).s}
+}
+const F=half(pullups.front),Rr=half(pullups.rear)
+const strip=h=>({flat:h.flat,curveLen:h.curveLen,vertical:h.vertical,run:h.run,rise:h.rise,curveFrom:h.curveFrom,verticalFrom:h.verticalFrom,verticalTo:h.verticalTo,end:h.end})
 export const geo={
- flat:H.flat,vertical:H.vertical,curveLen:H.curveLen,half:H.total,
- curveFrom:H.flat,verticalFrom:H.flat+H.curveLen,verticalTo:H.flat+H.curveLen+H.vertical,
- hookLength,hookAngle,spine,
- // The twist runs through the middle of the front vertical.
- twistFrom:H.flat+H.curveLen+4,twistTo:H.flat+H.curveLen+H.vertical-5,
+ front:strip(F),rear:strip(Rr),half:LENGTH/2,spine,
+ // The shorter flat (the station is centred on the track's length).
+ flat:Math.min(F.flat,Rr.flat),
+ // The twist starts above the tower at the front spike (about 33 m up) and
+ // is done 3 m below the top.
+ twistFrom:F.verticalFrom+(33.5-(railY+F.rise)),twistTo:F.verticalTo-3,
  // LIM stators line the flat track through the station on both sides.
- limFrom:-(H.flat-1.5),limTo:H.flat-1.5,
+ limFrom:-(Rr.flat-1.5),limTo:F.flat-1.5,
  // Station: the train stops centred on s = 0.
  stationHalf:CARS*pitch/2+1.6
 }
+// Where each pull-up starts, as an address on its own side (positive).
+geo.curveFrom=geo.flat
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-const pts=H.pts,ds=pts[1].s-pts[0].s
-function sample(u){
+function sample(u,side){
+ const pts=side.pts,ds=pts[1].s-pts[0].s
  const t=Math.max(0,Math.min(pts.length-1.0001,u/ds)),i=Math.floor(t),f=t-i
  const a=pts[i],b=pts[i+1]
  return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,a:a.a+(b.a-a.a)*f}
 }
+const sideOf=s=>s<0?Rr:F
 export function roll(s){return s>0?twistAngle*smooth((s-geo.twistFrom)/(geo.twistTo-geo.twistFrom)):0}
 // Rail centreline position, unit tangent (direction of increasing s), the
 // up vector (rails to spine) and the lateral vector, as plain arrays.
 export function frame(s){
- const m=s<0?-1:1,q=sample(Math.abs(s)),c=Math.cos(q.a),n=Math.sin(q.a)
+ const m=s<0?-1:1,q=sample(Math.abs(s),sideOf(s)),c=Math.cos(q.a),n=Math.sin(q.a)
  const p=[m*q.x,q.y,0]
  // Tangent along increasing s: front half (c, n), rear half (c, -n).
  const t=[c,m*n,0]
@@ -99,13 +129,14 @@ export function frame(s){
  return {p,t,u,b}
 }
 // Height of the rails and the slope (dy/ds) along the track.
-export function height(s){return sample(Math.abs(s)).y}
-export function slope(s){const q=sample(Math.abs(s));return (s<0?-1:1)*Math.sin(q.a)}
+export function height(s){return sample(Math.abs(s),sideOf(s)).y}
+export function slope(s){const q=sample(Math.abs(s),sideOf(s));return (s<0?-1:1)*Math.sin(q.a)}
 export function curvature(s){
  const a=Math.abs(s),h=.25
- return Math.abs(sample(a+h).a-sample(Math.max(0,a-h)).a)/(2*h)
+ const d=sideOf(s)
+ return Math.abs(sample(a+h,d).a-sample(Math.max(0,a-h),d).a)/(2*h)
 }
 // Car k (0 at the front, towards +x) centred at this track address when the
 // train is centred at s.
 export const carAt=(s,k)=>s+((CARS-1)/2-k)*pitch
-export const ends=[-geo.half,geo.half]
+export const ends=[-Rr.end,F.end]

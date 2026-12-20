@@ -16,7 +16,7 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {geo,frame,railY,floorY,CARS,carAt,pitch,height} from './track.js'
+import {geo,frame,railY,floorY,CARS,carAt,pitch,height,ends} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
 import {drawDesk,drawHMI,lamps,deskHit,screen as hmiRect} from './desk.js'
 import {path as queuePath} from './queue.js'
@@ -114,109 +114,171 @@ export function view(canvas){
  for(let i=0;i<110;i++){const t=i/110*pi*2;flora.crown(Math.cos(t)*230,-14,Math.sin(t)*200,34,30,30,260,14,[.62,.8,.52])}
  flora.build(world)
 
- // ---- Track: two running rails, the spine above them and the triangular
- // truss between, every part following the twist of the front spike.
- const trackM=M(yellow,.45,.35)
+ // ---- Track (off-ride close-ups): a box truss over the running rails,
+ // yellow chords and Warren webs on both sides, a dark grey plate along the
+ // spine face (the top on the flat, the station side on the spikes); every
+ // part follows the twist of the front spike.
+ const trackM=M(yellow,.45,.35),deckM=M(0x3a3e41,.7,.4)
  class Rail extends T.Curve{
   constructor(du,db){super();this.du=du;this.db=db}
-  getPoint(u,out=V()){const s=-geo.half+u*2*geo.half;return out.copy(P(s,this.du,this.db))}
+  getPoint(u,out=V()){const s=ends[0]+u*(ends[1]-ends[0]);return out.copy(P(s,this.du,this.db))}
  }
- const seg=Math.round(geo.half*2/.35)
- for(const [du,db,r] of [[0,-gauge,.075],[0,gauge,.075],[1.25,0,.22],[.15,-chord,.1],[.15,chord,.1]]){
-  const m=new T.Mesh(new T.TubeGeometry(new Rail(du,db),seg,r,10,false),trackM);m.castShadow=true;m.receiveShadow=true;world.add(m)
+ const seg=Math.round((ends[1]-ends[0])/.35)
+ const tw=.62 // truss half width at the chords
+ for(const [du,db,r] of [[0,-gauge,.075],[0,gauge,.075],[.16,-tw,.085],[.16,tw,.085],[1.22,-tw,.085],[1.22,tw,.085]]){
+  const m=new T.Mesh(new T.TubeGeometry(new Rail(du,db),seg,r,8,false),trackM);m.castShadow=true;m.receiveShadow=true;world.add(m)
+ }
+ // The dark plate on the spine face, as a ribbon.
+ {
+  const n=seg,pos=[],idx=[]
+  for(let i=0;i<=n;i++){const s=ends[0]+i/n*(ends[1]-ends[0]);for(const db of [-tw-.04,tw+.04])pos.push(...arr(P(s,1.3,db)))}
+  for(let i=0;i<n;i++){const a=2*i;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals()
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0x3a3e41,roughness:.7,metalness:.4,side:T.DoubleSide}));m.castShadow=true;m.receiveShadow=true;world.add(m)
  }
  {
   const truss=new T.Group();world.add(truss)
-  for(let s=-geo.half+.6;s<geo.half-.3;s+=1.5){
-   const a=arr(P(s,.15,-chord)),b=arr(P(s,.15,chord)),c=arr(P(s+.75,1.25)),c0=arr(P(s-.75,1.25))
-   beam(truss,trackM,a,b,.07,.07,{round:true})
-   beam(truss,trackM,a,c,.09,.09,{round:true});beam(truss,trackM,b,c,.09,.09,{round:true})
-   beam(truss,trackM,a,c0,.08,.08,{round:true});beam(truss,trackM,b,c0,.08,.08,{round:true})
+  const bay=1.25
+  for(let s=ends[0]+.3,i=0;s<ends[1]-.2;s+=bay,i++){
+   // Webs: a Warren diagonal each side, alternating; bottom and top cross
+   // members; the rail brackets down from the bottom chords.
+   const z=i%2?1:-1
+   for(const db of [-tw,tw]){
+    beam(truss,trackM,arr(P(s,.16,db)),arr(P(s+bay,1.22,db)),.07,.07,{round:true})
+    beam(truss,trackM,arr(P(s,.16,db)),arr(P(s,1.22,db)),.06,.06,{round:true})
+    beam(truss,trackM,arr(P(s,.16,db)),arr(P(s,0,db*gauge/tw)),.09,.07)
+   }
+   beam(truss,trackM,arr(P(s,.16,-tw)),arr(P(s,.16,tw)),.08,.08,{round:true})
+   if(i%2)beam(truss,trackM,arr(P(s,.16,-tw*z)),arr(P(s+bay,.16,tw*z)),.05,.05,{round:true})
   }
-  // LIM stators between the rails along the flat track, and the brake fins
-  // in the station.
+  // LIM stators between the rails along the flat track.
   for(let s=geo.limFrom;s<geo.limTo;s+=1.2)for(const z of [-.09,.09])B(truss,0x34383b,s,railY+.04,z,1.08,.16,.12,{r:.5,m:.5})
   batch(truss)
  }
- // The tops (POV at the top of the twisted spike): past the hook the track
- // curls into a tightening scroll, the truss tapering into it. The train
- // never runs on it.
- for(const sg of [-1,1]){
-  const f=frame(sg*geo.half),L=5.5,k0=geo.hookAngle/geo.hookLength,k1=1/.38,n=110
-  const pos=V(...f.p),dir=V(...f.t).multiplyScalar(sg),u0=V(...f.u),b0=V(...f.b),z=V(0,0,1)
-  const rails=[[],[],[]],h=L/n
-  let turn=0
-  for(let i=0;i<=n;i++){
-   const q=i/n,taper=1-.82*q,u=u0.clone().applyAxisAngle(z,sg*turn),b=b0.clone().applyAxisAngle(z,sg*turn)
-   rails[0].push(pos.clone().addScaledVector(b,-gauge*taper));rails[1].push(pos.clone().addScaledVector(b,gauge*taper));rails[2].push(pos.clone().addScaledVector(u,1.25*taper))
-   if(i%8===4){const a=arr(rails[0][i]),c=arr(rails[1][i]),t=arr(rails[2][i]);beam(world,trackM,a,c,.06,.06,{round:true});beam(world,trackM,a,t,.07,.07,{round:true});beam(world,trackM,c,t,.07,.07,{round:true})}
-   const k=k0+(k1-k0)*q*q
-   pos.addScaledVector(dir.clone().applyAxisAngle(z,sg*(turn+k*h/2)),h);turn+=k*h
-  }
-  rails.forEach((pts,i)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),n,i===2?.15:.075,8,false),trackM);m.castShadow=true;world.add(m)})
+ // Each top ends square: an end frame and a plate over the truss end.
+ for(const e of ends){
+  const f=frame(e),c=P(e,.6),dir=V(...f.t).multiplyScalar(Math.sign(e))
+  const cap=new T.Mesh(box,trackM);cap.scale.set(1.45,1.5,.14)
+  cap.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(...f.b),V(...f.u),dir))
+  cap.position.copy(c).addScaledVector(dir,.05);cap.castShadow=true;world.add(cap)
  }
 
- // ---- Supports.
+ // ---- Supports (off-ride video): aqua steel tube, flanged at the joints.
  const steel=new T.Group();world.add(steel)
- const aquaM=M(aqua,.48,.3)
- const hang=(s,top)=>{const q=P(s,1.25);beam(steel,aquaM,arr(q),[q.x,top,q.z],.32,.32,{round:true})}
- // Portal frames over the flat track outside the station: inclined legs to
- // a crosshead, a hanger down to the spine.
+ const aquaM=M(aqua,.42,.3),darkSteel=M(0x3b4044,.6,.45),concrete=M(0xb9b4aa,.85,0,null)
+ const cyl20=new T.CylinderGeometry(.5,.5,1,22),ring=new T.CylinderGeometry(.5,.5,1,22)
+ function tube(a,b,d,flanges=[]){
+  tA.set(...a);tB.set(...b)
+  const dir=tB.clone().sub(tA),len=dir.length();dir.normalize()
+  const o=new T.Mesh(cyl20,aquaM);o.scale.set(d,len,d);o.position.copy(tA).add(tB).multiplyScalar(.5)
+  o.quaternion.setFromUnitVectors(up,dir);o.castShadow=o.receiveShadow=true;steel.add(o)
+  for(const f of flanges){const r=new T.Mesh(ring,aquaM);r.scale.set(d*1.22,.08,d*1.22);r.quaternion.copy(o.quaternion);r.position.copy(tA).addScaledVector(dir,len*f);r.castShadow=true;steel.add(r)}
+  return o
+ }
+ const footing=(x,z,w=1.8)=>B(steel,concrete,x,.18,z,w,.36,w,{prof:null})
+ // The space the train sweeps: rails, truss, cars and riders' legs, sampled.
+ const swept=[]
+ for(let s=ends[0];s<=ends[1];s+=.5)for(let du=-3.9;du<=1.5;du+=.45)for(let db=-1.35;db<=1.36;db+=.45)swept.push(P(s,du,db))
+ const cell=2,grid=new Map(),key=(x,y,z)=>Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell)
+ for(const p of swept){const k=key(p.x,p.y,p.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
+ // Does a member from a to b (diameter d) come within 0.4 m of the train?
+ function blocked(a,b,d){
+  const A=V(...a),Bv=V(...b),n=Math.ceil(A.distanceTo(Bv)/.3),q=V()
+  for(let i=0;i<=n;i++){
+   q.lerpVectors(A,Bv,i/n)
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+    const list=grid.get(key(q.x+dx*cell,q.y+dy*cell,q.z+dz*cell));if(!list)continue
+    for(const p of list)if(p.distanceTo(q)<d/2+.4)return true
+   }
+  }
+  return false
+ }
  // Along the flat track outside the station (POV): vertical aqua I-columns
  // both sides, a dark crossbeam over the track, the track hung from it, a
  // grating catwalk each side.
- const darkSteel=M(0x3b4044,.6,.45)
+ const hang=(s,top)=>{const q=P(s,1.3);beam(steel,aquaM,arr(q),[q.x,top,q.z],.3,.3,{round:true})}
  const column=(x,z,top)=>{
   for(const f of [-.15,.15])B(steel,aquaM,x,top/2,z+f,.36,top,.03)
-  B(steel,aquaM,x,top/2,z,.03,top,.3);B(steel,0xb9b4aa,x,.07,z,.7,.14,.7,{prof:null})
+  B(steel,aquaM,x,top/2,z,.03,top,.3);B(steel,concrete,x,.07,z,.7,.14,.7,{prof:null})
  }
  const crossY=railY+1.95
  for(const sg of [-1,1]){
-  const xs=[station.front+.15,station.front+5.5,station.front+10.9].map(x=>sg*x)
+  const x0=station.front,x1=geo.flat+1
+  const xs=[];for(let x=x0+.15;x<=x1;x+=(x1-x0)/3)xs.push(sg*x)
   xs.forEach((x,i)=>{
-   column(x,-2.05,crossY);column(x,i?2.05:1.3,crossY)
+   column(x,-2.05,crossY);column(x,i||sg<0?2.05:1.3,crossY)
    beam(steel,darkSteel,[x,crossY+.15,-2.2],[x,crossY+.15,2.2],.3,.36);hang(x,crossY)
   })
-  const x0=sg*station.front,x1=sg*(station.front+12)
   for(const z of [-1.55,1.55]){
-   B(steel,darkSteel,(x0+x1)/2,crossY+.36,z,Math.abs(x1-x0),.05,.9)
-   beam(steel,darkSteel,[x0,crossY+1.4,z+Math.sign(z)*.43],[x1,crossY+1.4,z+Math.sign(z)*.43],.05,.05,{round:true})
-   for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x+=1.8)B(steel,darkSteel,x,crossY+.9,z+Math.sign(z)*.43,.05,1.05,.05)
+   const a=sg*x0,b=sg*x1
+   B(steel,darkSteel,(a+b)/2,crossY+.36,z,Math.abs(b-a),.05,.9)
+   beam(steel,darkSteel,[a,crossY+1.4,z+Math.sign(z)*.43],[b,crossY+1.4,z+Math.sign(z)*.43],.05,.05,{round:true})
+   for(let x=Math.min(a,b);x<=Math.max(a,b);x+=1.8)B(steel,darkSteel,x,crossY+.9,z+Math.sign(z)*.43,.05,1.05,.05)
   }
  }
- // Each spike: a mast on the station side of the vertical, arms out to the
- // spine, four inclined legs at its foot.
+ // A portal over the lower pull-up: inclined legs from both sides to a
+ // crosshead above the truss, a hanger down to the spine.
+ function portal(s){
+  const q=P(s,1.3),top=q.y+2.2,x=q.x
+  for(const z of [-1,1]){tube([x,0,z*4.2],[x,top,z*1.1],.62,[.5]);footing(x,z*4.2,1.4)}
+  tube([x,top,-1.4],[x,top,1.4],.7);hang(s,top)
+ }
+ // Spike towers on the station side of each vertical. A column to the
+ // tower top with arms to the truss; below where the pull-up crosses under
+ // it the column splits into two legs that straddle the train.
+ function arms(sg,xc,y0,y1){
+  for(let y=y0;y<=y1+.01;y+=(y1-y0)/3){
+   // The point on the spine face at this height.
+   const side=sg>0?geo.front:geo.rear
+   const s=sg*(side.verticalFrom+(y-(railY+side.rise)))
+   const q=P(s,1.3)
+   tube([xc,y,0],[q.x,q.y,0],.5);tube([xc,y-.6,0],[q.x,q.y,0],.3)
+  }
+ }
+ function platform(xc,y,w){
+  B(steel,darkSteel,xc,y,0,w,.08,w,{m:.5})
+  for(const [dx,dz,l,a] of [[0,-w/2,w,0],[0,w/2,w,0],[-w/2,0,w,1],[w/2,0,w,1]]){
+   const ax=a?0:l/2,az=a?l/2:0
+   beam(steel,M(0xd8dadb,.5,.6,null),[xc+dx-ax,y+1.1,dz-az],[xc+dx+ax,y+1.1,dz+az],.05,.05,{round:true})
+   beam(steel,M(0xd8dadb,.5,.6,null),[xc+dx-ax,y+.55,dz-az],[xc+dx+ax,y+.55,dz+az],.04,.04,{round:true})
+  }
+ }
  for(const sg of [-1,1]){
-  const xv=sg*frame(geo.verticalFrom).p[0]
-  const mx=xv-sg*3.1,twisted=sg>0
+  const side=sg>0?geo.front:geo.rear,twisted=sg>0
+  const xv=frame(sg*side.verticalFrom).p[0]
+  const xc=xv-sg*(1.3+1.05)  // column centre, clear of the spine plate
+  const top=twisted?33.5:36,merge=twisted?21:19.5,d=twisted?1.0:1.1
+  // Column to the top, flanged every few metres, a cap on top.
+  const fl=[];for(let y=merge+3;y<top;y+=4.2)fl.push((y-merge)/(top-merge))
+  tube([xc,merge,0],[xc,top,0],d,fl);B(steel,aquaM,xc,top+.05,0,d*1.15,.1,d*1.15)
+  arms(sg,xc,merge+4,top-.5)
   if(twisted){
-   // Twisted spike (off-ride): a ladder of two big aqua tubes, the track
-   // curving up between them, joined by tube rungs.
-   const top=height(geo.half)-2.5
-   for(const z of [-1.55,1.55])beam(steel,aquaM,[mx,0,z],[mx,top,z],.95,.95,{round:true})
-   for(let y=17;y<top;y+=9.5)beam(steel,aquaM,[mx,y,-1.55],[mx,y,1.55],.6,.6,{round:true})
-  }else{
-   // Straight spike: a square lattice mast.
-   const w=.75
-   for(const [dx,dz] of [[-w,-w],[w,-w],[w,w],[-w,w]])beam(steel,aquaM,[mx+dx,0,dz],[mx+dx,height(geo.half)-1.5,dz],.22,.22,{round:true})
-   for(let y=1.5;y<height(geo.half)-2;y+=2.4){
-    beam(steel,aquaM,[mx-w,y,-w],[mx+w,y+2.4,-w],.08,.08,{round:true});beam(steel,aquaM,[mx-w,y,w],[mx+w,y+2.4,w],.08,.08,{round:true})
-    beam(steel,aquaM,[mx-w,y,-w],[mx-w,y+2.4,w],.08,.08,{round:true});beam(steel,aquaM,[mx+w,y,w],[mx+w,y+2.4,-w],.08,.08,{round:true})
+   // Twisted spike (off-ride): a ladder of two legs closing in to the
+   // column, joined by tube rungs; a platform where they meet.
+   const w=4.8
+   for(const z of [-1,1]){tube([xc,0,z*w],[xc,merge,z*.35],.85,[.25,.5,.75]);footing(xc,z*w)}
+   for(const y of [3.5,8,12.5,16.5]){
+    const k=1-y/merge,z=w*k+.35*(1-k)
+    if(!blocked([xc,y,-z],[xc,y,z],.6))tube([xc,y,-z],[xc,y,z],.6,[.15,.85])
    }
+   platform(xc,merge+.4,3.2)
+  }else{
+   // Straight spike: two great inclined legs from the station side up to
+   // the column, a cross tube between them.
+   const run=11,w=5.2
+   for(const z of [-1,1]){tube([xc-sg*run,0,z*w],[xc,merge,z*.4],1.25,[.3,.62]);footing(xc-sg*run,z*w,2.2)}
+   for(const y of [5,9.5,14]){
+    const k=y/merge,x=xc-sg*run*(1-k),z=w*(1-k)+.4*k
+    if(!blocked([x,y,-z],[x,y,z],.8)){tube([x,y,-z],[x,y,z],.8,[.12,.88]);break}
+   }
+   platform(xc,merge+.4,3.4)
   }
-  for(let k=0;k<6;k++){
-   const s=sg*(geo.verticalFrom+2+k*(geo.verticalTo-geo.verticalFrom)/6)
-   const q=P(s,1.25),y=q.y
-   beam(steel,aquaM,[mx,y,0],arr(q),.36,.36,{round:true})
-  }
-  // Legs from the corners to the mast, and from the outside to the curve.
-  for(const [dx,dz] of [[-6,-6],[-6,6],[6,-6],[6,6]])beam(steel,aquaM,[mx+dx,0,dz],[mx,17,0],.5,.5,{round:true})
-  const curveMid=P(sg*(geo.curveFrom+geo.curveLen*.45),1.25)
-  beam(steel,aquaM,[curveMid.x-sg*3,0,-5],arr(curveMid),.45,.45,{round:true});beam(steel,aquaM,[curveMid.x-sg*3,0,5],arr(curveMid),.45,.45,{round:true})
-  const low=P(sg*(geo.curveFrom+2),1.25);hang(low.x,low.y+3.5)
-  beam(steel,aquaM,[low.x,0,-3.6],[low.x,low.y+3.5,-.8],.4,.4,{round:true});beam(steel,aquaM,[low.x,0,3.6],[low.x,low.y+3.5,.8],.4,.4,{round:true})
-  beam(steel,aquaM,[low.x,low.y+3.5,-1.2],[low.x,low.y+3.5,1.2],.45,.45)
-  for(const [dx,dz] of [[-6,-6],[-6,6],[6,-6],[6,6],[0,0]])B(steel,0xb9b4aa,mx+dx,.15,dz,1.5,.3,1.5,{prof:null})
+  // Caged ladder up the tower face away from the train.
+  const lz=-.95
+  beam(steel,M(0xd8dadb,.5,.6,null),[xc-sg*.7,merge+.5,lz-.2],[xc-sg*.7,top,lz-.2],.05,.05,{round:true})
+  beam(steel,M(0xd8dadb,.5,.6,null),[xc-sg*.7,merge+.5,lz+.2],[xc-sg*.7,top,lz+.2],.05,.05,{round:true})
+  // Portals over the lower pull-up.
+  for(const f of [.12,.3])portal(sg*(side.curveFrom+side.curveLen*f))
  }
  batch(steel)
 

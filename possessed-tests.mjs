@@ -11,11 +11,15 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
 // twisted, the rear straight.
 {
  const {geo,frame,height,slope,LENGTH,HEIGHT}=T
- assert(near(2*geo.half,629.9*.3048,.01),'629.9 ft of track')
+ assert(near(2*geo.half,629.9*.3048,.01)&&near(T.ends[1]-T.ends[0],629.9*.3048,.02),'629.9 ft of track')
  let top=0;for(let s=0;s<=geo.half;s+=.05)top=Math.max(top,height(s))
  assert(top<HEIGHT&&top>HEIGHT-1,'rails top out just under 185 ft')
  assert(near(height(geo.half),height(-geo.half),1e-9),'both spikes the same height')
- for(const s of [geo.verticalFrom+.5,(geo.verticalFrom+geo.verticalTo)/2,geo.verticalTo-.5])assert(near(slope(s),1,1e-3)&&near(slope(-s),-1,1e-3),'vertical at '+s)
+ for(const [side,sg] of [[geo.front,1],[geo.rear,-1]])for(const s of [side.verticalFrom+.5,(side.verticalFrom+side.verticalTo)/2,side.verticalTo-.5])assert(near(slope(sg*s),sg,1e-3),'vertical at '+sg*s)
+ // The pull-ups (shape from the NoLimits Impulse model) are broad: each
+ // runs about 27 m out and 24-26 m up, with no radius under 17 m.
+ for(const side of [geo.front,geo.rear])assert(side.run>25&&side.run<29&&side.rise>22&&side.rise<28,'pull-up '+side.run.toFixed(1)+' x '+side.rise.toFixed(1))
+ for(let s=-95;s<95;s+=.5)assert(T.curvature(s)<1/17,'radius at '+s)
  // Unit, orthogonal frames everywhere.
  for(let s=-geo.half;s<=geo.half;s+=1.7){
   const {t,u,b}=frame(s),dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2]
@@ -27,8 +31,10 @@ const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
  assert(near(height(0),T.railY)&&near(height(geo.stationHalf),T.railY)&&frame(0).u[1]===1)
  // Twisted front spike: the rails roll a quarter turn on the way up; the
  // rear spike never rolls.
- assert(near(T.roll(geo.verticalTo),T.twistAngle)&&T.roll(-geo.verticalTo)===0&&T.roll(0)===0)
- assert(frame(-geo.verticalTo).u[2]===0&&Math.abs(frame(geo.verticalTo).u[2])>.99)
+ assert(near(T.roll(geo.front.verticalTo),T.twistAngle)&&T.roll(-geo.rear.verticalTo)===0&&T.roll(0)===0)
+ assert(frame(-geo.rear.verticalTo).u[2]===0&&Math.abs(frame(geo.front.verticalTo).u[2])>.99)
+ // The twist is all above the front tower (about 33 m up).
+ assert(height(geo.twistFrom)>33&&T.roll(geo.twistFrom-.5)===0,'twist above the tower')
  assert(geo.limFrom<-geo.stationHalf&&geo.limTo>geo.stationHalf,'stators run through the station')
 }
 

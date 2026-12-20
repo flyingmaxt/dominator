@@ -14,7 +14,7 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
   - **Seats and harnesses:** seats mounted on the legs, grey domes beside the head. The open angle of `harnessOpen` (2.2 rad) is passed to `poseRider` as `turn`.
   - **Bogies:** at the car joints. The chord tubes moved inboard of the rails so the road wheels clear them.
   - **Station front:** the corrugated booth with a rounded corner, light curtains, the drop-off mat, gravel, and the vertical aqua I-column corridor with catwalks.
-  - **Spikes:** scroll curls at the tops and the twin-tube tower at the twisted spike.
+  - **Spikes:** pull-ups from the NoLimits Impulse model (track.js `pullups`), towers about 60% of the way up (a ladder A-frame at the twisted spike, an inverted-Y column at the straight spike), the twist above the tower, square tops.
   - **Debug camera:** `view.aim(from, at, fov)` fixes the camera for comparison shots.
 - Not yet: the player's confirmation of Possessed procedures (crew size, who checks which seat, hand signals, gate and harness logic), rider issues, a guest view.
 

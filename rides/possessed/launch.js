@@ -14,8 +14,9 @@
 //    when the video ends).
 // What is estimated: car and rider masses, drag, rolling resistance, LIM
 // thrust, the speed the controller asks for on each pass, the brakes. The
-// estimates were fitted to the video timing above (within about half a
-// second a pass). The last pass is capped at 67 mph, not the published
+// estimates were fitted to the video timing above (a full train tops out
+// 7.1 s after it starts, then 9.2, 8.6, 8.7, 8.8 s apart), keeping every
+// climb but the last below 46 m. The last pass is capped at 66 mph, not the published
 // 70 mph: with any believable losses a train at 70 mph would climb past the
 // top of a 185 ft spike, and the cap keeps an empty train (lighter, so it
 // accelerates harder) from climbing higher than a full one.
@@ -26,16 +27,16 @@ export const carMass=1900,riderMass=78
 const rho=1.2
 // Drag area of the train with riders, rolling resistance of the wheels, and
 // the thrust per car whose reaction fin is over an energised stator (N).
-export const tune={CdA:6,mu:.012,limForce:6200,returnBrake:4}
+export const tune={CdA:6,mu:.012,limForce:6800,returnBrake:4}
 // Each pass through the stators: direction and the speed the controller
 // drives the train to (m/s). Pass 0 leaves the station from rest; pass 5 is
 // the return, when the stators brake the train to a creep.
 export const passes=[
  {dir:1,v:16},
  {dir:-1,v:23},
- {dir:1,v:24.8},
- {dir:-1,v:25.7},
- {dir:1,v:29.9},
+ {dir:1,v:26.9},
+ {dir:-1,v:26.9},
+ {dir:1,v:29.5},
  {dir:-1,v:0,ret:true}
 ]
 export const creep=1.1
