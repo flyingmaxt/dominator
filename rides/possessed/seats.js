@@ -1,11 +1,18 @@
 // Possessed seat coordinates match engine/rider-pose. +Z is forward.
 // Section outlines below are (forward, height), in metres. The off-ride
 // close-up at 10 s shows the stepped shell, curved rim and separate pan.
+// Proportions follow the seated rider in row 14 at 12.5 s (mKlszrH1-AQ):
+// the grey domes and the harness hinge sit at shoulder height, beside the
+// jaw, and the top of the back stops just below the rider's head.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {tongue as threadPath} from '../../engine/rider-pose.js'
 
 const V=(...p)=>new T.Vector3(...p),half=Math.PI/2
+// The harness hinge in seat space, and the grips the riders hold.
+export const hinge=V(0,1.48,.105)
+export const harnessPose={hinge,gripCentre:d=>V(.208*d,-.207,.524),gripAxis:()=>V(0,-.89,.45),tongue:threadPath}
 const plum=0x491438,vinyl=0x672167,rim=0x883ca0,black=0x24152a,frame=0xc51e54,orange=0xff7709
 // Bake one stationary bucket and one moving restraint. All 28 seats share
 // the geometry, including the separate steel surfaces.
@@ -41,33 +48,34 @@ export function seatKit(){
   const curve=new T.CatmullRomCurve3(path.map(([z,y])=>V(x,y,z)))
   put(p,new T.TubeGeometry(curve,20,r,8),c)
  }
- profile(plum,[[-.055,.78],[.02,.67],[.16,.67],[.25,.79],[.23,1.1],[.14,1.43],[.14,1.81],[.05,1.89],[-.065,1.8]],0,.46,.044)
- pad(body,vinyl,0,1.285,.121,.5,.86,.159,.077,-.12)
- pad(body,vinyl,0,1.787,.096,.386,.355,.185,.09,-.08)
+ profile(plum,[[-.055,.78],[.02,.67],[.16,.67],[.25,.79],[.23,1.1],[.14,1.321],[.14,1.6],[.05,1.68],[-.065,1.59]],0,.46,.044)
+ pad(body,vinyl,0,1.18,.121,.5,.65,.159,.077,-.12)
+ pad(body,vinyl,0,1.593,.096,.386,.324,.185,.09,-.08)
  pad(body,black,0,.745,.392,.48,.13,.51,.06,-.1)
  pad(body,vinyl,0,.844,.392,.51,.108,.54,.053,-.085)
  pin(body,frame,0,.63,.23,.024,.56)
  pin(body,frame,0,.63,.57,.024,.56)
- pin(body,steel,0,1.69,.105,.064,.656)
+ pin(body,steel,0,hinge.y,hinge.z,.064,.656)
  for(const d of [-1,1]){
   const x=d*.264
-  profile(plum,[[.02,1.9],[.166,1.86],[.205,1.62],[.288,1.38],[.16,1.16],[.151,.991],[.076,.947],[.007,1.04],[-.035,1.72]],x,.054,.022)
-  tube(body,rim,d*.292,[[.052,1.921],[.172,1.862],[.206,1.59],[.338,1.349],[.249,1.134],[.252,.98],[.385,.908],[.602,.931],[.69,.861],[.656,.731]],.036)
+  profile(plum,[[.02,1.69],[.166,1.65],[.205,1.437],[.288,1.291],[.16,1.156],[.151,.991],[.076,.947],[.007,1.04],[-.035,1.51]],x,.054,.022)
+  tube(body,rim,d*.292,[[.052,1.711],[.172,1.652],[.206,1.419],[.338,1.272],[.249,1.134],[.252,.98],[.385,.908],[.602,.931],[.69,.861],[.656,.731]],.036)
   tube(body,plum,x,[[.612,.62],[.653,.781],[.598,.857],[.42,.835],[.174,.778],[.159,.682],[.201,.61]],.028)
   pad(body,black,x,.907,.511,.062,.028,.235,.009,-.08)
   for(const z of [.407,.596])pad(body,steel,x,.878,z,.081,.082,.05,.009,.24)
   // Hinge carrier, bright inspection plate and the two clamp studs.
-  pad(body,frame,d*.292,1.51,.105,.115,.172,.255,.021)
-  pad(body,steel,d*.303,1.61,.105,.082,.078,.234,.012)
-  for(const z of [.036,.174])pin(body,steel,d*.348,1.602,z,.015,.018)
-  pin(body,black,d*.316,1.69,.105,.121,.062)
-  put(body,new T.SphereGeometry(1,16,10).scale(.055,.113,.113),steel,d*.338,1.69,.105)
-  pin(body,black,d*.392,1.69,.105,.015,.008)
-  pin(body,steel,d*.397,1.69,.105,.007,.009)
-  for(const y of [1.443,1.546])pin(body,steel,d*.35,y,.168,.011,.012)
-  pin(body,steel,d*.286,1.31,.205,.024,.065)
+  const hy=hinge.y,hz=hinge.z
+  pad(body,frame,d*.292,hy-.18,hz,.115,.172,.255,.021)
+  pad(body,steel,d*.303,hy-.08,hz,.082,.078,.234,.012)
+  for(const z of [.036,.174])pin(body,steel,d*.348,hy-.088,z,.015,.018)
+  pin(body,black,d*.316,hy,hz,.121,.062)
+  put(body,new T.SphereGeometry(1,16,10).scale(.055,.113,.113),steel,d*.338,hy,hz)
+  pin(body,black,d*.392,hy,hz,.015,.008)
+  pin(body,steel,d*.397,hy,hz,.007,.009)
+  for(const y of [hy-.247,hy-.144])pin(body,steel,d*.35,y,.168,.011,.012)
+  pin(body,steel,d*.286,1.248,.205,.024,.065)
   // A slim waist below the thick shoulder pad, then a rolled lap end.
-  const path=new T.CatmullRomCurve3([[.2,0,0],[.203,.047,.176],[.205,.021,.32],[.203,-.091,.41],[.19,-.282,.425],[.179,-.446,.452],[.161,-.552,.42]].map(([x,y,z])=>V(d*x,y,z)))
+  const path=new T.CatmullRomCurve3([[.2,0,0],[.203,.047,.176],[.205,.021,.32],[.203,-.056,.41],[.19,-.172,.425],[.179,-.273,.452],[.161,-.342,.42]].map(([x,y,z])=>V(d*x,y,z)))
   const geo=new T.TubeGeometry(path,24,1,12),pos=geo.attributes.position
   for(let i=0;i<pos.count;i++){
    const t=Math.floor(i/13)/24,q=path.getPointAt(t),n=V().fromBufferAttribute(pos,i).sub(q)
@@ -76,10 +84,10 @@ export function seatKit(){
   }
   geo.computeVertexNormals();put(bar,geo,orange)
   pin(bar,vinyl,d*.221,0,0,.062,.14)
-  tube(bar,steel,d*.208,[[.415,-.157],[.472,-.171],[.496,-.25],[.551,-.428],[.545,-.465],[.449,-.49]],.013)
+  tube(bar,steel,d*.208,[[.415,-.096],[.472,-.105],[.496,-.153],[.551,-.262],[.545,-.284],[.449,-.299]],.013)
  }
- pad(bar,orange,0,-.546,.423,.403,.105,.115,.05)
- pad(bar,black,0,-.585,.436,.128,.055,.106,.02)
+ pad(bar,orange,0,-.336,.423,.403,.105,.115,.05)
+ pad(bar,black,0,-.375,.436,.128,.055,.106,.02)
  bake(body);bake(bar)
  // Only the outer rim of each pair has a belt. The tongue travels
  // with the orange restraint and the loose buckle falls back on the pan.
@@ -94,7 +102,7 @@ export function seatKit(){
    const o=new T.Mesh(geo,mat);parent.add(o);o.castShadow=o.receiveShadow=true;return o
   }
   const tongue=piece(trim,harness)
-  tongue.position.set(side*.204,-.577,.438)
+  tongue.position.set(side*.204,-.367,.438)
   const bracket=piece(clasp);bracket.position.copy(anchor)
   bracket.rotation.x=.32
   const strap=[piece(web,root,nylon),piece(web,root,nylon)]

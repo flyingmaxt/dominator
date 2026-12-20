@@ -3,7 +3,8 @@ import {lookFor,standPose,walkPose,idle,blendHands} from './people.js'
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 
 // Seat space for an over-the-shoulder harness seat: hips over the pan near
-// y .95, the harness hinge at (0, 1.69, .105), legs hanging forward (+z).
+// y .95, the harness hinge at (0, 1.69, .105) unless the ride's harness
+// gives its own, legs hanging forward (+z).
 const V=(...a)=>new Vector3(...a),pi=Math.PI
 // Solve the two arm segments about an outward elbow pole. Targets use
 // the same hinge and belt transforms as the seat hardware, in seat space.
@@ -12,6 +13,7 @@ export function tongue(q,side=0){
  return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
 }
 // A ride can supply the profile of its own moving grips and buckle.
+const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
  gripAxis:()=>V(0,-.95,.31),
@@ -54,7 +56,7 @@ export function poseRider(fig,o){
   const closed=smooth(((b?.bar??o.bar)-.67)/.28)
   const hold=Math.max(b?.reach||0,closed)*(1-w)
   const on=hold*(1-attach*(d>0?1:0))
-  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(V(0,1.69,.105)).sub(off)
+  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge).sub(off)
   const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
   if(attach&&d>0)lap.lerp(harness.tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)

@@ -2,7 +2,16 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed hydraulic restraints and car spacing
+## Latest session — Possessed seat size
+
+- **Row spacing kept, seats resized.** The player felt the rows were too close. Measured against the seated rider in row 14 (`mKlszrH1-AQ`, 12.5 s), the rows are about 1.35–1.5 m apart, so `rowPitch` stays 1.52 m. The seats were oversized.
+  - The harness hinge and grey domes moved from 1.69 to 1.48 m in seat space (`hinge` in `seats.js`), at shoulder height beside the jaw.
+  - The back, rim and headrest now end about 1.75 m up, just below a seated rider's head.
+  - The harness bar, grip tube, lap pads and belt tongue were refitted so their lower ends stay where they were.
+- **Rider pose.** `engine/rider-pose.js` takes an optional `harness.hinge` (the default stays (0, 1.69, .105), so Demon Drop and Dominator are unchanged). Possessed passes `harnessPose` from `seats.js`.
+- **Checks.** The seat test checks the back height and hinge range. The open-pad clearance uses the exported hinge. Compare side views with `view.aim` against the 12.5 s frame.
+
+## Earlier session — Possessed hydraulic restraints and car spacing
 
 - **Restraints.** The player corrected the mechanism to hydraulic. This supersedes all earlier Possessed references to ratchets. In `sim.js`, a partial pull holds at any point, but only a seated harness proves locked. Loss of release power stops outward travel. After restoring power, issue HARNESS RELEASE again. The pump and contact timing are simulation choices. The four former restraint clicks were removed. Keep the separate recorded dispatch contact clack in `sound.js`.
 - **Train.** Compare rows 12–14 in `mKlszrH1-AQ` at 10.01 and 14.95 s. In `track.js`, `rowPitch` is estimated at 1.52 m. Keep seat transforms, row numbering, cameras, gates, attendant stops, station contacts and the shared trucks driven by the same dimensions. The station extends to clear the end rows. Its rear stator boundary follows the rear truck. The jog still starts about 11.4 m from home.

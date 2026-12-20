@@ -472,7 +472,7 @@ for(const role of ['attendant','unload']){
 // The seat kit has two reusable assemblies. Hinge and grip distances
 // match the seat-space targets used by engine/rider-pose.
 {
- const {seatKit}=await import('./rides/possessed/seats.js')
+ const {seatKit,hinge}=await import('./rides/possessed/seats.js')
  const {body,bar,belt}=seatKit()
  for(const d of [-1,1]){
   const strap=belt(d,bar.clone())
@@ -496,7 +496,11 @@ for(const role of ['attendant','unload']){
  const {Box3}=await import('three')
  const b=new Box3().setFromObject(bar)
  assert(b.min.x<-.208&&b.max.x>.208&&b.max.z>.524)
+ // The back stops below a seated rider's head (pan top .9, head about
+ // 1.79); the domes sit at shoulder height.
+ assert(new Box3().setFromObject(body).max.y<1.76)
+ assert(hinge.y>1.42&&hinge.y<1.54)
  bar.rotation.x=-2.2
- assert(new Box3().setFromObject(bar).max.y+1.69<3.49-1.02,'open pad clears the spine')
+ assert(new Box3().setFromObject(bar).max.y+hinge.y<3.49-1.02,'open pad clears the spine')
 }
 console.log('possessed tests passed')

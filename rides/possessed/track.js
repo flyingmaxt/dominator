@@ -26,7 +26,9 @@ const spine=1.25                // rails to the top of the truss
 export const twistAngle=pi/2    // front spike: a quarter turn about the rails
 // In the side view at 10 s (mKlszrH1-AQ) the hinge spacing across
 // the joint at rows 12/13 matches that within rows 13/14. Estimated
-// scale from the seat depth and spine height, in metres.
+// scale from the seat depth and spine height, in metres. Checked against
+// the seated rider in row 14 at 12.5 s (head, shoes, seated height): the
+// rows are about 1.35 to 1.5 m apart, so 1.52 m is not too close.
 export const rowPitch=1.52
 export const pitch=2*rowPitch
 export const rowOffset=r=>(r&1?-.5:.5)*rowPitch

@@ -14,7 +14,7 @@
 import * as T from 'three'
 import {platform as buildPlatform,girderEnd} from './station.js'
 import {restraintContacts} from './contacts.js'
-import {seatKit} from './seats.js'
+import {seatKit,hinge,harnessPose} from './seats.js'
 import {swing} from './gates.js'
 import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
@@ -497,7 +497,7 @@ export function view(canvas){
  })
  const inkM=M(0x191316,.62,.1,null),frameM=M(magenta,.32,.19),kit=seatKit()
  const wheelM=M(0x9e998e,.75,0,null),hubM=M(0xc4c8cb,.35,.8,null),greyM=M(0xbcc0c3,.35,.7,null),finM=M(0xa9aeb2,.4,.7,null),footM=M(0xf2c21a,.5,.1)
- const hingeY=1.69,spineTop=-.62,spineBot=-1.02,carLen=pitch-.16
+ const spineTop=-.62,spineBot=-1.02,carLen=pitch-.16
  const legDepth=.255,legWidth=.43,fillet=.3,legLen=1.46
  const legGeo=(()=>{
   const d=legDepth/2,sh=new T.Shape()
@@ -607,7 +607,7 @@ export function view(canvas){
     const seat=new T.Group();seat.position.set(rx,-seatDrop,seatZ(a));seat.rotation.y=pi/2;car.add(seat)
     seat.add(kit.body.clone())
     const harness=kit.bar.clone()
-    harness.position.set(0,hingeY,.105);harness.userData.keep=true;seat.add(harness)
+    harness.position.copy(hinge);harness.userData.keep=true;seat.add(harness)
     const belt=kit.belt(a?-1:1,harness)
     seat.add(belt.root)
     seats.push({seat,harness,belt,row,a})
@@ -740,7 +740,7 @@ export function view(canvas){
    f.root.visible=!!show&&!(mode==='pov'&&r===0&&a===seatPick)
    if(show){
     const walk=p.st==='sitting'?1-smooth((t-p.sitAt)/.9):0
-    poseRider(f,{p,ticket:p.id,t,bar:1-x.h,turn:-x.h*harnessOpen,walk,g,lean:0,look:0,moving:false,phase:0})
+    poseRider(f,{p,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn:-x.h*harnessOpen,walk,g,lean:0,look:0,moving:false,phase:0})
    }
   }
   // Guests off the train.
