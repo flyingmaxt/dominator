@@ -12,7 +12,9 @@ const axisX=V(1,0,0)
 export function tongue(q,side=0){
  return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
 }
-// A ride can supply the profile of its own moving grips and buckle.
+// A ride can supply the profile of its own moving grips and buckle, and
+// for a seat with a crotch horn, the seated feet's spread (feet, in m
+// either side) and the knees' outward pole (splay).
 const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
@@ -46,9 +48,9 @@ export function poseRider(fig,o){
  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
  const legs={},arms={}
  for(const [k,d] of [['L',1],['R',-1]]){
-  seatFoot.set(d*.13,.47,.78).sub(off)
+  seatFoot.set(d*(harness.feet??.13),.47,.78).sub(off)
   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
-  legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*.08,.7*(1-w),1).normalize(),toe:.25*(1-w)}
+  legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w)}
   const b=o.slot,attach=b?.thread||0
   const turn=o.turn??(o.bar-1)*1.34
   // Stay in contact at the actual angle, including a short ratchet stop

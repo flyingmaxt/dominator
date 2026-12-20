@@ -602,6 +602,19 @@ for(const role of ['attendant','unload']){
  // Closed on an empty seat, the yoke reaches down to the seat pan (pan
  // top about .9, hinge 1.48) as on the off-ride footage.
  assert(b.min.y<-.52&&b.min.y>-.58,'harness length')
+ // The player's Wicked Twister photo (the same Intamin seat): a crotch
+ // lobe hangs from the middle of the U, and the front of the pan rises in a
+ // horn between two leg wells.
+ {
+  const {Raycaster,Vector3}=await import('three')
+  const ray=new Raycaster(),down=new Vector3(0,-1,0)
+  const top=(o,x,z)=>{ray.set(new Vector3(x,3,z),down);return ray.intersectObject(o,true)[0]?.point.y??-9}
+  const low=(x,z)=>{ray.set(new Vector3(x,-3,z),new Vector3(0,1,0));return ray.intersectObject(bar,true)[0]?.point.y??9}
+  bar.updateMatrixWorld(true);body.updateMatrixWorld(true)
+  assert(low(0,.35)<low(.12,.35)-.04,'crotch lobe below the U')
+  assert(top(body,0,.6)>top(body,.17,.6)+.04,'horn between the leg wells')
+  assert(top(body,0,.6)<1.0,'horn stays below the lap')
+ }
  // The back stops below a seated rider's head (pan top .9, head about
  // 1.79); the domes sit at shoulder height.
  assert(new Box3().setFromObject(body).max.y<1.76)

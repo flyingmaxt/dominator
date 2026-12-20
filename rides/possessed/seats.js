@@ -14,10 +14,14 @@ const V=(...p)=>new T.Vector3(...p),half=Math.PI/2
 // is modelled fully down, as it closes on an empty seat; a rider stops it
 // higher, on the lap (the view turns it up by the rider's stop angle).
 export const hinge=V(0,1.48,.105)
-export const harnessPose={hinge,gripCentre:d=>V(.2*d,-.3,.487),gripAxis:()=>V(0,-.99,.1),tongue:threadPath}
-// The webbing hangs from the outer face of each leg and clips into the
-// rear steel bracket on the pan (off-ride close-ups at 10.6 and 100 s).
-export const beltAnchor=d=>V(.252*d,-.405,.398)
+// The centre of each harness leg, either side of the seat's centreline.
+export const legX=.155
+// Riders straddle the horn at the front of the pan, knees a little apart.
+export const harnessPose={hinge,gripCentre:d=>V(legX*d,-.3,.487),gripAxis:()=>V(0,-.99,.1),tongue:threadPath,feet:.21,splay:.36}
+// The webbing hangs from a fitting on the outer face of each leg and clips
+// into the rear steel bracket on the pan (off-ride close-ups at 10.6 and
+// 100 s, and the player's Wicked Twister photo).
+export const beltAnchor=d=>V(.224*d,-.405,.398)
 export const beltReceiver=d=>V(.276*d,.912,.407)
 const plum=0x491438,vinyl=0x672167,rim=0x883ca0,black=0x24152a,frame=0xc51e54,orange=0xff7709
 // Bake one stationary bucket and one moving restraint. All 28 seats share
@@ -59,6 +63,14 @@ export function seatKit(){
  pad(body,vinyl,0,1.593,.096,.386,.324,.185,.09,-.08)
  pad(body,black,0,.745,.392,.48,.13,.51,.06,-.1)
  pad(body,vinyl,0,.844,.392,.51,.108,.54,.053,-.085)
+ // The crotch horn: the front of the pan rises between the thighs, with a
+ // leg well either side (the player's Wicked Twister photo; the off-ride
+ // frame at 10 s shows it beyond the near rim).
+ {
+  const sh=new T.Shape([[.49,.86],[.54,.875],[.58,.9],[.615,.925],[.635,.93],[.645,.915],[.645,.875],[.62,.84],[.49,.83]].map(([z,y])=>new T.Vector2(-z,y)))
+  const g=new T.ExtrudeGeometry(sh,{depth:.1,bevelSize:.045,bevelThickness:.045,bevelSegments:6,curveSegments:8})
+  put(body,g.rotateY(half),vinyl,-.05)
+ }
  pin(body,frame,0,.63,.23,.024,.56)
  pin(body,frame,0,.63,.57,.024,.56)
  pin(body,steel,0,hinge.y,hinge.z,.064,.656)
@@ -82,30 +94,38 @@ export function seatKit(){
   pin(body,steel,d*.286,1.248,.205,.024,.065)
   pin(bar,vinyl,d*.221,0,0,.062,.14)
   // Silver grip loop on the front face of each leg.
-  tube(bar,steel,d*.2,[[.41,-.165],[.462,-.18],[.487,-.24],[.487,-.36],[.462,-.425],[.41,-.44]],.013)
+  tube(bar,steel,d*legX,[[.41,-.165],[.462,-.18],[.487,-.24],[.487,-.36],[.462,-.425],[.41,-.42]],.013)
  }
- // One moulded orange yoke: a flat-topped bar over each shoulder, a long
- // straight leg down the chest and one rounded U across the lap. The off-ride
- // close-ups (10.6 s side, 53 s front) show no separate lap bar or crotch
- // block. Outline (forward, up) from the hinge, fully down on an empty seat.
+ // One moulded orange yoke, after the player's photo of the same Intamin
+ // seat and harness on Wicked Twister. The off-ride close-ups (10.6 s side,
+ // 53 s front) give the length.
+ //   - A broad pad over each shoulder, then a straight leg about 12 cm wide
+ //     down the chest, with a steel grip on its front face.
+ //   - The legs, about 19 cm apart, join in one thick U across the lap.
+ //   - A rounded crotch lobe hangs from the bottom of the U; it sits behind
+ //     the raised horn at the front of the pan.
+ // Outline (forward, up) from the hinge, fully down on an empty seat; the
+ // leg ends are hidden inside the U.
  const leg=[[-.05,-.06],[-.065,.02],[-.03,.085],[.06,.11],[.2,.115],[.32,.104],[.385,.08],[.415,.03],[.424,-.04],
-  [.426,-.17],[.421,-.31],[.41,-.42],[.395,-.48],[.37,-.522],[.34,-.535],[.305,-.522],[.283,-.485],[.271,-.41],
+  [.426,-.17],[.424,-.31],[.42,-.4],[.41,-.44],[.38,-.46],[.3,-.46],[.278,-.44],[.271,-.41],
   [.27,-.25],[.275,-.12],[.258,-.06],[.215,-.036],[.12,-.03],[.04,-.045]]
  for(const d of [-1,1]){
   const sh=new T.Shape(leg.map(([z,y])=>new T.Vector2(-z,y)))
-  const g=new T.ExtrudeGeometry(sh,{depth:.056,bevelSize:.022,bevelThickness:.022,bevelOffset:-.022,bevelSegments:3,curveSegments:6})
-  put(bar,g.rotateY(half),orange,d*.2-.028)
+  const g=new T.ExtrudeGeometry(sh,{depth:.06,bevelSize:.03,bevelThickness:.03,bevelOffset:-.03,bevelSegments:4,curveSegments:6})
+  put(bar,g.rotateY(half),orange,d*legX-.03)
  }
- // The U across the lap, seen from the front: outer bottom at the leg
- // ends, the opening rounded above it.
- const u=new T.Shape(),k=28,arc=(r,h,i)=>[-r*Math.cos(Math.PI*i/k),-.38-h*Math.sin(Math.PI*i/k)]
- u.moveTo(-.25,-.3)
- for(let i=0;i<=k;i++)u.lineTo(...arc(.25,.155,i))
- u.lineTo(.25,-.3);u.lineTo(.15,-.3)
- for(let i=k;i>=0;i--)u.lineTo(...arc(.15,.055,i))
- u.lineTo(-.15,-.3)
- const lap=new T.ExtrudeGeometry(u,{depth:.09,bevelSize:.022,bevelThickness:.022,bevelOffset:-.022,bevelSegments:3,curveSegments:6})
- put(bar,lap,orange,0,0,.296)
+ // The U across the lap, seen from the front. Its outer edge continues
+ // the legs' outer faces, and the slot between the legs closes in a round
+ // above it. The round lobe is about 18 cm wide and hangs 6 cm below the U.
+ const u=new T.Shape(),k=56,lobe=x=>Math.abs(x)<.09?-.47-.09*Math.sqrt(1-(x/.09)**2):0
+ const arc=(r,h,i)=>{const x=-r*Math.cos(Math.PI*i/k);return [x,Math.min(-.36-h*Math.sin(Math.PI*i/k),lobe(x))]}
+ u.moveTo(-.215,-.3)
+ for(let i=0;i<=k;i++)u.lineTo(...arc(.215,.14,i))
+ u.lineTo(.215,-.3);u.lineTo(.095,-.3)
+ for(let i=k;i>=0;i--)u.lineTo(-.095*Math.cos(Math.PI*i/k),-.36-.06*Math.sin(Math.PI*i/k))
+ u.lineTo(-.095,-.3)
+ const lap=new T.ExtrudeGeometry(u,{depth:.092,bevelSize:.03,bevelThickness:.03,bevelOffset:-.03,bevelSegments:4,curveSegments:6})
+ put(bar,lap,orange,0,0,.304)
  bake(body);bake(bar)
  // Only the outer rim of each pair has a belt. The webbing hangs from the
  // harness leg; its tongue clips into a receiver on the rear pan bracket.

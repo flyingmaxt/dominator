@@ -14,7 +14,7 @@
 import * as T from 'three'
 import {platform as buildPlatform,girderEnd} from './station.js'
 import {restraintContacts} from './contacts.js'
-import {seatKit,hinge,harnessPose} from './seats.js'
+import {seatKit,hinge,harnessPose,legX} from './seats.js'
 import {swing} from './gates.js'
 import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
@@ -638,7 +638,7 @@ export function view(canvas){
  // ---- Hands on the restraint.
  // Points on the harness (bar space, fully down) and the webbing, for the
  // simulated crew's hands and the player's arm.
- const barTop=a=>V((a?-1:1)*.2,.115,.22),barFront=a=>V((a?-1:1)*.2,-.1,.43)
+ const barTop=a=>V((a?-1:1)*legX,.115,.22),barFront=a=>V((a?-1:1)*legX,-.1,.43)
  const tmpA=V(),tmpB=V()
  function grip(sc,part,a,out){
   sc.seat.updateWorldMatrix(true,true)
