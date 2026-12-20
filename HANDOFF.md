@@ -2,7 +2,26 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed harness shape and hands-on attendant checks
+## Latest session — Possessed safety systems from the Vertical Velocity video
+
+The player supplied the Vertical Velocity control-system walkthrough and asked for its safety systems and sounds. REALISM.md lists what the narration says, the timestamps and which parts are assumptions for Possessed.
+
+- **No station brakes (`launch.js`).** `stationBrake` and the `stuck` phase are gone. `brakeRun` (from `stationHalf+1` to `limTo`, decel 6.5 scaled by cars over it) holds a stopped train; `inBrakeRun` reports it. A stop sets `estop`, drops `limOn` and lets the train coast. A friction rule stops it where gravity cannot overcome rolling friction, so a slow train can stop on the level.
+- **Hold to run.** The `drive` phase follows `hold`: it limits speed to `creep` from inside the station and to `drive.max` (2.2 m/s) from outside, and brakes when released. Passing the mark too fast sets `missed`. The swing sensor at `sensorAt` records station passes in `swings`, shown as S1–S5 on the HMI.
+- **`sim.js`:**
+  - `run` is the auto-cycle state. `halt(kind,text)` covers E STOP, RIDE STOP (`'QuickStop on OP1 pressed'`, then auto park), light curtains, faults, power and the key. It clears `run`, lifts the pins on a moving train and records a `stop`.
+  - `startAuto()` (key `U` to START AUTO) refuses with the circuit open, the ride off, a fault active or the train moving. Otherwise it plays the horn (`hornBeeps`: 8 beeps 1.22 s apart, 14 with growing gaps after an e-stop or first start), then sets `run` and `system='auto'`.
+  - After an e-stop or curtain stop, recovery is hold-to-run. `recovering` lights the DISPATCH buttons; the train drives only while the operator holds DISPATCH and the load attendant holds ENABLE at the post (`attendantHold`, key E). The AI lets go inside the station if it comes in fast.
+  - `curtains` sit at each platform end. A blocked curtain, which a lost loose article can cause during `passStep()`, trips `breakCurtain`. Only `troubleReset('supervisor')` clears it; `serviceStep()` phones the supervisor or maintenance and resets after a delay. The ride errors 'TRAIN TOO HIGH ON FRONT SPIKE' and 'OVERSPEED THROUGH STATION' are `needsTech`.
+  - `arrived()` starts the 115 s `coolDown` and the 15 s automatic unlock; HARNESS RELEASE is push-and-hold (`releaseHeld`). Opening the entrance gates emits `'spiel'`. `exitQuirk` releases the exit gate at START AUTO if its selector is at OPEN with no train home (`gates.js`).
+  - The inhibits add START AUTO NEEDED, STARTING, LIM TEST and COOL DOWN.
+- **Desk and HMI (`desk.js`).** HOME, HARNESS RELEASE and DISPATCH are hold controls. The AUTO lamp blinks rapidly when stopped; TROUBLE RESET is solid for severe faults. The lamp test is gone: TEST is the LIM test. Page 0 follows the VV main screen.
+- **Sound (`sound.js`).** `horn.mp3` and `curtain.mp3` are cut from the video. Room tone plays only while the fans run.
+- **Timing.** The ride's `targetInterval` is 182 s. A crew shift now dispatches about every 182 s.
+- **Checks.** `possessed-tests.mjs` covers the brake run, swings, hold-to-run with a missed park, RIDE STOP auto park with 8 beeps, the full start after an e-stop, the light curtain with its supervisor reset, the exit-gate quirk, lost articles, a maintenance-only error, the 15 s unlock, the cool-down and the "115" call. `count()` counts sim events while ticking.
+- **Not done.** `view.js` has no brake-run detail. The LIM test sound was never recorded. The browser check covered RIDE STOP with the train parked and the restart, not a mid-launch stop.
+
+## Earlier session — Possessed harness shape and hands-on attendant checks
 
 - **Harness and seat geometry (`seats.js`).** The player said the restraints looked short and that the real seats have a crotch notch. They supplied a Wicked Twister photo (same train, seats and restraints) to model from, keeping Possessed's colours. The old boxy crossbar, its black block and the CatmullRom tube bar are gone.
   - **The shape.** The harness is two rounded extruded legs, about 12 cm wide at `legX` = ±0.155 (`leg` outline, bar space, modelled fully down on an empty seat). They are joined by one extruded U whose outer edge continues the legs, with a round crotch lobe hanging 6 cm below its centre.

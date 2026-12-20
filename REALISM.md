@@ -146,7 +146,7 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - tower heights and member sizes, the portals on the lower pull-ups, and the column spacing;
   - the wheel and bogie details hidden inside the track, and the LIM reaction fin on each car;
   - masses, drag, wheel friction, LIM thrust and the speed asked for on each pass, all fitted to the POV timing: a full train tops out 6.7 s after it starts, then at intervals of 8.9, 8.8, 8.6 and 8.9 s;
-  - the brakes, the creep speed and the E-stop behaviour.
+  - the brake run's length and force, the creep and hold-to-run speeds.
   The simulated final drive target is 28.8 m/s (64.4 mph). With the longer wheelbase, the old 66 mph target carried the outer wheels beyond the end of the modelled track. The published top speed is 70 mph.
 - **Operations confirmed by the player:**
   - two attendants, one on each side; each has a gated post at the back of the platform, opposite the booth;
@@ -159,11 +159,10 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The size and swing of the rear gates and the exact ENABLE mounting position.
   - What the controls do:
     - ENABLE is one press after both thumbs up. Any change that breaks the ready state drops it: a gate opening, a harness coming unlocked, or the train not home. Opening the gates for the next load also drops it.
-    - TROUBLE RESET clears a fault once its cause is gone.
+    - TROUBLE RESET clears a fault once its cause is gone (see the Vertical Velocity section for faults that need a supervisor or maintenance).
     - RIDE RESET re-arms the E-stop circuit after the upper mushroom is pulled out.
-    - RIDE ON starts the pump and re-enables the ride after reset. TEST lights the lamps while held.
+    - RIDE ON starts the pump and re-enables the ride after reset.
     - Either DISPATCH button sends one request. A two-hand timing requirement has not been verified.
-    - RIDE STOP is momentary. It drops propulsion and uses the simulated station brakes without latching the E-stop circuit. High-speed brake passes trim the train until it can stop within the brake zone.
   - What each lamp means.
   - HARNESS RELEASE opens all 28 harnesses at once.
   - The PLC holds the gates shut while the train is away.
@@ -172,6 +171,36 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The bins are used on the way in.
   - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
   - The wind limit, the queue layout and every dimension.
+
+## Possessed: safety systems from the Vertical Velocity control-system video
+
+The player supplied a walkthrough of the Vertical Velocity panel (Six Flags Great America's Intamin Impulse), narrated by its 2014 lead ("Vertical Velocity Ride Control System Explained"). The game applies it to Possessed. Times below are positions in that video; the narration was transcribed with Whisper.
+
+- **From the narration:**
+  - The AUTO MODE lamp is lit in auto and blinks rapidly after a stop or error. The trouble light blinks rapidly for some errors and stays solid for severe ones.
+  - TEST tests the LIMs. It makes an "eh" noise that the video does not record, so the game plays nothing.
+  - E-stop turns the fans off and the station goes quiet. The train goes through the station, up the back spike, and stops in the brake run. "This ride can only stop in the brake run. There are no brakes in the station." The brake run is the end of the launch track.
+  - Opening the entrance gates plays the load spiel.
+  - When the train parks, the restraints open automatically, stay unlocked for 15 s, then lock. HARNESS RELEASE is push-and-hold; they lock again when it is released.
+  - RIDE STOP shows "QuickStop on OP1 pressed". A stain hides part of the message; the narrator reads it as "op one". The restraint pins lift off the train on a stop. On Wicked Twister a quick stop parks the train automatically; Six Flags disabled that on Vertical Velocity. The game follows Wicked Twister (an assumption for Possessed).
+  - Restarting is a key turn to START AUTO, which sounds the startup horn. After an e-stop or the first start of the day the horn runs much longer with the beeps further apart.
+  - Light curtains at the front and back of the station sound a tone and stop the ride in the brake run. Recovery is START AUTO, then the enable-panel attendant and the operator hold their buttons together. The train backs up and stops if either lets go. Held all the way from the far end it misses park, so operators let go in the station and creep it in. A supervisor resets a light curtain; other errors are maintenance-only.
+  - If the exit-gate switch is at OPEN when the ride starts, the gate opens even with no train present.
+  - The common errors are the train too high on the front spike and overspeed through the station. Intamin meant them as warnings; at Six Flags they need maintenance.
+  - The cool-down starts when the train parks. It grew over the years from 30 s to 115 s; the ride cycle is 45 s, so a train goes about every three minutes. The operator says "115" over the mic. There are usually three crew.
+  - The main HMI screen shows AutoMode, Entrance and Exit Gate status, each with a LightCurtain box, AutoCycle, Load Unload, the message line, five S values ("302 53 0 54 510"), the date and the cycle count.
+- **Recorded sounds.** Two mono MP3 files are cut from the video's audio, filtered (280 Hz high-pass, 7 kHz low-pass) and normalised:
+  - `horn.mp3` is one beep of the two-tone startup horn (about 550 and 638 Hz), from 5:28.5. The quick start in the video has 8 beeps about 1.22 s apart; the game repeats the one beep at that spacing.
+  - `curtain.mp3` is the light-curtain tone at 6:56.3, sounded when the narrator waved a picker at the station-end post.
+  - The pin clicks had no clean recording; the existing contact clack is reused when the pins lift.
+- **Game assumptions:**
+  - Everything above is Vertical Velocity; Possessed's panel, timers and messages may differ. The 115 s cool-down and 15 s unlock window are VV's current values.
+  - The long horn pattern (14 beeps, each gap 1.25 times longer) is an estimate from the description; the video shows only a quick start.
+  - The brake run's length and force are estimates. A slow train can stop on the level short of it.
+  - The S values are shown as station swing timings in milliseconds. The fast passes in the game read about 37 to 54, close to VV's 53 and 54. Their real meaning and units are not stated.
+  - The LightCurtain boxes are not legible in the video; the game shows OK or Fault.
+  - The rates for ride errors, lost loose articles and articles tripping a curtain, and the supervisor and maintenance response times (60 to 120 s and 120 to 240 s), are game estimates.
+  - The supervisor and maintenance are called on the booth phone, which the player allowed. There is still no radio between the booth and the platform.
 
 ## Progress against the 110-item roadmap
 
