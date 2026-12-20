@@ -416,7 +416,8 @@ export class Possessed{
   this.signal(0,state)
   c.state=state==='clear'?'signal':'post'
  }
- get groupBoarded(){return this.home&&!this.unloading&&!this.loading&&this.all.every(x=>x.p?x.p.st==='seated':true)}
+ // Loading is over: both gates shut, everyone seated, nobody walking.
+ get groupBoarded(){return this.home&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>p.st==='boarding'||p.st==='toBin'||p.st==='sitting')&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
   const d=this.desk,ai=this.ai??={t:0,step:'idle'}
@@ -442,9 +443,11 @@ export class Possessed{
   if(this.all.some(x=>x.locked&&x.p?.rode)&&ai.t>1.2){this.release();ai.t=0;return}
   const waiting=this.lanes.some(l=>l.length)
   // Empty harnesses closed by the crew open again for the next group.
-  if(waiting&&!this.closed&&this.lanes.some((l,r)=>l.length&&this.seats[r].some(x=>!x.p&&x.locked))&&ai.t>1){this.release();ai.t=0;return}
+  if(waiting&&!this.closed&&!this.all.some(x=>x.p)&&this.all.some(x=>x.locked)&&ai.t>1){this.release();ai.t=0;return}
   const swapping=this.unloading||this.walkers.some(p=>p.st==='leaving')
-  if((swapping||waiting&&this.all.some(x=>!x.p)&&!this.closed)&&!this.all.some(x=>x.locked&&x.p?.rode)){
+  // Open the entrance only while an empty seat's harness is still up: once
+  // the crew has closed the empty ones, the train goes as it is.
+  if((swapping||waiting&&this.all.some(x=>!x.p&&!x.locked)&&!this.closed)&&!this.all.some(x=>x.locked&&x.p?.rode)){
    if(!d.exit&&swapping)this.turn('exit',true)
    if(!d.entrance&&waiting&&!this.closed)this.turn('entrance',true)
   }
