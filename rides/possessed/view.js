@@ -138,8 +138,23 @@ export function view(canvas){
   for(let s=geo.limFrom;s<geo.limTo;s+=1.2)for(const z of [-.09,.09])B(truss,0x34383b,s,railY+.04,z,1.08,.16,.12,{r:.5,m:.5})
   batch(truss)
  }
- // The tops: a buffer end plate on each hook.
- for(const sg of [-1,1]){const e=P(sg*(geo.half-.05),.5);B(world,yellow,e.x,e.y,e.z,.9,.9,1.5)}
+ // The tops (POV at the top of the twisted spike): past the hook the track
+ // curls into a tightening scroll, the truss tapering into it. The train
+ // never runs on it.
+ for(const sg of [-1,1]){
+  const f=frame(sg*geo.half),L=5.5,k0=geo.hookAngle/geo.hookLength,k1=1/.38,n=110
+  const pos=V(...f.p),dir=V(...f.t).multiplyScalar(sg),u0=V(...f.u),b0=V(...f.b),z=V(0,0,1)
+  const rails=[[],[],[]],h=L/n
+  let turn=0
+  for(let i=0;i<=n;i++){
+   const q=i/n,taper=1-.82*q,u=u0.clone().applyAxisAngle(z,sg*turn),b=b0.clone().applyAxisAngle(z,sg*turn)
+   rails[0].push(pos.clone().addScaledVector(b,-gauge*taper));rails[1].push(pos.clone().addScaledVector(b,gauge*taper));rails[2].push(pos.clone().addScaledVector(u,1.25*taper))
+   if(i%8===4){const a=arr(rails[0][i]),c=arr(rails[1][i]),t=arr(rails[2][i]);beam(world,trackM,a,c,.06,.06,{round:true});beam(world,trackM,a,t,.07,.07,{round:true});beam(world,trackM,c,t,.07,.07,{round:true})}
+   const k=k0+(k1-k0)*q*q
+   pos.addScaledVector(dir.clone().applyAxisAngle(z,sg*(turn+k*h/2)),h);turn+=k*h
+  }
+  rails.forEach((pts,i)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),n,i===2?.15:.075,8,false),trackM);m.castShadow=true;world.add(m)})
+ }
 
  // ---- Supports.
  const steel=new T.Group();world.add(steel)
@@ -175,8 +190,11 @@ export function view(canvas){
   const xv=sg*frame(geo.verticalFrom).p[0]
   const mx=xv-sg*3.1,twisted=sg>0
   if(twisted){
-   // Twisted spike: a big aqua tube with arms.
-   beam(steel,aquaM,[mx,0,0],[mx,height(geo.half)-2.5,0],1.25,1.25,{round:true})
+   // Twisted spike (off-ride): a ladder of two big aqua tubes, the track
+   // curving up between them, joined by tube rungs.
+   const top=height(geo.half)-2.5
+   for(const z of [-1.55,1.55])beam(steel,aquaM,[mx,0,z],[mx,top,z],.95,.95,{round:true})
+   for(let y=17;y<top;y+=9.5)beam(steel,aquaM,[mx,y,-1.55],[mx,y,1.55],.6,.6,{round:true})
   }else{
    // Straight spike: a square lattice mast.
    const w=.75

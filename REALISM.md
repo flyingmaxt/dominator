@@ -110,6 +110,8 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
     - **Block wall:** it runs beside the train, with a grey metal bench by the front row.
     - **Platform edge:** a yellow light-curtain post on the front column on each side, a CAUTION / DROP OFF mat across the end of the platform, and a step down to gravel.
     - **Outside the station:** the track runs between vertical aqua I-columns, under dark crossbeams with a grating catwalk on each side.
+  - **Spike tops (POV):** past each hook the track curls into a tightening yellow scroll.
+  - **Spike towers (off-ride):** the twisted spike rises beside a ladder of two big aqua tubes joined by rungs, and the curve at its foot passes between the tubes; the straight spike has an aqua lattice tower.
 - **The desk** is drawn from the player's photo of the Vertical Velocity desk (Six Flags Great America), the same model of ride. The player says Possessed's is similar, without the guarded second dispatch button, which is left off. Labels as printed: AUTO MODE, MANUAL MODE, PUMP ON, JOG REVERSE, JOG FORWARD, HOME POSITION, RIDE RESET, MAN / AUTO, OFF / START / AUTO, CONTROL POWER OFF / ON, ENTRANCE GATES CLOSE / OPEN, EXIT GATE CLOSE / OPEN, HARNESS RELEASE, an Allen-Bradley PanelView 550. Partly legible in the photo: TROUBLE (only "…BLE" shows), LAMP TEST (only "…ST" shows) and DISPATCH (a dark button at the bottom right, label cut off). The two mushroom heads carry no visible label; both are treated as emergency stops.
 - **Estimated:**
   - the pull-up radius, transitions, the quarter-turn twist and its direction, the hooked tops;
