@@ -24,7 +24,8 @@ import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 
 export const ROWS=CARS*2,ACROSS=2,SEATS=ROWS*ACROSS
-export const minHeight=54
+// Six Flags' Possessed page: 52 in minimum, 78 in maximum.
+export const minHeight=52,maxHeight=78
 // Row r: 0 is the front row of the front car (towards +x, the twisted spike).
 export const rowX=r=>carAt(0,r>>1)+(r&1?-.56:.56)
 // Seat across: 0 on the load side (-z), 1 on the exit side (+z).
@@ -41,7 +42,7 @@ export const station={
  railZ:3.35,
  exitGate:[-H-.9,2.55], // the exit gate at the rear end of the exit side
  away:[-H-9,7.5],
- booth:{x:H+2.1,z:3.6,w:3.2,d:2.6},
+ booth:{x:H+2.1,z:2.7,w:3.2,d:2.6},
  // Where each attendant stands to signal the booth.
  post:[[H-.9,-1.55],[H-1.1,1.55]],
  block:{x0:H-.6,x1:H+7,z0:-2.3,z1:-8.5}
@@ -255,6 +256,9 @@ export class Possessed{
   for(let n=Math.min(4,free);n>=1;n--){
    if(!line.ready(n))continue
    for(const p of line.take(n)){
+    // The height check is at the queue entrance; anyone outside 52-78 in
+    // never reaches the row lanes.
+    if(p.heightIn<minHeight||p.heightIn>maxHeight){this.turnedAway=(this.turnedAway||0)+1;continue}
     const open=room()
     const pick=open.find(o=>o.n===1&&o.party.includes(p.party))||open.find(o=>o.n===0)||open[0]
     if(!pick)break
