@@ -88,6 +88,21 @@ id('coaching').onclick=()=>{
 }
 id('broadcast').onclick=()=>{if(!paused&&role==='operator')sim.announce(id('pageText').value)}
 id('deskZoom').onclick=()=>zoom(!id('opPanel').classList.contains('zoom'))
+// The side render of the desk duplicates the 3D desk in the Post view.
+// Auto hides it there and shows it in the other views; Always and Hidden
+// override. The choice is kept between visits.
+const deskModes=['auto','on','off'],deskNames={auto:'Panel: Auto',on:'Panel: Always',off:'Panel: Hidden'}
+let deskMode=deskModes.includes(localStorage.getItem('ddDeskPanel'))?localStorage.getItem('ddDeskPanel'):'auto'
+function deskShown(){return deskMode==='on'||deskMode==='auto'&&v.mode!=='post'}
+function syncDesk(){
+ id('opPanel').classList.toggle('deskHidden',!deskShown())
+ id('deskShow').textContent=deskNames[deskMode]
+}
+id('deskShow').onclick=()=>{
+ deskMode=deskModes[(deskModes.indexOf(deskMode)+1)%3]
+ try{localStorage.setItem('ddDeskPanel',deskMode)}catch{}
+ syncDesk()
+}
 // Track contacts independently, so lifting one finger never releases another.
 // Keep short taps visible even if both events arrive in the same render frame.
 const contacts=new Map(),pulses=new Map(),drags=new Map()
@@ -353,6 +368,7 @@ function syncViews(){
  id('platformView').hidden=!atPlatform
  id('cameraChoice').hidden=!guest&&!follow&&!atPlatform
  if(!follow){cars.value='';seats.value='0'}
+ syncDesk()
 }
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{v.setMode(b.dataset.view);syncViews()}
 deskInput(canvas,(x,y)=>v.pick(x,y),{look:(dx,dy)=>v.drag(dx,dy)})
