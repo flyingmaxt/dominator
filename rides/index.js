@@ -2,3 +2,4 @@
 // training path and post keys agree wherever the career is opened.
 import './dominator/ride.js'
 import './demon-drop/ride.js'
+import './possessed/ride.js'

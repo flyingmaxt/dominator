@@ -69,9 +69,27 @@ export class Possessed{
   this.cycleAt=-99;this.homeAt=0;this.dispatchReady=false
   this.group=SEATS
   this.player=role==='staff'?null:role
+  // Counters the career evaluation reads (engine/career.js snapshot).
+  this.denied=0;this.repeats=0;this.lostItems=0
+  this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
+  this.lastDispatch=null;this.dispatchLine=0
   record(this,'CONTROL POWER ON · AUTO')
  }
  event(name){this.events.push(name)}
+ // A rotation change: the relief takes this post with the station as it is.
+ // An attendant mid-check walks back to the post and the checks restart.
+ handover(role){
+  const was=this.player
+  this.role=role;this.player=role==='staff'?null:role
+  const c=this.crews[0]
+  if(c.state==='checking'){c.state='return';c.goal=station.post[0]}
+  if(was==='operator'||role==='operator')this.ai={t:0,step:'idle'}
+  record(this,'HANDOVER · '+(role==='operator'?'OPERATOR':role==='attendant'?'ATTENDANT':'CREW'))
+ }
+ // Both posts can change hands: the train home with nobody on it, or the
+ // park closed and the station empty.
+ get postFree(){return this.home&&!this.desk.estop.some(Boolean)&&!this.all.some(x=>x.p)&&!this.walkers.some(p=>p.st==='boarding'||p.st==='sitting')}
+ get dayDone(){return !!(this.closing&&this.closed&&this.home&&!this.all.some(x=>x.p)&&!this.walkers.length)}
  get all(){return this.seats.flat()}
  get home(){return this.train.phase==='stopped'&&Math.abs(this.train.s)<.4}
  get away(){return !this.home}
@@ -157,7 +175,7 @@ export class Possessed{
   record(this,'HOME POSITION')
  }
  release(){
-  if(!this.canRelease)return false
+  if(!this.canRelease){if(this.player==='operator')this.denied++;return false}
   for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1}
   record(this,'HARNESS RELEASE');this.event('release')
   this.releasedAt=this.time
@@ -165,7 +183,7 @@ export class Possessed{
  }
  dispatch(){
   const inh=this.inhibits
-  if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');return false}
+  if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');if(this.player==='operator')this.denied++;return false}
   if(this.weatherHold)noteConduct(this,'weatherDispatch','',this.player==='operator'?'operator':null)
   if(this.player==='operator'&&this.signals.some(sg=>sg.state!=='clear'))noteConduct(this,'noAllClear',this.signals.some(sg=>sg.state==='stop')?'a stop signal was up':'','operator')
   const riders=this.all.filter(x=>x.p).length
@@ -174,6 +192,9 @@ export class Possessed{
   this.signals.forEach(sg=>{sg.state='none';sg.at=this.time})
   for(const c of this.crews)c.state='post'
   this.cycles++;this.cycleAt=this.time
+  // Full-queue pace: the spacing of dispatches while a full load waited.
+  if(riders&&this.lastDispatch!=null&&this.dispatchLine>=SEATS)this.stats.busyIntervals.push(this.time-this.lastDispatch)
+  if(riders){this.lastDispatch=this.time;this.dispatchLine=(this.line?.people.length||0)+(this.line?.fast.length||0)}
   if(!riders)this.testsDone++
   record(this,riders?'DISPATCH · '+riders+' RIDERS':'DISPATCH · TEST CYCLE');this.event('dispatch')
   return true
@@ -262,6 +283,7 @@ export class Possessed{
     // The height check is at the queue entrance; anyone outside 52-78 in
     // never reaches the row lanes.
     if(p.heightIn<minHeight||p.heightIn>maxHeight){this.turnedAway=(this.turnedAway||0)+1;continue}
+    this.stats.served++;this.stats.wait+=Math.max(0,line.clock-(p.joined??line.clock))
     const open=room()
     const pick=open.find(o=>o.n===1&&o.party.includes(p.party))||open.find(o=>o.n===0)||open[0]
     if(!pick)break

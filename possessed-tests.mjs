@@ -145,4 +145,30 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0
  assert(s.cycles>=16,'cycles '+s.cycles)
  assert(gap<420,'longest wait '+gap.toFixed(0))
 }
+// Career: the ride's posts follow the earlier rides on the shared path; a
+// half-hour rotation at the simulated crew's pace with a busy line passes;
+// the post changes hands at a moment when the train is home and empty.
+{
+ await import('./rides/index.js')
+ const C=await import('./engine/career.js')
+ assert.deepEqual(C.path.slice(-2),['po.att','po.op'])
+ assert.equal(C.rideOf('po.op').page,'Possessed.html')
+ const s=newShift({role:'staff',hour:13,crowd:1.4,faultRate:0})
+ run(s,600)
+ const snap=C.snapshot(s)
+ let busy=0
+ run(s,1800,s=>{if(s.line.people.length+s.line.fast.length>=8)busy+=.05})
+ const r=C.scoreRotation(s,snap,'po.op',{busySeconds:busy})
+ assert(r.cycles>=12,'rotation cycles '+r.cycles)
+ assert(r.overall>=75,'crew-paced rotation passes: '+JSON.stringify(r))
+ if(process.env.SHOW)console.log(r)
+ run(s,400,s=>s.postFree)
+ assert(s.postFree,'a handover window opens')
+ s.handover('attendant')
+ assert.equal(s.player,'attendant')
+ const before=s.cycles
+ s.handover('staff')
+ run(s,400,s=>s.cycles>before)
+ assert(s.cycles>before,'the crew carries on after the handover')
+}
 console.log('possessed tests passed')

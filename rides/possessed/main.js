@@ -1,7 +1,10 @@
 // Possessed app shell: shift selection, the operator desk (drawn in the side
 // panel and on the booth desk in 3D), the attendant's checks, the camera
 // views, the status line and the render loop.
+import '../index.js'
 import {clock} from '../../engine/park.js'
+import {careerScreens} from '../../engine/careerui.js'
+import {possessed} from './ride.js'
 import {newShift} from './shift.js'
 import {view,views} from './view.js'
 import {drawDesk,drawHMI,lamps,deskHit,controls,screen as hmiRect,pages} from './desk.js'
@@ -17,10 +20,12 @@ const sound=soundscape()
 const debug=new URLSearchParams(location.search).has('debug')
 
 // ---- Shift selection.
-function startShift(job){
+function startShift(job,over={}){
  const pick=k=>id(k).value
+ if(careerMode?.active&&!over.career)careerMode.leave()
  role=job;started=true;paused=false;id('overlay').hidden=true
- sim=newShift({role:job,hour:Number(pick('startHour')),crowd:Number(pick('crowd')),weather:pick('weather'),faultRate:Number(pick('risk'))})
+ sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),weather:over.weather??pick('weather'),
+  faultRate:Number(over.risk??pick('risk')),day:over.day||{}})
  page=0;pressed.clear()
  v.setMode(job==='operator'?'booth':job==='attendant'?'platform':'offride');syncViews()
  id('job').textContent={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}[job]
@@ -30,6 +35,16 @@ function startShift(job){
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 roles.oncancel=e=>{if(!started)e.preventDefault()}
 id('newShift').onclick=()=>roles.showModal()
+// ---- Career: rotations hand the post over when the train is home and empty.
+function takePost(tower,job){
+ sim.handover(job);role=job;page=0;pressed.clear()
+ v.setMode(job==='operator'?'booth':'platform');syncViews()
+ id('job').textContent={operator:'Operator',attendant:'Load attendant'}[job]
+ id('opPanel').hidden=job==='attendant';id('att').hidden=job!=='attendant'
+}
+const careerMode=careerScreens({
+ startShift:(job,o)=>startShift(job,{career:true,startHour:o.startHour,crowd:o.crowd,weather:o.weather,risk:o.risk,day:o.day}),
+ takePost,postFree:s=>s.postFree,getSim:()=>sim,roles,ride:possessed.id,dayDone:s=>s.dayDone})
 id('help').onclick=()=>id('guide').showModal()
 id('closeGuide').onclick=()=>id('guide').close()
 id('pause').onclick=()=>{paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
@@ -167,6 +182,7 @@ function frame(now){
   const steps=Math.ceil(speed)
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }
+ if(!paused&&!careerMode.blocked())careerMode.step()
  for(const e of sim.events.splice(0))sound.event(e)
  sound.update(sim,paused||document.hidden)
  v.draw(sim,role,{pressed,page})
