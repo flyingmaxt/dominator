@@ -693,7 +693,7 @@ export function view(canvas){
   for(let i=0;i<key.length-1;i++)for(let k=0;k<3;k++){const a=key[i],b=key[i+1],t=k/3;rows.push(a.map((v,j)=>v+(b[j]-v)*t))}
   rows.push(key[key.length-1])
   shellKey=key
-  const cols=[-1,-.5,0,.5,1],depth=f=>{const a=Math.abs(f);return a<=.5?1-a*.76:.62*(1-a)/.5}
+  const cols=[-1,-.5,0,.5,1],depth=f=>{const a=Math.abs(f);return a<=.5?1-a*.76+.06*Math.sin(pi*a/.5):.62*(1-a)/.5+.1*Math.sin(pi*(a-.5)/.5)}
   const pos=[],idx=[]
   const strip=(pt,nc,flip)=>{
    const base=pos.length/3
@@ -702,7 +702,7 @@ export function view(canvas){
   }
   const back=(r,f)=>{const [y,w,zf,sp,e,sw]=r;return [f*w,y,zf-e-sp*depth(f)+sw*f*f]}
   const front=(r,f)=>{const [y,w,zf,,,sw]=r;return [f*w,y,zf+sw*f*f]}
-  for(let c=0;c<cols.length-1;c++)strip((r,k)=>back(r,cols[c+k]),2,true)
+  for(let c=0;c<cols.length-1;c++)strip((r,k)=>back(r,cols[c]+(cols[c+1]-cols[c])*k/2),3,true)
   strip((r,k)=>front(r,cols[k]),cols.length,false)
   strip((r,k)=>k?front(r,1):back(r,1),2,true)
   strip((r,k)=>k?front(r,-1):back(r,-1),2,false)
@@ -728,13 +728,38 @@ export function view(canvas){
  // orange horseshoe behind the headrest pivoted at both sides, black padded
  // horns that hook over the shoulders (the riders' grips) and run down the
  // chest, short orange tubes down to a two-lobed yellow lap piece with the
- // black buckle housing on top, a dark grey shield-shaped chest pad.
+ // black buckle housing on top, and the grey padded vest panel between the
+ // horns.
+ // The vest itself: one padded panel from the collarbone to the lap piece,
+ // as wide as the chest and wrapping round it, the horns along its edges.
+ // Rows: y, half width, z of the face against the rider (hinge space).
+ const vestRows=[[-.18,.13,.268],[-.2,.162,.274],[-.28,.168,.282],[-.36,.16,.292],[-.44,.145,.306],[-.51,.13,.326],[-.57,.12,.356],[-.62,.112,.382]]
+ function vestPanel(){
+  const pos=[],idx=[],n=9
+  const surf=(P,want)=>{
+   const base=pos.length/3,nc=P[0].length
+   for(const row of P)for(const q of row)pos.push(...q)
+   const A=V(...P[0][0]),B=V(...P[0][1]),C=V(...P[1][0]),flip=B.clone().sub(A).cross(C.clone().sub(A)).dot(V(...want))<0
+   for(let i=0;i<P.length-1;i++)for(let j=0;j<nc-1;j++){const a=base+i*nc+j,b=a+1,u=a+nc,d=u+1;if(flip)idx.push(a,u,b,b,u,d);else idx.push(a,b,u,b,d,u)}
+  }
+  // A scooped neckline: the top edge dips in the middle.
+  const pt=(r,f,front)=>{const [y,w,z]=r,t=.045*(1-.3*f*f),neck=r===vestRows[0]?.05*(1-f*f):0;return [f*w,y-neck,z-.05*f*f+(front?t:0)]}
+  const fs=[...Array(n).keys()].map(j=>-1+2*j/(n-1))
+  surf(vestRows.map(r=>fs.map(f=>pt(r,f,true))),[0,0,1])
+  surf(vestRows.map(r=>fs.map(f=>pt(r,f,false))),[0,0,-1])
+  for(const f of [-1,1])surf(vestRows.map(r=>[pt(r,f,false),pt(r,f,true)]),[f,0,0])
+  surf([fs.map(f=>pt(vestRows[0],f,false)),fs.map(f=>pt(vestRows[0],f,true))],[0,1,0])
+  const last=vestRows[vestRows.length-1]
+  surf([fs.map(f=>pt(last,f,false)),fs.map(f=>pt(last,f,true))],[0,-1,0])
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
+ }
  const vestGeo={
   hoop:tubeGeo([[-.2,-.01,.03],[-.215,.03,-.07],[-.15,.07,-.17],[0,.09,-.2],[.15,.07,-.17],[.215,.03,-.07],[.2,-.01,.03]],.022,40),
-  horn:[-1,1].map(d=>tubeGeo([[d*.2,-.01,.03],[d*.19,.05,.12],[d*.175,.06,.2],[d*.165,-.04,.27],[d*.155,-.2,.3],[d*.14,-.4,.31]],.043)),
-  low:[-1,1].map(d=>tubeGeo([[d*.14,-.38,.31],[d*.155,-.5,.35],[d*.17,-.6,.4]],.022,12,8)),
-  chest:ext([[-.15,0],[.15,0],[.135,-.2],[.09,-.33],[-.09,-.33],[-.135,-.2]],.035,.012),
-  lap:ext([[-.24,.05],[-.1,.06],[-.05,.02],[.05,.02],[.1,.06],[.24,.05],[.26,0],[.22,-.07],[.1,-.08],[.04,-.05],[-.04,-.05],[-.1,-.08],[-.22,-.07],[-.26,0]],.1,.025),
+  horn:[-1,1].map(d=>tubeGeo([[d*.2,-.01,.03],[d*.19,.06,.12],[d*.178,.05,.2],[d*.17,-.05,.262],[d*.168,-.2,.29],[d*.162,-.36,.302]],.034)),
+  low:[-1,1].map(d=>tubeGeo([[d*.162,-.35,.302],[d*.158,-.47,.33],[d*.16,-.58,.39]],.02,12,8)),
+  vest:vestPanel(),
+  seam:tubeGeo(vestRows.slice(1,-1).map(([y,,z])=>[0,y,z+.047]),.009,16,6),
+  lap:ext([[-.22,.045],[-.09,.055],[-.045,.018],[.045,.018],[.09,.055],[.22,.045],[.235,0],[.2,-.065],[.09,-.072],[.036,-.045],[-.036,-.045],[-.09,-.072],[-.2,-.065],[-.235,0]],.085,.022),
   hub:new T.CylinderGeometry(.045,.045,.06,14)
  }
  function buildVest(){
@@ -747,9 +772,9 @@ export function view(canvas){
    v.add(new T.Mesh(vestGeo.low[k],gripM))
    const hub=new T.Mesh(vestGeo.hub,vestM);hub.rotation.z=pi/2;hub.position.set(d*.225,-.01,.03);v.add(hub)
   }
-  const chest=new T.Mesh(vestGeo.chest,padM);chest.position.set(0,-.2,.31);chest.rotation.x=.05;v.add(chest)
-  const lap=new T.Mesh(vestGeo.lap,lapM);lap.position.set(0,-.66,.43);lap.rotation.x=.2;v.add(lap)
-  const buckle=new T.Mesh(box,vestM);buckle.scale.set(.07,.05,.05);buckle.position.set(0,-.62,.5);v.add(buckle)
+  v.add(new T.Mesh(vestGeo.vest,padM),new T.Mesh(vestGeo.seam,vestM))
+  const lap=new T.Mesh(vestGeo.lap,lapM);lap.position.set(0,-.665,.43);lap.rotation.x=.28;v.add(lap)
+  const buckle=new T.Mesh(box,vestM);buckle.scale.set(.065,.045,.05);buckle.position.set(0,-.63,.485);buckle.rotation.x=.28;v.add(buckle)
   return v
  }
  const frameM=M(0x1d1e20,.55,.35,null),stripeM=M(0xe46a1c,.45,.2,null)
