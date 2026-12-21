@@ -50,17 +50,21 @@ export function poseRider(fig,o){
  for(const [k,d] of [['L',1],['R',-1]]){
   seatFoot.set(d*(harness.feet??.13),.47,.78).sub(off)
   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
+  if(o.swing){
+   seatFoot.z+=o.swing*(1-w)
+   seatFoot.y+=o.swing*o.swing
+  }
   legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w)}
-  const b=o.slot,attach=b?.thread||0
+  const b=o.slot,attach=b?.thread||0,buckleHand=d===(b?.hand??1)
   const turn=o.turn??(o.bar-1)*1.34
   // Stay in contact at the actual angle, including a short ratchet stop
   // and the attendant's tug. Only the buckle hand lets go to thread it.
   const closed=smooth(((b?.bar??o.bar)-.67)/.28)
   const hold=Math.max(b?.reach||0,closed)*(1-w)
-  const on=hold*(1-attach*(d>0?1:0))
+  const on=hold*(1-attach*(buckleHand?1:0))
   const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge).sub(off)
   const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
-  if(attach&&d>0)lap.lerp(harness.tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
+  if(attach&&buckleHand)lap.lerp((b.target?.clone()||harness.tongue(b.belt).add(V(.066,.788,.648))).sub(off),attach)
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)
   const rest=lap.lerp(hangHand,w)
   // Let each wrist approach around the outside of the pad. The fingers
@@ -68,7 +72,7 @@ export function poseRider(fig,o){
   const approach=Math.sin(Math.PI*on)
   rest.x+=d*.105*approach;rest.z+=.115*approach
   const loose=blendHands('relaxed','open',smooth(on*2))
-  const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),d>0?attach:0))
+  const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),buckleHand?attach:0))
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
   arms[k]={hand:handle,from:rest,mix:on,grip:true,pinky:harness.gripAxis().applyAxisAngle(axisX,turn),

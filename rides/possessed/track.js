@@ -91,6 +91,7 @@ function half(table){
 }
 const F=half(pullups.front),Rr=half(pullups.rear)
 const strip=h=>({flat:h.flat,curveLen:h.curveLen,vertical:h.vertical,run:h.run,rise:h.rise,curveFrom:h.curveFrom,verticalFrom:h.verticalFrom,verticalTo:h.verticalTo,end:h.end})
+export const motorCount=12,finLength=1.5
 export const geo={
  front:strip(F),rear:strip(Rr),half:LENGTH/2,spine,
  // The shorter flat (the station is centred on the track's length).

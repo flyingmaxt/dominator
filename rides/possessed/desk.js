@@ -33,7 +33,7 @@ export const zones={yellow:[.012,.418],red:[.418,.528],green:[.528,.988]}
 export function lamps(s,t){
  const d=s.desk,on=d.power,flash=Math.floor(t*2)%2===0,rapid=Math.floor(t*6)%2===0
  const manual=d.mode==='manual'
- const jog=on&&d.rideOn&&!d.latched&&manual&&s.train.phase==='stopped'&&s.train.inStation&&d.pump&&!d.estop.some(Boolean)
+ const jog=s.manualReady&&s.train.phase==='stopped'
  const active=s.faults.filter(f=>f.active)
  const severe=d.estop.some(Boolean)||d.latched||active.some(f=>f.needsTech)
  const l={
@@ -75,7 +75,7 @@ export function drawHMI(ctx,w,h,s,page=0){
  ctx.fillText('POSSESSED   '+pages[page],.03*w,.15*f)
  ctx.fillRect(.03*w,1.25*f,.94*w,Math.max(1,f*.06))
  ctx.font=f*.92+'px "Courier New", monospace'
- const inh=s.inhibits
+ const inh=s.inhibits.filter(text=>!['WEATHER HOLD','SERVICE HOLD'].includes(text))
  if(page===0){
   // The main screen as on Vertical Velocity's PanelView: the gates and the
   // light curtains, the cycle and the train position, the last message,
@@ -88,7 +88,7 @@ export function drawHMI(ctx,w,h,s,page=0){
   mid(.15,d.mode==='manual'?'ManualMode':d.system==='off'?'SystemOff':'AutoMode')
   ctx.font=f*.92+'px "Courier New", monospace'
   const box=(x,y,t)=>{ctx.fillText(t,x*w,y*f);ctx.strokeRect(x*w-f*.15,(y-.1)*f,ctx.measureText(t).width+f*.3,f*1.05)}
-  const cur=i=>S.curtains[i]?'Fault':' OK  '
+  const cur=i=>S.curtains[i]?'Fault':S.muted[i]?'Mute ':' OK  '
   ctx.lineWidth=Math.max(1,f*.06)
   ctx.fillText('Entrance',.04*w,1.6*f);box(.33,1.6,S.entranceClosed?'Closed':' Open ')
   ctx.fillText('LightCurtain',.55*w,1.6*f);box(.86,1.6,cur(0))
@@ -96,10 +96,10 @@ export function drawHMI(ctx,w,h,s,page=0){
   ctx.fillText('LightCurtain',.55*w,2.85*f);box(.86,2.85,cur(1))
   ctx.fillRect(.03*w,4.15*f,.94*w,Math.max(1,f*.05))
   mid(4.5,d.mode==='manual'?'Manual':'AutoCycle')
-  mid(5.6,S.home?'Load Unload':s.dispatching?'Dispatch':s.recovering?'Hold To Run':S.phase==='stopped'?'Out Of Position':'')
-  const msg=s.stop&&!s.run?s.stop.text:s.horn?'Starting':s.dispatching?'':inh.length?inh[0]:'Ready'
+  mid(5.6,d.test&&s.plant.scan?'LIM Test '+Math.floor(s.plant.scan)+'/'+s.train.banks.length:S.home?'Load Unload':s.dispatching?S.clear?'Launch Delay':'Retracting':S.parked?'At Mark / Pins Off':s.recovering?'Hold To Run':S.phase==='stopped'?'Out Of Position':'')
+  const msg=s.stop&&!s.run?s.stop.text:s.horn?'Starting':s.dispatching?'':S.phase!=='stopped'?'':inh.length?inh[0]:'Ready'
   mid(6.7,msg)
-  if(!s.stop&&inh.length>1&&!s.dispatching)mid(7.7,inh[1])
+  if(!s.stop&&inh.length>1&&S.phase==='stopped')mid(7.7,inh[1])
   ctx.fillRect(.03*w,8.75*f,.94*w,Math.max(1,f*.05))
   const sw=S.swings.slice(0,5).map(v=>String(Math.min(9999,Math.round(1000/v))))
   while(sw.length<5)sw.push('0')
@@ -120,26 +120,27 @@ export function drawHMI(ctx,w,h,s,page=0){
   line(7,s.contacts?'CONTACTS DISCONNECTED':'FILLED = HARNESS LOCKED')
   line(8,'SEAT 1 LOAD SIDE  SEAT 2 EXIT SIDE')
  }else if(page===2){
-  const active=S.faults
-  if(!active.length&&!S.estop)line(1.4,'NO ACTIVE ALARMS')
+  const active=s.faults.filter(f=>f.active).sort((a,b)=>Number(b.needsTech||false)-Number(a.needsTech||false)||a.at-b.at)
+  const stopped=s.stop&&!s.run
+  if(!active.length&&!S.estop&&!stopped&&!d.latched)line(1.4,'NO ACTIVE ALARMS')
   let i=1.4
   if(S.estop){line(i,'E-STOP PRESSED');i++}
-  if(s.stop&&!s.run){line(i,s.stop.text.toUpperCase());i++}
-  for(const a of active.slice(0,6)){line(i,a);i++}
-  line(9.6,s.tech?(s.tech.who==='supervisor'?'SUPERVISOR':'MAINTENANCE')+' CALLED':'TROUBLE RESET TO CLEAR')
+  if(stopped&&!S.estop){line(i,s.stop.text.toUpperCase());i++}
+  for(const a of active.slice(s.alarmOffset||0)){if(i>8)break;line(i++,(a.ack?'  ':'* ')+a.text)}
+  line(9.6,S.estop?'E-STOP CIRCUIT OPEN':d.latched?'RIDE RESET REQUIRED':active.length?'ENTER ACK    '+(active.some(a=>a.needsTech||a.supervisor)?'SERVICE':'TROUBLE RESET'):stopped?'START AUTO':'')
  }else if(page===3){
   line(1.4,'PHASE   '+(S.phase==='creep'?'JOG TO HOME':S.phase==='drive'?'HOLD TO RUN':S.phase.toUpperCase()))
   line(2.4,'PASS    '+(s.dispatching||S.phase==='stopped'||S.phase==='idle'?'-':Math.min(5,S.pass+1)+' OF 5'))
   line(3.4,'SPEED   '+S.speed.toFixed(1)+' MPH')
   line(4.4,'CYCLE   '+(s.away&&!s.dispatching?(s.train.t).toFixed(1)+' S':'-'))
   line(5.4,'CYCLES  '+s.cycles)
-  line(6.4,'RIDERS  '+s.riders)
+  line(6.4,'CONTACTS  '+(S.clear?'CLEAR':S.contacts?'CONNECTED':'TRANSIT'))
   line(7.4,'COOL    '+(s.coolLeft>0?Math.ceil(s.coolLeft)+' S':'MET')+'   PUMP '+(S.pump?'ON':'OFF'))
   line(8.4,'WIND    '+Math.round(S.wind)+' MPH   FANS '+(s.fans?'ON':'OFF'))
  }else{
-  s.history.slice(0,9).forEach((e,i)=>{
-   const m=Math.floor(e.at/60),sec=Math.floor(e.at%60)
-   line(1.4+i,String(m).padStart(3)+':'+String(sec).padStart(2,'0')+' '+e.message.slice(0,31))
+  s.history.slice(s.eventOffset||0,(s.eventOffset||0)+9).forEach((e,i)=>{
+   const seconds=Math.floor((s.startHour||0)*3600+e.at),m=Math.floor(seconds/60)%60,sec=seconds%60
+   line(1.4+i,String(Math.floor(seconds/3600)%24).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+' '+e.message.slice(0,31))
   })
  }
  // Function key legend along the bottom.

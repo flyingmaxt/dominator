@@ -237,7 +237,19 @@ Open `dist/DemonDrop.html` offline or use the ride selector. The model has six f
 
 Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Intamin Impulse (Twist & Spike) at Dorney Park: a suspended U shuttle with 629.9 ft of track, 185 ft spikes, a twisted front spike and a straight rear spike, and one train of seven cars with two rows of two (28 riders). Height limits are 52 to 78 inches.
 
-- **The cycle.** The train leaves toward the twisted spike and crosses the station four more times under power. After the fifth climb it brakes on the way back from the twisted spike and jogs backward to the mark for about 14 seconds. A cycle takes about a minute. At 1× all sounds come from recordings. Front seat uses onboard audio. Other views use the station and off-ride mix. Switching views or resuming after a pause keeps your place in the cycle.
+### Practice and shift controls
+
+Choose **Normal service** or one of 15 practice scenarios. **Opening inspection** starts with the power off and a four-part checklist below the desk. Complete the checks, then use the red control power key, RIDE ON and START AUTO in the game. Run two empty trains before passenger service. **Last train** closes the queue five simulated minutes into the shift and lets the waiting line drain.
+
+- Choose **Work the calls** to handle maintenance and supervisor jobs. Take the call below the desk, secure the work area, choose a component using the alarm and the **Shift → Service** readings, then repair, verify and return it to service. A gate needs to settle with its selector closed before verification.
+- **Shift → Train** shows car weights, estimated loads, LIM coverage, sensor pulses and a speed plot. Choose any of 28 seats with **Seat camera**. The Shift window also has volume, captions, guidance and graphics controls.
+- **Replay last train** follows the recorded train path and its riders. Change views during playback. **Esc** or **End replay** returns to your live shift.
+- **Save shift** stores one free shift in this browser. Use **New shift → Resume saved shift** to continue. **Export log** downloads a separate JSON report. Enter a numeric seed for repeatable practice with the same settings and inputs.
+- **Local crew** works over HTTP or HTTPS. Host a free shift as operator or spectator. With the train home, use **Shift** to open a load or exit attendant window on the same computer. Leave the host visible and close the Shift dialog to resume play. Closing an attendant window hands that post back to the simulated crew. Career play keeps its own save system.
+
+### Working the ride
+
+- **The cycle.** The train leaves toward the twisted spike and crosses the station four more times under power. After the fifth climb it brakes on the way back from the twisted spike and jogs backward to the mark for about 14 seconds. A cycle takes about a minute. At 1× all sounds come from recordings. Seat POV uses onboard audio. Other views use the station and off-ride mix. Switching views or resuming after a pause keeps your place in the cycle.
 - **Walking.** Choose Operator, Load attendant or Unload attendant. Use **WASD** to move, **Shift** to hurry, and drag or use the arrows to look. Movement brings you back to first person. **B** returns you to the desk or guides you back to your post.
 - **Operator.** Work the 3D desk or its side view from inside the booth. Watch the other platform on the monitor above the window, or choose **CCTV** for a closer look. When the train parks, the harnesses unlock on their own for 15 seconds and then lock again. To unlock them after that, hold **HARNESS RELEASE** (R); they relock when you let go. Turn **EXIT GATE** (X) and **ENTRANCE GATES** (G) to OPEN. This releases the magnets, and opening the entrance gates plays the load spiel. Guests push the gates open and springs close them behind each group. Turn both selectors to CLOSE when the old group has cleared the exit and the new group is seated. Wait for the gate pulls, harness checks, both thumbs up and load-side ENABLE. The two guarded green **DISPATCH** buttons flash when ready. Use either button or **Space** to dispatch. After each cycle there is a 115 second cool-down, counted from when the train parks, before the next dispatch. The simulated operator calls "115" over the PA.
 - **Dispatch.** Look up at the pink brackets over the cars. The electrical contacts retract with a clack. The train stays still for about five seconds before launch. The hydraulic restraints stay locked while the contacts are disconnected. Once the train returns to its mark, the contacts lower and the booth can release the restraints again. RIDE STOP or E STOP during the delay cancels the launch.
@@ -250,20 +262,21 @@ Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Int
   - **Exit gate.** If EXIT GATE is still at OPEN when the ride starts, the gate releases even with no train home. Close it first.
   - **Lamps.** The AUTO lamp is steady while running and blinks rapidly after a stop or fault. The TROUBLE RESET lamp blinks rapidly for a resettable fault and stays steady for a severe one.
   - **Other controls.** **RIDE ON** (O) also restarts the hydraulic pump after a pressure trip. **TEST** (P) tests the LIMs. In MAN (M), hold **HOME POSITION** (H) to bring the train home.
-- **Screen.** Use **Enlarge** for the whole desk or **PanelView** for a close look at the terminal. The top blue keys F1–F5 select Main, Harness, Alarms, Cycle and Events. You can also press 1–5 or click the LCD to advance. On Harness, each filled box indicates a locked contact. The upper row is the load side.
+- **Screen.** Use **Enlarge** for the whole desk or **PanelView** for a close look at the terminal. The top blue keys F1–F5 select Main, Harness, Alarms, Cycle and Events. The keyboard accepts 1–5 or F1–F5. Use the terminal arrows to change pages or scroll the event list. Enter acknowledges alarms without resetting them. On Harness, each filled box indicates a locked contact. The upper row is the load side.
 - **Station.** Guests wait two to a row behind fourteen silver row gates on the load side. Loose articles go in the bins on the exit side before guests sit. Each hydraulic harness moves smoothly and holds where the rider stops pulling. A partially lowered bar still needs an attendant push before the lock indicator fills. If the pump stops during release, restore it with RIDE ON and hold HARNESS RELEASE again. The black seatbelt is sewn to the outer leg of the harness. Once the harness is down, the rider fastens it into the receiver on the seat pan; some forget. The PLC senses only the harness lock, never the belt. After the ride they collect their belongings from the same cubbies and leave through the paired orange gates by the ramp.
 - **Attendants.** On load, pull all 14 magnetic row gates, then check seat 1 in every row. On unload, pull the paired exit gate, then check seat 2 in every row. Select a row and you walk there and turn to face the seat, or walk there yourself. Walking up proves nothing; the check is hands-on:
   - **Take loose articles first.** A guest may still hold a phone or sunglasses. Press **I** to take it; it waits in a bin on the exit side.
-  - **Push the harness down.** Hold **F**, or drag the harness downward, until it stops. A bar the rider left short travels down and locks. A larger guest may be one click short: ask them to breathe out and push again.
+  - **Push the harness down.** Hold **F**, or drag the harness downward, until it stops. A bar the rider left short travels down and locks. A rider may need to sit farther back before a second push.
+  - **Pull up on the harness.** Once the lock engages, drag upward or hold **F** again to check the hydraulic hold.
   - **Fasten the belt** if the guest has not. Hold F or drag the belt.
-  - **Yank the belt.** Hold F or drag the belt to prove the tongue is latched.
+  - **Yank the belt.** Hold F or drag the belt to prove the tongue is latched. A loose, trapped or twisted belt needs a refit and a fresh pull.
   - **Empty seats.** Push the harness down and fasten the belt there too.
   - A short pull proves nothing. Return to your rear post and give the thumbs up (**H**); **X** signals stop.
   - **After your thumbs up.** Keep watching your side. A guest who pulls out a phone after your thumbs up needs your stop signal and a return to that seat.
   - **ENABLE.** After both sides signal, the load attendant presses **ENABLE** (E).
   - **What clears the checks.** Releasing the gates clears them. Leaving your post clears your all clear.
   - **Conduct.** Dispatching with an open belt or a phone out on your side counts against your conduct.
-- **Views.** Booth, Platform, CCTV, Queue, Trackside, Front seat, Off-ride, Follow and Orbit. Scroll to zoom. **V** cycles through the views.
+- **Views.** Booth, Platform, CCTV, Queue, Trackside, Seat POV, Off-ride, Follow and Orbit. Scroll to zoom. **V** cycles through the views.
 - **Career.** Possessed adds two posts to the shared career: load attendant, then operator, after the Demon Drop posts. A rotation hands over when the train is home and empty. Pace is judged against about three minutes a dispatch (182 seconds): the 115 second cool-down plus the contact delay and the ride.
 
 ## Sources and limits

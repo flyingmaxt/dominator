@@ -55,7 +55,7 @@ dialog p,dialog li{color:#cfd9e1;line-height:1.45}
 [data-job]{display:block;width:100%;text-align:left;border:1px solid #ffffff26;background:#ffffff0a;padding:14px 16px;border-radius:10px;margin-top:8px;font-size:17px}
 [data-job] small{display:block;font-size:12.5px;color:#bfccd8;margin-top:3px}
 [data-job]:hover{border-color:var(--accent)}
-.prefs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 4px}
 .prefs label{font-size:12px;font-weight:600;color:#d5dee6}
 select{width:100%;margin-top:4px;background:#111b25;color:#eef4f8;border:1px solid #ffffff30;border-radius:6px;padding:8px;font:inherit}
 dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:7px;padding:11px;width:100%;margin-top:14px}
@@ -85,27 +85,51 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
 .warnline{color:#ffb4a8!important}
 #careerHud{font:600 12px var(--mono);color:#ffd377;border:1px solid #ffd37755;border-radius:6px;padding:5px 9px;white-space:nowrap}
 #careerHud.due{background:#ffca68;color:#141a21}
+#ops{width:min(710px,96vw);max-height:94dvh}
+#opsClose{float:right;font-size:14px;color:#ffd377;padding:8px 0}
+#ops nav,#actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+#ops button:not(#opsClose){padding:9px 12px;background:#314352;border-radius:5px}
+#ops nav button[aria-pressed=true]:not(#opsClose),#work{background:#ffd377;color:#17202b;font-weight:bold}
+#report{max-height:36vh;overflow:auto;margin:14px 0;font:13px/1.65 var(--mono);white-space:pre-wrap;user-select:text}
+#report canvas{width:100%;display:block;background:#121c23;margin:10px 0}
+#work,#call{margin:8px 12px 0;padding:9px 12px;border-radius:6px;font-size:13px}
+#call{background:#233746;line-height:1.4;color:#e0eefa}
+#caption{position:absolute;top:10px;left:12px;padding:6px 10px;font-size:13px;border-radius:5px;background:#000b;pointer-events:none}
+#seed{background:#121c23;color:#edf1f5;font:inherit;padding:7px;border:1px solid #ffffff30;border-radius:6px;max-width:100%}
+#ops .prefs{grid-template-columns:repeat(auto-fit,minmax(152px,1fr))}
+#ops .prefs input{max-width:100%}
+body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{display:none}
+#resumeNote:empty,#result:empty{display:none}
+@media(max-width:670px){header{gap:6px;padding:5px}.views button,.tools button{padding:5px 7px}.hud{gap:3px}.hud div{padding:4px}}
+#choices{margin:8px 12px 0;display:flex;gap:5px;flex-wrap:wrap}
+#choices button{border:1px solid #668092;color:#e7eff5;background:#304258;padding:8px;border-radius:5px}
+#choices button:hover{border-color:var(--accent)}
+#work:disabled{opacity:.7}
+#work{min-height:36px}
 </style></head><body>
 <header>
  <div class="brand">POSSESSED<small>INTAMIN IMPULSE · RIDE CREW</small></div>
  <span id="clock">--:--</span><span id="job">Watching the crew</span><div id="careerHud" hidden></div>
  <div class="views" id="views"></div>
- <div class="tools"><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
+ <div class="tools"><button id="opsOpen">Shift</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
 </header>
 <main>
  <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
 
   <div class="hud"><div>Cycles<b id="cycles">0</b></div><div>Riders<b id="riders">0</b></div><div>Speed mph<b id="speedo">0</b></div><div>Lead car ft<b id="height">0</b></div></div>
-  <div id="overlay" hidden>Paused</div>
+  <div id="caption" hidden></div><div id="overlay" hidden>Paused</div>
  </div>
  <aside>
   <div id="status"><h2 id="title">Possessed</h2><p id="hint"></p></div>
   <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
-   <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for lamp test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
-  <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F pull a gate · Hold F at a seat (or drag the harness down, then the belt) · I take a loose article · H thumbs up · X stop · B walk to post</div>
+   <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for LIM test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
+  <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F pull a gate · Hold F at a seat (or drag the harness down, up, then pull the belt) · I take a loose article · H thumbs up · X stop · B walk to post</div>
    <h3 id="gateTitle"></h3><div class="rows" id="attGates"></div>
    <h3 id="seatTitle"></h3><div class="rows" id="attRows"></div>
    <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · all clear</button><button id="stopSig">Stop</button><button id="enableBtn">ENABLE (post) · E</button></div></div>
+  <div id="call" role="status" hidden></div>
+  <div id="choices" hidden></div>
+  <button id="work" hidden></button>
   <h3>Event log</h3><div id="log"></div>
  </aside>
 </main>
@@ -113,23 +137,47 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
  <div class="eyebrow">DORNEY PARK · POSSESSED</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the desk in the booth: harness release, the gates, dispatch.</small></button>
- <button data-job="attendant">Load attendant<small>Pull all fourteen gates, push down every seat-1 harness and yank its seatbelt, then give the thumbs up and ENABLE.</small></button>
- <button data-job="unload">Unload attendant<small>Pull the exit gate, push down every seat-2 harness and yank its seatbelt, then give the thumbs up.</small></button>
+ <button data-job="attendant">Load attendant<small>Pull all fourteen gates, push down every seat-1 harness, pull back up and yank its seatbelt, then give the thumbs up and ENABLE.</small></button>
+ <button data-job="unload">Unload attendant<small>Pull the exit gate, push down every seat-2 harness, pull back up and yank its seatbelt, then give the thumbs up.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the ride; ride along or watch from anywhere.</small></button>
  <div class="prefs">
+  <label>Scenario<select id="scenario"></select></label>
+  <label>Maintenance<select id="service"><option value="auto">Simulated team</option><option value="manual">Work the calls</option></select></label>
+  <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
   <label>Crowd<select id="crowd"><option value=".6">Light</option><option value="1" selected>Normal</option><option value="1.4">Packed</option></select></label>
   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Gusty</option><option value="storm">Thunderstorms</option></select></label>
   <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
  </div>
+ <button id="resume" class="go">Resume saved shift</button><p id="resumeNote"></p>
+</dialog>
+<dialog id="ops">
+ <div class="eyebrow">POSSESSED &nbsp; / &nbsp; SHIFT RECORD</div>
+ <h2>Operations <button id="opsClose">Back to ride</button></h2>
+ <nav id="tabs"></nav>
+ <div id="report"></div>
+ <div class="prefs">
+  <label>Seat camera<select id="seatChoice"></select></label>
+  <label>Graphics<select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
+  <label>Recordings<input type="range" id="volume" value="72"></label>
+  <label>Guidance<select id="guidance"><option>Guided</option><option>Minimal</option></select></label>
+  <label><input type="checkbox" id="steady"> Reduced movement</label>
+  <label><input type="checkbox" id="captions" checked> Sound captions</label>
+ </div>
+ <div class="tools" id="actions">
+  <button id="saveGame">Save shift</button><button id="exportLog">Export log</button>
+  <button id="replay">Replay last train</button><button id="joinLoad">Local crew · load</button><button id="joinUnload">Local crew · exit</button>
+ </div>
+ <p id="result" role="status"></p>
 </dialog>
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
+ <p>Open <b>Shift</b> for service calls, the shift log, performance traces, seat selection, local co-op and sound settings. For Opening inspection, finish the four checks with power off before switching on. With Work the calls selected, follow the work order below the desk. All scenarios are gameplay estimates.</p>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>
  <p>Use <b>WASD</b> to walk, Shift to hurry, and drag or use the arrow keys to look around. <b>B</b> returns to your desk or guides you to your post. Choose CCTV for a closer look at the load platform.</p>
- <p>Attendants pull each gate with <b>F</b>. At a seat, drag the orange harness down (or hold <b>F</b>) until it stops: a harness short of its lock travels down and locks, a locked one takes up a little slack and holds. Then grab the black seatbelt and yank it; if the rider left it open, the first pull fastens it into the receiver on the pan. Take any phone or sunglasses still in a rider's hand with <b>I</b> (it waits in a bin on the exit side). Select a row number to walk there. Return to your post for the thumbs up (<b>H</b>); <b>X</b> puts up a stop. Keep watching your side until the train leaves: a rider who pulls out a phone after your thumbs up is still yours. Only the load attendant presses <b>E</b> to enable dispatch. The operator dispatches with <b>Space</b>. After a stop out in the brake run, the load attendant holds <b>E</b> while the operator holds DISPATCH, and the train backs into the station; it stops as soon as either lets go.</p>
+ <p>Attendants pull each gate with <b>F</b>. At a seat, drag the orange harness down (or hold <b>F</b>) until it stops: a harness short of its lock travels down and locks, a locked one takes up a little slack and holds. Pull up on the harness to prove the hydraulic hold. Then grab the black seatbelt and yank it; if the rider left it open, the first pull fastens it into the receiver on the pan. Take any phone or sunglasses still in a rider's hand with <b>I</b> (it waits in a bin on the exit side). Select a row number to walk there. Return to your post for the thumbs up (<b>H</b>); <b>X</b> puts up a stop. Keep watching your side until the train leaves: a rider who pulls out a phone after your thumbs up is still yours. Only the load attendant presses <b>E</b> to enable dispatch. The operator dispatches with <b>Space</b>. After a stop out in the brake run, the load attendant holds <b>E</b> while the operator holds DISPATCH, and the train backs into the station; it stops as soon as either lets go.</p>
  <p>Use <b>Enlarge</b> for the full desk or <b>PanelView</b> for a close look at the terminal. Select a page with the blue F1–F5 keys or press 1–5. Use <b>Trackside</b> to see the belts or <b>Queue</b> to look back at the station.</p>
  <ol>
   <li>Train home: the harnesses unlock by themselves for 15 seconds, then lock again. Hold <b>HARNESS RELEASE</b> to keep them unlocked. Turn <b>EXIT GATE</b> and <b>ENTRANCE GATES</b> to OPEN; the entrance gates start the load spiel.</li>
@@ -139,7 +187,7 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
   <li>There are no brakes in the station. Any stop drops the stators and closes the brake run at the end of the launch track, past the front of the station; a moving train swings until the brake run holds it. <b>RIDE STOP</b> is Intamin's quick stop: the train then parks itself, and you turn the key to <b>START AUTO</b> (<b>U</b>). <b>E STOP</b> also turns the fans off: pull the mushroom out, turn <b>RIDE RESET</b>, press <b>RIDE ON</b>, then <b>START AUTO</b> for the long startup horn. A light curtain at either end of the station stops the ride with a tone and needs a supervisor's reset. Ride errors need maintenance. With the train out of position after a start, hold DISPATCH while the load attendant holds ENABLE; let go before it comes into the station too fast or it misses park. In MAN you can also hold <b>HOME POSITION</b>.</li>
   <li>The trouble lamp blinks rapidly for an error a reset clears and stays lit for a severe one. AUTO MODE blinks rapidly after a stop or an error. Leave the exit selector at CLOSE when you restart with the train out: the gate releases even though no train is there.</li>
  </ol>
- <p>At 1× the simulator plays the recorded sounds of the ride. Choose Front seat for onboard audio. Hold TEST for the morning LIM test (its sound was never recorded). The startup horn and the light curtain tone come from the Vertical Velocity control system video. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
+ <p>At 1× the simulator plays the recorded sounds of the ride. Choose Seat POV for onboard audio. Hold TEST for the morning LIM test (its sound was never recorded). The startup horn and the light curtain tone come from the Vertical Velocity control system video. Speeds, timing and the layout are reconstructions from videos; see REALISM.md.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>
 <script>/*BUNDLE*/</script>

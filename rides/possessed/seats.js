@@ -148,8 +148,8 @@ export function seatKit(){
   const strap=[piece(web,root,nylon),piece(web,root,nylon)]
   const tongue=piece(trim)
   let last=''
-  function set(t,yank=0){
-   const key=t+','+yank+','+harness.rotation.x
+  function set(t,yank=0,issue=null){
+   const key=t+','+yank+','+issue+','+harness.rotation.x
    if(last===key)return
    last=key
    anchor.copy(anchorLocal).applyAxisAngle(X,harness.rotation.x).add(harness.position)
@@ -159,12 +159,15 @@ export function seatKit(){
    bend.lerpVectors(anchor,end,.5)
    // A yank pulls the middle out and up; latched webbing barely gives.
    bend.x+=side*(.07*yank*(t>.99?.45:1));bend.y+=.03*yank
+   if(issue==='loose')bend.z+=.105*t
+   if(issue==='trapped')bend.x-=side*.08*t
    for(let j=0;j<2;j++){
     const o=strap[j],a=j?bend:anchor,b=j?end:bend
     dir.subVectors(b,a)
     o.scale.y=dir.length()+.004
     o.position.lerpVectors(a,b,.5)
     o.quaternion.setFromUnitVectors(axis,dir.normalize())
+    if(issue==='twisted'&&j===0)o.rotateY(1.45*t)
    }
    tongue.position.copy(end).addScaledVector(dir,-.02)
    tongue.quaternion.copy(strap[1].quaternion)

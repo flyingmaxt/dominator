@@ -21,9 +21,10 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {geo,frame,railY,floorY,CARS,carAt,pitch,rowOffset,height,ends} from './track.js'
+import {geo,frame,railY,floorY,CARS,carAt,pitch,rowOffset,height,ends,finLength} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
 import {makePanel} from './panel.js'
+import {brakeRun} from './launch.js'
 import {buildMotors} from './motors.js'
 import {buildApproach} from './approach.js'
 import {path as queuePath,queueY} from './queue.js'
@@ -37,7 +38,7 @@ const harnessOpen=2.45  // open: the lap end up above the rider's head (off-ride
 // stop (radians): the yoke rests on the shoulders and the U on the lap.
 function riderStop(f,p){
  const s=f.height/1.75,big=(p.kg??0)>=93||p.oversize
- return Math.min(.42,Math.max(.13,.24+.55*(s-1)+(big?.08:0)))
+ return Math.min(.42,Math.max(.13,.24+.55*(s-1)+(big?.08:0)+.48*((p.torso??.23)-.23)))
 }
 const chord=gauge-.17     // the chord tubes, inboard of the rails (road wheels ride on top)
 const seatDrop=3.49      // rails down to the seat origin (feet ~0.3 m off the floor)
@@ -322,6 +323,19 @@ export function view(canvas){
  // ---- Station.
  const st=new T.Group();world.add(st)
  const silver=M(0xc9cdd1,.39,.64,null)
+ // Brake bodies flank the reaction plates beyond the platform.
+ // Keep the shoes separate from the static batching pass.
+ const shoes=[]
+ for(let i=0;i<8;i++){
+  const x=brakeRun.from+(i+.5)*(brakeRun.to-brakeRun.from)/8
+  for(const d of [-1,1]){
+   B(st,darkSteel,x,railY-.245,d*.237,.57,.061,.241)
+   B(st,silver,x,railY-.238,d*.128,.41,.065,.087)
+   for(const dx of [-.15,.15])B(st,darkSteel,x+dx,railY-.274,d*.174,.035,.014,.032)
+   const pad=B(st,0x644e42,x,railY-.214,d*.065,.326,.044,.042)
+   pad.userData.keep=true;shoes.push([pad,d])
+  }
+ }
  const contacts=restraintContacts(st,{B,M,beam,batch,silver})
  const {gates,exits,bags}=buildPlatform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkSteel})
  // The grey block building at the front of the load side, benches on its wall.
@@ -597,7 +611,7 @@ export function view(canvas){
    for(let i=0;i<3;i++)beam(car,inkM,[...cable[i],side*.256],[...cable[i+1],side*.256],.019,.019,{round:true})
    B(car,frameM,-.15,-.78,side*.27,.34,.2,.08);B(car,frameM,.95,-.8,side*.25,.2,.16,.05)
   }
-  B(car,frameM,0,-.42,0,.14,.4,.12);B(car,finM,0,-.08,0,1.5,.3,.03,{m:.7})
+  B(car,frameM,0,-.42,0,.14,.4,.12);B(car,finM,0,-.08,0,finLength,.3,.03,{m:.7})
   // Ends of the train: an end plate and buffers.
   for(const e of k===0?[1]:k===CARS-1?[-1]:[]){
    B(car,frameM,e*(carLen/2+.03),(spineTop+spineBot)/2,0,.06,.44,.56)
@@ -673,7 +687,7 @@ export function view(canvas){
   hand.position.copy(pos)
   hand.rotation.y=side?pi:0
   const start=V(.26,-.46,.065).applyQuaternion(cam.quaternion).add(cam.position)
-  inspector.inspectArm(hand.worldToLocal(start),pl.part==='bar',smooth((v-.38)/.62),pl.part==='bar')
+  inspector.inspectArm(hand.worldToLocal(start),pl.part==='bar'||pl.part==='lift',smooth((v-.38)/.62),pl.part==='bar')
  }
  // The harness or webbing under the pointer, on the player's side.
  const ray=new T.Raycaster()
@@ -695,7 +709,7 @@ export function view(canvas){
  // ---- Camera.
  const look={yaw:0,pitch:0,dist:1}
  let turn=null
- let mode='booth',width=0,height2=0,lastScale=0,last=performance.now(),seatPick=1
+ let mode='booth',width=0,height2=0,lastScale=0,last=performance.now(),seatPick=1,rowPick=0,steady=false
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w===width&&h===height2&&lastScale===post.scale())return
@@ -743,11 +757,16 @@ export function view(canvas){
    cam.fov=69*look.dist**.43
   }else if(mode==='pov'){
    // Front row, chosen seat; riders' eyes, facing the way the cars face.
-   const row=0,a=seatPick,k=0
+   const row=rowPick,a=seatPick,k=row>>1
    const m=carMatrix(carAt(s.train.s,k))
    const eye=V(rowOffset(row)+.57,-seatDrop+1.65,seatZ(a)).applyMatrix4(m)
    const f=frame(carAt(s.train.s,k)),fwd=V(...f.t),upv=V(...f.u)
    const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(V(...f.b),look.pitch)
+   if(!steady){
+    const force=Math.max(0,s.train.loads[k]-1)
+    eye.addScaledVector(upv,-.014*force+.002*Math.sin(s.train.s*4.1)*Math.min(1,Math.abs(s.train.v)/8))
+    eye.addScaledVector(fwd,Math.max(-.035,Math.min(.035,-s.train.thrust*.006)))
+   }
    cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=83*look.dist**.3
    cam.updateProjectionMatrix();return
   }else if(mode==='offride'){
@@ -775,17 +794,18 @@ export function view(canvas){
   const t=s.time
   camera(s,role)
   // Sun and sky.
-  const day=s.daylight??1,storm=!!s.weatherHold
+  const day=s.daylight??1,storm=!!s.weatherHold,flash=steady?0:Math.max(0,1-(t-s.flashAt)*3)
   sky.material.uniforms.daylight.value=day*(storm?.55:1);sky.material.uniforms.rain.value=storm?1:0;sky.material.uniforms.time.value=t
   const solar=pi*((s.hour??12)-5.5)/15,sunlight=sky.material.uniforms.sun.value
   sunlight.set(-Math.cos(solar),Math.max(.06,.91*Math.sin(solar)),.43).normalize()
   sun.color.setRGB(1,.6+.32*day,.36+.47*day)
-  sun.intensity=day*(storm?.65:1.6+1.88*sunlight.y);fill.intensity=.29+.74*day
+  sun.intensity=day*(storm?.65:1.6+1.88*sunlight.y);fill.intensity=.29+.74*day+flash*1.9
   for(const lamp of canopyLights)lamp.intensity=5.8+3*day
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   // Train: each car at its own track address.
   const tr=s.train
   contacts.lift(smooth(s.contacts))
+  for(const [pad,d] of shoes)pad.position.z=d*(tr.brake||!s.run?.036:.065)
   for(let k=0;k<CARS;k++){
    const c=cars[k],m=carMatrix(carAt(tr.s,k))
    c.car.matrixAutoUpdate=false;c.car.matrix.copy(m);c.car.matrixWorldNeedsUpdate=true
@@ -799,7 +819,7 @@ export function view(canvas){
    o.visible=x>rear&&x<front
    if(o.visible){o.position.set(x,floorY+.002,0);o.scale.x=Math.min(1,(front-x)*.96,(x-rear)*.96)}
   })
-  const g=1+(tr.thrust?Math.abs(tr.thrust)/9.81*.5:0)
+
   // Seats and riders.
   s0=s
   for(let r=0;r<ROWS;r++)for(let a=0;a<2;a++){
@@ -813,12 +833,15 @@ export function view(canvas){
    const closed=stop?stop*(1-.07*x.snug)-.02*x.push+.006*x.tug:.006*x.tug
    const turn=-(closed+x.h*(harnessOpen-closed))
    c.harness.rotation.x=turn
-   c.belt.set(x.belt,x.yank)
-   f.root.visible=!!show&&!(mode==='pov'&&r===0&&a===seatPick)
+   c.belt.set(x.belt,x.yank,p?.beltIssue)
+   f.root.visible=!!show&&!(mode==='pov'&&r===rowPick&&a===seatPick)
    if(show){
-    const walk=p.st==='sitting'?1-smooth((t-p.sitAt)/.9):0
+    const attach=p.st==='seated'&&x.belt>0&&x.belt<1?Math.sin(Math.PI*x.belt):0
+    const slot={thread:attach,hand:a?-1:1,target:c.belt.end,reach:x.stroke&&x.target<.2?smooth((.84-x.h)/.45):0}
+    const swing=p.st==='riding'?Math.max(-.115,Math.min(.115,-tr.thrust*.017+.025*Math.sin(t*4.5+p.id)*(1-tr.loads[r>>1]))):.011*Math.sin(t*2.1+p.id)
+    const walk=p.st==='sitting'?1-smooth((t-p.sitAt)/(p.assistance?1.65:.9)):0
     const prop=p.item&&!p.itemTaken&&p.st==='seated'?p.item:undefined
-    poseRider(f,{p,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g,lean:0,look:0,moving:false,phase:0,prop,raise:!!p.phoneOut})
+    poseRider(f,{p,slot,swing,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g:tr.loads[r>>1],lean:p.st==='riding'?Math.max(-.075,Math.min(.075,-tr.thrust*.011)):0,look:p.st==='seated'?.12*Math.sin(t*.73+p.id):0,moving:false,phase:0,prop,raise:!!p.phoneOut})
    }
   }
   // Guests off the train.
@@ -876,7 +899,15 @@ export function view(canvas){
   // Gates.
   gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
   exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
-  bags.forEach((m,i)=>m.visible=s.binItems.some(b=>b.slot===i))
+  bags.forEach((m,i)=>{
+   const item=s.binItems.find(b=>b.slot===i)
+   m.visible=!!item
+   if(item){
+    const large=item.contents?.includes('bag')
+    m.scale.set(large?.18:.095,large?.19:.018,large?.29:.153)
+    m.position.y=floorY+.105+.83+.32*(i%2)+m.scale.y/2
+   }
+  })
   handPose(s)
   panel.update(s,ui)
   sky.position.copy(cam.position)
@@ -899,7 +930,8 @@ export function view(canvas){
   face(yaw,pitch=0){turn={yaw:yaw-pi/2,pitch}},
   get mode(){return mode},
   get yaw(){return look.yaw+(mode==='booth'?pi:pi/2)},
-  setSeat(a){seatPick=a},
+  setSeat(a,r=0){seatPick=a;rowPick=r},
+  set steady(on){steady=on},
   // A fixed camera for comparison shots (debug only); null to clear.
   aim(from,at,fov){fixed=from?{from,at,fov}:null},
   drag(dx,dy){turn=null;look.yaw-=dx*.004;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003))},

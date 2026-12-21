@@ -132,9 +132,9 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - **Estimates.** Thickness, the top curvature and the rider stop angles are estimates from video, not drawings.
 - **Seatbelts.** The off-ride frame at 10.6 s and the station clip around 4 s show the black webbing and bright outboard fittings. At 100 s a rider lifts the harness and the belt hangs from the harness leg with a silver tongue. The model sews the strap to the harness leg and latches it into the receiver on the rear pan bracket. The receiver position is an estimate. The belt has no PLC sensor.
 - **Attendant checks.** The player asked for a job like Dominator's: pulling the restraints down and yanking each seatbelt.
-  - **Order at each seat.** Take any loose article, push the harness to the stop, fasten the belt if needed, then yank it. Empty seats are closed and belted too.
-  - **Guest problems.** Some guests forget the belt. A larger guest can sit one click short until they breathe out. A guest may still hold a phone or sunglasses, or pull out a phone after the thumbs up. All of these are attendant problems, not PLC inputs.
-  - **Estimates.** The rates, dialogue, timings and the breathe-out exchange are game estimates from general amusement-ride practice, not Dorney procedure.
+  - **Order at each seat.** Take any loose article, push the harness to the stop, pull up to verify the hold, fasten the belt if needed, then yank it. Empty seats are closed and belted too.
+  - **Guest problems.** Some guests forget the belt. A rider may need to adjust their posture before the hydraulic bar reaches its lock range. A guest may still hold a phone or sunglasses, or pull out a phone after the thumbs up. All of these are attendant problems, not PLC inputs.
+  - **Estimates.** The rates, dialogue, timings and the posture adjustment are game estimates from general amusement-ride practice, not Dorney procedure.
 - **Magnetic gates and procedure.** The player specified guest-pushed, spring-return gates, magnetic locks, a pull on each load gate and a separate exit gate pull, followed by harness checks and thumbs up at the posts. The game treats the two exit panels as one inspection. The spring response, hand contact, dwell times, post bounds, booth doorway and CCTV mount and sightline are estimates. A crew check is distinct from a PLC input. The display reports the lock circuit, while the side panel tracks the individual checks.
 - **Return.** In the uploaded front-seat video `x1ILMAtjusc`, compare the last twisted turn around 57–58 s, the approach around 61–62 s and the slow reverse movement along the wall from 63 s through the end. The game fits an effective deceleration curve to the observed motion. It reaches a 0.84 m/s jog with the centre of the train about 11.4 m from home. This is a visual timing fit. The actual brake placement, forces and drive commands are unknown.
 - **Electrical contacts.** The player identified the restraint connections and the sequence after dispatch. In the supplied station clip `7yQ9BDrO6I4`, compare the gap above the pink riser at 12.13 and 12.87 s. The clack peaks around 12.25 s and the launch starts near 17.45 s. The game uses 5.3 s from dispatch to first motion. The 0.21 s stroke, contact dimensions, four pins per side of each car, delay interlocks and PanelView indications are estimates. The camera does not show the button press.
@@ -171,6 +171,16 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The bins are used on the way in.
   - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
   - The wind limit, the queue layout and every dimension.
+
+## Possessed simulation assumptions for the shift update
+
+The supplied station video shows the train still at about 17 seconds and moving by 18 seconds. The simulated dispatch delay remains 5.3 seconds from the contact event. The exact PLC scan, cancellation logic, 0.1 second magnetic keeper settling time, alarms and PanelView pages are reconstructions. The hydraulic restraint check and the belt check are separate crew actions. Only the lock switch is displayed on the terminal. The Shift report is a game feature.
+
+The seven car masses now include each assigned rider. A 1.5 m reaction fin overlaps the same 12 estimated sections used in the model. The controller trims the last target for rear-heavy loads to preserve clearance on the reconstructed track. The 64.4 mph figure is the maximum commanded target in the simulation. The car loads approximate the normal component from grade and curvature, excluding suspension, twist dynamics and individual body motion. Drive work and a decaying residual energy estimate describe the simulated plant. They do not measure real motor temperature. The articulated brake pads, pressure estimate and repair procedures are illustrative.
+
+The horn and curtain clips are from the sister ride as described below. Manual and recovery movement reuse a slow section of the existing return recording. No synthesized launch, hydraulic clicks, speech or emergency braking sounds were added. The PA announcements are text cues. The seat camera reuses one onboard recording across all rows.
+
+The ride report records train motion at roughly ten samples per second during motion. Replay interpolates these samples with the original passengers. It does not reconstruct a whole park day, every guest path, or the exact sound of an interrupted ride. Scenario details, staff dialogue, maintenance checks, passenger behavior, weather thresholds and schedules are gameplay assumptions. This is a game and is unsuitable for real operator training.
 
 ## Possessed: safety systems from the Vertical Velocity control-system video
 

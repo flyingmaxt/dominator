@@ -1,7 +1,7 @@
 // A selector releases the magnets. Only a person pushing moves a leaf.
 // 'entrance' and 'exit' are aggregate unproven contacts, not swing angles.
 export function newGates(rows){
- const leaves=n=>Array.from({length:n},()=>({angle:0,speed:0,push:false,tug:0}))
+ const leaves=n=>Array.from({length:n},()=>({angle:0,speed:0,push:false,tug:0,proved:true,settled:.12,jam:false}))
  return {entrance:0,exit:0,rows:leaves(rows),out:leaves(2)}
 }
 
@@ -28,10 +28,14 @@ export function stepGates(s,station,dt){
     l.speed+=((l.push?1-l.angle:-l.angle)*w*w-1.58*w*l.speed)*h
     l.angle+=l.speed*h
     if(l.angle>=1){l.angle=1;l.speed=0}
-    if(l.angle<=0){l.angle=0;l.speed=0}
+    if(l.angle<=0){l.angle=0;l.speed=l.speed<-.28?-l.speed*.11:0}
+    if(l.jam&&l.angle<.055){l.angle=.055;l.speed=0}
    }
    l.tug=Math.max(0,l.tug-dt)
-   if(l.angle||l.push)open=true
+   const aligned=!released&&!l.push&&!l.jam&&!l.sensorFault&&l.angle<.001&&Math.abs(l.speed)<.03
+   l.settled=aligned?Math.min(.12,l.settled+dt):0
+   l.proved=l.settled>=.1
+   if(!l.proved)open=true
   }
   if(s.gates[k]&&!open)s.event('magnet')
   s.gates[k]=Number(open)

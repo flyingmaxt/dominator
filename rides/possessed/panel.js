@@ -121,9 +121,10 @@ function terminal(root){
  pad(unit,rim,0,75,19,281,10,8)
  for(const x of [-122,-43,43,122])screw(unit,x,75,23)
  pad(unit,flat(0x343642),-47,8,17,151,85,3)
- const lcd=texture(616,336)
+ const lcd=texture(308,168)
+ lcd.magFilter=T.NearestFilter
  const display=face(unit,flat(0xffffff,lcd),-47,8,18.6,145,79)
- display.userData.control={id:'next',kind:'page',label:'Next PanelView page'}
+
  function key(label,x,y,w,h,f){
   const button=pad(unit,f?blue:grey,x,y,18,w,h,3,1.5)
   const tex=texture(112,64,(g,W,H)=>{
@@ -131,6 +132,7 @@ function terminal(root){
    g.fillStyle='#eef2f7';g.font='bold 44px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(label,W/2,H/2,W-4)
   })
   const text=face(unit,flat(0xffffff,tex),x,y,19.6,w-2,h-2)
+  if(!f)button.userData.control=text.userData.control={kind:'page',id:label,label}
   if(f&&f<=5)button.userData.control=text.userData.control={id:'F'+f,kind:'page',page:f-1,label:'F'+f+' '+pages[f-1]}
  }
  for(let i=0;i<10;i++)key('F'+(i+1),-106+(i%5)*29,-44-Math.floor(i/5)*17,26,14,i+1)
@@ -159,7 +161,7 @@ export function makePanel(){
   const sensed=s.sensed
   sensed.wind=Math.round(sensed.wind)
   sensed.speed=ui.page===3?sensed.speed.toFixed(1):0
-  const next=JSON.stringify([L,d,[...(ui.pressed||[])],ui.page,sensed,s.cycles,s.riders,s.history[0],ui.page===3?Math.floor(s.train.t*10):0])
+  const next=JSON.stringify([L,d,[...(ui.pressed||[])],ui.page,sensed,s.cycles,Math.floor(s.plant.scan),Math.floor(s.hour*60),Math.ceil(s.coolLeft),s.alarmOffset,s.eventOffset,s.faults.map(f=>f.ack),s.history[0],ui.page===3?Math.floor(s.train.t*10):0])
   if(next===stamp)return
   stamp=next
   ops.forEach((op,i)=>{

@@ -25,7 +25,7 @@ export function planStorm(startIn,rand=Math.random){
  return {strikes,clearAfter:1800}
 }
 export function startPark(states,hour,demand,weather,options={},hooks={}){
- const storm=weather==='storm'?options.storm||planStorm():null
+ const storm=weather==='storm'?options.storm||planStorm(undefined,options.random):null
  for(const s of states){
   Object.assign(s,{startHour:hour,hour,weather,demand,parkDay:true,opening:hour<10,closing:false,closeHour:options.closeHour??22,storm,weatherHold:null})
   s.line.fastShare=options.fastShare??.16
@@ -73,7 +73,7 @@ export function updatePark(s,other={},hooks={}){
    const line=s.line.overflow.length?s.line.overflow:s.line.people
    const party=line.at(-1)?.party
    while(line.length&&line.at(-1).party===party){line.pop();s.line.departed++}
-   s.leaveAt=s.time+7+Math.random()*11
+   s.leaveAt=s.time+7+(s.line.random||Math.random)()*11
   }
  }else s.leaveAt=null
  weatherStep(s)

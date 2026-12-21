@@ -71,6 +71,10 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
  for(const d of [-1,1]){
   const near=.78,far=2.47,z=d*(near+far)/2
   B(st,M(0xb6babc,.74,.2),midX,roof,z,roofLen,.14,far-near)
+  for(const dz of [1.87,1.94,2.01]){
+   beam(st,darkSteel,[startX,roof-.28,d*dz],[endX,roof-.28,d*dz],.04,.04,{round:true})
+   for(let u=startX+.2;u<endX;u+=1.35)B(st,silver,u,roof-.31,d*dz,.042,.03,.081)
+  }
   B(st,white,midX,roof,d*far,roofLen+.05,.36,.105)
   for(const x of [startX,endX])B(st,white,x,roof,z,.115,.37,far-near)
   for(let u=1;u<far;u+=.55)B(st,darkSteel,midX,roof-.125,d*u,roofLen,.13,.056)
@@ -143,6 +147,13 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   B(g,silver,-half,.18,0,width,.163,.046)
   // The armature and magnet meet beside the next lane's hinge post.
   const catchX=x-half+.107
+  // Keeper screws, closer spindle and torsion spring at each hinge.
+  for(const dy of [-.067,.067])B(g,ink,catchX-g.position.x,.862+dy,.036,.017,.017,.009)
+  for(let j=0;j<9;j++)beam(st,j%2?silver:darkSteel,[x+half,F+.375+j*.015,gate],[x+half,F+.388+j*.015,gate],.088,.088,{round:true})
+  B(st,darkSteel,x+half,F+.065,gate,.174,.016,.169)
+  for(const dx of [-.058,.058])B(st,silver,x+half+dx,F+.078,gate+.058,.028,.014,.028)
+  B(st,ink,catchX,F+.68,gate-.073,.021,.35,.021)
+  B(st,ink,x-half+.054,F+.506,gate-.073,.123,.019,.021)
   B(st,ink,catchX,F+.922,gate-.059,.128,.198,.071)
   B(g,silver,catchX-g.position.x,.862,.005,.107,.187,.055)
   beam(st,silver,[x+half,F+.55,gate],[x+half,F+.87,gate],.097,.097,{round:true})
@@ -229,6 +240,8 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   for(let i=0;i<=10;i++)B(st,silver,x-1.2+i*.24,lip+1.13,z,.022,.65,.41)
   for(let j=0;j<3;j++)B(st,silver,x,lip+.81+j*.32,z,2.434,.028,.424)
   for(let i=0;i<10;i++){
+   const slot=S.shelves.indexOf(x)*10+i
+   sign(st,x-1.08+i*.24,lip+.81+.32*(i%2),z-.217,.085,.03,[String(slot+1)],'#f2eaaf','#29251f',pi)
    const bag=B(st,[0x394654,0x852742,0x40362b,0x232124][i%4],x-1.08+i*.24,lip+.927+.32*(i%2),z,.18,.19,.29)
    bag.userData.keep=true;bags.push(bag)
   }

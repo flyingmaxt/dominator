@@ -270,7 +270,7 @@ s.turn('system','start');assert(s.horn?.long&&s.inhibits.includes('STARTING'))
  // The gates stay shut while the train is out, whatever the selectors say.
  assert(s.press('dispatchLeft'))
  assert(lamps(s,2).dispatch&&lamps(s,2.6).dispatch,'launch indication steady')
- s.turn('entrance',true);s.turn('exit',true);run(s,5)
+ run(s,6);assert.equal(s.cycles,1);s.turn('entrance',true);s.turn('exit',true);run(s,5)
  assert(s.gates.entrance===0&&s.gates.exit===0)
  s.turn('entrance',false);s.turn('exit',false)
  run(s,90,s=>s.home)
@@ -546,7 +546,7 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
  assert(run(s,18,()=>s.gates.out[1].angle>.6))
  assert.equal(s.gates.out[0].angle,0)
  run(s,4);assert(!s.gates.out[1].angle&&!s.sensed.exitClosed)
- s.turn('exit',false);s.tick(.05);assert(s.sensed.exitClosed)
+ s.turn('exit',false);s.tick(.05);assert(!s.sensed.exitClosed);s.tick(.06);assert(s.sensed.exitClosed)
 }
 // The same guided walk works from either post. Late arrivals stay behind
 // the magnets, pulling precedes restraint checks, and only load has ENABLE.
@@ -628,6 +628,11 @@ for(const role of ['attendant','unload']){
  assert(p.breathed)
  assert(run(s,4,()=>x.locked&&x.checks&BAR))
  run(s,3);assert(!x.buckled,'this guest never buckles')
+ assert.equal(s.handsOn(2),'lift')
+ assert(!s.beginPull(2,'belt'))
+ assert(s.beginPull(2,'lift'));s.tension(1)
+ const oldX=c.x;c.x+=2;assert(!s.endPull()&&!x.proved);c.x=oldX
+ assert(s.beginPull(2,'lift'));s.tension(1);assert(s.endPull()&&x.proved)
  assert.equal(s.handsOn(2),'belt')
  assert(s.beginPull(2,'belt'));assert.equal(s.pull.part,'buckle');s.tension(1);assert(s.endPull())
  assert(x.buckled&&!(x.checks&BELT)&&!x.checked)
@@ -771,3 +776,96 @@ for(const role of ['attendant','unload']){
  assert(new Box3().setFromObject(bar).max.y+hinge.y<3.49-1.02,'open pad clears the spine')
 }
 console.log('possessed tests passed')
+
+// Maintenance and position proofs must survive shift changes, a saved game,
+// separate crew windows and multiple simultaneous failures.
+{
+ const {snapshot,restore,crewView}=await import('./rides/possessed/session.js')
+ let s=newShift({scenario:'gate',manualService:true,role:'staff',seed:39,hour:10})
+ s.damage('switch');s.tick(.05)
+ s=restore(structuredClone(snapshot(s)))
+ assert.equal(s.tech.fault,s.fault('gate'))
+ const leaf=s.tech.fault.leaf,seat=s.fault('switch').seat
+ assert(s.gates.rows.includes(leaf)&&leaf.jam&&s.all.includes(seat)&&seat.switchFault)
+ assert(!s.sensed.entranceClosed)
+ assert(s.serviceAction());run(s,2.1);assert(s.serviceAction());run(s,3.1)
+ assert(!s.serviceAction('lim')&&s.tech.errors===1&&leaf.jam)
+ while(s.time<30&&s.fault('gate')){s.serviceAction(s.tech?.fault.id);s.tick(.05)}
+ assert(!leaf.jam&&leaf.proved&&s.fault('switch')&&seat.switchFault)
+ while(s.time<60&&s.fault('switch')){s.serviceAction(s.tech?.fault.id);s.tick(.05)}
+ assert(!seat.switchFault&&s.logbook.length===2&&!s.workHold)
+ const load=crewView(s,'attendant'),exit=crewView(s,'unload')
+ s.peers={0:true,1:true}
+ assert(s.controlled(0)&&s.controlled(1))
+ assert(load.playerSide===0&&exit.playerSide===1&&s.playerSide===-1)
+ load.pull={r:3};exit.pull={r:4}
+ assert.equal(load.pull.r,3);assert.equal(exit.pull.r,4)
+ s.resetChecks();assert(!exit.pull&&!load.pull)
+ const t=newShift({hour:10,seed:2026,scenario:'cold',manualService:true})
+ assert(t.workHold&&!t.desk.power)
+ for(let j=0;j<4;j++)assert(t.inspect())
+ assert(!t.workHold&&!t.inspect())
+ t.turn('power',true);t.press('rideOn');t.turn('system','start')
+ assert(t.horn.long)
+ assert(run(t,40,()=>t.home&&t.run))
+ t.press('test');run(t,3.2);assert(t.plant.tested&&t.plant.scan===T.motorCount)
+}
+// A guest, the work order, and a cubby all retain their identities on resume.
+{
+ const {snapshot,restore}=await import('./rides/possessed/session.js')
+ const make=()=>newShift({role:'staff',hour:12,seed:743,scenario:'belt'})
+ const s=make(),b=make()
+ assert.deepEqual(s.line.people,b.line.people)
+ assert(run(s,200,()=>s.train.pass===1))
+ const next=restore(structuredClone(snapshot(s)))
+ assert(next.all.every(x=>!x.p||x.p.seat===x))
+ assert(next.train.weights.some(m=>m>L.carMass))
+ for(let i=0;i<1500&&!s.riders;i++){s.tick(.05);next.tick(.05)}
+ assert(s.riders>0&&s.beltRefits>0)
+ assert.deepEqual(next.journal,s.journal)
+ assert(next.journal[0].complete&&next.lastTrace.points.length>400)
+ assert.equal(next.train.pulses.length,6)
+}
+// A late interruption during the contact delay invalidates launch.
+for(const stop of ['gate','pump','test','wind','contact','crew']){
+ const {Possessed}=await import('./rides/possessed/sim.js')
+ const s=new Possessed()
+ for(const x of s.all){x.h=0;x.locked=true}
+ assert(s.enable()&&s.press('dispatch'))
+ s.press('dispatchLeft');s.press('dispatch',false);assert(s.desk.dispatchHeld)
+ s.press('dispatchLeft',false);assert(!s.desk.dispatchHeld)
+ run(s,1)
+ if(stop==='gate')s.turn('entrance',true)
+ if(stop==='test')s.press('test')
+ if(stop==='wind')s.sharedWind=56
+ if(stop==='pump')s.damage('pump')
+ if(stop==='crew')s.crews[0].x=0
+ if(stop==='contact')s.damage('contact')
+ run(s,6)
+ assert(!s.cycles&&!s.dispatching&&!s.coolLeft&&!s.riders,stop)
+}
+// No load waiting in standby to merge with the last Fast Lane party.
+{
+ const s=newShift({role:'staff',hour:10,crowd:0,seed:135})
+ s.closing=true
+ s.line.fast.push({d:0,id:8,heightIn:64,st:'fast',pace:1.45,party:1})
+ s.queueStep();assert(s.walkers.length===1&&!s.line.fast.length)
+}
+// A storm can displace a group after the loading window was sealed.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.2,seed:848,weather:'storm',day:{storm:{strikes:[60],clearAfter:90}}})
+ assert(run(s,90,()=>s.weatherHold))
+ assert(!s.canDispatch)
+ assert(run(s,450,()=>s.riders>0))
+}
+// The load distribution affects peak travel, including an exceptionally
+// rear-heavy group. Keep the end truck and its outer wheel on the rail.
+for(const side of [0,1]){
+ const seats=Array.from({length:13},(_,i)=>({r:side?13-(i>>1):i>>1,p:{kg:100}}))
+ const train=new L.Launch(13,seats)
+ train.start()
+ while(!train.done&&train.t<80)train.update(.05)
+ assert(train.done&&train.apexes.length===5)
+ assert(train.peak+3.5*T.pitch+.32<T.geo.half-.3)
+}
+console.log('Possessed scenarios, proofs, replay, co-op and shift recovery passed')

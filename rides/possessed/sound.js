@@ -24,11 +24,12 @@ export function soundscape(){
    ctx.decodeAudioData(data.buffer).then(buf=>{buffers[name]=buf}).catch(()=>{})
   }
  }
- function play(name,volume,offset=0){
+ function play(name,volume,offset=0,loop=null){
   const buffer=buffers[name]
   if(!buffer||offset>=buffer.duration)return
   const src=ctx.createBufferSource(),gain=ctx.createGain(),when=ctx.currentTime
-  src.buffer=buffer;src.loop=name==='station'
+  src.buffer=buffer;src.loop=name==='station'||!!loop
+  if(loop){src.loopStart=loop[0];src.loopEnd=loop[1]}
   gain.gain.setValueAtTime(0,when)
   gain.gain.linearRampToValueAtTime(volume,when+(offset||src.loop?.055:.003))
   src.connect(gain).connect(master)
@@ -46,8 +47,9 @@ export function soundscape(){
  }
  return {
   start,
-  update(s,quiet,seat,events){
+  update(s,quiet,seat,events,view,volume=.72){
    if(!ctx)return
+   master.gain.setTargetAtTime(volume,ctx.currentTime,.025)
    if(sim!==s||quiet){
     for(const clip of playing)stop(clip)
     sim=s;ride=room=null
@@ -60,12 +62,21 @@ export function soundscape(){
    const fans=s.fans??true
    if(!room&&!moving&&fans)room=play('station',.107)
    if(room&&(moving||!fans)){stop(room);room=null}
-   if(ride&&(!moving||ride.name!==name||Math.abs(ctx.currentTime-ride.origin-tr.t)>.32)){
+   // Recovery uses only the recorded slow return. Never restart the
+   // launch tape for a manual jog. A coast has no isolated source.
+   const jog=!tr.estop&&(tr.jogSpeed||tr.moving&&(tr.phase==='drive'||tr.phase==='creep'&&(!s.run||tr.homing||tr.pass!==5)))
+   const volumeAtView=seat?1:view==='booth'?.65:view==='queue'?.37:view==='offride'?.75:.95
+   const key=jog?'jog':moving?'cycle':''
+   if(ride&&(!key||ride.key!==key||ride.name!==name||!playing.has(ride)||!jog&&Math.abs(ctx.currentTime-ride.origin-tr.t)>.32)){
     stop(ride);ride=null
    }
-   if(!ride&&moving)ride=play(name,1,tr.t)
+   if(!ride&&key){
+    ride=jog?play(name,.48*volumeAtView,50,[50,56]):play(name,volumeAtView,tr.t)
+    if(ride)ride.key=key
+   }
+   if(ride)ride.gain.gain.setTargetAtTime(volumeAtView*(jog?.48:1),ctx.currentTime,.09)
 
-   if(events.includes('contact'))play('contact',.91)
+   if(events.includes('contact'))play('contact',.91*volumeAtView)
    if(events.includes('horn'))play('horn',.5)
    if(events.includes('curtain'))play('curtain',.5)
   }

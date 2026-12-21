@@ -18,6 +18,7 @@
 // energises the ride, ENABLE arms DISPATCH until something changes), that
 // the gates are held shut while the train is away, who checks which seat,
 // the queue layout, the fault list, the dimensions.
+import {service} from './service.js'
 import {newGates,stepGates} from './gates.js'
 import {Launch,creep} from './launch.js'
 import {geo,CARS,carAt,rowOffset,floorY,pitch} from './track.js'
@@ -115,7 +116,7 @@ export class Possessed{
   // stopped and waiting for START AUTO. stop says why it last stopped.
   this.run=true;this.stop=null;this.horn=null;this.longStart=false
   this.coolFrom=-1e9;this.unlockDue=false;this.exitQuirk=false;this.enableHeld=false
-  this.curtain=curtains.map(c=>({...c,broken:false}))
+  this.curtain=curtains.map(c=>({...c,blocked:false}))
   // DISPATCH is armed by the ENABLE button at the load-side post.
   this.enabled=false
   this.gates=newGates(ROWS)
@@ -130,6 +131,7 @@ export class Possessed{
   this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
   this.lastDispatch=null;this.dispatchLine=0
+  this.setup()
   record(this,'CONTROL POWER ON · AUTO')
  }
  event(name){this.events.push(name)}
@@ -146,7 +148,7 @@ export class Possessed{
  // Both posts can change hands: the train home with nobody on it, or the
  // park closed and the station empty.
  get postFree(){return this.home&&!this.desk.estop.some(Boolean)&&!this.all.some(x=>x.p)&&!this.walkers.some(p=>p.st==='boarding'||p.st==='sitting')}
- get dayDone(){return !!(this.closing&&this.closed&&this.home&&!this.all.some(x=>x.p)&&!this.walkers.length)}
+ get dayDone(){return !!(this.closing&&this.closed&&!this.weatherHold&&!this.lanes.some(l=>l.length)&&this.home&&!this.all.some(x=>x.p)&&!this.walkers.length)}
  get all(){return this.seats.flat()}
  get parked(){return this.train.phase==='stopped'&&Math.abs(this.train.s)<.04}
  get home(){return this.parked&&this.contacts===0}
@@ -159,13 +161,13 @@ export class Possessed{
  fault(id){return this.faults.find(f=>f.id===id)}
  // What the PLC can sense. The HMI and lamps show only these.
  get sensed(){
-  return {home:this.home,locked:this.all.map(x=>this.contacts===0&&x.locked&&!x.switchFault),
+  return {home:this.home,parked:this.parked,contacts:this.contacts===0,clear:this.contacts===1,locked:this.all.map(x=>this.contacts===0&&x.locked&&!x.switchFault),
    entranceClosed:this.gates.entrance===0,exitClosed:this.gates.exit===0,
    pump:this.desk.pump&&this.desk.power,estop:this.desk.estop.some(Boolean),
    auto:this.desk.mode==='auto'&&this.desk.system==='auto',rideOn:this.desk.rideOn,enable:this.enabled,
-   wind:this.wind,speed:Math.abs(this.train.v)*2.237,
+   wind:this.wind,speed:Math.abs(this.train.jogSpeed||this.train.v)*2.237,
    pass:this.train.pass,phase:this.train.phase,faults:this.faults.filter(f=>f.active).map(f=>f.text),
-   run:this.run,curtains:this.curtain.map(c=>c.broken),swings:this.train.swings}
+   run:this.run,curtains:this.curtain.map(c=>c.blocked||this.fault('curtain')?.curtain===c.name),muted:this.curtain.map(c=>curtainMuted(this.train,c)),swings:this.train.swings}
  }
  // Every condition the PLC checks before it lights DISPATCH, as text.
  get inhibits(){
@@ -180,6 +182,9 @@ export class Possessed{
    else if(!this.run||d.system==='start')o.push(this.horn?'STARTING':'START AUTO NEEDED')
    if(!d.pump)o.push('PUMP OFF')
    if(d.test)o.push('LIM TEST')
+   if(this.curtain.some(c=>c.blocked))o.push('LIGHT CURTAIN')
+   if(this.weatherHold)o.push('WEATHER HOLD')
+   if(this.workHold)o.push('SERVICE HOLD')
    if(!this.home)o.push('TRAIN NOT HOME')
    if(this.gates.entrance||d.entrance)o.push('ENTRANCE GATES OPEN')
    if(this.gates.exit||d.exit)o.push('EXIT GATE OPEN')
@@ -195,6 +200,7 @@ export class Possessed{
  get enableBlocks(){
   const d=this.desk,o=[]
   if(!d.power||!d.pump||d.estop.some(Boolean)||d.latched||!d.rideOn||!this.run)o.push('RIDE NOT READY')
+  if(this.workHold||this.weatherHold||this.faults.length||d.test||d.mode!=='auto')o.push('SYSTEM HOLD')
   if(!this.home)o.push('TRAIN NOT HOME')
   if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
   if(this.gates.entrance||this.gates.exit||d.entrance||d.exit)o.push('GATES OPEN')
@@ -205,7 +211,7 @@ export class Possessed{
  get coolLeft(){return Math.max(0,coolDown-(this.time-this.coolFrom))}
  // The LIM cooling fans run whenever the ride is on; an E-stop drops them
  // and the station goes quiet.
- get fans(){return this.desk.power&&this.desk.rideOn}
+ get fans(){return this.plant.fan&&this.desk.power&&this.desk.rideOn}
  // Stopped off the mark after a stop: brought in by hold-to-run.
  get recovering(){return this.run&&this.desk.mode==='auto'&&!this.parked&&(this.train.phase==='stopped'||this.train.phase==='drive')}
  get releaseReady(){return this.desk.power&&this.home&&this.desk.pump&&!this.desk.estop.some(Boolean)}
@@ -227,7 +233,8 @@ export class Possessed{
  press(name,on=true){
   const d=this.desk
   if(name==='dispatch'||name==='dispatchLeft'){
-   d.dispatchHeld=on
+   d[name+'Down']=on
+   d.dispatchHeld=d.dispatchDown||d.dispatchLeftDown||false
    if(!on)return false
    return this.recovering?true:this.dispatch()
   }
@@ -237,6 +244,7 @@ export class Possessed{
    this.unlock(this.time,'HARNESS RELEASE');d.releaseHeld=true;return true
   }
   if(name==='test'){
+   if(on&&this.dispatching)this.cancelDispatch()
    d.test=on
    if(on)record(this,this.home&&this.run?'LIM TEST':'LIM TEST · TRAIN NOT HOME')
    return
@@ -248,7 +256,7 @@ export class Possessed{
   if(name==='jogF'||name==='jogR'){d.jog=on?(name==='jogF'?1:-1):0;return}
   if(name==='home'){d.home=on;if(on)this.goHome();return}
  }
- pullEstop(i){if(this.desk.estop[i]){this.desk.estop[i]=false;record(this,'E-STOP '+(i+1)+' PULLED OUT')}}
+ pullEstop(i){if(this.desk.estop[i]){this.practiceStop=false;this.desk.estop[i]=false;record(this,'E-STOP '+(i+1)+' PULLED OUT')}}
  turn(name,value){
   const d=this.desk
   if(name==='power'){
@@ -280,6 +288,7 @@ export class Possessed{
  startAuto(){
   const d=this.desk
   if(!d.power||d.estop.some(Boolean)||d.latched){record(this,'START REFUSED · E-STOP CIRCUIT',true);return}
+  if(this.workHold||!d.pump||d.test){record(this,'START REFUSED · SYSTEM HOLD',true);return}
   if(!d.rideOn){record(this,'START REFUSED · RIDE NOT ON',true);return}
   if(this.faults.some(f=>f.active)){record(this,'START REFUSED · FAULT ACTIVE',true);return}
   if(this.train.phase!=='stopped'&&this.train.phase!=='idle'){record(this,'START REFUSED · TRAIN MOVING',true);return}
@@ -304,7 +313,7 @@ export class Possessed{
  troubleReset(by){
   let n=0,held=null
   for(const f of this.faults){
-   if(!f.active||!f.resettable||f.cause?.())continue
+   if(!f.active||!f.resettable||f.cause?.()||f.equipment&&!f.repaired)continue
    if(f.supervisor&&by!=='supervisor'||f.needsTech&&by!=='maintenance'){held=f;continue}
    f.active=false;n++
   }
@@ -328,12 +337,14 @@ export class Possessed{
  halt(kind,text,quiet=false){
   const d=this.desk,t=this.train
   if(this.dispatching)this.cancelDispatch()
+  d.jog=0;d.test=false;d.dispatchDown=d.dispatchLeftDown=d.dispatchHeld=false;this.enableHeld=false
   if(d.system==='start')d.system='auto'
   const was=this.run||this.horn
   this.horn=null;this.run=false;this.enabled=false;this.exitQuirk=false;d.home=false
   if(['launch','return','creep','drive'].includes(t.phase)){t.estop=true;t.limOn=false;t.hold=false;t.phase='coast'}
+  if(this.inFlight)this.interrupted=true
   this.parkAfter=kind==='quick'
-  if(!was&&this.stop)return
+  if(!was&&this.stop&&kind!=='estop'&&(this.stop.kind==='estop'||kind==='quick')){this.parkAfter=false;return}
   this.stop={kind,text,at:this.time}
   if(!quiet)record(this,text.toUpperCase(),kind!=='quick')
   this.event('halt')
@@ -344,11 +355,17 @@ export class Possessed{
   d.latched=true;d.rideOn=false;this.longStart=true
   record(this,'EMERGENCY STOP',true);this.event('estop')
  }
+ get manualReady(){
+  const d=this.desk
+  return d.mode==='manual'&&d.power&&d.rideOn&&d.pump&&!d.latched&&!d.estop.some(Boolean)&&!d.test&&
+   !this.faults.length&&!this.workHold&&this.train.inStation&&!d.entrance&&!d.exit&&!this.gates.entrance&&!this.gates.exit&&
+   !this.releasing&&this.crews.every(c=>this.atPost(c))&&this.all.every(x=>x.locked&&!x.switchFault)&&!this.loading&&!this.unloading
+ }
  goHome(){
   // HOME POSITION (push and hold): in manual, the stators creep the
   // train to the mark while the button is held.
   const d=this.desk,t=this.train
-  if(d.mode!=='manual'||!d.power||d.estop.some(Boolean)||d.latched||!d.rideOn||!t.inStation||t.phase!=='stopped'||this.parked)return
+  if(!this.manualReady||t.phase!=='stopped'||this.parked)return
   t.phase='creep';t.limOn=true;t.estop=false;t.homing=true
   record(this,'HOME POSITION')
  }
@@ -357,7 +374,7 @@ export class Possessed{
  // first: a fastened belt holds the harness down. The crew unclips the
  // belts on the seats they closed empty.
  unlock(until,text){
-  for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1;x.buckled=false;x.checks=0;x.pushes=0;x.snug=0;x.barPending=false}
+  for(const x of this.all){x.locked=false;x.checked=false;x.pulled=false;x.target=1;x.unclipAt=x.p&&x.buckled?this.time+.15+.6*(1-(x.p.cooperation??.5)):0;if(!x.unclipAt)x.buckled=false;x.checks=0;x.pushes=0;x.snug=0;x.barPending=false}
   record(this,text);this.event('release')
   this.resetChecks();this.releaseUntil=Math.max(this.releaseUntil,until)
  }
@@ -370,7 +387,6 @@ export class Possessed{
  dispatch(){
   const inh=this.inhibits
   if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');if(this.player==='operator')this.denied++;return false}
-  if(this.weatherHold)noteConduct(this,'weatherDispatch','',this.player==='operator'?'operator':null)
   if(this.player==='operator'&&this.signals.some(sg=>sg.state!=='clear'))noteConduct(this,'noAllClear',this.signals.some(sg=>sg.state==='stop')?'a stop signal was up':'','operator')
   // Only the attendant sees belts and loose articles; the PLC does not.
   const side=this.playerSide
@@ -379,6 +395,7 @@ export class Possessed{
    if(miss)noteConduct(this,'missedLoose','row '+(miss.r+1)+(miss.buckled?' · phone out':' · belt open'),this.role)
   }
   this.dispatchAt=this.time
+  this.watch=this.signals.map(s=>({...s}))
   this.train.phase='dispatch';this.train.limOn=false
   this.resetChecks()
   this.event('contact')
@@ -386,13 +403,16 @@ export class Possessed{
   return true
  }
  cancelDispatch(){
-  this.train.phase='stopped';this.dispatchAt=null
+  this.train.phase='stopped';this.dispatchAt=null;this.enabled=false
   this.homeAt=this.time
   record(this,'DISPATCH CANCELLED')
  }
  startLaunch(){
   const riders=this.all.filter(x=>x.p).length
-  this.train=new Launch(riders);this.train.start()
+  for(const x of this.all)if(x.p?.phoneOut&&this.controlled(x.a)&&x.p.phoneAt>=this.dispatchAt){
+   noteConduct(this,'missedLoose','row '+(x.r+1)+' · phone during launch delay',x.a?'unload':'attendant')
+  }
+  this.train=new Launch(riders,this.all);this.train.start();this.inFlight=true;this.interrupted=false;this.plant.prevHeat=0
   this.dispatchAt=null
   for(const x of this.all)if(x.p)x.p.st='riding'
   this.cycles++;this.cycleAt=this.time
@@ -405,6 +425,7 @@ export class Possessed{
  // ---- Simulation ----
  tick(dt){
   this.time+=dt
+  this.plantStep(dt)
   this.windStep(dt)
   this.deskStep(dt)
   this.trainStep(dt)
@@ -421,13 +442,17 @@ export class Possessed{
   this.serviceStep()
  }
  windStep(){
-  this.wind=this.sharedWind??9
+  this.wind=this.time<this.gustUntil?this.windLimit+6:this.sharedWind??9
   const f=this.fault('wind')
   if(this.windy&&!f){this.faults.push({id:'wind',text:'HIGH WIND '+Math.round(this.wind)+' MPH',active:true,resettable:true,cause:()=>this.wind>this.windLimit-4});record(this,'HIGH WIND · DISPATCH INHIBITED',true)}
  }
  deskStep(dt){
   const d=this.desk,h=this.horn
   // The startup horn, then the program runs and the key springs to AUTO.
+  if(!this.releaseReady){d.releaseHeld=false;this.releaseUntil=0}
+  if(h&&(!d.power||!d.pump||!d.rideOn||d.latched||d.estop.some(Boolean)||this.faults.some(f=>f.active)||this.workHold||d.test)){
+   this.halt('fault','Startup interrupted');return
+  }
   if(h){
    while(h.next<h.beeps.length&&this.time-h.at>=h.beeps[h.next]){h.next++;this.event('horn')}
    if(this.time-h.at>=h.end){
@@ -444,12 +469,12 @@ export class Possessed{
  }
  trainStep(dt){
   const t=this.train,was=t.phase,d=this.desk
-  const jog=d.power&&d.rideOn&&!d.latched&&d.mode==='manual'&&d.jog&&t.inStation&&d.pump&&!d.estop.some(Boolean)&&was==='stopped'
+  const jog=d.jog&&was==='stopped'&&this.manualReady
   // The harness pins are down only with the train on the mark and the
   // program running; any stop lifts them off the train.
   const target=this.parked&&!jog&&this.run?0:1
   const before=this.contacts
-  this.contacts=Math.max(0,Math.min(1,this.contacts+(target?1:-1)*dt/contactStroke))
+  if(!this.headStall)this.contacts=Math.max(0,Math.min(1,this.contacts+(target?1:-1)*dt/contactStroke))
   if(before===0&&this.contacts>0&&!this.dispatching)this.event('contact')
   // Arrival: the harnesses unlock by themselves for 15 s once the pins
   // are back on the train, then lock again.
@@ -458,26 +483,31 @@ export class Possessed{
    // Keep the train on the mark during withdrawal and the launch delay.
    // Gate selector requests remain held out until home, as on a moving train.
    if(!d.power||!d.rideOn||d.estop[0]||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||!this.run||
-      this.windy||this.faults.some(f=>f.active)||this.crews.some(c=>!this.atPost(c))||
+      d.test||d.entrance||d.exit||this.workHold||this.weatherHold||this.curtain.some(c=>c.blocked)||this.windy||this.faults.some(f=>f.active)||this.crews.some(c=>!this.atPost(c))||
       this.gates.entrance||this.gates.exit||this.all.some(x=>!x.locked||x.switchFault)){
     this.cancelDispatch();return
    }
    if(this.contacts===1&&this.time-this.dispatchAt>=dispatchDelay-1e-8)this.startLaunch()
    return
   }
-  if(jog&&this.contacts===1)t.s=Math.min(H,Math.max(-H,t.s+d.jog*.25*dt))
+  if(jog&&this.contacts===1){
+   const before=t.s
+   t.s=Math.min(H,Math.max(-H,t.s+d.jog*.25*dt))
+   t.jogSpeed=dt?(t.s-before)/dt:0
+  }else t.jogSpeed=0
   // HOME POSITION moves the train only while it is held.
-  if(t.phase==='creep'&&t.homing&&!d.home){t.phase='drive';t.hold=false;t.homing=false}
+  if(t.phase==='creep'&&t.homing&&(!d.home||!this.manualReady)){t.phase='drive';t.hold=false;t.homing=false}
   // Hold-to-run: DISPATCH at the desk and ENABLE at the load post, both
   // held, with both attendants in their posts.
   if(this.recovering){
-   const hold=d.dispatchHeld&&this.enableHeld&&this.crews.every(c=>this.atPost(c))&&d.rideOn&&d.power&&!this.faults.some(f=>f.active)
+   const hold=d.dispatchHeld&&this.enableHeld&&this.crews.every(c=>this.atPost(c))&&d.rideOn&&d.power&&!this.workHold&&!d.test&&!this.gates.exit&&!this.gates.entrance&&!this.faults.some(f=>f.active)
    if(hold&&t.phase==='stopped'){t.phase='drive';t.estop=false;t.limOn=true;record(this,'HOLD TO RUN · REVERSING TO THE PLATFORM')}
    if(t.phase==='drive')t.hold=hold
   }else if(t.phase==='drive')t.hold=false
   // Nothing moves until the pins are clear of the train.
   if((was==='creep'||was==='drive')&&this.contacts<1)return
   const misses=t.misses||0
+  if(was==='stopped'&&t.phase==='stopped')return
   t.update(dt)
   if((t.misses||0)>misses)record(this,'MISSED PARK · TRAIN PAST THE MARK',true)
   if(t.phase==='drive'&&!t.hold&&t.v===0)t.phase='stopped'
@@ -499,7 +529,9 @@ export class Possessed{
   record(this,'TRAIN HOME');this.event('home');this.exitQuirk=false
   // The cool-down starts when the train parks; the harnesses unlock as
   // soon as the pins are back on the train.
-  if(this.all.some(x=>x.p&&x.p.st==='riding')||t.t>0)this.coolFrom=this.time,this.unlockDue=true,this.called=false
+  if(this.inFlight){
+   this.closeCycle();this.coolFrom=this.time;this.unlockDue=true;this.called=false;this.inFlight=false
+  }
   for(const x of this.all)if(x.p&&x.p.st==='riding'){x.p.st='seated';x.p.rode=true;this.riders++}
  }
  // At each spike: a loose article can go, and the rare ride errors.
@@ -508,18 +540,18 @@ export class Possessed{
   for(const x of this.all){
    const p=x.p
    if(!p||p.st!=='riding'||!(p.phoneOut||p.item&&!p.itemTaken))continue
-   if(Math.random()<.12){
+   if(this.random()<.12){
     p.item=null;p.phoneOut=false;this.lostItems++;this.riderStats.items++
     // Most land under the track. Some come down across a station end and
     // lie in a light curtain.
-    if(Math.random()<.3)this.curtain[Math.random()<.5?0:1].blocked=true
+    if(this.random()<.3)this.curtain[this.random()<.5?0:1].blocked=true
    }
   }
-  if(this.faultRate>0&&!this.faults.some(f=>f.active)&&Math.random()<this.faultRate/45/5){
+  if(this.train.apexes.at(-1)?.s>geo.half-CARS*pitch/2-.36||this.train.swings.at(-1)>29){
    // The Vertical Velocity lead: most errors were the train too high on
    // the front spike or too fast through the station. Intamin meant them
    // as warnings; at Six Flags only maintenance could reset them.
-   const high=this.train.pass%2===1
+   const high=this.train.apexes.at(-1)?.s>geo.half-CARS*pitch/2-.36
    const text=high?'TRAIN TOO HIGH ON FRONT SPIKE':'OVERSPEED THROUGH STATION'
    this.addFault(high?'high':'speed',text,{needsTech:true,cause:()=>false})
    this.halt('fault',high?'Train too high on front spike':'Overspeed through station',true)
@@ -533,7 +565,7 @@ export class Possessed{
   const c=this.curtain.find(c=>c.name===name)
   if(!c||curtainMuted(this.train,c)||!this.desk.power)return false
   // The curtain plays its tone (the same horn, one blast) and stops the ride.
-  this.event('curtain')
+  c.blocked=true;this.event('curtain')
   if(!this.fault('curtain'))this.addFault('curtain','LIGHT CURTAIN '+name.toUpperCase()+' INTERRUPTED',{supervisor:true,curtain:name,cause:()=>c.blocked})
   this.halt('curtain','LightCurtain '+(name==='front'?'Front':'Rear')+' interrupted',true)
   return true
@@ -541,7 +573,7 @@ export class Possessed{
  gateStep(dt){stepGates(this,station,dt)}
  addFault(id,text,o={}){
   if(this.fault(id))return
-  this.faults.push({id,text,active:true,resettable:true,...o,at:this.time})
+  this.faults.push({id,text,ack:false,active:true,resettable:true,...o,at:this.time})
   record(this,text,true);this.event('fault')
  }
  // The booth phone: maintenance for the ride errors and failed switches,
@@ -552,44 +584,41 @@ export class Possessed{
   if(!f){this.tech=null;return}
   if(!this.tech){
    const sup=!!f.supervisor
-   this.tech={at:this.time,until:this.time+(sup?60+Math.random()*60:120+Math.random()*120),fault:f,who:sup?'supervisor':'maintenance'}
+   // An accessible gate keeper is a shorter job than a drive fault.
+   const duration=sup?60:f.leaf?90:120
+   const wait=this.manualService?0:duration*(1+this.random())
+   this.tech={step:0,at:this.time,until:this.time+wait,fault:f,who:sup?'supervisor':'maintenance'}
    radio(this,'Booth',(sup?'Supervisor':'Maintenance')+' to Possessed: '+f.text.toLowerCase()+'.')
   }
-  if(this.time>this.tech.until){
-   const {who}=this.tech
-   if(f.curtain)for(const c of this.curtain)c.blocked=false
-   f.cause=()=>false;if(f.seat)f.seat.switchFault=false
-   radio(this,who==='supervisor'?'Supervisor':'Maint',who==='supervisor'?'Light curtain is clear. Reset at the desk, you are good to start.':'Checked and reset. You are good to start.')
-   this.tech=null;this.troubleReset(who)
+  if(!this.manualService&&this.time>this.tech.until&&this.train.phase==='stopped'){
+   if(!f.repaired)this.repair(f)
+   if(!f.leaf||f.leaf.proved)this.finishJob(this.tech)
   }
  }
  faultStep(dt){
-  if(this.faultRate<=0||this.away)return
+  if(this.faultRate<=0||this.away||this.closed||!this.run||this.workHold)return
   // Equipment faults, rare: a harness switch that fails to make, a gate
   // that is not proven closed, the pump tripping.
   // About one every 45 minutes in the station at rate 1.
-  if(Math.random()<dt*this.faultRate/2700){
-   const pick=Math.random()
-   if(pick<.45){
-    if(this.fault('switch'))return
-    const x=this.all[Math.floor(Math.random()*SEATS)]
-    this.addFault('switch','HARNESS ROW '+(x.r+1)+' SEAT '+(x.a+1)+' SWITCH',{seat:x,cause:()=>false,needsTech:true})
-    x.switchFault=true
-   }else if(pick<.75)this.addFault('gate','ENTRANCE GATE '+(1+Math.floor(Math.random()*ROWS))+' NOT PROVEN CLOSED',{cause:()=>false})
-   else{this.desk.pump=false;this.addFault('pump','HYDRAULIC PRESSURE LOW · PUMP OFF',{cause:()=>!this.desk.pump})}
+  if(this.random()<dt*this.faultRate/2700){
+   const pick=this.random()
+   this.damage(pick<.35?'switch':pick<.6?'gate':pick<.85?'pump':pick<.94?'lim':'fan')
   }
  }
  // ---- Guests ----
  queueStep(){
   const line=this.line
-  if(!line||this.closed||this.testsDone<this.testCycles)return
+  if(!line||this.workHold||this.closed||this.testsDone<this.testCycles)return
   // The grouper sends guests from the front of the line to the row lanes
   // with room, up to four at a time; a party stays together where it can.
   const room=()=>this.lanes.map((l,r)=>({r,n:l.length+this.walkers.filter(p=>p.st==='toLane'&&p.row===r).length,party:l.concat(this.walkers.filter(p=>p.st==='toLane'&&p.row===r)).map(p=>p.party)})).filter(o=>o.n<2)
   const free=room().reduce((n,o)=>n+2-o.n,0)
   for(let n=Math.min(4,free);n>=1;n--){
-   if(!line.ready(n))continue
-   for(const p of line.take(n)){
+   // At closing a Fast Lane party can be the last group in the park.
+   const finalFast=this.closing&&!line.people.length&&!line.overflow.length&&line.fast.length>=n&&line.fast[n-1].d<=line.fastSlot(n-1)+.01
+   if(!finalFast&&!line.ready(n))continue
+   if(finalFast)line.fastServed+=n
+   for(const p of finalFast?line.fast.splice(0,n):line.take(n)){
     // The height check is at the queue entrance; anyone outside 52-78 in
     // never reaches the row lanes.
     if(p.heightIn<minHeight||p.heightIn>maxHeight){this.turnedAway=(this.turnedAway||0)+1;continue}
@@ -610,7 +639,7 @@ export class Possessed{
  guestStep(dt){
   const walk=(p,speed=1)=>{
    if(!p.path?.length){p.moving=false;return true}
-   const t=p.path[0],d=dist(p.pos,t),step=(p.pace||1.4)*.82*speed*dt
+   const t=p.path[0],d=dist(p.pos,t),step=(p.pace||1.4)*(p.assistance?.62:.82)*speed*dt
    p.moving=true
    p.heading=Math.atan2(t[0]-p.pos[0],t[1]-p.pos[1])
    if(d<=step){p.pos=[...t];p.path.shift();return !p.path.length}
@@ -624,8 +653,7 @@ export class Possessed{
     if(walk(p)){p.st='sitting';p.sitAt=this.time}
    }else if(p.st==='collecting'){
     if(walk(p)){
-     const i=this.binItems.indexOf(p.bagged)
-     if(i>=0)this.binItems.splice(i,1)
+     this.binItems=this.binItems.filter(item=>item.owner!==p.id)
      p.bagged=null;p.st='leaving';p.path=p.after
     }
    }else if(p.st==='leaving'){
@@ -635,13 +663,13 @@ export class Possessed{
     }
    }else if(p.st==='out'){if(walk(p))p.st='gone'}
    else if(p.st==='toBin'){
-    if(walk(p)){this.binItems.push({owner:p.id,slot:p.slot});p.bagged=this.binItems.at(-1);p.st='boarding';p.path=p.after}
+    if(walk(p)){this.storeItem(p,'bag');p.st='boarding';p.path=p.after}
    }
   }
   // Lane guests step up to the gate.
   for(const lane of this.lanes)lane.forEach((p,i)=>{p.pos=[laneX(p.row),station.laneZ[i]];p.heading=0;p.moving=false})
   // Entrance gates open and the seats of the row empty: walk in.
-  if(this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
+  if(!this.weatherHold&&!this.workHold&&!this.closed&&this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
    for(let r=0;r<ROWS;r++){
     const lane=this.lanes[r],row=this.seats[r]
     if(!lane.length||row.some(x=>x.p&&x.p.rode))continue
@@ -650,6 +678,14 @@ export class Possessed{
      if(x.p||!lane.length||x.h<.95)continue
      const p=lane.shift()
      x.p=p;p.seat=x;p.st='boarding'
+     const drill=this.pendingDrill
+     if(['fit','exit','phone','belt'].includes(drill)){
+      this.pendingDrill=null
+      if(drill==='phone'){p.latePhone=true;p.lateAt=2.8}
+      if(drill==='belt')p.beltIssue='twisted'
+      if(drill==='fit')p.noFit=true
+      if(drill==='exit')p.requestExit=true
+     }
      const rx=rowX(r)+.42,stand=[rx,seatZ(x.a)]
      p.path=[[rx,station.gateZ+.2],stand]
      // Loose articles go in a bin on the exit side first.
@@ -666,16 +702,21 @@ export class Possessed{
   }
   // A hydraulic hold needs no continued station connection. If release
   // power is interrupted, stop the opening stroke until a new request.
-  if(this.releaseUntil>this.time&&!this.releaseReady)this.releaseUntil=0
+  if(!this.releaseReady){this.releaseUntil=0;this.desk.releaseHeld=false}
   const releasing=this.releasing
   // Seated guests pull the harness down; it locks if it goes far enough.
   for(const x of this.all){
    const p=x.p
    if(!p)continue
-   if(p.st==='sitting'&&this.time-p.sitAt>.9){p.st='seated';p.moving=false;seatTraits(p)}
+   if(p.st==='sitting'&&this.time-p.sitAt>(p.assistance?1.65:.9)){p.st='seated';p.moving=false;seatTraits(p)}
+   if(p.st==='seated'&&!p.rode&&(p.requestExit||p.noFit)&&this.time-p.sitAt>1.5){
+    p.rode=true;this.riderStats.removed++;this.resetChecks()
+    this.say(x,p.noFit?'Unable to verify fit. Please use the exit.':'Guest requested to leave.')
+    if(this.ai)this.ai.sealed=null
+   }
    if(p.st==='seated'&&!p.rode&&!x.locked&&!x.pulled&&this.time-(p.sitAt||0)>1.6+(1-(p.cooperation??.5))*3){
     x.pulled=true
-    // A reluctant guest leaves it high; a big guest stops a click short.
+    // A reluctant guest leaves it high; a guest may need help sitting back.
     x.target=(p.cooperation??.5)<.14?.18:p.fitShort&&!p.breathed?.06:0
    }
    // Then the seatbelt, unless they forget it.
@@ -697,6 +738,7 @@ export class Possessed{
   for(const x of this.all){
    // The outboard webbing: its tongue in the receiver or hanging from the
    // harness leg. Not a PLC input.
+   if(x.unclipAt&&this.time>=x.unclipAt){x.buckled=false;x.unclipAt=0}
    x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.buckled?3.5:-7)))
    const goal=releasing&&x.belt<.5?1:Math.min(x.h,x.target)
    if(goal!==x.h){
@@ -714,21 +756,23 @@ export class Possessed{
     x.locked=true;x.lockedAt=this.time;this.event('lock')
    }
    if(x.barPending&&x.locked){x.barPending=false;x.checks|=BAR
-    if(x.checks===3&&x.buckled&&!(x.p?.item&&!x.p.itemTaken)){x.checked=true;this.event('tick')}}
+    if(x.proved&&x.checks===3&&x.buckled&&!(x.p?.item&&!x.p.itemTaken)){x.checked=true;this.event('tick')}}
    if(x.p&&x.p.rode&&!x.locked)x.target=1
   }
   this.walkers=this.walkers.filter(p=>p.st!=='gone'&&p.st!=='lane'&&p.st!=='seated')
  }
  // ---- Crew ----
  get playerSide(){return this.player==='attendant'?0:this.player==='unload'?1:-1}
+ controlled(side){return this.playerSide===side||!!this.peers?.[side]}
  atPost(c){
   const k=station.areas[c.side]
   return c.x>=k.x0&&c.x<=k.x1&&c.z>=k.z0&&c.z<=k.z1
  }
  resetChecks(){
+  this.checkEpoch=(this.checkEpoch||0)+1
   this.enabled=false
   this.pull=null
-  for(const x of this.all){x.checked=false;x.checks=0;x.barPending=false;x.push=x.tug=x.yank=0}
+  for(const x of this.all){x.checked=false;x.proved=false;x.checks=0;x.barPending=false;x.push=x.tug=x.yank=0}
   for(const c of this.crews){
    c.pulls.fill(false);c.action=null;c.t=0;c.goal=null;c.moving=false
    c.state=this.atPost(c)?'post':'return'
@@ -757,12 +801,12 @@ export class Possessed{
  crewStep(dt){
   // Hold-to-run: the load attendant holds ENABLE at the post.
   const c0=this.crews[0]
-  if(this.playerSide!==0)this.enableHeld=this.recovering&&this.atPost(c0)&&!c0.action
+  if(!this.controlled(0))this.enableHeld=this.recovering&&this.atPost(c0)&&!c0.action
   else if(!this.atPost(c0))this.enableHeld=false
   const ready=this.groupBoarded&&!this.fault('gate')
   const loaded=this.all.some(x=>x.p)||this.testsDone<this.testCycles||this.player==='operator'&&this.time-this.homeAt>15&&!this.lanes.some(l=>l.length)
   for(const c of this.crews){
-   const side=c.side,player=this.playerSide===side
+   const side=c.side,player=this.controlled(side)
    const edge=station.areas[side].x1
    const crossing=c.x<edge+1.42&&(c.x>edge-.43||c.moving||c.action)
    c.gate=Math.min(1,Math.max(0,c.gate+(crossing?3:-2.5)*dt))
@@ -834,7 +878,7 @@ export class Possessed{
   // The same travel and switch logic handles both crew and player input.
   // A check during boarding can't pull a restraint onto a walking guest.
   if(x.p&&x.p.st!=='seated')return false
-  x.target=0;x.buckled=true;x.checks=3;x.checked=true
+  x.target=0;x.buckled=true;x.proved=true;x.checks=3;x.checked=true
   return true
  }
  feedLine(text,x){feed(this,text,{who:x.a?'Exit side':'Load side',seat:x.r})}
@@ -846,21 +890,22 @@ export class Possessed{
  // After the thumbs up a guest may pull out a phone to film the launch.
  // Each attendant watches their side until the train leaves.
  lateStep(){
-  if(!this.home||this.dispatching)return
+  if(!this.home&&!this.dispatching)return
   for(const c of this.crews){
-   const sg=this.signals[c.side]
+   const sg=(this.dispatching?this.watch:this.signals)[c.side]
    if(sg.state!=='clear')continue
    for(const row of this.seats){
     const x=row[c.side],p=x.p
     if(!p||!p.latePhone||p.lateDone||p.rode||p.st!=='seated')continue
-    p.lateAt??=.8+3*Math.random()
-    if(this.time-sg.at>p.lateAt){p.lateDone=true;p.item='phone';p.itemTaken=false;p.phoneOut=true;p.phoneAt=this.time;this.event('phone')}
+    p.lateAt??=.8+3*this.random()
+    if(this.time-sg.at>p.lateAt){p.lateDone=true;p.item='phone';p.itemTaken=false;p.phoneOut=true;p.phoneAt=this.time;this.event('phone');x.checked=false;x.proved=false;x.checks=0;x.barPending=false;this.enabled=false}
    }
    // The simulated attendant spots it and goes back to that seat.
-   if(this.playerSide===c.side)continue
-   const x=this.seats.map(r=>r[c.side]).find(x=>x.p?.phoneOut&&x.checked)
-   if(x&&this.time-x.p.phoneAt>1.3){
-    x.checked=false
+   const x=this.seats.map(r=>r[c.side]).find(x=>x.p?.phoneOut)
+   if(x){
+    if(this.controlled(c.side))continue
+    if(this.dispatching)this.cancelDispatch()
+    this.signal(c.side,'stop');c.state='stop'
     feed(this,(c.side?'Exit':'Load')+' side attendant: stop, phone out in row '+(x.r+1)+'.',{who:c.side?'Exit side':'Load side'})
    }
   }
@@ -917,6 +962,7 @@ export class Possessed{
   if(state==='clear'&&(!this.groupBoarded||!this.atPost(c)||!this.sideClear(c)||c.action)){
    noteConduct(this,'prematureClear','',this.role);return false
   }
+  if(state==='stop'&&this.dispatching)this.cancelDispatch()
   this.enabled=false
   this.signal(c.side,state)
   c.state=state==='clear'?'signal':'stop'
@@ -935,12 +981,13 @@ export class Possessed{
   return this.enableHeld
  }
  // Loading is over: both gates shut, everyone seated, nobody walking.
- get groupBoarded(){return this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
+ get groupBoarded(){return !this.workHold&&this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
   const d=this.desk,ai=this.ai??={t:0,step:'idle'},t=this.train
   ai.t+=dt
-  if(d.estop.some(Boolean)||!d.power)return
+  if(this.tech?.fault.leaf&&d.entrance)this.turn('entrance',false)
+  if(this.workHold||d.estop.some(Boolean)||!d.power)return
   // Let the train come to rest before touching anything.
   if(t.phase==='coast'||!this.run&&t.phase!=='stopped'){ai.t=0;return}
   // After an E-stop: RIDE RESET, then RIDE ON.
@@ -987,16 +1034,17 @@ export class Possessed{
   // load stay in their lanes after the crew starts the gate checks.
   if(swapping&&!d.exit)this.turn('exit',true)
   const available=this.lanes.some((l,r)=>l.length&&this.seats[r].some(x=>!x.p&&!x.locked))
-  if(!d.entrance&&ai.sealed!==this.cycles&&available&&!this.closed){
+  if(!d.entrance&&!swapping&&ai.sealed!==this.cycles&&available&&!this.closed){
    this.turn('entrance',true);ai.opened=this.time
   }
   const filling=this.walkers.some(p=>['boarding','toBin','sitting'].includes(p.st))
   const full=this.all.every(x=>x.p)
-  if(d.entrance&&!filling&&!this.unloading&&!available&&(full||this.time-(ai.opened??this.homeAt)>12)){
+  if(d.entrance&&!filling&&!this.unloading&&(this.weatherHold||!available)&&(full||this.time-(ai.opened??this.homeAt)>12)){
    this.turn('entrance',false);ai.t=0
-   if(this.all.some(x=>x.p))ai.sealed=this.cycles
+   if(this.all.some(x=>x.p)&&!this.weatherHold)ai.sealed=this.cycles
   }
   if(d.exit&&!this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')&&!this.unloading){this.turn('exit',false)}
+  if(this.weatherHold)return
   if(this.canDispatch&&this.signals.every(sg=>sg.state==='clear')&&ai.t>1.5&&this.time-this.enabledAt>1.2){
    if(this.closed&&!this.all.some(x=>x.p))return
    const occupied=this.all.some(x=>x.p)
@@ -1006,4 +1054,4 @@ export class Possessed{
  }
 }
 // The hands-on restraint checks (checks.js).
-Object.assign(Possessed.prototype,checks)
+Object.assign(Possessed.prototype,checks,service)

@@ -2,8 +2,8 @@
 // The hydraulic harness can always be pushed further down and never lifts
 // until the booth releases it, so the check is: push the harness down hard,
 // pull up on it, then yank the seatbelt. A rider pulls the harness down and
-// fastens the belt; some forget the belt, some leave the harness short of
-// the last click, some still hold a phone. The PLC proves only the harness
+// fastens the belt; some forget the belt, some leave the harness above
+// the lock range, some still hold a phone. The PLC proves only the harness
 // lock; the belt and loose articles are the attendant's job alone.
 export const BAR=1,BELT=2
 const frac=x=>x-Math.floor(x)
@@ -16,7 +16,9 @@ export function seatTraits(p){
  const id=p.id??0
  p.noBelt??=u(id,11)<.1                  // forgets the seatbelt
  p.beltDelay??=.7+2.2*u(id,12)           // seconds after the lock to buckle
- p.fitShort??=(p.kg??70)>=90&&u(id,13)<.22 // one click short until they breathe out
+ p.torso??=.18+u(id,13)*.105+Math.max(0,(p.kg??70)-75)*.0012
+ p.fitShort??=p.torso>.31
+ p.beltIssue??=u(id,18)<.035?['twisted','trapped','loose'][Math.floor(u(id,19)*3)]:null
  p.item??=!p.bag&&u(id,14)<.06?(u(id,16)<.7?'phone':'sunglasses'):null
  p.latePhone??=u(id,15)<.035              // films the launch after the all clear
  return p
@@ -26,16 +28,17 @@ const pulse=(t,a,b)=>t<a||t>b?0:Math.sin(Math.PI*(t-a)/(b-a))
 export function nextPart(x){
  if(x.p?.item&&!x.p.itemTaken)return 'item'
  if(!(x.checks&BAR))return 'bar'
+ if(!x.proved)return 'lift'
  if(!x.buckled)return 'buckle'
  if(!(x.checks&BELT))return 'belt'
  return null
 }
-export const partName={item:'Take the loose article',bar:'Push the harness down',buckle:'Fasten the seatbelt',belt:'Yank the seatbelt'}
+export const partName={item:'Take the loose article',bar:'Push the harness down',lift:'Pull up on the harness',buckle:'Fasten the seatbelt',belt:'Yank the seatbelt'}
 
 // Mixed into the Possessed class.
 export const checks={
- // Push down on the harness. A bar short of the last click travels down
- // and locks; a guest one click too big needs a breath out and a second
+ // Push down on the harness. A bar above the proof range travels down
+ // and locks. A guest may need to adjust their posture before a second
  // push. A locked bar takes up a little slack and holds.
  pushBar(x){
   const p=x.p
@@ -45,15 +48,28 @@ export const checks={
    x.pushes=(x.pushes||0)+1
    if(x.pushes<2){
     if(x.h>.06)x.target=.06
-    this.say(x,'It\'s one click short. Breathe out for me.')
-    this.event('ratchet')
+    this.say(x,'Please sit all the way back against the seat.')
+    this.event('push')
     return false
    }
    p.breathed=true
-   this.say(x,'There, it clicked.',true)
+   this.say(x,'That fits now. Thank you.',true)
   }
-  if(!x.locked){x.target=0;this.event('ratchet')}
+  if(!x.locked){x.target=0;this.event('push')}
   else this.event('barStop')
+  return true
+ },
+ verifyBelt(x){
+  const p=x.p
+  if(!x.locked||!x.proved||!x.buckled)return false
+  if(p?.beltIssue){
+   this.note='Row '+(x.r+1)+' · '+p.beltIssue+' belt. Refit and pull again.'
+   this.say(x,this.note)
+   p.beltIssue=null;p.noBelt=true;x.buckled=false;x.yank=0
+   this.beltRefits=(this.beltRefits||0)+1
+   return false
+  }
+  x.checks|=BELT
   return true
  },
  buckle(x){
@@ -64,20 +80,27 @@ export const checks={
  },
  // The guest hands over a phone or sunglasses; it waits in a bin cubby on
  // the exit side for them.
+ storeItem(p,kind){
+  const entry=this.binItems.find(item=>item.owner===p.id)
+  if(entry){entry.contents.push(kind);p.bagged=entry;return}
+  p.bagged={owner:p.id,slot:p.slot,contents:[kind]}
+  this.binItems.push(p.bagged)
+ },
  takeItem(x){
   const p=x.p
   if(!p?.item||p.itemTaken)return false
   p.itemTaken=true;p.phoneOut=false
   const slot=this.binSlot(x)
   p.slot=slot.slot;p.bin=slot.bin
-  this.binItems.push({owner:p.id,slot:p.slot});p.bagged=this.binItems.at(-1)
+  this.storeItem(p,p.item)
+  if(x.checked||x.checks){x.checked=false;x.proved=false;x.checks=0;this.enabled=false}
   this.riderStats.items++
   this.say(x,'I\'ll hold your '+p.item+' in a bin for you. Grab it at the exit.')
   this.event('tick')
   return true
  },
  say(x,text,heard=false){
-  this.feedLine?.((x.a?'Exit side':'Load side')+' attendant: '+text,x)
+  this.feedLine?.(text,x)
  },
  // The simulated attendant at one seat. Returns true once the seat is
  // checked. The crew fields drive the view: c.part and c.t.
@@ -95,12 +118,17 @@ export const checks={
    if(t>.26&&!c.pushed){c.pushed=true;this.pushBar(x)}
    if(t<.5)return false
    if(x.locked){x.checks|=BAR;x.push=0;c.t=0;c.pushed=false;x.tug=0;return false}
-   // Still on its way down, or one click short: push again.
+   // Still on its way down, or still above the lock range: push again.
    if(x.target===0&&x.h>0&&t<2.4)return false
    c.t=.1;c.pushed=false
    return false
   }
   x.push=0
+  if(part==='lift'){
+   x.tug=pulse(t,0,.32)
+   if(t>.34){x.proved=x.locked;x.tug=0;c.t=0}
+   return false
+  }
   if(part==='buckle'){
    x.tug=pulse(t,0,.26)
    if(t>.46){this.buckle(x);c.t=0}
@@ -109,7 +137,8 @@ export const checks={
   if(part==='belt'){
    x.yank=pulse(t,.04,.34)
    if(t<.38)return false
-   x.checks|=BELT;x.yank=0
+   x.yank=0;c.t=0
+   if(!this.verifyBelt(x))return false
   }
   return this.check(x)
  },
@@ -125,6 +154,9 @@ export const checks={
   const next=nextPart(x)
   if(next==='item'){this.note='Seat '+(r+1)+' is holding '+(x.p.item==='phone'?'a phone':'sunglasses')+': take it first (I).';return false}
   if(part==='belt'&&!x.locked){this.note='Push the harness down first.';return false}
+  if(part==='bar'&&next==='lift')part='lift'
+  if(part==='lift'&&next!=='lift'||part==='belt'&&!x.proved){this.note='Push down, then pull up to verify the harness.';return false}
+  if(!['bar','lift','belt'].includes(part))return false
   if(part==='bar'&&x.checks&BAR||part==='belt'&&x.buckled&&x.checks&BELT){this.note='Already checked.';return false}
   this.pull={r,part:part==='belt'&&!x.buckled?'buckle':part,start:this.time,amount:0,taut:false,key}
   this.event('grasp')
@@ -146,17 +178,23 @@ export const checks={
   const c=this.crews[this.playerSide],x=c&&this.seats[p.r][c.side]
   if(!x)return false
   x.push=x.yank=x.tug=0
+  const [sx,sz]=this.seatPoint(c.side,x.r)
+  if(c.action||Math.hypot(c.x-sx,c.z-sz)>.83||!this.groupBoarded||nextPart(x)==='item')return false
   if(cancel||!p.taut){if(!cancel)this.note='Short pull · pull to the stop.';return false}
   if(p.part==='bar'){
    if(!this.pushBar(x))return false
    x.barPending=true
    if(x.locked){x.checks|=BAR;x.barPending=false}
-   this.note=x.locked?'Harness down and holding · now the seatbelt.':'Harness travelling down.'
+   this.note=x.locked?'Harness down · pull up to verify.':'Harness travelling down.'
+  }else if(p.part==='lift'){
+   if(!x.locked||!(x.checks&BAR))return false
+   x.proved=true;this.note='Harness holding · check the belt.'
   }else if(p.part==='buckle'){
    if(!this.buckle(x))return false
    this.note='Belt fastened · yank it to prove it.'
   }else{
-   x.checks|=BELT;this.event('settle')
+   if(!this.verifyBelt(x))return false
+   this.event('settle')
   }
   if(x.checks===(BAR|BELT)&&x.locked&&x.buckled){
    x.checked=true;this.event('tick')

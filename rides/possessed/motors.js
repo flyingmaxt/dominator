@@ -1,13 +1,13 @@
 // Paired stators under the spine, visible in the front-seat film at
 // 15–18 s. The centre slot takes the moving reaction fin, with the
 // wheel crossbars passing below. Module count and section are estimates.
-import {geo,railY as y} from './track.js'
+import {geo,motorCount,railY as y} from './track.js'
 export function buildMotors(root,{B,M,trackM}){
  const shell=M(0x6a6861,.61,.38),face=M(0xe3e1d9,.63,.16)
  // Soft bounce from the gravel onto the aluminium undersides.
  face.emissive.setHex(0x49463f)
  const seam=M(0x34312e,.68,.31),stud=M(0x928d80,.39,.59)
- const n=12,len=(geo.limTo-geo.limFrom)/n
+ const n=motorCount,len=(geo.limTo-geo.limFrom)/n
  for(let i=0;i<n;i++){
   const x=geo.limFrom+(i+.5)*len
   for(const d of [-1,1]){

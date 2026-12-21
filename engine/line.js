@@ -83,17 +83,17 @@ export class Line{
    this.clock+=h;this.timer-=h*this.demand
    if(this.demand&&this.timer<=0&&this.overflow.length<64){
     const id=this.nextId++
-    if(!this.remaining){this.party++;this.remaining=1+Math.floor(Math.random()*4)}
+    if(!this.remaining){this.party++;this.remaining=1+Math.floor((this.random||Math.random)()*4)}
     this.remaining--
-    const clearance=Math.random()
-    this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:Math.random()<.1,kg:48+Math.round(Math.random()*52),d:this.path.total,v:1.55,...profile(id,this.party)})
-    this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+this.phase):people.length<26?2.1+Math.random()*1.5:4.5+Math.random()*4
+    const clearance=(this.random||Math.random)()
+    this.overflow.push({id,party:this.party,joined:this.clock,bag:clearance<.13,assistance:(this.random||Math.random)()<.1,kg:48+Math.round((this.random||Math.random)()*52),d:this.path.total,v:1.55,...profile(id,this.party)})
+    this.timer=id>=14&&this.remaining?.96:id<14?1.03+.23*Math.sin(id*2.93+this.phase):people.length<26?2.1+(this.random||Math.random)()*1.5:4.5+(this.random||Math.random)()*4
    }
    this.fastTimer-=h*this.demand*this.fastShare
    if(this.demand&&this.fastShare&&this.fastTimer<=0&&this.fast.length<4){
     const id=this.nextId++
-    this.fast.push({id,party:++this.party,joined:this.clock,fastLane:true,bag:false,assistance:false,kg:48+Math.round(Math.random()*52),d:6,v:1.4,...profile(id,this.party)})
-    this.fastTimer=2.6+Math.random()*2.2
+    this.fast.push({id,party:++this.party,joined:this.clock,fastLane:true,bag:false,assistance:false,kg:48+Math.round((this.random||Math.random)()*52),d:6,v:1.4,...profile(id,this.party)})
+    this.fastTimer=2.6+(this.random||Math.random)()*2.2
    }
    this.fast.forEach((p,i)=>{
     const gap=Math.max(0,p.d-Math.max(this.fastSlot(i),i?this.fast[i-1].d+spacing:0))
