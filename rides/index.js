@@ -3,3 +3,4 @@
 import './dominator/ride.js'
 import './demon-drop/ride.js'
 import './possessed/ride.js'
+import './iron-menace/ride.js'

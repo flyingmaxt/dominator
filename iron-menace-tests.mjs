@@ -436,3 +436,16 @@ console.log('iron menace ok')
  assert(!['depart','lift'].includes(st.phase)||!st.seats.some(x=>x.p),'no loaded dispatch in a hold')
  console.log('iron menace weather ok')
 }
+// ---- Career: the posts follow the other rides on the shared path, and a
+// post comes free between trains with the train home and empty.
+{
+ await import('./rides/index.js')
+ const C=await import('./engine/career.js')
+ assert.deepEqual(C.path.slice(-2),['im.att','im.op'])
+ assert.equal(C.rideOf('im.op').page,'IronMenace.html')
+ const s=newShift({role:'staff',hour:13,crowd:1.4,seed:3})
+ assert(run(s,900,s=>s.cycles>=3&&s.postFree),'the post comes free with the train home and empty')
+ s.handover('attendant');assert(s.crews[0].player&&s.playerSide===0)
+ s.handover('operator');assert(!s.crews[0].player&&s.playerSide===-1)
+ console.log('iron menace career ok')
+}

@@ -17,8 +17,8 @@ export const station={
  gateZ:-2.95,cornerZ:-7.4,walkZ:-8.6,  // load side: corral gate, corral back, walkway
  binZ:8.05,exitZ:8.6,                  // exit side: cubbies and the walkway
  stairs:{load:{top:[-14,-9.6],foot:[-20.5,-9.6]},exit:{top:[-14,9.6],foot:[-20.5,9.6]}},
- posts:[{x:5.9,z:-3.6},{x:5.9,z:3.6}],  // load and exit attendant posts (front of the train)
- console:{x:9.45,z:5.15},              // the operator's desk, facing the train
+ posts:[{x:5.9,z:-3.6},{x:4.9,z:3.4}],  // load and exit attendant posts (front of the train)
+ console:{x:7.45,z:4.78},              // where the operator stands at the desk, facing the train
  front:4.6,rear:-14,half:10.4,P
 }
 export const entry=station.stairs.load.foot

@@ -1,0 +1,331 @@
+// Iron Menace app shell: shift selection, the operator console (in the booth
+// in 3D and in the side panel), the load attendant's gates and checks, the
+// camera views, the status line and the render loop.
+import '../index.js'
+import {clock} from '../../engine/park.js'
+import {careerScreens} from '../../engine/careerui.js'
+import {ironMenace} from './ride.js'
+import {newShift} from './shift.js'
+import {view,views,viewNames} from './view.js'
+import {controls,pages} from './desk.js'
+import {station,sideSeats,seatName} from './platform.js'
+import {at,carS,CARS,SEATS,RAIL,P,courseLength} from './track.js'
+import {soundscape} from './sound.js'
+
+const id=k=>document.getElementById(k)
+const canvas=id('scene'),v=view(canvas),roles=id('roles')
+let sim=newShift({role:'staff',hour:12,crowd:1}),role='staff',paused=false,speed=1,page=0,started=false
+const ui={pressed:new Set(),page:0,alarmOffset:0,eventOffset:0}
+const sound=soundscape()
+const debug=new URLSearchParams(location.search).has('debug')
+const jobName={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}
+let pending=null   // the attendant's walk-then-act request
+
+// ---- Shift selection.
+function startShift(job,over={}){
+ releaseInputs()
+ const pick=k=>id(k).value
+ if(careerMode?.active&&!over.career)careerMode.leave()
+ role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
+ sim=newShift({role:job==='staff'?'staff':job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
+  weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),day:over.day||{},
+  seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
+ afterRole()
+ roles.close();sound.start()
+}
+function afterRole(){
+ page=0;ui.page=0;pending=null;expandDesk(false);focusTablet(false)
+ v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
+ id('job').textContent=jobName[role]
+ configureRole()
+}
+for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
+roles.oncancel=e=>{if(!started)e.preventDefault()}
+id('newShift').onclick=()=>{releaseInputs();roles.showModal()}
+function takePost(tower,job){releaseInputs();sim.handover(job);role=job;afterRole()}
+const careerMode=careerScreens({
+ startShift:(job,o)=>startShift(job,{career:true,startHour:o.startHour,crowd:o.crowd,weather:o.weather,risk:o.risk,day:o.day}),
+ takePost,postFree:s=>s.postFree,getSim:()=>sim,roles,ride:ironMenace.id,dayDone:s=>s.dayDone})
+id('help').onclick=()=>{releaseInputs();id('guide').showModal()}
+id('closeGuide').onclick=()=>id('guide').close()
+id('pause').onclick=()=>{releaseInputs();paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
+id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
+id('settings').onclick=()=>{releaseInputs();id('prefs').showModal()}
+id('prefsClose').onclick=()=>id('prefs').close()
+id('quality').value=v.quality
+id('quality').onchange=e=>v.setQuality(e.target.value)
+for(let i=0;i<SEATS;i++){const o=document.createElement('option');o.value=i;o.textContent='Row 1 seat '+(i+1);id('seatChoice').append(o)}
+id('seatChoice').value=3;id('seatChoice').onchange=e=>v.setSeat(+e.target.value)
+id('trainChoice').onchange=e=>v.setTrain(+e.target.value)
+id('steady').onchange=e=>{v.steady=e.target.checked}
+
+// ---- Views.
+for(const m of views){const b=document.createElement('button');b.textContent=viewNames[m];b.dataset.mode=m;b.onclick=()=>{v.setMode(m);syncViews()};id('views').append(b)}
+function syncViews(){for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
+
+// ---- Pointer: the console in the booth view, gates and seats on the platform.
+let drag=null
+const ndc=(e,el)=>{const r=el.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1]}
+const blocked=()=>paused||!!document.querySelector('dialog[open]')
+canvas.addEventListener('pointerdown',e=>{
+ canvas.setPointerCapture(e.pointerId)
+ if(!blocked()){
+  const c=role==='operator'?v.pick(...ndc(e,canvas),page):null
+  if(c){down(c);drag={control:c};return}
+  const hit=role==='attendant'?v.pickPlatform(sim,...ndc(e,canvas)):null
+  if(hit){request(hit);return}
+ }
+ drag={x:e.clientX,y:e.clientY}
+})
+canvas.addEventListener('pointermove',e=>{
+ if(drag&&!drag.control){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
+ const c=role==='operator'&&!drag?v.pick(...ndc(e,canvas),page):null
+ const hit=role==='attendant'&&!drag?v.pickPlatform(sim,...ndc(e,canvas)):null
+ const text=c?controlName(c):hit?(hit.kind==='gate'?(sim.gateCmd[hit.k]?'Close':'Open')+' row '+(hit.k+1)+' gate':seatName(hit.k)+' · push the vest, check the belt'):''
+ canvas.classList.toggle('hot',!!text)
+ const tip=id('tip');tip.hidden=!text
+ if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
+})
+const endDrag=()=>{if(drag?.control)up(drag.control);drag=null}
+canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
+canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(e.deltaY>0?1.08:1/1.08)},{passive:false})
+const controlName=c=>c.kind==='page'?'HMI · '+pages[c.page]:c.kind==='hmi'?'HMI · '+c.label:c.kind==='scroll'?'HMI · scroll':(c.label||'').replace(/\n/g,' ')+(c.key?' ('+c.key+')':'')
+
+// ---- The console.
+const deskEl=id('desk'),panelWrap=id('opPanel')
+function focusTablet(on){
+ v.panel.focusTablet(on)
+ id('tabletZoom').setAttribute('aria-pressed',String(on))
+ id('tabletZoom').textContent=on?'Whole desk':'Tablet'
+}
+id('tabletZoom').onclick=()=>focusTablet(id('tabletZoom').getAttribute('aria-pressed')!=='true')
+function expandDesk(on){panelWrap.classList.toggle('large',on);id('expand').textContent=on?'Shrink':'Enlarge'}
+id('expand').onclick=()=>expandDesk(!panelWrap.classList.contains('large'))
+id('deskShow').onclick=()=>{const d=deskEl;d.hidden=!d.hidden;id('keys').hidden=d.hidden;id('expand').hidden=id('tabletZoom').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
+function down(c){
+ if(blocked())return
+ const s=sim
+ if(c.kind==='page'){page=ui.page=c.page;return}
+ if(c.kind==='scroll'){
+  if(page===4)ui.eventOffset=Math.max(0,Math.min(s.history.length-1,ui.eventOffset+c.step*3))
+  if(page===2)ui.alarmOffset=Math.max(0,ui.alarmOffset+c.step)
+  return
+ }
+ if(role!=='operator')return
+ if(c.kind==='hmi'){s.hmi(c.action);return}
+ ui.pressed.add(c.id)
+ if(c.kind==='key'){s.turn(c.id);return}
+ if(c.kind==='mush'){s.press('estop');return}
+ if(c.kind==='pilot')return
+ s.press(c.id,true)
+}
+function up(c){
+ if(!c?.id)return
+ ui.pressed.delete(c.id)
+ if(c.hold)sim.press(c.id,false)
+}
+let deskDrag=null
+deskEl.addEventListener('pointermove',e=>{
+ const c=v.panel.pick(...ndc(e,deskEl),undefined,page)
+ deskEl.title=c?controlName(c):'';deskEl.style.cursor=c?'pointer':'default'
+})
+deskEl.addEventListener('pointerdown',e=>{
+ const c=v.panel.pick(...ndc(e,deskEl),undefined,page);if(!c)return
+ deskEl.setPointerCapture(e.pointerId);down(c);deskDrag=c
+})
+const deskUp=()=>{if(deskDrag)up(deskDrag);deskDrag=null}
+deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercancel',deskUp)
+
+// ---- Keyboard.
+const held=new Set(),moves=new Set()
+const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key
+function releaseInputs(){
+ endDrag();deskUp();moves.clear()
+ for(const c of held)up(c)
+ held.clear();ui.pressed.clear()
+ sim.press('dispatchL',false);sim.press('dispatchR',false);sim.press('hmiEnable',false)
+}
+addEventListener('blur',releaseInputs)
+document.addEventListener('visibilitychange',releaseInputs)
+addEventListener('keydown',e=>{
+ if(blocked()||e.repeat)return
+ const k=keyName(e)
+ if(role==='attendant'){
+  if(['W','A','S','D'].includes(k)){moves.add(k);pending=null;e.preventDefault();return}
+  if(k==='F'){const n=nearest();if(n)request(n);return}
+  if(k==='H'){sim.signal('clear');return}
+  if(k==='X'){sim.signal('stop');return}
+  if(k==='B'){goPost();return}
+ }
+ if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
+ if(role==='operator'&&/^[1-5]$/.test(k)){page=ui.page=Number(k)-1;return}
+ const c=controls.find(c=>c.key===k)
+ if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
+})
+addEventListener('keyup',e=>{
+ const k=keyName(e)
+ moves.delete(k)
+ for(const c of [...held])if(c.key===k){held.delete(c);up(c)}
+})
+
+// ---- The load attendant: walk to a gate or a seat, then act.
+function spotFor(hit){
+ return hit.kind==='gate'?{x:station.aisle(hit.k)+.75,z:station.gateZ+.35}:sim.seatSpot(hit.k,sim.playerSide)
+}
+function request(hit){
+ const c=sim.crews[sim.playerSide];if(!c||c.action)return
+ const spot=spotFor(hit)
+ if(Math.hypot(c.x-spot.x,c.z-spot.z)<.3){act(hit);return}
+ // Into the train's aisles only with a train standing in the station.
+ if(hit.kind==='check'&&!(sim.stationTrain&&!sim.stationTrain.v))return note('No train standing in the station.')
+ sim.walk(c,spot.x,spot.z,-Math.PI/2);pending=hit
+}
+function act(hit){
+ const ok=sim.attendantAction(hit.kind,hit.k)
+ if(!ok)note(hit.kind==='check'?(sim.locked?'Too far from '+seatName(hit.k)+'.':'Wait for the lock before checking.'):'Too far from the gate.')
+}
+function goPost(){const c=sim.crews[sim.playerSide],h=station.posts[sim.playerSide];if(c){pending=null;sim.walk(c,h.x,h.z,0)}}
+function nearest(){
+ const c=sim.crews[sim.playerSide];if(!c)return null
+ let best=null,bd=1.4
+ for(let r=0;r<CARS;r++){const q=spotFor({kind:'gate',k:r}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<bd){bd=d;best={kind:'gate',k:r}}}
+ if(sim.stationTrain)for(let r=0;r<CARS;r++)for(const i of sideSeats[sim.playerSide]){const k=r*SEATS+i,q=spotFor({kind:'check',k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind:'check',k}}}
+ return best
+}
+// WASD walking on the load side: the platform and corral walkway, and the
+// train's floor with a train standing in the station.
+function move(dt){
+ const c=sim.crews[sim.playerSide];if(!c||c.action)return
+ const ax=(a,b)=>Number(moves.has(a))-Number(moves.has(b))
+ const f=ax('W','S'),r=ax('D','A')
+ if(c.path.length&&!pending)return
+ if(pending&&!c.path.length){const h=pending;pending=null;act(h);return}
+ if(!f&&!r)return
+ c.path.length=0
+ const yaw=v.yaw,sp=1.4*dt
+ const dx=Math.sin(yaw)*f-Math.cos(yaw)*r,dz=Math.cos(yaw)*f+Math.sin(yaw)*r
+ const n=Math.hypot(dx,dz)||1
+ let x=c.x+dx/n*sp,z=c.z+dz/n*sp
+ const st=sim.stationTrain,onTrain=st&&!st.v
+ x=Math.max(station.rear+.6,Math.min(station.front+1.6,x))
+ const edge=onTrain&&x>-4.6?2.1:-2.7
+ z=Math.max(station.walkZ+.3,Math.min(edge,z))
+ // The corral rails: cross only through an open gate or along the walkway.
+ const between=z>station.cornerZ&&z<station.gateZ
+ if(between){
+  const lane=[...Array(CARS).keys()].find(k=>Math.abs(x-station.aisle(k))<.42)
+  if(lane==null&&c.z<=station.cornerZ)z=station.cornerZ
+  else if(lane==null&&c.z>=station.gateZ)z=station.gateZ
+ }
+ if(c.z>=station.gateZ&&z<station.gateZ){
+  const lane=[...Array(CARS).keys()].find(k=>Math.abs(x-station.aisle(k))<.42)
+  if(lane==null||!sim.gateCmd[lane]&&sim.gates[lane]<.5)z=station.gateZ
+ }
+ c.heading=Math.atan2(dx,dz);c.x=x;c.z=z
+}
+function configureRole(){
+ const att=role==='attendant'
+ id('opPanel').hidden=role!=='operator';id('att').hidden=!att
+ if(!att)return
+ const gates=id('attGates');gates.replaceChildren()
+ for(let r=0;r<CARS;r++){const b=document.createElement('button');b.textContent='Row '+(r+1)+' gate';b.onclick=()=>request({kind:'gate',k:r});gates.append(b)}
+ const seats=id('attSeats');seats.replaceChildren()
+ for(let r=0;r<CARS;r++)for(const i of sideSeats[sim.playerSide]){
+  const k=r*SEATS+i,b=document.createElement('button');b.textContent=(r+1)+'·'+(i+1);b.title=seatName(k);b.onclick=()=>request({kind:'check',k});seats.append(b)
+ }
+}
+id('post').onclick=goPost
+id('clear').onclick=()=>sim.signal('clear')
+id('stopSig').onclick=()=>sim.signal('stop')
+function paintAttendant(){
+ const s=sim,c=s.crews[s.playerSide],st=s.stationTrain
+ ;[...id('attGates').children].forEach((b,r)=>{b.className=s.gateCmd[r]?'open':'';b.textContent='Row '+(r+1)+' gate · '+(s.gateCmd[r]?'open':'shut')})
+ const mine=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[s.playerSide])mine.push(r*SEATS+i)
+ ;[...id('attSeats').children].forEach((b,n)=>{const k=mine[n],x=st?.seats[k];b.className=c.checked.has(k)?'done':pending?.k===k&&pending.kind==='check'?'current':'';b.disabled=!st||!s.locked;b.dataset.empty=x&&!x.p?'1':''})
+ id('seatTitle').textContent='Your seats · '+mine.filter(k=>c.checked.has(k)).length+' / '+mine.length+' checked'
+ id('clear').classList.toggle('lit',c.signal==='clear');id('stopSig').classList.toggle('lit',c.signal==='stop')
+}
+
+// ---- Status.
+let noteText='',noteUntil=0
+function note(t){noteText=t;noteUntil=performance.now()+2600}
+const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
+const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the crest',hold:'on the holding brake',drop:'on the drop',course:'on the course (not modelled)',
+ br1:'entering the brake run',br1Hold:'on the block brake',br2:'on the final brake',br2Hold:'waiting on the final brake',advance:'advancing to the station',toTable:'moving to the transfer table',table:'on the transfer table',
+ storage:'in storage',storageIn:'moving to storage',storageOut:'leaving storage',stopped:'stopped',station:'in the station'}
+function status(s){
+ id('clock').textContent=clock(s)
+ id('cycles').textContent=s.cycles;id('riders').textContent=s.riders
+ const live=s.trains.filter(t=>t.phase!=='course'&&t.phase!=='storage')
+ id('speedo').textContent=Math.round(Math.max(0,...live.map(t=>Math.abs(t.v)))*2.237)
+ const lift=s.trains.find(t=>['depart','lift','crest','hold'].includes(t.phase))
+ id('height').textContent=lift?Math.round((at(carS(lift.s)[0]).y-RAIL)*3.281):0
+ const op=role==='operator',d=s.desk,st=s.stationTrain,inh=s.inhibits,crews=s.crews
+ const sig=c=>c.signal==='clear'?'thumbs up':c.signal==='stop'?'STOP':c.action?'checking':'—'
+ let title='Iron Menace',hint=''
+ const fault=s.activeFaults[0]
+ if(!d.power){title='Control power off';hint='The desk is dark.'}
+ else if(d.estop){title='Emergency stop';hint=op?'Every train holds where it is. Pull the E-STOP out (Esc or click it), then E-STOP RESET (T), ACKNOWLEDGE (A) and RIDE START (S).':'The operator has the E-stop in.'}
+ else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the alarm (A), then RIDE START (S).':'The booth is re-arming the ride.'}
+ else if(fault){title='Fault · '+fault.text;hint='Maintenance has been called. '+(op?'Acknowledge the alarm (A); RIDE START (S) once they clear it.':'')}
+ else if(s.alarms.length){title='Alarm';hint=op?'Read it on the ALARMS page and press ACKNOWLEDGE (A).':'The operator is acknowledging an alarm.'}
+ else if(s.weatherHold){title='Weather hold';hint='Park Ops has the ride on hold: unload, no new riders.'}
+ else if(s.stopping){title='Ride stopping';hint='Trains run on to their next stopping point: the lift to the holding brake, the brake run to its brakes.'}
+ else if(!s.run){title='Ride stopped';hint=op?'Press RIDE START (S). In MANUAL, LIFT START (K) and DROP START (D) work each section.':'The operator restarts the ride.'}
+ else if(st){
+  const riders=st.seats.some(x=>x.p),lanes=s.lanes.some(l=>l.length)
+  if(!st.unlocked&&(riders||lanes||s.testing||!s.closing)){title='Train in station';hint=op?(s.floor<.995?'PLATFORM EXTEND (E), then UNLOCK ALL RESTRAINTS (U) once the floor is up.':'UNLOCK ALL RESTRAINTS (U).'):'The floor comes up and the vests release.'}
+  else if(!s.locked){title='Unloading and loading';hint=op?'Riders off to the cubbies, new riders in from the corrals. LOCK ALL RESTRAINTS (L) when everyone is seated and the gates are shut.':'Open each row gate once its riders have gone, shut it behind the new riders.'}
+  else if(crews.some(c=>c.signal!=='clear')){title='Restraint checks';hint='Load side: '+sig(crews[0])+' · Exit side: '+sig(crews[1])+(op?' · wait for both thumbs up.':'')}
+  else if(s.floor>.005){title='Both thumbs up';hint=op?'PLATFORM RETRACT (R).':'The floor goes down.'}
+  else if(inh.length){title='Not ready';hint=inh[0]}
+  else{title='Ready to dispatch';hint=op?'Hold both ADVANCE & DISPATCH buttons (F and Space) together.':'Waiting for the booth.'}
+ }else{
+  const t=s.trains.find(x=>x.phase==='advance')||s.waiting||s.trains[0]
+  title='Station empty';hint='Train '+(t.id+1)+' '+phaseText[t.phase]+'.'
+ }
+ if(d.mode!=='auto'&&d.power)title+=' · '+d.mode.toUpperCase()
+ if(role==='attendant'){
+  const c=crews[s.playerSide]
+  if(st&&s.locked&&c.signal!=='clear'&&!d.estop){
+   const left=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[s.playerSide])if(!c.checked.has(r*SEATS+i))left.push(r*SEATS+i)
+   title=left.length?'Check your seats':'Give the thumbs up'
+   hint=left.length?left.length+' left · '+seatName(left[0])+' next. Click a seat or press F beside it.':'Your side is checked. Thumbs up overhead (H); X puts up a stop.'
+  }
+  if(c.action)hint=c.action.kind==='gate'?'Swinging the gate.':'Pushing the vest and pulling the belt.'
+  if(performance.now()<noteUntil)hint=noteText
+ }
+ if(s.dayDone){title='Shift complete';hint='The last riders are off. Open New shift for another.'}
+ id('title').textContent=title;id('hint').textContent=hint
+ // The omitted course.
+ const away=s.trains.find(t=>t.phase==='course')
+ id('caption').hidden=!away
+ if(away)id('caption').textContent='Train '+(away.id+1)+' is on the course, which is not modelled ('+Math.round(courseLength*3.281)+' ft, about '+Math.max(0,Math.ceil(away.courseDur-away.courseT))+' s) · it returns on the brake run'
+ const log=id('log'),top=s.history[0]
+ if(top&&log.dataset.top!==top.at+top.message){log.dataset.top=top.at+top.message
+  log.replaceChildren(...s.history.slice(0,40).map(e=>{const row=document.createElement('div');row.className=e.alarm?'alarm':'';row.textContent=clockAt(s,e.at)+' '+e.message;return row}))}
+}
+
+// ---- Loop.
+let last=performance.now()
+function frame(now){
+ const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
+ const stop=blocked()
+ if(!stop){
+  if(role==='attendant')move(dt)
+  const steps=Math.max(1,Math.ceil(dt*speed*30))
+  for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
+ }
+ if(!paused&&!careerMode.blocked())careerMode.step()
+ const events=sim.events.splice(0)
+ sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam.position,events,volume:+id('volume').value/100})
+ v.draw(sim,role,ui)
+ if(!deskEl.hidden&&!panelWrap.hidden)v.panel.render(deskEl)
+ if(role==='attendant')paintAttendant()
+ status(sim)
+ requestAnimationFrame(frame)
+}
+syncViews();configureRole()
+if(debug)window.__im={get sim(){return sim},view:v,startShift,ui}
+roles.showModal()
+requestAnimationFrame(frame)

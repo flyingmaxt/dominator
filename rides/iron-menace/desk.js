@@ -23,7 +23,7 @@ export const controls=[
  {id:'ack',kind:'pb',x:.064,y:.835,label:'ACKNOWLEDGE',color:'blue',key:'A'},
  {id:'lampL',kind:'pilot',x:.412,y:.606,label:'ADVANCE & DISPATCH',color:'green'},
  {id:'lampR',kind:'pilot',x:.587,y:.61,label:'ADVANCE & DISPATCH',color:'green'},
- {id:'dispatchL',kind:'guard',x:.275,y:.835,label:'ADVANCE & DISPATCH',hold:true},
+ {id:'dispatchL',kind:'guard',x:.275,y:.835,label:'ADVANCE & DISPATCH',key:'F',hold:true},
  {id:'lockAll',kind:'pb',x:.403,y:.842,label:'LOCK ALL RESTRAINTS',color:'amber',key:'L'},
  {id:'hmiEnable',kind:'flush',x:.499,y:.842,label:'HMI ENABLE',key:'H',hold:true},
  {id:'unlockAll',kind:'pb',x:.595,y:.842,label:'UNLOCK ALL RESTRAINTS',color:'amber',key:'U'},

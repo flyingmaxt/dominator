@@ -14,3 +14,4 @@ function page(entry,template,out){
 fs.writeFileSync('preview.html',page('rides/dominator/main.js','page.html','Dominator.html'))
 page('rides/demon-drop/main.js','rides/demon-drop/page.html','DemonDrop.html')
 page('rides/possessed/main.js','rides/possessed/page.html','Possessed.html')
+page('rides/iron-menace/main.js','rides/iron-menace/page.html','IronMenace.html')

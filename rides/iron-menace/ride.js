@@ -10,10 +10,11 @@ export const ironMenace=addRide({
   'im.op':{tower:0,role:'operator',name:'Operator · Iron Menace',short:'Operator IM'}
  },
  path:['im.att','im.op'],
- // The simulated crew's pace with a full line, in seconds per dispatch
- // (measured in iron-menace-tests.mjs; a published 1,140 riders an hour
- // would be about 66 s).
- targetInterval:70,
+ // The simulated crew's pace with a full line, in seconds per dispatch:
+ // about 95 s measured with the simulated crew (iron-menace-tests.mjs
+ // accepts 75-115 s). The published 1,140 riders an hour would be a
+ // dispatch about every 66 s; the simulator's pace is an estimate.
+ targetInterval:95,
  minHeight:48,
  page:'IronMenace.html'
 })

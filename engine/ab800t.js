@@ -55,7 +55,8 @@ function materials(){
    c.lineWidth=3.6;c.stroke()
   }
  })))
- M.lens={green:optics('#04130f','#00442d','#47ff62'),red:optics('#31040b','#8e1021','#ff2d15'),amber:optics('#3d1503','#b64a03','#ffb411')}
+ M.lens={green:optics('#04130f','#00442d','#47ff62'),red:optics('#31040b','#8e1021','#ff2d15'),amber:optics('#3d1503','#b64a03','#ffb411'),
+  blue:optics('#020a24','#0d2f8c','#5aa8ff'),clear:optics('#4b4d50','#c9ccd0','#fffbe8')}
  // Jumbo mushroom skirts: translucent coloured plastic, dark and lit.
  M.dome=[finish([[0,'#02200f'],[.12,'#073418'],[.17,'#548979'],[.23,'#073a16'],[.4,'#074124'],[.57,'#032217'],[.75,'#117242'],[.82,'#124632'],[.87,'#36685b'],[1,'#021410']],.55),
   finish([[0,'#16b24a'],[.27,'#d4ffb0'],[.55,'#6dff83'],[.8,'#34e866'],[1,'#13a843']],.22)]
@@ -137,12 +138,13 @@ const disc=new T.CircleGeometry(1,64),cube=new T.BoxGeometry(),rounds=new Map(),
 function add(p,geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m}
 const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rounds.set(k,new RoundedBoxGeometry(w,h,d,2,r));return add(p,rounds.get(k),mat,x,y,z)}
 
-// Types: green, red, amber (guarded illuminated push), black (flush, not lit),
+// Types: green, red, amber, blue, clear (guarded illuminated push), pilot
+// (a pilot light: bezel and a domed lens, colour from color), black (flush, not lit),
 // dome (jumbo illuminated green mushroom), stop (twist-release E-stop), key
 // (two-position keyed selector with the key in), tag (the same with a key tag),
 // lock (red rotary lockout handle on a yellow base). x, y in the parent's
 // units; scale is parent units per millimetre.
-export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false}){
+export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false,color='green'}){
  const m=materials()
  const base=new T.Group();base.position.set(x,y,0);base.scale.setScalar(scale);parent.add(base)
  const head=new T.Group();base.add(head)
@@ -165,7 +167,17 @@ export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false}
  lathe(base,m.seal,[19,0],[19,.9],[18.5,1.7],[14,1.8])
  lathe(base,m.nickel,[17.4,1.4],[18.8,2.3],[18.8,3.3],[18.2,4.1],[18,7.5],[18.7,8.1],[18.3,9.1],[16.8,10],[11,10])
  add(base,knurl(),m.nickel)
- if(type==='green'||type==='red'||type==='amber'){
+ if(type==='pilot'){
+  // Pilot light: no plunger; a domed prismatic lens proud of the bezel.
+  lathe(base,m.nickel,[16.2,9],[16.2,12.5],[15.2,13.6],[13.4,13.8])
+  lathe(head,m.phenolic,[13.2,10],[13.2,14.5],[12.4,15.2])
+  mats=m.lens[color];lensFace=cap(head,mats[0],12.2,15.4)
+  // The lens's moulded dome over the prism face.
+  M.pilotDome??=flat(null,{color:0xffffff,transparent:true,opacity:.16,depthWrite:false})
+  lathe(head,M.pilotDome,[12.4,15],[12.2,17.5],[11,20.2],[8.6,22.2],[5,23.4],[0,23.8])
+  return {type,base,head,lensFace,mats,sel:false,travel:0,depth:24*scale}
+ }
+ if(type==='green'||type==='red'||type==='amber'||type==='blue'||type==='clear'){
   const s=sleeve();add(base,s.geo,s.mat)
   lathe(base,m.satin,[17.4,9],[18.25,9.8],[18.25,10])
   lathe(base,m.nickel,[18.25,36.6],[18.23,36.9],[17.96,37.23],[17.57,37.3],[17.18,37],[17.15,36.6])
