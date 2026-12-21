@@ -2,6 +2,7 @@
   "private": true,
   "dependencies": {
     "esbuild": "^0.25.12",
+    "peerjs": "^1.5.5",
     "three": "^0.160.1"
   },
   "type": "module",

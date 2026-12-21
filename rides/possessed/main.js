@@ -13,7 +13,9 @@ import {station,ROWS,coolDown} from './sim.js'
 import {partName} from './checks.js'
 import {carAt,height,railY,CARS,curvature,slope} from './track.js'
 import {operations} from './operations.js'
-import {crewView,restore,snapshot} from './session.js'
+import {multiplayer} from './multiplayer.js'
+import {claim,releasePost} from './network.js'
+import {restore,snapshot} from './session.js'
 import {soundscape} from './sound.js'
 
 const id=k=>document.getElementById(k)
@@ -27,6 +29,7 @@ const debug=new URLSearchParams(location.search).has('debug')
 
 // ---- Shift selection.
 function startShift(job,over={}){
+ if(net.active)net.stop()
  releaseInputs()
  const pick=k=>id(k).value
  if(careerMode?.active&&!over.career)careerMode.leave()
@@ -62,7 +65,7 @@ const careerMode=careerScreens({
 id('help').onclick=()=>{releaseInputs();id('guide').showModal()}
 id('closeGuide').onclick=()=>id('guide').close()
 id('pause').onclick=()=>{if(replay){stopReplay();return}releaseInputs();paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
-id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
+id('speed').onclick=()=>{if(net.active)return;speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
 id('deskShow').onclick=()=>{expandDesk(false);const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('expand').hidden=id('terminal').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
 
 // A crew radio belongs to the platform, separate from the simulated PLC.
@@ -77,7 +80,7 @@ canvas.addEventListener('dblclick',()=>document.body.classList.remove('immersive
 let lastTraffic
 function paintRadio(){
  const s=sim,r=s.roster
- id('rotatePosts').hidden=!!joined||!!windows.size||careerMode.active
+ id('rotatePosts').hidden=!!joined||!!windows.size||net.active||careerMode.active
  for(const b of id('rotatePosts').querySelectorAll('button'))
   b.disabled=b.dataset.rotate===role||!s.changeSafe||s.shortHanded||!!s.radioHold
  id('coverage').textContent=(s.radioHold?s.radioHold+' hold · ':'')+s.staffingText
@@ -95,7 +98,7 @@ function paintRadio(){
  for(const b of radioDesk.querySelectorAll('[data-call]'))b.disabled=!!disabled[b.dataset.call]||!!joined?.blocked()
 }
 for(const b of id('rotatePosts').querySelectorAll('button'))b.onclick=()=>{
- if(joined||windows.size||careerMode.active||!sim.changeSafe||sim.shortHanded||sim.radioHold)return
+ if(joined||windows.size||net.active||careerMode.active||!sim.changeSafe||sim.shortHanded||sim.radioHold)return
  radioDesk.close()
  takePost(0,b.dataset.rotate)
 }
@@ -126,7 +129,8 @@ canvas.addEventListener('pointerdown',e=>{
  const post=paused||replay||joined?.blocked()?null:seatAt(e,true)
  if(post){
   canvas.setPointerCapture(e.pointerId)
-  if(post.enable){sim.attendantHold(true);drag={enable:true}}
+  if(post.stop)sim.postStop(!sim.desk.estop[1])
+  else if(post.enable){sim.attendantHold(true);drag={enable:true}}
   else sim.attendantAction(post.kind,post.r,true)
   return
  }
@@ -145,7 +149,7 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&!drag.control){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const c=pickAt(e),tip=id('tip'),post=!c&&seatAt(e,true),h=!c&&!post&&seatAt(e)
  canvas.classList.toggle('hot',!!c&&role==='operator'||!!h||!!post)
- const text=post?(post.enable?'Hold ENABLE':'Pull gate'):c&&role==='operator'?controlName(c):h?'Row '+(h.r+1)+' · '+(h.part==='bar'?(sim.handsOn(h.r)==='lift'?'Pull the harness up ↑':'Push the harness down ↓'):sim.seats[h.r][sim.playerSide].buckled?'Yank the seatbelt':'Fasten the seatbelt'):''
+ const text=post?(post.stop?(sim.desk.estop[1]?'Pull out E STOP':'E STOP'):post.enable?'Hold ENABLE':'Pull gate'):c&&role==='operator'?controlName(c):h?'Row '+(h.r+1)+' · '+(h.part==='bar'?(sim.handsOn(h.r)==='lift'?'Pull the harness up ↑':'Push the harness down ↓'):sim.seats[h.r][sim.playerSide].buckled?'Yank the seatbelt':'Fasten the seatbelt'):''
  tip.hidden=!text;if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
 })
 const endDrag=(e)=>{
@@ -243,7 +247,8 @@ function move(dt){
  const mode=role==='operator'?'booth':'platform'
  if((forward||right||turn||tilt)&&v.mode!==mode){v.setMode(mode);syncViews()}
  if(turn||tilt)v.drag(turn*dt*410,tilt*dt*450)
- if(v.mode===mode)walk(sim,v.yaw,forward,right,dt,moves.has('Shift'))
+ if(net.remote)net.remote.move(v.yaw,v.mode===mode?forward:0,v.mode===mode?right:0,moves.has('Shift'),performance.now())
+ else if(v.mode===mode)walk(sim,v.yaw,forward,right,dt,moves.has('Shift'))
 }
 function back(){
  moves.clear()
@@ -256,7 +261,7 @@ function releaseInputs(){
  sim.endPull(true);sim.attendantHold(false)
  endDrag();deskUp();moves.clear()
  for(const c of held)up(c)
- held.clear();pressed.clear()
+ held.clear();pressed.clear();net.remote?.release()
 }
 addEventListener('blur',releaseInputs)
 document.addEventListener('visibilitychange',releaseInputs)
@@ -308,7 +313,7 @@ function configureRole(){
  const side=sim.playerSide
  id('opPanel').hidden=side>=0;id('att').hidden=side<0
  if(side<0)return
- id('enableBtn').hidden=side!==0
+ id('loadStop').hidden=id('facePost').hidden=id('enableBtn').hidden=side!==0
  for(const [idName,kind,n] of [['attGates','gates',side?1:ROWS],['attRows','checking',ROWS]]){
   const box=id(idName);box.replaceChildren()
   for(let r=0;r<n;r++){
@@ -320,6 +325,8 @@ function configureRole(){
  }
 }
 id('post').onclick=back
+id('facePost').onclick=()=>{v.setMode('platform');v.face(-Math.PI/2,-.63);syncViews()}
+id('loadStop').onclick=()=>sim.postStop(!sim.desk.estop[1])
 id('clear').onclick=()=>sim.attendantSignal('clear')
 id('stopSig').onclick=()=>sim.attendantSignal('stop')
 // ENABLE is held for hold-to-run after a stop.
@@ -339,6 +346,9 @@ function paintRows(){
  id('clear').disabled=!ready||!s.atPost(c)||!s.sideClear(c)||!!c.action
  id('enableBtn').disabled=!s.recovering&&(s.enabled||!s.signals.every(sg=>sg.state==='clear')||!!s.enableBlocks.length)
  id('post').disabled=s.away
+ id('loadStop').disabled=!s.atPost(c)
+ id('loadStop').textContent=s.desk.estop[1]?'Pull out E STOP':'E STOP'
+ id('enableBtn').classList.toggle('lit',s.enableLamp)
 }
 
 // ---- Status.
@@ -356,11 +366,11 @@ function status(s){
  else if(tr.phase==='coast'){title=s.stop?.text||'Ride stopped';hint='Coasting with the drive off. Check the final position before recovery.'}
  else if(s.desk.latched){title='E-stop circuit tripped';hint=op?'Turn RIDE RESET (K), then press RIDE ON (O), then START AUTO (U).':'The booth is re-arming the ride.'}
  else if(!s.desk.rideOn&&s.desk.power){title='Ride off';hint=op?'Press RIDE ON (O), then START AUTO (U).':'The booth is turning the ride back on.'}
- else if(s.tech?.fault.leaf&&s.desk.entrance){title='Entrance gate fault';hint='Set the entrance selector to CLOSE so the keeper can be checked.'}
+ else if(s.tech?.fault.leaf&&s.desk.entrance){title='Entrance gate fault';hint='Set the entrance selector to LOCK so the keeper can be checked.'}
  else if(fault&&(fault.supervisor||fault.needsTech)){title='Fault: '+fault.text;hint=(fault.supervisor?'A supervisor':'Maintenance')+' is on the way to reset it. Then START AUTO'+(op?' (U)':'')+'.'}
  else if(s.horn){title='Starting';hint='Startup horn'+(s.horn.long?' (full start after an E-stop or power up)':'')+'. The ride runs when it ends.'}
  else if(!s.run&&s.desk.power&&tr.phase==='creep'){title='Auto park';hint='After a quick stop the stators bring the train back to the mark.'}
- else if(!s.run&&s.desk.power&&!s.faults.some(f=>f.active)){title=s.stop?.text||'Ride stopped';hint=op?(s.desk.exit&&!s.parked?'Exit selector to CLOSE first, then ':'')+'Turn the key to START AUTO (U).':'The operator restarts the ride.'}
+ else if(!s.run&&s.desk.power&&!s.faults.some(f=>f.active)){title=s.stop?.text||'Ride stopped';hint=op?(s.desk.exit&&!s.parked?'Exit selector to LOCK first, then ':'')+'Turn the key to START AUTO (U).':'The operator restarts the ride.'}
  else if(s.recovering){title='Hold to run';hint=op?'Hold DISPATCH (Space) while the load attendant holds ENABLE. Let go before the station if it is coming in fast, or it misses park.':role==='attendant'?'Hold ENABLE (E) at your post while the operator holds DISPATCH.':'The crew is bringing the train back by hold-to-run.'}
  else if(s.dispatching){title='Dispatch';hint=s.contacts<1?'Restraint contacts retracting.':'Contacts clear. Waiting for launch.'}
  else if(s.parked&&s.contacts){title='Train at mark';hint='Restraint contacts reconnecting.'}
@@ -370,14 +380,14 @@ function status(s){
  else if(s.releasing){title='Harnesses unlocked';hint=op?'They lock again after 15 s; hold HARNESS RELEASE (R) to keep them open. Open the exit gate (X) and entrance gates (G).':'Hydraulic release active.'}
  else if(op&&s.canRelease&&!s.gates.entrance&&s.lanes.some(l=>l.length)&&!s.all.some(x=>x.p)){title='Harnesses closed';hint='Hold HARNESS RELEASE (R) before opening the gates for the next riders.'}
  else if(s.canRelease&&s.unloading){title='Riders still held';hint=op?'Hold HARNESS RELEASE (R) until the harnesses are up.':'The booth releases the harnesses.'}
- else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Set both selectors to CLOSE to lock the magnets once guests are through.':'Riders swapping.'}
+ else if(s.loading||s.gates.entrance||s.gates.exit){title='Loading';hint=op?'Set entrance and exit to LOCK to lock the magnets once guests are through.':'Riders swapping.'}
  else if(inh.length===1&&inh[0]==='NO DISPATCH ENABLE'){title='Waiting for ENABLE';hint=role==='attendant'?(s.signals[1].state==='clear'?'Both sides are clear: press ENABLE at your post (E) and keep the thumbs up.':'Wait at your post for the exit side\'s thumbs up, then ENABLE.'):'The load attendant presses ENABLE at the post once both sides give the thumbs up.'}
  else if(inh.length===1&&inh[0].startsWith('COOL DOWN')){title='Cool-down · '+Math.ceil(s.coolLeft)+' s';hint='The LIMs need '+coolDown+' s from park before the next launch.'}
  else if(inh.length){title='Not ready';hint=inh[0]+(s.signals.some(x=>x.state==='clear')?'':' · crew checks in progress')}
  else{const ok=s.signals.every(x=>x.state==='clear');title=ok?'Ready: both thumbs up':'Ready to dispatch';hint=op?(ok?'Press DISPATCH (Space).':'Wait for both attendants to give the thumbs up.'):''}
  const c=s.crews[s.playerSide]
  if(s.home&&s.groupBoarded&&!s.all.some(x=>x.p)&&s.testsDone>=s.testCycles&&!s.faults.length&&s.desk.rideOn&&!s.canRelease){
-  title='Train home';hint=op?'Turn ENTRANCE GATES to OPEN (G) to release the magnets.':'Waiting for guests and magnetic gate release.'
+  title='Train home';hint=op?'Turn ENTRANCE GATES to UNLOCK (G) to release the magnets.':'Waiting for guests and magnetic gate release.'
  }
  if(op&&!atDesk(s.boothOp))hint='Away from the console · B to return to the desk.'
  else if(op&&s.groupBoarded&&!s.faults.length&&s.desk.rideOn&&s.all.some(x=>x.p)){
@@ -401,6 +411,15 @@ function status(s){
   else if(s.signals[c.side].state!=='clear')hint='Confirm your side is clear from inside your post.'
   else hint=!c.side&&s.signals[1].state==='clear'&&!s.enabled?'Press ENABLE (E).':'Hold your signal until dispatch.'
  }
+ if(s.home&&s.run&&s.groupBoarded&&!s.faults.length&&(s.testsDone<s.testCycles||s.all.some(x=>x.p))){
+  const ready=s.crews.every(c=>s.atPost(c)&&s.sideClear(c))&&s.signals.every(sg=>sg.state==='clear')
+  if(s.desk.operatorGates&&ready){
+   title='Operator gates';hint=op?'Both attendants are clear. Turn OPERATOR GATES to LOCK (L).':'Waiting for the booth to lock the operator gates.'
+  }else if(!s.desk.operatorGates&&!ready&&!s.enabled){
+   title='Operator gates locked';hint=op?'Turn OPERATOR GATES to UNLOCK (L) for the platform checks.':'The booth must unlock the operator gates for crew access.'
+  }
+ }
+ if(s.desk.estop[1]){title='Load post E-stop';hint=s.playerSide===0?'Pull out the red mushroom at the back of your post.':'Wait for the load attendant to pull out the E-stop.'}
  if(s.weatherHold){title='Lightning hold';hint='Clear arriving riders through the exit. Waiting for Park Ops.'}
  if(s.tech&&s.manualService){title='Work order · '+s.tech.fault.text;hint='Use the service controls below the desk.'}
  if(!s.desk.power){title='Control power off';hint=s.workHold?'Complete the opening inspection.':'Switch on control power at the red strip.'}
@@ -426,6 +445,7 @@ const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
 // Local co-op. Only the host steps time. A guest window can operate
 // its own post while the other post remains automated or occupied.
 function openCrew(side){
+ if(net.active)return 'End the online room before using local windows.'
  if(location.protocol==='file:')return 'Serve this page over HTTP for local co-op.'
  if(sim.playerSide>=0)return 'Host as operator or spectator.'
  if(sim.dispatching||!sim.home)return 'Join with the train at home.'
@@ -439,20 +459,44 @@ function openCrew(side){
 window.attachPost=(side,child)=>{
  if(!windows.has(side)||windows.get(side)!==child||!sim.home)return null
  const host=sim,job=side?'unload':'attendant'
- host.peers??={};host.peers[side]=true
- host.resetChecks()
- return {job,view:crewView(host,job),blocked:()=>paused||!!replay||!!document.querySelector('dialog[open]:not(#radioDesk)')}
+ const view=claim(host,side)
+ return view?{job,view,blocked:hostBlocked}:null
 }
 function dropPost(side){
  windows.delete(side)
- if(!sim.peers?.[side])return
- delete sim.peers[side]
- if(sim.radioHold===(side?'Exit':'Load'))sim.radioHold='Booth'
- if(!side)sim.enableHeld=false
- sim.enabled=false;sim.signal(side,'none')
- const c=sim.crews[side];c.state='post';c.action=null
- if(sim.dispatching)sim.cancelDispatch()
+ releasePost(sim,side)
 }
+function hostBlocked(){return paused||!!replay||!!document.querySelector('dialog[open]:not(#radioDesk)')}
+const net=multiplayer({
+ state:()=>sim,blocked:hostBlocked,release:releaseInputs,notify:note,
+ hostShift(){
+  startShift('operator')
+  speed=1;id('speed').textContent='1×'
+ },
+ enter(view,job){
+  for(const win of windows.values())win.close()
+  windows.clear()
+  if(careerMode.active)careerMode.leave()
+  stopReplay();paused=false;sim=view;role=job;started=true
+  joined={job,online:true,blocked:()=>net.remote?.paused}
+  for(const k of ['newShift','speed','pause','work'])id(k).hidden=true
+  id('job').textContent=job==='attendant'?'Load attendant':'Exit attendant'
+  moves.clear();drag=null;held.clear();pressed.clear()
+  expandDesk(false);roles.close();configureRole();v.setMode('platform');syncViews()
+ },
+ leave(){
+  joined=null;started=false;paused=false;drag=null;moves.clear()
+  for(const k of ['newShift','speed','pause'])id(k).hidden=false
+  id('overlay').hidden=true;id('overlay').textContent='Paused'
+  document.body.classList.remove('immersive')
+  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close()
+  sim=newShift({role:'staff',hour:12,crowd:1});role='staff'
+  id('job').textContent='Watching the crew'
+  configureRole();roles.showModal()
+ }
+})
+id('joinRoom').addEventListener('click',()=>sound.start())
+id('hostRoom').addEventListener('click',()=>sound.start())
 function stopReplay(){
  if(!replay)return
  v.setMode(replay.mode);syncViews();replay=null
@@ -490,18 +534,24 @@ function replayFrame(dt){
  if(b===a)stopReplay()
 }
 const shiftUI=operations({state:()=>sim,view:v,load:s=>startShift(s.role,{saved:s}),openCrew,playback,
- locked:()=>joined||careerMode.active||!!replay,release:releaseInputs})
+ locked:()=>joined||net.active||careerMode.active||!!replay,release:releaseInputs})
 // ---- Loop.
 let last=performance.now()
 let arrivals=0
 function frame(now){
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  for(const [side,w] of windows)if(w.closed)dropPost(side)
- if(joined&&(!window.opener||window.opener.closed)){window.close();return}
+ if(joined&&!joined.online&&(!window.opener||window.opener.closed)){window.close();return}
+ const remote=net.remote
+ if(remote){
+  remote.animate(now)
+  id('overlay').hidden=!remote.paused
+  id('overlay').textContent='Host paused'
+ }
  const blocked=paused||joined?.blocked()||!!document.querySelector('dialog[open]:not(#radioDesk)')
  if(replay){if(!document.querySelector('dialog[open]'))replayFrame(dt);else sound.update(sim,true,false,[]);requestAnimationFrame(frame);return}
  if(!blocked){
-  move(dt)
+  net.step(dt,now);move(dt)
   if(sim.pull?.key)sim.tension((sim.time-sim.pull.start)/.46)
   const steps=Math.max(1,Math.ceil(dt*speed*30))
   if(!joined)for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
@@ -510,19 +560,20 @@ function frame(now){
  const me=sim.crews[sim.playerSide]
  if(me){if((me.arrivals||0)!==arrivals&&v.mode==='platform')v.face(me.side?Math.PI:0,-.5);arrivals=me.arrivals||0}
  if(!paused&&!joined&&!careerMode.blocked())careerMode.step()
- const quiet=paused||document.hidden||speed!==1||!!document.querySelector('dialog[open]:not(#radioDesk)')
- const events=joined?[]:sim.events.splice(0)
+ const quiet=paused||document.hidden||!remote&&speed!==1||!!document.querySelector('dialog[open]:not(#radioDesk)')
+ const events=remote?remote.events.splice(0):joined?[]:sim.events.splice(0)
+ net.publish(now,blocked,events)
  if(radioDesk.open)paintRadio()
  shiftUI(sim,events)
  if(joined)id('choices').hidden=id('work').hidden=true
- sound.update(sim,quiet||!!joined,v.mode==='pov',events,v.mode,+id('volume').value/100)
+ sound.update(sim,quiet||!!joined&&!remote||!!remote?.paused,v.mode==='pov',events,v.mode,+id('volume').value/100)
  v.draw(sim,role,{pressed,page})
  paintDesk();if(sim.playerSide>=0)paintRows()
  status(sim)
  requestAnimationFrame(frame)
 }
 syncViews()
-if(debug)window.__p={get sim(){return sim},view:v,startShift}
+if(debug)window.__p={get sim(){return sim},view:v,startShift,net}
 const postId=new URLSearchParams(location.search).get('post')
 if(window.opener&&['0','1'].includes(postId)){
  try{joined=window.opener.attachPost?.(+postId,window)}catch{}

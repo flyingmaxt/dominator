@@ -116,3 +116,33 @@ console.log('All character variants passed skin weights, signal motion and rider
  assert.ok(tongue(0).y<0&&tongue(.5).z>tongue(1).z)
  console.log('Seat fixtures, moving grip surfaces and belt receiver passed.')
 }
+
+// Exercise the same near/far switch used by the moving tower and cabin.
+{
+ const {wardrobe,dress}=await import('./engine/appearance.js')
+ const {cabinHarness}=await import('./rides/demon-drop/cabin.js')
+ const car=new Group(),camera={position:V(11,2,0)},outfit=wardrobe(camera,{level:0})
+ car.position.x=11;car.rotation.y=1.4
+ for(const [i,v] of variants.entries()){
+  const f=new Person(i),guest=v.role==='guest'?{id:i,oversize:v.big}:null
+  car.add(f.root)
+  const crowd=f.mesh.geometry
+  dress(f);f.mesh.material.map.image={}
+  const near=f.mesh.geometry
+  car.position.y=40;outfit(f,guest,1)
+  assert.equal(f.mesh.geometry,crowd)
+  car.position.y=0;outfit(f,guest,1,3)
+  assert.equal(f.mesh.geometry,near)
+  assert(f.mesh.morphTargetInfluences.every(Number.isFinite))
+  if(guest)for(const profile of [harness,cabinHarness]){
+   poseRider(f,{p:guest,ticket:i,harness:profile,walk:0,bar:1,turn:0,t:2,lean:0})
+   f.root.updateMatrixWorld(true)
+   for(const [side,d] of [['L',1],['R',-1]]){
+    const target=profile.gripCentre(d).add(V(0,1.69,.105))
+    assert(f.gripPoint(side).add(f.root.position).distanceTo(target)<.002,'close model grip '+i+' '+side)
+   }
+  }
+  car.remove(f.root)
+ }
+}
+console.log('Dominator and Demon Drop detailed rider grips and car distance passed.')

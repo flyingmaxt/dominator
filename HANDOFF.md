@@ -2,13 +2,21 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed close-up guests and staff
+## Latest session — Possessed multiplayer, operator gates and shared people
+
+Built on 902e295. Possessed now has a three-person room under Multiplayer. The booth hosts at 1×. Friends join load or exit while home. Joining resets proofs. Leaving returns the post to the simulated crew. The original same-computer windows and solo shifts remain available. See `rides/possessed/multiplayer.js` for the PeerJS room and `network.js` for post inputs, compressed snapshots, short train prediction and disconnect handling. Only the host runs the simulation. Browser tests used a local PeerJS server and a substitute data channel because managed Chromium blocks direct UDP. Real internet connectivity still needs a separate test.
+
+The booth uses G, X and L for entrance, exit and operator gates. Unlock the operator gates for platform checks, then lock after the attendants return. Both leaves have to settle. The gray box behind the load attendant has a separate E-stop latch and guarded green ENABLE. Face panel turns toward it. The lamp flashes on gate and restraint proof and stays lit during dispatch and the cycle. This sequence follows player guidance and estimated interlocks.
+
+All three rides now use `engine/appearance.js` and `people/portraits-data.js`. Run `npm ci` for the added PeerJS dependency, then `node build.cjs`. Detailed grips and transitions are checked in `people-tests.mjs`, online inputs and gate interlocks in `possessed-tests.mjs`. All three standalone pages rendered in Chromium. The three-role test covered radio, pause, operator gates, load stop, leaving and AI takeover.
+
+## Earlier session — Possessed close-up guests and staff
 
 Built on 34293e5. This changes the appearance of people in Possessed, including the arm used for manual checks. The other rides keep their existing models. All three standalone pages bundle the shared engine, so rebuild them together.
 
-- `rides/possessed/appearance.js` chooses a surface by camera distance. On High the detailed mesh appears inside 6.5 m and stays until 8 m. Adaptive and lower graphics settings reduce these distances. The old surface stays visible during texture decoding. The hand used for inspection starts detailed so `armOnly()` cuts the correct triangles.
+- `engine/appearance.js` chooses a surface by camera distance. On High the detailed mesh appears inside 6.5 m and stays until 8 m. Adaptive and lower graphics settings reduce these distances. The old surface stays visible during texture decoding. The hand used for inspection starts detailed so `armOnly()` cuts the correct triangles.
 - `engine/people.js` keeps the skeleton, wrist twist, grips and props when switching surfaces. The close mesh uses three independent facial shapes per instance for blinking, smiling and bracing. The packed geometry and WebP texture are shared per variant. Distant people keep the original blink frames. The visible clothes and shoes can change slightly at the transition.
-- `tools/portraits.py` builds `rides/possessed/portraits-data.js` from the CC0 assets in `ara3d-data@1.3.1`. Use the extraction steps at the top of `tools/people.py`, install NumPy, SciPy, Pillow and embreex (tested with 4.4.0.post1), then run `python3 tools/portraits.py package/assets`. Keep the variant order and skeleton in sync with `people/data.js`. Normal builds only need Node and the committed files. Each close model has about 27–35k triangles. The embedded assets grow Possessed by about 13 MB.
+- `tools/portraits.py` builds `people/portraits-data.js` from the CC0 assets in `ara3d-data@1.3.1`. Use the extraction steps at the top of `tools/people.py`, install NumPy, SciPy, Pillow and embreex (tested with 4.4.0.post1), then run `python3 tools/portraits.py package/assets`. Keep the variant order and skeleton in sync with `people/data.js`. Normal builds only need Node and the committed files. Each close model has about 27–35k triangles. The embedded assets grow Possessed by about 13 MB.
 - `possessed-tests.mjs` covers weights, indices, expression independence, delayed texture loading, the detail boundary, both hand targets at two harness angles and the inspection arm. For a visual check, walk the platform past a seated party. Inspect the collar, cuffs, hands and belt. In [the comparison](docs/possessed-people.jpg) the second person in each pair uses the detailed mesh under the same light.
 
 ## Earlier session — Possessed train, station, passengers and crew

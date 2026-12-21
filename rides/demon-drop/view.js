@@ -1,3 +1,4 @@
+import {wardrobe} from '../../engine/appearance.js'
 import {locate,nextTicket} from './passenger.js'
 import {seatedAt,standingAt,markerSpot} from './platform.js'
 // Demon Drop in three.js: an Intamin first-generation Freefall. A braced steel
@@ -68,6 +69,7 @@ export function view(canvas){
  const fill=new T.HemisphereLight(0xcfe3ff,0x5f6a4c,.4);scene.add(fill)
  const sky=new T.Mesh(new T.SphereGeometry(520,48,24),skyMaterial());sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky)
  const post=pipeline(renderer,scene,cam,{quality})
+ const outfit=wardrobe(cam,post)
  const flash=new T.PointLight(0xdfe8ff,0,0,0);flash.position.set(-40,120,-60);scene.add(flash)
 
  // ---- Materials: painted and galvanised steel weathered so nothing reads as plastic.
@@ -941,8 +943,8 @@ export function view(canvas){
   used.add(f);f.fig.setVariant(variant);f.fig.root.visible=true
   return f.fig
  }
- const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+2*i);world.add(f.root);return f})
- const techFig=new Person(crewVariant('crew'));world.add(techFig.root)
+ const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+i);world.add(f.root);return f})
+ const techFig=new Person(crewVariant('maint'));world.add(techFig.root)
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
 
  // ---- Weather.
@@ -1139,6 +1141,7 @@ export function view(canvas){
     const grasp=smooth((x.bar-.18)/.48)*(1-settle)
     poseRider(seat.fig,{harness:cabinHarness,turn:seat.arm.rotation.x,walk:w,ticket:x.p.id,p:x.p,t,bar:x.bar,slot:{bar:x.bar*(1-settle),reach:grasp},g,lean:.012*Math.sin(t+i)+.015*Math.min(3,g-1),look:c.sec==='top'?-.18-.2*x.p.fear:c.waiting>30?(x.p.reassuredUntil>t?.08:.27)*Math.sin(t*.9+i):0,
      prop:x.p.item&&!x.p.stored&&atStation?x.p.item:null,hidden:false,moving:false})
+    outfit(seat.fig,x.p,t,g)
     if(first){
      const mesh=seat.fig.mesh,full=mesh.geometry
      previousView={mesh,full}
@@ -1200,6 +1203,7 @@ export function view(canvas){
    const fig=person('q'+p.id,lookFor(p.id,p))
    fig.root.scale.setScalar(1);fig.root.position.set(at.x,0,at.z);fig.root.rotation.y=at.heading
    fig.hold(null)
+   outfit(fig,p,t)
    if(p.v>.15)walkPose(fig,-p.d*5.4,Math.min(1,p.v/1.2))
    else standPose(fig,t,p.id)
   }
@@ -1212,6 +1216,7 @@ export function view(canvas){
    if(Math.hypot(px-cam.position.x,pz-cam.position.z)>40||px<34)continue
    const fig=person('mid'+k,lookFor(41+k))
    fig.root.scale.setScalar(1);fig.root.position.set(px,.035,pz);fig.root.rotation.y=side*pi/2
+   outfit(fig,{id:41+k},t)
    fig.hold(null);walkPose(fig,phase*5.4,.92)
   }
   function platformGuest(p,at,r,item){
@@ -1221,6 +1226,7 @@ export function view(canvas){
    fig.root.scale.setScalar(measuring?p.heightIn*.0254/fig.height:1)
    fig.root.position.set(at.x,groundY(at.x,at.z),at.z)
    fig.root.rotation.y=at.heading
+   outfit(fig,p,t)
    fig.hold(item||null)
    if(r?.v>.08)walkPose(fig,r.d*5.4,Math.min(1,r.v/1.15))
    else standPose(fig,t,p.id,{look:-.3})
@@ -1242,6 +1248,7 @@ export function view(canvas){
    const x=job.f.id==='lift'?1:job.f.id==='gate'||job.f.id==='prox'?11:46
    techFig.root.position.set(lerp(31,x,f),0,fenceZ+1.1)
    techFig.root.rotation.y=walking?Math.sign(x-31)*pi/2:pi
+   outfit(techFig)
    if(walking)walkPose(techFig,t*4,.68)
    else standPose(techFig,t,3,{look:.22})
   }
@@ -1259,6 +1266,7 @@ export function view(canvas){
    const held=crew.signal==='clear'&&crew.enable
    const sig=t-crew.signalAt<2.4||held?crew.signal:''
    fig.root.rotation.y=sig?Math.atan2(spots.console[0]-crew.x,spots.console[1]-crew.z):checking&&!crew.walking?-pi/2:crew.heading
+   outfit(fig)
    crewPose(fig,{reach,barPull:age<.72?Math.sin(age*pi/.72)**2:0,
     stride:crew.walking?1:0,swing:crew.walking?Math.sin(crew.distance*4.9):0,
     signal:sig==='fist'?'lock':sig==='clear'?'clear':sig==='stop'?'stop':'',signalT:held?Math.min(1.2,t-crew.signalAt):t-crew.signalAt,seat:checking?crew.seat:-1},t)
@@ -1279,6 +1287,7 @@ export function view(canvas){
  })
  opFig.root.visible=role!=='operator'||mode!=='post'&&mode!=='platform'
   opFig.root.position.set(spots.console[0],standY,spots.console[1]);opFig.root.rotation.y=boothYaw+pi/2
+  outfit(opFig)
   crewPose(opFig,{reach:t-s.commandAt<.6?.7:.25,seat:-1},t)
   // Gates swing in onto the platform when unlocked; console lamps.
   for(const {g,kind} of gates){g.rotation.y=(kind==='entry'?-1.25:1.25)*smooth(s.gates[kind])}

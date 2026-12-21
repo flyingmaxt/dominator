@@ -21,9 +21,10 @@ export const controls=[
  {id:'estop0',kind:'mush',x:.472,y:.15,label:'E STOP',color:'red',key:'Escape'},
  {id:'rideStop',kind:'mush',x:.472,y:.33,label:'RIDE STOP',color:'red'},
  {id:'power',kind:'key',x:.472,y:.89,label:'CONTROL\nPOWER\nOFF        ON',pos:[false,true]},
- {id:'entrance',kind:'sel',x:.635,y:.68,label:'ENTRANCE\nGATES\nCLOSE        OPEN',key:'G'},
- {id:'exit',kind:'sel',x:.8,y:.68,label:'EXIT\nGATE\nCLOSE        OPEN',key:'X'},
+ {id:'entrance',kind:'sel',x:.635,y:.68,label:'ENTRANCE\nGATES\nLOCK        UNLOCK',key:'G'},
+ {id:'exit',kind:'sel',x:.8,y:.68,label:'EXIT\nGATE\nLOCK        UNLOCK',key:'X'},
  {id:'release',kind:'pb',x:.952,y:.66,label:'HARNESS\nRELEASE',color:'green',key:'R',hold:true},
+ {id:'operatorGates',kind:'sel',x:.635,y:.88,label:'OPERATOR GATES\nLOCK        UNLOCK',key:'L'},
  {id:'dispatchLeft',kind:'pb',x:.8,y:.88,label:'DISPATCH',color:'green',hold:true},
  {id:'dispatch',kind:'pb',x:.952,y:.88,label:'DISPATCH',color:'green',key:'Space',hold:true}
 ]
@@ -90,9 +91,9 @@ export function drawHMI(ctx,w,h,s,page=0){
   const box=(x,y,t)=>{ctx.fillText(t,x*w,y*f);ctx.strokeRect(x*w-f*.15,(y-.1)*f,ctx.measureText(t).width+f*.3,f*1.05)}
   const cur=i=>S.curtains[i]?'Fault':S.muted[i]?'Mute ':' OK  '
   ctx.lineWidth=Math.max(1,f*.06)
-  ctx.fillText('Entrance',.04*w,1.6*f);box(.33,1.6,S.entranceClosed?'Closed':' Open ')
+  ctx.fillText('Entrance',.04*w,1.6*f);box(.33,1.6,S.entranceClosed?'Locked':' Open ')
   ctx.fillText('LightCurtain',.55*w,1.6*f);box(.86,1.6,cur(0))
-  ctx.fillText('Exit Gate',.04*w,2.85*f);box(.33,2.85,S.exitClosed?'Closed':' Open ')
+  ctx.fillText('Exit Gate',.04*w,2.85*f);box(.33,2.85,S.exitClosed?'Locked':' Open ')
   ctx.fillText('LightCurtain',.55*w,2.85*f);box(.86,2.85,cur(1))
   ctx.fillRect(.03*w,4.15*f,.94*w,Math.max(1,f*.05))
   mid(4.5,d.mode==='manual'?'Manual':'AutoCycle')

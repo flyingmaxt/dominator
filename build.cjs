@@ -3,7 +3,11 @@ const fs=require('fs'),esbuild=require('esbuild')
 const license='/*\n'+fs.readFileSync('THREE-LICENSE.txt','utf8')+'*/\n'
 function page(entry,template,out){
  const code=esbuild.buildSync({entryPoints:[entry],loader:{'.mp3':'dataurl'},bundle:true,minify:true,write:false,target:'es2020'}).outputFiles[0].text
- const html=fs.readFileSync(template,'utf8').replace('/*BUNDLE*/',()=>license+code.replace(/<\/script/gi,'<\\/script'))
+ const notices=out==='Possessed.html'?['peerjs','peerjs-js-binarypack','eventemitter3','@msgpack/msgpack','webrtc-adapter','sdp'].map(name=>{
+  const path='node_modules/'+name+'/LICENSE'
+  return '/* '+name+'\n'+fs.readFileSync(path+(name==='webrtc-adapter'?'.md':''),'utf8')+'*/\n'
+ }).join(''):''
+ const html=fs.readFileSync(template,'utf8').replace('/*BUNDLE*/',()=>license+notices+code.replace(/<\/script/gi,'<\\/script'))
  fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/'+out,html)
  return html
 }

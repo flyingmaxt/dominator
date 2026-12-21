@@ -37,7 +37,9 @@ export function walk(s,yaw,forward,right,dt,fast=false){
  const dz=(Math.cos(yaw)*forward+Math.sin(yaw)*right)*speed
  const n=Math.ceil(Math.hypot(dx,dz)/.04),x=c.x,z=c.z
  for(let i=0;i<n;i++){
-  if(clear(side,c.x+dx/n,c.z))c.x+=dx/n
+  const next=c.x+dx/n,edge=station.areas[side]?.x1
+  const blocked=side>=0&&!s.staffReleased&&(c.x<=edge?next>edge-.13&&next>c.x:next<edge+.13&&next<c.x)
+  if(!blocked&&clear(side,next,c.z))c.x=next
   if(clear(side,c.x,c.z+dz/n))c.z+=dz/n
  }
  c.moving=Math.hypot(c.x-x,c.z-z)>.0001

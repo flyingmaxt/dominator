@@ -172,7 +172,11 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
   - The wind limit, the queue layout and every dimension.
 
-## Possessed character models
+## Possessed operator gates and load panel
+
+The player described hearing the operator gate lock call and specified the panel layout and lamp behavior. The gray enclosure, hardware dimensions, shared selector logic, closure timing and response to lost crew connections are simulator interpretations. The exact Dorney Park wiring and sequence remain unverified.
+
+## Character models across all three rides
 
 Nearby guests and staff use the full MakeHuman face and hands with fitted shirts, jeans, sneakers, eyes, brows and lashes. The CC0 source is the same `ara3d-data@1.3.1` asset collection as the distant crowd. The game uses simulated expressions driven by conversation, excitement, fear and train load. Eye highlights, cloth shading, uniform colors and name badges are artistic choices. These are fictional people. The clothing follows the skeleton and can intersect the restraints or body in some poses. The detail transition can reveal changes in the cut of the clothes.
 

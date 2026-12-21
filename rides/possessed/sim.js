@@ -112,7 +112,7 @@ export class Possessed{
   this.walkers=[]
   this.binItems=[];this.lostFound=[];this.recovered=0
   // The desk. Keys and selectors hold their position; lamps are outputs.
-  this.desk={power:true,system:'auto',mode:'auto',pump:true,rideOn:true,latched:false,entrance:false,exit:false,estop:[false],test:false,jog:0,home:false,releaseHeld:false,dispatchHeld:false}
+  this.desk={power:true,system:'auto',mode:'auto',pump:true,rideOn:true,latched:false,entrance:false,exit:false,operatorGates:role!=='operator',estop:[false,false],test:false,jog:0,home:false,releaseHeld:false,dispatchHeld:false}
   // The PLC: running an auto program (fans on, the brake run open) or
   // stopped and waiting for START AUTO. stop says why it last stopped.
   this.run=true;this.stop=null;this.horn=null;this.longStart=false
@@ -165,12 +165,23 @@ export class Possessed{
  // What the PLC can sense. The HMI and lamps show only these.
  get sensed(){
   return {home:this.home,parked:this.parked,contacts:this.contacts===0,clear:this.contacts===1,locked:this.all.map(x=>this.contacts===0&&x.locked&&!x.switchFault),
-   entranceClosed:this.gates.entrance===0,exitClosed:this.gates.exit===0,
+   entranceClosed:this.gates.entrance===0,exitClosed:this.gates.exit===0,operatorLocked:this.operatorLocked,
    pump:this.desk.pump&&this.desk.power,estop:this.desk.estop.some(Boolean),
    auto:this.desk.mode==='auto'&&this.desk.system==='auto',rideOn:this.desk.rideOn,enable:this.enabled,
    wind:this.wind,speed:Math.abs(this.train.jogSpeed||this.train.v)*2.237,
    pass:this.train.pass,phase:this.train.phase,faults:this.faults.filter(f=>f.active).map(f=>f.text),
    run:this.run,curtains:this.curtain.map(c=>c.blocked||this.fault('curtain')?.curtain===c.name),muted:this.curtain.map(c=>curtainMuted(this.train,c)),swings:this.train.swings}
+ }
+ // The booth requests magnet release. The contacts prove both leaves
+ // closed separately from where the selector happens to point.
+ get staffReleased(){return !!this.desk.operatorGates&&this.desk.power&&this.home}
+ get operatorLocked(){return !this.desk.operatorGates&&this.crews.every(c=>c.gate===0)}
+ get enableLamp(){
+  const d=this.desk
+  if(!d.power||d.latched||d.estop.some(Boolean)||!this.run)return false
+  if(this.dispatching||this.inFlight||this.enabled)return true
+  return this.home&&this.operatorLocked&&!d.entrance&&!d.exit&&!this.gates.entrance&&!this.gates.exit&&
+   this.all.every(x=>x.locked&&!x.switchFault)&&Math.floor(this.time*2)%2===0
  }
  // Every condition the PLC checks before it lights DISPATCH, as text.
  get inhibits(){
@@ -191,6 +202,7 @@ export class Possessed{
    if(!this.home)o.push('TRAIN NOT HOME')
    if(this.gates.entrance||d.entrance)o.push('ENTRANCE GATES OPEN')
    if(this.gates.exit||d.exit)o.push('EXIT GATE OPEN')
+   if(!this.operatorLocked)o.push('OPERATOR GATES NOT LOCKED')
    const open=this.all.filter(x=>!x.locked||x.switchFault).length
    if(open)o.push(open+' HARNESS'+(open>1?'ES':'')+' NOT LOCKED')
    if(this.windy)o.push('HIGH WIND')
@@ -208,6 +220,7 @@ export class Possessed{
   if(!this.home)o.push('TRAIN NOT HOME')
   if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
   if(this.gates.entrance||this.gates.exit||d.entrance||d.exit)o.push('GATES OPEN')
+  if(!this.operatorLocked)o.push('OPERATOR GATES NOT LOCKED')
   if(this.all.some(x=>!x.locked||x.switchFault))o.push('HARNESS NOT LOCKED')
   return o
  }
@@ -279,6 +292,13 @@ export class Possessed{
   }
   if(name==='mode'){if(value!=='auto'&&this.dispatching)this.cancelDispatch();d.mode=value;d.home=false;if(this.train.phase==='drive'&&value!=='auto')this.train.hold=false;record(this,(value==='auto'?'AUTO':'MANUAL')+' MODE SELECTED');return}
   if(name==='reset'){this.reset();return}
+  if(name==='operatorGates'){
+   d.operatorGates=!!value
+   if(value){this.enabled=false;this.enableHeld=false;if(this.dispatching)this.cancelDispatch()}
+   record(this,value?(this.home?'OPERATOR GATES UNLOCK':'OPERATOR GATES HELD LOCKED · TRAIN NOT HOME'):'OPERATOR GATES LOCK')
+   this.event('magnet')
+   return
+  }
   if(name==='entrance'||name==='exit'){
    if(value&&!d[name]&&this.home){this.resetChecks();this.event('magnet')}
    // The entrance gates start the load spiel on the station speakers.
@@ -355,15 +375,22 @@ export class Possessed{
   if(!quiet)record(this,text.toUpperCase(),kind!=='quick')
   this.event('halt')
  }
- emergency(){
+ postStop(down){
+  if(this.playerSide!==0||!this.atPost(this.crews[0]))return false
+  if(down&&!this.desk.estop[1]){
+   this.desk.estop[1]=true;this.emergency('LOAD POST')
+  }else if(!down)this.pullEstop(1)
+  return true
+ }
+ emergency(source='OP1'){
   const d=this.desk
-  this.halt('estop','EmergencyStop on OP1 pressed',true)
+  this.halt('estop','EmergencyStop on '+source+' pressed',true)
   d.latched=true;d.rideOn=false;this.longStart=true
-  record(this,'EMERGENCY STOP',true);this.event('estop')
+  record(this,'EMERGENCY STOP · '+source,true);this.event('estop')
  }
  get manualReady(){
   const d=this.desk
-  return d.mode==='manual'&&d.power&&d.rideOn&&d.pump&&!d.latched&&!d.estop.some(Boolean)&&!d.test&&
+  return this.operatorLocked&&d.mode==='manual'&&d.power&&d.rideOn&&d.pump&&!d.latched&&!d.estop.some(Boolean)&&!d.test&&
    !this.faults.length&&!this.workHold&&this.train.inStation&&!d.entrance&&!d.exit&&!this.gates.entrance&&!this.gates.exit&&
    !this.releasing&&this.crews.every(c=>this.atPost(c))&&this.all.every(x=>x.locked&&!x.switchFault)&&!this.loading&&!this.unloading
  }
@@ -491,7 +518,7 @@ export class Possessed{
   if(this.dispatching){
    // Keep the train on the mark during withdrawal and the launch delay.
    // Gate selector requests remain held out until home, as on a moving train.
-   if(!d.power||!d.rideOn||d.estop[0]||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||!this.run||
+   if(!this.operatorLocked||!d.power||!d.rideOn||d.estop.some(Boolean)||d.latched||!d.pump||d.mode!=='auto'||d.system!=='auto'||!this.run||
       d.test||d.entrance||d.exit||this.workHold||this.weatherHold||this.curtain.some(c=>c.blocked)||this.windy||this.faults.some(f=>f.active)||this.crews.some(c=>!this.atPost(c))||
       this.gates.entrance||this.gates.exit||this.all.some(x=>!x.locked||x.switchFault)){
     this.cancelDispatch();return
@@ -509,7 +536,7 @@ export class Possessed{
   // Hold-to-run: DISPATCH at the desk and ENABLE at the load post, both
   // held, with both attendants in their posts.
   if(this.recovering){
-   const hold=d.dispatchHeld&&this.enableHeld&&this.crews.every(c=>this.atPost(c))&&d.rideOn&&d.power&&!this.workHold&&!d.test&&!this.gates.exit&&!this.gates.entrance&&!this.faults.some(f=>f.active)
+   const hold=this.operatorLocked&&d.dispatchHeld&&this.enableHeld&&this.crews.every(c=>this.atPost(c))&&d.rideOn&&d.power&&!this.workHold&&!d.test&&!this.gates.exit&&!this.gates.entrance&&!this.faults.some(f=>f.active)
    if(hold&&t.phase==='stopped'){t.phase='drive';t.estop=false;t.limOn=true;record(this,'HOLD TO RUN · REVERSING TO THE PLATFORM')}
    if(t.phase==='drive')t.hold=hold
   }else if(t.phase==='drive')t.hold=false
@@ -837,6 +864,9 @@ export class Possessed{
  crewStep(dt){
   // Hold-to-run: the load attendant holds ENABLE at the post.
   const c0=this.crews[0]
+  // A replacement attendant can release the mushroom after the train stops.
+  // The booth must still reset the emergency latch.
+  if(this.desk.estop[1]&&!this.controlled(0)&&this.atPost(c0)&&this.train.phase==='stopped'&&this.time-this.stop?.at>3)this.pullEstop(1)
   if(!this.controlled(0))this.enableHeld=this.recovering&&this.atPost(c0)&&!c0.action
   else if(!this.atPost(c0))this.enableHeld=false
   const ready=!this.waitForChange&&this.groupBoarded&&!this.fault('gate')
@@ -844,7 +874,7 @@ export class Possessed{
   for(const c of this.crews){
    const side=c.side,player=this.controlled(side)
    const edge=station.areas[side].x1
-   const crossing=c.x<edge+1.42&&(c.x>edge-.43||c.moving||c.action)
+   const crossing=c.gate>0&&Math.abs(c.x-edge)<.22||this.staffReleased&&c.x<edge+1.42&&(c.x>edge-.43||c.moving||c.action)
    c.gate=Math.min(1,Math.max(0,c.gate+(crossing?3:-2.5)*dt))
    if(c.state==='signal'){
     if(!ready||!this.sideClear(c)||!this.atPost(c)){
@@ -868,6 +898,9 @@ export class Possessed{
    }
    if(!c.action)continue
    if(c.action!=='return'&&!ready){c.action=null;c.moving=false;continue}
+   if(!this.staffReleased&&this.atPost(c)!==(c.action==='return')){
+    c.moving=false;continue
+   }
    if(!this.walkCrew(c,dt))continue
    c.t+=dt
    if(c.action==='return'){
@@ -1057,6 +1090,9 @@ export class Possessed{
   }
   d.dispatchHeld=false;ai.letGo=false
   if(!this.home)return
+  // Keep the operator posts accessible until the checks are complete.
+  const clear=this.signals.every(s=>s.state==='clear')&&this.crews.every(c=>this.atPost(c))
+  if(d.operatorGates===clear)this.turn('operatorGates',!clear)
   // "115" over the station microphone once the cool-down is met.
   if(!this.called&&this.coolLeft===0&&this.cycles){this.called=true;feed(this,String(coolDown)+'.',{who:'Operator (PA)'})}
   if(this.time-this.homeAt<2)return

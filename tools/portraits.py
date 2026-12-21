@@ -1,4 +1,4 @@
-"""Build Possessed's near people. Use the same CC0 ara3d-data@1.3.1 assets
+"""Build the shared near people. Use the same CC0 ara3d-data@1.3.1 assets
 and Python dependencies as people.py, plus embreex for offline ambient occlusion.
     python3 tools/portraits.py package/assets
 The low and near versions share bind skeletons, proportions and ticket indices.
@@ -205,7 +205,7 @@ def portrait(k, v):
 
 
 if __name__ == '__main__':
-    dest = Path(__file__).resolve().parents[1] / 'rides/possessed/portraits-data.js'
+    dest = Path(__file__).resolve().parents[1] / 'people/portraits-data.js'
     models = []
     for i, variant in enumerate(mh.VARIANTS):
         model = portrait(i, variant)

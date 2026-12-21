@@ -16,12 +16,14 @@ import {platform as buildPlatform,girderEnd} from './station.js'
 import {restraintContacts} from './contacts.js'
 import {seatKit,hinge,harnessPose,legX} from './seats.js'
 import {controls} from './desk.js'
+import {operator,setLamp,setPressed} from '../../engine/ab800t.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {swing} from './gates.js'
 import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
-import {dress,react} from './appearance.js'
+import {dress,react} from '../../engine/appearance.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {geo,frame,railY,floorY,CARS,carAt,pitch,rowOffset,height,ends,finLength} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
@@ -379,8 +381,7 @@ export function view(canvas){
  }
  // Rear attendant stations. The swing leaves open away from the posts.
  const staffGates=[]
- let enableCap
- const enableLens=new T.MeshStandardMaterial({color:0x16713c,emissive:0x22e65a})
+ let enableButton,loadStop
  station.areas.forEach((k,i)=>{
   const side=i?1:-1,outer=i?k.z1:k.z0,inner=i?k.z0:k.z1
   const paint=M(0xfa961c,.47,.2),w=k.x1-k.x0,l=k.z1-k.z0
@@ -400,20 +401,39 @@ export function view(canvas){
   rail(g,0,-side*.045,0,-side*(l-.1))
   for(const z of [-side*.045,-side*(l-.055)])B(g,paint,0,floorY+.58,z,.049,.94,.048)
   for(const h of [.22,.94])B(st,silver,k.x1,floorY+h,outer,.084,.087,.116)
+  // Magnet housing and keeper meet at the free end of each leaf.
+  B(st,silver,k.x1,floorY+.93,inner,.093,.158,.076)
+  B(g,0x383e42,0,floorY+.93,-side*(l-.083),.079,.154,.073)
   if(!i){
-   const x=k.x1,z=inner
-   B(st,0xf2c21a,x,floorY+1.16,z,.117,.196,.156)
-   for(const [m,dx,r] of [[silver,-.062,.042],[enableLens,-.077,.029]]){
-    const o=new T.Mesh(cyl,m);o.position.set(x+dx,floorY+1.145,z)
-    o.rotation.z=pi/2;o.scale.set(r,.027,r);st.add(o)
-    if(m===enableLens){o.userData.keep=true;enableCap=o}
+   const z=(inner+outer)/2
+   B(st,silver,k.x0,floorY+.748,z,.056,1.496,.056)
+   const panel=new T.Group()
+   panel.position.set(k.x0+.097,floorY+1.30,z);panel.rotation.y=pi/2
+   panel.userData.keep=true;st.add(panel)
+   const cover=(w,h,d,r,y,depth,color)=>{
+    const mesh=new T.Mesh(new RoundedBoxGeometry(w,h,d,3,r),M(color,.43,.28,null))
+    mesh.position.set(0,y,depth);mesh.castShadow=mesh.receiveShadow=true;panel.add(mesh)
    }
-   const label=canvasTex(128,48,(c,w,h)=>{
-    c.fillStyle='#f2c21a';c.fillRect(0,0,w,h);c.fillStyle='#111'
-    c.font='bold 30px Arial';c.textAlign='center';c.fillText('ENABLE',64,34)
-   })
-   const t=new T.Mesh(new T.PlaneGeometry(.128,.048),new T.MeshStandardMaterial({map:label}))
-   t.rotation.y=-pi/2;t.position.set(x-.06,floorY+1.218,z);st.add(t)
+   cover(.157,.302,.081,.009,0,-.055,0x7d858b)
+   cover(.16,.305,.005,.002,0,-.014,0x25292c)
+   cover(.164,.309,.014,.006,0,-.007,0xb4babd)
+   for(const x of [-.069,.069])for(const y of [-.141,.141]){
+    const screw=new T.Mesh(new T.CylinderGeometry(.0045,.0045,.0028,16),silver)
+    screw.rotation.x=pi/2;screw.position.set(x,y,.001);panel.add(screw)
+    B(panel,0x47484a,x,y,.0025,.006,.001,.0005)
+   }
+   for(const [name,y] of [['E STOP',.119],['ENABLE',-.026]]){
+    const label=canvasTex(384,90,(ctx,w,h)=>{
+     ctx.fillStyle='#16191b';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff'
+     ctx.font='bold 57px Arial';ctx.textAlign='center';ctx.fillText(name,w/2,65)
+    })
+    const strip=new T.Mesh(new T.PlaneGeometry(.094,.022),new T.MeshStandardMaterial({map:label}))
+    strip.position.set(0,y,.001);panel.add(strip)
+   }
+   const ring=new T.Mesh(new T.CircleGeometry(.046,64),M(0xfec917,.56,.05,null))
+   ring.position.set(0,.058,.001);panel.add(ring)
+   loadStop=operator(panel,{type:'stop',y:.058,scale:.0012})
+   enableButton=operator(panel,{type:'green',y:-.085,scale:.0012})
   }
  })
  buildApproach(st,{B,M,beam,paving,silver})
@@ -738,7 +758,7 @@ export function view(canvas){
  let s0=null
  const inspector=new Person(crewVariant('crew')),hand=inspector.root
  dress(inspector);inspector.armOnly();scene.add(hand);hand.visible=false
- const enableTarget=()=>V(station.areas[0].x1-.092,floorY+1.145,station.areas[0].z1)
+ const enableTarget=()=>enableButton.head.localToWorld(V(0,0,28))
  function gateTarget(side,row,d){
   if(side)return exits[d>0?1:0].localToWorld(V(-d*.724,.962,0))
   return gates[row].localToWorld(V(-station.laneWidth/2-d*.18,1.02,0))
@@ -754,7 +774,7 @@ export function view(canvas){
   const v=pl?smooth((s.time-pl.start)/.16):gate?smooth(c.t/.22):1
   pos.y-=.35*(1-v)
   hand.position.copy(pos)
-  hand.rotation.y=press?pi/2:gate?(side?0:pi):side?pi:0
+  hand.rotation.y=press?-pi/2:gate?(side?0:pi):side?pi:0
   const start=V(.26,-.46,.065).applyQuaternion(cam.quaternion).add(cam.position)
   inspector.inspectArm(hand.worldToLocal(start),pl?.part==='bar'||pl?.part==='lift',smooth((v-.38)/.62),gate||pl?.part==='bar')
  }
@@ -1005,8 +1025,9 @@ export function view(canvas){
   gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
   exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
   // Crew.
-  enableCap.position.x=station.areas[0].x1-.077+(s.enableHeld||s.enabled&&t-s.enabledAt<.34?.008:0)
-  enableLens.emissiveIntensity=s.enabled?1:!s.enableBlocks.length&&Math.floor(t*2)%2===0?.82:0
+  setLamp(enableButton,s.enableLamp)
+  setPressed(enableButton,s.enableHeld||s.enabled&&t-s.enabledAt<.34)
+  setPressed(loadStop,!!s.desk.estop[1])
   s.crews.forEach((c,i)=>{
    staffGates[i].rotation.y=(i?-1:1)*1.56*smooth(c.gate)
    const f=crewFigs[i],sg=s.signals[i]
@@ -1022,7 +1043,9 @@ export function view(canvas){
    const hands=check?crewHands(f,c,i):pulling?{
     L:f.root.worldToLocal(gateTarget(i,c.row,1)),R:f.root.worldToLocal(gateTarget(i,c.row,-1))
    }:null
-   const pressAt=!i&&s.atPost(c)&&(s.enableHeld||s.enabled&&t-s.enabledAt<.46)?f.root.worldToLocal(enableTarget()):null
+   const pressing=!i&&s.atPost(c)&&(s.enableHeld||s.enabled&&t-s.enabledAt<.46)
+   if(pressing)f.root.rotation.y=-pi/2
+   const pressAt=pressing?f.root.worldToLocal(enableTarget()):null
    crewPose(f,{reach:check?1:pulling?smooth(c.t/.21):0,seat:check?c.row:-1,hands,pressAt,
     barPull:check?s.seats[c.row][i].tug:0,beltPull:check&&c.part==='belt'?s.seats[c.row][i].yank:0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
     signal:signalling?(sg.state==='clear'?'clear':'stop'):'',signalT:t-sg.at},t)
@@ -1091,7 +1114,10 @@ export function view(canvas){
    const side=s.playerSide
    if(side<0||mode!=='platform')return null
    ray.setFromCamera({x:nx,y:ny},cam);ray.far=2.1
-   if(!side&&s.atPost(s.crews[0])&&ray.intersectObject(enableCap).length)return {enable:true}
+   if(!side&&s.atPost(s.crews[0])){
+    if(ray.intersectObject(loadStop.base,true).length)return {stop:true}
+    if(ray.intersectObject(enableButton.base,true).length)return {enable:true}
+   }
    const near=s.nearest()
    if(near?.kind!=='gates')return null
    const leaves=side?exits:[gates[near.r]]

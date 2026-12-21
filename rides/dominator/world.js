@@ -1,3 +1,4 @@
+import {dress,wardrobe} from '../../engine/appearance.js'
 import {seatKit,gripCentre,gripAxis,harness,tongue} from './seat.js'
 import {pullPose} from './inspection.js'
 import {limit,spacing} from './queue.js'
@@ -41,6 +42,7 @@ export function world(canvas){
  const rain=new T.LineSegments(drops,new T.LineBasicMaterial({color:0xd7edf9,transparent:true,opacity:.38,depthWrite:false}))
  rain.frustumCulled=false;rain.visible=false;scene.add(rain)
  const post=pipeline(renderer,scene,cam,{quality})
+ const outfit=wardrobe(cam,post)
  const flora=foliage()
  function bushAt(parent,x,y,z,rx,ry,rz,tint){
   parent.updateWorldMatrix(true,false)
@@ -129,6 +131,7 @@ export function world(canvas){
     const far=Math.hypot(x-eye.x,z-eye.z)
     if(fig.mesh)fig.mesh.castShadow=far<26
     if(far>34&&(frame+ticket)%3&&fig.posed)continue
+    outfit(fig,person,t)
     fig.posed=true
     const speed=Math.min(1,v/1.22)
     // Some of the line passes the wait on a phone.
@@ -463,7 +466,7 @@ export function world(canvas){
   root.add(fig.root)
   const g=fig.root
   g.person=fig
-  g.pose=(p,t)=>{g.position.set(p.x,0,p.z);g.rotation.y=p.angle;crewPose(fig,p,t)}
+  g.pose=(p,t)=>{g.position.set(p.x,0,p.z);g.rotation.y=p.angle;outfit(fig);crewPose(fig,p,t)}
   return g
  }
 
@@ -676,7 +679,7 @@ export function world(canvas){
  }
  // A view-model for the hand tugging the webbing and gripping a bar.
  const inspector=new Person(crewVariant('crew')),hand=inspector.root
- inspector.armOnly();scene.add(hand);hand.visible=false
+ dress(inspector);inspector.armOnly();scene.add(hand);hand.visible=false
  const point=V()
  function handPose(s,st){
   const grip=pullPose(s)
@@ -951,6 +954,7 @@ export function world(canvas){
     r.position.z=walk*(position.x*Math.sin(a)+position.z*Math.cos(a)-l.depth)-.29*(Math.cos(r.rotation.y)-q)
     r.position.y=walk*(.062-.235*smooth((Math.max(Math.abs(position.x),Math.abs(position.z))-4.88)/1.98))
     r.position.x=walk*(position.x*Math.cos(a)-position.z*Math.sin(a)-l.u)-.29*Math.sin(r.rotation.y)
+    if(r.visible)outfit(r.userData.person,guest??{id:ticket},s.time,s.g)
    })
    // Guests taken off the ride walk out through the exit gate on their own.
    const {walkers,base}=stations[k]
@@ -962,6 +966,7 @@ export function world(canvas){
     fig.root.visible=true
     fig.root.position.set(at.x,-.235*smooth((Math.max(Math.abs(at.x),Math.abs(at.z))-4.88)/1.98),at.z)
     fig.root.rotation.y=at.heading
+    outfit(fig,w.p,s.time)
     fig.hold(w.p.item&&!['pocket phone','hat'].includes(w.p.item)?w.p.item:null)
     if(u>0&&u<1)walkPose(fig,u*route.total*5.4,.85,{lean:.05})
     else standPose(fig,s.time,w.p.id,{look:-.4})
