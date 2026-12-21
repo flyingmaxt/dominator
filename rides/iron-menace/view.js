@@ -736,6 +736,11 @@ export function view(canvas){
  }
  function shellDepth(a,y,region){
   const sp=spineW(y),x=shellX(a,y,region),waist=1.3+.13*Math.min(1,x/.25)
+  // Above the wings the hood is one dome, round across and over the top.
+  if(y>shellSH){
+   const u=Math.min(1,x/Math.max(shellWidth(y),1e-4)),k=y>shellTop-hoodW?(y-(shellTop-hoodW))/hoodW:0
+   return .03+(.172*(.3+.7*Math.sqrt(Math.max(0,1-k*k)))-.03)*Math.max(0,1-u*u)**.35
+  }
   // Above the waist the facets lean back toward the shoulders, so they face up and back.
   const facet=t=>y>=waist?.062+.05*smooth((y-waist)/(shellSH-waist))-.025*t:Math.max(.02,.062-.026*t-.04*(waist-y)/(waist-shellY0))+(x<.07?.012*(1-x/.07):0)
   if(region===0){
@@ -872,6 +877,13 @@ export function view(canvas){
   return {v,strap}
  }
  // Where riders hold on: the front of each horn just above the shoulder.
+ // Fully open the restraint stands about 97 degrees up from closed: the
+ // horns rise straight up from the shoulder hoop and the lap moulding sits
+ // on top, a little higher than the hood. Measured against open restraints
+ // on an empty train in the station of Yukon Striker, a B&M dive coaster
+ // with the same vest restraint (5EGYibfCYCw); no clear still of Iron
+ // Menace's own open restraints was found, so the angle is an estimate.
+ const vestOpen=1.7
  const imHarness={hinge,gripCentre:d=>V(...hl([d*.235,1.565,.457])),gripAxis:()=>V(0,-.86,.5)}
  // The belt's lower run, from the moulding to the seat's front edge, drawn
  // between the two each frame; when unbuckled its tongue lies on the seat.
@@ -1083,8 +1095,8 @@ export function view(canvas){
     c.car.matrix.copy(m);c.car.matrixWorldNeedsUpdate=true
     c.seats.forEach((sc,i)=>{
      const x=tr.seats[k*SEATS+i],p=x.p
-     // Vest: h 0 up, 1 down (rider-pose's open angle).
-     const turn=(x.h-1)*1.34
+     // Vest: h 0 up, 1 down.
+     const turn=(x.h-1)*vestOpen
      sc.vest.rotation.x=turn
      // The belt is drawn buckled only while the restraint is down.
      const belted=!!x.buckled&&x.h>.8
