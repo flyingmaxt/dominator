@@ -228,6 +228,55 @@ The player supplied a walkthrough of the Vertical Velocity panel (Six Flags Grea
   - The rates for ride errors, lost loose articles and articles tripping a curtain, and the supervisor and maintenance response times (60 to 120 s and 120 to 240 s), are game estimates.
   - The supervisor and maintenance are called on the booth phone, which the player allowed. There is still no radio between the booth and the platform.
 
+## Iron Menace: what is sourced and what is assumed
+
+This phase models the station, the lift with the holding brake and the start of the drop, and the final brake run. The course between the foot of the drop and the brake run is not modelled.
+
+**How the references were gathered.** Web pages could not be opened from the build environment, so the facts below come from search-result summaries of the pages listed. Video downloads were refused by the video site, so the visual references are the public thumbnail stills of ride videos (the video IDs are given). Nothing here comes from a Dorney manual, a drawing or a survey.
+
+### Published figures
+
+- Bolliger & Mabillard Dive Coaster, opened May 10, 2024, on the site of the former Stinger, in the Steel Yard area with the McTavish Steel story. Sources: [Dorney Park](https://www.sixflags.com/dorneypark/attractions/iron-menace), [RCDB](https://rcdb.com/21085.htm), [Coasterpedia](https://coasterpedia.net/wiki/Iron_Menace), [Wikipedia](https://en.wikipedia.org/wiki/Iron_Menace), [PhillyVoice](https://www.phillyvoice.com/iron-menace-dorney-park-roller-coasters-2024/), [CBS Philadelphia](https://www.cbsnews.com/philadelphia/news/iron-menace-dorney-park-roller-coaster-allentown-pennsylvania/), [WHYY](https://whyy.org/articles/dorney-park-iron-menace-roller-coaster/), [The Valley Ledger](https://thevalleyledger.com/?p=129361), [Coaster101](https://coaster101.com/2024/04/17/iron-menace-review-reactions-dorney-park/).
+- 160 ft lift (161.67 ft maximum height), a 152 ft drop at 95°, 64 mph, 2,169 ft of track, a chain lift. Two trains of three cars, seven riders across (21 riders a train).
+- A holding brake right at the top of the lift, before the drop; the shp.com project page calls it a "Three-Second Hold" ([SHP](https://shp.com/?p=10385)). The simulator holds for 3 s in AUTO.
+- A ParkFans fact sheet gives 1,140 riders an hour and larger middle seats in rows 2 and 3 ([ParkFans](https://parkfans.net/threads/iron-menace.7576/page-8)). Neither is confirmed elsewhere. The simulator seats the heaviest guests in those middle seats but draws all seats the same size.
+- A retractable floor only in front of the first row; the rows behind stand on the floor of the car ahead (forum posts; not official). The simulator models it that way.
+- The 48 in minimum height comes from search summaries and was not checked against the park's own page.
+
+### From the reference stills
+
+Video IDs on YouTube: `WCkLjKc522o`, `f60X7NhdKTY`, `R41mXtTJV4E`, `ZDuOJEw0tTU`, `9X5Pg3Qh-wM`, `HEYCHtg8K3o`, `LyuUqEu_eXU`, `EvNW9FCkSYI`, `J1QJ0syxH4E`, `wIQmsd4EAXk`, `xIiQGZgm5hE` (an announcement render).
+
+- **Track and supports:** rust-orange box-spine track on dark charcoal tubular columns. Galvanised catwalk stairs on both sides of the lift with dark handrails and lantern lamp posts. Walkways with handrails both sides of the track coming down from the brake run into the station.
+- **Station:** a long, low gable building with a corrugated roof, wide eaves, weathered wood siding and multi-pane factory windows. Inside: dark red steel roof trusses, Edison pendant lamps, ceiling fans and red and amber spotlight clusters. The lift leaves straight out of the front of the station; the brake run descends into the rear.
+- **Load side** (left facing the lift): dark red pipe-rail row corrals with gates, factory windows and wood. **Exit side** (right): green corrugated walls with dark red diagonal bracing, wooden cubbies, a yellow EXIT sign with an arrow, and the booth with a glass door at the lift end. A grey diamond-plate floor, hinged plates beside the track and drive tyres between the rails.
+- **Theming nearby:** a black smokestack, a white vertical air receiver left of the station entrance, a McTAVISH STEEL arch and a brick entrance sign with IRON MENACE letters.
+- **Train:** black seats with red sculpted back shells, black vest restraints with orange grips and a yellow lap piece with a black buckle strap, yellow chassis and floor trays with car and seat plates ("2.1", "2.2").
+
+### The operator console
+
+The player's photograph of the installed desk is the reference: plate colours and positions, every legend, the key switches, lamp lens colours, the guarded ADVANCE & DISPATCH buttons and the rugged tablet. Positions were measured from the photo with its perspective removed. The desk's size (900 × 470 mm) is estimated from the 30 mm operators.
+
+- One legend is hidden by its button in the photo: "DROP ST…" with a green lens. The simulator calls it **DROP START**, from the lens and the START and STOP pairs beside it. This is an inference.
+- The photo shows the tablet at the Windows desktop before commissioning. **The HMI's pages are a reconstruction** that shows only what the PLC would sense: blocks, the chain, the holding brake, the floor, restraint lock sensors, the table, wind and air pressure.
+- **What each lamp shows is not visible in the photo.** The simulator uses the convention of the other rides: a lamp flashes when its control can be used and is lit steadily while its function is active.
+- There is no control power switch on the desk in the photo, so the simulator has none; CONTROL POWER is a pilot light.
+
+### Simulator assumptions
+
+- **Geometry.** Only the published heights, the drop angle and the overall length are figures. Everything else is an estimate placed to match the stills: a 45° lift, the brake run 5.75 m above the station rails, a 14° descent into the station, the curve radii, a 2.2 m platform, 2.55 m between cars and 0.62 m between seats. The building (25.6 × 20.8 m), the booth, the stairs and the queue's switchbacks are estimates.
+- **Transfer table and storage track.** Neither is seen in the references. The table between the descent and the station and the storage track on the exit side are placed for gameplay.
+- **Operations.** The order — floor up, unlock, unload, load, lock, checks, thumbs up, floor down, two-hand dispatch — follows B&M practice as described for the floor and the vests. It is not from a Dorney procedure. Which seats each attendant checks (1–4 load side, 5–7 exit side), the gates being worked by hand with no sensor, the thumbs up and every timing are assumptions. The crew communicates by hand signals only.
+- **Interlocks and inhibits.** Control power, E-stop and reset, faults, ride started, mode, maintenance bypass, a train in the station, every restraint sensed locked, the floor retracted, the lift block clear, high wind (35 mph, an estimate) and unacknowledged alarms. Unlocking needs the floor extended; retracting needs every lock sensed. The transfer table moves only in TRANSFER with HMI ENABLE held. These are reconstructed from how block systems work, not from the ride's PLC program.
+- **Speeds and times.** Chain 3.2 m/s, drive tyres 4.5 m/s, approach into the station 1.8 m/s, brake-run entry 11.5 m/s, a 2.6 s floor stroke, 1.1 s vest travel. The time on the omitted course is worked out from the drop's exit speed and the brake-run entry speed over the missing length. All are estimates.
+- **Throughput.** With a full line the simulated crew dispatches about every 95 s (about 750 riders an hour). The published 1,140 an hour would be about one every 66 s. The simulator's pace is the simulated crew's, not a claim about the real ride.
+- **Faults and service.** Low brake air pressure, a lift motor overload, a holding brake not proven open, a platform sensor fault and a seat's lock sensor fault are game scenarios, as are their rates and the 90–240 s maintenance response. Maintenance is called on the booth phone.
+- **Sound.** Synthesised stand-ins: the chain and the anti-rollback clacks, drive tyres, brakes, restraint locks, the floor drive, gates, the holding brake's release, the drop's roar and the station room. The desk buzzer for a refused command and the alarm beep are assumptions.
+
+### Deferred to a later phase
+
+The course itself (the drop's pull-out, the four inversions and the turns to the brake run), on-ride footage matching, measured station dimensions, the real queue route, recorded sound, a playable exit attendant, multiplayer, and the evacuation and maintenance walkways of the course.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

@@ -2,7 +2,20 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed multiplayer, operator gates and shared people
+## Latest session — Iron Menace, the fourth ride (station, lift and brake run)
+
+Iron Menace (B&M Dive Coaster) is in `rides/iron-menace/` and on the index, the build (`dist/IronMenace.html`) and the career path after Possessed (`im.att`, `im.op`). This phase models the station, the chain lift with the holding brake and the start of the drop, and the final brake run. The rest of the course is a timed transition: `track.js` ends at the foot of the drop (`L`), `sim.js` puts a train in phase `course` for `courseTime(v)` and brings it back at `s=0` on the brake run at 11.5 m/s. The view draws a ghost continuation and a "COURSE NOT MODELLED" sign at each end, and the page shows a caption while a train is away.
+
+- `track.js`: the modelled centreline (brake run, descent, station, 45° lift, crest, hold, drop), marks, zones, PLC blocks and speeds. All geometry but the published figures is estimated.
+- `sim.js` and `platform.js`: DOM-free. Blocks, the chain, the holding brake (3 s in AUTO, DROP START in MANUAL), RIDE STOP to the next safe point, E-STOP and reset, faults with maintenance, the front floor, restraint locks and lock sensors, AUTO/MANUAL/TRANSFER, the bypass, the transfer table and storage track, the corrals, boarding, unloading, cubbies, both attendants and the simulated operator.
+- `desk.js` and `panel.js`: the console from the player's photograph, 3D 800T hardware from `engine/ab800t.js` (new `pilot` type and `blue` and `clear` lenses, backward compatible), the guarded dispatch buttons, the tablet HMI (`drawHMI`, sensed signals only).
+- `view.js`: the scene; `main.js` and `page.html`: the app shell; `sound.js`: synthesised sounds.
+- Tests: `iron-menace-tests.mjs` covers the track figures, a staff shift (block separation, no movement with the floor out, throughput 75–115 s), operator cycles with every interlock refusal, RIDE STOP, E-STOP, faults, manual mode, bypass, transfer, the attendant post, determinism, closing, a weather hold and the career path. `possessed-tests.mjs` now checks that Possessed's posts follow Demon Drop's rather than that they are last.
+- Browser checks: the operator cycle by keyboard (start, extend, unlock, load 21, lock, thumbs up, retract, two-hand dispatch, the next train in, E-STOP at the hold and recovery) and the attendant cycle by the side-panel buttons ran in Chromium with no page errors.
+
+Open: the course itself, measured station dimensions, the real queue route, recordings, a playable exit attendant, multiplayer. REALISM.md lists every estimate, including the inferred DROP START legend, the lamp rules and the HMI pages.
+
+## Earlier session — Possessed multiplayer, operator gates and shared people
 
 Built on 902e295. Possessed now has a three-person room under Multiplayer. The booth hosts at 1×. Friends join load or exit while home. Joining resets proofs. Leaving returns the post to the simulated crew. The original same-computer windows and solo shifts remain available. See `rides/possessed/multiplayer.js` for the PeerJS room and `network.js` for post inputs, compressed snapshots, short train prediction and disconnect handling. Only the host runs the simulation. Browser tests used a local PeerJS server and a substitute data channel because managed Chromium blocks direct UDP. Real internet connectivity still needs a separate test.
 

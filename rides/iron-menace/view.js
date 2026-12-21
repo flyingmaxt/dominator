@@ -775,9 +775,9 @@ export function view(canvas){
    aim(V(-60,brakeY+2.2,6.5),-pi/2-.4,-.1,62)
   }else if(mode==='offride'){
    cam.fov=50
-   const r=78*look.dist,a=.5+look.yaw
-   cam.position.set(Math.sin(a)*r+4,16+look.pitch*60,Math.cos(a)*r)
-   cam.lookAt(6,12,0)
+   const r=128*look.dist,a=.42+look.yaw
+   cam.position.set(Math.sin(a)*r+22,30+look.pitch*60,Math.cos(a)*r)
+   cam.lookAt(27,21,0)
   }else if(mode==='pov'){
    const t=s.trains[followTrain]
    const m=carMatrix(t,0).clone(),off=trainOffset(s,t)

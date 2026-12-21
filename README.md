@@ -294,6 +294,31 @@ Choose **Normal service** or one of 15 practice scenarios. **Opening inspection*
 - **Views.** Booth, Platform, CCTV, Queue, Trackside, Seat POV, Off-ride, Follow and Orbit. Scroll to zoom. **V** cycles through the views.
 - **Career.** Possessed adds two posts to the shared career: load attendant, then operator, after the Demon Drop posts. A rotation hands over when the train is home and empty. Pace is judged against about three minutes a dispatch (182 seconds): the 115 second cool-down plus the contact delay and the ride.
 
+## Iron Menace
+
+[Play Iron Menace](https://flyingmaxt.github.io/dominator/dist/IronMenace.html)
+
+Open `dist/IronMenace.html` offline or use the ride selector. Iron Menace is a Bolliger & Mabillard Dive Coaster at Dorney Park (2024): 160 ft, a 95° drop, two trains of three cars seating seven across. **This phase models the station, the chain lift with its holding brake and the start of the drop, and the final brake run.** The rest of the course is not modelled. A train leaves the model at the foot of the drop past a marked "COURSE NOT MODELLED" transition, is timed over the missing 1,309 ft, and comes back onto the brake run at the second marker. A caption counts it down.
+
+### Posts
+
+- **Operator.** Work the console in the booth on the exit side at the lift end. It follows the photographed desk: CONTROL POWER, the OPERATION MODE key (AUTO, MANUAL, TRANSFER), PLATFORM EXTEND and RETRACT, the MAINTENANCE BYPASS key, ACKNOWLEDGE, two guarded ADVANCE & DISPATCH buttons with their lamps, LOCK ALL and UNLOCK ALL RESTRAINTS, HMI ENABLE, E-STOP, DROP START, E-STOP RESET, LIFT START and STOP, RIDE START and STOP, and the touch tablet. Click the controls in the booth view or in the side panel (**Enlarge**, **Tablet**), or use the keys listed under the desk. Dispatch needs both ADVANCE & DISPATCH buttons held together (**F** and **Space**).
+- **Load attendant.** Open each row's corral gate once its riders are off and shut it behind the new riders. After the lock, push each vest and pull each belt on seats 1–4 of every row, then give the thumbs up overhead (**H**). **X** puts up a stop. Click a gate or seat (or its button in the side panel) to walk there and do it, or walk with WASD and press **F** beside it. The exit attendant (seats 5–7) and the operator are simulated.
+- **Watch the crew.** The simulated crew runs the station.
+
+### A cycle
+
+1. The train stops in the station. PLATFORM EXTEND (**E**) raises the floor in front of the first row; with it up, UNLOCK ALL RESTRAINTS (**U**).
+2. Riders leave past the cubbies on the exit side. The load attendant opens each row gate as its row clears, then shuts it behind the new riders.
+3. LOCK ALL RESTRAINTS (**L**). Both attendants check their seats and give a thumbs up to the booth.
+4. PLATFORM RETRACT (**R**). The ADVANCE & DISPATCH lamps flash when the PLC allows dispatch. Hold both buttons.
+5. The chain pulls the train to the crest, where it stops on the holding brake with the first row over the edge, holds for three seconds and drops. In MANUAL, DROP START (**D**) releases it.
+6. Coming back, a train stops on the block brake, then on the final brake. It advances to the station once the station is empty, the floor is down and the transfer table is at the ride.
+
+RIDE STOP (**X**) stops at the next safe point: a train on the lift runs on to the holding brake. E-STOP (**Esc**) stops everything where it is: pull it out (**Esc** again), E-STOP RESET (**T**), ACKNOWLEDGE (**A**), RIDE START (**S**). MANUAL adds LIFT START and STOP (**K**, **J**), DROP START, and ADVANCE & DISPATCH moves a waiting train in. TRANSFER and HMI ENABLE (hold **H**) work the transfer table and storage track from the tablet's TRANSFER page. The HMI's pages are OVERVIEW, RESTRAINTS, ALARMS, TRANSFER and EVENTS (**1**–**5**). The HMI shows sensed signals only: hand signals, belts and loose articles are not on it.
+
+Views: Booth, Platform, Station, Lift, Hold brake, Brake run, Off-ride, Seat POV and Follow. **V** cycles them. Settings chooses the graphics level, the seat and the train. Sounds are synthesised stand-ins, because no recording of the ride was available. See [REALISM.md](REALISM.md#iron-menace-what-is-sourced-and-what-is-assumed) for the sources and for every estimate.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.

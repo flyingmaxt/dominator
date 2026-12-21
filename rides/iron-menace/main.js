@@ -287,7 +287,13 @@ function status(s){
  if(d.mode!=='auto'&&d.power)title+=' · '+d.mode.toUpperCase()
  if(role==='attendant'){
   const c=crews[s.playerSide]
-  if(st&&s.locked&&c.signal!=='clear'&&!d.estop){
+  if(st&&!st.v&&!st.unlocked&&!d.estop&&!s.closed){title='Train in station';hint=s.floor<.995?'Wait for the floor to come up and the vests to release.':'Wait for the vests to release.'}
+  if(st&&!s.locked&&!d.estop){
+   const open=s.gateCmd.findIndex(Boolean),waiting=s.lanes.findIndex(l=>l.length)
+   title='Load your rows'
+   hint=open>=0?'Shut row '+(open+1)+'\'s gate once its riders are through.':waiting>=0?'Open row '+(waiting+1)+'\'s gate once its riders are off (click it, or F beside it).':'Riders boarding. Keep the corrals shut until each row is clear.'
+  }
+  if(st&&s.locked&&st.unlocked&&c.signal!=='clear'&&!d.estop){
    const left=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[s.playerSide])if(!c.checked.has(r*SEATS+i))left.push(r*SEATS+i)
    title=left.length?'Check your seats':'Give the thumbs up'
    hint=left.length?left.length+' left · '+seatName(left[0])+' next. Click a seat or press F beside it.':'Your side is checked. Thumbs up overhead (H); X puts up a stop.'

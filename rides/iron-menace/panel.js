@@ -34,11 +34,12 @@ function face(g,w,h){
  // Legends: white Arial capitals over each control.
  const k=w/W
  g.fillStyle='#f4f6f5';g.textAlign='center';g.textBaseline='alphabetic'
- const text=(t,x,y,size=8.6)=>{g.font='bold '+size*k+'px Arial';g.fillText(t,x*w,y*h)}
+ // Legends are set small and condensed where long, as on the photographed desk.
+ const text=(t,x,y,size=7.4,max)=>{g.font='bold '+size*k+'px Arial';g.fillText(t,x*w,y*h,max?max*w:undefined)}
  for(const c of controls){
   const lines=c.label.split('\n'),gap=11/H
   const above=c.kind==='guard'?.087:c.kind==='mush'?.06:c.kind==='key'?.085:.062
-  lines.forEach((l,i)=>text(l,c.x,c.y-above-(lines.length-1-i)*gap))
+  lines.forEach((l,i)=>text(l,c.x,c.y-above-(lines.length-1-i)*gap,7.4,c.kind==='guard'?.17:.088))
  }
  // Key positions.
  const mode=controls.find(c=>c.id==='mode'),bypass=controls.find(c=>c.id==='bypass')
@@ -55,7 +56,7 @@ function guarded(root,c){
  const g=new T.Group();g.position.set(X(c.x),Y(c.y),0);root.add(g)
  const yellow=new T.MeshStandardMaterial({color:0xf2c51a,roughness:.42,metalness:0})
  const shape=new T.Shape()
- const ow=158,oh=66,t=11,r=14
+ const ow=158,oh=66,t=19,r=20
  shape.moveTo(-ow/2,-oh/2);shape.lineTo(-ow/2,oh/2-r);shape.quadraticCurveTo(-ow/2,oh/2,-ow/2+r,oh/2)
  shape.lineTo(ow/2-r,oh/2);shape.quadraticCurveTo(ow/2,oh/2,ow/2,oh/2-r);shape.lineTo(ow/2,-oh/2)
  shape.lineTo(ow/2-t,-oh/2);shape.lineTo(ow/2-t,oh/2-t-4);shape.quadraticCurveTo(ow/2-t,oh/2-t,ow/2-t-4,oh/2-t)
