@@ -31,6 +31,7 @@ function report(s,tab){
  ]
  if(tab==='Events')return s.history.map(e=>when(s,e.at)+(e.alarm?'   !   ':'       ')+e.message)
  if(tab==='Crew')return [
+  s.staffingText+'   /   '+sec(s.roster?.delay||0)+' waiting for relief',
   ...s.crews.map((c,i)=>(i?'Exit':'Load')+'  '+(s.controlled(i)?'Human':'Auto')+'   '+c.pulls.filter(Boolean).length+'/'+c.pulls.length+' gates   '+s.seats.filter(r=>r[i].checked).length+'/14 checks   '+s.signals[i].state),
   'For local co-op, start a free shift as operator or spectator over HTTP. Open one crew window per post. Keep the host visible. Closing a crew window returns its post to the simulated crew.',
   ...[...s.feed,...s.radio].sort((a,b)=>b.at-a.at).map(e=>when(s,e.at)+'   '+(e.from||e.who)+'   '+e.text)]

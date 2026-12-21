@@ -237,6 +237,13 @@ Open `dist/DemonDrop.html` offline or use the ride selector. The model has six f
 
 Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Intamin Impulse (Twist & Spike) at Dorney Park: a suspended U shuttle with 629.9 ft of track, 185 ft spikes, a twisted front spike and a straight rear spike, and one train of seven cars with two rows of two (28 riders). Height limits are 52 to 78 inches.
 
+### Working with the crew
+
+- Press **Q** to open or close the live crew radio. Ask for platform status, request relief or hold boarding. A hold clears the previous checks. The caller lifts the hold and the crew checks the platform again. The clock keeps running while the radio is open.
+- In a solo free shift you can change between booth, load, exit and observer from the radio. Wait for the train to be empty at home, the gates closed and the crew back at their posts. Career assignments and local crew windows keep their own roles.
+- Choose **Short staffed** on the shift screen to practice relief delays. A vacant post holds boarding for up to 90 seconds. **Call for float** cuts the remaining delay to at most 15 seconds. The relief worker covers five simulated minutes and waits for a safe handover. You keep control of the assignment during a covered break.
+- Press **J** to hide or restore the interface. Double-click or double-tap the scene to restore it. Attendants can now click the nearby gate that needs a pull. At the load post, click and hold the green ENABLE button on the yellow box. The keyboard controls still work with the interface hidden.
+
 ### Practice and shift controls
 
 Choose **Normal service** or one of 15 practice scenarios. **Opening inspection** starts with the power off and a four-part checklist below the desk. Complete the checks, then use the red control power key, RIDE ON and START AUTO in the game. Run two empty trains before passenger service. **Last train** closes the queue five simulated minutes into the shift and lets the waiting line drain.

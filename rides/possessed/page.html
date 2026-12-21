@@ -106,12 +106,20 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{d
 #choices button:hover{border-color:var(--accent)}
 #work:disabled{opacity:.7}
 #work{min-height:36px}
+body.immersive header,body.immersive aside,body.immersive #stage>:not(canvas){display:none!important}
+body.immersive{min-height:0}
+#radioDesk{width:min(440px,94vw)}
+#radioDesk .tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#radioDesk button{padding:11px}
+#traffic{height:10em;overflow:auto;font-size:13px;line-height:1.45;color:#b8cad9}
+#traffic p{margin:0 0 7px}
+#coverage{color:#ffcf6d}
 </style></head><body>
 <header>
  <div class="brand">POSSESSED<small>INTAMIN IMPULSE · RIDE CREW</small></div>
  <span id="clock">--:--</span><span id="job">Watching the crew</span><div id="careerHud" hidden></div>
  <div class="views" id="views"></div>
- <div class="tools"><button id="opsOpen">Shift</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
+ <div class="tools"><button id="opsOpen">Shift</button><button id="radioKey">Radio · Q</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
 </header>
 <main>
  <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
@@ -142,6 +150,7 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{d
  <button data-job="staff">Watch the crew<small>The simulated crew runs the ride; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Scenario<select id="scenario"></select></label>
+  <label>Staffing<select id="staffing"><option value="normal">Scheduled relief</option><option value="short">Short staffed</option></select></label>
   <label>Maintenance<select id="service"><option value="auto">Simulated team</option><option value="manual">Work the calls</option></select></label>
   <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
@@ -150,6 +159,25 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{d
   <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
  </div>
  <button id="resume" class="go">Resume saved shift</button><p id="resumeNote"></p>
+</dialog>
+<dialog id="radioDesk" aria-labelledby="radioTitle">
+ <div class="eyebrow">POSSESSED · OPERATIONS</div>
+ <h2 id="radioTitle">Crew radio</h2>
+ <p id="coverage"></p><div id="traffic" aria-live="polite"></div>
+ <div class="tools">
+  <button data-call="load">Load status</button><button data-call="exit">Exit status</button>
+  <button data-call="hold">Hold boarding</button><button data-call="resume">Lift my hold</button>
+  <button data-call="relief">Request break</button><button data-call="cover">Call for float</button>
+ </div>
+ <div id="rotatePosts">
+  <p>Change posts with the train empty, gates closed and crew back at their posts.</p>
+  <div class="tools">
+   <button data-rotate="operator">Booth</button><button data-rotate="staff">Observe</button>
+   <button data-rotate="attendant">Load</button><button data-rotate="unload">Exit</button>
+  </div>
+ </div>
+ <p>Q to return to the ride. The shift clock keeps running.</p>
+ <button id="radioEnd">Back to ride</button>
 </dialog>
 <dialog id="ops">
  <div class="eyebrow">POSSESSED &nbsp; / &nbsp; SHIFT RECORD</div>
@@ -165,7 +193,7 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{d
   <label><input type="checkbox" id="captions" checked> Sound captions</label>
  </div>
  <div class="tools" id="actions">
-  <button id="saveGame">Save shift</button><button id="exportLog">Export log</button>
+  <button id="immersive">Hide HUD · J</button><button id="saveGame">Save shift</button><button id="exportLog">Export log</button>
   <button id="replay">Replay last train</button><button id="joinLoad">Local crew · load</button><button id="joinUnload">Local crew · exit</button>
  </div>
  <p id="result" role="status"></p>
@@ -174,6 +202,7 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{d
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
+ <p><b>Q</b> opens the crew radio. Check either platform, request relief or hold boarding. The caller lifts the hold. Use <b>J</b> to hide or restore all overlays, or double-tap the view to restore them.</p>
  <p>Open <b>Shift</b> for service calls, the shift log, performance traces, seat selection, local co-op and sound settings. For Opening inspection, finish the four checks with power off before switching on. With Work the calls selected, follow the work order below the desk. All scenarios are gameplay estimates.</p>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>
  <p>Use <b>WASD</b> to walk, Shift to hurry, and drag or use the arrow keys to look around. <b>B</b> returns to your desk or guides you to your post. Choose CCTV for a closer look at the load platform.</p>

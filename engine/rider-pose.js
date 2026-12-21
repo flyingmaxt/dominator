@@ -31,7 +31,7 @@ export function poseRider(fig,o){
  fig.setVariant(lookFor(o.ticket,o.p))
  const s=fig.height/1.75
  fig.mesh.visible=!o.hidden
- fig.root.position.set(0,-.062*w,.29)
+ fig.root.position.set(0,(o.floorOffset??-.062)*w,.29+(o.standTravel||0)*w)
  const off=fig.root.position,shoulderY=fig.rest[6].y
  const held=o.prop
  fig.transitionTo(o.raise?'raise':held?'carrying':w>.995?(o.moving?'walk':'stand'):'sit',o.t,o.ticket,.28)
@@ -51,7 +51,7 @@ export function poseRider(fig,o){
   seatFoot.set(d*(harness.feet??.13),.47,.78).sub(off)
   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
   if(o.swing){
-   seatFoot.z+=o.swing*(1-w)
+   seatFoot.z+=(o.swing+d*(o.kick||0))*(1-w)
    seatFoot.y+=o.swing*o.swing
   }
   legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w)}
@@ -64,7 +64,12 @@ export function poseRider(fig,o){
   const on=hold*(1-attach*(buckleHand?1:0))
   const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge).sub(off)
   const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
-  if(attach&&buckleHand)lap.lerp((b.target?.clone()||harness.tongue(b.belt).add(V(.066,.788,.648))).sub(off),attach)
+  if(attach&&buckleHand){
+   if(b.target){
+    // Keep the actual grip centre on the tongue, not the wrist.
+    handle.lerp(b.target.clone().sub(off),attach)
+   }else lap.lerp(harness.tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
+  }
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)
   const rest=lap.lerp(hangHand,w)
   // Let each wrist approach around the outside of the pad. The fingers
@@ -75,7 +80,7 @@ export function poseRider(fig,o){
   const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),buckleHand?attach:0))
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,mix:on,grip:true,pinky:harness.gripAxis().applyAxisAngle(axisX,turn),
+  arms[k]={hand:handle,from:rest,mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis().applyAxisAngle(axisX,turn),
    palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
@@ -86,7 +91,7 @@ export function poseRider(fig,o){
    elbow:V(-.58,-.8,-.18),fdir:V(.37,.84,.38),palm:V(.6,.22,-1),fingers:phone?'phone':'grip'}
  }
  const life=idle(o.t,o.ticket),brace=Math.min(1,Math.abs(o.g-1)||0)
- fig.pose({...life,hips,pitch:-.06*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
+ fig.pose({...life,hips,blink:Math.max(life.blink,o.squint||0),pitch:-.06*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
   nod:o.raise?-.08:.04+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
   shrug:life.shrug+brace*.055,twist:life.twist*(1-brace),legs,arms})
 }

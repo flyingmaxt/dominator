@@ -2,7 +2,17 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed operations, train and shift simulation
+## Latest session — Possessed train, station, passengers and crew
+
+Built on e77b07c. The train remains procedural Three.js. There is no new Blender dependency, external model download or audio. See REALISM.md for reference timestamps and estimated details.
+
+- **Train.** In `rides/possessed/view.js`, each suspension frame now spans its two trucks. The seat camera uses the same basis. The rolling gear uses shared castings, side rollers, collars, clipped leads and pivot links. Keep the 1.38 m / 1.66 m pitches. `seats.js` shares its webbing bend and tongue with crew and rider hand targets. `engine/rider-pose.js` accepts optional seat height, travel, kick and eyelid inputs.
+- **Station.** `station.js` and `approach.js` add service hardware, a grated edge drain, perforated racks, glazing details in the booth view, and rear service road and midway scenery. New geometry is visual. Check operator clearances when adjusting posts or fences.
+- **Guests.** `sim.js` retains the seat assignment during the rise and pivot. Walking phase follows distance. Same-party riders may exchange short text lines. The view varies existing clothing and blends buckle reach and reaction poses. Crew reach for the gate, load ENABLE and desk controls. The 3D gate and ENABLE cap are interactive.
+- **Staffing.** `staffing.js` is DOM-free. Install its property descriptors on the simulator prototype so live getters survive. Request and return relief at empty-platform boundaries. Short staffing delays service. Radio holds reset inspections, and their ownership follows handover, peer disconnect or save restoration. Q opens the live radio, including solo free-shift role changes. J toggles the interface. Career and co-op keep their own post assignment.
+- **Checks.** Rebuild with `node build.cjs` and commit all three pages after changing the shared pose code. Ran `npm test`, `node soak.mjs 2 4`, `node possessed-tests.mjs` and `node possessed-soak.mjs`. Seed 848 closed with 6,157 riders in fair weather, 5,770 in storms and 114 on the short gusty run. Added regression tests for relief, hold ownership, restoring a vacancy and webbing geometry. Chromium checks covered the radio, HUD, ENABLE hit target and station views.
+
+## Earlier session — Possessed operations, train and shift simulation
 
 Built on 828a2ba. Keep the paired 1.38 m and 1.66 m row spacing below. See README.md under Practice and shift controls for the player workflow and REALISM.md for the evidence and assumptions.
 

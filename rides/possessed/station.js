@@ -268,13 +268,74 @@ export function platform(st,{B,M,beam,canvasTex,trackM,aquaM,silver,paving,darkS
   for(let i=0;i<=110;i++)B(st,ink,d*(start+i*(end-start)/110),.83,2.455,.023,1.66,.023)
   sign(st,d*17,1.13,2.426,.824,.422,['DANGER','KEEP OUT'],'#fcf5ea','#b31616',pi)
  }
+ // Station utilities. The POV shows a surface-mounted box with
+ // parallel drops on the block wall and a steel edge at the threshold.
+ for(const [x,z] of [[S.front-.07,-2.05],[S.front-.07,1.29],[S.rear+.11,-1.52],[S.rear+.11,1.52]]){
+  B(st,aquaM,x,F+2.46,z,.233,4.92,.25)
+  B(st,silver,x,F+.009,z,.43,.018,.416)
+  for(const dx of [-.165,.165])for(const dz of [-.16,.16])B(st,darkSteel,x+dx,F+.025,z+dz,.035,.02,.035)
+  for(const dz of [-.127,.127])B(st,aquaM,x,F+2.45,z+dz,.29,4.9,.021)
+  for(const y of [.37,1.78,3.12])B(st,darkSteel,x,F+y,z,.266,.038,.29)
+ }
+ const boxX=S.block.x0+.82
+ B(st,silver,boxX,F+.504,-2.185,1.51,.159,.196)
+ B(st,darkSteel,boxX,F+.418,-2.18,1.46,.012,.17)
+ for(let i=0;i<11;i++){
+  const x=boxX-.674+i*.134
+  beam(st,silver,[x,F,-2.191],[x,F+.415,-2.191],.044,.044,{round:true})
+  B(st,ink,x,F+.39,-2.19,.057,.027,.057)
+  B(st,darkSteel,x,F+.503,-2.084,.013,.013,.009)
+ }
+ // Tray supports, service disconnects and cable glands on the outside
+ // of the platform. Keep the aisle, magnetic leaves and sightlines open.
+ for(const x of [-10.8,-5.25,.18,5.56]){
+  const z=-5.33
+  for(const dx of [-.074,0,.074]){
+   beam(st,silver,[x+dx,1.65,z],[x+dx,5.31,z],.041,.041,{round:true})
+   beam(st,silver,[x+dx,5.31,z],[x+dx,5.43,-1.97],.041,.041,{round:true})
+   for(const y of [1.69,2.62,4.51,5.28])B(st,darkSteel,x+dx,y,z,.055,.038,.058)
+  }
+  B(st,darkSteel,x,1.25,z,.56,.851,.29)
+  B(st,silver,x,1.25,z+.16,.529,.821,.042)
+  B(st,ink,x+.18,1.25,z+.2,.03,.124,.053)
+  sign(st,x,1.445,z+.185,.295,.113,['CAUTION','ELECTRICAL'],'#ffcb32','#171717')
+  for(const y of [1.01,1.5])B(st,ink,x-.25,y,z+.172,.041,.088,.054)
+ }
+ // A recessed drainage channel follows the toe of the unload curb.
+ const grate=M(0x65676a,.66,.47)
+ for(let x=-11.5;x<10.4;x+=1.15){
+  B(st,ink,x,F+.002,2.436,1.14,.004,.115)
+  for(let j=-9;j<=9;j++)B(st,grate,x+j*.058,F+.006,2.436,.039,.006,.112)
+  for(const z of [2.38,2.492])B(st,grate,x,F+.005,z,1.14,.008,.01)
+ }
+ for(const z of [-1.7,1.7]){
+  B(st,ink,S.rear+.55,F+.002,z,.012,.004,1.16)
+  B(st,ink,S.front-.52,F+.002,z,.012,.004,1.15)
+ }
+ // Fine perforations in the grey two-level storage racks.
+ const screen=canvasTex(128,128,(ctx,w,h)=>{
+  ctx.fillStyle='#3f4143';ctx.fillRect(0,0,w,h)
+  for(let j=0;j<h;j+=8)for(let i=0;i<w;i+=8){
+   ctx.fillStyle='#222427';ctx.beginPath();ctx.arc(i+(j%16?2:6),j+4,2.35,0,pi*2);ctx.fill()
+  }
+ })
+ screen.wrapS=screen.wrapT=T.RepeatWrapping;screen.repeat.set(6,2)
+ const meshM=new T.MeshStandardMaterial({map:screen,roughness:.71})
+ for(const x of S.shelves){
+  B(st,meshM,x,lip+1.134,S.binZ+.181,2.39,.637,.008)
+  for(const y of [.81,1.13,1.45])for(let n=0;n<=10;n++)
+   B(st,darkSteel,x-1.2+.24*n,lip+y,S.binZ-.216,.01,.01,.009)
+ }
  // Midway scenery visible through the open side of the station.
  const wood=M(0x925c40,.82,.03),tin=M(0x605650,.68,.32)
  for(const [x,z] of [[-6,17],[13,22]]){
   B(st,wood,x,1.7,z,8,3.4,5)
   for(let i=0;i<40;i++)B(st,0x634637,x-3.9+i*.2,1.7,z-2.51,.025,3.4,.034)
   for(const d of [-1,1])B(st,tin,x,3.91,z+d*1.38,8.6,.153,3.04).rotation.x=d*.404
+  sign(st,x,2.922,z-2.536,4.73,.58,[x<0?'DORNEY PARK':'REFRESHMENTS'],'#243c48','#f7ede1',pi)
   for(const dx of [-2.8,0,2.8]){
+   B(st,tin,x+dx,1.084,z-2.819,2.084,.078,.639)
+   for(let k=0;k<9;k++)B(st,k%2?white:orange,x+dx-.96+k*.24,2.57,z-2.885,.239,.043,.786).rotation.x=-.26
    B(st,white,x+dx,1.76,z-2.535,1.95,1.43,.096)
    B(st,ink,x+dx,1.76,z-2.6,1.8,1.27,.094)
   }

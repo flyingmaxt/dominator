@@ -1,9 +1,11 @@
 // A Possessed shift: the ride, its queue and the park day together.
+import {roster} from './staffing.js'
 import {Possessed} from './sim.js'
 import {makeLine} from './queue.js'
 import {startDay,updateDay} from './day.js'
-export function newShift({role='operator',hour=11,testCycles=hour<10?2:0,crowd=1,weather='fair',faultRate=0,day={},scenario,manualService,seed}={}){
+export function newShift({role='operator',hour=11,testCycles=hour<10?2:0,crowd=1,weather='fair',faultRate=0,day={},scenario,manualService,seed,staffing='normal'}={}){
  const s=new Possessed({role,faultRate,testCycles})
+ s.roster=roster(staffing)
  s.line=makeLine()
  s.line.random=()=>s.random()
  s.seed=seed

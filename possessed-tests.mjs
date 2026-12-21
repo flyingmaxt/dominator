@@ -869,3 +869,57 @@ for(const side of [0,1]){
  assert(train.peak+3.5*T.pitch+.32<T.geo.half-.3)
 }
 console.log('Possessed scenarios, proofs, replay, co-op and shift recovery passed')
+
+// Crew coverage is dynamic and independent of PLC proofs. A break can
+// be requested in advance but never removes someone mid-load.
+{
+ const {newShift}=await import('./rides/possessed/shift.js')
+ const {snapshot,restore,crewView}=await import('./rides/possessed/session.js')
+ let s=newShift({role:'operator',staffing:'short',hour:12,crowd:0,seed:17})
+ const load=crewView(s,'attendant')
+ assert(load.callPost('hold'))
+ assert(!s.callPost('resume')&&!s.groupBoarded)
+ assert(load.callPost('resume')&&s.groupBoarded)
+ assert(s.callPost('load'))
+ for(let i=0;i<30;i++)s.tick(.05)
+ assert.equal(s.radio[0].from,'Load')
+ assert.equal(s.signals[0].state,'none')
+ s.turn('entrance',true)
+ assert(s.callPost('relief'))
+ s.tick(.05)
+ assert(!s.shortHanded&&s.roster.due===2)
+ s.turn('entrance',false)
+ for(let i=0;i<8;i++)s.tick(.05)
+ assert(s.shortHanded&&!s.groupBoarded&&s.staffingText.includes('waiting'))
+ s.lanes[0].push({row:0,id:8,st:'lane'})
+ s.turn('entrance',true)
+ for(let i=0;i<10;i++)s.tick(.05)
+ assert(s.lanes[0].length===1&&!s.all.some(x=>x.p))
+ s=restore(structuredClone(snapshot(s)))
+ assert(s.shortHanded&&s.callPost('cover')&&!s.callPost('cover'))
+ for(let i=0;i<310;i++)s.tick(.05)
+ assert(!s.shortHanded&&s.roster.job.phase==='covered'&&s.all.some(x=>x.p))
+ s.roster.job.until=s.time
+ s.tick(.05)
+ assert(s.roster.job,'no mid-load swap')
+}
+{
+ const {seatKit,hinge}=await import('./rides/possessed/seats.js')
+ const kit=seatKit()
+ for(const side of [-1,1]){
+  const bar=kit.bar.clone();bar.position.copy(hinge)
+  const belt=kit.belt(side,bar)
+  for(const turn of [-2.45,-1,-.24,0])for(const t of [0,.5,1]){
+   bar.rotation.x=turn
+   belt.set(t,1,'twisted')
+   const mesh=belt.root.children.find(m=>m.geometry.attributes.position.count===26)
+   const pos=mesh.geometry.attributes.position
+   for(let i=0;i<=12;i++){
+    const a=belt.end.clone().fromBufferAttribute(pos,i*2),b=belt.end.clone().fromBufferAttribute(pos,i*2+1)
+    assert(near(a.distanceTo(b),.046))
+    if(i===6)assert(a.lerp(b,.5).distanceTo(belt.bend)<1e-5)
+   }
+  }
+ }
+}
+console.log('Possessed staffing, radio and seatbelt geometry passed')

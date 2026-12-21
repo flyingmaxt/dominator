@@ -172,6 +172,14 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
   - The wind limit, the queue layout and every dimension.
 
+## Possessed train, station and crew reference pass
+
+The station recording (7yQ9BDrO6I4 at 2 and 12 seconds) shows the wheel plates, side rollers, pivot links, fasteners and contact blocks. The side view (mKlszrH1-AQ at 10.6 and 97.8 seconds) shows the loom, alternating row gaps, the outer belt and the rider reaching the latch. The model keeps the previous estimated row spacing. The rigid body spans two sampled truck centres. Chassis movement is a small visual offset. Hidden actuator geometry, wheel dimensions and belt deflection are estimates. Webbing follows a bent strip with a fixed width and simulated slack. It does not solve cloth contact or stress.
+
+The POV (x1ILMAtjusc at 8, 28.6, 32 and 34 seconds) informed the corrugated booth, front wall utility box, threshold, queue lights, screened road, trees and curved rails. Utility routes, drain, shop signs, positions of distant structures and some platform hardware are illustrative. The backdrop is a partial reconstruction.
+
+The radio is text only. Replies reflect the simulated station state, including in local crew mode. The relief schedule, brief vacancies, dialogue, passenger reactions and post-change rules are game design decisions. Crew availability stays off the PanelView. Guest appearance uses the existing MakeHuman models with shirt colour variation. The game does not model exact staff uniforms or individual real people.
+
 ## Possessed simulation assumptions for the shift update
 
 The supplied station video shows the train still at about 17 seconds and moving by 18 seconds. The simulated dispatch delay remains 5.3 seconds from the contact event. The exact PLC scan, cancellation logic, 0.1 second magnetic keeper settling time, alarms and PanelView pages are reconstructions. The hydraulic restraint check and the belt check are separate crew actions. Only the lock switch is displayed on the terminal. The Shift report is a game feature.

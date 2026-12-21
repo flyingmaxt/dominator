@@ -30,6 +30,7 @@ function startShift(job,over={}){
  releaseInputs()
  const pick=k=>id(k).value
  if(careerMode?.active&&!over.career)careerMode.leave()
+ document.body.classList.remove('immersive')
  role=job;started=true;paused=false;id('overlay').hidden=true
  stopReplay()
  for(const win of windows.values())win.close()
@@ -37,7 +38,7 @@ function startShift(job,over={}){
  id('pause').textContent='Pause'
  sim=over.saved||newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),weather:over.weather??pick('weather'),
   faultRate:Number(over.risk??pick('risk')),day:over.day||{},
-  scenario:over.career?'normal':pick('scenario'),manualService:!over.career&&pick('service')==='manual',
+  staffing:over.career?'normal':pick('staffing'),scenario:over.career?'normal':pick('scenario'),manualService:!over.career&&pick('service')==='manual',
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
  expandDesk(false);focusTerminal(false);page=0;pressed.clear()
  v.setMode(job==='operator'?'booth':job==='staff'?'offride':'platform');syncViews()
@@ -51,8 +52,8 @@ id('newShift').onclick=()=>{releaseInputs();roles.showModal()}
 // ---- Career: rotations hand the post over when the train is home and empty.
 function takePost(tower,job){
  releaseInputs();sim.handover(job);role=job;expandDesk(false);focusTerminal(false);page=0;pressed.clear()
- v.setMode(job==='operator'?'booth':'platform');syncViews()
- id('job').textContent={operator:'Operator',attendant:'Load attendant',unload:'Unload attendant'}[job]
+ v.setMode(job==='operator'?'booth':job==='staff'?'offride':'platform');syncViews()
+ id('job').textContent={operator:'Operator',attendant:'Load attendant',unload:'Unload attendant',staff:'Watching the crew'}[job]
  configureRole()
 }
 const careerMode=careerScreens({
@@ -64,6 +65,50 @@ id('pause').onclick=()=>{if(replay){stopReplay();return}releaseInputs();paused=!
 id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
 id('deskShow').onclick=()=>{expandDesk(false);const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('expand').hidden=id('terminal').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
 
+// A crew radio belongs to the platform, separate from the simulated PLC.
+const radioDesk=id('radioDesk')
+function toggleHud(){
+ releaseInputs()
+ if(id('ops').open)id('ops').close()
+ document.body.classList.toggle('immersive')
+}
+id('immersive').onclick=toggleHud
+canvas.addEventListener('dblclick',()=>document.body.classList.remove('immersive'))
+let lastTraffic
+function paintRadio(){
+ const s=sim,r=s.roster
+ id('rotatePosts').hidden=!!joined||!!windows.size||careerMode.active
+ for(const b of id('rotatePosts').querySelectorAll('button'))
+  b.disabled=b.dataset.rotate===role||!s.changeSafe||s.shortHanded||!!s.radioHold
+ id('coverage').textContent=(s.radioHold?s.radioHold+' hold · ':'')+s.staffingText
+ if(s.radio[0]!==lastTraffic){
+  lastTraffic=s.radio[0]
+  id('traffic').replaceChildren(...s.radio.slice(0,12).map(m=>{
+   const p=document.createElement('p')
+   p.textContent=clockAt(s,m.at)+'  '+m.from+' · '+m.text
+   return p
+  }))
+ }
+ const caller=s.playerSide<0?'Booth':s.playerSide?'Exit':'Load'
+ const disabled={load:r?.reply,exit:r?.reply,relief:r?.job||r?.due!=null||s.closed,cover:!s.shortHanded||r?.job?.expedited,
+  hold:s.shortHanded||s.radioHold||!s.home,resume:caller!==s.radioHold||!s.home}
+ for(const b of radioDesk.querySelectorAll('[data-call]'))b.disabled=!!disabled[b.dataset.call]||!!joined?.blocked()
+}
+for(const b of id('rotatePosts').querySelectorAll('button'))b.onclick=()=>{
+ if(joined||windows.size||careerMode.active||!sim.changeSafe||sim.shortHanded||sim.radioHold)return
+ radioDesk.close()
+ takePost(0,b.dataset.rotate)
+}
+function toggleRadio(){
+ if(radioDesk.open){radioDesk.close();return}
+ if(replay||paused||joined?.blocked())return
+ releaseInputs();paintRadio();radioDesk.showModal()
+}
+id('radioKey').onclick=id('radioEnd').onclick=toggleRadio
+for(const b of radioDesk.querySelectorAll('[data-call]'))b.onclick=()=>{
+ if(!joined?.blocked())sim.callPost(b.dataset.call)
+ paintRadio()
+}
 // ---- Views.
 const names={booth:'Booth',platform:'Platform',cctv:'CCTV',queue:'Queue',trackside:'Trackside',pov:'Seat POV',offride:'Off-ride',follow:'Follow',free:'Orbit'}
 for(const m of views){const b=document.createElement('button');b.textContent=names[m];b.dataset.mode=m;b.onclick=()=>{v.setMode(m);syncViews()};id('views').append(b)}
@@ -71,31 +116,40 @@ function syncViews(){for(const b of id('views').children)b.setAttribute('aria-pr
 let drag=null
 // Attendants: press on a harness and drag down to push it; press on the
 // seatbelt and drag to yank it (the first pull fastens an open belt).
-function seatAt(e){
+function seatAt(e,post=false){
  const r=canvas.getBoundingClientRect()
- return sim.playerSide>=0?v.pickSeat(sim,(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1):null
+ return sim.playerSide>=0?(post?v.pickPost:v.pickSeat)(sim,(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1):null
 }
 canvas.addEventListener('pointerdown',e=>{
  const c=pickAt(e)
  if(c&&(role==='operator'||c.kind==='page')){canvas.setPointerCapture(e.pointerId);down(c);drag={control:c};return}
+ const post=paused||replay||joined?.blocked()?null:seatAt(e,true)
+ if(post){
+  canvas.setPointerCapture(e.pointerId)
+  if(post.enable){sim.attendantHold(true);drag={enable:true}}
+  else sim.attendantAction(post.kind,post.r,true)
+  return
+ }
  const h=paused||replay||joined?.blocked()?null:seatAt(e)
  if(h&&sim.beginPull(h.r,h.part)){canvas.setPointerCapture(e.pointerId);drag={pull:sim.pull.part,x:e.clientX,y:e.clientY};return}
  if(h)note(sim.note)
  drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
 })
 canvas.addEventListener('pointermove',e=>{
+ if(drag?.enable)return
  if(drag?.pull){
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y,h=canvas.clientHeight
   sim.tension(drag.pull==='bar'?dy/(.09*h):drag.pull==='lift'?-dy/(.09*h):Math.hypot(dx,dy)/(.09*h))
   return
  }
  if(drag&&!drag.control){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
- const c=pickAt(e),tip=id('tip'),h=!c&&seatAt(e)
- canvas.classList.toggle('hot',!!c&&role==='operator'||!!h)
- const text=c&&role==='operator'?controlName(c):h?'Row '+(h.r+1)+' · '+(h.part==='bar'?(sim.handsOn(h.r)==='lift'?'Pull the harness up ↑':'Push the harness down ↓'):sim.seats[h.r][sim.playerSide].buckled?'Yank the seatbelt':'Fasten the seatbelt'):''
+ const c=pickAt(e),tip=id('tip'),post=!c&&seatAt(e,true),h=!c&&!post&&seatAt(e)
+ canvas.classList.toggle('hot',!!c&&role==='operator'||!!h||!!post)
+ const text=post?(post.enable?'Hold ENABLE':'Pull gate'):c&&role==='operator'?controlName(c):h?'Row '+(h.r+1)+' · '+(h.part==='bar'?(sim.handsOn(h.r)==='lift'?'Pull the harness up ↑':'Push the harness down ↓'):sim.seats[h.r][sim.playerSide].buckled?'Yank the seatbelt':'Fasten the seatbelt'):''
  tip.hidden=!text;if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
 })
 const endDrag=(e)=>{
+ if(drag?.enable)sim.attendantHold(false)
  if(drag?.control)up(drag.control)
  if(drag?.pull){sim.endPull(e?.type!=='pointerup');note(sim.note)}
  drag=null
@@ -207,6 +261,8 @@ function releaseInputs(){
 addEventListener('blur',releaseInputs)
 document.addEventListener('visibilitychange',releaseInputs)
 addEventListener('keydown',e=>{
+ if(!e.repeat&&e.key.toUpperCase()==='Q'&&radioDesk.open){toggleRadio();return}
+ if(!e.repeat&&e.key.toUpperCase()==='J'&&!document.querySelector('dialog[open]')){toggleHud();return}
  if(replay){if(e.key==='Escape')stopReplay();return}
  if(paused||joined?.blocked()||document.querySelector('dialog[open]')||e.repeat)return
  const k=keyName(e)
@@ -214,6 +270,7 @@ addEventListener('keydown',e=>{
  if(sim.player&&['W','A','S','D','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Shift'].includes(k)){
   e.preventDefault();moves.add(k);return
  }
+ if(k==='Q'){toggleRadio();return}
  if(k==='B'){back();return}
  if(k==='F'&&sim.playerSide>=0){
   const near=sim.nearest()
@@ -347,6 +404,10 @@ function status(s){
  if(s.weatherHold){title='Lightning hold';hint='Clear arriving riders through the exit. Waiting for Park Ops.'}
  if(s.tech&&s.manualService){title='Work order · '+s.tech.fault.text;hint='Use the service controls below the desk.'}
  if(!s.desk.power){title='Control power off';hint=s.workHold?'Complete the opening inspection.':'Switch on control power at the red strip.'}
+ if(s.shortHanded||s.radioHold){
+  title=s.radioHold?s.radioHold+' hold':'Short staffed'
+  hint=s.radioHold?'Use Q at the calling post to lift the hold.':s.staffingText+' · Q to call for a float.'
+ }
  if(s.dayDone){title='Shift complete';hint='Open Shift for the day’s report.'}
  if(s.dispatching&&s.all.some(x=>x.p?.phoneOut)){title='Phone out during dispatch';hint=op?'Ride stop.':'Give the stop signal (X).'}
  if(performance.now()<noteUntil&&s.playerSide>=0)hint=noteText
@@ -380,12 +441,13 @@ window.attachPost=(side,child)=>{
  const host=sim,job=side?'unload':'attendant'
  host.peers??={};host.peers[side]=true
  host.resetChecks()
- return {job,view:crewView(host,job),blocked:()=>paused||!!replay||!!document.querySelector('dialog[open]')}
+ return {job,view:crewView(host,job),blocked:()=>paused||!!replay||!!document.querySelector('dialog[open]:not(#radioDesk)')}
 }
 function dropPost(side){
  windows.delete(side)
  if(!sim.peers?.[side])return
  delete sim.peers[side]
+ if(sim.radioHold===(side?'Exit':'Load'))sim.radioHold='Booth'
  if(!side)sim.enableHeld=false
  sim.enabled=false;sim.signal(side,'none')
  const c=sim.crews[side];c.state='post';c.action=null
@@ -436,7 +498,7 @@ function frame(now){
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  for(const [side,w] of windows)if(w.closed)dropPost(side)
  if(joined&&(!window.opener||window.opener.closed)){window.close();return}
- const blocked=paused||joined?.blocked()||!!document.querySelector('dialog[open]')
+ const blocked=paused||joined?.blocked()||!!document.querySelector('dialog[open]:not(#radioDesk)')
  if(replay){if(!document.querySelector('dialog[open]'))replayFrame(dt);else sound.update(sim,true,false,[]);requestAnimationFrame(frame);return}
  if(!blocked){
   move(dt)
@@ -448,8 +510,9 @@ function frame(now){
  const me=sim.crews[sim.playerSide]
  if(me){if((me.arrivals||0)!==arrivals&&v.mode==='platform')v.face(me.side?Math.PI:0,-.5);arrivals=me.arrivals||0}
  if(!paused&&!joined&&!careerMode.blocked())careerMode.step()
- const quiet=paused||document.hidden||speed!==1||!!document.querySelector('dialog[open]')
+ const quiet=paused||document.hidden||speed!==1||!!document.querySelector('dialog[open]:not(#radioDesk)')
  const events=joined?[]:sim.events.splice(0)
+ if(radioDesk.open)paintRadio()
  shiftUI(sim,events)
  if(joined)id('choices').hidden=id('work').hidden=true
  sound.update(sim,quiet||!!joined,v.mode==='pov',events,v.mode,+id('volume').value/100)

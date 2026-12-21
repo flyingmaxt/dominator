@@ -28,6 +28,7 @@ export function restore(data){
   if(f.id==='wind')f.cause=()=>s.wind>s.windLimit-4
  }
  Object.assign(s.desk,{releaseHeld:false,home:false,jog:0,dispatchHeld:false,dispatchLeftDown:false,dispatchDown:false,test:false})
+ if(s.radioHold)s.radioHold=s.playerSide<0?'Booth':s.playerSide?'Exit':'Load'
  s.enableHeld=false
  for(const x of s.all)x.tug=x.yank=x.push=0
  return s

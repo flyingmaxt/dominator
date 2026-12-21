@@ -18,6 +18,7 @@
 // energises the ride, ENABLE arms DISPATCH until something changes), that
 // the gates are held shut while the train is away, who checks which seat,
 // the queue layout, the fault list, the dimensions.
+import {staffing,roster} from './staffing.js'
 import {service} from './service.js'
 import {newGates,stepGates} from './gates.js'
 import {Launch,creep} from './launch.js'
@@ -131,6 +132,7 @@ export class Possessed{
   this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={served:0,wait:0,busyIntervals:[]}
   this.lastDispatch=null;this.dispatchLine=0
+  this.roster=roster()
   this.setup()
   record(this,'CONTROL POWER ON · AUTO')
  }
@@ -139,11 +141,12 @@ export class Possessed{
  // An attendant mid-check walks back to the post and the checks restart.
  handover(role){
   const was=this.player
+  if(this.radioHold&&!this.peers?.[0]&&!this.peers?.[1])this.radioHold=role==='attendant'?'Load':role==='unload'?'Exit':'Booth'
   this.role=role;this.player=role==='staff'?null:role
   this.resetChecks()
   for(const c of this.crews)if(!this.atPost(c))this.startAction(c,'return')
   if(was==='operator'||role==='operator')this.ai={t:0,step:'idle'}
-  record(this,'HANDOVER · '+(role==='operator'?'OPERATOR':role==='attendant'?'ATTENDANT':'CREW'))
+  radio(this,'Operations','Post change · '+({operator:'Booth',attendant:'Load',unload:'Exit',staff:'Observer'})[role])
  }
  // Both posts can change hands: the train home with nobody on it, or the
  // park closed and the station empty.
@@ -200,6 +203,7 @@ export class Possessed{
  get enableBlocks(){
   const d=this.desk,o=[]
   if(!d.power||!d.pump||d.estop.some(Boolean)||d.latched||!d.rideOn||!this.run)o.push('RIDE NOT READY')
+  if(this.radioHold||this.shortHanded)o.push('CREW HOLD')
   if(this.workHold||this.weatherHold||this.faults.length||d.test||d.mode!=='auto')o.push('SYSTEM HOLD')
   if(!this.home)o.push('TRAIN NOT HOME')
   if(this.crews.some(c=>!this.atPost(c)))o.push('CREW ON PLATFORM')
@@ -232,6 +236,7 @@ export class Possessed{
  // jogs) act only while held.
  press(name,on=true){
   const d=this.desk
+  if(on)this.reachControl={name,at:this.time}
   if(name==='dispatch'||name==='dispatchLeft'){
    d[name+'Down']=on
    d.dispatchHeld=d.dispatchDown||d.dispatchLeftDown||false
@@ -258,6 +263,7 @@ export class Possessed{
  }
  pullEstop(i){if(this.desk.estop[i]){this.practiceStop=false;this.desk.estop[i]=false;record(this,'E-STOP '+(i+1)+' PULLED OUT')}}
  turn(name,value){
+  this.reachControl={name,at:this.time}
   const d=this.desk
   if(name==='power'){
    if(!value)this.halt('power','Control power off',true)
@@ -386,6 +392,7 @@ export class Possessed{
  }
  dispatch(){
   const inh=this.inhibits
+  if(this.shortHanded||this.radioHold)return false
   if(inh.length){record(this,'DISPATCH REFUSED · '+inh[0]);this.event('refused');if(this.player==='operator')this.denied++;return false}
   if(this.player==='operator'&&this.signals.some(sg=>sg.state!=='clear'))noteConduct(this,'noAllClear',this.signals.some(sg=>sg.state==='stop')?'a stop signal was up':'','operator')
   // Only the attendant sees belts and loose articles; the PLC does not.
@@ -394,6 +401,7 @@ export class Possessed{
    const miss=this.seats.map(row=>row[side]).find(x=>x.p&&(!x.buckled||x.p.phoneOut||x.p.item&&!x.p.itemTaken))
    if(miss)noteConduct(this,'missedLoose','row '+(miss.r+1)+(miss.buckled?' · phone out':' · belt open'),this.role)
   }
+  this.reachControl={name:"dispatch",at:this.time}
   this.dispatchAt=this.time
   this.watch=this.signals.map(s=>({...s}))
   this.train.phase='dispatch';this.train.limOn=false
@@ -425,6 +433,7 @@ export class Possessed{
  // ---- Simulation ----
  tick(dt){
   this.time+=dt
+  this.staffStep(dt)
   this.plantStep(dt)
   this.windStep(dt)
   this.deskStep(dt)
@@ -641,7 +650,10 @@ export class Possessed{
    if(!p.path?.length){p.moving=false;return true}
    const t=p.path[0],d=dist(p.pos,t),step=(p.pace||1.4)*(p.assistance?.62:.82)*speed*dt
    p.moving=true
-   p.heading=Math.atan2(t[0]-p.pos[0],t[1]-p.pos[1])
+   const yaw=Math.atan2(t[0]-p.pos[0],t[1]-p.pos[1]),prev=p.heading??yaw
+   const change=Math.atan2(Math.sin(yaw-prev),Math.cos(yaw-prev))
+   p.heading=prev+Math.sign(change)*Math.min(Math.abs(change),6*dt)
+   p.steps=(p.steps||0)+Math.min(step,d)*4.7
    if(d<=step){p.pos=[...t];p.path.shift();return !p.path.length}
    p.pos[0]+=(t[0]-p.pos[0])/d*step;p.pos[1]+=(t[1]-p.pos[1])/d*step
    return false
@@ -650,7 +662,7 @@ export class Possessed{
    if(p.st==='toLane'){
     if(walk(p)){p.st='lane';this.lanes[p.row].push(p)}
    }else if(p.st==='boarding'){
-    if(walk(p)){p.st='sitting';p.sitAt=this.time}
+    if(walk(p)){p.st='sitting';p.sitAt=this.time;p.approach=p.heading;p.moving=false}
    }else if(p.st==='collecting'){
     if(walk(p)){
      this.binItems=this.binItems.filter(item=>item.owner!==p.id)
@@ -669,7 +681,7 @@ export class Possessed{
   // Lane guests step up to the gate.
   for(const lane of this.lanes)lane.forEach((p,i)=>{p.pos=[laneX(p.row),station.laneZ[i]];p.heading=0;p.moving=false})
   // Entrance gates open and the seats of the row empty: walk in.
-  if(!this.weatherHold&&!this.workHold&&!this.closed&&this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
+  if(!this.radioHold&&!this.shortHanded&&!this.weatherHold&&!this.workHold&&!this.closed&&this.desk.entrance&&this.gates.entrance&&this.home&&this.desk.power){
    for(let r=0;r<ROWS;r++){
     const lane=this.lanes[r],row=this.seats[r]
     if(!lane.length||row.some(x=>x.p&&x.p.rode))continue
@@ -709,6 +721,26 @@ export class Possessed{
    const p=x.p
    if(!p)continue
    if(p.st==='sitting'&&this.time-p.sitAt>(p.assistance?1.65:.9)){p.st='seated';p.moving=false;seatTraits(p)}
+   if(p.st==='seated'&&!p.rode&&!p.chatted&&x.a===0&&p.party!=null){
+    const friend=this.seats[x.r][1].p
+    if(friend?.party===p.party&&friend.st==='seated'){
+     // Only a few nearby exchanges per train. Never interrupt a work call.
+     p.chatted=true
+     if(p.id%3===0&&this.time-(this.lastChat??-30)>18&&!this.tech){
+      this.lastChat=this.time;friend.chatAt=p.chatAt=this.time
+      const [line,reply]=p.fear>.68?['How many times does it go backwards?','I’ll count them with you.']:
+       p.repeat?['Watch the twist at the top.','You said that last time!']:
+       p.excitement>.55?['We got the outside view!','Look straight down when we get up there.']:
+       ['Did you put my stuff in the bin?','Yeah, it’s with mine.']
+      feed(this,line,{who:'Guest · row '+(x.r+1),heard:true,seat:x.r})
+      friend.reply=reply
+     }
+    }
+   }
+   if(p.reply&&this.time-p.chatAt>1.9){
+    if(!this.tech&&!p.rode)feed(this,p.reply,{who:'Companion · row '+(x.r+1),heard:true,seat:x.r})
+    p.reply=null
+   }
    if(p.st==='seated'&&!p.rode&&(p.requestExit||p.noFit)&&this.time-p.sitAt>1.5){
     p.rode=true;this.riderStats.removed++;this.resetChecks()
     this.say(x,p.noFit?'Unable to verify fit. Please use the exit.':'Guest requested to leave.')
@@ -723,7 +755,11 @@ export class Possessed{
    if(p.st==='seated'&&!p.rode&&x.locked&&!x.buckled&&!p.noBelt&&this.time-(x.lockedAt??this.time)>p.beltDelay)x.buckled=true
    // Riders stand up once the harness is up.
    if(p.st==='seated'&&p.rode&&x.h>.92){
-    p.st='leaving';p.pos=[rowX(x.r)+.42,seatZ(x.a)];x.p=null;x.pulled=false;x.target=1
+    // Stay assigned through the stand and pivot, including assisted exits.
+    // The aisle seat on the exit side gets up first.
+    p.riseAt??=this.time
+    if(this.time-p.riseAt<(p.assistance?1.5:.84)||!x.a&&this.seats[x.r][1].p?.rode)continue
+    p.heading=0;p.st='leaving';p.pos=[rowX(x.r)+.42,seatZ(x.a)];x.p=null;x.pulled=false;x.target=1
     p.path=[[rowX(x.r)+.42,station.exitZ]]
     p.exitX=station.exitGate[0]+(x.a?.55:-.55)
     const exit=[[p.exitX,station.exitZ],[p.exitX,station.exitGate[1]-.48]]
@@ -739,7 +775,7 @@ export class Possessed{
    // The outboard webbing: its tongue in the receiver or hanging from the
    // harness leg. Not a PLC input.
    if(x.unclipAt&&this.time>=x.unclipAt){x.buckled=false;x.unclipAt=0}
-   x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.buckled?3.5:-7)))
+   x.belt=Math.max(0,Math.min(1,x.belt+dt*(x.buckled?2.6:-7)))
    const goal=releasing&&x.belt<.5?1:Math.min(x.h,x.target)
    if(goal!==x.h){
     if(x.stroke?.goal!==goal){
@@ -793,7 +829,7 @@ export class Possessed{
  // Both AI and guided player actions walk to the same physical contact,
  // take the same time to check it and use the same completion criteria.
  startAction(c,kind,r){
-  c.state=kind;c.row=r;c.t=0;c.action=kind
+  c.state=kind;c.row=r;c.t=0;c.action=kind;c.tugged=false
   c.goal=kind==='gates'?this.gatePoint(c.side,r):kind==='checking'?this.seatPoint(c.side,r):station.post[c.side]
   this.signal(c.side,'none')
   this.enabled=false
@@ -803,7 +839,7 @@ export class Possessed{
   const c0=this.crews[0]
   if(!this.controlled(0))this.enableHeld=this.recovering&&this.atPost(c0)&&!c0.action
   else if(!this.atPost(c0))this.enableHeld=false
-  const ready=this.groupBoarded&&!this.fault('gate')
+  const ready=!this.waitForChange&&this.groupBoarded&&!this.fault('gate')
   const loaded=this.all.some(x=>x.p)||this.testsDone<this.testCycles||this.player==='operator'&&this.time-this.homeAt>15&&!this.lanes.some(l=>l.length)
   for(const c of this.crews){
    const side=c.side,player=this.controlled(side)
@@ -839,8 +875,9 @@ export class Possessed{
     if(!player&&ready&&this.sideClear(c)){this.signal(side,'clear');c.state='signal'}
    }else if(c.action==='gates'){
     c.heading=side?0:Math.PI
-    if(c.t<.38)continue
-    this.pullGate(c,c.row)
+    if(c.t<.32)continue
+    if(!c.tugged)c.tugged=this.pullGate(c,c.row)
+    if(c.t<.5)continue
    }else{
     const x=this.seats[c.row][side]
     c.heading=side?Math.PI:0
@@ -981,7 +1018,7 @@ export class Possessed{
   return this.enableHeld
  }
  // Loading is over: both gates shut, everyone seated, nobody walking.
- get groupBoarded(){return !this.workHold&&this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
+ get groupBoarded(){return !this.shortHanded&&!this.radioHold&&!this.workHold&&this.home&&!this.releasing&&!this.unloading&&!this.loading&&!this.desk.entrance&&!this.desk.exit&&this.gates.entrance===0&&this.gates.exit===0&&!this.walkers.some(p=>['boarding','toBin','sitting','collecting','leaving'].includes(p.st))&&this.all.every(x=>x.p?x.p.st==='seated':true)}
  // ---- The simulated operator ----
  operatorAI(dt){
   const d=this.desk,ai=this.ai??={t:0,step:'idle'},t=this.train
@@ -1034,18 +1071,18 @@ export class Possessed{
   // load stay in their lanes after the crew starts the gate checks.
   if(swapping&&!d.exit)this.turn('exit',true)
   const available=this.lanes.some((l,r)=>l.length&&this.seats[r].some(x=>!x.p&&!x.locked))
-  if(!d.entrance&&!swapping&&ai.sealed!==this.cycles&&available&&!this.closed){
+  if(!this.waitForChange&&!this.shortHanded&&!this.radioHold&&!d.entrance&&!swapping&&ai.sealed!==this.cycles&&available&&!this.closed){
    this.turn('entrance',true);ai.opened=this.time
   }
   const filling=this.walkers.some(p=>['boarding','toBin','sitting'].includes(p.st))
   const full=this.all.every(x=>x.p)
-  if(d.entrance&&!filling&&!this.unloading&&(this.weatherHold||!available)&&(full||this.time-(ai.opened??this.homeAt)>12)){
+  if(d.entrance&&!filling&&!this.unloading&&(this.weatherHold||this.radioHold||!available)&&(full||this.time-(ai.opened??this.homeAt)>12)){
    this.turn('entrance',false);ai.t=0
    if(this.all.some(x=>x.p)&&!this.weatherHold)ai.sealed=this.cycles
   }
   if(d.exit&&!this.walkers.some(p=>p.st==='leaving'||p.st==='collecting')&&!this.unloading){this.turn('exit',false)}
   if(this.weatherHold)return
-  if(this.canDispatch&&this.signals.every(sg=>sg.state==='clear')&&ai.t>1.5&&this.time-this.enabledAt>1.2){
+  if(!this.waitForChange&&this.canDispatch&&this.signals.every(sg=>sg.state==='clear')&&ai.t>1.5&&this.time-this.enabledAt>1.2){
    if(this.closed&&!this.all.some(x=>x.p))return
    const occupied=this.all.some(x=>x.p)
    if(!occupied&&!(this.testsDone<this.testCycles))return
@@ -1055,3 +1092,4 @@ export class Possessed{
 }
 // The hands-on restraint checks (checks.js).
 Object.assign(Possessed.prototype,checks,service)
+Object.defineProperties(Possessed.prototype,Object.getOwnPropertyDescriptors(staffing))

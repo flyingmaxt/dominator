@@ -78,6 +78,44 @@ export function buildApproach(st,{B,M,beam,paving,silver}){
   B(st,0x384047,-19,2.68,z+d*.06,1.29,.732,.018)
   B(st,iron,-19,2.61,z-d*.126,.52,.47,.154)
  }
+ // Service lane outside the rear return. POV at 28.6 s shows the
+ // screened fence, curb, cones and pole lights along the queue.
+ const road=M(0x484a4e,.94,.02),screen=M(0x28413f,.86,.03)
+ B(st,road,-33,-.036,-11.88,39,.101,4.62)
+ B(st,white,-33,.024,-9.55,39,.098,.163)
+ B(st,screen,-33,.93,-9.4,36,1.82,.035)
+ for(let x=-51;x<=-15;x+=2.25){
+  B(st,iron,x,.97,-9.4,.063,1.94,.069)
+  const cone=new T.Mesh(new T.CylinderGeometry(.033,.154,.55,12),orange)
+  cone.position.set(x,.315,-10.42);st.add(cone)
+  B(st,iron,x,.037,-10.42,.369,.048,.369)
+  beam(st,white,[x,.334,-10.42],[x,.409,-10.42],.176,.176,{round:true})
+ }
+ B(st,orange,-33,.021,-10.42,36,.008,.055)
+ for(const x of [-39,-29,-19]){
+  for(const z of [5.24,13.53]){
+   B(st,iron,x,2.12,z,.075,4.24,.075)
+   B(st,iron,x,4.28,z,.32,.141,.426)
+   B(st,white,x,4.2,z,.28,.022,.39)
+  }
+ }
+ // Alternating canvas wedges on the round shade beyond the return
+ // roof and the curving miniature railway in the rear POV at 32 s.
+ B(st,paving,-52,-.055,0,11,.151,18)
+ beam(st,iron,[-53,0,1],[-53,3.9,1],.132,.132,{round:true})
+ const red=M(0xb93621,.67,.06),stone=M(0x827b72,.96,.01)
+ for(let i=0;i<16;i++){
+  const wedge=new T.Mesh(new T.ConeGeometry(2.58,1.29,3,1,true,i*Math.PI/8,Math.PI/8),i%2?orange:red)
+  wedge.position.set(-53,3.35,1);st.add(wedge)
+ }
+ const at=(u,r,h)=>[-44+r*Math.cos(u),h,r*Math.sin(u)]
+ for(let i=0;i<100;i++){
+  const a=1.72+i*.019,b=a+.019
+  const [x,y,z]=at((a+b)/2,13.35,.034)
+  B(st,stone,x,y,z,1.24,.086,.28).rotation.y=-(a+b)/2
+  beam(st,iron,at(a,12.86,.093),at(a,13.84,.093),.088,.062)
+  for(const r of [13.01,13.69])beam(st,silver,at(a,r,.146),at(b,r,.146),.051)
+ }
  // A row of fabric banners next to the midway.
  for(let i=0;i<6;i++){
   const x=-33+i*4.25,z=12.55

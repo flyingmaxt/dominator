@@ -15,6 +15,7 @@ import * as T from 'three'
 import {platform as buildPlatform,girderEnd} from './station.js'
 import {restraintContacts} from './contacts.js'
 import {seatKit,hinge,harnessPose,legX} from './seats.js'
+import {controls} from './desk.js'
 import {swing} from './gates.js'
 import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
@@ -132,6 +133,12 @@ export function view(canvas){
  for(let i=0;i<10;i++)flora.bush(-40+i*8,.4,-9.95,1.5,.7,1.1)
  for(let i=0;i<110;i++){const t=i/110*pi*2;flora.crown(Math.cos(t)*230,-14,Math.sin(t)*200,34,30,30,260,14,[.62,.8,.52])}
  for(let i=0;i<19;i++)flora.bush(-15.2-i*.86,.28,3.94,.62,.65,.71)
+ for(let i=0;i<13;i++){
+  flora.bush(-43.5+i*1.74,.52,-8.37,.88,.75+(i%4)*.18,.84)
+  flora.bush(-42+i*1.65,.46,4.51,.86,.63,.79)
+ }
+ for(const x of [-41,-30,-19])flora.tree(x,0,-14.7,7+(x+42)%3)
+ for(let i=0;i<9;i++)flora.bush(-48.4-i*.25,.42,5.84-i*1.25,1.4,.76,1.03)
  flora.build(world)
 
  // ---- Track (off-ride close-ups): a box truss over the running rails,
@@ -360,19 +367,18 @@ export function view(canvas){
   B(st,M(0xc6c1b7,.85,0,null),station.front-.04,floorY/2+.004,-.55,.08,floorY+.01,10.2,{prof:null})
   for(const z of [-1.82,1.08]){B(st,M(0xf2c21a,.5,.1,null),station.front-.06,floorY+1.05,z,.07,1.7,.07);B(st,0x15171a,station.front-.06,floorY+1.05,z-Math.sign(z)*.04,.035,1.55,.012)}
   B(st,0x1d2022,station.front-.08,floorY+3.3,1.3,.16,.28,.2)
-  // Grey metal bench on the block wall by the front row.
+  // Matching warning at the rear threshold.
   const back=o.clone()
   back.rotation.set(-pi/2,0,-pi/2);back.position.set(rear+.27,floorY+.006,0);st.add(back)
   for(const d of [-1,1]){
    B(st,0xf2c21a,rear+.11,floorY+1.05,d*1.28,.074,1.7,.062)
    B(st,0x15171a,rear+.11,floorY+1.05,d*1.24,.042,1.55,.01)
   }
-  const bx=block.x0+.82
-  B(st,0x9ea3a6,bx,floorY+.44,-2.12,1.5,.06,.32,{m:.5})
-  for(let k=0;k<10;k++)B(st,0x9ea3a6,bx-.66+k*.147,floorY+.21,-2.12,.025,.42,.025,{m:.5,shadow:false})
+
  }
  // Rear attendant stations. The swing leaves open away from the posts.
  const staffGates=[]
+ let enableCap
  const enableLens=new T.MeshStandardMaterial({color:0x16713c,emissive:0x22e65a})
  station.areas.forEach((k,i)=>{
   const side=i?1:-1,outer=i?k.z1:k.z0,inner=i?k.z0:k.z1
@@ -399,6 +405,7 @@ export function view(canvas){
    for(const [m,dx,r] of [[silver,-.062,.042],[enableLens,-.077,.029]]){
     const o=new T.Mesh(cyl,m);o.position.set(x+dx,floorY+1.145,z)
     o.rotation.z=pi/2;o.scale.set(r,.027,r);st.add(o)
+    if(m===enableLens){o.userData.keep=true;enableCap=o}
    }
    const label=canvasTex(128,48,(c,w,h)=>{
     c.fillStyle='#f2c21a';c.fillRect(0,0,w,h);c.fillStyle='#111'
@@ -453,6 +460,12 @@ export function view(canvas){
  for(const [a,b] of [winX]){for(const y of [sill,head])B(booth,frameW,-bw/2-.07,y,(a+b)/2,.05,.07,b-a+.07);for(const z of [a,b])B(booth,frameW,-bw/2-.07,(sill+head)/2,z,.05,head-sill,.07)}
  for(const [a,b] of [winZ]){for(const y of [sill,head])B(booth,frameW,(a+b)/2,y,-bd/2-.07,b-a+.07,.07,.05);for(const x of [a,b])B(booth,frameW,x,(sill+head)/2,-bd/2-.07,.07,head-sill,.05)}
  const glass=new T.MeshStandardMaterial({color:0x9dc9df,roughness:.15,metalness:.36,transparent:true,opacity:.11,depthWrite:false})
+ // Sliding window frames, sill and rubber glazing beads.
+ for(const x of [winZ[0]+.058,winZ[1]-.058,.32]){
+  B(booth,frameW,x,1.575,-bd/2-.014,.045,1.113,.076)
+  B(booth,darkSteel,x+.024,1.575,-bd/2-.017,.008,1.113,.071)
+ }
+ B(booth,frameW,0,sill-.036,-bd/2-.026,2.77,.047,.215)
  for(const [x,z,w,d] of [[-bw/2,(winX[0]+winX[1])/2,.03,winX[1]-winX[0]],[(winZ[0]+winZ[1])/2,-bd/2,winZ[1]-winZ[0],.03]]){const o=B(booth,glass,x,(sill+head)/2,z,w,head-sill,d,{shadow:false});o.userData.noAO=true}
  {const d=new T.Mesh(new T.SphereGeometry(.075,12,8,0,2*pi,0,pi/2),M(0xf2f2ef,.3,.1,null));d.rotation.x=pi;d.position.set(-bw/2+cr-cr*.78,bh-.05,-bd/2+cr-cr*.78);booth.add(d)}
  B(booth,0x3e4246,0,.02,0,bw-.1,.04,bd-.1)
@@ -533,48 +546,72 @@ export function view(canvas){
  // Reuse a single rotating bolt circle per wheel size. The smooth tread
  // and hub are symmetric, so only the fasteners have to turn.
  const boltCircles=new Map(),spinners=[]
- const wheel=(p,x,y,z,r,w,axis='z')=>{
-  const o=mesh(p,cyl,wheelM,x,y,z);o.scale.set(r,w,r);if(axis==='z')o.rotation.x=pi/2
-  if(axis!=='z')return
+ // Cast carriers and offset link, traced in side elevation from the
+ // station shot at 12 s. Share the bevelled moulds across all eight trucks.
+ function casting(points,depth,r){
+  const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+  return new T.ExtrudeGeometry(shape,{depth,bevelSize:r,bevelThickness:r,bevelSegments:3}).translate(0,0,-depth/2)
+ }
+ const upper=casting([[-.263,.159],[-.272,.22],[-.216,.267],[-.157,.239],[-.08,.196],[.08,.196],[.157,.239],[.216,.267],[.272,.22],[.263,.159],[.165,.116],[-.165,.116]],.052,.009)
+ const lower=casting([[-.253,-.18],[-.245,-.125],[-.196,-.105],[.196,-.105],[.245,-.125],[.253,-.18],[.072,-.301],[-.072,-.301]],.059,.01)
+ const link=casting([[-.04,.088],[.133,.079],[.63,.045],[.7,0],[.642,-.054],[.125,-.092],[-.04,-.087]],.096,.012)
+ const tire=new T.CylinderGeometry(1,1,1,32),nut=new T.CylinderGeometry(1,1,1,6)
+ const axle=(p,m,x,y,z,r,w,g=cyl)=>{
+  const o=mesh(p,g,m,x,y,z);o.scale.set(r,w,r);o.rotation.x=pi/2;return o
+ }
+ const wheel=(p,x,y,z,r,w)=>{
   const side=Math.sign(z)
-  for(const [radius,depth,m] of [[.82,.058,hubM],[.62,.065,darkSteel],[.29,.072,hubM]]){
-   const h=mesh(p,cyl,m,x,y,z+side*depth);h.scale.set(r*radius,.015,r*radius);h.rotation.x=pi/2
+  axle(p,wheelM,x,y,z,r,w,tire)
+  for(const d of [-1,1]){
+   axle(p,greyM,x,y,z+d*w*.49,r*.85,.013,tire)
+   axle(p,darkSteel,x,y,z+d*w*.535,r*.67,.012,tire)
   }
+  // The axle through the carrier is fixed. Only the annular collar turns.
+  axle(p,inkM,x,y,z+side*.148,.047,.035)
+  axle(p,hubM,x,y,z+side*.17,.032,.021)
+  axle(p,darkSteel,x,y,z+side*.184,.021,.012,nut)
   if(!boltCircles.has(r)){
-   const bolts=new T.InstancedMesh(cyl8,hubM,5)
-   for(let i=0;i<5;i++){
-    const a=i*pi*.4
-    bolts.setMatrixAt(i,new T.Matrix4().makeRotationX(pi/2).scale(V(.013,.01,.013)).setPosition(r*.45*Math.cos(a),r*.45*Math.sin(a),0))
+   const bolts=new T.InstancedMesh(nut,hubM,6)
+   for(let i=0;i<6;i++){
+    const a=i*pi/3
+    bolts.setMatrixAt(i,new T.Matrix4().makeRotationX(pi/2).scale(V(.006,.009,.006)).setPosition(.039*Math.cos(a),.039*Math.sin(a),0))
    }
    boltCircles.set(r,bolts)
   }
   const bolts=boltCircles.get(r).clone()
-  bolts.position.set(x,y,z+side*.073);p.add(bolts)
+  bolts.position.set(x,y,z+side*.166);p.add(bolts)
   spinners.push({bolts,rate:-Math.sign(y)/r})
  }
- // A bogie centred at x: road wheels on top of each rail, upstop wheels
- // under it, guide wheels outside, side plates, a crossbar under the rails
- // and the saddle down to the spine.
  function bogie(car,x){
-  for(const sz of [-1,1]){
-   for(const dx of [-.2,.2]){wheel(car,x+dx,.075+.12,sz*gauge,.12,.1);wheel(car,x+dx,-.075-.085,sz*gauge,.085,.09)}
-   wheel(car,x,0,sz*(gauge+.145),.07,.07,'y')
+  for(const d of [-1,1]){
+   const z=d*.676
+   mesh(car,upper,frameM,x,0,z);mesh(car,lower,frameM,x,0,z)
    for(const dx of [-.2,.2]){
-    for(const y of [-.16,.195])beam(car,hubM,[x+dx,y,sz*(gauge-.03)],[x+dx,y,sz*(gauge+.04)],.05,.05,{round:true})
-    beam(car,frameM,[x,-.27,sz*.695],[x+dx,-.16,sz*.59],.086,.065)
-    beam(car,frameM,[x,.09,sz*.695],[x+dx,.195,sz*.59],.09,.065)
+    wheel(car,x+dx,.195,d*gauge,.12,.1)
+    wheel(car,x+dx,-.16,d*gauge,.085,.09)
+    for(const y of [-.16,.195])axle(car,hubM,x+dx,y,d*.624,.034,.119)
+    // Horizontal guide pair straddling the outside edge of the rail.
+    for(const [y,r,w,m] of [[0,.073,.073,wheelM],[-.04,.058,.011,greyM],[-.059,.021,.033,hubM],[-.084,.019,.02,darkSteel]]){
+     mesh(car,tire,m,x+dx*.72,y,d*(gauge+.148)).scale.set(r,w,r)
+    }
+    B(car,frameM,x+dx*.72,-.069,d*.7,.119,.019,.155)
    }
-   B(car,frameM,x,-.021,sz*.745,.1,.592,.076)
-   const boss=mesh(car,cyl,hubM,x,-.24,sz*.775);boss.scale.set(.067,.05,.067);boss.rotation.x=pi/2
+   for(const dx of [-.052,.052]){
+    B(car,frameM,x+dx,-.033,d*.738,.032,.487,.124)
+    for(const y of [-.108,.104])axle(car,hubM,x+dx,y,d*.804,.013,.018,nut)
+   }
+   B(car,frameM,x,-.243,d*.702,.113,.212,.12)
+   axle(car,inkM,x,-.246,d*.773,.058,.029)
+   axle(car,greyM,x,-.246,d*.795,.05,.02,nut)
+   axle(car,darkSteel,x,-.246,d*.81,.012,.013)
+   beam(car,frameM,[x,-.34,d*.67],[x,-.492,d*.19],.128,.092)
+   for(const dx of [-.098,.098])for(const dz of [.18,.57])
+    beam(car,hubM,[x+dx,-.418,d*dz],[x+dx,-.435,d*dz],.029,.029,{round:true})
   }
-  B(car,frameM,x,-.36,0,.28,.132,2*(gauge+.23))
-  B(car,frameM,x,-.48,0,.92,.16,.38)
-  // The shared kingpin bridges the expansion gap between the two
-  // frames. The overlapping cheeks turn with the truck in a pull-up.
-  const pv=mesh(car,cyl,greyM,x,-.805,0);pv.scale.set(.139,.52,.139)
-  for(const y of [-.704,-.936]){
-   const collar=mesh(car,cyl,frameM,x,y,0);collar.scale.set(.252,.13,.252)
-   B(car,frameM,x,y,0,.68,.13,.39)
+  B(car,frameM,x,-.36,0,.28,.132,1.48)
+  B(car,frameM,x,-.48,0,.49,.16,.38)
+  for(const [y,r,h,m] of [[-.786,.122,.492,greyM],[-.6,.174,.055,inkM],[-.701,.17,.15,frameM],[-.82,.167,.064,hubM],[-.905,.16,.09,frameM],[-.971,.155,.043,greyM]]){
+   mesh(car,tire,m,x,y,0).scale.set(r,h,r)
   }
  }
  function numberTex(k,side){
@@ -582,8 +619,8 @@ export function view(canvas){
    g.fillStyle='#cd1a50';g.fillRect(0,0,w,h)
    g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,h*.06,w,3);g.fillRect(0,h*.9,w,3)
    g.fillStyle='rgba(255,255,255,.22)';for(let x=10;x<w;x+=22)g.fillRect(x,h*.03,3,3)
-   g.strokeStyle='#202224';g.lineWidth=4;g.beginPath();g.moveTo(w*.12,h*.42);g.bezierCurveTo(w*.3,h*.55,w*.6,h*.3,w*.88,h*.42);g.stroke()
-   g.fillStyle='#f2c21a';g.font='bold 40px Arial, sans-serif';g.textAlign='center';g.textBaseline='middle'
+   g.fillStyle='#821637';g.fillRect(0,h*.94,w,2)
+   g.fillStyle='#f2c21a';g.font='bold 32px Arial, sans-serif';g.textAlign='center';g.textBaseline='middle'
    for(const row of [0,1]){const lx=rowOffset(row),u=(lx+carLen/2)/carLen;g.fillText(String(2*k+row+1),(side>0?u:1-u)*w,h*.72)}
   })
  }
@@ -607,9 +644,32 @@ export function view(canvas){
     const bolt=mesh(car,cyl8,hubM,(carLen-.18)*(i/intervals-.5),-.643,side*.253)
     bolt.rotation.x=pi/2;bolt.scale.set(.032,.018,.032)
    }
-   const cable=[[-.9,-.756],[-.64,-.805],[-.43,-.81],[-.28,-.753]]
-   for(let i=0;i<3;i++)beam(car,inkM,[...cable[i],side*.256],[...cable[i+1],side*.256],.019,.019,{round:true})
-   B(car,frameM,-.15,-.78,side*.27,.34,.2,.08);B(car,frameM,.95,-.8,side*.25,.2,.16,.05)
+   // Potted junction box, glands and clipped lead to each row.
+   const z=side*.282
+   B(car,frameM,-.32,-.778,z,.354,.169,.096)
+   B(car,inkM,-.32,-.778,side*.334,.016,.17,.015)
+   for(const dx of [-.15,.15])for(const dy of [-.06,.06])
+    axle(car,hubM,-.32+dx,-.778,side*.335,.01,.015,nut)
+   for(const d of [-1,1]){
+    const from=d<0?-.5:-.14,to=d*.91
+    for(let j=0;j<8;j++){
+     const point=u=>[from+(to-from)*u,-.787-.032*Math.sin(pi*u),z]
+     beam(car,inkM,point(j/8),point((j+1)/8),.026,.026,{round:true})
+    }
+    axle(car,inkM,to,-.787,z,.031,.063)
+    B(car,greyM,(from+to)/2,-.81,z,.021,.055,.043)
+   }
+   for(const e of [-1,1]){
+    const xx=e*(carLen/2-.126)
+    B(car,frameM,xx,-.793,side*.246,.237,.217,.033)
+    for(const dx of [-.076,.076])for(const y of [-.855,-.741])axle(car,hubM,xx+dx,y,side*.271,.025,.023,nut)
+    if(e<0&&k<CARS-1)continue
+    const arm=mesh(car,link,frameM,e*pitch/2,-.747,side*.339)
+    if(e>0)arm.rotation.y=pi
+    mesh(car,tire,frameM,e*pitch/2,-.743,side*.336).scale.set(.105,.19,.105)
+    mesh(car,tire,greyM,e*pitch/2,-.861,side*.336).scale.set(.102,.048,.102)
+    beam(car,frameM,[e*pitch/2,-.735,side*.338],[e*pitch/2,-.735,0],.136)
+   }
   }
   B(car,frameM,0,-.42,0,.14,.4,.12);B(car,finM,0,-.08,0,finLength,.3,.03,{m:.7})
   // Ends of the train: an end plate and buffers.
@@ -644,21 +704,47 @@ export function view(canvas){
   f.setVariant(variant);f.root.visible=true;f.used=true
   return f
  }
+ // Restrict the colour variation to the torso in bind pose. Faces,
+ // bare arms, hair and shoes keep the original MakeHuman atlas.
+ const outfits=new Map()
+ function dress(f,id){
+  const code=(id*13+(id>>1))%5,k=f.variant*5+code
+  if(!outfits.has(k)){
+   const mat=f.mesh.material
+   const cloth=mat.clone(),h=f.hipHeight,neck=f.at('neck').y
+   const tint=[[.96,.99,1],[.73,.84,1.15],[1.1,.73,.62],[.63,1.04,.82],[.66,.61,.74]][code]
+   // One shader program across the whole crowd. Each outfit supplies
+   // just the two garment heights and three tint channels.
+   cloth.onBeforeCompile=shader=>{
+    shader.uniforms.hem={value:new T.Vector2(h,neck)}
+    shader.uniforms.tint={value:V(...tint)}
+    shader.vertexShader='uniform vec2 hem; varying float fabric;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     fabric=smoothstep(hem.x-.04,hem.x+.045,position.y)
+      *(1.-smoothstep(hem.y-.14,hem.y-.06,position.y))
+      *(1.-smoothstep(.15,.24,abs(position.x)));`)
+    shader.fragmentShader='uniform vec3 tint; varying float fabric;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+     '#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),tint,fabric);')
+   }
+   outfits.set(k,cloth)
+  }
+  f.mesh.material=outfits.get(k)
+ }
  const riderFigs=Array.from({length:ROWS*2},()=>new Person(0))
  riderFigs.forEach((f,i)=>{cars[Math.floor(i/4)].seats[i%4].seat.add(f.root)})
- const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+2*i);world.add(f.root);return f})
+ const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+i);world.add(f.root);return f})
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
 
  // ---- Hands on the restraint.
  // Points on the harness (bar space, fully down) and the webbing, for the
  // simulated crew's hands and the player's arm.
  const barTop=a=>V((a?-1:1)*legX,.115,.22),barFront=a=>V((a?-1:1)*legX,-.1,.43)
- const tmpA=V(),tmpB=V()
+ const tmpB=V()
  function grip(sc,part,a,out){
   sc.seat.updateWorldMatrix(true,true)
   if(part==='belt'||part==='buckle'){
    const b=sc.belt
-   out.copy(part==='belt'?tmpA.lerpVectors(b.anchor,b.end,.5):b.end)
+   out.copy(part==='belt'?b.bend:b.end)
    return sc.seat.localToWorld(out)
   }
   return sc.harness.localToWorld(out.copy(part==='top'?barTop(a):barFront(a)))
@@ -676,18 +762,25 @@ export function view(canvas){
  let s0=null
  const inspector=new Person(crewVariant('crew')),hand=inspector.root
  inspector.armOnly();scene.add(hand);hand.visible=false
+ const enableTarget=()=>V(station.areas[0].x1-.092,floorY+1.145,station.areas[0].z1)
+ function gateTarget(side,row,d){
+  if(side)return exits[d>0?1:0].localToWorld(V(-d*.724,.962,0))
+  return gates[row].localToWorld(V(-station.laneWidth/2-d*.18,1.02,0))
+ }
  function handPose(s){
-  const pl=s.pull,side=s.playerSide
-  hand.visible=!!pl&&mode==='platform'&&side>=0
+  const pl=s.pull,side=s.playerSide,c=s.crews[side]
+  const gate=c?.action==='gates'&&!c.moving
+  const press=side===0&&s.atPost(c)&&(s.enableHeld||s.enabled&&s.time-s.enabledAt<.43)
+  hand.visible=!!(pl||gate||press)&&mode==='platform'&&side>=0
   if(!hand.visible)return
-  const sc=cars[pl.r>>1].seats[(pl.r&1)*2+side]
-  const pos=grip(sc,pl.part==='bar'?'front':pl.part,side,V())
-  const v=smooth((s.time-pl.start)/.16)
+  const pos=pl?grip(cars[pl.r>>1].seats[(pl.r&1)*2+side],pl.part==='bar'?'front':pl.part,side,V()):
+   press?enableTarget():gateTarget(side,c.row,-1)
+  const v=pl?smooth((s.time-pl.start)/.16):gate?smooth(c.t/.22):1
   pos.y-=.35*(1-v)
   hand.position.copy(pos)
-  hand.rotation.y=side?pi:0
+  hand.rotation.y=press?pi/2:gate?(side?0:pi):side?pi:0
   const start=V(.26,-.46,.065).applyQuaternion(cam.quaternion).add(cam.position)
-  inspector.inspectArm(hand.worldToLocal(start),pl.part==='bar'||pl.part==='lift',smooth((v-.38)/.62),pl.part==='bar')
+  inspector.inspectArm(hand.worldToLocal(start),pl?.part==='bar'||pl?.part==='lift',smooth((v-.38)/.62),gate||pl?.part==='bar')
  }
  // The harness or webbing under the pointer, on the player's side.
  const ray=new T.Raycaster()
@@ -724,6 +817,21 @@ export function view(canvas){
   tmpM.makeBasis(X,Y,Z).setPosition(...f.p)
   return tmpM
  }
+ // Span the wheel pivots with a rigid body. Average bank across the
+ // wheelbase, keeping the track tangent and frame orthogonal on the twist.
+ function bodyMatrix(tr,k){
+  const s=carAt(tr.s,k),a=frame(s-pitch/2),b=frame(s+pitch/2)
+  const rear=V(...a.p),front=V(...b.p),mid=rear.clone().lerp(front,.5)
+  X.subVectors(front,rear).normalize()
+  Y.set(...a.u).add(V(...b.u)).normalize()
+  Z.crossVectors(X,Y).normalize();Y.crossVectors(Z,X)
+  if(!steady){
+   const motion=Math.min(1,Math.abs(tr.v)/10)
+   mid.addScaledVector(Y,motion*(.0017*Math.sin(s*5.9)+.0009*Math.sin(s*17)-.0025*Math.min(4,tr.loads[k]-1)))
+   mid.addScaledVector(Z,motion*.0015*Math.sin(s*3.6+k))
+  }
+  return tmpM.makeBasis(X,Y,Z).setPosition(mid)
+ }
  let fixed=null
  function camera(s,role){
   cam.fov=55;cam.up.set(0,1,0)
@@ -758,10 +866,10 @@ export function view(canvas){
   }else if(mode==='pov'){
    // Front row, chosen seat; riders' eyes, facing the way the cars face.
    const row=rowPick,a=seatPick,k=row>>1
-   const m=carMatrix(carAt(s.train.s,k))
+   const m=bodyMatrix(s.train,k)
    const eye=V(rowOffset(row)+.57,-seatDrop+1.65,seatZ(a)).applyMatrix4(m)
-   const f=frame(carAt(s.train.s,k)),fwd=V(...f.t),upv=V(...f.u)
-   const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(V(...f.b),look.pitch)
+   const fwd=X.clone(),upv=Y.clone()
+   const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(Z,look.pitch)
    if(!steady){
     const force=Math.max(0,s.train.loads[k]-1)
     eye.addScaledVector(upv,-.014*force+.002*Math.sin(s.train.s*4.1)*Math.min(1,Math.abs(s.train.v)/8))
@@ -807,7 +915,7 @@ export function view(canvas){
   contacts.lift(smooth(s.contacts))
   for(const [pad,d] of shoes)pad.position.z=d*(tr.brake||!s.run?.036:.065)
   for(let k=0;k<CARS;k++){
-   const c=cars[k],m=carMatrix(carAt(tr.s,k))
+   const c=cars[k],m=bodyMatrix(tr,k)
    c.car.matrixAutoUpdate=false;c.car.matrix.copy(m);c.car.matrixWorldNeedsUpdate=true
   }
   trucks.forEach((truck,k)=>{
@@ -829,25 +937,40 @@ export function view(canvas){
    // An empty seat lets the bar close to the pan; a rider stops it on the
    // lap. A push takes up a little slack; a pull up finds it solid.
    let stop=0
-   if(show){f.setVariant(lookFor(p.id,p));stop=riderStop(f,p)}
+   if(show){f.setVariant(lookFor(p.id,p));dress(f,p.id);stop=riderStop(f,p)}
    const closed=stop?stop*(1-.07*x.snug)-.02*x.push+.006*x.tug:.006*x.tug
    const turn=-(closed+x.h*(harnessOpen-closed))
    c.harness.rotation.x=turn
    c.belt.set(x.belt,x.yank,p?.beltIssue)
    f.root.visible=!!show&&!(mode==='pov'&&r===rowPick&&a===seatPick)
    if(show){
-    const attach=p.st==='seated'&&x.belt>0&&x.belt<1?Math.sin(Math.PI*x.belt):0
-    const slot={thread:attach,hand:a?-1:1,target:c.belt.end,reach:x.stroke&&x.target<.2?smooth((.84-x.h)/.45):0}
-    const swing=p.st==='riding'?Math.max(-.115,Math.min(.115,-tr.thrust*.017+.025*Math.sin(t*4.5+p.id)*(1-tr.loads[r>>1]))):.011*Math.sin(t*2.1+p.id)
-    const walk=p.st==='sitting'?1-smooth((t-p.sitAt)/(p.assistance?1.65:.9)):0
+    const riding=p.st==='riding',g=tr.loads[r>>1],fear=p.fear??.5,joy=p.excitement??.5
+    const since=t-(x.lockedAt??t),fastening=p.st==='seated'&&!p.noBelt&&!p.rode&&x.locked
+    const attach=fastening?smooth((since-p.beltDelay+.33)/.33)*smooth((p.beltDelay+.71-since)/.31):0
+    const slot={thread:attach,hand:a?-1:1,target:c.belt.end,reach:x.stroke&&x.target<.2?smooth((.85-x.h)/.45):0}
+    const light=riding?smooth(1-g):0,brace=riding?smooth((g-1)/2):0
+    const swing=riding?Math.max(-.115,Math.min(.115,-tr.thrust*.017+.06*light)):.011*Math.sin(t*2.1+p.id)
+    const rise=p.riseAt!=null?smooth((t-p.riseAt)/(p.assistance?1.5:.84)):0
+    const sit=p.st==='sitting'?smooth((t-p.sitAt)/(p.assistance?1.65:.9)):1
+    const walk=1-smooth((sit-.23)/.77)+smooth(rise/.81)
+    f.root.rotation.y=(p.approach??0)-pi/2
+    f.root.rotation.y=Math.atan2(Math.sin(f.root.rotation.y),Math.cos(f.root.rotation.y))*(1-smooth(sit/.36))-pi/2*smooth((rise-.68)/.32)
     const prop=p.item&&!p.itemTaken&&p.st==='seated'?p.item:undefined
-    poseRider(f,{p,slot,swing,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g:tr.loads[r>>1],lean:p.st==='riding'?Math.max(-.075,Math.min(.075,-tr.thrust*.011)):0,look:p.st==='seated'?.12*Math.sin(t*.73+p.id):0,moving:false,phase:0,prop,raise:!!p.phoneOut})
+    const chat=t-(p.chatAt??-10)
+    const glance=smooth(chat/.45)*smooth((3.9-chat)/.65)*(a?1:-1)*.55
+    const look=riding?light*.087*Math.sin(t*2+p.id):glance+.12*Math.sin(t*.73+p.id)
+    const kick=(.012+joy*.048)*Math.sin(t*(2.9+joy)+p.id)*(riding?light:1-walk)
+    poseRider(f,{p,slot,swing,kick,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g,look,
+     floorOffset:floorY-railY+seatDrop,standTravel:.13,
+     lean:riding?Math.max(-.075,Math.min(.075,-tr.thrust*.011)):.18*Math.sin(pi*walk)+attach*.095,
+     squint:Math.min(.93,brace*(.23+fear*.71)+light*fear*.43),moving:false,phase:0,prop,raise:!!p.phoneOut})
    }
   }
   // Guests off the train.
   for(const f of pool.values())f.used=false
   const place=(key,p,x,z,heading,moving,phase,y)=>{
    const f=fig(key,lookFor(p.id,p))
+   dress(f,p.id)
    const ramp=z>4.48?Math.min(1,Math.max(0,(x-6)/6.5)):0
    const lane=z<=station.gateZ&&x>=station.laneStart&&x<=station.laneEnd
    const level=z>2.5?.105-.3*ramp:lane?.06:0
@@ -862,8 +985,16 @@ export function view(canvas){
     const hand=V(side*.21,1.02,.48).lerp(V(side*.25,.82,.04),1-mix)
     const arm={hand,palm:V(0,0,1),fdir:V(0,1,0),elbow:V(side*.58,-.8,-.4)}
     walkPose(f,phase,1,{lean:.055*mix,arms:{[side>0?'L':'R']:arm}})
-   }else if(moving)walkPose(f,phase,1)
-   else standPose(f,t,p.id)
+   }else if(moving)walkPose(f,phase,p.assistance?.69:1,{look:.125*Math.sin(t*1.15+p.id)})
+   else{
+    const friend=p.st==='lane'&&s.lanes[p.row].find(q=>q!==p&&q.party===p.party)
+    const u=(t+(p.party||0)*.91)%9,chat=friend?smooth(u/.7)*smooth((4-u)/.76):0
+    if(chat){
+     const dir=friend.pos[1]>p.pos[1]?1:-1
+     f.root.rotation.y+=chat*dir*.85
+     standPose(f,t,p.id,{look:chat*dir*.68,nod:.08*Math.sin(t*5+p.id)})
+    }else standPose(f,t,p.id)
+   }
   }
   for(const p of s.line?.people||[]){
    const q=queuePath.at(p.d);if(Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>70)continue
@@ -873,32 +1004,53 @@ export function view(canvas){
   for(const lane of s.lanes)for(const p of lane)place(p.id,p,p.pos[0],p.pos[1],0,false,0)
   for(const p of s.walkers){
    if(p.st==='sitting'||!p.pos)continue
-   place(p.id,p,p.pos[0],p.pos[1],p.heading??0,!!p.moving,(p.walked=(p.walked||0)+(p.moving?ms/1000*7.5:0)))
+   place(p.id,p,p.pos[0],p.pos[1],p.heading??0,!!p.moving,p.steps||0)
+  }
+  // Guests pass the concessions, paced by simulation time.
+  if(cam.position.z>-12&&cam.position.y<30)for(let i=0;i<8;i++){
+   const dir=i%2?-1:1,id=500+i,progress=(t*(1.14+.12*(i%3))+i*7.4)%55
+   const x=dir*(progress-27.5)-11,z=dir>0?14.33:15.48
+   if(x>5.8||Math.hypot(x-cam.position.x,z-cam.position.z)>42)continue
+   place('mid'+i,{id},x,z,dir*pi/2,true,progress*4.55,.03)
   }
   for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
+  gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
+  exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
   // Crew.
+  enableCap.position.x=station.areas[0].x1-.077+(s.enableHeld||s.enabled&&t-s.enabledAt<.34?.008:0)
   enableLens.emissiveIntensity=s.enabled?1:!s.enableBlocks.length&&Math.floor(t*2)%2===0?.82:0
   s.crews.forEach((c,i)=>{
    staffGates[i].rotation.y=(i?-1:1)*1.56*smooth(c.gate)
    const f=crewFigs[i],sg=s.signals[i]
-   f.root.visible=!(s.playerSide===i&&mode==='platform')
+   const relief=s.roster?.job?.post===i
+   f.setVariant(crewVariant('crew')+(relief?1-i:i))
+   f.root.visible=!(s.playerSide===i&&mode==='platform'||relief&&s.shortHanded)
    f.root.position.set(c.x,floorY,c.z)
    const signalling=sg.state!=='none'
    f.root.rotation.y=signalling?Math.atan2(station.booth.x-c.x,station.booth.z-c.z):c.heading
    const check=c.action==='checking'&&!c.moving&&!!c.part
-   const hands=check?crewHands(f,c,i):null
-   crewPose(f,{reach:check?1:c.action==='gates'&&!c.moving?.8:0,seat:check?c.row:-1,hands,
-    barPull:0,beltPull:check&&c.part==='belt'?s.seats[c.row][i].yank:0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
+   const pulling=c.action==='gates'&&!c.moving
+   const hands=check?crewHands(f,c,i):pulling?{
+    L:f.root.worldToLocal(gateTarget(i,c.row,1)),R:f.root.worldToLocal(gateTarget(i,c.row,-1))
+   }:null
+   const pressAt=!i&&s.atPost(c)&&(s.enableHeld||s.enabled&&t-s.enabledAt<.46)?f.root.worldToLocal(enableTarget()):null
+   crewPose(f,{reach:check?1:pulling?smooth(c.t/.21):0,seat:check?c.row:-1,hands,pressAt,
+    barPull:check?s.seats[c.row][i].tug:0,beltPull:check&&c.part==='belt'?s.seats[c.row][i].yank:0,swing:c.moving?Math.sin(t*7):0,stride:c.moving?1:0,
     signal:signalling?(sg.state==='clear'?'clear':'stop'):'',signalT:t-sg.at},t)
   })
   const op=s.boothOp
   door.rotation.y=inDoor(op)?-1.57:0
-  opFig.root.visible=mode!=='booth'
-  opFig.root.position.set(op.x,floorY+(op.x>bo.x-bw/2?.105:0),op.z);opFig.root.rotation.y=op.heading
-  crewPose(opFig,{reach:.13,seat:-1,swing:op.moving?Math.sin(t*7):0,stride:op.moving?1:0},t)
-  // Gates.
-  gates.forEach((g,i)=>g.rotation.y=swing(s.gates.rows[i]))
-  exits.forEach((g,i)=>g.rotation.y=(i?1:-1)*swing(s.gates.out[i]))
+  const relief=s.roster?.job?.post===2
+  opFig.setVariant(crewVariant('crew')+(relief?0:1))
+  opFig.root.visible=mode!=='booth'&&!(relief&&s.shortHanded)
+  const at=controls.find(c=>ui.pressed?.has(c.id))||controls.find(c=>c.id===s.reachControl?.name&&t-s.reachControl.at<.55)
+  const deskReach=at&&!op.moving&&Math.abs(op.x-bo.x)<.85&&Math.abs(op.z-bo.z)<.96
+  const behind=op.x>bo.x-bw/2
+  opFig.root.position.set(op.x,floorY+(behind?.145:0),op.z)
+  if(behind&&!op.moving&&Math.abs(op.z-bo.z-.39)<.01)opFig.root.position.z=bo.z-.025
+  opFig.root.rotation.y=deskReach?pi:op.heading
+  const pressAt=deskReach?opFig.root.worldToLocal(deskFace.localToWorld(V((at.x-.5)*800,(.5-at.y)*432,25))):null
+  crewPose(opFig,{reach:pressAt?.65:0,pressAt,seat:-1,swing:op.moving?Math.sin(t*7):0,stride:op.moving?1:0},t)
   bags.forEach((m,i)=>{
    const item=s.binItems.find(b=>b.slot===i)
    m.visible=!!item
@@ -944,6 +1096,16 @@ export function view(canvas){
    return panel.pick(nx,ny,cam)
   },
   // A harness or seatbelt under the pointer (attendants, platform view).
-  pickSeat(s,nx,ny){return pickSeat(s,nx,ny)}
+  pickSeat(s,nx,ny){return pickSeat(s,nx,ny)},
+  pickPost(s,nx,ny){
+   const side=s.playerSide
+   if(side<0||mode!=='platform')return null
+   ray.setFromCamera({x:nx,y:ny},cam);ray.far=2.1
+   if(!side&&s.atPost(s.crews[0])&&ray.intersectObject(enableCap).length)return {enable:true}
+   const near=s.nearest()
+   if(near?.kind!=='gates')return null
+   const leaves=side?exits:[gates[near.r]]
+   return ray.intersectObjects(leaves,true).length?near:null
+  }
  }
 }

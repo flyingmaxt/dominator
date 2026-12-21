@@ -92,6 +92,10 @@ export function seatKit(){
   pin(body,steel,d*.397,hy,hz,.007,.009)
   for(const y of [hy-.247,hy-.144])pin(body,steel,d*.35,y,.168,.011,.012)
   pin(body,steel,d*.286,1.248,.205,.024,.065)
+  // Fixed crimp, hose and actuator sleeve behind the hinge plate.
+  // The linkage is illustrative. The shell obscures it in the footage.
+  tube(body,black,d*.281,[[-.033,.988],[-.082,1.057],[-.088,1.185],[-.045,1.225],[.021,1.209]],.012)
+  pin(body,steel,d*.281,1.2,.025,.023,.04)
   pin(bar,vinyl,d*.221,0,0,.062,.14)
   // Silver grip loop on the front face of each leg.
   tube(bar,steel,d*legX,[[.41,-.165],[.462,-.18],[.487,-.24],[.487,-.36],[.462,-.425],[.41,-.42]],.013)
@@ -132,7 +136,12 @@ export function seatKit(){
  // A rider buckles it after pulling the harness down; the attendant yanks
  // it to prove it. set(t, yank): t 0 hanging, 1 latched; yank 0..1.
  const nylon=new T.MeshStandardMaterial({color:0x17161b,roughness:.92})
- const web=new T.BoxGeometry(.009,1,.048)
+ const sections=12
+ const ribbonMaterial=nylon.clone()
+ ribbonMaterial.side=T.DoubleSide
+ const rod=new T.CylinderGeometry(.012,.012,1,12)
+ const red=new T.MeshStandardMaterial({color:0xb72323,roughness:.47})
+ const release=new RoundedBoxGeometry(.009,.024,.039,1,.003)
  const clasp=new RoundedBoxGeometry(.026,.058,.064,2,.007)
  const trim=new RoundedBoxGeometry(.022,.07,.05,2,.005)
  function belt(side,harness){
@@ -145,7 +154,20 @@ export function seatKit(){
   // The receiver block on the bracket, and the loop sewn to the harness.
   const socket=piece(clasp,root,nylon);socket.position.copy(receiver).add(V(0,.02,0));socket.rotation.x=.24
   const loop=piece(trim,harness);loop.position.copy(anchorLocal)
-  const strap=[piece(web,root,nylon),piece(web,root,nylon)]
+  const pushrod=piece(rod)
+  const button=piece(release,root,red)
+  button.position.copy(socket.position);button.position.x+=side*.015
+  // A continuous flat ribbon. Share its midpoint with the attendant IK.
+  const strip=new T.BufferGeometry(),points=new T.BufferAttribute(new Float32Array((sections+1)*6),3)
+  points.setUsage(T.DynamicDrawUsage)
+  const indices=[]
+  for(let i=0;i<sections;i++){
+   const j=2*i;indices.push(j,j+1,j+2,j+2,j+1,j+3)
+  }
+  strip.setAttribute('position',points);strip.setIndex(indices)
+  const web=piece(strip,root,ribbonMaterial)
+  const centre=V(),tangent=V(),edge=V(),offset=V()
+  const pin=V(side*.28,1.2,.025),cam=V()
   const tongue=piece(trim)
   let last=''
   function set(t,yank=0,issue=null){
@@ -153,27 +175,37 @@ export function seatKit(){
    if(last===key)return
    last=key
    anchor.copy(anchorLocal).applyAxisAngle(X,harness.rotation.x).add(harness.position)
+   cam.set(side*.28,.066,-.03).applyAxisAngle(X,harness.rotation.x).add(harness.position)
+   dir.subVectors(cam,pin)
+   pushrod.position.lerpVectors(pin,cam,.5)
+   pushrod.scale.y=dir.length();pushrod.quaternion.setFromUnitVectors(axis,dir.normalize())
    hang.copy(anchor).add(V(side*.012,-.27,-.03))
    end.lerpVectors(hang,receiver,t)
    end.y+=.06*Math.sin(Math.PI*t)
    bend.lerpVectors(anchor,end,.5)
-   // A yank pulls the middle out and up; latched webbing barely gives.
-   bend.x+=side*(.07*yank*(t>.99?.45:1));bend.y+=.03*yank
+   // Gravity bows the slack. An outward pull takes it up and seats
+   // the tongue against the latch. Loose and trapped belts stay visible.
+   bend.x+=side*(.014+.056*yank+.041*(1-t))
+   bend.y+=.031*yank-.035*(1-t)
    if(issue==='loose')bend.z+=.105*t
    if(issue==='trapped')bend.x-=side*.08*t
-   for(let j=0;j<2;j++){
-    const o=strap[j],a=j?bend:anchor,b=j?end:bend
-    dir.subVectors(b,a)
-    o.scale.y=dir.length()+.004
-    o.position.lerpVectors(a,b,.5)
-    o.quaternion.setFromUnitVectors(axis,dir.normalize())
-    if(issue==='twisted'&&j===0)o.rotateY(1.45*t)
+   offset.lerpVectors(anchor,end,.5).sub(bend).negate()
+   dir.subVectors(end,anchor)
+   for(let i=0;i<=sections;i++){
+    const u=i/sections
+    centre.lerpVectors(anchor,end,u).addScaledVector(offset,4*u*(1-u))
+    tangent.copy(dir).addScaledVector(offset,4-8*u).normalize()
+    edge.crossVectors(X,tangent).normalize().multiplyScalar(.023)
+    if(issue==='twisted')edge.applyAxisAngle(tangent,Math.PI*t*u)
+    points.setXYZ(i*2,centre.x-edge.x,centre.y-edge.y,centre.z-edge.z)
+    points.setXYZ(i*2+1,centre.x+edge.x,centre.y+edge.y,centre.z+edge.z)
    }
-   tongue.position.copy(end).addScaledVector(dir,-.02)
-   tongue.quaternion.copy(strap[1].quaternion)
+   points.needsUpdate=true;strip.computeVertexNormals();strip.computeBoundingSphere()
+   tongue.position.copy(end).addScaledVector(tangent,-.018)
+   tongue.quaternion.setFromUnitVectors(axis,tangent.negate())
   }
   set(0)
-  return {root,set,anchor,end}
+  return {root,set,anchor,end,bend}
  }
  return {body,bar,belt}
 }
