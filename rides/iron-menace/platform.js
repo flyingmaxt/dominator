@@ -1,0 +1,330 @@
+// Iron Menace's platform: the row corrals on the load side, boarding, the
+// bins on the exit side, unloading, the attendants' checks and the simulated
+// crew. DOM-free; installed on the simulator by sim.js.
+//
+// From station photographs: dark red pipe-rail corrals with gates on the
+// load side (left facing the lift); wooden cubbies and the EXIT sign on the
+// exit side; the operator's booth at the lift end of the exit side. Guests
+// sit seven across, riders seated by row. How many corrals there are, which
+// seats each attendant checks, the walking routes and every timing are game
+// estimates.
+import {feed,record} from '../../engine/messages.js'
+import {noteConduct} from '../../engine/conduct.js'
+import {CARS,SEATS,seatZ,rowOffset,P} from './track.js'
+
+export const station={
+ aisle:r=>rowOffset(r)+1.25,           // the aisle in front of row r (x)
+ gateZ:-2.95,cornerZ:-7.4,walkZ:-8.6,  // load side: corral gate, corral back, walkway
+ binZ:8.05,exitZ:8.6,                  // exit side: cubbies and the walkway
+ stairs:{load:{top:[-14,-9.6],foot:[-20.5,-9.6]},exit:{top:[-14,9.6],foot:[-20.5,9.6]}},
+ posts:[{x:5.9,z:-3.6},{x:5.9,z:3.6}],  // load and exit attendant posts (front of the train)
+ console:{x:9.45,z:5.15},              // the operator's desk, facing the train
+ front:4.6,rear:-14,half:10.4,P
+}
+export const entry=station.stairs.load.foot
+const spacing=.62
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+// Seats each side checks: the load attendant 1–4, the exit attendant 5–7.
+export const sideSeats=[[0,1,2,3],[4,5,6]]
+export const seatName=k=>'Row '+(Math.floor(k/SEATS)+1)+' seat '+(k%SEATS+1)
+
+export function installPlatform(s){
+ Object.assign(s,{
+  lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
+  walkers:[],binItems:[],lostFound:[],
+  crews:[0,1].map(i=>({side:i,x:station.posts[i].x,z:station.posts[i].z,heading:i?Math.PI:0,path:[],action:null,signal:null,checked:new Set(),player:false,t:0})),
+  op:{x:station.console.x,z:station.console.z,reach:null},
+  playerSide:-1,ai:{wait:0}
+ })
+}
+// Routes are lists of {x,z}. A person walks them at pace.
+function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
+function stepWalk(p,dt,pace=1.15){
+ let left=pace*dt
+ while(left>0&&p.path?.length){
+  const q=p.path[0],d=dist(p,q)
+  if(d<1e-3){p.path.shift();continue}
+  p.heading=Math.atan2(q.x-p.x,q.z-p.z)
+  if(left<d){p.x+=(q.x-p.x)*left/d;p.z+=(q.z-p.z)*left/d;break}
+  p.x=q.x;p.z=q.z;left-=d;p.path.shift()
+ }
+ return !p.path?.length
+}
+export const platformMethods={
+ // ---- Guests.
+ platformStep(dt){
+  this.line?.update(dt,null,SEATS)
+  this.fillLanes()
+  this.gateStep(dt)
+  this.guestStep(dt)
+  this.seatStep(dt)
+  this.crewStep(dt)
+  if(this.role!=='operator'){this.operatorAI(dt);this.aiRelease()}
+ },
+ fillLanes(){
+  if(!this.line||this.closed)return
+  const lane=this.lanes.map((l,r)=>[l.length+this.walkers.filter(w=>w.lane===r&&w.state==='toLane').length,r]).sort((a,b)=>a[0]-b[0])[0]
+  const space=SEATS-lane[0]
+  if(space<1)return
+  const line=this.line
+  // With the standby line empty, Fast Lane guests at the merge walk straight in.
+  const fastOnly=!line.people.length&&!line.overflow.length&&line.fast.length&&line.fast[0].d<=line.fastSlot(0)+.01
+  const n=fastOnly?Math.min(space,line.fast.filter((p,i)=>p.d<=line.fastSlot(i)+.01).length):Math.min(space,Math.max(1,line.staged))
+  if(!fastOnly&&!line.ready(n))return
+  if(fastOnly)line.fastServed+=n
+  for(const p of fastOnly?line.fast.splice(0,n):line.take(n)){
+   const r=lane[1],w={...p,x:entry[0],z:entry[1],heading:Math.PI/2,state:'toLane',lane:r,joinedAt:this.time}
+   w.noBelt=this.random()<.08;w.short=this.random()<.12;w.item=p.bag?(this.random()<.5?'phone':'bag'):this.random()<.05?'phone':null
+   w.keepsItem=!!w.item&&this.random()<.3
+   const a=station.aisle(r),top=station.stairs.load.top
+   go(w,[top,[top[0],station.walkZ],[a,station.walkZ],[a,station.cornerZ-.1]])
+   this.walkers.push(w)
+   this.stats.wait+=Math.max(0,this.line.clock-(p.joined??this.line.clock));this.stats.served++
+  }
+ },
+ laneSpot(r,i){return {x:station.aisle(r),z:station.gateZ-.45-i*spacing}},
+ gateStep(dt){
+  for(let r=0;r<CARS;r++){
+   const want=this.gateCmd[r]?1:0
+   this.gates[r]+=Math.max(-dt*1.6,Math.min(dt*1.6,want-this.gates[r]))
+  }
+ },
+ guestStep(dt){
+  const st=this.stationTrain
+  // Corral guests shuffle to the front.
+  this.lanes.forEach((l,r)=>l.forEach((w,i)=>{
+   const q=this.laneSpot(r,i)
+   if(!w.path?.length&&dist(w,q)>.05)go(w,[[q.x,q.z]])
+   if(stepWalk(w,dt,.9))w.heading=0
+  }))
+  for(const w of [...this.walkers]){
+   const arrived=stepWalk(w,dt,w.assistance?.8:1.15)
+   if(w.state==='toLane'&&arrived){w.state='lane';this.walkers.splice(this.walkers.indexOf(w),1);this.lanes[w.lane].push(w)}
+   else if(w.state==='board'&&arrived){
+    if(w.toBin){w.toBin=false;this.binItems.push({id:w.id,item:w.item,row:w.lane,owner:w.id});w.item=null;w.binned=true
+     go(w,[[station.aisle(w.lane),seatZ(w.seat)]]);continue}
+    const t=st;if(!t){continue}
+    const x=t.seats[w.lane*SEATS+w.seat]
+    if(x.p){continue}
+    x.p=w;w.state='seated';w.sitT=0;this.walkers.splice(this.walkers.indexOf(w),1)
+   }else if(w.state==='leave'&&arrived){
+    if(w.toBin){
+     w.toBin=false
+     const k=this.binItems.findIndex(b=>b.owner===w.id)
+     if(k>=0)this.binItems.splice(k,1)
+     const e=station.stairs.exit
+     go(w,[[w.x,station.exitZ],[e.top[0],e.top[1]],[e.foot[0],e.foot[1]]]);continue
+    }
+    this.walkers.splice(this.walkers.indexOf(w),1)
+   }
+  }
+  for(const p of this.walkers)p.heading??=0
+  // Boarding: an open gate lets its corral walk to the row.
+  if(st&&this.floor>.995&&!this.locked)this.lanes.forEach((l,r)=>{
+   if(this.gates[r]<.9)return
+   while(l.length){
+    const used=new Set([...this.walkers.filter(w=>w.state==='board'&&w.lane===r).map(w=>w.seat)])
+    for(let i=0;i<SEATS;i++)if(st.seats[r*SEATS+i].p)used.add(i)
+    // Fill from the far side; a larger guest takes the middle seat of rows 2 and 3.
+    const w=l[0],big=(w.kg??0)>=98&&r>0&&!used.has(3)
+    let seat=big?3:-1
+    if(seat<0)for(let i=SEATS-1;i>=0;i--)if(!used.has(i)){seat=i;break}
+    if(seat<0)break
+    l.shift();w.state='board';w.seat=seat;w.lane=r
+    const a=station.aisle(r)
+    w.toBin=!!w.item&&!w.keepsItem
+    go(w,[[a,station.gateZ+.2],...(w.toBin?[[a,station.binZ-.35]]:[[a,seatZ(seat)]])])
+    this.walkers.push(w)
+   }
+  })
+ },
+ boardingNow(){return this.walkers.some(w=>w.state==='board')},
+ seatStep(dt){
+  for(const t of this.trains){
+   for(const x of t.seats){
+    const p=x.p
+    // Released vests rise unless held down; riders pull their own down.
+    let target=x.h
+    if(t.phase==='station'&&!x.lock){
+     target=0
+     if(p&&p.state==='seated'){p.sitT+=dt;if(p.sitT>1.4)target=p.short?.86:1}
+    }
+    if(x.push>0){x.push-=dt;target=1}
+    if(x.lock)target=Math.max(target,x.h)
+    x.h+=Math.max(-dt/1.1,Math.min(dt/.7,target-x.h))
+    if(p&&p.state==='seated'&&!x.buckled&&!p.noBelt&&p.sitT>2.6+p.id%3)x.buckled=true
+    if(x.lock&&x.h>.93){const f=this.fault('prox');x.sensed=!(f&&f.seat===t.seats.indexOf(x))}
+    else x.sensed=false
+   }
+  }
+  // Unloading: once unlocked, riders unbuckle and leave toward the exit side.
+  const st=this.stationTrain
+  if(st&&!this.locked&&this.floor>.995)st.seats.forEach((x,k)=>{
+   const p=x.p
+   if(!p||p.state!=='riding'||x.h>.2)return
+   // Each rider unbuckles and stands in their own time.
+   p.standAt??=this.time+.5+this.random()*2.3
+   if(this.time<p.standAt)return
+   p.standAt=null
+   x.buckled=false;x.p=null;x.checked=false
+   const r=Math.floor(k/SEATS),a=station.aisle(r)
+   p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0
+   const bin=this.binItems.find(b=>b.owner===p.id)
+   p.toBin=!!bin
+   const e=station.stairs.exit
+   go(p,bin?[[a,p.z],[a,station.binZ-.35]]:[[a,p.z],[a,station.exitZ],[e.top[0],e.top[1]],[e.foot[0],e.foot[1]]])
+   this.walkers.push(p)
+  })
+ },
+ afterDispatch(t){
+  for(const x of t.seats)if(x.p){x.p.state='riding'}
+  if(!t.seats.some(x=>x.p)&&this.testCycles>0)this.testCycles--
+  this.gateCmd.fill(false)
+  if(this.busySince!=null)this.stats.busyIntervals.push(this.time-this.busySince)
+  this.busySince=this.line&&(this.line.people.length>=CARS*SEATS)?this.time:null
+  this.lastDispatch=this.time
+ },
+ arrivedPlatform(t){for(const c of this.crews){c.signal=null;c.checked.clear()}},
+ signalsReset(){for(const c of this.crews){c.signal=null;c.checked.clear()}},
+ // What the operator cannot see on the PLC but answers for.
+ dispatchChecks(t){
+  const open=t.seats.some(x=>x.p&&(!x.buckled||x.p.item&&x.p.keepsItem))
+  const clear=this.crews.every(c=>c.signal==='clear')
+  if(this.crews.some(c=>c.signal==='stop'))noteConduct(this,'stopIgnored','','operator')
+  else if(!clear)noteConduct(this,'noAllClear','','operator')
+  if(this.playerSide>=0){
+   const mine=t.seats.filter((x,k)=>sideSeats[this.playerSide].includes(k%SEATS))
+   if(mine.some(x=>x.p&&(!x.buckled||x.p.item&&x.p.keepsItem)))noteConduct(this,'missedLoose','','attendant')
+  }else if(open)noteConduct(this,'missedLoose','','operator')
+  if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
+  for(const x of t.seats)if(x.p&&x.p.item&&x.p.keepsItem){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
+ },
+ // ---- Crew.
+ seatSpot(k,side){
+  const r=Math.floor(k/SEATS),i=k%SEATS
+  return {x:station.aisle(r)+.05,z:seatZ(i)+(side?.32:-.32)}
+ },
+ crewStep(dt){
+  const st=this.stationTrain
+  for(const c of this.crews){
+   c.t+=dt
+   if(c.path.length){stepWalk(c,dt,1.45);if(!c.path.length&&c.face!=null)c.heading=c.face}
+   if(c.action){
+    c.action.t+=dt
+    if(c.action.t>=c.action.len){this.finishAction(c);c.action=null}
+   }
+   if(c.player)continue
+   this.crewAI(c,st)
+  }
+ },
+ crewAI(c,st){
+  if(c.action||c.path.length)return
+  const home=station.posts[c.side]
+  const atPost=dist(c,home)<.3
+  if(!st||st.v){if(!atPost)this.walk(c,home.x,home.z,c.side?Math.PI:0);return}
+  // Load side: once the row has unloaded, open each corral gate in turn and
+  // close it behind the last guest to step onto the platform.
+  if(c.side===0&&this.floor>.995&&!this.locked){
+   // A row's gate opens once its riders are off and clear of its aisle.
+   const unloaded=r=>st.seats.slice(r*SEATS,r*SEATS+SEATS).every(x=>!x.p||x.p.state!=='riding')&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.x-station.aisle(r))<1.1&&w.z<2.4)
+   const open=this.gateCmd.findIndex((g,r)=>!g&&!st.opened?.[r]&&this.lanes[r].length&&this.seatsFree(st,r)&&unloaded(r))
+   if(open>=0)return this.reach(c,'gate',open)
+   const shut=this.gateCmd.findIndex((g,r)=>g&&(!this.lanes[r].length||!this.seatsFree(st,r))&&!this.walkers.some(w=>w.state==='board'&&w.lane===r&&w.z<station.gateZ+.6))
+   if(shut>=0)return this.reach(c,'gate',shut)
+  }
+  if(!this.locked){if(!atPost)this.walk(c,home.x,home.z,c.side?Math.PI:0);return}
+  if(this.boardingNow()||!st.unlocked)return
+  // After the lock: push each vest, check the belt, then the thumbs up.
+  for(let r=0;r<CARS;r++)for(const i of sideSeats[c.side]){
+   const k=r*SEATS+i
+   if(c.checked.has(k))continue
+   return this.reach(c,'check',k)
+  }
+  // The thumbs up goes overhead from where the last check ended, facing the booth.
+  if(c.signal!=='clear'&&!this.gateCmd.some(Boolean)){c.signal='clear';c.heading=Math.atan2(station.console.x-c.x,station.console.z-c.z);this.event('thumb')}
+ },
+ seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++)if(!t.seats[r*SEATS+i].p)n++;return n},
+ walk(c,x,z,face){c.path=[{x,z}];c.face=face??null},
+ // Walk to a gate or a seat, then act.
+ reach(c,kind,k){
+  const spot=kind==='gate'?{x:station.aisle(k)+.75,z:station.gateZ+.35}:this.seatSpot(k,c.side)
+  if(dist(c,spot)>.12){this.walk(c,spot.x,spot.z,-Math.PI/2);return}
+  c.heading=-Math.PI/2
+  c.action={kind,k,t:0,len:kind==='gate'?.8:.45}
+ },
+ finishAction(c){
+  const a=c.action,st=this.stationTrain
+  if(a.kind==='gate'){this.gateCmd[a.k]=!this.gateCmd[a.k];if(this.gateCmd[a.k]&&st)(st.opened??=[])[a.k]=true;this.event('gate');return}
+  if(a.kind==='check'&&st){
+   const x=st.seats[a.k]
+   x.push=.8
+   if(x.p&&!x.buckled){x.buckled=true;if(!c.player)feed(this,seatName(a.k)+' · belt fastened by the attendant.',{who:c.side?'Exit':'Load'})}
+   if(x.p&&x.p.item&&x.p.keepsItem){this.binItems.push({id:x.p.id,item:x.p.item,owner:x.p.id});x.p.item=null;x.p.keepsItem=false;x.p.binned=true}
+   c.checked.add(a.k);x.checked=true;this.event('check')
+  }
+ },
+ // ---- Player attendant.
+ attendantAction(kind,k){
+  const c=this.crews[this.playerSide];if(!c||c.action)return false
+  if(kind==='gate'){
+   const spot={x:station.aisle(k)+.75,z:station.gateZ+.35}
+   if(dist(c,spot)>1.6)return false
+   if(!this.gateCmd[k]&&this.trains.some(t=>t.phase==='advance'))noteConduct(this,'gateMoving','','attendant')
+   c.action={kind,k,t:0,len:.9};return true
+  }
+  if(kind==='check'){
+   const st=this.stationTrain;if(!st||!this.locked)return false
+   const spot=this.seatSpot(k,c.side)
+   if(dist(c,spot)>1.2)return false
+   c.action={kind,k,t:0,len:.55};return true
+  }
+  return false
+ },
+ signal(kind){
+  const c=this.crews[this.playerSide];if(!c)return
+  if(kind==='clear'){
+   const mine=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[c.side])mine.push(r*SEATS+i)
+   if(mine.some(k=>!c.checked.has(k)))noteConduct(this,'prematureClear','','attendant')
+  }
+  c.signal=kind;this.event('thumb')
+ },
+ // ---- Simulated operator.
+ operatorAI(dt){
+  const ai=this.ai,d=this.desk
+  ai.wait-=dt;if(ai.wait>0)return
+  ai.wait=.6+this.random()*.5
+  // Someone else's E-stop: the operator finds out why before pulling it out.
+  if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>10&&!this.activeFaults.length){this.press('estop');ai.estopAt=null;ai.wait=2}return}
+  if(this.latched){this.press('estopReset');ai.wait=1.5;return}
+  if(this.alarms.length&&!this.activeFaults.some(f=>f.needsTech)){this.press('ack');return}
+  if(this.activeFaults.some(f=>f.needsTech))return
+  if(this.alarms.length){this.press('ack');return}
+  if(d.mode!=='auto'){this.turn('mode','auto');return}
+  if(d.bypass){this.turn('bypass',false);return}
+  if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold'))this.press('rideStart');return}
+  if(this.run&&!this.liftRun){this.press('liftStart');return}
+  const st=this.stationTrain
+  if(!st||st.v)return
+  const riders=st.seats.some(x=>x.p&&x.p.state==='riding')
+  // An empty train still goes when riders wait behind it (and on test runs).
+  const send=this.testing||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
+  const waiting=this.lanes.some(l=>l.length)||this.walkers.some(w=>w.state==='board')
+  if(this.floor<.005&&this.floorCmd===0&&!st.unlocked&&(riders||waiting||send)){this.press('platformExtend');return}
+  if(this.floor>.995&&this.locked&&!st.unlocked&&(riders||waiting||send)){this.press('unlockAll');ai.wait=2;return}
+  // A weather hold: guests already seated are asked to step off.
+  if(this.weatherHold&&!this.locked&&this.floor>.995)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
+  if(!this.locked){
+   const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6)&&!this.gateCmd.some(Boolean)
+   const seated=st.seats.every(x=>!x.p||x.p.sitT>3)
+   // Lock once nobody is still to come from a corral this train.
+   const toCome=this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
+   if(settled&&seated&&!toCome&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.press('lockAll');ai.wait=1}
+   return
+  }
+  if(!st.unlocked||!this.crews.every(c=>c.signal==='clear'))return
+  if(st.seats.some(x=>!x.sensed))return
+  if(this.floor>.005){if(this.floorCmd!==0)this.press('platformRetract');return}
+  if(this.dispatchReady){d.dispatchL=d.dispatchR=true;ai.release=this.time+.5;this.ai.wait=.4}
+ },
+ aiRelease(){if(this.role!=='operator'&&this.ai.release&&this.time>this.ai.release){this.desk.dispatchL=this.desk.dispatchR=false;this.ai.release=null}}
+}

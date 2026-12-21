@@ -1,0 +1,438 @@
+// Iron Menace: the modelled track against the published figures, the
+// station-lift-brake run cycle with two trains, the desk's interlocks, stops,
+// resets, faults, the manual and transfer modes and the attendant's post.
+import assert from 'node:assert/strict'
+let seed=29
+Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const T=await import('./rides/iron-menace/track.js')
+const {newShift}=await import('./rides/iron-menace/shift.js')
+const {holdTime,windLimit}=await import('./rides/iron-menace/sim.js')
+const {sideSeats}=await import('./rides/iron-menace/platform.js')
+const {codes}=await import('./engine/conduct.js')
+const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
+const dt=.05
+// Run until each(s) is true; true if it happened within sec.
+const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);s.events.length=0;if(each&&each(s))return true}return false}
+const count=(s,sec,name,until)=>{let n=0;for(let t=0;t<sec;t+=dt){s.tick(dt);n+=s.events.filter(e=>e===name).length;s.events.length=0;if(until?.(s))break}return n}
+const last=s=>s.history[0]?.message
+const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
+
+// ---- Track.
+{
+ assert(T.check(),'station at x 0')
+ let top=0;for(let s=0;s<=T.L;s+=.05)top=Math.max(top,T.at(s).y)
+ assert(near(top,161.67*T.FT-.3,.05),'crest just under the published 161.67 ft maximum: '+top.toFixed(2))
+ assert(T.at(T.L).y<T.dropEndY+.01&&near(T.at(T.L-1).a,-95*Math.PI/180,1e-9),'the drop leaves the model at 95°')
+ assert(near(T.L+T.courseLength,2169*T.FT,1e-6),'modelled plus omitted course is 2,169 ft')
+ assert(T.L>250&&T.L<275,'about 262 m modelled')
+ // Continuous position and pitch.
+ for(let s=.01;s<T.L;s+=.25){const a=T.at(s-.01),b=T.at(s+.01);assert(Math.hypot(b.x-a.x,b.y-a.y)<.0201&&Math.abs(b.a-a.a)<.01,'continuous at '+s)}
+ // The station is level; the hold brake is level and right at the crest.
+ for(const z of ['table','approach','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
+ assert(near(T.at(T.marks.hold-6).a,0,1e-9)&&T.at(T.marks.hold-6).y>48.5,'hold brake level at the top')
+ // The front car hangs over the edge at the hold.
+ const front=T.at(T.carS(T.marks.hold)[0]).a*180/Math.PI
+ assert(front< -30&&front> -45,'front car pitched over the drop: '+front.toFixed(1))
+ // Blocks tile the modelled track with no gaps.
+ for(let i=1;i<T.blocks.length;i++)assert(near(T.blocks[i].from,T.blocks[i-1].to,1e-9),'blocks adjoin')
+ assert(T.blocks[0].from===0&&T.blocks.at(-1).to===T.L)
+ // The omitted course runs about as long as the published ride allows.
+ const ct=T.courseTime(22)
+ assert(ct>15&&ct<35,'course time '+ct.toFixed(1))
+}
+
+// ---- A full shift with the simulated crew: two trains, never two in a block.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:7})
+ const gaps=[];let lastAt=null,minGap=1e9,seen=new Set()
+ for(let t=0;t<1800;t+=dt){
+  s.tick(dt)
+  for(const e of s.events){if(e==='dispatch'){if(lastAt!=null)gaps.push(s.time-lastAt);lastAt=s.time}seen.add(e)}
+  s.events.length=0
+  // Block separation on the modelled track.
+  const on=s.trains.filter(x=>!['course','storage'].includes(x.phase))
+  if(on.length===2){
+   const [a,b]=on
+   for(const blk of T.blocks.slice(0,-1)){
+    const inA=T.carS(a.s).some(c=>c>=blk.from&&c<blk.to),inB=T.carS(b.s).some(c=>c>=blk.from&&c<blk.to)
+    assert(!(inA&&inB),'two trains in '+blk.id+' at '+s.time.toFixed(1))
+   }
+   minGap=Math.min(minGap,Math.abs(a.s-b.s))
+  }
+  // Nothing moves in the station with the floor out or restraints open.
+  for(const x of s.trains)if(x.v>.01&&T.carS(x.s).some(c=>c>T.zones.table[1]&&c<T.zones.station[1])){
+   assert(s.floor<.005,'train moving with the floor out')
+   if(x.phase==='depart')assert(x.seats.every(q=>q.sensed),'dispatch with an unlocked restraint')
+  }
+ }
+ assert(minGap>T.trainLength,'trains never overlap')
+ assert(s.cycles>=15,'cycles in 30 min: '+s.cycles)
+ assert.equal(s.riders,s.cycles*21,'full trains with a long line')
+ const mean=gaps.slice(2).reduce((a,b)=>a+b,0)/(gaps.length-2)
+ assert(mean>75&&mean<115,'dispatch interval '+mean.toFixed(1))
+ assert.equal(s.conduct.length,0,'the simulated crew earns no conduct')
+ for(const e of ['dispatch','chainStart','hold','holdOpen','drop','course','return','brakeClose','advance','arrive','floor','lock','unlock','gate','check','thumb'])assert(seen.has(e),'event '+e)
+ assert(s.stats.served>0&&s.stats.busyIntervals.length>3)
+ // Riders went to the cubbies with loose articles and got them back.
+ assert(s.history.some(h=>h.message==='DISPATCH'))
+}
+
+// ---- The player's cycle at the desk: the order the interlocks demand.
+function operatorShift(o={}){
+ const s=newShift({role:'operator',hour:12,crowd:1.3,seed:11,...o})
+ return s
+}
+function loadAndDispatch(s){
+ const st=s.stationTrain
+ assert(st,'a train in the station')
+ assert.equal(s.press('platformRetract'),false)
+ // Floor out, then unlock.
+ assert.equal(s.press('unlockAll'),false,'unlock refused with the floor retracted')
+ assert.match(last(s),/PLATFORM NOT EXTENDED/)
+ assert(s.press('platformExtend'))
+ assert(run(s,5,s=>s.floor>.995),'floor extends')
+ assert(s.press('unlockAll'))
+ // The crew unloads and loads; lock once everyone is seated.
+ assert(run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r))&&st.seats.some(x=>x.p)),'boarded')
+ assert(s.press('platformRetract')===false,'retract refused with restraints open')
+ assert.match(last(s),/RESTRAINTS NOT LOCKED/)
+ assert(s.press('lockAll'))
+ assert(run(s,60,s=>s.crews.every(c=>c.signal==='clear')),'both thumbs up')
+ assert(st.seats.every(x=>x.sensed),'every restraint proven locked')
+ // Dispatch refused with the floor still out.
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.5);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.equal(st.phase,'station');assert.match(last(s),/DISPATCH REFUSED · PLATFORM NOT RETRACTED/)
+ assert(s.press('platformRetract'))
+ assert(run(s,5,s=>s.floor<.005))
+ // One hand is not enough.
+ s.press('dispatchL',true);run(s,1);s.press('dispatchL',false)
+ assert.equal(st.phase,'station','one button does not dispatch')
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert(['depart','lift'].includes(st.phase),'dispatched: '+st.phase)
+ return st
+}
+{
+ const s=operatorShift()
+ assert.equal(s.press('dispatchL',true)&&s.press('dispatchR',true),true);run(s,.5);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.match(last(s),/DISPATCH REFUSED · RIDE NOT STARTED/,'nothing moves before RIDE START')
+ assert(s.press('rideStart'));assert(s.liftRun,'auto starts the chain with the ride')
+ const first=loadAndDispatch(s)
+ // The waiting train comes in once the departing train clears the station.
+ const second=s.trains.find(t=>t!==first)
+ assert(run(s,60,()=>second.phase==='station'),'second train into the station')
+ assert(first.s>T.zones.station[1],'first train out of the station block first')
+ // The first reaches the hold, waits its three seconds, then drops.
+ assert(run(s,60,()=>first.phase==='hold'))
+ const held=s.time
+ assert(run(s,10,()=>first.phase==='drop'))
+ assert(near(s.time-held,holdTime,.11),'held '+(s.time-held).toFixed(2)+' s')
+ assert(run(s,60,()=>first.phase==='br2Hold'),'back on the final brake')
+ assert.equal(s.cycles,0,'a cycle counts at the unload')
+ loadAndDispatch(s)
+ assert(run(s,60,()=>first.phase==='station'));assert.equal(s.cycles,1)
+ assert.equal(s.conduct.length,0)
+}
+
+// ---- Interlocks and refusals.
+{
+ const s=operatorShift();s.press('rideStart')
+ // Wind over the limit inhibits dispatch (the PLC reads the anemometer).
+ loadAndDispatchUntilReady(s)
+ s.updateDay=()=>{};s.sharedWind=windLimit+5
+ assert(s.inhibits.includes('HIGH WIND'))
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.equal(s.stationTrain?.phase,'station');assert.match(last(s),/HIGH WIND/)
+ s.sharedWind=10
+ // An alarm must be acknowledged before dispatch.
+ s.alarm('TEST ALARM')
+ assert(s.inhibits.includes('ALARM NOT ACKNOWLEDGED'))
+ assert(s.press('ack'));assert(!s.inhibits.includes('ALARM NOT ACKNOWLEDGED'))
+ // Maintenance bypass blocks auto dispatch.
+ s.turn('bypass',true);assert(s.inhibits.includes('MAINT BYPASS ON'));s.turn('bypass',false)
+ assert(s.dispatchReady,'ready: '+s.inhibits.join())
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ const gone=s.trains.find(t=>t.phase==='depart'||t.phase==='lift');assert(gone,s.history.slice(0,4).map(h=>h.message).join(' / ')+' '+s.trains.map(t=>t.phase))
+ // The next train is in the station while the first is on the lift: the
+ // lift is occupied, so no dispatch until it clears the hold.
+ assert(run(s,60,s=>!!s.stationTrain))
+ assert(s.inhibits.includes('LIFT OCCUPIED'))
+ // No train in the station: lock and extend are refused.
+ const q=quiet({role:'operator'});q.press('rideStart')
+ q.trains[0].phase='br2Hold';q.trains[0].s=T.marks.br2;q.trains[1].phase='br1Hold';q.trains[1].s=T.marks.br1
+ assert.equal(q.press('platformExtend'),false);assert.match(last(q),/NO TRAIN IN STATION/)
+ assert.equal(q.press('lockAll'),false)
+ assert(q.inhibits.includes('NO TRAIN IN STATION'))
+}
+function loadAndDispatchUntilReady(s){
+ const st=s.stationTrain
+ s.press('platformExtend');run(s,5,s=>s.floor>.995);s.press('unlockAll')
+ run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&st.seats.some(x=>x.p)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r)))
+ s.press('lockAll');run(s,60,s=>s.crews.every(c=>c.signal==='clear'))
+ s.press('platformRetract');run(s,5,s=>s.floor<.005)
+}
+
+// ---- Conduct: dispatching without both thumbs up.
+{
+ const s=operatorShift();s.press('rideStart')
+ const st=s.stationTrain
+ s.press('platformExtend');run(s,5,s=>s.floor>.995);s.press('unlockAll')
+ run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.some(x=>x.p)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r)))
+ s.press('lockAll')
+ // Restraints proven locked once each is pushed; dispatch before the signals.
+ for(const x of st.seats){x.h=1}
+ run(s,.2)
+ s.press('platformRetract');run(s,5,s=>s.floor<.005)
+ if(s.crews.every(c=>c.signal==='clear'))s.crews[0].signal=null
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert(['depart','lift'].includes(st.phase))
+ assert(s.conduct.some(c=>c.code==='noAllClear'),'no all clear noted')
+}
+
+// ---- RIDE STOP: moves under way finish at their stopping points.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
+ assert(run(s,400,s=>s.trains.some(t=>t.phase==='lift'&&t.s>T.zones.chain[0]+15)))
+ s.role='operator';s.handover('operator')
+ const lift=s.trains.find(t=>t.phase==='lift')
+ assert(s.press('rideStop'))
+ assert(s.stopping)
+ assert(run(s,60,()=>lift.phase==='hold'),'the lift carries on to the hold')
+ run(s,8)
+ assert.equal(lift.phase,'hold','no drop during a ride stop')
+ assert(run(s,60,s=>!s.run),'the ride stops once everything is at a stopping point')
+ assert.match(s.history.find(h=>/RIDE STOPPED/.test(h.message)).message,/RIDE STOP PRESSED/)
+ assert(!s.liftRun)
+ // Nothing dispatches while stopped.
+ assert(s.inhibits.includes('RIDE NOT STARTED'))
+ // RIDE START resumes: the hold releases.
+ assert(s.press('rideStart'))
+ assert(run(s,10,()=>lift.phase==='drop'),'drop after the restart')
+}
+
+// ---- E-STOP: everything stops where it is and latches.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
+ assert(run(s,400,s=>s.trains.some(t=>t.phase==='lift'&&t.s>T.zones.chain[0]+15)))
+ s.handover('operator')
+ const lift=s.trains.find(t=>t.phase==='lift'),at=lift.s
+ assert(s.press('estop'))
+ assert(s.desk.estop&&s.latched&&!s.run&&!s.chainOn)
+ assert.equal(lift.phase,'stopped')
+ run(s,5)
+ assert(lift.v===0&&lift.s-at<1,'stopped on the lift within a metre')
+ assert.equal(s.press('rideStart'),false,'RIDE START refused while pressed')
+ assert.equal(s.press('estopReset'),false,'reset refused while pressed');assert.match(last(s),/E-STOP STILL PRESSED/)
+ assert(s.press('estop'),'pull out');assert(!s.desk.estop&&s.latched)
+ assert.equal(s.press('rideStart'),false,'RIDE START refused until reset')
+ assert(s.press('estopReset'));assert(!s.latched)
+ assert(s.press('rideStart'))
+ assert.equal(lift.phase,'lift','resumes the climb')
+ assert(run(s,60,()=>lift.phase==='hold'))
+ // An E-stop while a train advances into the station stops it short.
+ const t=s.trains.find(x=>x!==lift)
+ run(s,200,()=>t.phase==='advance'&&t.s>T.zones.approach[0])
+ if(t.phase==='advance'){
+  s.press('estop');run(s,3)
+  assert(t.phase==='stopped'&&t.v===0)
+  s.press('estop');s.press('estopReset');s.press('rideStart')
+  assert(run(s,40,()=>t.phase==='station'),'arrives after the reset')
+ }
+}
+
+// ---- Faults: a lift motor overload stops the ride until maintenance clears it.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
+ assert(run(s,400,s=>s.trains.some(t=>t.phase==='lift'&&t.s>T.zones.chain[0]+5)))
+ s.handover('operator')
+ s.addFault({id:'lift',text:'LIFT MOTOR OVERLOAD',stop:'estop',needsTech:true})
+ assert(!s.run&&s.trains.some(t=>t.phase==='stopped'))
+ assert(s.alarms.length)
+ assert.equal(s.press('rideStart'),false)
+ s.press('ack')
+ assert(s.fault('lift'),'acknowledge does not clear a fault that needs maintenance')
+ run(s,.2)
+ assert(s.radio.some(m=>/Maintenance to Iron Menace/.test(m.text)))
+ assert(run(s,300,s=>!s.fault('lift')?.needsTech),'maintenance clears it')
+ s.press('estopReset')
+ assert(s.press('ack'));assert(!s.fault('lift'))
+ assert(s.press('rideStart'))
+ assert(run(s,60,s=>s.trains.some(t=>t.phase==='hold')))
+}
+
+// ---- A seat prox fault: one restraint never proves locked.
+{
+ const s=operatorShift();s.press('rideStart')
+ const st=s.stationTrain
+ s.press('platformExtend');run(s,5,s=>s.floor>.995);s.press('unlockAll')
+ run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.some(x=>x.p)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r)))
+ s.press('lockAll')
+ s.addFault({id:'prox',text:'ROW 2 SEAT 4 LOCK PROX',stop:false,needsTech:true,seat:10})
+ run(s,60,s=>s.crews.every(c=>c.signal==='clear'))
+ assert(!st.seats[10].sensed&&st.seats.filter(x=>x.sensed).length===20)
+ assert(s.inhibits.includes('1 RESTRAINT NOT LOCKED'))
+ assert.equal(s.press('platformRetract'),false)
+}
+
+// ---- Manual: RIDE START leaves the chain off; the hold waits for DROP START.
+{
+ const s=quiet({role:'operator'})
+ assert(s.turn('mode','manual'))
+ assert(s.press('rideStart'));assert(!s.liftRun,'manual: chain waits for LIFT START')
+ const st=s.stationTrain
+ // An empty test train, restraints closed by the crew's checks.
+ s.press('platformExtend');run(s,5,s=>s.floor>.995);s.press('unlockAll');run(s,3);s.press('lockAll')
+ for(const c of s.crews)for(let r=0;r<3;r++)for(const i of sideSeats[c.side])c.checked.add(r*7+i)
+ for(const x of st.seats)x.h=1
+ run(s,.2)
+ s.crews.forEach(c=>c.signal='clear')
+ assert(s.press('platformRetract'));run(s,5,s=>s.floor<.005)
+ assert(s.inhibits.includes('LIFT STOPPED'))
+ assert.equal(s.press('dropStart'),false)
+ assert(s.press('liftStart'));assert(s.chainOn)
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert(['depart','lift'].includes(st.phase),'manual dispatch: '+st.phase+' '+s.history.slice(0,3).map(h=>h.message).join(' / '))
+ // LIFT STOP halts the train on the lift; LIFT START carries on.
+ run(s,15);assert.equal(st.phase,'lift')
+ s.press('liftStop');run(s,3);assert(st.v<.01,'held on the chain')
+ s.press('liftStart')
+ assert(run(s,60,()=>st.phase==='hold'))
+ run(s,holdTime+3);assert.equal(st.phase,'hold','manual: no automatic release')
+ assert(s.press('dropStart'))
+ assert(run(s,5,()=>st.phase==='drop'))
+ // The waiting train advances only on ADVANCE & DISPATCH in manual.
+ const w=s.trains.find(t=>t!==st)
+ run(s,5);assert.equal(w.phase,'br2Hold')
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.equal(w.phase,'advance')
+ assert(run(s,60,()=>w.phase==='station'))
+ // In auto DROP START is refused: the PLC releases the hold.
+ const a=quiet({role:'operator'});a.press('rideStart')
+ a.trains[0].phase='hold';a.trains[0].s=T.marks.hold;a.trains[0].heldAt=a.time
+ assert.equal(a.press('dropStart'),false);assert.match(last(a),/AUTO RELEASES/)
+}
+
+// ---- Bypass in manual: an empty train goes with restraints open; riders are a conduct event.
+{
+ const s=quiet({role:'operator'})
+ s.turn('mode','manual');s.press('rideStart');s.press('liftStart')
+ const st=s.stationTrain
+ s.press('platformExtend');run(s,5,s=>s.floor>.995);s.press('unlockAll');run(s,3)
+ assert.equal(s.press('platformRetract'),false)
+ s.turn('bypass',true)
+ assert(s.press('platformRetract'),'bypass: retract with restraints open')
+ run(s,5,s=>s.floor<.005)
+ s.crews.forEach(c=>c.signal='clear')
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert(['depart','lift'].includes(st.phase))
+ assert(!s.conduct.some(c=>c.code==='bypassRiders'),'empty train: no conduct')
+ assert(codes.bypassRiders)
+}
+
+// ---- Transfer: the waiting train goes to storage on the table.
+{
+ const s=quiet({role:'operator'})
+ s.press('rideStart')
+ assert(s.turn('mode','manual'));assert(s.turn('mode','transfer'),'transfer with both trains home')
+ assert(s.inhibits.includes('TRANSFER MODE'))
+ const w=s.waiting
+ assert.equal(s.hmi('tableStorage'),false);assert.match(last(s),/HOLD HMI ENABLE/)
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.equal(w.phase,'toTable')
+ s.press('hmiEnable',true)
+ // The table cannot move with the train part way on.
+ run(s,60,()=>w.s>T.zones.table[0]-3&&w.s<T.zones.table[0])
+ if(w.phase==='toTable')assert.equal(s.hmi('tableStorage'),false)
+ assert(run(s,60,()=>w.phase==='table'))
+ assert(s.hmi('tableStorage'))
+ assert.equal(s.hmi('trainIn'),false,'table still moving')
+ assert(run(s,15,s=>s.table.pos>.995))
+ assert(s.hmi('trainIn'))
+ assert(run(s,20,()=>w.phase==='storage'))
+ assert(s.hmi('tableRide'));assert(run(s,15,s=>s.table.pos<.005))
+ s.press('hmiEnable',false)
+ assert.equal(s.sensed.trains,1,'one train on the circuit')
+ // Back to auto: one-train operation.
+ s.turn('mode','auto')
+ assert(!s.inhibits.includes('TRANSFER MODE'))
+ // And out again.
+ s.turn('mode','manual');s.turn('mode','transfer');s.press('hmiEnable',true)
+ s.hmi('tableStorage');run(s,15,s=>s.table.pos>.995)
+ assert(s.hmi('trainOut'));assert(run(s,20,()=>w.phase==='table'))
+ s.hmi('tableRide');run(s,15,s=>s.table.pos<.005)
+ assert(s.stationTrain,'the station is occupied')
+ s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
+ assert.match(last(s),/STATION OCCUPIED/)
+ // Transfer mode is refused with a train on the circuit.
+ const c=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
+ run(c,400,s=>s.trains.some(t=>t.phase==='lift'))
+ c.handover('operator')
+ assert(c.turn('mode','manual'))
+ assert.equal(c.turn('mode','transfer'),false);assert.match(last(c),/TRAIN ON THE CIRCUIT/)
+}
+
+// ---- The attendant's post: gates, checks and the thumbs up.
+{
+ const s=newShift({role:'attendant',hour:12,crowd:1.3,seed:13})
+ assert.equal(s.playerSide,0);assert(s.crews[0].player)
+ // The simulated operator extends and unlocks; nobody boards until the player opens a gate.
+ assert(run(s,30,s=>s.floor>.995&&!s.locked))
+ run(s,15)
+ assert(!s.boardingNow()&&s.lanes.some(l=>l.length),'guests wait at closed gates')
+ // Walk to the row 1 gate and open it.
+ const c=s.crews[0],spot=(r)=>({x:2.5+(1-r)*2.55,z:-2.6})
+ const go=(x,z)=>{c.x=x;c.z=z}
+ for(let r=0;r<3;r++){
+  go(spot(r).x,spot(r).z)
+  assert(s.attendantAction('gate',r),'gate '+r)
+  run(s,1)
+ }
+ assert(s.gateCmd.every(Boolean))
+ assert(run(s,60,s=>s.boardingNow()))
+ assert(run(s,90,s=>!s.boardingNow()&&s.lanes.every(l=>!l.length||true)&&s.stationTrain.seats.filter(x=>x.p).length>=7))
+ run(s,30,s=>!s.boardingNow())
+ for(let r=0;r<3;r++){go(spot(r).x,spot(r).z);s.attendantAction('gate',r);run(s,1)}
+ assert(!s.gateCmd.some(Boolean),'gates closed')
+ // A thumbs up before the checks is a conduct event.
+ assert(run(s,30,s=>s.locked))
+ s.signal('clear')
+ assert(s.conduct.some(c=>c.code==='prematureClear'))
+ s.crews[0].signal=null
+ // Check each of the player's seats.
+ const st=s.stationTrain
+ for(let r=0;r<3;r++)for(const i of sideSeats[0]){
+  const k=r*7+i,p=s.seatSpot(k,0);go(p.x,p.z)
+  assert(s.attendantAction('check',k),'check '+k)
+  run(s,.7)
+ }
+ assert(sideSeats[0].every(i=>[0,1,2].every(r=>c.checked.has(r*7+i))))
+ s.signal('clear')
+ assert(run(s,30,()=>['depart','lift'].includes(st.phase)),'the operator dispatches on both signals')
+ assert(!s.conduct.some(c=>c.code==='missedLoose'),'checked seats leave no open belt')
+}
+
+// ---- Determinism: the same seed gives the same shift.
+{
+ const a=newShift({role:'staff',hour:12,crowd:1.2,seed:42}),b=newShift({role:'staff',hour:12,crowd:1.2,seed:42})
+ run(a,600);run(b,600)
+ assert.equal(a.cycles,b.cycles);assert.equal(a.riders,b.riders)
+ assert.deepEqual(a.trains.map(t=>t.s.toFixed(4)),b.trains.map(t=>t.s.toFixed(4)))
+}
+
+// ---- Closing: the last train unloads and the station closes.
+{
+ const s=newShift({role:'staff',hour:21.8,crowd:.4,seed:9})
+ assert(run(s,3*3600,s=>s.dayDone),'closed for the day')
+ assert(s.closed&&s.stationTrain&&!s.trains.some(t=>t.seats.some(x=>x.p)))
+}
+console.log('iron menace ok')
+// ---- A weather hold: the crew stops loading and the riders step off.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:7})
+ run(s,200,s=>s.stationTrain&&s.stationTrain.seats.filter(x=>x.p?.state==='seated').length>5&&!s.locked)
+ s.weatherHold={since:s.time,closedBefore:false};s.closed=true
+ const st=s.stationTrain
+ assert(run(s,60,()=>!st.seats.some(x=>x.p)),'guests step off in a weather hold')
+ run(s,60)
+ assert(!['depart','lift'].includes(st.phase)||!st.seats.some(x=>x.p),'no loaded dispatch in a hold')
+ console.log('iron menace weather ok')
+}
