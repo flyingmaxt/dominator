@@ -145,6 +145,8 @@ export function view(canvas){
  const wood=weather(new T.MeshStandardMaterial({map:woodTex,roughness:.92}),{scale:.4,amount:.1,grime:[.3,.25,.2],seed:4})
  const roofM=new T.MeshStandardMaterial({map:rustRoof,roughness:.75,metalness:.35,side:T.DoubleSide})
  const deck=new T.MeshStandardMaterial({map:diamondTex,roughness:.55,metalness:.6})
+ const floorTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#bdb5a6';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=150+rnd()*60|0;g.fillStyle=`rgba(${v},${v-6},${v-16},.22)`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*6,1+rnd()*3)}for(let i=0;i<60;i++){g.fillStyle=`rgba(70,60,48,${.04+rnd()*.06})`;g.fillRect(rnd()*w,rnd()*h,10+rnd()*60,6+rnd()*30)}},true)
+ const painted=worldMapped(new T.MeshStandardMaterial({map:floorTex,roughness:.82,metalness:.05}),2.2)
  const galv=new T.MeshStandardMaterial({map:grating,roughness:.6,metalness:.6,transparent:true,alphaTest:.1})
  const yellow=M(0xf0b61c,.45,.2),black=M(0x141518,.6,.1,null),red=M(0xc8121d,.42,.1,null)
 
@@ -223,14 +225,17 @@ export function view(canvas){
   const o=B(calipers,0x3a3d40,q.x,q.y,q.z,.9,.36,.14);o.rotation.z=f.a
  }
  batch(calipers)
- const tyres=[],tyreGeo=new T.CylinderGeometry(.2,.2,.16,20).rotateX(pi/2)
+ // Drive tyres in pairs lying flat either side of the fin under the cars
+ // (the station photographs show their faces from above).
+ const tyres=[],tyreGeo=new T.CylinderGeometry(.2,.2,.15,22),hubGeo=new T.CylinderGeometry(.09,.09,.02,14)
  const tyreM=new T.MeshStandardMaterial({color:0x121314,roughness:.85}),hubM=M(0x8c8f92,.4,.7,null)
  for(let s=zones.br2[1];s<zones.chain[0]+1;s+=1.35){
   if(s>tableA-.5&&s<tableB+.5)continue
   const f=frameAt(s)
   for(const side of [-1,1]){
-   const q=f.p.clone().addScaledVector(f.n,-.3).setZ(side*.14)
-   const tyre=new T.Mesh(tyreGeo,tyreM);tyre.position.copy(q);tyre.rotation.z=f.a;tyre.castShadow=true;trackGroup.add(tyre)
+   const q=f.p.clone().addScaledVector(f.n,-.3).setZ(side*.22)
+   const tyre=new T.Mesh(tyreGeo,tyreM);tyre.position.copy(q);tyre.rotation.order='ZYX';tyre.rotation.z=f.a;tyre.castShadow=true;trackGroup.add(tyre)
+   const hub=new T.Mesh(hubGeo,hubM);hub.position.set(0,.085,0);tyre.add(hub)
    tyres.push({mesh:tyre,s,side})
   }
  }
@@ -369,7 +374,7 @@ export function view(canvas){
   // Deck either side of the track channel, on a block plinth.
   const deckTop=P
   for(const side of [-1,1]){
-   const o=new T.Mesh(new T.BoxGeometry(sx1-sx0,.3,sz-pit),deck);deck.map.repeat.set(1,1)
+   const o=new T.Mesh(new T.BoxGeometry(sx1-sx0,.3,sz-pit),painted)
    o.position.set((sx0+sx1)/2,deckTop-.15,side*(pit+sz)/2);o.receiveShadow=true;g.add(o)
    B(g,0x8b8579,(sx0+sx1)/2,(deckTop-.3)/2,side*(pit+sz)/2,sx1-sx0,deckTop-.3,sz-pit)
   }
@@ -678,10 +683,11 @@ export function view(canvas){
     B(car,M(0x2c2d2f,.5,.6,null),x,.02,side*gauge,.42,.34,.2)
     const w=new T.Mesh(new T.CylinderGeometry(.13,.13,.1,14),M(0x222324,.7,.2,null));w.rotation.x=pi/2;w.position.set(x,.08,side*(gauge+.12));car.add(w)
    }
-   B(car,M(0xb9bcbf,.35,.8,null),-.4,-.05,0,1.6,.3,.03)
+   B(car,M(0xb9bcbf,.35,.8,null),-.4,-.24,0,1.8,.36,.035)   // drive fin
    // Seat beam across the car and the yellow floor tray behind the seats.
    B(car,yellow,seatX+.05,floorLocal-.02,0,.42,.16,4.5)
    if(k<CARS-1)B(car,yellow,seatX-.95,floorLocal-.03,0,1.6,.05,4.55)
+   else B(car,yellow,seatX-.4,floorLocal-.03,0,.55,.05,4.55)
    for(const side of [-1,1]){const tip=B(car,0xe46a1c,seatX-.2,floorLocal+.01,side*2.3,.36,.08,.1)}
    // Number plate.
    const seats=[]
@@ -821,7 +827,7 @@ export function view(canvas){
   for(const f of fans)f.rotation.y+=ms/1000*3
   for(const ty of tyres){
    const near=s.trains.find(x=>x.v>.05&&Math.abs(x.s-ty.s)<4)
-   if(near)ty.mesh.rotation.y+=ty.side*near.v*ms/1000/.3
+   if(near)ty.mesh.rotation.y+=ty.side*near.v*ms/1000/.2
   }
   // Floor flaps: flat when extended, hanging when retracted.
   for(const f of flaps)f.hinge.rotation.x=-f.side*(1-s.floor)*1.45
