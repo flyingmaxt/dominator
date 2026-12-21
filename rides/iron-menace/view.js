@@ -707,46 +707,77 @@ export function view(canvas){
   }
   return loft(rings)
  }
- // The red shell, from the close-ups of the seat backs on the lift
- // (bkBCe42T1CA): a narrow hood with a rounded top over the headrest; broad
- // shoulder wings with a flat top and rounded outer corners; a raised spine
- // that narrows from the hood down to two holes; side facets sloping
- // forward to the edges; and below a shallow chevron waist line a recessed
- // apron that tucks forward to the bottom. The hoop leaves through black
- // bearing blocks either side of the hood. Built as horizontal sections
- // (back surface across, front face back) lofted from bottom to top.
- const shellF=.1,shellY0=1.04,shellSH=1.67,shellTop=1.94,hoodW=.116
+ // The red shell, from the close-ups of the seat backs on the lift and in
+ // the station (bkBCe42T1CA, R41mXtTJV4E, EvNW9FCkSYI): a glossy hood like a
+ // helmet, domed across and over the top, wrapping forward round the
+ // headrest with a dark rim at its edge; broad shoulder wings under the
+ // hoop, flat-topped with rounded outer corners; a raised spine that
+ // narrows from the hood down to two holes; side facets, then a chamfer
+ // along each side edge; below a shallow chevron waist line a recessed
+ // apron tucking forward to a blunt shield point at the foot. The hoop
+ // leaves through a black bearing block with a bolt either side of the
+ // hood. Built as horizontal sections lofted from the foot to the top; the
+ // columns follow the spine edge and the chamfer so those creases stay
+ // sharp (duplicated columns split the normals).
+ const shellF=.1,shellY0=1.02,shellSH=1.67,shellTop=1.945,hoodW=.118
  const shellWidth=y=>{
-  if(y<=shellSH-.06)return .175+.075*smooth((y-shellY0)/(shellSH-.06-shellY0))
-  if(y<=shellSH){const t=(y-(shellSH-.06))/.06;return hoodW+(.25-hoodW)*Math.sqrt(Math.max(0,1-t*t))}
+  if(y<=shellY0+.13)return .03+.15*Math.pow(Math.max(0,(y-shellY0)/.13),.7)
+  if(y<=shellSH-.035)return .18+.07*smooth((y-shellY0-.13)/(shellSH-.035-shellY0-.13))
+  // Rounded outer corner, then the flat top of the wing to the hood's side.
+  if(y<shellSH){const t=(y-(shellSH-.035))/.035;return .215+.035*Math.sqrt(Math.max(0,1-t*t))}
   if(y<=shellTop-hoodW)return hoodW
   const t=(y-(shellTop-hoodW))/hoodW;return hoodW*Math.sqrt(Math.max(0,1-t*t))
  }
- const spineW=y=>y<1.3?0:Math.min(shellWidth(y),.025+.09*smooth((y-1.3)/(shellSH-1.3)))
- function shellDepth(x,y){
-  const a=Math.abs(x),w=shellWidth(y),sp=spineW(y),waist=1.3+.13*Math.min(1,a/.25)
-  if(a<=sp){
-   let d=(y>shellSH-.02?.14:.118)+.022*(1-(a/Math.max(sp,1e-3))**2)
-   if(y>shellTop-hoodW){const t=(y-(shellTop-hoodW))/hoodW;d*=.35+.65*Math.sqrt(Math.max(0,1-t*t))}
+ const spineW=y=>y<1.29?0:Math.min(shellWidth(y),.045+.07*smooth((y-1.29)/(shellSH-1.29)))
+ // Across each half: a in 0..1, region 0 the spine or hood, 1 the facet, 2 the chamfer.
+ const shellX=(a,y,region)=>{
+  const w=shellWidth(y),sp=spineW(y),xc=sp+.78*(w-sp)
+  return region===0?3*a*sp:region===1?sp+(a-1/3)/(.8-1/3)*(xc-sp):xc+(a-.8)/.2*(w-xc)
+ }
+ function shellDepth(a,y,region){
+  const sp=spineW(y),x=shellX(a,y,region),waist=1.3+.13*Math.min(1,x/.25)
+  // Above the waist the facets lean back toward the shoulders, so they face up and back.
+  const facet=t=>y>=waist?.062+.05*smooth((y-waist)/(shellSH-waist))-.025*t:Math.max(.02,.062-.026*t-.04*(waist-y)/(waist-shellY0))+(x<.07?.012*(1-x/.07):0)
+  if(region===0){
+   if(sp<.002)return facet(0)
+   let d=.096+.054*smooth((y-1.29)/(shellSH-1.34))+.022*(1-(3*a)**2)
+   if(y>shellTop-hoodW){const k=(y-(shellTop-hoodW))/hoodW;d*=.3+.7*Math.sqrt(Math.max(0,1-k*k))}
    return d
   }
-  if(y>=waist)return .088-.064*Math.min(1,(a-sp)/Math.max(w-sp,1e-3))**1.3
-  return .056-.04*(waist-y)/(waist-shellY0)+(a<.07?.014*(1-a/.07):0)
+  if(region===1)return facet((a-1/3)/(.8-1/3))
+  const t=(a-.8)/.2,dF=facet(1);return dF-(dF-.026)*t**1.4
+ }
+ // How far the front edge stands forward of the seat back: the hood wraps
+ // round the headrest's sides and top, the wings round the seat's sides.
+ const shellFront=(x,y,a)=>{
+  if(y<=shellSH)return .05*a**4
+  const r=y>1.9?.05*((y-1.9)/.045)**2:0
+  return (y>1.931?.072:.072*smooth((Math.abs(x)-.106)/.008))-r
  }
  function shellGeometry(){
   const ys=[]
-  for(let y=shellY0;y<shellSH-.06;y+=.04)ys.push(y)
-  for(let y=shellSH-.06;y<shellSH;y+=.01)ys.push(y)
-  for(let y=shellSH;y<shellTop-hoodW;y+=.05)ys.push(y)
-  for(let y=shellTop-hoodW;y<shellTop-.004;y+=.016)ys.push(y)
+  for(let y=shellY0;y<shellY0+.13;y+=.02)ys.push(y)
+  for(let y=shellY0+.13;y<shellSH-.035;y+=.04)ys.push(y)
+  for(let y=shellSH-.035;y<shellSH-.002;y+=.008)ys.push(y)
+  ys.push(shellSH-.001)
+  for(let y=shellSH+.001;y<shellTop-hoodW;y+=.04)ys.push(y)
+  for(let y=shellTop-hoodW;y<shellTop-.004;y+=.014)ys.push(y)
   ys.push(shellTop-.002)
-  const N=10,us=[...Array(2*N+1).keys()].map(i=>-1+i/N)
-  const xAt=(u,y)=>{const w=shellWidth(y),sp=spineW(y),a=Math.abs(u);return Math.sign(u)*(a<=1/3?3*a*sp:sp+(a-1/3)*1.5*(w-sp))}
+  const half=[[.08,0],[.17,0],[.25,0],[1/3,0],[1/3,1],[.43,1],[.53,1],[.63,1],[.72,1],[.8,1],[.8,2],[.87,2],[.94,2],[1,2]]
+  const cols=[...[...half].reverse().map(([a,r])=>[-1,a,r]),[1,0,0],...half.map(([a,r])=>[1,a,r])]
   return loft(ys.map(y=>{
-   const back=us.map(u=>{const x=xAt(u,y);return [x,y,shellF-shellDepth(x,y)]})
-   const front=[...us].reverse().map(u=>{const x=xAt(u,y),a=Math.abs(x);return [x,y,shellF+(y>shellSH?(y>1.931?.072:.072*smooth((a-.106)/.008)):.03*Math.abs(u)**4)]})
+   const back=cols.map(([d,a,r])=>[d*shellX(a,y,r),y,shellF-shellDepth(a,y,r)])
+   const front=[...cols].reverse().map(([d,a,r])=>{const x=d*shellX(a,y,r);return [x,y,shellF+shellFront(x,y,a)]})
    return [...back,...front]
   }))
+ }
+ // The dark rim along the hood's front edge.
+ function shellRim(){
+  const pts=[],add=(x,y)=>pts.push([x,y,shellF+shellFront(x,y,1)-.004])
+  for(let y=shellSH+.02;y<shellTop-hoodW;y+=.05)add(-shellWidth(y),y)
+  for(let k=0;k<=12;k++){const th=pi-pi*k/12,y=shellTop-hoodW+hoodW*Math.sin(th)-.002;add(hoodW*Math.cos(th)*.995,y)}
+  for(let y=shellTop-hoodW-.05;y>shellSH+.01;y-=.05)add(shellWidth(y),y)
+  return pipe(pts,.008,48,6)
  }
  // The seat, from the factory photograph of the train without its shells:
  // one black moulding with a contoured back whose shoulder wings stand
@@ -766,10 +797,10 @@ export function view(canvas){
   // The pedestal under the pan and the side plates down to the crossbeam.
   post:new RoundedBoxGeometry(.3,.3,.12,2,.02),
   strut:pipe([[0,.62,.16],[0,.72,.34],[0,.81,.47]],.022,6,8),
-  bearing:new RoundedBoxGeometry(.05,.05,.075,2,.01)}
+  bearing:new RoundedBoxGeometry(.055,.06,.085,2,.012),bolt:new T.CylinderGeometry(.014,.014,.012,12),rim:shellRim()}
  // The two holes at the foot of the spine.
- const holeGeo=new T.CylinderGeometry(.017,.017,.02,12),holeY=1.315,holeZ=shellF-shellDepth(.025,holeY)-.004
- const seatM=M(0x17181a,.58,.08,null),hornM=M(0x141517,.5,.06,null),vestFabM=M(0x3b3e43,.86,.02,null),pipingM=M(0x7a7e84,.7,.05,null),gripM=M(0xe8681a,.36,.35,null),lapM=M(0xeeaa10,.5,.05,null),shellM=M(0xd0231a,.3,.15,null),metalM=M(0xb8bcc0,.3,.9,null)
+ const holeGeo=new T.CylinderGeometry(.017,.017,.02,12),holeY=1.33,holeZ=shellF-shellDepth(.024/spineW(1.33)/3,holeY,0)-.004
+ const seatM=M(0x17181a,.58,.08,null),hornM=M(0x141517,.5,.06,null),vestFabM=M(0x3b3e43,.86,.02,null),pipingM=M(0x7a7e84,.7,.05,null),gripM=M(0xe8681a,.36,.35,null),lapM=M(0xeeaa10,.5,.05,null),shellM=new T.MeshPhysicalMaterial({color:0xd8301a,roughness:.36,metalness:0,clearcoat:.5,clearcoatRoughness:.2}),metalM=M(0xb8bcc0,.3,.9,null)
  // The restraint, from the factory photograph and the on-ride stills
  // (ZDuOJEw0tTU, wIQmsd4EAXk, EvNW9FCkSYI): it pivots behind the headrest
  // inside the shell (hinge). An orange horseshoe runs round behind the
@@ -892,10 +923,11 @@ export function view(canvas){
     for(const g of [seatGeo.back,seatGeo.pan]){const m=new T.Mesh(g,seatM);m.castShadow=true;seat.add(m)}
     const post=new T.Mesh(seatGeo.post,frameM);post.position.set(0,.75,.12);seat.add(post)
     for(const d of [-1,1]){const st=new T.Mesh(seatGeo.strut,frameM);st.position.x=d*.11;seat.add(st)}
-    const sh=new T.Mesh(seatGeo.shell,shellM);sh.castShadow=true;seat.add(sh)
+    const sh=new T.Mesh(seatGeo.shell,shellM);sh.castShadow=true;seat.add(sh,new T.Mesh(seatGeo.rim,hornM))
     for(const d of [-1,1]){
      const h=new T.Mesh(holeGeo,black);h.rotation.x=pi/2;h.position.set(d*.026,holeY,holeZ);seat.add(h)
-     const brg=new T.Mesh(seatGeo.bearing,hornM);brg.position.set(d*.13,1.722,shellF-.085);seat.add(brg)
+     const brg=new T.Mesh(seatGeo.bearing,hornM);brg.position.set(d*.135,1.722,shellF-.075);seat.add(brg)
+     const bolt=new T.Mesh(seatGeo.bolt,metalM);bolt.rotation.z=pi/2;bolt.position.set(d*.165,1.722,shellF-.075);seat.add(bolt)
     }
     const {v:vest,strap}=buildVest();vest.position.copy(hinge);vest.userData.keep=true;seat.add(vest)
     const belt=new T.Mesh(beltGeo,seatM);belt.userData.keep=true;seat.add(belt)
