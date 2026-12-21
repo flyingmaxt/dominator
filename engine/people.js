@@ -45,11 +45,16 @@ function eyelids(g,pos){
  for(let i=0;i<uv.count;i++){
   const j=i*3,x=Math.abs(pos[j]),y=pos[j+1],z=pos[j+2]
   if(eye(i)){delta[j+1]=(mid.y-y)*.8;delta[j+2]=-r*.8;continue}
-  if(uv.getX(i)>.5||z<mid.z-.003)continue
+  const lash=uv.getX(i)>.877&&uv.getY(i)>.875
+  if((uv.getX(i)>.5&&!lash)||z<mid.z-.003)continue
   const u=(x-mid.x)/r,h=(y-mid.y)/r
   const fade=smooth((1.24-Math.abs(u))/.59)*smooth((.96-Math.abs(h))/.51)
   delta[j+1]=(-.105+.06*u-h)*r*fade
   delta[j+2]=.0016*fade
+ }
+ if(g.morphAttributes.position){
+  g.morphAttributes.position.unshift(new T.BufferAttribute(delta,3))
+  return
  }
  // A blink lasts under 200 ms. Bake five in-between positions per body
  // once and share the other attributes. The whole crowd can then use the
@@ -65,14 +70,28 @@ function eyelids(g,pos){
 }
 function variantGeometry(k){
  if(geometries[k])return geometries[k]
- const v=info.variants[k],n=v.vertices,buf=raw.buffer
- let off=v.offset
+ return geometries[k]=unpackPerson(info.variants[k],raw)
+}
+// A higher resolution shell may use the same bind rig and animated joints.
+export function unpackPerson(v,raw,rig=v){
+ const n=v.vertices,buf=raw.buffer
+ let off=v.offset??0
  const take=(Type,count)=>{const a=new Type(buf,raw.byteOffset+off,count);off+=Math.ceil(a.byteLength/4)*4;return a}
  const q=take(Uint16Array,n*3),nq=take(Int8Array,n*3),uv=take(Uint16Array,n*2),bi=take(Uint8Array,n*4).slice(),bw=take(Uint8Array,n*4).slice(),idx=take(Uint16Array,v.indices)
  const pos=new Float32Array(n*3)
  for(let i=0;i<n*3;i++){const a=i%3;pos[i]=v.lo[a]+q[i]/65535*(v.hi[a]-v.lo[a])}
- distributeTwist(v,pos,bi,bw)
+ distributeTwist(rig,pos,bi,bw)
  const g=new T.BufferGeometry()
+ if(v.expressions){
+  const ao=take(Uint8Array,n),rgb=new Uint8Array(n*3)
+  for(let i=0;i<n;i++)rgb.fill(ao[i],3*i,3*i+3)
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+  g.morphTargetsRelative=true
+  g.morphAttributes.position=Array.from({length:v.expressions},()=>{
+   const motion=take(Int8Array,n*3)
+   return new T.BufferAttribute(Float32Array.from(motion,x=>x*.0001),3)
+  })
+ }
  g.setAttribute('position',new T.BufferAttribute(pos,3))
  g.setAttribute('normal',new T.BufferAttribute(nq,3,true))
  g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
@@ -81,7 +100,7 @@ function variantGeometry(k){
  g.setIndex(new T.BufferAttribute(idx,1))
  eyelids(g,pos)
  g.computeBoundingSphere();g.boundingSphere.radius*=1.35
- return geometries[k]=g
+ return g
 }
 function variantMaterial(k){
  if(materials[k])return materials[k]
@@ -209,6 +228,15 @@ export class Person{
   this.props=null
   if(props)this.hold(props.kind)
  }
+ // Change only the surface. Never rebind a posed skeleton or detach held props.
+ surface(geometry=variantGeometry(this.variant),material=variantMaterial(this.variant)){
+  this.mesh.geometry=geometry
+  this.mesh.material=material
+  this.mesh.morphTargetInfluences=undefined
+  this.mesh.morphTargetDictionary=undefined
+  this.mesh.updateMorphTargets()
+  this.lids=lidFrames.get(geometry)
+ }
  // First-person inspection uses the same uniform, skin, wrist and fingers.
  // Share vertex data but draw just the right arm, cutting inside the sleeve.
  armOnly(){
@@ -222,8 +250,7 @@ export class Person{
   }
   for(let i=0;i<ix.length;i+=3)if(arm(ix[i])&&arm(ix[i+1])&&arm(ix[i+2]))keep.push(ix[i],ix[i+1],ix[i+2])
   g.setIndex(keep)
-  this.lids=null
-  this.mesh.geometry=g
+  this.surface(g,this.mesh.material)
   this.mesh.castShadow=false
   this.mesh.frustumCulled=false
  }
@@ -429,6 +456,7 @@ export class Person{
  // Full pose. Angles in radians; targets in character space (feet on y=0, facing +Z).
  pose(p){
   if(this.lids)this.mesh.geometry=this.lids[Math.round((p.blink||0)*5)]
+  else if(this.mesh.morphTargetInfluences)this.mesh.morphTargetInfluences[0]=p.blink||0
   const hips=p.hips||this.rest[0]
   this.bones[0].position.copy(hips)
   this.local(0,p.pitch||0,p.yaw||0,p.roll||0)

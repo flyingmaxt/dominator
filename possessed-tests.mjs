@@ -923,3 +923,80 @@ console.log('Possessed scenarios, proofs, replay, co-op and shift recovery passe
  }
 }
 console.log('Possessed staffing, radio and seatbelt geometry passed')
+
+// The detailed surface must not change the rider's bind pose, skeleton,
+// hand targets or held items when the camera crosses the detail boundary.
+{
+ const {TextureLoader,Texture}=await import('three')
+ const {Person,variants,standPose,lookFor}=await import('./engine/people.js')
+ const {poseRider}=await import('./engine/rider-pose.js')
+ const {harnessPose}=await import('./rides/possessed/seats.js')
+ const {Vector3}=await import('three')
+ const {dress,react}=await import('./rides/possessed/appearance.js')
+ const load=TextureLoader.prototype.load
+ TextureLoader.prototype.load=()=>new Texture()
+ try{
+  for(const [k,v] of variants.entries()){
+   const f=new Person(k),far=f.mesh.geometry,rig=f.mesh.skeleton
+   f.hold('phone')
+   const prop=f.props
+   dress(f,1,4)
+   assert.equal(f.mesh.geometry,far,'retain original while an image is loading')
+   dress(f,1)
+   const g=f.mesh.geometry,{position,skinIndex,skinWeight,color}=g.attributes
+   assert(position.count>v.vertices&&position.count===color.count)
+   assert.equal(g.morphAttributes.position.length,3)
+   for(const m of g.morphAttributes.position){
+    assert.equal(m.count,position.count)
+    assert(m.array.some(x=>Math.abs(x)>.001))
+   }
+   for(const i of g.index.array)assert(i<position.count)
+   for(let i=0;i<position.count;i++){
+    let sum=0
+    for(let j=0;j<4;j++){
+     const n=4*i+j
+     assert(skinIndex.array[n]<rig.bones.length)
+     sum+=skinWeight.array[n]
+    }
+    assert.equal(sum,255)
+   }
+   f.mesh.material.map.image={}
+   const second=new Person(k)
+   dress(second,1,4)
+   assert.equal(second.mesh.geometry,g)
+   standPose(f,.07)
+   react(f,{excitement:1,fear:.5,id:1},1,1,1)
+   assert(f.mesh.morphTargetInfluences.every(n=>n>0&&n<=1))
+   assert(second.mesh.morphTargetInfluences.every(n=>n===0))
+   dress(f,1,7)
+   assert.equal(f.mesh.geometry,g)
+   dress(f,1,9)
+   assert.equal(f.mesh.geometry,far)
+   assert.equal(f.mesh.morphTargetInfluences,undefined)
+   assert.equal(f.mesh.skeleton,rig)
+   assert.equal(f.props,prop)
+   dress(f,1,7)
+   assert.equal(f.mesh.geometry,far)
+   dress(f,1,4)
+   assert.equal(f.mesh.geometry,g)
+   if(v.role==='guest'){
+    const p={oversize:v.big},ticket=Array.from({length:60},(_,j)=>j).find(j=>lookFor(j,p)===k)
+    for(const turn of [-.18,-.32]){
+     poseRider(f,{p,ticket,harness:harnessPose,walk:0,bar:1,turn,t:4,lean:0})
+     f.root.updateMatrixWorld(true)
+     assert.equal(f.mesh.geometry,g)
+     for(const [side,sign] of [['L',1],['R',-1]]){
+      const grip=harnessPose.gripCentre(sign).applyAxisAngle(new Vector3(1,0,0),turn).add(harnessPose.hinge)
+      assert(f.gripPoint(side).add(f.root.position).distanceTo(grip)<.002,'rider '+k+' grip '+side)
+     }
+    }
+   }
+   if(v.role==='crew'){
+    f.armOnly()
+    assert(f.mesh.geometry.index.count>1000&&f.mesh.geometry.index.count<g.index.count/2)
+    assert.equal(f.mesh.morphTargetInfluences,undefined)
+   }
+  }
+ }finally{TextureLoader.prototype.load=load}
+}
+console.log('Possessed detailed people, expressions and distance transitions passed')

@@ -2,7 +2,16 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Possessed train, station, passengers and crew
+## Latest session — Possessed close-up guests and staff
+
+Built on 34293e5. This changes the appearance of people in Possessed, including the arm used for manual checks. The other rides keep their existing models. All three standalone pages bundle the shared engine, so rebuild them together.
+
+- `rides/possessed/appearance.js` chooses a surface by camera distance. On High the detailed mesh appears inside 6.5 m and stays until 8 m. Adaptive and lower graphics settings reduce these distances. The old surface stays visible during texture decoding. The hand used for inspection starts detailed so `armOnly()` cuts the correct triangles.
+- `engine/people.js` keeps the skeleton, wrist twist, grips and props when switching surfaces. The close mesh uses three independent facial shapes per instance for blinking, smiling and bracing. The packed geometry and WebP texture are shared per variant. Distant people keep the original blink frames. The visible clothes and shoes can change slightly at the transition.
+- `tools/portraits.py` builds `rides/possessed/portraits-data.js` from the CC0 assets in `ara3d-data@1.3.1`. Use the extraction steps at the top of `tools/people.py`, install NumPy, SciPy, Pillow and embreex (tested with 4.4.0.post1), then run `python3 tools/portraits.py package/assets`. Keep the variant order and skeleton in sync with `people/data.js`. Normal builds only need Node and the committed files. Each close model has about 27–35k triangles. The embedded assets grow Possessed by about 13 MB.
+- `possessed-tests.mjs` covers weights, indices, expression independence, delayed texture loading, the detail boundary, both hand targets at two harness angles and the inspection arm. For a visual check, walk the platform past a seated party. Inspect the collar, cuffs, hands and belt. In [the comparison](docs/possessed-people.jpg) the second person in each pair uses the detailed mesh under the same light.
+
+## Earlier session — Possessed train, station, passengers and crew
 
 Built on e77b07c. The train remains procedural Three.js. There is no new Blender dependency, external model download or audio. See REALISM.md for reference timestamps and estimated details.
 

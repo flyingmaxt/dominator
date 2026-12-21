@@ -21,6 +21,7 @@ import {inDoor} from './walk.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
+import {dress,react} from './appearance.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {geo,frame,railY,floorY,CARS,carAt,pitch,rowOffset,height,ends,finLength} from './track.js'
 import {ROWS,rowX,seatZ,station} from './sim.js'
@@ -704,32 +705,7 @@ export function view(canvas){
   f.setVariant(variant);f.root.visible=true;f.used=true
   return f
  }
- // Restrict the colour variation to the torso in bind pose. Faces,
- // bare arms, hair and shoes keep the original MakeHuman atlas.
- const outfits=new Map()
- function dress(f,id){
-  const code=(id*13+(id>>1))%5,k=f.variant*5+code
-  if(!outfits.has(k)){
-   const mat=f.mesh.material
-   const cloth=mat.clone(),h=f.hipHeight,neck=f.at('neck').y
-   const tint=[[.96,.99,1],[.73,.84,1.15],[1.1,.73,.62],[.63,1.04,.82],[.66,.61,.74]][code]
-   // One shader program across the whole crowd. Each outfit supplies
-   // just the two garment heights and three tint channels.
-   cloth.onBeforeCompile=shader=>{
-    shader.uniforms.hem={value:new T.Vector2(h,neck)}
-    shader.uniforms.tint={value:V(...tint)}
-    shader.vertexShader='uniform vec2 hem; varying float fabric;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     fabric=smoothstep(hem.x-.04,hem.x+.045,position.y)
-      *(1.-smoothstep(hem.y-.14,hem.y-.06,position.y))
-      *(1.-smoothstep(.15,.24,abs(position.x)));`)
-    shader.fragmentShader='uniform vec3 tint; varying float fabric;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-     '#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),tint,fabric);')
-   }
-   outfits.set(k,cloth)
-  }
-  f.mesh.material=outfits.get(k)
- }
+ const focus=V()
  const riderFigs=Array.from({length:ROWS*2},()=>new Person(0))
  riderFigs.forEach((f,i)=>{cars[Math.floor(i/4)].seats[i%4].seat.add(f.root)})
  const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+i);world.add(f.root);return f})
@@ -761,7 +737,7 @@ export function view(canvas){
  }
  let s0=null
  const inspector=new Person(crewVariant('crew')),hand=inspector.root
- inspector.armOnly();scene.add(hand);hand.visible=false
+ dress(inspector);inspector.armOnly();scene.add(hand);hand.visible=false
  const enableTarget=()=>V(station.areas[0].x1-.092,floorY+1.145,station.areas[0].z1)
  function gateTarget(side,row,d){
   if(side)return exits[d>0?1:0].localToWorld(V(-d*.724,.962,0))
@@ -928,6 +904,10 @@ export function view(canvas){
    if(o.visible){o.position.set(x,floorY+.002,0);o.scale.x=Math.min(1,(front-x)*.96,(x-rear)*.96)}
   })
 
+  // Reduce the number of full meshes on slower graphics settings. Keep
+  // the same close-up for the people within reach of an attendant.
+  const detailScale=[1,1.2,1.5,1.85][post.level]
+  const distance=point=>point.distanceTo(cam.position)*detailScale
   // Seats and riders.
   s0=s
   for(let r=0;r<ROWS;r++)for(let a=0;a<2;a++){
@@ -937,7 +917,12 @@ export function view(canvas){
    // An empty seat lets the bar close to the pan; a rider stops it on the
    // lap. A push takes up a little slack; a pull up finds it solid.
    let stop=0
-   if(show){f.setVariant(lookFor(p.id,p));dress(f,p.id);stop=riderStop(f,p)}
+   if(show){
+    f.setVariant(lookFor(p.id,p))
+    focus.copy(c.seat.position);focus.y+=.6
+    dress(f,p.id,distance(focus.applyMatrix4(cars[r>>1].car.matrix)))
+    stop=riderStop(f,p)
+   }
    const closed=stop?stop*(1-.07*x.snug)-.02*x.push+.006*x.tug:.006*x.tug
    const turn=-(closed+x.h*(harnessOpen-closed))
    c.harness.rotation.x=turn
@@ -958,6 +943,7 @@ export function view(canvas){
     const prop=p.item&&!p.itemTaken&&p.st==='seated'?p.item:undefined
     const chat=t-(p.chatAt??-10)
     const glance=smooth(chat/.45)*smooth((3.9-chat)/.65)*(a?1:-1)*.55
+    react(f,p,t,Math.abs(glance)/.55,brace,light)
     const look=riding?light*.087*Math.sin(t*2+p.id):glance+.12*Math.sin(t*.73+p.id)
     const kick=(.012+joy*.048)*Math.sin(t*(2.9+joy)+p.id)*(riding?light:1-walk)
     poseRider(f,{p,slot,swing,kick,ticket:p.id,t,harness:harnessPose,bar:1-x.h,turn,walk,g,look,
@@ -970,7 +956,8 @@ export function view(canvas){
   for(const f of pool.values())f.used=false
   const place=(key,p,x,z,heading,moving,phase,y)=>{
    const f=fig(key,lookFor(p.id,p))
-   dress(f,p.id)
+   dress(f,p.id,distance(focus.set(x,(y??floorY)+1.35,z)))
+   react(f,p,t)
    const ramp=z>4.48?Math.min(1,Math.max(0,(x-6)/6.5)):0
    const lane=z<=station.gateZ&&x>=station.laneStart&&x<=station.laneEnd
    const level=z>2.5?.105-.3*ramp:lane?.06:0
@@ -991,6 +978,7 @@ export function view(canvas){
     const u=(t+(p.party||0)*.91)%9,chat=friend?smooth(u/.7)*smooth((4-u)/.76):0
     if(chat){
      const dir=friend.pos[1]>p.pos[1]?1:-1
+     react(f,p,t,chat)
      f.root.rotation.y+=chat*dir*.85
      standPose(f,t,p.id,{look:chat*dir*.68,nod:.08*Math.sin(t*5+p.id)})
     }else standPose(f,t,p.id)
@@ -1025,6 +1013,7 @@ export function view(canvas){
    const relief=s.roster?.job?.post===i
    f.setVariant(crewVariant('crew')+(relief?1-i:i))
    f.root.visible=!(s.playerSide===i&&mode==='platform'||relief&&s.shortHanded)
+   dress(f,undefined,distance(focus.set(c.x,floorY+1.35,c.z)))
    f.root.position.set(c.x,floorY,c.z)
    const signalling=sg.state!=='none'
    f.root.rotation.y=signalling?Math.atan2(station.booth.x-c.x,station.booth.z-c.z):c.heading
@@ -1046,6 +1035,7 @@ export function view(canvas){
   const at=controls.find(c=>ui.pressed?.has(c.id))||controls.find(c=>c.id===s.reachControl?.name&&t-s.reachControl.at<.55)
   const deskReach=at&&!op.moving&&Math.abs(op.x-bo.x)<.85&&Math.abs(op.z-bo.z)<.96
   const behind=op.x>bo.x-bw/2
+  dress(opFig,undefined,distance(focus.set(op.x,floorY+1.35,op.z)))
   opFig.root.position.set(op.x,floorY+(behind?.145:0),op.z)
   if(behind&&!op.moving&&Math.abs(op.z-bo.z-.39)<.01)opFig.root.position.z=bo.z-.025
   opFig.root.rotation.y=deskReach?pi:op.heading

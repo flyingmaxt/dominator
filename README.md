@@ -237,6 +237,8 @@ Open `dist/DemonDrop.html` offline or use the ride selector. The model has six f
 
 Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Intamin Impulse (Twist & Spike) at Dorney Park: a suspended U shuttle with 629.9 ft of track, 185 ft spikes, a twisted front spike and a straight rear spike, and one train of seven cars with two rows of two (28 riders). Height limits are 52 to 78 inches.
 
+Walk up to the riders on the platform to see their faces, hands and clothes in detail. Look for the crew’s blue shirts and name badges. The game switches to simpler models at a distance to keep the queue moving smoothly. [Compare the character models](docs/possessed-people.jpg) with the new version on the right of each pair.
+
 ### Working with the crew
 
 - Press **Q** to open or close the live crew radio. Ask for platform status, request relief or hold boarding. A hold clears the previous checks. The caller lifts the hold and the crew checks the platform again. The clock keeps running while the radio is open.

@@ -172,6 +172,10 @@ See the [Demon Drop accuracy review](docs/demon-drop-audit.md) for current measu
   - The fault list (a harness switch, a gate not proven, pump pressure, high wind).
   - The wind limit, the queue layout and every dimension.
 
+## Possessed character models
+
+Nearby guests and staff use the full MakeHuman face and hands with fitted shirts, jeans, sneakers, eyes, brows and lashes. The CC0 source is the same `ara3d-data@1.3.1` asset collection as the distant crowd. The game uses simulated expressions driven by conversation, excitement, fear and train load. Eye highlights, cloth shading, uniform colors and name badges are artistic choices. These are fictional people. The clothing follows the skeleton and can intersect the restraints or body in some poses. The detail transition can reveal changes in the cut of the clothes.
+
 ## Possessed train, station and crew reference pass
 
 The station recording (7yQ9BDrO6I4 at 2 and 12 seconds) shows the wheel plates, side rollers, pivot links, fasteners and contact blocks. The side view (mKlszrH1-AQ at 10.6 and 97.8 seconds) shows the loom, alternating row gaps, the outer belt and the rider reaching the latch. The model keeps the previous estimated row spacing. The rigid body spans two sampled truck centres. Chassis movement is a small visual offset. Hidden actuator geometry, wheel dimensions and belt deflection are estimates. Webbing follows a bent strip with a fixed width and simulated slack. It does not solve cloth contact or stress.
