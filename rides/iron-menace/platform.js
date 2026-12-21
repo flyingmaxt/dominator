@@ -14,15 +14,17 @@ import {CARS,SEATS,seatZ,rowOffset,P} from './track.js'
 
 export const station={
  aisle:r=>rowOffset(r)+1.25,           // the aisle in front of row r (x)
- gateZ:-2.95,cornerZ:-7.4,walkZ:-8.6,  // load side: corral gate, corral back, walkway
- binZ:8.05,exitZ:8.6,                  // exit side: cubbies and the walkway
- stairs:{load:{top:[-14,-9.6],foot:[-20.5,-9.6]},exit:{top:[-14,9.6],foot:[-20.5,9.6]}},
+ gateZ:-2.95,cornerZ:-6.75,walkZ:-7.45, // load side: corral gate, corral back, walkway
+ binZ:5.45,exitZ:4.75,                 // exit side: cubbies against the wall, the walk in front
+ // Entry stairs up the rear of the load side; the exit is a door in the
+ // exit wall ahead of the front car with stairs down outside it (estimates).
+ stairs:{load:{top:[-8.6,-7.45],foot:[-15,-7.45]},exit:{door:[3,6.2],top:[3,7.25],foot:[-3.4,7.25]}},
  posts:[{x:5.9,z:-3.6},{x:4.9,z:3.4}],  // load and exit attendant posts (front of the train)
  console:{x:7.45,z:4.78},              // where the operator stands at the desk, facing the train
- front:4.6,rear:-14,half:10.4,P
+ front:4.6,rear:-8.6,P
 }
 export const entry=station.stairs.load.foot
-const spacing=.62
+const spacing=.55
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // Seats each side checks: the load attendant 1–4, the exit attendant 5–7.
 export const sideSeats=[[0,1,2,3],[4,5,6]]
@@ -37,6 +39,9 @@ export function installPlatform(s){
   playerSide:-1,ai:{wait:0}
  })
 }
+// Off the platform: along the front of the cubbies, out of the exit door
+// and down the stairs.
+function exitRoute(x){const e=station.stairs.exit;return [[x,station.exitZ],[e.door[0],station.exitZ],e.door,e.top,e.foot]}
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
 function stepWalk(p,dt,pace=1.15){
@@ -112,8 +117,7 @@ export const platformMethods={
      w.toBin=false
      const k=this.binItems.findIndex(b=>b.owner===w.id)
      if(k>=0)this.binItems.splice(k,1)
-     const e=station.stairs.exit
-     go(w,[[w.x,station.exitZ],[e.top[0],e.top[1]],[e.foot[0],e.foot[1]]]);continue
+     go(w,exitRoute(w.x));continue
     }
     this.walkers.splice(this.walkers.indexOf(w),1)
    }
@@ -171,8 +175,7 @@ export const platformMethods={
    p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0
    const bin=this.binItems.find(b=>b.owner===p.id)
    p.toBin=!!bin
-   const e=station.stairs.exit
-   go(p,bin?[[a,p.z],[a,station.binZ-.35]]:[[a,p.z],[a,station.exitZ],[e.top[0],e.top[1]],[e.foot[0],e.foot[1]]])
+   go(p,bin?[[a,p.z],[a,station.binZ-.35]]:[[a,p.z],...exitRoute(a)])
    this.walkers.push(p)
   })
  },
