@@ -665,13 +665,11 @@ export function view(canvas){
   sign('COURSE NOT MODELLED\ntrains return onto the brake run here',start.x-2,brakeY+2.6,0,pi/2)
  }
 
- // ---- The train: three cars a train, seven across (B&M dive). From the
- // photographs: black bucket seats on black side frames, a faceted red shell
- // on each seat back, a vest restraint with black padded shoulder horns
- // that rise beside the head as grips, a grey chest pad, orange side tubes
- // to a yellow lap piece with a black buckle strap; a yellow chassis, a
- // yellow beam under the seats and a yellow tray behind each row that the
- // row behind rests its feet on. Seat space: x across, y up, z forward.
+ // ---- The train: three cars a train, seven across (B&M dive). Each row
+ // is a dark crossbeam with black seat frames and a yellow footrest in
+ // front; black bucket seats with a grey back panel, a tall headrest and a
+ // red shell; the restraint is described at vestGeo. Seat space: x across,
+ // y up, z forward.
  const extrudeX=(pts,w,bevel=.015)=>{
   // A side profile (z,y) extruded across the seat, centred on x=0.
   const sh=new T.Shape(pts.map(([z,y])=>new T.Vector2(z,y)))
@@ -679,38 +677,79 @@ export function view(canvas){
   g.rotateY(-pi/2);g.translate((w-2*bevel)/2,0,0);g.computeVertexNormals();return g
  }
  const bucketShape=[[.53,.83],[.55,.9],[.5,.925],[.13,.915],[.08,.97],[.03,1.74],[.01,1.79],[-.07,1.79],[-.06,1.7],[-.03,.95],[.03,.84]]
- const shellHalf=d=>{
-  const p=[[0,.74],[.15,.74],[.25,1.06],[.285,1.4],[.275,1.56],[.2,1.67],[0,1.7]].map(([x,y])=>new T.Vector2(d*x,y))
-  if(d<0)p.reverse()
-  return new T.ExtrudeGeometry(new T.Shape(p),{depth:.1,bevelEnabled:true,bevelThickness:.02,bevelSize:.012,bevelSegments:2,curveSegments:4})
+ // The red shell, from the close-up of the seat backs on the lift: an
+ // inverted shield with a broad rounded top whose corners wrap forward round
+ // the headrest, nearly straight sides, a raised centre spine with angled
+ // facets either side, tapering to a narrow rounded foot. Built as separate strips
+ // so the creases stay sharp.
+ let shellKey
+ function shellGeometry(){
+  // y, half width, front z, spine depth, edge thickness, wing sweep forward
+  const key=[[1.07,.05,-.1,.02,.02,0],[1.12,.09,-.105,.035,.028,.005],[1.22,.14,-.11,.055,.032,.02],[1.32,.19,-.12,.075,.035,.04],[1.42,.235,-.12,.085,.035,.06],[1.52,.27,-.12,.09,.035,.07],[1.62,.268,-.12,.09,.035,.07],[1.72,.25,-.12,.085,.035,.065],[1.8,.235,-.115,.08,.035,.06],[1.87,.225,-.105,.07,.035,.06],[1.91,.2,-.095,.055,.03,.055],[1.93,.14,-.085,.04,.025,.04],[1.945,.06,-.08,.02,.02,.02]]
+  // Scaled to the photo: about 70% of the 0.62 m seat pitch wide, 1.6
+  // times as tall as wide, the black seat back showing below the foot.
+  for(const r of key){r[0]=1.945-(1.945-r[0])*.851;r[1]*=.82;r[3]*=1.15;r[5]*=.8}
+  const rows=[]
+  for(let i=0;i<key.length-1;i++)for(let k=0;k<3;k++){const a=key[i],b=key[i+1],t=k/3;rows.push(a.map((v,j)=>v+(b[j]-v)*t))}
+  rows.push(key[key.length-1])
+  shellKey=key
+  const cols=[-1,-.5,0,.5,1],depth=f=>{const a=Math.abs(f);return a<=.5?1-a*.76:.62*(1-a)/.5}
+  const pos=[],idx=[]
+  const strip=(pt,nc,flip)=>{
+   const base=pos.length/3
+   for(const r of rows)for(let c=0;c<nc;c++)pos.push(...pt(r,c))
+   for(let ri=0;ri<rows.length-1;ri++)for(let c=0;c<nc-1;c++){const a=base+ri*nc+c,b=a+1,u=a+nc,d=u+1;if(flip)idx.push(a,u,b,b,u,d);else idx.push(a,b,u,b,d,u)}
+  }
+  const back=(r,f)=>{const [y,w,zf,sp,e,sw]=r;return [f*w,y,zf-e-sp*depth(f)+sw*f*f]}
+  const front=(r,f)=>{const [y,w,zf,,,sw]=r;return [f*w,y,zf+sw*f*f]}
+  for(let c=0;c<cols.length-1;c++)strip((r,k)=>back(r,cols[c+k]),2,true)
+  strip((r,k)=>front(r,cols[k]),cols.length,false)
+  strip((r,k)=>k?front(r,1):back(r,1),2,true)
+  strip((r,k)=>k?front(r,-1):back(r,-1),2,false)
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
  }
+ const ext=(pts,depth,bevel)=>{const g=new T.ExtrudeGeometry(new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y))),{depth,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,curveSegments:6});g.translate(0,0,-depth/2);return g}
+ const tubeGeo=(pts,r,seg=28,rs=10)=>new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),seg,r,rs,false)
  const seatGeo={
   bucket:extrudeX(bucketShape,.47),
-  bolster:new RoundedBoxGeometry(.06,.5,.1,2,.025),head:new RoundedBoxGeometry(.34,.17,.15,3,.05),
-  shellR:shellHalf(1),shellL:shellHalf(-1),
-  side:extrudeX([[.42,.83],[-.06,.83],[-.14,.43],[.22,.43]],.035,.008)
+  bolster:new RoundedBoxGeometry(.06,.5,.1,2,.025),
+  // The tall black headrest standing above the back (factory photo).
+  head:new RoundedBoxGeometry(.2,.32,.13,3,.06),
+  panel:new RoundedBoxGeometry(.3,.6,.02,2,.008),
+  shell:shellGeometry(),
+  side:extrudeX([[.42,.83],[-.06,.83],[-.14,.43],[.22,.43]],.035,.008),
+  // The seat front curls up either side of the legs.
+  lip:tubeGeo([[-.21,1.03,.47],[-.14,.94,.53],[0,.905,.56],[.14,.94,.53],[.21,1.03,.47]],.03,24,8)
  }
- const vestM=M(0x18191b,.62,.08,null),padM=M(0x3b3d40,.7,.05,null),gripM=M(0xe8681a,.42,.25,null),lapM=M(0xf2b81a,.45,.12,null),shellM=M(0xc8141e,.32,.2,null)
+ // The two holes low on the spine: placed on the shell's back at 40% up.
+ const holeGeo=new T.CylinderGeometry(.017,.017,.02,12),[holeY,holeZ]=(()=>{const k=shellKey,y=k[0][0]+(k[k.length-1][0]-k[0][0])*.4;let i=0;while(k[i+1][0]<y)i++;const a=k[i],b=k[i+1],t=(y-a[0])/(b[0]-a[0]),r=a.map((v,j)=>v+(b[j]-v)*t);return [y,r[2]-r[4]-r[3]*.9-.004]})()
+ const vestM=M(0x18191b,.62,.08,null),padM=M(0x55585c,.72,.05,null),gripM=M(0xe8681a,.38,.3,null),lapM=M(0xf2b81a,.42,.12,null),shellM=M(0xcc1a16,.28,.2,null)
+ // The restraint, from the factory photograph and the on-ride stills: an
+ // orange horseshoe behind the headrest pivoted at both sides, black padded
+ // horns that hook over the shoulders (the riders' grips) and run down the
+ // chest, short orange tubes down to a two-lobed yellow lap piece with the
+ // black buckle housing on top, a dark grey shield-shaped chest pad.
  const vestGeo={
-  horn:[-1,1].map(d=>new T.TubeGeometry(new T.CatmullRomCurve3([[d*.12,-.03,-.03],[d*.145,.1,.06],[d*.16,.09,.17],[d*.15,-.06,.25],[d*.13,-.24,.29],[d*.115,-.44,.3]].map(p=>V(...p))),28,.042,10,false)),
-  tip:new T.SphereGeometry(.046,12,8),
-  side:[-1,1].map(d=>new T.TubeGeometry(new T.CatmullRomCurve3([[d*.235,0,-.01],[d*.245,-.03,.13],[d*.235,-.22,.3],[d*.215,-.46,.38],[d*.19,-.64,.41]].map(p=>V(...p))),24,.021,8,false)),
-  chest:new RoundedBoxGeometry(.25,.33,.065,3,.03),
-  lap:new RoundedBoxGeometry(.42,.12,.21,3,.05),
-  hub:new T.CylinderGeometry(.05,.05,.07,14)
+  hoop:tubeGeo([[-.2,-.01,.03],[-.215,.03,-.07],[-.15,.07,-.17],[0,.09,-.2],[.15,.07,-.17],[.215,.03,-.07],[.2,-.01,.03]],.022,40),
+  horn:[-1,1].map(d=>tubeGeo([[d*.2,-.01,.03],[d*.19,.05,.12],[d*.175,.06,.2],[d*.165,-.04,.27],[d*.155,-.2,.3],[d*.14,-.4,.31]],.043)),
+  low:[-1,1].map(d=>tubeGeo([[d*.14,-.38,.31],[d*.155,-.5,.35],[d*.17,-.6,.4]],.022,12,8)),
+  chest:ext([[-.15,0],[.15,0],[.135,-.2],[.09,-.33],[-.09,-.33],[-.135,-.2]],.035,.012),
+  lap:ext([[-.24,.05],[-.1,.06],[-.05,.02],[.05,.02],[.1,.06],[.24,.05],[.26,0],[.22,-.07],[.1,-.08],[.04,-.05],[-.04,-.05],[-.1,-.08],[-.22,-.07],[-.26,0]],.1,.025),
+  hub:new T.CylinderGeometry(.045,.045,.06,14)
  }
  function buildVest(){
   // Hinged behind and above the shoulders (rider-pose's hinge).
   const v=new T.Group()
+  v.add(new T.Mesh(vestGeo.hoop,gripM))
   for(const k of [0,1]){
-   v.add(new T.Mesh(vestGeo.horn[k],vestM))
-   v.add(new T.Mesh(vestGeo.side[k],gripM))
    const d=k?1:-1
-   const hub=new T.Mesh(vestGeo.hub,vestM);hub.rotation.z=pi/2;hub.position.set(d*.235,0,-.01);v.add(hub)
+   v.add(new T.Mesh(vestGeo.horn[k],vestM))
+   v.add(new T.Mesh(vestGeo.low[k],gripM))
+   const hub=new T.Mesh(vestGeo.hub,vestM);hub.rotation.z=pi/2;hub.position.set(d*.225,-.01,.03);v.add(hub)
   }
-  const chest=new T.Mesh(vestGeo.chest,padM);chest.position.set(0,-.36,.31);chest.rotation.x=.08;v.add(chest)
-  const lap=new T.Mesh(vestGeo.lap,lapM);lap.position.set(0,-.68,.42);lap.rotation.x=.25;v.add(lap)
-  const buckle=new T.Mesh(box,vestM);buckle.scale.set(.06,.08,.05);buckle.position.set(0,-.72,.54);v.add(buckle)
+  const chest=new T.Mesh(vestGeo.chest,padM);chest.position.set(0,-.2,.31);chest.rotation.x=.05;v.add(chest)
+  const lap=new T.Mesh(vestGeo.lap,lapM);lap.position.set(0,-.66,.43);lap.rotation.x=.2;v.add(lap)
+  const buckle=new T.Mesh(box,vestM);buckle.scale.set(.07,.05,.05);buckle.position.set(0,-.62,.5);v.add(buckle)
   return v
  }
  const frameM=M(0x1d1e20,.55,.35,null),stripeM=M(0xe46a1c,.45,.2,null)
@@ -745,14 +784,17 @@ export function view(canvas){
    for(let i=0;i<SEATS;i++){
     const seat=new T.Group();seat.position.set(seatX,seatY,seatZ(i));seat.rotation.y=pi/2;car.add(seat)
     const bucket=new T.Mesh(seatGeo.bucket,black);bucket.castShadow=true;seat.add(bucket)
-    const head=new T.Mesh(seatGeo.head,black);head.position.set(0,1.78,-.04);seat.add(head)
+    const head=new T.Mesh(seatGeo.head,black);head.position.set(0,1.76,-.02);seat.add(head)
+    const panel=new T.Mesh(seatGeo.panel,padM);panel.position.set(0,1.32,.065);panel.rotation.x=-.065;seat.add(panel)
+    const lip=new T.Mesh(seatGeo.lip,black);seat.add(lip)
     for(const d of [-1,1]){
      const bo=new T.Mesh(seatGeo.bolster,black);bo.position.set(d*.215,1.28,.07);bo.rotation.x=-.04;seat.add(bo)
      const sd=new T.Mesh(seatGeo.side,frameM);sd.position.x=d*.17;seat.add(sd)
     }
-    for(const [geo,rot] of [[seatGeo.shellR,-.3],[seatGeo.shellL,.3]]){const sh=new T.Mesh(geo,shellM);sh.position.set(0,0,-.2);sh.rotation.y=rot;sh.castShadow=true;seat.add(sh)}
+    const sh=new T.Mesh(seatGeo.shell,shellM);sh.castShadow=true;seat.add(sh)
+    for(const d of [-1,1]){const h=new T.Mesh(holeGeo,black);h.rotation.x=pi/2;h.position.set(d*.028,holeY,holeZ);seat.add(h)}
     const vest=buildVest();vest.position.set(0,1.69,.105);vest.userData.keep=true;seat.add(vest)
-    const belt=new T.Mesh(new T.BoxGeometry(.05,.14,.015),vestM);belt.position.set(0,.98,.53);belt.userData.keep=true;seat.add(belt)
+    const belt=new T.Mesh(new T.BoxGeometry(.05,.12,.015),vestM);belt.position.set(0,.97,.55);belt.userData.keep=true;seat.add(belt)
     seats.push({seat,vest,belt})
    }
    cars.push({car,seats})
