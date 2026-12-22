@@ -16,7 +16,9 @@ const riding=s=>s.trains.find(t=>t.phase==='course'&&t.seats.some(x=>x.p))
 // Somebody takes over the load side from here on.
 const takeOver=s=>{s.role='attendant';s.playerCrew=0;s.crews[0].player=true;s.crews[0].task=null;return s.crews[0]}
 // The player on foot, straight at each corner of a way.
-const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-me.z)>.12&&n++<700){const d=Math.hypot(x-me.x,z-me.z),others=[...s.crews,...s.walkers,s.op].filter(q=>q!==me&&Math.hypot(q.x-me.x,q.z-me.z)<1.2);step(s,me,(x-me.x)/d*Math.min(d,.08),(z-me.z)/d*Math.min(d,.08),{},others);s.tick(dt);s.events.length=0}if(n>=700)return false}return true}
+// Up to somebody who stands on the very spot is close enough.
+const taken=(s,me,x,z)=>Math.hypot(x-me.x,z-me.z)<.6&&[...s.crews,...s.walkers].some(q=>q!==me&&Math.hypot(q.x-x,q.z-z)<.5)
+const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-me.z)>.12&&!taken(s,me,x,z)&&n++<700){const d=Math.hypot(x-me.x,z-me.z),others=[...s.crews,...s.walkers,s.op].filter(q=>q!==me&&Math.hypot(q.x-me.x,q.z-me.z)<1.2);step(s,me,(x-me.x)/d*Math.min(d,.08),(z-me.z)/d*Math.min(d,.08),{},others);s.tick(dt);s.events.length=0}if(n>=700)return false}return true}
 
 // ---- The front gate opens with the front floor, from the panel, and never
 // for somebody who walks up to it.
@@ -180,10 +182,27 @@ for(const practice of ['lift','brakes']){
   run(s,1500,s=>{const t=s.trains.find(t=>t.phase==='depart');if(t&&was.get(t)!==t.dispatchedAt){was.set(t,t.dispatchedAt);sent++;t.seats.forEach((x,k)=>{assert(x.buckled,'belt fastened in seat '+k+(x.p?'':' (empty)'));if(!x.p){empty++;x.was=sent}else if(x.was===sent-2)again++})}})
   assert(sent>8&&empty>5,sent+' trains, '+empty+' empty seats');assert(again>0,'the next guest opens the belt and sits down')
  }
- const s=busy({role:'staff',seed:4});for(const t of s.trains)for(const k of [1,8]){t.seats[k].out=true;t.seats[k].outUntil=1e9}
+ const s=busy({role:'staff',seed:4});for(const t of s.trains)for(const k of [1,15]){t.seats[k].out=true;t.seats[k].outUntil=1e9}
  assert(run(s,400,s=>s.stationTrain?.unlocked&&s.locked&&s.stationTrain.seats.some((x,k)=>!x.p&&crewSeats(s.crews[0]).includes(k)&&!x.buckled&&!x.checked)));const c=takeOver(s);c.action=null;c.path=[]
  const st=s.stationTrain,k=crewSeats(c).find(k=>!st.seats[k].p&&!st.seats[k].buckled),q=s.seatSpot(k,c.side);c.x=q.x;c.z=q.z;assert(s.attendantAction('check',k));assert(run(s,4,()=>c.checked.has(k)));assert(st.seats[k].buckled&&st.seats[k].sensed);assert.match(s.notice.text,/empty, vest down and belt fastened/)
  console.log('iron menace empty belts ok')
+}
+// ---- Four attendants: rows 1 and 3 have their own, row 2 goes to whoever is
+// done first on that side, and nobody does it twice.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.2,seed:3,issueRate:0,attendants:4}),who={},done=new Map();let sent=0
+ run(s,1500,s=>{for(const c of s.crews){const a=c.action;if(a?.kind==='check'&&a.t>.5&&a.k>=7&&a.k<14)assert(c.rows.includes(1)&&s.sharedBy(c)===c&&c.own.every(r=>crewSeats({...c,rows:[r]}).every(k=>c.checked.has(k))),'own row first')}
+  const t=s.trains.find(t=>t.phase==='depart');if(t&&done.get(t)!==t.dispatchedAt){done.set(t,t.dispatchedAt);sent++;assert.deepEqual(s.crews.flatMap(crewSeats).sort((a,b)=>a-b),[...Array(21).keys()]);assert(s.crews.every(c=>crewSeats(c).every(k=>c.checked.has(k))));for(const c of s.crews)if(c.rows.length>1)who[c.panel]=(who[c.panel]??0)+1}})
+ assert(sent>12,sent+' trains');assert(who.frontLoad>0&&who.backLoad>0&&who.frontUnload>0,JSON.stringify(who)) // the back unload attendant has the longest way
+ // Played: done first, row 2 is theirs; started on row 2, theirs too; slow, the other one has it.
+ for(const way of ['first','start','slow']){
+  const s=busy({role:'staff',attendants:4});assert(run(s,400,s=>s.stationTrain?.unlocked&&s.locked&&!s.boardingNow()&&!s.crews.some(c=>c.checked.size)));const c=takeOver(s),front=s.crews.find(o=>o!==c&&o.side===c.side)
+  c.action=null;c.path=[];const check=k=>{const q=s.seatSpot(k,c.side);c.x=q.x;c.z=q.z;assert(s.attendantAction('check',k));assert(run(s,6,()=>c.checked.has(k)))}
+  if(way==='slow'){assert(run(s,30,()=>s.sharedBy(c)===front));assert(!s.seatsFor(c).some(k=>k<14));[14,15,16,17].forEach(check);assert.deepEqual(c.rows,[2]);continue}
+  front.action={kind:'none',t:-99,len:1};if(way==='start'){check(7);assert.equal(s.sharedBy(c),c);assert.equal(crewSeats(c).length,8);continue}
+  [14,15,16,17].forEach(check);assert.equal(s.sharedBy(c),c);assert.match(s.notice.text,/row 2 is yours too/)
+ }
+ console.log('iron menace shared row ok · '+sent+' trains, '+JSON.stringify(who))
 }
 // ---- A rough afternoon: everything at once for a long while, and the ride
 // keeps coming back.

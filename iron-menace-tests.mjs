@@ -679,13 +679,14 @@ function loadAndDispatchUntilReady(s){
  s.crews[0].signal=null
  // Check each of the player's seats.
  const st=s.stationTrain
- assert.deepEqual(s.crews.flatMap(crewSeats).sort((a,b)=>a-b),[...Array(21).keys()],'every seat has one attendant')
- for(const k of crewSeats(c)){
+ assert.deepEqual(crewSeats(c),[14,15,16,17],'the back load attendant starts with row 3')
+ for(let k;(k=crewSeats(c).find(k=>!c.checked.has(k)))!=null;){
   const p=s.seatSpot(k,0);go(p)
   assert(s.attendantAction('check',k),'check '+k)
   run(s,2)
  }
  assert(crewSeats(c).every(k=>c.checked.has(k)))
+ assert(run(s,30,()=>s.crews.every(c=>s.sharedBy(c))));assert.deepEqual(s.crews.flatMap(crewSeats).sort((a,b)=>a-b),[...Array(21).keys()],'every seat has one attendant')
  // ENABLE only on the player's own side.
  go(station.panels.frontUnload.spot)
  assert.equal(s.attendantAction('panel',{id:'frontUnload',button:'enable'}),false,"not another attendant's ENABLE")

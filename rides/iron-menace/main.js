@@ -13,7 +13,7 @@ import {deckY} from './trackwork.js'
 import {controls} from './desk.js'
 import {pages} from './hmi.js'
 import {transferPanel,liftPanel} from './equipment.js'
-import {station,crewSeats,seatName} from './platform.js'
+import {station,crewSeats,sideSeats,seatName} from './platform.js'
 import {at,carS,CARS,SEATS,RAIL,P,L,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
 import {step as walkStep,carry} from './walk.js'
@@ -303,10 +303,10 @@ function nearest(){
   if(button){bd=d;best={kind:'panel',k:{id,button}}}
  }
  if(sim.stationTrain)for(let k=0;k<CARS*SEATS;k++){
-  const x=sim.stationTrain.seats[k],mine=crewSeats(c).includes(k),kind=mine&&sim.jammed(x)?'belt':mine&&x.dirty&&!x.p?'clean':null;if(!kind)continue
+  const x=sim.stationTrain.seats[k],mine=sim.seatsFor(c).includes(k),kind=mine&&sim.jammed(x)?'belt':mine&&x.dirty&&!x.p?'clean':null;if(!kind)continue
   const q=spotFor({kind,k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind,k}}
  }
- if(sim.stationTrain&&best?.kind!=='belt'&&best?.kind!=='clean')for(const k of crewSeats(c)){const q=spotFor({kind:'check',k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind:'check',k}}}
+ if(sim.stationTrain&&best?.kind!=='belt'&&best?.kind!=='clean')for(const k of sim.seatsFor(c)){const q=spotFor({kind:'check',k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind:'check',k}}}
  return best
 }
 // WASD or the arrows walk the player's own person: the attendant on the
@@ -355,7 +355,7 @@ function configureRole(){
   gates.append(b)
  }
  const seats=id('attSeats');seats.replaceChildren()
- for(const k of crewSeats(me())){
+ for(const k of attSeats(me())){
   const b=document.createElement('button');b.textContent=(Math.floor(k/SEATS)+1)+'·'+(k%SEATS+1);b.title=seatName(k);b.onclick=()=>request({kind:'check',k});seats.append(b)
  }
 }
@@ -364,6 +364,8 @@ id('clear').onclick=()=>sim.signal('clear')
 id('stopSig').onclick=()=>sim.signal('stop')
 id('openSig').onclick=()=>sim.signal('open')
 id('fistSig').onclick=()=>sim.signal('fist')
+// Their own rows and the shared one, whoever has it.
+const attSeats=c=>(c.shared==null?c.own:[...c.own,c.shared]).slice().sort().flatMap(r=>sideSeats[c.side].map(i=>r*SEATS+i))
 function paintAttendant(){
  const s=sim,c=s.crews[s.playerCrew],st=s.stationTrain
  const sw=s.panels.backLoad
@@ -374,9 +376,9 @@ function paintAttendant(){
   if(k==='stationStop'){const on=s.panels[myPanel()].stop;b.className=on?'open':'';b.textContent=(on?'Pull out station stop':'Station stop')+' (Z)'}
   if(k==='estop'){const on=s.panels[myPanel()].estop;b.className=on?'open':'';b.textContent=on?'Pull out E-stop':'E-stop'}
  })
- const mine=crewSeats(c)
- ;[...id('attSeats').children].forEach((b,n)=>{const k=mine[n],x=st?.seats[k];b.className=c.checked.has(k)?'done':pending?.k===k&&pending.kind==='check'?'current':'';b.disabled=!st||!s.locked;b.dataset.empty=x&&!x.p?'1':''})
- id('seatTitle').textContent='Your seats · '+mine.filter(k=>c.checked.has(k)).length+' / '+mine.length+' checked'
+ const mine=crewSeats(c),all=attSeats(c),by=s.sharedBy(c),theirs=by&&by!==c
+ ;[...id('attSeats').children].forEach((b,n)=>{const k=all[n],x=st?.seats[k],gone=theirs&&!c.own.includes(Math.floor(k/SEATS));b.className=c.checked.has(k)?'done':pending?.k===k&&pending.kind==='check'?'current':'';b.disabled=!st||!s.locked||gone;b.dataset.empty=x&&!x.p?'1':''})
+ id('seatTitle').textContent='Your seats · '+mine.filter(k=>c.checked.has(k)).length+' / '+mine.length+' checked'+(theirs?' · row '+(c.shared+1)+': '+panelName(by.panel):c.shared!=null&&!by?' · row '+(c.shared+1)+': whoever is done first':'')
  id('clear').classList.toggle('lit',c.signal==='clear');id('stopSig').classList.toggle('lit',c.signal==='stop');id('openSig').classList.toggle('lit',c.signal==='open');id('fistSig').classList.toggle('lit',c.signal==='fist')
  id('turnAway').hidden=!s.measuring||!s.lanes[s.measuring.r]?.some(g=>g.id===s.measuring.id)
 }
@@ -461,8 +463,8 @@ function status(s){
    hint=s.panels.backLoad.airGates?(toBoard||s.boardingNow()?'Riders boarding. Turn the air gates to CLOSE (G) once everyone is through.':'Everyone is through: turn the air gates to CLOSE (G).'):riding?'Riders unloading. Keep the air gates closed until the train is clear.':toBoard?'Train clear: turn the air gates to OPEN at the back load panel (G).':'Riders seating. The operator locks when everyone is in.'
   }
   const trouble=st&&!st.v?crewSeats(c).find(k=>{const i=st.seats[k].p?.issue;return i?.found&&guestIssues[i.kind]?.off}):undefined
-  const stuck=s.stuckSeats[0]??-1,jam=st&&!st.v?crewSeats(c).find(k=>s.jammed(st.seats[k])):undefined,dirty=st&&!st.v?crewSeats(c).find(k=>st.seats[k].dirty&&!st.seats[k].p):undefined
-  if(stuck>=0&&!halted){title=s.stuckName(stuck)+' will not open';hint='It stayed locked when the others opened. Stand in front of row '+(Math.floor(stuck/SEATS)+1)+' and open and close your hand to the booth (O): the booth sends the release again from the HMI.'}
+  const stuck=s.stuckSeats[0]??-1,busy=k=>crews.some(o=>o!==c&&(o.task?.k===k||o.action?.k===k)),jam=st&&!st.v?s.seatsFor(c).find(k=>s.jammed(st.seats[k])&&!busy(k)):undefined,dirty=st&&!st.v?s.seatsFor(c).find(k=>st.seats[k].dirty&&!st.seats[k].p&&!busy(k)):undefined
+  if(stuck>=0&&!halted){title=s.stuckName(stuck)+' will not open';hint=busy(stuck)?'It stayed locked when the others opened. The attendant at the row is asking the booth to send the release again.':'It stayed locked when the others opened. Stand in front of row '+(Math.floor(stuck/SEATS)+1)+' and open and close your hand to the booth (O): the booth sends the release again from the HMI.'}
   else if(jam!=null&&!halted){title='Jammed buckle · '+seatName(jam);hint='The rider cannot get the belt open. Go to the seat and open it for them (F).'}
   else if(dirty!=null&&!halted){title=seatName(dirty)+' needs cleaning';hint='Keep the air gates closed and clean the seat (F).'}
   else if(st&&s.locked&&trouble!=null&&!halted){title='Take the guest off · '+seatName(trouble);hint=st.seats[trouble].lock?'Stand in front of row '+(Math.floor(trouble/SEATS)+1)+' and open and close your hand to the booth (O).':'The seat is open; the guest is getting out.'}

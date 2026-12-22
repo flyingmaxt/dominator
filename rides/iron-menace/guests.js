@@ -262,7 +262,9 @@ export const guestMethods={
  // ---- Looking round: who has a job to do. Simulated crew only.
  findTask(c,st){
   if(c.task||c.player)return
-  const mine=k=>this.sideOf(k)===c.side&&c.rows.includes(rowOf(k))
+  // In the shared row one of the two is enough.
+  const other=r=>r===c.shared&&this.crews.some(o=>o!==c&&o.side===c.side&&[o.task,o.action].some(q=>q?.k!=null&&rowOf(q.k)===r))
+  const mine=k=>this.sideOf(k)===c.side&&(c.own.includes(rowOf(k))||rowOf(k)===c.shared&&!other(c.shared))
   if(st&&!st.v){
    for(let k=0;k<st.seats.length;k++){
     const x=st.seats[k]
@@ -274,7 +276,7 @@ export const guestMethods={
    if(k>=0){c.task={kind:'clean',k};return}
   }
   // Load side, between trains: a look along the corrals.
-  if(!c.side&&(!st||!st.v)&&!this.gateCmd.some(Boolean))for(const r of c.rows){
+  if(!c.side&&(!st||!st.v)&&!this.gateCmd.some(Boolean))for(const r of c.shared==null?c.own:[...c.own,c.shared]){
    const w=this.lanes[r]?.find(g=>guestIssues[g.issue?.kind]?.corral&&!g.issue.done&&!g.path?.length&&this.time-g.joinedAt>6)
    if(w&&!this.crews.some(o=>o.task?.id===w.id||o.action?.id===w.id)){c.task={kind:'away',id:w.id,r};return}
   }

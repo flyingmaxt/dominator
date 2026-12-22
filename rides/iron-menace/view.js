@@ -33,7 +33,7 @@ import {makeWallPanel,panelY,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
-import {station,crewSeats,levelAt} from './platform.js'
+import {station,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
 import {yard} from './queue.js'
 import {makePanel} from './panel.js'
@@ -1219,7 +1219,7 @@ export function view(canvas){
   }
   const st=s.stationTrain
   if(st)for(let k=0;k<CARS*SEATS;k++){
-   const x=st.seats[k],mine=crewSeats(me).includes(k),kind=mine?s.jammed(x)?'belt':x.dirty&&!x.p?'clean':'check':null
+   const x=st.seats[k],mine=s.seatsFor(me).includes(k),kind=mine?s.jammed(x)?'belt':x.dirty&&!x.p?'clean':'check':null
    if(kind)tryAt(rowOffset(Math.floor(k/SEATS))+seatX+.25,P+1.17,seatZ(k%SEATS),{kind,k})
   }
   s.lanes.forEach((l,r)=>{for(const w of l.slice(0,SEATS+2))tryAt(w.x,P+1.25,w.z,{kind:'measure',k:{r,id:w.id}})})

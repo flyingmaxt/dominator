@@ -50,10 +50,11 @@ export const station={
  // behind that a passage runs to the lift end and stairs go down (door,
  // passage and stairs are estimates: not seen in the references).
  stairs:{load:{top:[-5.1,-8.3],foot:[-11.55,-8.3]},exit:{door:[2.95,4.8],top:[6.9,6],foot:[10.5,6]}},
- // The attendants, one at each corner panel. The back ones check rows 2 and
- // 3, the front ones row 1 (an estimate). The back load attendant also has
- // the air gate switch; that is the playable post.
- crew:[{panel:'backLoad',rows:[1,2]},{panel:'frontLoad',rows:[0]},{panel:'backUnload',rows:[1,2]},{panel:'frontUnload',rows:[0]}],
+ // The attendants, one at each corner panel. The back load attendant also
+ // has the air gate switch; that is the playable post.
+ // Four attendants (the player): the front two check row 1, the back two row
+ // 3, and on each side whoever finishes first takes row 2.
+ crew:[{panel:'backLoad',rows:[2],shared:1},{panel:'frontLoad',rows:[0],shared:1},{panel:'backUnload',rows:[2],shared:1},{panel:'frontUnload',rows:[0],shared:1}],
  // A crew of two: both at the rear panels, each checking their whole side.
  crewOfTwo:[{panel:'backLoad',rows:[0,1,2]},{panel:'backUnload',rows:[0,1,2]}],
  // Where the operator stands in the booth: at the console under the big
@@ -90,9 +91,13 @@ const spacing=.55
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // Seats checked from each side: 1–4 from the load side, 5–7 from the exit.
 export const sideSeats=[[0,1,2,3],[4,5,6]]
-// Every seat an attendant checks, as train seat numbers.
+// Every seat an attendant checks on this train, as train seat numbers. c.own
+// are the rows that are always theirs; c.rows has the shared one too once
+// they have taken it.
 const sideOf=k=>sideSeats[0].includes(k%SEATS)?0:1
 export const crewSeats=c=>c.rows.flatMap(r=>sideSeats[c.side].map(i=>r*SEATS+i))
+// People are not clockwork: 0–1, the same for the same moment and seat.
+const sway=(t,k)=>{const v=Math.sin(t*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
 export const seatName=k=>'Row '+(Math.floor(k/SEATS)+1)+' seat '+(k%SEATS+1)
 
 export function installPlatform(s){
@@ -100,7 +105,7 @@ export function installPlatform(s){
   lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,stop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
-  crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({panel,rows})=>{const {side,spot,post=spot,watch}=station.panels[panel];return {panel,rows,side,x:post.x,z:post.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
+  crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({panel,rows:own,shared=null})=>{const {side,spot,post=spot,watch}=station.panels[panel];return {panel,own,shared,rows:[...own],side,x:post.x,z:post.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0},
   playerCrew:-1,ai:{wait:0}
  })
@@ -382,7 +387,14 @@ export const platformMethods={
   this.lastDispatch=this.time
  },
  arrivedPlatform(t){this.signalsReset();for(const x of t.seats)x.checked=false;this.rideAftermath(t)},
- signalsReset(){this.dropEnables();for(const c of this.crews){c.signal=null;c.checked.clear();c.early=false}},
+ signalsReset(){this.dropEnables();for(const c of this.crews){c.signal=null;c.checked.clear();c.early=false;c.offAt=null;c.rows=[...c.own]}},
+ // ---- The row both attendants on a side share: whose it is on this train,
+ // and taking it.
+ sharedBy(c){return c.shared==null?null:this.crews.find(o=>o.side===c.side&&o.rows.includes(c.shared))??null},
+ takeShared(c){if(c.shared==null||this.sharedBy(c))return false;c.rows=[...c.own,c.shared];return true},
+ // Every seat that is an attendant's to look after right now: the shared row
+ // until the other one on that side has it.
+ seatsFor(c){const by=this.sharedBy(c),rows=c.shared==null||by&&by!==c?c.rows:[...c.own,c.shared].sort();return rows.flatMap(r=>sideSeats[c.side].map(i=>r*SEATS+i))},
  // What the operator cannot see on the PLC but answers for.
  dispatchChecks(t){
   const open=t.seats.some(x=>!x.buckled||x.p?.item&&x.p.keepsItem)
@@ -471,8 +483,13 @@ export const platformMethods={
   if(this.reopened)return
   // After the lock: push each vest and check the belt, then back to the
   // ENABLE: once it flashes, hold it with a thumb up to the booth.
-  const next=crewSeats(c).find(k=>!c.checked.has(k)||st.seats[k].h<verify&&!(st.seats[k].leak?.seen>1))
-  if(next!=null){if(!this.comingOut(Math.floor(next/SEATS)))this.reach(c,'check',next);return}
+  const todo=()=>crewSeats(c).find(k=>!c.checked.has(k)||st.seats[k].h<verify&&!(st.seats[k].leak?.seen>1)),next=todo()??(this.takeShared(c)?todo():null)
+  if(next!=null){
+   // Not everybody sets off at once after the lock.
+   c.offAt??=this.time+(c.checked.size?0:2*sway(this.time,next))
+   if(this.time>=c.offAt&&!this.comingOut(Math.floor(next/SEATS)))this.reach(c,'check',next)
+   return
+  }
   // Nothing goes while a train is being evacuated, the pack is plugged in or
   // maintenance looks at a wheel.
   if(this.evac||this.rescue||this.visit){if(!atPost)this.walk(c,home.x,home.z,at0.watch);return}
@@ -496,7 +513,7 @@ export const platformMethods={
   const spot=this.seatSpot(k,c.side)
   if(dist(c,spot)>.12){this.walk(c,spot.x,spot.z,-Math.PI/2);return}
   c.heading=-Math.PI/2
-  c.action={kind,k,t:0,len:this.checkTime(k,1)}
+  c.action={kind,k,t:0,len:this.checkTime(k,1)*(kind==='check'?.75+.6*sway(this.time,k):1)}
  },
  // Longer at an empty seat whose belt still has to be fastened.
  checkTime(k,len){const x=this.stationTrain?.seats[k];return x&&!x.p&&!x.buckled?1.75:len},
@@ -538,7 +555,8 @@ export const platformMethods={
    if(!x.lock)return
    if(!x.p&&!x.buckled){this.tell(seatName(a.k)+' · empty, and its belt is still open. Once more.');return}
    c.checked.add(a.k);x.checked=true;this.event('check')
-   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.vestText(x)+', belt fastened.':'empty, vest down and belt fastened.'))
+   const more=c.player&&crewSeats(c).every(k=>c.checked.has(k))&&this.takeShared(c)?' You finished first: row '+(c.shared+1)+' is yours too.':''
+   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.vestText(x)+', belt fastened.':'empty, vest down and belt fastened.')+more)
   }
  },
  vestText(x){const d=x.h-verify;return d<-1e-6?'vest short of the verify mark':d<.04?'vest just past the verify mark':d<.14?'vest down, past the verify mark':'vest snug, well past the verify mark'},
@@ -562,6 +580,8 @@ export const platformMethods={
    const st=this.stationTrain;if(!st||!this.locked)return false
    const spot=this.seatSpot(k,c.side)
    if(dist(c,spot)>1.2)return false
+   // Starting on the shared row takes it.
+   if(Math.floor(k/SEATS)===c.shared&&sideOf(k)===c.side)this.takeShared(c)
    c.action={kind,k,t:0,len:this.checkTime(k,1.05)};return true
   }
   // A belt buckle that has jammed under a rider.
