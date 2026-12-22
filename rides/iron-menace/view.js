@@ -44,6 +44,7 @@ import {trackwork,deckY} from './trackwork.js'
 import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
 import {makeLiftPanel} from './liftpanel.js'
+import {makeEvacGear} from './evacgear.js'
 import {makeTrains} from './train.js'
 import {closedOn,bibAt} from './fit.js'
 import {makeCast} from './cast.js'
@@ -1004,7 +1005,9 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)}})
+ const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},deskMic:cctv.micTop})
+ // ---- What an evacuation needs: evacgear.js.
+ const gear=makeEvacGear({world,M,cam,canvasTex,crest:lpanel,transfer:tpanel})
 
  // ---- Camera.
  const debugCam={free:null}
@@ -1166,13 +1169,17 @@ export function view(canvas){
    const e=station.exitGate,by=[...s.walkers,s.op,...s.crews].some(p=>Math.abs(p.x-e.x)<.75&&p.z>station.fenceZ-1&&p.z<station.fenceZ+.7)
    exitOpen+=((by?1:0)-exitOpen)*(1-Math.exp(-ms/(by?160:420)));exitGate.rotation.y=-1.35*smooth(exitOpen)
    // The booth door swings out ahead of whoever comes to it from either side.
-   const through=Math.abs(s.op.x-booth.x0)<1.35&&Math.abs(s.op.z-(booth.z0+.6))<.62
+   const through=[s.op,...s.crews].some(q=>Math.abs(q.x-booth.x0)<1.35&&Math.abs(q.z-(booth.z0+.6))<.62)
    doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?130:420)));door.rotation.y=1.5*smooth(doorOpen)
    // The front gate's leaf on the operator's side lets them through to the
    // landing beside the lift when it is closed and they may go out there.
-   for(const g of gateLeaves){const by=Math.abs(s.op.x-3.8)<.95&&s.op.z*g.side>1.2&&s.op.z*g.side<2.35&&s.op.y>P-.3;g.pass=(g.pass??0)+((by?1:0)-(g.pass??0))*(1-Math.exp(-ms/(by?130:420)))}
+   for(const g of gateLeaves){const by=[s.op,...s.crews,...s.walkers].some(q=>Math.abs(q.x-3.8)<.95&&q.z*g.side>1.2&&q.z*g.side<2.35&&(q.y??P)>P-.3);g.pass=(g.pass??0)+((by?1:0)-(g.pass??0))*(1-Math.exp(-ms/(by?130:420)))}
   }
   cast.draw(s,t,{mode,trains,ui})
+  {
+   const e=s.evac,by=e?.pack?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
+   gear.update(s,{cars:e&&trains[e.train],hand:()=>cast.pack.on?cast.pack:null,mine,t})
+  }
   // Cubbies: guests' bags.
   bags.forEach(m=>{m.visible=false})
   {const n=[0,0,0];for(const b of s.binItems){const r=b.row??0,k=n[r]++;if(k<8)bags[cubbySlots.findIndex((q,i)=>q.row===r&&i%8===k)].visible=true}}
@@ -1253,7 +1260,7 @@ export function view(canvas){
   // The operator of a maintenance panel under the pointer.
   pickWall(id,nx,ny){return mode===id||mode==='booth'?(id==='crest'?lpanel:tpanel).pick(nx,ny,cam):null},
   liftSpot,
-  pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny):null},
+  pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny)??cctv.pickThing(nx,ny):null},
   toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,
   debug:{trains,scene,world,cam:debugCam,look}

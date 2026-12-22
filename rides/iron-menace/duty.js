@@ -1,0 +1,150 @@
+// The operator's job besides the panel: the microphone, the booth phone, the
+// opening checks and the ride's log (hourly counts, downtime, evacuations).
+// DOM-free; mixed into the ride like platform.js.
+//
+// The words are written for the simulator, not Dorney Park's scripts. The
+// phone reaches Park Ops, maintenance and First Aid; the platform crew is
+// never on it (the player: hand signals only).
+import {radio,feed} from '../../engine/messages.js'
+import {panelIds} from './platform.js'
+
+export const speeches={
+ stay:'Riders on the train, this is your ride operator. The ride has stopped for a moment and you are safe where you are. Stay seated, keep your hands in and your head back. I will keep you posted.',
+ evac:'Riders on the train, this is your ride operator. We are going to walk you off. Stay seated and leave your restraint alone until a crew member is beside your row. They will open one row at a time.',
+ delay:'Guests in line for Iron Menace: the ride is down for a while and we do not have a time yet. You are welcome to wait, or come back later today.',
+ open:'Guests in line for Iron Menace: we are running again. Thank you for waiting.',
+ weather:'Guests in line for Iron Menace: the ride is on a weather hold and will not run until the storm has moved away.',
+ belts:'Welcome to Iron Menace. Pull your vest all the way down, fasten the belt, and put hats, glasses and phones in the cubbies.',
+ welcome:'Welcome to Iron Menace. The front gate will open and the floor will drop away. Head back, hands on the grips, and enjoy your shift.'
+}
+const names={stay:'Stay seated',evac:'We will walk you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',belts:'Vests and belts',welcome:'Send-off'}
+export const openingChecks={
+ estops:'Every E-stop: desk and wall panels',
+ floor:'Front floor down and up again',
+ gates:'Air gates open and closed',
+ locks:'Restraints unlocked, then all 21 verified',
+ pa:'Microphone',
+ cycles:'Two empty trains'
+}
+export function installDuty(s){
+ Object.assign(s,{pa:null,paAt:-1e9,paCount:0,evac:null,evacuated:0,evacLog:[],pendingMajor:null,downtime:[],down:null,hourly:{},opening:null,calls:0})
+}
+export const dutyMethods={
+ // ---- The microphone. The first is what the moment asks for.
+ get speechList(){
+  const q=[],st=this.stationTrain,stuck=this.trains.some(t=>t.stuckAt!=null)
+  if(this.evac)q.push('evac')
+  if(stuck)q.push('stay')
+  if(this.weatherHold)q.push('weather')
+  else if(!this.run&&!this.closed)q.push('delay')
+  if(this.run&&this.delayTold)q.push('open')
+  if(st&&!this.locked)q.push('belts')
+  if(st&&this.locked&&st.seats.some(x=>x.p))q.push('welcome')
+  if(!q.length)q.push('belts')
+  return q.map(id=>({id,label:names[id]}))
+ },
+ announce(id=this.speechList[0].id){
+  const text=speeches[id];if(!text)return false
+  this.pa={id,text,at:this.time};this.paCount++;this.event('pa')
+  if(this.opening)this.opening.pa=true
+  if(id==='stay'||id==='evac'){this.paAt=this.time;if(this.evac&&id==='evac')this.evac.told=true}
+  if(id==='delay'){this.delayTold=true;if(this.leaveAt!=null)this.leaveAt+=25}
+  if(id==='open')this.delayTold=false
+  // Riders who hear it pull their vests down properly.
+  if(id==='belts'&&this.stationTrain&&!this.locked)for(const x of this.stationTrain.seats)if(x.p&&x.p.slack>.05)x.p.slack=.05
+  return true
+ },
+ // ---- The booth phone: only the calls that make sense now.
+ get phoneList(){
+  const q=[],e=this.evac,f=this.activeFaults.find(f=>f.needsTech)
+  if(e&&!e.counted&&(e.out>0||e.order.every(r=>e.rows[r]==='off')))q.push(['count','Head count '+e.out+' of '+e.n])
+  if(!e&&this.stranded.length)q.push(['evac','Ask for an evacuation'])
+  if(this.down&&!this.down.told)q.push(['down','Report the ride down'])
+  if(!this.down&&this.reportedDown)q.push(['up','Report the ride open'])
+  if(f)q.push(['eta','Ask maintenance how long'])
+  return q.map(([id,label])=>({id,label}))
+ },
+ phone(id){
+  if(!this.phoneList.some(q=>q.id===id))return false
+  this.calls++
+  if(id==='count')return this.reportCount()
+  if(id==='evac')return this.askEvac()
+  if(id==='down'){
+   this.down.told=this.reportedDown=this.tech=true
+   radio(this,'Booth','Iron Menace to Park Ops: we are down. '+(this.down.why?this.down.why.toLowerCase()+'.':''))
+   radio(this,'Park Ops','Iron Menace, you are marked down. Let your line know and call me when you reopen.');return true
+  }
+  if(id==='up'){this.reportedDown=this.tech=false;radio(this,'Booth','Iron Menace to Park Ops: we are open again.');radio(this,'Park Ops','Iron Menace open, thank you.');return true}
+  const f=this.activeFaults.find(f=>f.needsTech)
+  radio(this,'Maintenance','Iron Menace, '+(f.fixAt==null?(f.verdict?'as soon as the riders are off and the train is clear.':'give me a moment to look at it.'):'about '+Math.max(5,Math.ceil((f.fixAt-this.time)/5)*5)+' seconds.'));return true
+ },
+ // ---- The log.
+ logStep(){
+  // Down: stopped by anything but the start of the shift.
+  if(this.run&&!this.wasUp)this.wasUp=true
+  // Trying the E-stops before opening is not a breakdown.
+  if(!this.run&&this.wasUp&&!this.down&&!this.closed&&!(this.opening&&!this.opening.done&&this.testing&&!this.activeFaults.length))this.down={at:this.time,why:this.activeFaults[0]?.text||this.history.find(h=>/^RIDE STOPPED|E-STOP PRESSED|PANEL POWER OFF|ISOLATED/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
+  if(this.run&&this.down){this.downtime.push({...this.down,to:this.time});this.down=null}
+  // The simulated operator keeps Park Ops and the line informed.
+  if(this.role!=='operator'){
+   if(this.down&&!this.down.told&&this.time-this.down.at>20){this.phone('down');if(!this.trains.some(t=>t.stuckAt!=null))this.announce('delay')}
+   else if(this.reportedDown&&this.run&&!this.testing){this.phone('up');if(this.delayTold)this.announce('open')}
+  }
+  this.openingStep()
+ },
+ tally(n){const h=Math.floor(this.hour??0),q=this.hourly[h]??={riders:0,cycles:0};q.riders+=n;q.cycles++},
+ // ---- The opening checks tick themselves off from what the ride sees. Before
+ // the first guests, the attendants try their wall E-stops one after another.
+ openingStep(){
+  const o=this.opening;if(!o||o.done)return
+  const st=this.stationTrain
+  o.seen??={}
+  if(this.estopIn){if(this.desk.estop)o.seen.desk=true;for(const k of panelIds)if(this.panels[k].estop)o.seen[k]=true}
+  const need=['desk',...this.crews.map(c=>c.panel)];o.estopsLeft=need.filter(k=>!o.seen[k]);if(!o.estopsLeft.length&&!this.estopIn)o.estops=true
+  if(this.floor<.005&&o.up)o.dropped=true
+  if(this.floor>.995){o.up=true;if(o.dropped)o.floor=true}
+  if(this.panels.backLoad.airGates)o.opened=true;else if(o.opened)o.gates=true
+  if(st&&!this.locked)o.unlocked=true
+  if(st&&this.locked&&o.unlocked&&st.seats.every(x=>x.sensed))o.locks=true
+  if(!this.testing)o.cycles=true
+  if(Object.keys(openingChecks).every(k=>o[k])){o.done=true;radio(this,'Booth','Iron Menace to Park Ops: opening checks complete, two empty trains, ready for guests.')}
+ },
+ // The player asks for the wall E-stops: each attendant presses theirs once.
+ testEstops(){
+  if(!this.opening||this.estopTest||this.trains.some(t=>t.seats.some(x=>x.p)))return false
+  this.estopTest={i:0,t:0};feed(this,'The attendants try their wall E-stops, one after another.',{who:'Load'});return true
+ },
+ // The simulated operator opens the ride: microphone, wall E-stops one after
+ // another, then the one on the desk.
+ openingAI(){
+  const o=this.opening;if(!o||o.done||!this.testing)return false
+  if(this.estopTest)return true
+  if(!o.pa){this.announce('belts');this.ai.wait=3;return true}
+  if(!o.asked){if(this.sequence||!this.stationTrain||this.stationTrain.v)return false;o.asked=this.testEstops();return o.asked}
+  if(o.asked!=='desk'&&!this.estopIn){o.asked='desk';this.press('estop');this.ai.wait=1.4;return true}
+  if(o.asked==='desk'&&this.desk.estop){this.press('estop');this.ai.wait=1;return true}
+  return false
+ },
+ estopTestStep(dt){
+  const q=this.estopTest;if(!q)return
+  const c=this.crews[q.i];if(!c){this.estopTest=null;return}
+  q.t+=dt
+  if(c.player){
+   if(!q.told){q.told=true;feed(this,'Your turn: press the E-stop on your panel, then press it again to pull it out.',{who:'Booth'})}
+   if(this.opening?.seen?.[c.panel]&&!this.panels[c.panel].estop){q.i++;q.t=0}
+   // Not pressed: the attendant across the train comes over and does it.
+   else if(q.t>40&&!this.panels[c.panel].estop){this.opening.seen[c.panel]=true;feed(this,'The exit attendant tries your E-stop for you.',{who:'Exit'})}
+   return
+  }
+  if(!q.on&&q.t>.8){q.on=true;this.panel(c.panel,'estop')}
+  if(q.on&&q.t>2.2){this.panel(c.panel,'estop');q.on=false;q.i++;q.t=0}
+ },
+ // ---- What the shift came to.
+ get shiftReport(){
+  const down=[...this.downtime,...this.down?[{...this.down,to:this.time}]:[]],lost=down.reduce((n,d)=>n+d.to-d.at,0),hours=Math.max(1/60,this.time/3600)
+  const starts=this.history?this.dispatches:0
+  return {time:this.time,cycles:this.cycles,riders:this.riders,perHour:Math.round(this.riders/hours),dispatches:starts,interval:this.dispatches>1?(this.lastDispatch-this.firstDispatch)/(this.dispatches-1):null,
+   hourly:Object.entries(this.hourly).map(([h,q])=>({hour:+h,...q})),down,lost,up:Math.max(0,1-lost/Math.max(1,this.time)),
+   evacuations:this.evacLog,removed:this.riderStats.removed,found:this.binItems.length+this.lostFound.length,wait:this.stats.served?this.stats.wait/this.stats.served:0,conduct:this.conduct,calls:this.calls,pa:this.paCount}
+ }
+}

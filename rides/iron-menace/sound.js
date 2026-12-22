@@ -149,7 +149,19 @@ export function soundscape(){
    if(e==='pin'){play('set',1,transferAt(s),{ref:9});tone({freq:140,dur:.12,vol:.3*tv,type:'triangle',at:1.2});burst({freq:700,q:1.2,dur:.1,vol:.4*tv,at:1.2})}
    if(e==='tableStop'){tone({freq:80,dur:.25,vol:.3*tv,type:'triangle'});burst({freq:420,q:1,dur:.2,vol:.4*tv})}
    if(e==='liftButton'){const v=near(liftAt,3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
-   if(e==='isolator'){const v=near(liftAt,3);burst({freq:900,q:1.5,dur:.05,vol:.5*v});tone({freq:210,dur:.06,vol:.3*v,type:'triangle',at:.01})}
+   if(e==='isolator'){const v=near(s.evac?.site==='brakes'?transferAt(s):liftAt,s.evac?6:3);burst({freq:900,q:1.5,dur:.05,vol:.5*v});tone({freq:210,dur:.06,vol:.3*v,type:'triangle',at:.01})}
+   // The microphone's chime over the loudspeakers, and in the booth itself.
+   if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));[[659,0],[523,.28]].forEach(([f,at])=>{tone({freq:f,dur:1.1,vol:.2*v,at});tone({freq:f*2.01,dur:.7,vol:.05*v,at})})}
+   // The phone: somebody else speaks.
+   if(e==='radio'&&s.radio[0]?.from!=='Booth'){const v=near(desk,3);for(const at of [0,.09,.18,.27])tone({freq:at%.18?1180:940,dur:.08,vol:.1*v,type:'triangle',at})}
+   // An evacuation: the battery pack, its plug and RELEASE, the ratchet strap.
+   if(e==='packTake'||e==='plug'||e==='packRelease'){
+    const by=s.evac?.pack?.by,w=by==='op'?s.op:s.crews[by],v=w?near({x:w.x,y:(w.y??P)+1,z:w.z},5):.4*near(desk,5)
+    if(e==='packTake'){burst({freq:420,q:.9,dur:.12,vol:.35*v});burst({freq:1500,q:2,dur:.05,vol:.16*v,at:.05})}
+    if(e==='plug'){burst({freq:1900,q:2.5,dur:.04,vol:.4*v});burst({freq:700,q:1.4,dur:.09,vol:.4*v,at:.07});tone({freq:1560,dur:.1,vol:.07*v,at:.3})}
+    if(e==='packRelease'){for(const [f,at] of [[1320,0],[1760,.14]])tone({freq:f,dur:.12,vol:.12*v,at});burst({freq:520,q:.8,dur:.35,attack:.05,vol:.2*v,at:.12})}
+   }
+   if(e==='strap'&&s.evac){const c=s.crews[s.evac.b],v=c?near({x:c.x,y:c.y??P,z:c.z},7):0;for(let i=0;i<7;i++)burst({freq:2300-i*60,q:5,dur:.03,vol:.3*v,at:i*.075+(i>3?.18:0)})}
    if(e==='panelButton'){const v=near(transferAt(s),3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
   }
  }

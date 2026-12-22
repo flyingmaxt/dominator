@@ -15,6 +15,7 @@
 //  - ZDuOJEw0tTU, wIQmsd4EAXk: riders in the restraints.
 // Depths that no picture shows square on are estimates.
 import * as T from 'three'
+import {sockets} from './evacgear.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import {indexed,addLevels,levelled,fuse} from '../../engine/lod.js'
@@ -525,6 +526,7 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
     B(car,chassisM,beamR-.1,floorLocal+.02,0,.16,.46,.24);B(car,chassisM,beamR-.12,floorLocal-.32,0,.2,.2,.5)
     for(const side of [-1,1]){const b=new T.Mesh(new T.CylinderGeometry(.06,.07,.14,18),chassisM);b.rotation.z=pi/2;b.position.set(beamR-.24,floorLocal-.32,side*.09);car.add(b)}
    }
+   for(const o of sockets(M))car.add(o)                 // for the battery pack: evacgear.js
    fuse(car)
    for(const [m,g] of rowGeo){const o=levelled(new T.Mesh(g,m),far);o.castShadow=o.receiveShadow=true;car.add(o)}
    const reach=new T.Sphere(V(seatX,seatY+1.1,0),2.7),belts=makeBelts(car,reach)

@@ -41,7 +41,7 @@ export function areas(s,{stairX=6.5,stairY=()=>P}={}){
   box(front,3.54,-1.2,1.2,{no:open}),
   ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+carBox.front+girth,rowOffset(i)+carBox.back-girth,-1.2,1.2,{no:open})),
   // Out through the front gate, onto the landing and up beside the lift.
-  box(3.45,4.2,1.65,2.15,{no}),box(3.9,stairX+.2,1.6,2.15,{no}),box(3.45,4.2,-2.15,-1.65,{no}),box(3.9,stairX+.2,-2.15,-1.6,{no}),
+  ...[1,-1].flatMap(k=>[box(3.45,4.2,k>0?1.65:-2.15,k>0?2.15:-1.65,{no}),box(3.9,stairX+.2,k>0?1.6:-2.15,k>0?2.15:-1.6,{no,y:x=>x>3.95?deckY:P})]),
   ...[1,-1].map(k=>box(stairX,lipX-.1,k>0?1.6:-3.08,k>0?3.08:-1.6,{no,y:stairY})),
   // Off the back: the ramp and the decks either side of the brakes.
   ...[1,-1].flatMap(k=>{const r=(a,b)=>k>0?[1.5,3.08]:[-3.08,-1.5]

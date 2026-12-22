@@ -18,6 +18,8 @@ export const codes={
  releaseNoSignal:{points:4,title:'Opened a restraint without an attendant at the row asking for it'},
  lockNoSignal:{points:3,title:'Locked a reopened restraint before the attendant\'s closed fist'},
  gateMoving:{points:4,title:'Opened a platform gate while a car was moving into the station'},
+ noAnnouncement:{points:2,title:'Left riders on a stopped train without an announcement'},
+ earlyCount:{points:3,title:'Reported a head count before everybody was off the train'},
  bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'}
 }
 export function noteConduct(s,code,detail='',role){

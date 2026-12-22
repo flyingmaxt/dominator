@@ -31,6 +31,8 @@ import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
 import {guestMethods} from './guests.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
+import {evacMethods} from './evac.js'
+import {dutyMethods,installDuty} from './duty.js'
 export {station,panelIds}
 export const ROWS=CARS
 export const holdTime=3          // shp.com: "Three-Second Hold"
@@ -65,7 +67,7 @@ export class IronMenace{
   this.role=role;this.faultRate=faultRate;this.issueRate=issueRate;this.testCycles=testCycles
   this.attendants=attendants          // four, one a corner, or two at the rear panels
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
-  this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
+  this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
   this.desk={power:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0}
@@ -84,6 +86,7 @@ export class IronMenace{
   Object.assign(this.trains[1],{s:marks.br2,phase:'br2Hold'})
   installEquipment(this)
   installPlatform(this)
+  installDuty(this)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -255,7 +258,10 @@ export class IronMenace{
    d.mode=next;this.record('MODE '+next.toUpperCase());return true
   }
   if(id==='bypass'){d.bypass=value??!d.bypass;this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
-  if(id==='panelPower'){d.power=value??!d.power;if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
+  if(id==='panelPower'){
+   // The key is in the operator's pocket while anybody is out on the track.
+   if(!d.power&&this.evac){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
+   d.power=value??!d.power;if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
   return false
  }
  refuse(text){this.denied++;this.record(text);this.event('deny');return false}
@@ -389,6 +395,7 @@ export class IronMenace{
  depart(t,text){
   t.phase='depart';t.dispatchedAt=this.time;this.locked=true
   if(this.lastDispatch>0)this.lastInterval=this.time-this.lastDispatch
+  this.dispatches++;this.firstDispatch??=this.time
   this.record(text);this.event('dispatch')
   this.afterDispatch?.(t)
  }
@@ -476,6 +483,7 @@ export class IronMenace{
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
   this.platformStep?.(dt)
+  this.evacTick(dt);this.logStep();this.estopTestStep(dt)
  }
  // Automatic moves between blocks.
  blockStep(){
@@ -584,10 +592,10 @@ export class IronMenace{
   if(t.dispatchedAt>0){
    this.cycles++
    const n=t.seats.filter(x=>x.p).length
-   this.riders+=n
+   this.riders+=n;this.tally(n)
   }
   this.arrivedPlatform?.(t)
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods,walkMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

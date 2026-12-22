@@ -7,7 +7,7 @@
 // two-train coasters are generally looked after; none is Iron Menace's own
 // record.
 import {radio,feed} from '../../engine/messages.js'
-import {CARS,SEATS,sensors,clamps,tyreSets} from './track.js'
+import {CARS,SEATS,RAIL,at,crestY,sensors,clamps,tyreSets} from './track.js'
 import {panelIds,station} from './platform.js'
 const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 
@@ -33,6 +33,11 @@ export const faultKinds=[
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
  {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug had water in it.',at:'lift'},
  {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' LOCK PROX',seat:k,quiet:seatText(k)}},stop:false,fix:[16,30],work:'Seat switch adjusted.',at:'seat'},
+ // The ones that take long: a loaded train is stranded and has to be
+ // evacuated (evac.js). major: where the train stands when it happens.
+ {id:'gearbox',per:.05,major:'lift',text:'LIFT GEARBOX OIL PRESSURE LOW',stop:'estop',at:'top',say:'an oil line on the lift gearbox has let go. This is not a quick fix.',work:'New oil line on, pressure is good.'},
+ {id:'guide',per:.04,major:'lift',text:'CHAIN GUIDE SWITCH TRIPPED',stop:'estop',at:'top',say:'the chain has climbed out of its guide near the top. That takes a while.',work:'The chain is back in its guide and the switch is reset.'},
+ {id:'clampAir',per:.05,major:'brakes',text:'BRAKE RUN CLAMPS NOT PROVEN OPEN',stop:'estop',at:'brakes',say:'the air valve for the brake run clamps has seized. They will not open for a while.',work:'New valve in, the clamps open and close.'},
  // The crew's own to notice; nothing on the screen.
  {id:'stuck',per:.45,seat:true,crew:true},
  {id:'lamp',per:.25,crew:true},
@@ -52,13 +57,15 @@ export const faultMethods={
   else if(f.stop)this.rideStop(f.text)
  },
  // One kind by name (the tests and the training drills use it too).
- breakdown(id){
+ breakdown(id,now=false){
   const k=faultKinds.find(k=>k.id===id);if(!k)return false
   if(k.crew)return this.crewFault(k.id)
   if(this.fault(k.id))return false
   if(k.seat&&!this.stationTrain)return false
+  // Waits for a loaded train in the right place.
+  if(k.major&&!now){this.pendingMajor??={id,h:.3+.28*this.random()};return true}
   k.start?.(this)
-  this.addFault({...k,...k.make?.(this),needsTech:!!k.fix,endsAt:k.self?this.time+k.self:null,cause:()=>false})
+  this.addFault({...k,...k.make?.(this),needsTech:!!k.fix||!!k.major,endsAt:k.self?this.time+k.self:null,cause:()=>false})
   const f=this.fault(k.id);if(k.self)f.cause=()=>this.time<f.endsAt
   return true
  },
@@ -83,17 +90,29 @@ export const faultMethods={
   let u=this.random()*total
   for(const k of faultKinds){u-=k.per;if(u<0){this.breakdown(k.id);return}}
  },
+ // A breakdown that strands a train happens with riders on it: on the lift
+ // some way up, on the brake run as they come in, and with nobody else out.
+ majorStep(){
+  const q=this.pendingMajor;if(!q||!this.run||this.stopping||this.evac)return
+  const where=faultKinds.find(k=>k.id===q.id).major,loaded=t=>t.seats.some(x=>x.p)
+  const t=this.trains.find(t=>loaded(t)&&(where==='lift'?t.phase==='lift'&&(at(t.s).y-RAIL)/(crestY-RAIL)>q.h:t.phase==='br1'))
+  if(!t||this.trains.some(o=>o!==t&&loaded(o)&&['depart','lift','crest','hold','drop','course','br1','advance'].includes(o.phase)))return     // not with another train on its way in
+  this.pendingMajor=null;this.breakdown(q.id,true)
+ },
  // Maintenance answers the booth phone, works on it and clears the fault.
  serviceStep(){
+  this.majorStep()
   for(const f of this.activeFaults){
    if(!f.needsTech)continue
    if(f.callAt==null){
     const [a,b]=f.fix??[20,45]
-    f.callAt=this.time;f.fixAt=this.time+a+(b-a)*this.random();f.hereAt=this.time+Math.min(9,(f.fixAt-this.time)*.3)
+    f.callAt=this.time;f.fixAt=f.major?null:this.time+a+(b-a)*this.random();f.hereAt=this.time+(f.major?8:Math.min(9,(f.fixAt-this.time)*.3))
     radio(this,'Booth','Maintenance to Iron Menace: '+f.text.toLowerCase()+'.')
    }
    if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
-   if(this.time>=f.fixAt){
+   if(f.major&&!f.verdict&&this.time>=f.hereAt+8){f.verdict=true;radio(this,'Maintenance','Iron Menace, '+f.say+' The riders have to come off the train.')}
+   if(f.major&&f.verdict&&f.fixAt==null&&!this.evac&&!this.stranded.length)f.fixAt=this.time+28+24*this.random()
+   if(f.fixAt!=null&&this.time>=f.fixAt){
     f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
     radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+': '+(f.work?f.work[0].toLowerCase()+f.work.slice(1):'fixed.')+(this.alarms.includes(f.text)?' Acknowledge it':' It is reset')+(this.run?'.':' and restart when ready.'))
     this.record('MAINTENANCE CLEAR · '+f.text)

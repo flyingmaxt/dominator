@@ -85,6 +85,12 @@ export function poseRider(fig,o){
    }
    continue
   }
+  // Clapping, in front of the restraint.
+  if(want==='clap'&&hold>.5){
+   const c=Math.abs(Math.sin(o.t*7.5+o.ticket))
+   arms[k]={hand:V(d*(.035+.085*c)*s,shoulderY-(.03+.02*c)*s,(harness.clap??.47)*s),fdir:V(-d*(.22-.3*c),.85,.42),palm:V(-d,-.05,.1),elbow:V(d*.95,-.5,-.15),lift:.12,forward:.16,fingers:'open'}
+   continue
+  }
   const on=want==='lap'?0:hold*(1-attach*(buckleHand?1:0))
   const handle=harness.gripCentre(d,o.along).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge);own(handle)
   const lap=own(V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614))
@@ -121,6 +127,6 @@ export function poseRider(fig,o){
  const back=((harness.rake||0)+(harness.slouch||0))*(1-w)
  const life=idle(o.t,o.ticket),brace=Math.min(1,Math.abs(o.g-1)||0)
  fig.pose({...life,hips,blink:Math.max(life.blink,o.squint||0),pitch:-(.06+(harness.slouch||0))*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
-  neck:.4*back,nod:.42*back+(o.raise?-.08:.04)+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
+  neck:.4*back,nod:.42*back+(o.nod||0)+(o.raise?-.08:.04)+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
   shrug:life.shrug+brace*.055,twist:life.twist*(1-brace),legs,arms})
 }

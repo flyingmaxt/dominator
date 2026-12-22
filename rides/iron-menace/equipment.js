@@ -119,7 +119,9 @@ export const equipmentMethods={
  // The isolator cuts the lift and crest drives' supply; its contact tells the
  // control system.
  isolate(value){
-  const q=this.crest;q.isolated=value??!q.isolated;this.event('isolator')
+  const q=this.crest
+  if(this.evac?.lock)return this.refuse('LIFT DRIVES LOCKED OUT')
+  q.isolated=value??!q.isolated;this.event('isolator')
   if(q.isolated&&this.run){this.alarm('LIFT DRIVES ISOLATED');this.halt('LIFT DRIVES ISOLATED',false)}
   else this.record('LIFT DRIVES '+(q.isolated?'ISOLATED':'SUPPLY ON'),q.isolated)
   return true

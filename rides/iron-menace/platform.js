@@ -109,9 +109,9 @@ export function installPlatform(s){
 // The front row's guests go between the front car and the attendant at the
 // panel there.
 const past=[2.25,2.46]
-function exitRoute(x){const e=station.stairs.exit,g=station.exitGate.x;return [...(x>past[0]?[[x,past[1]],past]:[[x,station.exitZ]]),[g,station.exitZ],[g,e.door[1]],e.door,[e.door[0],e.top[1]],e.top,e.foot]}
+export function exitRoute(x){const e=station.stairs.exit,g=station.exitGate.x;return [...(x>past[0]?[[x,past[1]],past]:[[x,station.exitZ]]),[g,station.exitZ],[g,e.door[1]],e.door,[e.door[0],e.top[1]],e.top,e.foot]}
 // From a row's aisle to its cubby.
-const toCubby=r=>{const a=station.aisle(r),b=station.binSpots[r];return [...(r?[[a,2.6]]:[[a,past[1]],past,[2.3,3.3]]),[b.x,b.z]]}
+export const toCubby=r=>{const a=station.aisle(r),b=station.binSpots[r];return [...(r?[[a,2.6]]:[[a,past[1]],past,[2.3,3.3]]),[b.x,b.z]]}
 // Height of the floor under a walker: the deck, the stairs, or grade.
 export function levelAt(x,z){
  const {load,exit}=station.stairs
@@ -122,7 +122,7 @@ export function levelAt(x,z){
 }
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
-function stepWalk(p,dt,pace=1.15){
+export function stepWalk(p,dt,pace=1.15){
  let left=pace*dt
  while(left>0&&p.path?.length){
   const q=p.path[0],d=dist(p,q)
@@ -229,7 +229,8 @@ export const platformMethods={
    if(stepWalk(w,dt,.9))w.heading=0
   }))
   for(const w of [...this.walkers]){
-   const arrived=stepWalk(w,dt,w.assistance?.8:1.15)
+   if(w.state==='evac')continue                     // walked out by the crew: evac.js
+   const arrived=stepWalk(w,dt,this.guestPace(w))
    if(w.state==='toLane'&&arrived){w.state='lane';this.walkers.splice(this.walkers.indexOf(w),1);this.lanes[w.lane].push(w)}
    else if(w.state==='away'&&arrived)this.walkers.splice(this.walkers.indexOf(w),1)
    else if(w.state==='return'&&arrived){w.state='lane';this.walkers.splice(this.walkers.indexOf(w),1);this.lanes[w.lane].push(w)}
@@ -276,7 +277,7 @@ export const platformMethods={
    for(let k=0;k<t.seats.length;k++){
     const x=t.seats[k],p=x.p,stop=this.stopOf(x)
     let target=x.h
-    if(t.phase==='station'&&!x.lock){
+    if((t.phase==='station'||this.evac?.train===t.id)&&!x.lock){
      // Open: an empty seat's vest rises. A rider's own goes nowhere while the
      // belt is fastened to it; whoever is staying holds it down.
      if(!p)target=0
@@ -318,13 +319,28 @@ export const platformMethods={
    const off=p.off
    x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    const r=Math.floor(k/SEATS),a=station.aisle(r)
-   p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0
+   p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
    if(off){this.riderStats.removed++;feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:sideOf(k)?'Exit':'Load'})}
    const bin=this.binItems.find(b=>b.owner===p.id)
    p.toBin=!!bin
    go(p,bin?[[a,p.z],...toCubby(r)]:[[a,p.z],...exitRoute(a)])
    this.walkers.push(p)
   })
+ },
+ // How fast a guest walks: everybody at their own pace, a few of them wobbly
+ // for the first steps off the ride, nobody through the one ahead of them.
+ guestPace(w){
+  let v=w.assistance?.8:1.15*Math.max(.84,Math.min(1.13,(w.pace??1.56)/1.56))
+  if(w.shaky>0&&w.state==='leave'){v*=.62;w.shaky-=1/20}
+  const q=w.path?.[0];if(!q)return v
+  const dx=q.x-w.x,dz=q.z-w.z,n=Math.hypot(dx,dz);if(n<.05)return v
+  for(const o of this.walkers){
+   if(o===w||o.state!==w.state||!o.path?.length)continue
+   const ax=o.x-w.x,az=o.z-w.z,d=Math.hypot(ax,az);if(d>.75||d<.01||(ax*dx+az*dz)<.72*d*n)continue
+   const p=o.path[0],bx=p.x-o.x,bz=p.z-o.z,m=Math.hypot(bx,bz);if(m<.05||(bx*dx+bz*dz)<.3*m*n)continue     // coming the other way
+   v=Math.min(v,Math.max(.35,1.6*(d-.32)))
+  }
+  return v
  },
  // Back out of a corral, or over the fence and back again.
  goAway(w,r){const a=station.gate(r),l=station.stairs.load;go(w,[[a,station.cornerZ-.1],[a,station.walkZ],[entry[0],station.walkZ],[l.top[0],l.top[1]],l.foot])},
@@ -381,6 +397,7 @@ export const platformMethods={
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
    if(c.player)continue
+   if((this.evac||c.y!=null&&c.y!==P)&&this.evacCrew(c))continue
    this.crewAI(c,st)
   }
  },
@@ -417,7 +434,9 @@ export const platformMethods={
   const sw=this.panels.backLoad.airGates
   if(gates&&this.floor>.995&&!this.locked){
    const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
-   const toBoard=this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
+   // Nobody boards during the empty test cycles or while a train is being
+   // evacuated.
+   const toBoard=!this.evac&&!this.testing&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
    if(!sw&&toBoard&&unloaded)return this.reachPanel(c,'backLoad','airGates')
    if(sw&&!toBoard&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
   }
@@ -472,6 +491,7 @@ export const platformMethods={
    else this.panel(a.id,a.button)
    return
   }
+  if(a.kind==='evac')return this.evacDid(this.crews.indexOf(c),a.job,a.r)
   if(this.finishTask(c,a))return
   if(a.kind==='check'&&st){
    const x=st.seats[a.k],p=x.p,off=this.settleSeat(c,a.k)
@@ -545,6 +565,10 @@ export const platformMethods={
   const ai=this.ai,d=this.desk
   ai.wait-=dt;if(ai.wait>0)return
   ai.wait=.6+this.random()*.5
+  // A train that has to be evacuated comes before everything else.
+  if((this.evac||this.op.out||this.op.path?.length||this.activeFaults.some(f=>f.major))&&this.evacOperator())return
+  if(!d.power){this.turn('panelPower',true);ai.wait=1.4;return}
+  if(this.openingAI())return
   // Someone else's E-stop at the desk: the operator finds out why before
   // pulling it out. A wall E-stop is pulled out on the platform by whoever
   // pressed it; the booth waits.
@@ -584,7 +608,7 @@ export const platformMethods={
    const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6)&&!this.gateCmd.some(Boolean)
    const seated=st.seats.every(x=>!x.p||x.p.sitT>3)
    // Lock once nobody is still to come from a corral this train.
-   const toCome=this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
+   const toCome=!this.testing&&this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
    if(settled&&seated&&!toCome&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.press('lockAll');ai.wait=1}
    return
   }

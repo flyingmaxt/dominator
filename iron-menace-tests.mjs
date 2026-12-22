@@ -554,7 +554,7 @@ function loadAndDispatchUntilReady(s){
   if(role==='operator'){s.role='staff';assert(run(s,200,s=>!s.locked&&s.stationTrain.seats.filter(x=>x.p?.state==='seated').length>16&&!s.boardingNow()&&!s.gateCmd.some(Boolean)));s.role='operator'}
   else assert(run(s,200,s=>!s.locked&&s.stationTrain.seats.filter(x=>x.p?.state==='seated').length>16&&!s.boardingNow()))
   const st=s.stationTrain,k=st.seats.findIndex((x,k)=>x.p&&k>=8),p=st.seats[k].p
-  p.issue={kind};if(kind==='big')p.stop=.78
+  p.issue={kind};if(kind==='big'){p.stop=.78;const x=st.seats[k];x.h=Math.min(x.h,.78)}     // as if they had sat down that size
   return {s,st,k,p,row:Math.floor(k/7)}
  }
  // The simulated crew walks a guest off by itself, in the right order.
@@ -630,7 +630,7 @@ function loadAndDispatchUntilReady(s){
 // ---- Every breakdown stops or holds what it should and the ride comes back.
 {
  const {faultKinds}=await import('./rides/iron-menace/faults.js')
- for(const f of faultKinds.filter(f=>!f.crew)){
+ for(const f of faultKinds.filter(f=>!f.crew&&!f.major)){
   const s=newShift({role:'staff',hour:12,crowd:1.2,seed:11})
   assert(run(s,300,s=>s.cycles>1&&s.stationTrain&&s.locked&&s.stationTrain.unlocked))
   const n=s.cycles;assert(s.breakdown(f.id),f.id)
@@ -945,6 +945,82 @@ console.log('iron menace ok')
  {const s=newShift({role:'attendant',hour:12,crowd:0,seed:6});run(s,30);s.breakdown('floor');s.press('estop')
   assert(run(s,400,s=>s.run&&!s.desk.estop&&!s.activeFaults.length),'the ride comes back')}
  console.log('iron menace crossed hands ok')
+}
+// ---- Evacuations: a stop that maintenance cannot put right with riders on
+// the train. Lift: rear row first. Brake run: front row first.
+{
+ const {chargers}=await import('./rides/iron-menace/evac.js')
+ const stop=(where,role,o={})=>newShift({role,hour:12,crowd:1.2,seed:5,practice:where,...o})
+ // The simulated crew does all of it, in order, and nothing moves meanwhile.
+ for(const [where,attendants] of [['lift',4],['brakes',2]]){
+  const s=stop(where,'staff',{attendants}),rows=[],doneAt={};let e=null,t=null,x0=0,max=0
+  assert(s.activeFaults.some(f=>f.major),where+': the practice opens on the stop')
+  assert(run(s,420,s=>{
+   if(s.evac){
+    if(!e){e=s.evac;t=s.evacTrain;x0=t.s}
+    assert(Math.abs(t.s-x0)<1e-9,where+': the train does not move')
+    s.evac.order.forEach(r=>{if(s.evac.rows[r]==='open'&&!rows.includes(r))rows.push(r)})
+    max=Math.max(max,Object.values(s.evac.rows).filter(q=>q==='open').length)
+    if(s.evac.open!=null)assert(s.keyOut&&s.evac.lock&&s.evac.strap&&s.evac.board,where+': locked, strapped and boarded before a vest opens')
+    for(const q of s.evacList)if(q.done&&!doneAt[q.id])doneAt[q.id]=s.time
+    if(s.evac.out<s.evac.n&&!s.evac.counted)assert(!s.run,where+': the ride stays stopped')
+   }
+   return !!e&&!s.evac
+  }),where+': the evacuation ends')
+  assert.deepEqual(rows,where==='lift'?[2,1,0]:[0,1,2],where+': order of the rows')
+  assert.equal(max,1,where+': one row at a time')
+  const l=s.evacLog[0];assert.equal(l.site,where);assert(l.n>0&&l.n<=21&&l.seconds>90)
+  assert(!t.seats.some(x=>x.p),where+': nobody left on the train')
+  assert(run(s,120,s=>s.run&&s.testing),where+': comes back with empty test trains')
+  assert(run(s,500,s=>!s.testing&&s.trains.some(t=>t.phase!=='station'&&t.seats.some(x=>x.p))),where+': then guests ride again')
+  assert(s.downtime.length>=1&&s.shiftReport.evacuations.length===1,where+': in the report')
+ }
+ // What the operator is refused.
+ {
+  const s=stop('lift','operator');s.op.x=chargers.exit.spot.x;s.op.z=chargers.exit.spot.z
+  assert(!s.evac&&!s.evacNear('op'),'no pack before there is an evacuation')
+  assert(!s.phoneList.some(q=>q.id==='evac')||s.stranded.length,'only for stranded riders')
+  assert(!s.phone('evac'),'not before maintenance has looked at it')
+  assert(run(s,60,s=>s.activeFaults.some(f=>f.verdict)),'the verdict')
+  assert(s.phone('evac'));assert(!s.phone('evac'),'asked once');assert(run(s,20,s=>s.evac?.ok),'approved')
+  assert(s.evacBlock(2),'no row opens with the panel powered')
+  if(!s.stationEmpty){s.press('ack');s.turn('mode','manual');s.press('platformExtend');run(s,8);s.press('unlockAll');assert(run(s,60,s=>s.stationEmpty))}
+  s.press('estop');s.turn('panelPower',false);assert(s.keyOut)
+  assert(!s.phone('count'),'nobody counted yet')
+  assert.equal(s.evacUse('op'),null,'pack off its charger')
+  assert(run(s,60,s=>s.evac.strap&&s.evac.board&&s.evac.lock))
+  assert(!s.turn('panelPower',true)||!s.desk.power,'the key stays out while people are on the track')
+  const go=r=>{const q=s.packSpot(s.evacTrain,r,1);s.op.x=q.x;s.op.y=q.y;s.op.z=q.z}
+  go(2);assert.equal(s.evacUse('op'),null,'plugged in')
+  s.evacUse('op');run(s,.4);s.evacUse('op',false);run(s,.2);assert.equal(s.evac.rows[2],'on','a tap on RELEASE opens nothing')
+  s.evacUse('op');run(s,2);s.evacUse('op',false);assert.equal(s.evac.rows[2],'open','held: the row lets go')
+  const t=s.evacTrain;assert(t.seats.every((x,k)=>x.lock===(k<14)),'that row and no other')
+  // The rows left in the other order than usual: it still works to the end.
+  const off=r=>{assert(run(s,120,s=>s.evac.rows[r]==='off'),'row '+(r+1)+' is out');assert.equal(s.evacUse('op'),null,'unplugged')}
+  off(2)
+  for(const r of [0,1]){go(r);assert.equal(s.evacUse('op'),null,'row '+(r+1)+' plugged in');assert(s.evacBlock(r)==null);s.evacUse('op');run(s,2);s.evacUse('op',false);off(r)}
+  assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
+  s.op.x=chargers.exit.spot.x;s.op.y=T.P;s.op.z=chargers.exit.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
+  assert(run(s,150,s=>!s.evac),'lock and tag off again');s.op.x=5.4;s.op.z=3.76
+  s.turn('panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');s.turn('mode','auto')
+  assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')
+ }
+ // A short fault is no evacuation.
+ {const s=newShift({role:'operator',hour:12,crowd:1.2,seed:5});run(s,60);s.breakdown('floor');run(s,5);assert(!s.phoneList.some(q=>q.id==='evac')&&!s.askEvac())}
+ console.log('iron menace evacuations ok')
+}
+// ---- The operator's day: microphone, phone, opening checks, log.
+{
+ const s=newShift({role:'operator',hour:9.5,crowd:1,seed:8})
+ assert(s.opening&&!s.opening.done&&s.testing,'opens with the checks to do and two empty trains')
+ assert(s.testEstops()&&!s.testEstops(),'the wall E-stops, once');assert(run(s,30,s=>!s.estopTest))
+ assert.deepEqual(s.opening.estopsLeft,['desk']);s.press('estop');run(s,.5);s.press('estop');run(s,.2);assert(s.opening.estops)
+ assert(s.announce()&&s.opening.pa&&s.pa.text);assert(!s.announce('nothing'))
+ assert(!s.phone('count')&&!s.phone('evac'),'only the calls that make sense')
+ const r=s.shiftReport;assert(r.riders===0&&r.up>=0&&r.up<=1&&r.pa===1)
+ const q=newShift({role:'staff',hour:9.5,crowd:1,seed:8});assert(run(q,900,s=>s.opening?.done&&s.riders>20),'the crew opens the ride by itself')
+ assert.equal(q.shiftReport.hourly.reduce((n,h)=>n+h.riders,0),q.riders,'the hourly counts add up')
+ console.log('iron menace operator day ok')
 }
 // ---- Career: the posts follow the other rides on the shared path, and a
 // post comes free between trains with the train home and empty.

@@ -30,14 +30,25 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   for(const x of [a+.03,b-.03])for(const s of [k-.012,.012-k])B(g,post,x,(P+top-.017)/2,z+s,.042,top-P-.034,.07)
  }
  const z=(right.z0+right.z1)/2
- // ---- Left: the maintenance phone, the log on a clipboard, a radio-free
- // desk otherwise; a cup.
+ // ---- Left: the phone, the log on a clipboard and, beside the console, the
+ // microphone for announcements: a gooseneck on a weighted base (its place and
+ // make are estimates).
+ const things=[],micTop=V()
  {
   const [a]=sides[0],y=top+.017
   const phone=new T.Group();phone.position.set(a+.128,y,left.z0+.115);phone.rotation.y=.12;g.add(phone)
   const body=new T.Mesh(new RoundedBoxGeometry(.17,.045,.2,3,.012),black);body.position.y=.028;body.rotation.x=.16;phone.add(body)
   const ear=new T.Mesh(new RoundedBoxGeometry(.05,.04,.2,3,.014),black);ear.position.set(-.055,.066,0);ear.rotation.x=.16;phone.add(ear)
   for(let r=0;r<4;r++)for(let k=0;k<3;k++)B(phone,0xc9cbc8,.012+k*.022,.056-.0036*(r*2-3),-.03+r*.022,.014,.006,.012,{shadow:false})
+  things.push({g:phone,hit:{kind:'phone',label:'Phone'},r:.17})
+  {
+   const m=new T.Group();m.position.set(sides[0][1]-.075,y,left.z0+.2);g.add(m)
+   const base=new T.Mesh(new RoundedBoxGeometry(.105,.034,.15,3,.01),black);base.position.y=.017;base.castShadow=true;m.add(base)
+   const bar=new T.Mesh(new RoundedBoxGeometry(.066,.012,.034,2,.005),M(0xb9bcbe,.4,.4,null));bar.position.set(0,.037,.04);m.add(bar)
+   const neck=new T.CatmullRomCurve3([V(0,.03,-.045),V(0,.16,-.06),V(.012,.27,-.015),V(.03,.325,.075)]),n=new T.Mesh(new T.TubeGeometry(neck,24,.0055,8),black);n.castShadow=true;m.add(n)
+   const cap=new T.Mesh(new T.CapsuleGeometry(.0135,.03,6,14),M(0x101112,.95,0,null));cap.position.set(.034,.332,.095);cap.quaternion.setFromUnitVectors(V(0,1,0),V(.1,.3,.95).normalize());cap.castShadow=true;m.add(cap)
+   things.push({g:m,hit:{kind:'mic',label:'Microphone'},r:.2,up:.15});m.localToWorld(micTop.set(0,.05,.04))
+  }
   const log=canvasTex(180,240,(c,w,h)=>{c.fillStyle='#f3f1e9';c.fillRect(0,0,w,h);c.fillStyle='#222';c.font='bold 13px Arial';c.textAlign='center';c.fillText('IRON MENACE',w/2,20);c.font='10px Arial';c.fillText('OPERATOR LOG',w/2,34);c.strokeStyle='#9aa';for(let y=48;y<h-8;y+=14){c.beginPath();c.moveTo(10,y);c.lineTo(w-10,y);c.stroke()}for(const x of [48,120]){c.beginPath();c.moveTo(x,42);c.lineTo(x,h-10);c.stroke()}c.strokeStyle='#26418f';for(let y=58;y<150;y+=14){c.beginPath();for(let x=14;x<w-20;x+=5)c.lineTo(x,y-3+Math.random()*5-2);c.stroke()}})
   const board=new T.Group();board.position.set(a+.13,y,left.z1-.09);board.rotation.y=Math.PI/2-.06;board.scale.setScalar(.72);g.add(board)
   B(board,0x6b4a2c,0,.004,0,.23,.006,.32);const sheet=new T.Mesh(new T.PlaneGeometry(.21,.28),new T.MeshStandardMaterial({map:log,roughness:.9}));sheet.rotation.x=-Math.PI/2;sheet.position.set(0,.0085,.012);board.add(sheet);B(board,0xb9bcbe,0,.014,-.15,.1,.016,.03)
@@ -97,9 +108,8 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  function update(s,mode){
   // Only while someone is close enough to read it and looking its way.
   over.getWorldPosition(seen);from.copy(seen).sub(cam.position);const d=from.length()
-  const live=d<4.5&&from.dot(cam.getWorldDirection(V()))>d*.45&&s.desk.power
+  const live=d<4.5&&from.dot(cam.getWorldDirection(V()))>d*.45     // the cameras are not on the panel's key
   head.visible=true;over.visible=true
-  for(const f of feeds)f.mesh.material.color.setScalar(s.desk.power?1:0)
   if(!live)return
   const lost=s.gremlins?.camera?s.gremlins.camera.n:-1
   captions(s,lost)
@@ -117,6 +127,14 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   sky.position.copy(cam.position)
  }
  const ray=new T.Raycaster(),ndc=new T.Vector2()
+ // The microphone or the phone under the pointer.
+ const spot=V()
+ function pickThing(nx,ny){
+  let best=null,bd=1
+  for(const q of things){q.g.getWorldPosition(spot);spot.y+=q.up??.03;const d=spot.distanceTo(cam.position);if(d>2.6)continue;spot.project(cam);if(spot.z>1)continue
+   const k=Math.hypot((spot.x-nx)*cam.aspect,spot.y-ny)*d*Math.tan(cam.fov*Math.PI/360)/q.r*1.6;if(k<bd){bd=k;best=q.hit}}
+  return best
+ }
  // Click a picture for the whole screen, and again for all four.
  function pick(nx,ny){
   ray.setFromCamera(ndc.set(nx,ny),cam);const h=ray.intersectObject(over,false)[0]
@@ -130,5 +148,5 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   const o=new T.Group();o.position.copy(c.eye);o.lookAt(c.aim);world.add(o)
   const b=new T.Mesh(new T.CylinderGeometry(.045,.045,.2,14),M(0xe4e5e2,.45,.1,null));b.rotation.x=Math.PI/2;b.position.z=-.16;o.add(b);B(o,0xe4e5e2,0,.055,-.12,.11,.012,.26)
  }
- return {update,pick,toggle,cams}
+ return {update,pick,pickThing,toggle,cams,micTop}
 }

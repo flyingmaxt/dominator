@@ -317,6 +317,26 @@ Between the drop and the brake run the simulator fits one smooth curve to everyt
 - **Booth.** The wood counters and the monitor with four cameras (lift, brake run, two in the station) are the player's description. Where the cameras hang is an estimate. The panel is set into the slope of one closed enclosure (the player); its doors, latch and louvers are an estimate.
 - **Walking.** Where the operator may go, and that everything past the station's ends is closed while the ride can run, follows the player's rule that nobody is in the restricted area while the ride operates.
 
+### Evacuations, the battery pack and the operator's day
+
+No evacuation plan, photograph or report for Iron Menace was found, and nothing here comes from B&M or Dorney Park. **This is a game, not a procedure to follow on a real ride.** What it rests on, read mostly as search extracts:
+
+- **A plan for every ride.** ASTM F770 asks owners for an evacuation plan: who does it and with what, what keeps the ride from moving, the order, the way out, help for riders who need it, and documented training ([F770-19](https://standards.iteh.ai/catalog/standards/astm/f0d6143d-1493-441f-a1f9-2888e265e706/astm-f770-19), [F770-23](https://standards.iteh.ai/catalog/standards/astm/86565389-ff84-4341-9aae-84494ff91714/astm-f770-23)).
+- **How it is done elsewhere.** Trains stop where there are walkways, the train is tied to the track, and the crew releases riders and walks them down ([Ask RideMan, evacuations](https://pointbuzz.com/content/ask-rideman-evacuations)). Away from the station a train has no power for its restraints: older B&M trains have a mechanical release, other rides a battery box plugged into a socket on the train ([Ask RideMan, restraints](https://pointbuzz.com/content/ask-rideman-restraints)); riders on a B&M at Canada's Wonderland were let out car by car with one ([CoasterBuzz](https://coasterbuzz.com/Forums/Topic/riders-stuck-on-roller-coaster-in-storm-at-canadas-wonderland?page=1)). The player asked for the battery pack.
+- **Down the lift stairs on the handrail:** [Silver Bullet](https://ca.sports.yahoo.com/news/riders-dangle-midair-roller-coaster-134749313.html), [Magnum XL-200](https://www.npr.org/2023/08/04/1192116484/cedar-point-roller-coaster-stops-rescue), and Dorney Park's own [Talon in 2015](https://6abc.com/post/passengers-evacuated-from-roller-coaster-at-dorney-park/918752/).
+- **Lock and tag** on the drives before anybody is on the track ([Coaster101](https://www.coaster101.com/2010/10/28/the-importance-of-lock-out-tag-out-procedures/)).
+
+**Assumed:**
+
+- The order of the rows (rear first on the lift, front first on the brake run; the pack works on any row), the exit side as the only way out, and the board that gives the front row a floor.
+- What the packs, chargers, sockets and strap look like and where they are, holding RELEASE for 1.6 s, and that one pack opens one row.
+- Maintenance's lock on the lift panel's isolator, or on the transfer panel's E-stop for the brake run.
+- Who does what, the phone calls and every announcement's words. The platform crew is never on the phone or a radio (the player).
+- The times, all shortened: an evacuation takes three to five minutes here and would take far longer in life.
+- Nobody is evacuated at the holding brake or halfway out of the station; those places have no deck beside every row.
+- The microphone on the desk, the opening checks, and what the shift report lists.
+- How riders take it: uneasy when nobody talks to them, some of them frozen on the stairs until an attendant comes, some wobbly or cheering after a normal ride.
+
 ### Sounds
 
 Sixteen short clips are cut from the two front-row videos the player supplied, (a) by East Coasters and (b) by Dorney Park, made mono, filtered and levelled. They remain the property of those channels. The times are seconds into each video.
@@ -336,7 +356,7 @@ Sixteen short clips are cut from the two front-row videos the player supplied, (
 - **Dispatch.** The noise and then the creaking are the start of the dispatch sequence (the player), and one unbroken recording. Both videos agree: the noise comes about 1.5 s before the creak, the creak lasts as long as the front gate swings, and the train leaves just after it. It is not a sound of the restraints.
 - **Restraints.** They are hydraulic (the player): no locking noise, no ratchet and no clicks. A hand on the vest only makes a soft push.
 
-Buttons, the refused-command buzzer, the alarm, the air gates, an attendant's tug and the transfer track are synthesised, because neither video has them alone.
+Buttons, the refused-command buzzer, the alarm, the air gates, an attendant's tug, the transfer track, the microphone's chime, the phone, the battery pack and the strap are synthesised, because neither video has them alone.
 
 ### The transfer track, its panel and the maintenance bay
 
@@ -355,7 +375,7 @@ Buttons, the refused-command buzzer, the alarm, the air gates, an attendant's tu
 
 ### Still open
 
-Surveyed heights and supports of the course, station interior dimensions, the real queue route, the exit passage and stairs, the HMI's real pages, a playable exit attendant, multiplayer, and evacuation walkways on the course.
+Surveyed heights and supports of the course, station interior dimensions, the real queue route, the exit passage and stairs, the HMI's real pages, a playable exit attendant, multiplayer, Iron Menace's real evacuation plan, and evacuations out on the course.
 
 ## Progress against the 110-item roadmap
 
