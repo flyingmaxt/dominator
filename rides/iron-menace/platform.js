@@ -430,7 +430,8 @@ export const platformMethods={
    if(c.player&&a.button==='enable'&&this.enableWanted(c.panel)&&!c.early){
     if(crewSeats(c).some(k=>!c.checked.has(k))){c.early=true;noteConduct(this,'prematureClear','','attendant')}
    }
-   if(a.button==='enable'){if(this.holdEnable(c,a.id)&&!c.player)this.thumb(c,'clear')}
+   // A belt opened again on the way back to the panel sends them back.
+   if(a.button==='enable'){if(!c.player&&crewSeats(c).some(k=>!c.checked.has(k)))return;if(this.holdEnable(c,a.id)&&!c.player)this.thumb(c,'clear')}
    else this.panel(a.id,a.button)
    return
   }

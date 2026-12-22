@@ -139,11 +139,13 @@ export const guestMethods={
   const x=this.stationTrain.seats[k],p=x.p,who={who:c.side?'Exit':'Load'}
   const kind=this.trouble(x),say=t=>{feed(this,t,who);if(c.player)this.tell(t)}
   if(!kind)return false
-  if(kind==='belt'){x.buckled=true;say(nameOf(k)+' · belt fastened by the attendant.');return false}
-  if(kind==='item'){this.stowItem(p);say(nameOf(k)+' · loose article to the cubby.');return false}
+  // Whatever else is wrong at the same seat is dealt with too.
+  const more=()=>this.settleSeat(c,k)
+  if(kind==='belt'){x.buckled=true;say(nameOf(k)+' · belt fastened by the attendant.');return more()}
+  if(kind==='item'){this.stowItem(p);say(nameOf(k)+' · loose article to the cubby.');return more()}
   const q=guestIssues[kind]
   p.issue.found=true
-  if(!q.off){p.issue.done=true;say(nameOf(k)+' · '+q.see+'. '+q.fix);if(kind==='twist'){x.belt=.3;x.buckled=true}return false}
+  if(!q.off){p.issue.done=true;say(nameOf(k)+' · '+q.see+'. '+q.fix);if(kind==='twist'){x.belt=.3;x.buckled=true}return more()}
   if(kind==='big'&&!p.issue.tried){p.issue.tried=true;say(nameOf(k)+' · '+q.see+'. One more push with a deep breath.');x.push=.9;return 'again'}
   say(nameOf(k)+' · '+(kind==='big'?q.see+' however hard it is pushed':q.see)+'. '+(c.player?'Signal the booth to open the row: open and close your hand (O).':'The attendant signals the booth to open row '+(rowOf(k)+1)+'.'))
   return true
