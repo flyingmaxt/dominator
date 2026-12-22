@@ -377,6 +377,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.
+- finite.js keeps a color that is not a number from leaving any material; the glow would spread it into a black box.
 - look.js holds the sky shader, environment lighting, weathering shader patch, grass and paving textures, view-following shadow and the post-processing chain with its automatic quality fallback.
 - foliage.js builds trees, hedges and the distant treeline from leaf cards, with crown-shaped normals, wind sway and leaf-shaped shadows.
 - sim.js contains both ride profiles, physical model, operating states and attendant route.

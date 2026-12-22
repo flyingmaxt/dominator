@@ -1292,6 +1292,6 @@ export function view(canvas){
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny)??cctv.pickThing(nx,ny):null},
   toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,
-  debug:{trains,scene,world,cam:debugCam,look}
+  debug:{post,trains,scene,world,cam:debugCam,look}
  }
 }

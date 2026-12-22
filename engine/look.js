@@ -7,6 +7,7 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {GTAOPass} from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
+import {sound} from './finite.js'
 
 // Late-morning sun from the south-west of the station, about 47 degrees high.
 export const SUN=new T.Vector3(-18,26.5,15).normalize()
@@ -200,9 +201,15 @@ export function pipeline(renderer,scene,camera,{quality}={}){
  const aoScale=.5,setAO=ao.setSize.bind(ao)
  ao.setSize=(w,h)=>setAO(Math.max(4,Math.ceil(w*aoScale)),Math.max(4,Math.ceil(h*aoScale)))
  const bloom=new UnrealBloomPass(new T.Vector2(256,256),.26,.55,.9)
+ // Neither pass spreads a pixel that is not a number (engine/finite.js).
+ const checked=(m,line,add)=>{const s=m.fragmentShader.replace(line,line+add);if(s===m.fragmentShader)throw new Error('three.js changed: '+line);m.fragmentShader=s}
+ const texel='vec4 texel = texture2D( tDiffuse, vUv );'
+ checked(bloom.materialHighPassFilter,texel,sound('texel.rgb'))
+ checked(ao.blendMaterial,texel,sound('texel.rgb','vec3(1.)'))
  // Tone mapping and sRGB output, then a gentle lens vignette and film grain in the same pass.
  const output=new OutputPass()
  output.uniforms.grainTime={value:0}
+ checked(output.material,'gl_FragColor = texture2D( tDiffuse, vUv );','\ngl_FragColor.rgb=min(max(gl_FragColor.rgb,vec3(0.)),vec3(4000.));')
  output.material.fragmentShader=output.material.fragmentShader.replace('varying vec2 vUv;','varying vec2 vUv;\nuniform float grainTime;').replace(/}\s*$/,`
   // Soft edges have left their coverage in alpha. The page must not shine through.
   gl_FragColor.a=1.;

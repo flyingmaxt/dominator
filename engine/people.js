@@ -3,6 +3,7 @@
 // hair, eyes and brows) on a 49-bone skeleton with two forearm twist helpers. Poses are set every frame from angles
 // and two-bone IK targets, so the existing walk, seat and check logic drives them.
 import * as T from 'three'
+import {sound} from './finite.js'
 import {info,bin,atlases} from '../people/data.js'
 import {addLevels,levelled,finest} from './lod.js'
 import {solveGrip,solveFist,palmPad} from './grip.js'
@@ -253,7 +254,7 @@ export function bodyMaterial(map,near=false,more=null,key=''){
      diffuseColor.a=fine>0.?smoothstep(.04,.7,edge):clamp((edge-alphaTest)/max(fwidth(edge)*1.4,strands*.45+.0001)+.5,0.,1.);
      if(diffuseColor.a<.03)discard;`)
    // The picture's samples need the coverage, which three.js overwrites with 1.
-   .replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
+   .replace('#include <opaque_fragment>',sound('outgoingLight','diffuseColor.rgb*.3')+'gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
      roughnessFactor=flesh>0.?.56:strands>0.?.66:wet>0.?.09:fine>0.?.95:roughnessFactor;`)
   // Dark hair must not turn grey on the crown under an open sky.
@@ -263,7 +264,8 @@ export function bodyMaterial(map,near=false,more=null,key=''){
     vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);float deep=flesh>0.?.002:.0016,h=texture2D(map,vMapUv).g;
     vec2 rise=deep*vec2(texture2D(map,vMapUv+dx).g-h,texture2D(map,vMapUv+dy).g-h);
     vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition),a=cross(-py,normal),b=cross(normal,-px);float det=dot(-px,a);
-    normal=normalize(abs(det)*normal-sign(det)*(rise.x*a+rise.y*b));
+    // Seen exactly edge-on there is nothing to tilt.
+    vec3 tilt=abs(det)*normal-sign(det)*(rise.x*a+rise.y*b);if(dot(tilt,tilt)>1e-30)normal=normalize(tilt);
    }`)
   more?.(sh)
  }

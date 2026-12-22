@@ -56,4 +56,13 @@ fileShift(c,p,[r]);fileShift(c,planShift(c),[r])
 assert(c.certs['td.att'],'certified on the made-up ride')
 assert.equal(titleOf(c),'Ride Attendant')
 assert.match(heightLook(52,54),/54 in bar/)
+// A colour that is not a number never leaves a material (engine/finite.js):
+// the glow turns one such pixel into a black box over half the screen.
+{
+ await import('./engine/finite.js')
+ const T=await import('three'),{readFileSync:read,readdirSync:list}=await import('node:fs')
+ assert.match(T.ShaderChunk.opaque_fragment,/outgoingLight=diffuseColor/)
+ for(const d of ['engine','rides/iron-menace','rides/demon-drop','rides/possessed','rides/dominator'])for(const f of list(d).filter(f=>f.endsWith('.js')))
+  for(const l of read(d+'/'+f,'utf8').split('\n'))if(l.includes('gl_FragColor=vec4(outgoingLight'))assert.match(l,/sound\('outgoingLight'/,d+'/'+f+' writes a colour unchecked')
+}
 console.log('Engine passed on a one-unit ride with no Dominator modules.')

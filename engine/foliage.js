@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {weather} from './look.js'
+import {sound} from './finite.js'
 
 function leafTexture(){
  const el=document.createElement('canvas');el.width=el.height=512
@@ -102,7 +103,7 @@ export function foliage(){
    // Keep the crown-shaped normals on both faces and sharpen alpha for coverage.
    sh.fragmentShader=sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;')
     .replace('#include <alphatest_fragment>','diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\nif(diffuseColor.a<.02)discard;')
-    .replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
+    .replace('#include <opaque_fragment>',sound('outgoingLight','diffuseColor.rgb*.3')+'gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
   }
   mat.customProgramCacheKey=()=>'leaves'
   const shade=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide})
