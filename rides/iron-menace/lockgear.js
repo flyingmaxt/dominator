@@ -91,17 +91,17 @@ export function makeLockGear({world,M,canvasTex}){
   for(const x of hooks){c.beginPath();c.roundRect(X(x-19),Y(51-hang-lift),114,tall*3,14);c.fill();c.lineWidth=18;c.strokeStyle='#c99a0c';c.beginPath();c.arc(X(x),Y(43),33,pi,0);c.lineTo(X(x+11),Y(5));c.moveTo(X(x-11),Y(43));c.lineTo(X(x-11),Y(5));c.stroke()}
   c.lineWidth=27;c.beginPath();c.arc(X(haspX),Y(32),70,0,pi*2);c.stroke();c.beginPath();c.roundRect(X(haspX-18.5),Y(-17),111,147,20);c.fill();c.fillRect(X(haspX-12),Y(6),72,72)
  })
- const plate=canvasTex(504,156,(c,w,h)=>{c.fillStyle='#fdfdf8';c.fillRect(0,0,w,h);c.fillStyle='#c4161c';c.fillRect(0,0,w,78);text(c,'LOCKOUT',w/2,41,62,'#fff',{wide:330});c.fillStyle='#111';c.fillRect(38,92,13,50);text(c,'OFF',118,119,46);c.fillRect(268,111,50,13);text(c,'ON',378,119,46);c.strokeStyle='#111';c.lineWidth=4;c.strokeRect(2,2,w-4,h-4)})
+ const plate=canvasTex(504,156,(c,w,h)=>{c.fillStyle='#fdfdf8';c.fillRect(0,0,w,h);c.fillStyle='#c4161c';c.fillRect(0,0,w,78);text(c,'E STOP LOCKOUT',w/2,41,56,'#fff',{wide:466});c.fillStyle='#111';c.fillRect(38,92,13,50);text(c,'OFF',118,119,46);c.fillRect(268,111,50,13);text(c,'ON',378,119,46);c.strokeStyle='#111';c.lineWidth=4;c.strokeRect(2,2,w-4,h-4)})
  const L=lockParts(),H=haspParts(),W=switchParts(),turned={},places={}
  const mesh=(g,m,o={})=>{const q=new T.Mesh(g,m);q.castShadow=o.cast??true;q.receiveShadow=true;return q}
  // The same set in both places.
  for(const [at,q] of Object.entries(points)){
   const root=new T.Group();root.userData.keep=true;world.add(root)
   const frame=(p,ry)=>{const g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=ry;g.scale.setScalar(.001);root.add(g);g.updateMatrix();return g}
-  const sw=frame(q.switch.at,q.switch.face+pi/2*(at==='booth'?-1:2)),ho=frame(q.holder.at,q.holder.face+pi)
+  const sw=frame(q.switch.at,q.switch.turn),ho=frame(q.holder.at,q.holder.face+pi)
   sw.add(mesh(W.yellow,yellow),mesh(new T.CircleGeometry(37,40).translate(0,0,7),glow,{cast:false}))
   const dial=new T.Group();dial.add(mesh(W.red,red),mesh(W.screw,steel,{cast:false}));sw.add(dial)
-  sw.add(mesh(new T.PlaneGeometry(84,26).translate(0,-62,1.3),new T.MeshStandardMaterial({map:plate,roughness:.5}),{cast:false}))
+  sw.add(mesh(new T.PlaneGeometry(100,31).translate(0,-84,1.3),new T.MeshStandardMaterial({map:plate,roughness:.5}),{cast:false}))
   if(at==='room'){
    // On a box of its own, fed through a conduit from the ceiling.
    const up=(room.ceil-q.switch.at.y)*1000
