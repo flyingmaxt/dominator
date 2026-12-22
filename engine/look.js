@@ -204,6 +204,8 @@ export function pipeline(renderer,scene,camera,{quality}={}){
  const output=new OutputPass()
  output.uniforms.grainTime={value:0}
  output.material.fragmentShader=output.material.fragmentShader.replace('varying vec2 vUv;','varying vec2 vUv;\nuniform float grainTime;').replace(/}\s*$/,`
+  // Soft edges have left their coverage in alpha. The page must not shine through.
+  gl_FragColor.a=1.;
   vec2 q=vUv-.5;
   gl_FragColor.rgb*=1.-.3*smoothstep(.1,.9,dot(q,q)*1.4);
   gl_FragColor.rgb+=(fract(sin(dot(vUv*713.,vec2(12.9898,78.233))+grainTime*61.7)*43758.5453)-.5)*.016;

@@ -91,11 +91,11 @@ export function poseRider(fig,o){
   // only close during the last part of the approach.
   const approach=Math.sin(Math.PI*on)
   rest.x+=d*.105*approach;rest.z+=.115*approach
-  const fingers=blendHands('relaxed','open',smooth(on*2)),close=Math.max(smooth((on-.67)/.33),buckleHand?attach:0)
+  const down=(1-w)*(1-(buckleHand?attach:0)),fingers=blendHands(blendHands('relaxed','lap',down),'open',smooth(on*2)),close=Math.max(smooth((on-.67)/.33),buckleHand?attach:0)
   const bar=harness.bar??defaultHarness.bar,thin=buckleHand&&b?.target?attach:0
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
+  arms[k]={hand:handle,from:rest,lap:down*(1-approach),rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
    bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.3,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
    palm:V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}

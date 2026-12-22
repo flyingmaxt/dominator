@@ -2,7 +2,7 @@
 // approach and share both geometry and textures across tickets of the same build.
 import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
-import {unpackPerson,variants} from './people.js'
+import {unpackPerson,variants,bodyMaterial} from './people.js'
 import {portraits} from '../people/portraits-data.js'
 
 const models=[],shapes=[],outfits=new Map(),worn=new WeakMap()
@@ -20,8 +20,7 @@ function model(k){
  const v=portraits[k],geometry=shape(k)
  const map=new T.TextureLoader().load(v.atlas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const material=new T.MeshStandardMaterial({map,roughness:.78,vertexColors:true,alphaTest:.41,side:T.DoubleSide})
- return models[k]={geometry,material}
+ return models[k]={geometry,material:bodyMaterial(map,true)}
 }
 
 // Shirt colors, commoner ones twice. None is close to the crew's blue or
@@ -48,8 +47,7 @@ export function dress(f,id,distance=0){
  if(code){
   const key=(f.variant*32+code)*2+Number(near)
   if(!outfits.has(key)){
-   const cloth=f.mesh.material.clone()
-   cloth.onBeforeCompile=shader=>{
+   const cloth=bodyMaterial(f.mesh.material.map,near,shader=>{
     // The folds, stripes and stitching were painted as lighter or darker
     // versions of the shirt's color, so they carry over to another one.
     const rgb=c=>new T.Vector3(...c.map(x=>x/255))
@@ -61,8 +59,7 @@ export function dress(f,id,distance=0){
        vec3 luma=vec3(.299,.587,.114),was=shirtWas;float fold=(dot(pow(diffuseColor.rgb,vec3(1./2.2)),luma)-dot(was,luma))/dot(was*.75+.106,luma);
        diffuseColor.rgb=mix(diffuseColor.rgb,pow(clamp(shirtNow+fold*(shirtNow*.75+.106),0.,1.),vec3(2.2)),fabric);
       }`)
-   }
-   cloth.customProgramCacheKey=()=>'shirt2'
+   },'shirt')
    outfits.set(key,cloth)
   }
   f.mesh.material=outfits.get(key)

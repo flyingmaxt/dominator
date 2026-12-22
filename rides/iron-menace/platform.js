@@ -356,7 +356,7 @@ export const platformMethods={
  // ---- Crew.
  seatSpot(k,side){
   const r=Math.floor(k/SEATS),i=k%SEATS
-  return {x:rowOffset(r)+carBox.front+girth,z:seatZ(i)+(side?.2:-.2)}
+  return {x:rowOffset(r)+carBox.front+girth+.03,z:seatZ(i)+(side?.2:-.2)}
  },
  crewStep(dt){
   const st=this.stationTrain,clearing=this.clearing

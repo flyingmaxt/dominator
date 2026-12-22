@@ -13,7 +13,8 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+from scipy.ndimage import distance_transform_edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -93,6 +94,120 @@ def garment(im, female, colors, k, shirt):
     return Image.fromarray(rgb)
 
 
+# Hair, brows and eyes in colors people have, and how light the skin is on the
+# cheek. One line a body: hair, cheek, grey in the hair, beard shadow, brow.
+LOOKS = [
+    ((104, 74, 52), (198, 146, 117), 0, .5, 8), ((34, 28, 26), (100, 68, 51), 0, .5, 8),
+    ((140, 98, 62), (200, 150, 124), 0, 0, 1), ((38, 29, 25), (120, 78, 58), 0, 0, 10),
+    ((66, 48, 38), (196, 141, 116), .1, .9, 12), ((40, 31, 29), (198, 150, 118), 0, .15, 4),
+    ((84, 74, 68), (196, 148, 119), .5, 0, 1), ((104, 64, 42), (196, 145, 120), 0, 0, 10),
+    ((62, 44, 34), (186, 134, 104), 0, .8, 4), ((176, 128, 82), (202, 152, 128), 0, 0, 1),
+    ((44, 39, 37), (98, 65, 48), .25, .7, 12), ((38, 30, 29), (192, 143, 112), 0, 0, 10),
+    ((106, 97, 89), (197, 140, 116), .55, 1, 12), ((48, 34, 28), (112, 73, 54), 0, 0, 10),
+    ((128, 94, 62), (201, 146, 119), 0, .4, 4), ((44, 32, 27), (128, 85, 64), 0, 0, 1),
+    ((88, 76, 67), (196, 142, 115), .3, 1, 8)]
+IRIS = {'brown': (96, 60, 38), 'darkbrown': (62, 40, 28), 'blackbrown': (46, 32, 25),
+        'blue': (98, 124, 146), 'green': (108, 116, 82), 'grey': (122, 130, 134)}
+
+
+def seams(m, size):
+    """How far each texel lies from a cut in the texture where the hair itself
+    goes on, in 1024ths of the picture."""
+    f, flat = m['faces'], Image.new('L', (1024, 1024), 255)
+    _, weld = np.unique(np.round(m['pos'], 3), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    draw, seen = ImageDraw.Draw(flat), {}
+    for a, b in np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]):
+        seen.setdefault((min(weld[a], weld[b]), max(weld[a], weld[b])), set()).add((min(a, b), max(a, b)))
+    for sides in seen.values():
+        if len(sides) > 1:
+            for a, b in sides:
+                draw.line([(m['uv'][i, 0] * 1024, (1 - m['uv'][i, 1]) * 1024) for i in (a, b)], fill=0)
+    return np.asarray(Image.fromarray(distance_transform_edt(np.array(flat) > 0).astype('f4')).resize(size))
+
+
+def tinted(im, dye, color, grey, own, away, k):
+    """Hair in a natural color: the strands' light and dark, and that color
+    under the clear edges too, which thin out strand by strand."""
+    alpha = np.array(im.convert('RGBA'))[..., 3].astype(float)
+    if own == 1:
+        # The long hair's picture is black, not clear, between the strands.
+        alpha *= np.clip(np.array(im.convert('RGB'), float).mean(-1) / 12 - .7, 0, 1)
+    solid = alpha > 128
+    tone = 0
+    for picture, share in ((im, own), (dye, 1 - own)):
+        light = np.array(picture.convert('RGB').resize(im.size), float).mean(-1)
+        lit = solid & (light > .3 * np.median(light[solid]))
+        lo, mid, hi = np.percentile(light[lit], [8, 50, 92])
+        t = np.where(light > mid, (light - mid) / max(hi - mid, 4), (light - mid) / max(mid - lo, 4))
+        tone = tone + share * np.clip(t, -2.2, 1.8) * (.4 if own == .3 else 1)
+    # Lighter strands run warmer.
+    rgb = np.array(color) * (1 + tone[..., None] * np.array([.27, .24, .2]))
+    if grey:
+        # A few white strands, or most of them.
+        white = np.clip(tone * .5 + grey * 1.9 - .7, 0, 1)[..., None] * (.35 + .5 * min(1, grey / .5))
+        rgb = rgb * (1 - white) + np.array([168, 164, 158]) * (1 + .14 * tone[..., None]) * white
+    rgb[alpha < 24] = np.array(color) * .85
+    inside = distance_transform_edt(np.pad(solid, 1, constant_values=True))[1:-1, 1:-1] * 1024 / im.width
+    rng = np.random.default_rng(k)
+    fine = np.asarray(Image.fromarray(rng.random((im.height // (3 if 0 < own < 1 else 60), im.width // 3)).astype('f4')).resize(im.size, Image.Resampling.BICUBIC))
+    thin = np.clip(inside / 9 + (fine - .5) * 1.1, .12, 1)
+    # Tight curls are a mass of small pieces, not strands with ends.
+    alpha *= np.where((away < 14) | (own == .3), 1, thin)
+    return Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), alpha[..., None]], -1).astype('uint8'), 'RGBA')
+
+
+def complexion(skin, cheek, beard, k):
+    """The skin brought to a natural lightness, with blood in the cheeks, nose
+    and ears, and a shaved beard's shadow. Works on the whole texture."""
+    n = skin.width
+    a = np.array(skin.convert('RGB'), float)
+    x, y = np.meshgrid((np.arange(n) / n - .64) / .36, (np.arange(n) / n - .18) / .68)
+    was = a[(x > .45) & (x < .62) & (np.abs(np.abs(y - .497) - .1) < .03)].mean(0)
+    a *= np.array(cheek) / was
+    # Keep the pores and freckles; ease the painted highlights off.
+    over = np.clip(a / np.array(cheek) - 1.04, 0, None)
+    a -= .55 * over * np.array(cheek)
+
+    def spot(cx, cy, rx, ry):
+        return np.exp(-(((x - cx) / rx)**2 + ((y - cy) / ry)**2))
+    blood = spot(.665, .385, .065, .05) + spot(.665, .609, .065, .05) + .8 * spot(.63, .497, .045, .03) + .7 * (spot(.57, .275, .1, .05) + spot(.57, .72, .1, .05))
+    a *= 1 - np.clip(blood, 0, 1)[..., None] * np.array([.0, .1, .085])
+    if beard:
+        rng = np.random.default_rng(50 + k)
+        # Round the mouth and chin and up the jaw to the ears.
+        chin = 1 / (1 + np.exp(np.clip(((x - .87) / .2)**2 + ((y - .497) / .21)**2 - 1, -9, 9) * 5))
+        lips = np.exp(-(((x - .755) / .055)**4 + ((y - .497) / .052)**4))
+        area = np.clip(chin - 1.2 * lips, 0, 1) * (x > .64) * (1 / (1 + np.exp(np.clip((.68 - x) * 40, -30, 30))))
+        speck = np.asarray(Image.fromarray(rng.random((n // 2, n // 2)).astype('f4')).resize((n, n), Image.Resampling.BILINEAR))
+        a *= 1 - beard * area[..., None] * (.09 + .3 * np.clip(speck - .45, 0, 1))[..., None] * np.array([1.1, 1, .88])
+    return Image.fromarray(np.clip(a, 0, 255).astype('uint8'))
+
+
+def iris_of(image, color):
+    """Irises in real colors with a dark rim, and whites that are not white."""
+    # The see-through front of the eye has a clear corner of its own.
+    clear = np.array(image.convert('RGBA'))[..., 3:]
+    a = np.array(image.convert('RGB'), float)
+    y, x = np.mgrid[:512, :512]
+    a *= [.86, .82, .79]
+    for cx, cy in [(149, 362), (362, 149)]:
+        r = np.hypot(x - cx, y - cy)
+        ring, whole = (r > 20) & (r < 56), r < 61
+        light = a.mean(-1)
+        tone = np.clip(light / light[ring].mean(), .3, 1.7)
+        rim = 1 - .55 * np.clip((r - 44) / 14, 0, 1)
+        new = np.array(color) * (tone * rim)[..., None]
+        soft = np.clip((62 - r) / 4, 0, 1)[..., None]
+        a = np.where(whole[..., None], a * (1 - soft) + new * soft, a)
+        a[r < 19] = 9
+        # The ball turns away and lies in the lids' shade towards its edge.
+        a *= 1 - .34 * np.clip((r - 74) / 60, 0, 1)[..., None] * (r < 150)[..., None]
+        glint = .9 * np.exp(-((x - cx + 18)**2 + (y - cy + 18)**2) / 26)
+        a = a * (1 - glint[..., None]) + 250 * glint[..., None]
+    return Image.fromarray(np.concatenate([np.clip(a, 0, 255).astype('uint8'), clear], -1), 'RGBA')
+
+
 # Bare legs below the knee. The rest wear jeans.
 SHORTS = (0, 2, 5, 8, 10, 11, 14, 15)
 
@@ -132,6 +247,14 @@ def hem(m, faces, height, out, axis, taper=2.2):
     d = p[leg][:, [0, 2]] - centre
     d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
     p[np.ix_(leg, [0, 2])] += d * (out * np.clip(1 - (p[leg, 1] - height) / taper, 0, 1))[:, None]
+    # Vertices brought up from different heights make a crooked ring: even it out.
+    for k in (0, 1):
+        ring = leg[(side == k) & (p[leg, 1] < height + 1e-6)]
+        d = p[ring][:, [0, 2]] - axis[k]
+        turn, far = np.arctan2(d[:, 1], d[:, 0]), np.hypot(*d.T)
+        waves = np.stack([np.ones(len(ring))] + [f(n * turn) for n in range(1, 4) for f in (np.cos, np.sin)], 1)
+        far = waves @ np.linalg.lstsq(waves, far, rcond=None)[0]
+        p[np.ix_(ring, [0, 2])] = axis[k] + np.stack([np.cos(turn), np.sin(turn)], 1) * far[:, None]
     return drop
 
 
@@ -172,9 +295,9 @@ def portrait(k, v, crowd=False):
 
     ground = p[:13380, 1].min()
     shorts = k in SHORTS
-    joint = {n: mh.joint(p, mh.mh[mh.HEAD[n]]['head']) for n in ('thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'foot.L', 'foot.R')}
+    joint = {n: mh.joint(p, mh.mh[mh.HEAD[n]]['head']) for n in ('neck', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'foot.L', 'foot.R')}
     knee = (joint['shin.L'][1] + joint['shin.R'][1]) / 2
-    hemline = knee + (.35 if v['gender'] > .5 else 1.25)
+    hemline = knee + (.95 if v['gender'] > .5 else 1.4)
 
     def legs(y):
         # The legs' centre lines at a height, [x, z] left then right.
@@ -206,8 +329,25 @@ def portrait(k, v, crowd=False):
     suit = parts[-1]
     suit['cloth'] = np.zeros(len(suit['pos']))
     suit['cloth'][np.unique(suit['faces'][shirt])] = 1
+    if not female:
+        # The inside of the collar stood up over its front edge as a small tab.
+        q, (u, w) = suit['pos'], mh.fit(meta, data, p)['uv'].T
+        middle = np.abs(u - .559) < .015
+        q[middle & (w > .9315) & (w < .937), 1] = q[middle & (np.abs(w - .928) < .001), 1].min() - .1
     if shorts:
-        hem(suit, ~shirt, hemline, .2 if v['gender'] > .5 else .13, legs(hemline))
+        bare = np.unique(suit['faces'][~shirt])
+        hem(suit, ~shirt, hemline, .09 if v['gender'] > .5 else .05, legs(hemline))
+        # Short legs hang from the thigh. They never bend with the knee.
+        for side in 'LR':
+            a, b = (mh.NAMES.index(n + side) for n in ('thigh.', 'shin.'))
+            suit['w'][:, a] += suit['w'][:, b]
+            suit['w'][:, b] = 0
+            # The hem moves as one ring.
+            near = np.unique(suit['faces'][np.isin(suit['src'][suit['faces']][:, 0], suit['src'][bare])])
+            near = near[suit['pos'][near, 0] * (1 if side == 'L' else -1) > 0]
+            own = np.clip(1.3 - (suit['pos'][near, 1] - hemline) / 1.4, 0, 1)[:, None]
+            suit['w'][near] *= 1 - own
+            suit['w'][near, a] += own[:, 0]
     add('shoes_' + v.get('shoes', mh.SHOES[k % len(mh.SHOES)]), (560, 560, 464, 464), clothing=True)
 
     # The sneakers include a tall sock tube which otherwise intersects the
@@ -237,14 +377,30 @@ def portrait(k, v, crowd=False):
     pairs, inv = np.unique(np.stack((faces[keep], uvfaces[keep]), axis=-1).reshape(-1, 2),
                            axis=0, return_inverse=True)
     ids, ui = pairs.T
-    skin = mh.tex(mh.SKIN[v['skin']])
-    face_rect, body_rect = (0, 0, 560, 1024), (560, 0, 464, 560)
+    color, cheek, grey, beard, brow = LOOKS[k]
+    skin = complexion(mh.tex(mh.SKIN[v['skin']]), cheek, beard, k)
+    face_rect, body_rect, hand_rect = (0, 0, 560, 1024), (560, 0, 464, 560), (1666, 330, 380, 220)
     tile(skin.crop((.64 * skin.width, .18 * skin.height, skin.width, .86 * skin.height)), face_rect)
     tile(skin, body_rect)
+    # Both hands use one, sharper picture of a hand.
+    n = skin.width
+    # Their skin was photographed paler than the arms it joins.
+    dots = np.array(skin, float)
+    wrist = mh.W[:, [mh.NAMES.index('forearm.L'), mh.NAMES.index('hand.L')]][ids].min(1) > .15
+    at = mh.base['uvs'].reshape(-1, 2)[ui][wrist]
+    tone = [dots[((1 - w[:, 1]) * n).astype(int).clip(0, n - 1), (w[:, 0] * n).astype(int)].mean(0) for w in (at[at[:, 1] > .3], at[at[:, 1] < .2])]
+    palm = np.array(skin.crop((round(.356 * n), round(.797 * n), round(.559 * n), n)), float)
+    tile(Image.fromarray(np.clip(palm * (.15 + .85 * tone[0] / tone[1]), 0, 255).astype('uint8')), hand_rect)
 
-    def skinned(coords, face):
+    def skinned(coords, face, w):
         uv = mh.remap(coords, body_rect)
         uv[face] = mh.remap((coords[face] - [.64, .14]) / [.36, .68], face_rect)
+        # A leg's end lies among the fingers in the picture.
+        arm = w[:, [i for i, b in enumerate(mh.NAMES) if b[:2] in ('f2', 'f3', 'f4', 'f5') or b.split('.')[0] in ('forearm', 'hand', 'thumb', 'thumbtip', 'thumbd')]].sum(1) > .5
+        u, up = coords.T
+        hand = ~face & arm & (u > .356) & (u < .768) & (up < .2)
+        own = np.stack([np.where(u > .5625, 1.124 - u, u), up], 1)
+        uv[hand] = mh.remap((own[hand] - [.356, 0]) / [.203, .203], hand_rect)
         return uv
     if crowd:
         # The low body, less whatever the clothes hide.
@@ -260,32 +416,34 @@ def portrait(k, v, crowd=False):
         amount = np.bincount(label, head[refs].mean(1)[f].mean(1)) / np.bincount(label)
         face = np.zeros(len(m['pos']), bool)
         face[np.unique(f[label == amount.argmax()])] = True
-        m['uv'] = skinned(m['uv'], face)
+        m['uv'] = skinned(m['uv'], face, m['w'])
         parts.append(m)
     else:
         parts.append(dict(pos=p[ids], nrm=mh.normals(p)[ids], w=mh.W[ids],
-                          uv=skinned(mh.base['uvs'].reshape(-1, 2)[ui], np.isin(ui, head_uvs)),
+                          uv=skinned(mh.base['uvs'].reshape(-1, 2)[ui], np.isin(ui, head_uvs), mh.W[ids]),
                           faces=inv.reshape(-1, 4)[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)))
     opaque_count = sum(len(m['faces']) for m in parts)
     hair = mh.HAIR[v['hair']]
     im = mh.tex(hair['material']['diffuse'])
-    if v.get('hairTint'):
-        arr = np.array(im)
-        arr[..., :3] = arr[..., :3] * (np.array(v['hairTint']) / 255.)
-        im = Image.fromarray(arr)
+    dye = mh.tex(hair['material']['diffuse'].replace('.png', '_dye.png'))
+    # The blunt bob's own picture has the light of a studio painted in.
+    away = seams(mh.fit(*mh.load('proxies/' + Path(hair['file']).stem + '.pack'), p), im.size)
+    im = tinted(im, dye, color, grey, {'blunt': 0, 'long01': 1, 'afro01': .3}.get(next((n for n in ('blunt', 'long01', 'afro01') if n in hair['file']), ''), .6), away, k)
     add(Path(hair['file']).stem, (1024, 0, 632, 552), im)
+    # Hair hangs from the head and lies on the back. It never lifts with an arm.
+    chest = mh.NAMES.index('chest')
+    for i, b in enumerate(mh.NAMES):
+        if b.split('.')[0] in ('shoulder', 'upperarm', 'forearm'):
+            parts[-1]['w'][:, chest] += parts[-1]['w'][:, i]
+            parts[-1]['w'][:, i] = 0
     eye = next(e for e in mh.CAT['eyes'] if e['id'] == v.get('eyes', 'brown'))
-    # Tiny corneal catchlights in the two iris islands, visible in shade.
-    iris = np.array(mh.tex(eye['material']['diffuse'], (512, 512)))
-    y, x = np.mgrid[:512, :512]
-    for cx, cy in [(152, 360), (360, 152)]:
-        glint = .95 * np.exp(-((x - cx + 18)**2 + (y - cy + 18)**2) / 32)
-        iris[..., :3] = iris[..., :3] * (1 - glint[..., None]) + 255 * glint[..., None]
-    add('eyes_low-poly' if crowd else 'eyes_high-poly', (1666, 2, 124, 124), Image.fromarray(iris))
-    brow = 'eyebrows_eyebrow%03d' % ([1, 4, 1, 3][k % 4])
-    image = mh.tex(mh.load('proxies/' + brow + '.pack')[0]['material']['diffuse'])
-    arr = np.array(image)
-    arr[..., :3] = (87, 59, 43) if k in (5, 6, 13) else (53, 35, 29)
+    iris = iris_of(mh.tex(eye['material']['diffuse'], (512, 512)), IRIS[eye['id']])
+    add('eyes_low-poly' if crowd else 'eyes_high-poly', (1666, 2, 124, 124), iris)
+    brow = 'eyebrows_eyebrow%03d' % brow
+    arr = np.array(mh.tex(mh.load('proxies/' + brow + '.pack')[0]['material']['diffuse']).convert('RGBA'))
+    # Brows are a shade darker than light hair and never quite black.
+    arr[..., :3] = np.clip(np.array(color) * (.66 if sum(color) > 240 else .9) + 8, 0, 255)
+    arr[..., 3] = arr[..., 3] * .92
     add(brow, (1664, 136, 384, 192), Image.fromarray(arr))
     if not crowd:
         add('eyelashes_eyelashes01', (1800, 0, 248, 128))

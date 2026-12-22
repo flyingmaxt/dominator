@@ -12,6 +12,8 @@ const names=info.bones,parents=info.parents
 const index=Object.fromEntries(names.map((n,i)=>[n,i]))
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const geometries=[],materials=[],lidFrames=new WeakMap()
+// How far the lids hang over the eyes at rest.
+const restingLid=.16
 // Grid sizes of the coarse bodies, and the distances from which they serve.
 const crowdCells=[.02,.045],crowdFar=[8,17]
 // Carry pronation down the radius instead of twisting the elbow along with
@@ -80,7 +82,7 @@ function variantGeometry(k){
 // showed through at the shoulder. Drop what lies well under the shirt; near
 // the hems, where one can see in, keep it but set it a little deeper and let
 // it bend exactly as the cloth over it does.
-function tuck(pos,normal,cloth,index,bi,bw){
+function tuck(pos,normal,cloth,index,bi,bw,loose){
  const n=cloth.length,cell=.05,grid=new Map(),at=v=>Math.floor(v/cell),key=(x,y,z)=>(x+512)*1048576+(y+512)*1024+z+512
  for(let i=0;i<index.length;i+=3){
   const q=[index[i],index[i+1],index[i+2]]
@@ -105,7 +107,7 @@ function tuck(pos,normal,cloth,index,bi,bw){
   gap=l;over=index[u>v?u>1-u-v?i+1:i:v>1-u-v?i+2:i];return true
  }
  for(let i=0;i<n;i++){
-  if(cloth[i])continue
+  if(cloth[i]||loose(i))continue
   o.fromArray(pos,3*i);up.fromArray(normal,3*i).normalize()
   t1.set(up.y,up.z,up.x).cross(up).normalize();t2.crossVectors(up,t1)
   let seen=0,by=-1,straight=0
@@ -125,7 +127,7 @@ function tuck(pos,normal,cloth,index,bi,bw){
  // than a hand with covered skin all round it is covered too.
  const one=new Map(),same=new Int32Array(n),up1=new Int32Array(n),find=i=>{while(up1[i]!==i)i=up1[i]=up1[up1[i]];return i}
  for(let i=0;i<n;i++){const k=Math.round(pos[3*i]*1e4)+','+Math.round(pos[3*i+1]*1e4)+','+Math.round(pos[3*i+2]*1e4)+(cloth[i]?'c':'');if(!one.has(k))one.set(k,i);same[i]=up1[i]=one.get(k)}
- const bare=i=>!cloth[i]&&!deep[i],rim=new Set()
+ const bare=i=>!cloth[i]&&!deep[i]&&!loose(i),rim=new Set()
  for(let i=0;i<index.length;i+=3)for(let e=0;e<3;e++){
   const p=index[i+e],q=index[i+(e+1)%3]
   if(bare(p)&&bare(q))up1[find(same[p])]=find(same[q])
@@ -196,7 +198,9 @@ export function unpackPerson(v,raw,rig=v){
  g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
  g.setAttribute('skinIndex',new T.BufferAttribute(bi,4))
  g.setAttribute('skinWeight',new T.BufferAttribute(bw,4,true))
- g.setIndex(tuck(pos,nq,cloth,idx,bi,bw));addLevels(g,crowdCells)
+ // Hair, eyes, brows and lashes are not under the shirt, however near it they are.
+ const loose=i=>uv[2*i]>32767&&uv[2*i+1]>29700&&!(uv[2*i]>53200&&uv[2*i+1]<44600)
+ g.setIndex(tuck(pos,nq,cloth,idx,bi,bw,loose));addLevels(g,crowdCells)
  eyelids(g,pos)
  g.computeBoundingSphere();g.boundingSphere.radius*=1.35
  return g
@@ -205,7 +209,48 @@ function variantMaterial(k){
  if(materials[k])return materials[k]
  const map=new T.TextureLoader().load(atlases[k])
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return materials[k]=new T.MeshStandardMaterial({map,roughness:.78,metalness:0,vertexColors:true,alphaTest:.45,side:T.DoubleSide})
+ return materials[k]=bodyMaterial(map)
+}
+// One material for a whole person. Which part a pixel belongs to follows from
+// its place in the atlas (tools/portraits.py): skin lets light through, so its
+// shaded edge is soft and red; eyes are wet; hair shines along the strands and
+// its edges fade over the picture's four samples instead of ending in steps.
+// near adds the relief of pores, lips and strands. more: a further change to
+// the shader, with a key of its own.
+export function bodyMaterial(map,near=false,more=null,key=''){
+ const m=new T.MeshStandardMaterial({map,roughness:.8,metalness:0,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
+ m.onBeforeCompile=sh=>{
+  sh.fragmentShader=sh.fragmentShader
+   .replace('#include <lights_physical_pars_fragment>',T.ShaderChunk.lights_physical_pars_fragment
+    .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`
+     vec3 lit=irradiance;
+     if(flesh>0.){vec3 through=vec3(.2,.09,.06);lit=max(vec3(0.),(dot(geometryNormal,directLight.direction)+through)/(1.+through))*directLight.color;}
+     reflectedLight.directDiffuse += lit * BRDF_Lambert( material.diffuseColor );`))
+   .replace('#include <common>','#include <common>\nfloat flesh=0.,strands=0.,wet=0.,fine=0.;')
+   .replace('#include <map_fragment>',`{float u=vMapUv.x,v=1.-vMapUv.y;
+     if(u<.2735||(u<.5&&v<.547)||(u>.8125&&v>.321&&v<.539))flesh=1.;
+     else if(u>.5&&u<.8095&&v<.54)strands=1.;
+     else if(u>.8125&&u<.875&&v<.125)wet=1.;
+     else if(u>.8125&&v<.321)fine=1.;}
+     #include <map_fragment>`)
+   .replace('#include <alphatest_fragment>',`float edge=diffuseColor.a;
+     diffuseColor.a=fine>0.?smoothstep(.04,.7,edge):clamp((edge-alphaTest)/max(fwidth(edge)*1.4,strands*.45+.0001)+.5,0.,1.);
+     if(diffuseColor.a<.03)discard;`)
+   // The picture's samples need the coverage, which three.js overwrites with 1.
+   .replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+     roughnessFactor=flesh>0.?.56:strands>0.?.6:wet>0.?.09:fine>0.?.95:roughnessFactor;`)
+  if(near)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   if(flesh+strands>0.){
+    vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);float deep=flesh>0.?.002:.0016,h=texture2D(map,vMapUv).g;
+    vec2 rise=deep*vec2(texture2D(map,vMapUv+dx).g-h,texture2D(map,vMapUv+dy).g-h);
+    vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition),a=cross(-py,normal),b=cross(normal,-px);float det=dot(-px,a);
+    normal=normalize(abs(det)*normal-sign(det)*(rise.x*a+rise.y*b));
+   }`)
+  more?.(sh)
+ }
+ m.customProgramCacheKey=()=>'body'+(near?'n':'')+key
+ return m
 }
 export const variants=info.variants
 export const guestVariants=info.variants.map((v,i)=>v.role==='guest'&&!v.big?i:-1).filter(i=>i>=0)
@@ -245,7 +290,7 @@ function prop(kind){
  return g
 }
 const tmpQ=new T.Quaternion(),tmpQ2=new T.Quaternion(),tmpQ3=new T.Quaternion(),tmpE=new T.Euler(),tmpW=V()
-const grips=new Map()
+const grips=new Map(),thighs=[]
 // The rotation that takes direction a to c, and b as near d as that allows.
 const frame=(a,b)=>{const x=a.clone().normalize(),y=b.clone().addScaledVector(x,-b.dot(x)).normalize();return new T.Matrix4().makeBasis(x,y,x.clone().cross(y))}
 const turnBasis=(a,b,c,d)=>new T.Quaternion().setFromRotationMatrix(frame(c,d).multiply(frame(a,b).transpose()))
@@ -584,9 +629,40 @@ export class Person{
   }
  }
  // Full pose. Angles in radians; targets in character space (feet on y=0, facing +Z).
+ // A hand laid on its own thigh, near the knee or as far down as the arm
+ // reaches, fingers forward and a little inward. Returns the wrist and sets q
+ // to the hand's turn.
+ lapHand(s,q){
+  const d=s==='L'?1:-1,P=this.palm[s],hip=this.joint('thigh.'+s,V()),leg=this.joint('shin.'+s,V()).sub(hip),along=leg.clone().normalize(),up=V(.42*d,1,0)
+  up.addScaledVector(along,-up.dot(along)).normalize()
+  const inward=V().crossVectors(up,along).normalize();if(inward.x*d>0)inward.negate()
+  // The heel of the hand rides higher than the fingers, which follow the
+  // slope of the thigh (fitted on ten bodies, lap in hands below).
+  const point=along.clone().multiplyScalar(.8).addScaledVector(inward,.6),face=up.clone().negate()
+  point.addScaledVector(up,-.668);face.addScaledVector(along,-.534).addScaledVector(inward,-.131)
+  this.handTurn(s,point,face,q,'fdir')
+  // The grip's centre is 3.4 cm from the knuckles, the skin of the palm half that.
+  const wrist=P.grip.clone().applyQuaternion(q).negate().addScaledVector(up,this.thighRadius()+.008*P.size).add(hip)
+  const from=this.joint('upperarm.'+s,V()),long=.985*(this.len['upperarm.'+s]+this.len['forearm.'+s])
+  let u=.76;while(u>.4&&from.distanceTo(tmpW.copy(wrist).addScaledVector(leg,u))>long)u-=.02
+  return wrist.addScaledVector(leg,u)
+ }
+ // From the thigh bone to the cloth or skin over it, near the knee.
+ thighRadius(){
+  const k=this.variant;if(thighs[k])return thighs[k]
+  const g=variantGeometry(k),P=g.attributes.position,I=g.attributes.skinIndex,W=g.attributes.skinWeight,a=this.at('thigh.L'),line=this.at('shin.L').sub(a),l=line.length(),v=V(),out=V(.42,0,1);line.normalize();out.addScaledVector(line,-out.dot(line)).normalize()
+  const far=[]
+  for(let i=0;i<P.count;i++){
+   if(I.getX(i)!==index['thigh.L']||W.getX(i)<.5)continue
+   v.fromBufferAttribute(P,i).sub(a);const u=v.dot(line);if(u<.6*l||u>.92*l)continue
+   v.addScaledVector(line,-u);const r=v.length();if(v.dot(out)>.85*r)far.push(r)
+  }
+  far.sort((x,y)=>x-y)
+  return thighs[k]=far[Math.floor(far.length*.8)]??.07
+ }
  pose(p){
-  if(this.lids)this.mesh.geometry=this.lids[Math.round((p.blink||0)*5)]
-  else if(this.mesh.morphTargetInfluences)this.mesh.morphTargetInfluences[0]=p.blink||0
+  if(this.lids)this.mesh.geometry=this.lids[Math.round(Math.max(p.blink||0,restingLid)*5)]
+  else if(this.mesh.morphTargetInfluences)this.mesh.morphTargetInfluences[0]=Math.max(p.blink||0,restingLid)
   const hips=p.hips||this.rest[0]
   this.bones[0].position.copy(hips)
   this.local(0,p.pitch||0,p.yaw||0,p.roll||0)
@@ -611,13 +687,19 @@ export class Person{
     this.local(index['shin.'+s],l.knee||0,0,0)
     this.local(index['foot.'+s],l.ankle||0,0,0)
    }
+   if(arm?.lap){
+    // At rest on the thigh, wherever the leg is.
+    const q=new T.Quaternion(),at=this.lapHand(s,q)
+    arm.from=arm.from?arm.from.lerp(at,arm.lap):at
+    arm.restTurn=this.handTurn(s,arm.rest?.fdir??V(-side*.1,-1,.22),arm.rest?.palm??V(-side,0,-.3),new T.Quaternion(),'fdir').slerp(q,arm.lap)
+   }
    let held=null
    if(arm?.hand&&arm.bar){
     const q=new T.Quaternion(),{G,at}=this.gripBar(s,arm,q),mix=arm.from?arm.mix:1
     held=G
     if(arm.from){
      at.lerp(arm.from,1-mix)
-     q.slerp(this.handTurn(s,arm.rest?.fdir??V(-side*.1,-1,.22),arm.rest?.palm??V(-side,0,-.3),new T.Quaternion(),'fdir'),1-mix)
+     q.slerp(arm.restTurn??this.handTurn(s,arm.rest?.fdir??V(-side*.1,-1,.22),arm.rest?.palm??V(-side,0,-.3),new T.Quaternion(),'fdir'),1-mix)
     }
     this.reach('upperarm.'+s,'forearm.'+s,at,arm.elbow||V(side*.6,-.3,-1));this.turnHand(s,q)
    }else if(arm?.hand&&arm.palm&&(arm.pinky||arm.fdir||arm.thumbDir)){
@@ -663,6 +745,7 @@ export class Person{
 // Finger curls: knuckles, middle joints, thumb base, thumb tip (radians).
 export const hands={
  relaxed:{f:.3,t:.38,d:.22,th:.12,tt:.15,td:.12,ad:.2},
+ lap:{f:.067,t:.11,d:.088,th:.255,tt:.1,td:.05,ad:.4},
  open:{f:-.06,t:0,d:0,th:-.15,tt:0,td:0,ad:0},
  grip:{f:.58,t:1.02,d:.72,th:0,tt:.12,td:.06,ad:.88,handle:1},
  fist:{f:1.28,t:1.44,d:.83,th:.36,tt:.43,td:.26,ad:1,oppose:.87},

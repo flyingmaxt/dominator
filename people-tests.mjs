@@ -1,6 +1,6 @@
 // Exercise the actual skinned rig and seat targets without creating a WebGL context.
 import assert from 'node:assert/strict'
-import {Texture,TextureLoader,Vector3,Group,Raycaster} from 'three'
+import {Texture,TextureLoader,Vector3,Matrix4,Group,Raycaster} from 'three'
 import {Person,crewPose,lookFor,variants} from './engine/people.js'
 import {seatKit,harness,tongue} from './rides/dominator/seat.js'
 import {poseRider} from './engine/rider-pose.js'
@@ -8,7 +8,7 @@ import {smooth} from './rides/dominator/sim.js'
 
 TextureLoader.prototype.load=()=>new Texture()
 const V=(...v)=>new Vector3(...v)
-let worst=0,loose=0
+let worst=0,loose=0,sunk=0
 function sample(f,last){
  const now=f.mesh.skeleton.bones.map(b=>b.quaternion.clone())
  for(const [i,q] of now.entries()){
@@ -96,7 +96,23 @@ for(const [i,v] of variants.entries()){
    }
   }
  }
+ // A hand at rest lies on the thigh, not in it, and touches it.
+ for(const t of [9,20])poseRider(f,{harness,walk:0,slot:{bar:1},hands:{L:'lap',R:'lap'},turn:0,t,ticket,p,lean:.02})
+ f.root.updateMatrixWorld(true)
+ {
+  const {position:P,normal:N,skinIndex:I}=f.mesh.geometry.attributes,B=f.mesh.skeleton.bones,thigh=[],hand=[],m=new Matrix4(),d=V()
+  for(let j=0;j<P.count;j++){
+   const bone=B[I.getX(j)].name,on=/^(thigh|shin)\.L/.test(bone)
+   if(!on&&!/^(hand|thumb|thumbtip|thumbd|f\d[td]?)\.L$/.test(bone))continue
+   const v=f.mesh.applyBoneTransform(j,V().fromBufferAttribute(P,j))
+   if(on)thigh.push([v,V().fromBufferAttribute(N,j).transformDirection(m.multiplyMatrices(B[I.getX(j)].matrixWorld,f.mesh.skeleton.boneInverses[I.getX(j)]))]);else hand.push(v)
+  }
+  let least=1
+  for(const v of hand){let near=null,most=.0036;for(const q of thigh){const e=q[0].distanceToSquared(v);if(e<most){most=e;near=q}}if(near)least=Math.min(least,d.copy(v).sub(near[0]).dot(near[1]))}
+  sunk=Math.max(sunk,-least);assert.ok(least>-(p.oversize?.024:.018)&&least<.012,'hand '+(least*1000).toFixed(0)+' mm off the thigh, body '+i)
+ }
 }
+console.log('Hands on thighs: deepest '+(sunk*1000).toFixed(1)+' mm')
 console.log('Hands on bars: deepest '+(worst*1000).toFixed(1)+' mm, loosest fingertip '+(loose*1000).toFixed(1)+' mm off')
 console.log('All character variants passed skin weights, signal motion and rider grip checks.')
 
