@@ -47,6 +47,7 @@ import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
 import {makeLiftPanel} from './liftpanel.js'
 import {makeEvacGear} from './evacgear.js'
+import {makeLockGear} from './lockgear.js'
 import {makeTrains} from './train.js'
 import {closedOn,bibAt} from './fit.js'
 import {makeCast} from './cast.js'
@@ -1056,7 +1057,9 @@ export function view(canvas){
  // ---- People.
  const cast=makeCast({world,cam,post,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  // ---- What an evacuation needs: evacgear.js.
- const gear=makeEvacGear({world,M,cam,canvasTex,crest:lpanel,transfer:tpanel})
+ const gear=makeEvacGear({world,M,cam,canvasTex})
+ // ---- The LOCKOUT switches and what hangs on them: lockgear.js.
+ const locks=makeLockGear({world,M,canvasTex})
 
  // ---- Camera.
  const debugCam={free:null}
@@ -1243,7 +1246,7 @@ export function view(canvas){
   // Cubbies: guests' bags.
   bags.forEach(m=>{m.visible=false})
   {const n=[0,0,0];for(const b of s.binItems){const r=b.row??0,k=n[r]++;if(k<8)bags[cubbySlots.findIndex((q,i)=>q.row===r&&i%8===k)].visible=true}}
-  panel.update(s,ui);cctv.update(s,mode)
+  panel.update(s,ui);cctv.update(s,mode);locks.update(s,cam,ms)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='follow'||mode==='hold'||mode==='lift'
   if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(p[0],Math.max(6,p[1]*.6),p[2]),62)}
@@ -1313,12 +1316,21 @@ export function view(canvas){
    const tilt=Math.max(-1.2,Math.min(1.2,look.pitch+p1-p))-look.pitch;look.pitch+=tilt;look.tilt+=tilt
    const turn=Math.atan2(Math.sin(y1-y),Math.cos(y1-y));look.yaw+=turn;look.heading+=turn
   },
+  // The eyes toward a point, a share k of the way there; returns what is left.
+  face(p,k){
+   if(!look.fov)return 0
+   const dx=p.x-cam.position.x,dz=p.z-cam.position.z,y=Math.atan2(dx,dz)-look.heading,d=Math.atan2(Math.sin(y),Math.cos(y)),h=Math.atan2(p.y-cam.position.y,Math.hypot(dx,dz))-look.tilt
+   look.yaw+=d*k;look.heading+=d*k;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch+h*k));look.tilt+=h*k
+   return Math.abs(d)*(1-k)
+  },
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
   // The desk under the pointer (operator, booth view).
   pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
   // The operator of a maintenance panel under the pointer.
   pickCabinet(nx,ny){return mode==='power'||mode==='booth'?cabs.pick(nx,ny,cam):null},
+  // The LOCKOUT switches and their holders.
+  pickLock(nx,ny){return ['booth','power','platform'].includes(mode)?locks.pick(nx,ny,cam):null},
   pickWall(id,nx,ny){return mode===id||mode==='booth'?(id==='crest'?lpanel:tpanel).pick(nx,ny,cam):null},
   liftSpot,
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny)??cctv.pickThing(nx,ny):null},

@@ -55,7 +55,7 @@ export function conditions(s){
  const locked=S.locks?S.locks.filter(Boolean).length:0,need=S.enablesNeeded,held=need.filter(k=>S.enables[k]).length
  return [
   ['CONTROL POWER',d.power],
-  ['E-STOP CIRCUIT',!s.estopIn&&!s.latched],
+  [s.stopBlock==='LOCKOUT'?'LOCKOUT SWITCH ON · '+s.lockedOff:'E-STOP CIRCUIT',!s.stopBlock],
   ['NO FAULT PRESENT',!s.activeFaults.length],
   ['ALARMS ACKNOWLEDGED',!s.alarms.length],
   ['RIDE STARTED',s.run&&!s.stopping],
@@ -74,7 +74,7 @@ export function conditions(s){
 // What the system is waiting for, in one line.
 export function stateText(s){
  const d=s.desk
- if(s.estopIn)return ['E-STOP · '+s.estopWhere,'bad']
+ if(s.estopIn)return [s.stopPressed?'E-STOP · '+s.estopWhere:s.estopText,'bad']
  if(s.latched)return ['E-STOP RESET REQUIRED','bad']
  if(s.stationHold)return [s.stationStopIn?'STATION STOP · '+s.stationHold.name:'STATION STOP PULLED OUT · RIDE START TO RESTART','bad']
  if(s.crest.enabled)return ['LIFT PANEL HAS CONTROL','warn']
@@ -96,7 +96,7 @@ export function stateText(s){
 // Everything the screen shows, coarse enough to redraw only on a change.
 export function hmiStamp(s,page,ui){
  const S=s.sensed
- return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.crest,s.crestJog,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
+ return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.estopText,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.crest,s.crestJog,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
 }
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%24)+24)%24*3600);return [q/3600|0,(q/60|0)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}

@@ -5,15 +5,16 @@
 // next; each already leaves room for the walker's shoulders.
 //
 // Everything beyond the station's ends is the ride's restricted area: closed
-// unless OPERATION MODE is in TRANSFER or the ride is stopped (the player:
-// nobody in it while the ride operates).
+// to everybody who has not locked the ride out with a padlock of their own
+// (the player; lockout.js), but for the operator on the way to a maintenance
+// panel the booth has handed the stopped ride over to.
 import {station,levelAt} from './platform.js'
 import {joints,lipS,at,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {ramp,rampY} from './footway.js'
 import {room} from './power.js'
 const deckY=P-.13,lipX=at(lipS).x
-const closed='Restricted area: nobody goes past the gate while the ride can run. Stop the ride (X) or turn OPERATION MODE to TRANSFER (M) first.'
+const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the right of the panel), hasp on, your padlock closed and its key out. With the power on it is only open for the Transfer panel (MODE in TRANSFER) and the Lift panel (enabled on the HMI).'
 const gateShut='The front gate is shut. It only opens from the operator panel: OPERATION MODE to MANUAL, then PLATFORM RETRACT.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 // Whoever stands on the transfer section's deck rides across with it.
@@ -22,11 +23,12 @@ export function carry(s,me){
  if(z!==was&&me.x>joints[0]&&me.x<joints[1]&&Math.abs(Math.abs(me.z-was)-2.35)<1.1)me.z+=z-was
 }
 const front=rowOffset(0)+carBox.front+girth,away='Stay clear of the track while a train is moving.'
-export function areas(s,{stairX=6.5,stairY=()=>P}={}){
+// who: 'op' or an attendant's number; left out, the closed areas are closed.
+export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
  const t=s.stationTrain,parked=!!t&&!t.v&&s.floor>.995&&!s.sequence,off=!s.run||s.desk.mode==='transfer'
  const open=parked?null:'The floor is away or a train is moving. Cross only with a train parked and the floor up.'
  const near=parked||off?null:away,between=t&&!t.v&&!s.sequence&&off?null:open
- const no=off?null:closed,e=station.stairs.exit,g=station.exitGate,z=transferTravel*s.table.pos
+ const no=s.mayEnter?.(who)?null:closed,e=station.stairs.exit,g=station.exitGate,z=transferTravel*s.table.pos
  const list=[
   // The booth, up to what stands along its window (desks), and its door.
   box(4.1,6.34,3.1,5.14),box(3.1,4.2,3.22,3.68),
@@ -107,7 +109,7 @@ export function footing(s,x,z,y=P,o){
 // others: people to step round. Returns why not, if a closed area is what
 // stopped it.
 export function step(s,me,dx,dz,o,others=[]){
- const list=areas(s,o),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)&&Math.abs(heightIn(a,me.x,me.z)-y)<.45),inside=here.length>0&&here.every(a=>a.no)
+ const i=s.crews.indexOf(me),list=areas(s,{...o,who:i<0?'op':i}),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)&&Math.abs(heightIn(a,me.x,me.z)-y)<.45),inside=here.length>0&&here.every(a=>a.no)
  const train=cars(s),deep=inCar(train,me.x,me.z,y)
  let why=null
  // The floor at x,z, or null where there is no way to be.

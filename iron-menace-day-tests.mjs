@@ -5,11 +5,13 @@ let seed=31
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const T=await import('./rides/iron-menace/track.js')
 const {newShift}=await import('./rides/iron-menace/shift.js')
-const {cabinets,upTime}=await import('./rides/iron-menace/power.js')
+const {cabinets,cabinetSpot,upTime}=await import('./rides/iron-menace/power.js')
 const {emptyTrains}=await import('./rides/iron-menace/openclose.js')
 const dt=.05
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);s.events.length=0;if(each&&each(s))return true}return false}
 const last=s=>s.history[0]?.message
+// Every step of locking out (or clearing it) at one of the two switches.
+const locking=(s,at,who,on)=>{for(let k;(k=s.lockNext(at,who,on));)assert.equal(s.lockDo(at,k,who),null,k)}
 const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
 const hmi=(s,a)=>{s.press('hmiEnable',true);const ok=s.hmi(a);s.press('hmiEnable',false);return ok}
 const calm={faultRate:0,issueRate:0}
@@ -31,13 +33,13 @@ function send(s){
 {
  const s=newShift({role:'operator',hour:9.5,crowd:1,seed:8,...calm}),q=s.supply
  assert(!q.main&&!q.plc&&!q.lift&&!q.tires&&!q.air&&s.airBase===0&&!s.desk.power&&!s.desk.panelKey&&!s.desk.keys.panelPower,'everything is off and the key is out')
- assert.equal(q.lock,'maintenance','maintenance\'s lock is on the main')
+ assert(s.lockedOut('maintenance','room')&&!s.lockout.room.on,'maintenance is locked out in the electrical room')
  assert(s.stationTrain===s.trains[0]&&s.closedUp&&s.floor===1,'one train closed in the station, platform up')
  assert(s.stored===s.trains[1]&&s.trains[1].phase==='storage'&&s.tableHome,'the other in the bay')
  assert(s.trains[1].seats.every(x=>x.sensed&&x.buckled),'its restraints closed')
  // Nobody works against somebody else's lock.
- assert.equal(s.throwSwitch('main'),false);assert.equal(s.throwSwitch('lock'),false);assert(!q.main&&q.lock)
- assert(run(s,40,s=>!q.lock),'maintenance takes its lock off after the track walk')
+ assert.equal(s.throwSwitch('main'),false);assert(!q.main);for(const k of ['keyIn','haspOff','on'])assert(s.lockDo('room',k,'op'),k+' is refused');assert(s.lockedOut('maintenance','room'))
+ assert(run(s,40,s=>s.lockRest('room')&&!s.field),'maintenance takes its lock off after the track walk')
  // Switches below a main that is off feed nothing.
  assert(s.throwSwitch('plc'));run(s,20);assert.equal(q.ready.plc,0)
  assert(!s.turn('panelPower',true)&&key(s,'panelPower',true));run(s,1);assert(!s.desk.power,'the desk stays dark without its PLC')
@@ -82,7 +84,7 @@ function send(s){
 // ---- Maintenance takes the jobs it is asked for, and hands them back.
 {
  const s=newShift({role:'operator',hour:9.5,crowd:1,seed:4,...calm})
- run(s,40,s=>!s.supply.lock&&!s.field)
+ run(s,40,s=>s.lockRest('room')&&!s.field)
  assert(s.phoneList.some(c=>c.id==='do:cabinetsOn')&&s.phone('do:cabinetsOn'));assert(!s.sendField('lift'),'one job at a time')
  assert(run(s,90,s=>done(s,'power')&&!s.field));assert(!s.desk.power,'the key is the operator\'s')
  key(s,'panelPower',true);run(s,20);s.press('estopReset');s.press('ack');run(s,1);assert(done(s,'desk'))
@@ -102,8 +104,8 @@ function send(s){
  s.throwSwitch('lift');run(s,.2);assert(!s.run,'the ride stops');s.press('ack');assert.equal(s.press('rideStart'),false);assert.match(last(s),/LIFT DRIVE HAS NO SUPPLY/)
  s.throwSwitch('lift');run(s,upTime.lift+1);s.press('ack');assert(s.press('rideStart'),last(s))
  s.throwSwitch('main');run(s,.2);assert(!s.desk.power&&s.latched&&!s.run,'the main takes everything')
- assert(s.throwSwitch('lock')&&s.supply.lock==='booth');assert.equal(s.throwSwitch('main'),false,'locked off')
- assert(s.throwSwitch('lock')&&s.throwSwitch('main'));run(s,upTime.plc+1);assert(s.desk.power&&s.latched);run(s,20)
+ locking(s,'room','op',true);assert.equal(s.throwSwitch('main'),false,'locked out');assert.equal(s.nextSwitch,null)
+ locking(s,'room','op',false);assert(s.throwSwitch('main'));run(s,upTime.plc+1);assert(s.desk.power&&s.latched);run(s,20)
  s.press('estopReset');s.press('ack');assert(s.press('rideStart'),last(s))
  // Left on their own, a simulated crew brings it back.
  const c=newShift({role:'staff',hour:12,crowd:1,seed:6,...calm});run(c,30);c.throwSwitch('main');run(c,1);assert(!c.desk.power)
@@ -125,8 +127,8 @@ function send(s){
  s.panelTurn();assert(holdTo(s,'move',s=>s.table.pos===0));run(s,5,s=>s.tableHome);assert(done(s,'store'))
  key(s,'mode','auto');assert(!done(s,'stop'),'the key is still in');s.takeKey('mode');assert(done(s,'stop'))
  s.turn('panelPower',false);assert(!done(s,'panel')&&s.takeKey('panelPower')&&done(s,'panel'))
- assert.equal(s.throwSwitch('lock'),false,'no lock through a main that is on')
- for(const {id} of [...cabinets].reverse())assert(s.throwSwitch(id,false));assert(done(s,'cabinets'));assert(s.throwSwitch('lock')&&done(s,'lock'))
+ for(const {id} of [...cabinets].reverse())assert(s.throwSwitch(id,false));assert(done(s,'cabinets'));for(const step of ['off','take','hasp','lock','key']){Object.assign(s.op,{...cabinetSpot('main')});const q=s.lockOffer('op');assert.equal(q?.step,step);assert(!done(s,'lock'));assert.equal(s.lockDo(q.at,q.step,'op'),null)}
+ assert(done(s,'lock')&&!s.lockOffer('op'))
  assert(!s.dayDone&&s.phone('closed')&&s.shut&&s.dayDone)
  run(s,180);assert(s.airBase<40,'the receiver bleeds down');assert(s.trains[1].phase==='storage'||s.trains[0].phase==='storage')
  console.log('iron menace closing ok')
@@ -137,7 +139,7 @@ function send(s){
  s.press('rideStop');run(s,60,s=>!s.run);s.press('lockAll');run(s,90,s=>done(s,'train'))
  assert(s.phone('do:store'));key(s,'mode','transfer');hmi(s,'panelEnable');assert(run(s,150,s=>!s.field));assert(done(s,'store'))
  key(s,'mode','auto');s.takeKey('mode');s.turn('panelPower',false);s.takeKey('panelPower');assert(s.phone('do:cabinetsOff'));assert(run(s,60,s=>!s.field))
- assert.equal(s.supply.lock,'maintenance');assert(s.phone('closed')&&s.dayDone)
+ assert(s.lockedOut('maintenance','room'));assert(s.phone('closed')&&s.dayDone)
  console.log('iron menace closing with maintenance ok')
 }
 
@@ -149,10 +151,44 @@ for(const [seed,attendants] of [[3,4],[12,2]]){
  assert(run(s,400,s=>s.riders>10),'and running')
  const c=newShift({role:'staff',hour:21.95,crowd:.5,seed,attendants})
  assert(run(c,3600,s=>s.dayDone),'closed: '+JSON.stringify(c.closingList.filter(k=>!k.done)))
- assert(c.stored&&c.stationTrain&&c.closedUp&&c.floor===1&&!c.supply.main&&c.supply.lock&&c.tableHome)
+ assert(c.stored&&c.stationTrain&&c.closedUp&&c.floor===1&&!c.supply.main&&c.lockedOut('maintenance','room')&&c.tableHome)
 }
 {
  const s=newShift({role:'attendant',hour:9.5,crowd:1,seed:8})
  assert(s.desk.power&&s.waiting&&!s.opening.full&&s.testCycles===emptyTrains)
 }
 console.log('iron menace day by the crew ok')
+
+// ---- Locking out: the switch, the hasp and everybody's own padlock.
+{
+ const s=newShift({role:'operator',hour:12,crowd:0,seed:5,...calm});s.press('rideStart');run(s,2);assert(s.run&&!s.mayEnter('op'))
+ const q=s.lockout.booth,no=(k,who='op')=>assert(s.lockDo('booth',k,who),k+' is refused'),ok=(k,who='op')=>assert.equal(s.lockDo('booth',k,who),null,k)
+ // Off the holder first, then in order; the hasp only goes through it at OFF.
+ no('lock');no('keyIn');ok('take');no('hasp');no('lock')
+ ok('off');run(s,.2);assert(!s.run&&s.latched&&/LOCKOUT SWITCH OFF · BOOTH/.test(last(s)),'the switch stops the ride')
+ assert.equal(s.press('estopReset'),false);assert.match(last(s),/LOCKOUT/);assert(!s.press('rideStart'))
+ assert(s.estopIn&&!s.stopPressed&&s.inhibits.includes('LOCKOUT SWITCH OFF · BOOTH'))
+ assert(!s.mayEnter('op'),'the switch alone opens nothing');ok('hasp');assert(!s.mayEnter('op'));no('on')
+ ok('lock');assert(!s.mayEnter('op'),'nor a lock with its key in it');ok('key');assert(s.mayEnter('op')&&!s.mayEnter(1))
+ // Somebody else's lock on the same hasp keeps it there.
+ no('keyIn',1);for(const k of ['take','lock','key'])ok(k,1);assert(s.mayEnter(1))
+ ok('keyIn');assert(!s.mayEnter('op')&&s.mayEnter(1));no('haspOff');no('on');ok('hang')
+ ok('keyIn',1);ok('hang',1);ok('haspOff');ok('on');ok('hang');assert(s.lockRest('booth'))
+ // Not one word of the hasp or the locks on the screen.
+ assert(!s.history.some(h=>/HASP|PADLOCK|KEY/.test(h.message)))
+ assert(s.press('estopReset'));s.press('ack');run(s,.2);assert(s.press('rideStart'),last(s))
+ // The power stays on for the two maintenance panels, and only for them.
+ s.press('rideStop');assert(run(s,60,s=>!s.run));assert(!s.mayEnter('op'),'stopped is not locked out')
+ key(s,'mode','manual');assert(hmi(s,'liftOn'),last(s));assert(s.mayEnter('op')&&!s.mayEnter(0));hmi(s,'liftOff');assert(!s.mayEnter('op'))
+ key(s,'mode','transfer');assert(s.mayEnter('op'));key(s,'mode','auto');s.takeKey('mode')
+ // Only as many people as there are locks.
+ for(const who of ['a','b','c','d'])ok('take',who);no('take')
+ console.log('iron menace lockout ok')
+}
+// Maintenance locks out for a repair out by the track, and only for that.
+for(const [id,out] of [['tire',true],['motorTemp',true],['cabinet',false]]){
+ const s=newShift({role:'staff',hour:12,crowd:1.2,seed:11,...calm});assert(run(s,300,s=>s.cycles>1&&s.stationTrain?.unlocked))
+ assert(s.breakdown(id));let was=false
+ assert(run(s,200,s=>{const f=s.activeFaults.find(f=>f.id===id);was||=s.lockedOut('maintenance','room');if(out&&f?.here)assert(f.wentOut||!f.needsTech);if(s.lockout.room.hasp)assert(!s.trains.some(t=>t.v>.01),'nothing moves');return s.run&&!s.activeFaults.length}),id+' repaired')
+ assert.equal(was,out,id);assert(s.lockRest('room')&&!s.roomTech,id+': everything back on the holder')
+}

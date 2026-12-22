@@ -120,14 +120,13 @@ export const equipmentMethods={
  // control system.
  isolate(value){
   const q=this.crest
-  if(this.evac?.lock)return this.refuse('LIFT DRIVES LOCKED OUT')
   q.isolated=value??!q.isolated;this.event('isolator')
   if(q.isolated&&this.run){this.alarm('LIFT DRIVES ISOLATED');this.halt('LIFT DRIVES ISOLATED',false)}
   else this.record('LIFT DRIVES '+(q.isolated?'ISOLATED':'SUPPLY ON'),q.isolated)
   return true
  },
  get liftPanelBlock(){
-  if(this.estopIn||this.latched)return 'E-STOP'
+  if(this.stopBlock)return this.stopBlock
   if(this.run)return 'RIDE NOT STOPPED'
   if(this.desk.mode!=='manual')return 'NOT IN MANUAL'
   return null
@@ -151,7 +150,7 @@ export const equipmentMethods={
  },
  // Why the transfer section may not move, or null.
  get moveBlock(){
-  if(this.estopIn||this.latched)return 'E-STOP'
+  if(this.stopBlock)return this.stopBlock
   if(this.desk.mode!=='transfer')return 'NOT IN TRANSFER'
   if(!this.transfer.enabled)return 'PANEL NOT ENABLED'
   if(this.supply.ready.tires<1)return 'TIRE DRIVES HAVE NO SUPPLY'
@@ -168,7 +167,7 @@ export const equipmentMethods={
  },
  // Why a train may not be jogged forward (1) or back (-1), or null.
  jogBlock(dir){
-  if(this.estopIn||this.latched)return 'E-STOP'
+  if(this.stopBlock)return this.stopBlock
   if(this.desk.mode!=='transfer')return 'NOT IN TRANSFER'
   if(!this.transfer.enabled)return 'PANEL NOT ENABLED'
   if(this.supply.ready.tires<1)return 'TIRE DRIVES HAVE NO SUPPLY'

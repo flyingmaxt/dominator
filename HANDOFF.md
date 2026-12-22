@@ -2,12 +2,21 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: opening from dark cabinets, closing for the night
+## Latest session — Iron Menace: locking out
+
+- **What the player asked for.** The rotary switch from their photo on the right side of the panel's enclosure, above the wood desk; the hasp and Master Lock 410 padlocks on a holder on the booth's right wall, open with their keys in them; the same in the electrical room. Switch OFF, hasp on, padlock closed, key out, only then into the restricted area.
+- **Files.** `lockout.js` (DOM-free, mixed into the ride) has the places (`points`), the steps and the rules; `lockgear.js` draws the switches, hasps, padlocks and holders and picks them; `job.js` offers the next step (`locking()`, **F**), `main.js` handles clicks (`lockGo`) and turns the eyes there (`view.face`). `power.js` must not import `lockout.js`: it would be a cycle at load time.
+- **State.** `s.lockout.booth` and `s.lockout.room`: `on`, `hasp`, `locks` (`{who,key}`, `key` true while it is still in the lock) and `hands` (what somebody carries). `who` is `'op'`, `'maintenance'` or a crew number. `lockNext(at,who,on)` gives the next step, `lockDo(at,step,who)` does it or says why not, `lockedOut(who,at)` is a closed lock with its key out, `mayEnter(who)` decides about the restricted area in `walk.js`.
+- **The control system** senses only the switches (`lockedOff`): OFF halts like an E-stop, latches and blocks reset, start and every drive (`stopBlock`). It never mentions hasps, locks or keys.
+- **The crew.** The simulated operator locks out in an evacuation (`ai.lockGoal`), each exit attendant hangs a lock of their own (`crewLock` in `evac.js`), and maintenance locks out in the electrical room (`roomWork`, `techWant`) for repairs in the places in `outside`, overnight and in evacuations. `f.wentOut` marks a repair whose lockout is done; it is finished only once their lock is off again. The old lock on the main disconnect (`supply.lock`) and the lock and tag of the evacuation gear are gone.
+- **Checks.** `iron-menace-day-tests.mjs` has the steps, the refusals, somebody else's lock and maintenance's lockouts.
+
+## Earlier session — Iron Menace: opening from dark cabinets, closing for the night
 
 This supersedes the sections below wherever they differ. From the player: PLC cabinets under the station; overnight one train in the maintenance bay, one in the station; a shift starts with the platform floor up and the second train's restraints closed.
 
 - **Files.** DOM-free: `power.js` (the supply `s.supply`, the compressor, the brake test, maintenance's jobs as generators in `s.field`) and `openclose.js` (`s.opening`, `s.shutdown`, their lists and the simulated operator's part). `cabinets.js` draws the electrical room.
-- **Power.** `desk.panelKey` is the position of the PANEL POWER key; `desk.power` is true only with the key on and the PLC running. `supplyBlock` says in words what is missing. `lieDark` is the overnight state. `throwSwitch(id,on)` works in any order but refuses the main while a lock is on it; `nextSwitch` is the next one in order, what **F** throws in the room.
+- **Power.** `desk.panelKey` is the position of the PANEL POWER key; `desk.power` is true only with the key on and the PLC running. `supplyBlock` says in words what is missing. `lieDark` is the overnight state. `throwSwitch(id,on)` works in any order but switches nothing on while a lock is on the LOCKOUT switch in the room; `nextSwitch` is the next one in order, what **F** throws in the room.
 - **Lists.** `openingList` and `closingList` tick themselves off from the state of the ride, whoever does it. `opened`, `testing`, `closedUp`, `shut` and `readyToClose` are what other modules ask for. `phone('ready')` opens the ride, `phone('closed')` ends the day, `phone('do:cabinetsOn' | 'do:lift' | 'do:bring' | …)` hands a job to maintenance.
 - **Shift start.** `newShift` starts dark when the hour is before `day.openHour` (10 without a career plan); attendants start with the ride powered. Any other shift takes over a train standing open at the platform.
 - **Room.** Everything else keeps out of `room` in `power.js`: the slab, the plinth and the deck steel of `trackwork.js` leave it free. `walk.js` has its floor and the way to it.
@@ -34,7 +43,7 @@ This supersedes the sections below wherever they differ. From the player: there 
 
 ## Earlier session — Iron Menace: evacuations, the battery pack, the operator's day
 
-- **Files.** DOM-free: `evac.js` (the evacuation), `footway.js` (the walkways beside the lift and the brake run, shared by sim and view) and `duty.js` (microphone, phone, opening checks, log, `shiftReport`). `evacgear.js` draws packs, chargers, car sockets, strap, board, lock and tag. `job.js` is the page side: menus, captions, the list of what is done, hints, the report.
+- **Files.** DOM-free: `evac.js` (the evacuation), `footway.js` (the walkways beside the lift and the brake run, shared by sim and view) and `duty.js` (microphone, phone, opening checks, log, `shiftReport`). `evacgear.js` draws packs, chargers, car sockets, strap and board. `job.js` is the page side: menus, captions, the list of what is done, hints, the report.
 - **How it starts.** `faults.js` has three `major` kinds (gearbox, guide, clampAir). A due one waits in `pendingMajor` until a loaded train is in the right place (`majorStep`). Maintenance gives a `verdict`; only then can `phone('evac')` be asked. `newShift({practice:'lift'|'brakes'})` runs the crew until a loaded train is stranded, then hands over the post.
 - **State.** `s.evac` holds the train, site, rows (`on`, `open`, `off`), lock, strap, board, pack and the file of riders. `evacBlock(r)` says in words what still stops a row from opening; `evacList` is the checklist; `evacNear(by)` and `evacUse(by,on)` are the player's hands (`'op'` or a crew number). The simulated crew does whatever the player leaves. `s.evac` becomes null once everybody is off the track and the lock is off.
 - **Rules to keep.** No row opens before key out, lock, strap and board; one row at a time; the train does not move and power stays off while anybody is out there (`evacOff`); the control system knows nothing of the pack. The crew takes the front row first, on the lift too (the player); the pack works on any row.

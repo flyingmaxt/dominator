@@ -1,6 +1,6 @@
 // The electrical room under the booth in 3D: five grey cabinets along the
-// wall toward the track, each with its disconnect, the lock and tag on the
-// main, the compressor on its receiver, and the door by the foot of the exit
+// wall toward the track, each with its disconnect, the compressor on its
+// receiver, and the door by the foot of the exit
 // stairs. What it does is in power.js; the room itself, its layout and every
 // legend are a reconstruction (see REALISM.md). World coordinates, metres.
 import * as T from 'three'
@@ -64,14 +64,13 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
   plate(c.name,c.x,base+high-.1,Math.min(.42,c.w-.2))
   const hx=handleX(c)
   if(c.id==='main'){
-   // The flange handle: up is ON, down is OFF, the lock goes under it.
+   // The flange handle: up is ON, down is OFF.
    B(flat,black,hx,eye,front+.02,.1,.34,.024)
    paper(.03,.3,(q,W,H)=>{q.fillStyle='#e8e8e2';q.fillRect(0,0,W,H);q.save();q.translate(W/2,H*.17);q.rotate(-pi/2);text(q,'ON',0,1,W*.62,'#0b6b2f');q.restore();q.save();q.translate(W/2,H*.82);q.rotate(-pi/2);text(q,'OFF',0,1,W*.62,'#b3141a');q.restore()},hx-.07,eye,front+.0145)
    const g=new T.Group();g.position.set(hx,eye,front+.035);g.userData.keep=true;inner.add(g)
    const arm=new T.Mesh(new RoundedBoxGeometry(.034,.2,.022,3,.008),red);arm.position.set(0,.09,.03);arm.castShadow=true
    const pivot=new T.Mesh(new T.CylinderGeometry(.026,.03,.03,20).rotateX(pi/2),dark);pivot.position.z=.012;g.add(arm,pivot);handles.main={g,main:true}
    where.push(['main',hx,eye,.17])
-   where.push(['lock',hx,eye-.255,.11])
   }else{
    paper(.1,.1,(q,W,H)=>{q.fillStyle='#e6b800';q.fillRect(0,0,W,H);text(q,'I ON',W/2,H*.09,H*.13,'#241f05');q.save();q.translate(W*.08,H/2);q.rotate(-pi/2);text(q,'O OFF',0,0,H*.13,'#241f05');q.restore()},hx,eye,front+.0145,{px:2200})
    const g=new T.Group();g.position.set(hx,eye,front+.014);g.userData.keep=true;inner.add(g)
@@ -134,22 +133,12 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
  // ---- What hangs on the wall across from the cabinets.
  {
   const ext=new T.Mesh(new T.CapsuleGeometry(.075,.34,6,20),red);ext.position.set(6.45,.62,z1-.1);ext.castShadow=true;flat.add(ext);B(flat,black,6.45,.9,z1-.1,.05,.06,.1);beam(flat,black,[6.49,.9,z1-.13],[6.53,.6,z1-.14],.018,.018,{round:true})
-  paper(.62,.42,(c,W,H)=>{c.fillStyle='#fdfdf9';c.fillRect(0,0,W,H);c.fillStyle='#0d4f8b';c.fillRect(0,0,W,H*.17);text(c,'START-UP',W/2,H*.09,H*.1,'#fff');['1  Track walk done, maintenance lock off','2  Main disconnect ON','3  PLC, lift, tires and floor, air ON','4  Wait for RUN, READY and 100 PSI','5  PANEL POWER at the desk','Close down in reverse. Lock and tag the main.'].forEach((t,i)=>text(c,t,W*.045,H*(.27+i*.13),H*.062,i===5?'#b3141a':'#1a1a1a','bold','left'))},5.05,1.35,z1-.012,{ry:pi,px:1300})
+  paper(.62,.42,(c,W,H)=>{c.fillStyle='#fdfdf9';c.fillRect(0,0,W,H);c.fillStyle='#0d4f8b';c.fillRect(0,0,W,H*.17);text(c,'START-UP',W/2,H*.09,H*.1,'#fff');['1  Track walk done, LOCKOUT switch ON','2  Main disconnect ON','3  PLC, lift, tires and floor, air ON','4  Wait for RUN, READY and 100 PSI','5  PANEL POWER at the desk','Close down in reverse, then lock out here.'].forEach((t,i)=>text(c,t,W*.045,H*(.27+i*.13),H*.062,i===5?'#b3141a':'#1a1a1a','bold','left'))},5.05,1.35,z1-.012,{ry:pi,px:1300})
   paper(.5,.34,(c,W,H)=>{c.fillStyle='#c4161c';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(W*.03,H*.33,W*.94,H*.62);text(c,'DANGER',W/2,H*.17,H*.24,'#fff');text(c,'LOCK OUT AND TAG OUT',W/2,H*.52,H*.105);text(c,'BEFORE ANYBODY GOES',W/2,H*.68,H*.095);text(c,'ON THE TRACK',W/2,H*.81,H*.095)},4.25,1.4,z1-.012,{ry:pi,px:1100})
   // A shelf with the log book.
   B(flat,galv,3.55,1.02,z1-.13,.55,.02,.24);const book=B(flat,0x1f3a2a,3.5,1.045,z1-.14,.23,.025,.17);book.rotation.y=.12;B(flat,0xf3f1e8,3.72,1.034,z1-.13,.15,.004,.21,{shadow:false})
  }
  fuse(flat)
- // ---- The lock and the tag.
- const lock=new T.Group();lock.userData.keep=true;lock.visible=false;inner.add(lock)
- const tags={}
- {
-  const body=new T.Mesh(new RoundedBoxGeometry(.042,.046,.022,3,.005),red),ring=new T.Mesh(new T.TorusGeometry(.015,.0038,8,20,pi),steel);body.position.y=-.045;ring.position.y=-.022;body.castShadow=true;lock.add(body,ring)
-  for(const [who,name] of [['maintenance','MAINTENANCE'],['booth','RIDE OPERATOR']]){
-   const o=paper(.078,.14,(c,W,H)=>{c.fillStyle='#f5f3ec';c.fillRect(0,0,W,H);c.fillStyle='#c4161c';c.fillRect(0,H*.08,W,H*.25);text(c,'DANGER',W/2,H*.21,W*.2,'#fff');text(c,'DO NOT',W/2,H*.45,W*.15);text(c,'OPERATE',W/2,H*.56,W*.15);text(c,name,W/2,H*.76,W*.105,'#1c3f8a')},.032,-.14,.01,{in:lock,px:1800});o.rotation.z=.1;tags[who]=o
-  }
-  const c=at('main');lock.position.set(handleX(c),eye-.18,front+.05)
- }
  // ---- The door, opening out beside the stairs.
  const leaf=new T.Group();leaf.position.set(wall+.005,0,door.z0+.02);leaf.userData.keep=true;root.add(leaf)
  {
@@ -221,12 +210,11 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
    Object.assign(lampOn,{line:true,plcOn:on&&q.plc,plcRun:r.plc===1,plcFault:r.plc===1&&s.alarms.length>0&&flash,liftOn:on&&q.lift,liftReady:r.lift===1,liftRun:r.lift===1&&s.chainV>.02,tiresOn:on&&q.tires,tiresReady:r.tires===1,airOn:on&&q.air,pump:s.pumping,airLow:on&&q.air&&s.airBase<lowAir&&flash})
    for(const [k,m] of lamps)m.emissiveIntensity=lampOn[k]?1.5:0
    needle.rotation.z=(225-270*Math.min(160,s.airBase)/160)*pi/180
-   lock.visible=!!q.lock;for(const k in tags)tags[k].visible=q.lock===k
    if(s.pumping){spin+=ms*.02;wheel.rotation.z=spin;pump.position.y=floor+.0012*Math.sin(s.time*90)}
    displays(s)
    return here
   },
-  // The switch, or the lock, under a point of the picture.
+  // The switch under a point of the picture.
   pick(nx,ny,cam){
    if(!inside(cam.position))return null
    target.setFromCamera(new T.Vector2(nx,ny),cam);if(!target.ray.intersectPlane(plane,hit)||hit.distanceTo(cam.position)>3.2)return null
@@ -234,6 +222,6 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
    return best?{id:best,kind:'breaker'}:null
   },
   // Where a hand goes for a switch.
-  handle(id){return V(handleX(at(id==='lock'?'main':id)),id==='lock'?eye-.2:eye,front+.06)}
+  handle(id){return V(handleX(at(id)),eye,front+.06)}
  }
 }

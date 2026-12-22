@@ -624,8 +624,12 @@ export const platformMethods={
   const ai=this.ai,d=this.desk
   ai.wait-=dt;if(ai.wait>0)return
   ai.wait=.6+this.random()*.5
+  // On the way to the LOCKOUT switch, or back.
+  if(ai.lockGoal!=null)return
   // A train that has to be evacuated comes before everything else.
   if((this.evac||this.op.out||this.op.path?.length||this.activeFaults.some(f=>f.major))&&this.evacOperator())return
+  // Back from it: their own lock off again before the power.
+  if(this.lockBusy('booth','op')||!this.lockout.booth.on&&!this.lockout.booth.locks.length){ai.lockGoal=false;return}
   if(!d.power){this.darkAI();return}
   if(this.openingStops())return
   // Someone else's E-stop at the desk: the operator finds out why before

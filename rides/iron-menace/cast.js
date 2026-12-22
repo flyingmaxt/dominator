@@ -5,7 +5,8 @@
 // in the air on the drop; who does what, and the crew's small habits, are
 // invented.
 import * as T from 'three'
-import {cabinets,cabinetSpot} from './power.js'
+import {cabinets,cabinetSpot,room} from './power.js'
+import {points as lockPoints,lockSteps,outside} from './lockout.js'
 import {Person,crewPose,crewVariant,gaitPose,idlePose,gaze,lookSized} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {dress,react} from '../../engine/appearance.js'
@@ -265,12 +266,16 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   idlePose(f,t,id,{gesture:[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clasp'],['','']][Math.floor(noise(i,Math.floor(t/9))*6)],look:e.look*.4})
  }
 
+ // A hand at the LOCKOUT switch or its holder: at, from lockout.js.
+ const lockHand=(f,q)=>{f.root.updateWorldMatrix(true,false);const p=local(f,V(q.x,q.y,q.z));p.z-=.045;return {pressAt:p,reach:0,seat:-1}}
+ const lockJob={lockTake:'holder',lockOn:'switch',lockOff:'switch',lockHang:'holder'}
  // ---- Their work in an evacuation (evac.js says what and when).
  const sock=V()
  function evacWork(s,f,c,i,t,a,carrying,id,trains){
   const e=s.evac,w0=s.packWork,size=f.height/1.75,Y=f.rest[6].y,u=a?a.t/a.len:0,in01=smooth(u/.16)*(1-smooth((u-.86)/.14)),job=a?.job
   f.transitionTo('evac:'+(job||(carrying?'pack':'stand')),t,id,.35)
   const low=(d,x,y,z)=>({hand:V(d*x*size,y*size,z*size),fdir:V(-d*.25,-.75,.6),palm:V(-d*.85,-.2,-.45),elbow:V(d*.8,-.3,-.5),fingers:'grip'})
+  if(lockJob[job])return void crewPose(f,lockHand(f,lockPoints.booth[lockJob[job]].at),t)
   if(job==='strap'||job==='strapOff'){
    // Pumping the ratchet, or letting it off.
    const w=.5+.5*Math.sin(t*(job==='strap'?7:3));crouch(f,t,id,in01,{R:low(-1,.05,.3+.2*w*in01,.55),L:low(1,.14,.26,.56)});return
@@ -325,6 +330,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   f.root.position.set(o.x,o.y,o.z);f.root.rotation.y=m.h
   const carrying=s.packWork?.by==='op'
   if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):{}});if(carrying)hangPack(f,'op',false);return}
+  // Locking out, or taking it off again.
+  const lock=s.role!=='operator'&&s.lockout.booth.work.op?.step
+  if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
   if(!atDesk){
    if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
    else idlePose(f,t,id)
@@ -351,6 +359,14 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
  let fieldAt=null
  const cabinetIds=new Set(cabinets.map(c=>c.id))
  function panelTech(s,t,z0,hidden,hiddenTop){
+  // In the electrical room at the LOCKOUT switch and its holder.
+  if(s.roomTech){
+   const q=s.roomTech,mine=s.op.y<1&&Math.hypot(s.op.x-q.x,s.op.z-q.z)<.6,x=q.x-(mine?.66:0);fieldAt=null
+   dress(techFig,undefined,away(x,room.floor,q.z));techFig.root.visible=true;techFig.root.position.set(x,room.floor,q.z)
+   const m=motion(techFig,x,q.z,t,0,8);techFig.root.rotation.y=m.h
+   if(m.v>.2){techFig.transitionTo('walk',t,1020,.3);return gaitPose(techFig,m.d,m.v,{})}
+   return q.at?crewPose(techFig,lockHand(techFig,q.at),t):idlePose(techFig,t,1020)
+  }
   // At the cabinets under the station: along the row, a hand on each switch.
   if(s.field?.at&&cabinetIds.has(s.field.at)){
    const to=cabinetSpot(s.field.at),mine=s.op.y<1&&Math.hypot(s.op.x-to.x,s.op.z-to.z)<.6
@@ -392,10 +408,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
  }
  let called=null
  function onCall(s,t,hiddenTop){
-  const f=s.faults.find(f=>f.active&&f.here)??(s.visit?.here&&s.stationTrain?{at:'visit'}:null),e=s.evac,locking=e&&f?.major&&(e.lockT>0&&!e.lock||e.unlockT>0)
-  let q=f&&calls[f.at]?.(f,s)
-  // The lock goes on the lift isolator up here, or on the transfer panel.
-  if(q&&locking)q=f.major==='brakes'?{x:transfer.x-.1,y:transfer.deck,z:transfer.z-.62+transfer.shift(s),h:0,stand:true}:{...q,x:crest.x+.4,z:crest.z-.95}
+  const f=s.faults.find(f=>f.active&&f.here)??(s.visit?.here&&s.stationTrain?{at:'visit'}:null)
+  // Out by the track only behind their own lock (lockout.js).
+  const q=f&&(!outside.has(f.at)||s.lockedOut('maintenance'))&&calls[f.at]?.(f,s)
   callFig.root.visible=!!q&&!(hiddenTop&&f.at==='top');if(!q){callFig.mv=called=null;return}
   dress(callFig,undefined,away(q.x,q.y,q.z))
   // Walks from one place to the next at the same level.
@@ -406,11 +421,6 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   callFig.root.position.set(called.x,called.y,called.z);callFig.root.rotation.y=m.h
   if(m.v>.2){callFig.transitionTo('walk',t,1021,.3);gaitPose(callFig,m.d,m.v,{});return}
   if(q.stand){
-   if(locking){
-    // Turning the isolator, then the lock through it.
-    const up=f.at==='top',[bx,by]=up?crest.spot('isolator'):transfer.spot('estop'),c=up?crest:transfer
-    return crewPose(callFig,{pressAt:V(c.x-bx/1000-called.x,c.y+by/1000-c.deck,up?crest.z-.42-called.z:.58),reach:0,seat:-1},t)
-   }
    const u=smooth((.5+.5*Math.sin(t*.35)-.2)*3);return crewPose(callFig,{reach:u,seat:-1,hands:{R:V(-.12+.02*Math.sin(t*4),1.2,.42),L:V(.14,1.16,.4)}},t)
   }
   // Down at a wheel: a torch in one hand, the other on the cover.

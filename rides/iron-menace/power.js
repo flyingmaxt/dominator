@@ -5,7 +5,7 @@
 // From one published coaster control system: a PLC runs the ride, the air
 // compressor and the brakes, and the chain has a variable speed drive of its
 // own. Which cabinet feeds what here, the order they go on, how long each one
-// takes and the lock's place are reconstructions (see REALISM.md).
+// takes and where they are locked out are reconstructions (see REALISM.md).
 import {radio} from '../../engine/messages.js'
 import {emptyStop} from './guests.js'
 
@@ -28,14 +28,13 @@ export const upTime={plc:14,lift:8,tires:5}
 export const lowAir=100          // psi, the brakes' minimum
 
 export function installPower(s){
- s.supply={main:true,plc:true,lift:true,tires:true,air:true,lock:null,ready:{plc:1,lift:1,tires:1}}
+ s.supply={main:true,plc:true,lift:true,tires:true,air:true,ready:{plc:1,lift:1,tires:1}}
  s.brakeTest=null;s.field=null
 }
-// How the ride stands overnight: everything off, maintenance's lock on the
-// main, one train in the station and the other on the storage track in the
+// How the ride stands overnight: everything off, one train in the station and the other on the storage track in the
 // bay (the player), the receiver bled down.
 export function lieDark(s,storedAt){
- Object.assign(s.supply,{main:false,plc:false,lift:false,tires:false,air:false,lock:'maintenance',ready:{plc:0,lift:0,tires:0}})
+ Object.assign(s.supply,{main:false,plc:false,lift:false,tires:false,air:false,ready:{plc:0,lift:0,tires:0}})
  s.airBase=s.air=0;s.latched=true;s.desk.power=s.desk.panelKey=s.desk.keys.panelPower=false;s.screenCold=true
  Object.assign(s.trains[1],{phase:'storage',st:1,s:storedAt})
  for(const x of s.trains[0].seats)Object.assign(x,{h:emptyStop,lock:true,past:true,sensed:true,buckled:true,belt:1})
@@ -54,17 +53,18 @@ function*hold(s,id,block,done){
  if(s.transfer[id])s.panelPress(id,false)
 }
 function*tryStop(s,press){press(s);yield*wait(1.6);if((press===liftStop?s.crest:s.transfer).estop)press(s)}
+// Their hasp and padlock on the room's LOCKOUT switch, or off it.
+function*locking(s,on){let dt=0;while(!s.roomWork(on,dt))dt=yield}
 const liftStop=s=>s.liftPress('estop'),transferStop=s=>s.panelPress('estop')
 const jobs={
  *lockOff(s,f){
-  f.at='main';yield*wait(4);f.press='lock';yield*wait(2);s.supply.lock=null;s.event('padlock');f.press=null
-  radio(s,'Maintenance','Iron Menace, the track walk is done and everybody is off the track. Track, chain, wheels and magnets are good on both trains. My lock is off the main disconnect.')
+  yield*wait(3);yield*locking(s,false)
+  radio(s,'Maintenance','Iron Menace, the track walk is done and everybody is off the track. Track, chain, wheels and magnets are good on both trains. My lock is off and the LOCKOUT switch in the electrical room is ON.')
   yield*wait(2.5)
  },
  *cabinetsOn(s,f){
   yield*wait(5)
-  while(s.supply.lock==='maintenance')yield
-  if(s.supply.lock){s.supply.lock=null;s.event('padlock')}
+  while(s.lockout.room.locks.length)yield
   for(const {id} of cabinets){f.at=id;yield*wait(1.5);f.press=id;yield*wait(.5);s.throwSwitch(id,true);yield*wait(.6);f.press=null}
   while(s.supply.ready.plc<1||s.supply.ready.lift<1)yield
   radio(s,'Maintenance','Iron Menace, the cabinets are on and the air is coming up. You can turn the panel on.')
@@ -72,8 +72,8 @@ const jobs={
  *cabinetsOff(s,f){
   yield*wait(5)
   for(const {id} of [...cabinets].reverse()){f.at=id;yield*wait(1.4);f.press=id;yield*wait(.5);s.throwSwitch(id,false);yield*wait(.5);f.press=null}
-  f.press='lock';yield*wait(2);s.supply.lock='maintenance';s.event('padlock');f.press=null
-  radio(s,'Maintenance','Iron Menace, everything is off and my lock is on the main. Good night.')
+  f.at=null;yield*locking(s,true)
+  radio(s,'Maintenance','Iron Menace, everything is off and I have locked it out in the electrical room. Good night.')
  },
  *lift(s,f){
   yield*wait(9);f.at='crest';f.told='At the lift panel.'
@@ -131,10 +131,11 @@ export const powerMethods={
  // ---- The cabinets' switches. Returns whether it moved.
  throwSwitch(id,value){
   const q=this.supply
-  if(id==='lock')return this.padlock()
   if(!(id in q.ready)&&id!=='main'&&id!=='air')return false
   const on=value??!q[id];if(on===q[id])return false
-  if(id==='main'&&q.lock){this.tell(q.lock==='maintenance'?"Maintenance's lock is through the handle: somebody may still be on the track. Only they take it off.":'Your lock is through the handle. Take it off first.');return false}
+  // Nothing goes on while anybody is still locked out.
+  const l=on&&this.lockout.room.locks[0]
+  if(l){this.tell(l.who==='op'?'Your lock is still on the LOCKOUT switch. Take it off first.':"Maintenance's lock is on the LOCKOUT switch: somebody may still be on the track. Nothing goes on until they take it off.");return false}
   q[id]=on;this.event('breaker')
   // The controller logs what it can still see.
   if(q.ready.plc===1&&id!=='main'&&id!=='plc')this.record({lift:'LIFT DRIVE',tires:'TIRE AND FLOOR DRIVES',air:'AIR COMPRESSOR'}[id]+(on?' SWITCHED ON':' SWITCHED OFF'),!on&&this.run)
@@ -146,22 +147,13 @@ export const powerMethods={
  // main down in the morning, off from the far end up at night.
  get nextSwitch(){
   const q=this.supply,name=id=>cabinets.find(c=>c.id===id).name
-  if(q.lock==='maintenance'||this.field?.kind.startsWith('cabinets'))return null
+  if(this.lockout.room.locks.length||this.lockBusy('room','maintenance')||this.field?.kind.startsWith('cabinets'))return null
   if(this.shutdown){
    if(this.desk.panelKey)return null
    const c=[...cabinets].reverse().find(c=>q[c.id])
-   return c?{id:c.id,at:c.id,label:'Switch off: '+name(c.id)}:q.lock?null:{id:'lock',at:'main',label:'Hang your lock and tag on the main'}
+   return c?{id:c.id,at:c.id,label:'Switch off: '+name(c.id)}:null
   }
-  if(q.lock)return {id:'lock',at:'main',label:'Take your lock and tag off'}
   const c=cabinets.find(c=>!q[c.id]);return c?{id:c.id,at:c.id,label:'Switch on: '+name(c.id)}:null
- },
- // The lock and tag through the main's handle: only with it OFF, and only
- // whoever hung it takes it off again.
- padlock(){
-  const q=this.supply
-  if(q.lock==='maintenance'){this.tell("That is maintenance's lock. Only whoever hung a lock takes it off.");return false}
-  if(!q.lock&&q.main){this.tell('The lock only goes through the handle with the main disconnect OFF.');return false}
-  q.lock=q.lock?null:'booth';this.event('padlock');return true
  },
  supplyStep(dt){
   const q=this.supply,r=q.ready,d=this.desk
@@ -185,7 +177,7 @@ export const powerMethods={
  // ---- The brake test on the HMI: every fin down and up, every clamp open
  // and closed, one after another, with nothing on the brake run.
  get brakeTestBlock(){
-  if(this.estopIn||this.latched)return 'E-STOP'
+  if(this.stopBlock)return this.stopBlock
   if(this.run)return 'RIDE NOT STOPPED'
   if(this.desk.mode!=='manual')return 'NOT IN MANUAL'
   if(this.airBase<lowAir)return 'BRAKE AIR LOW'

@@ -8,10 +8,12 @@
 // B&M and Intamin coasters describe tying the train to the track, a battery
 // box plugged into a car away from the station, and one car released at a
 // time): tell the riders, get the evacuation approved, empty the station,
-// E-STOP in and the PANEL POWER key off and out, maintenance locks and tags
-// the drives, a strap holds the rear car to the track, then car by car plug
-// in the battery pack, hold RELEASE, walk that row out and count, and take
-// everything back in the reverse order before two empty test cycles.
+// E-STOP in and the PANEL POWER key off and out, the operator locks out in the
+// booth and maintenance in the electrical room, whoever goes out hangs a lock
+// of their own (the player; lockout.js), a strap holds the rear car to the
+// track, then car by car plug in the battery pack, hold RELEASE, walk that row
+// out and count, and take everything back in the reverse order before two
+// empty test cycles.
 //
 // Iron Menace's own plan is not public. From the player: front row first, one
 // battery pack, and a front gate that moves only with the front floor, from
@@ -25,6 +27,7 @@ import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth} from './track.js'
 import {stairX,deckN,footY,tread} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {route} from './walk.js'
+import {points} from './lockout.js'
 
 // The ride has one battery pack, on its charger on the booth's back wall (the
 // player). spot: where somebody stands to take it down.
@@ -35,7 +38,7 @@ const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
 // Closing an emptied row, in seconds: up to seat 7, each seat (the step to it
 // included) and the way back out.
 const shut={go:.7,step:.42,seat:1.45,back:3.2},shutTime=shut.go+shut.seat*SEATS+shut.back
-const lockTime=9,rideName={lift:'on the lift',brakes:'on the brake run'}
+const rideName={lift:'on the lift',brakes:'on the brake run'}
 // Whereabouts: 0 the platform, 1 the lift, -1 the brake run, 2 the booth.
 const zone=q=>Math.abs(q.z)>3.2&&q.x>3.56?2:q.x>3.56?1:q.x<-4.5?-1:0
 const far=x=>x>7.4||x<-6.65
@@ -74,14 +77,17 @@ export const evacMethods={
   return {train:t.id,site,from:last?.from??this.time,answerAt:this.time+(last?0:5),ok:!!last,n:t.seats.filter(x=>x.p).length,out:0,
    order:[0,1,2].filter(loaded),     // front row first, on the lift too (the player)
    rows:[0,1,2].map(r=>loaded(r)?'on':'empty'),a,b,
-   lock:false,lockT:last?lockTime-3:0,strap:false,board:false,pack:null,plug:null,open:null,hold:0,sent:this.role==='staff'||!!last?.sent,
-   file:[],counted:false,shut:[false,false,false],unlockT:0,before:last??null}
+   locked:!!last?.locked,booth:null,clear:false,strap:false,board:false,pack:null,plug:null,open:null,hold:0,sent:this.role==='staff'||!!last?.sent,
+   file:[],counted:false,shut:[false,false,false],before:last??null}
  },
  get evacTrain(){return this.evac?this.trains[this.evac.train]:null},
  get keyOut(){return !this.desk.keys.panelPower&&this.desk.estop},
  // The lift is out through the front gate: it has to stand open before the
  // key comes out, for it only moves from the panel.
  get gateNeeded(){return this.evac?.site==='lift'&&!this.evac.counted&&this.frontGate!=='open'},
+ // Locked out in both places: the booth by the operator, the electrical room
+ // by maintenance.
+ get evacLocked(){return this.lockedOut('op','booth')&&this.lockedOut('maintenance','room')},
  get stationEmpty(){const st=this.stationTrain;return !st||!st.seats.some(x=>x.p)},
  // What is still in the way of releasing a row, in words, or null.
  evacBlock(r=this.evac?.order.find(q=>this.evac.rows[q]==='on')){
@@ -90,7 +96,8 @@ export const evacMethods={
   if(!e.ok)return 'Wait for Park Ops to approve the evacuation.'
   if(this.gateNeeded)return 'The front gate is shut. The booth opens it: MANUAL, PLATFORM RETRACT.'
   if(!this.keyOut)return 'The booth still has power on the ride. E-STOP in, PANEL POWER off, key out.'
-  if(!e.lock)return 'Maintenance has not locked out the drives yet.'
+  if(!this.lockedOut('op','booth'))return 'The booth is not locked out yet: LOCKOUT switch OFF, hasp on, padlock closed, key out.'
+  if(!this.evacLocked)return 'Maintenance has not locked out in the electrical room yet.'
   if(!e.strap)return 'The train is not strapped to the track yet.'
   if(!e.board)return 'There is no floor in front of the front row: wait for the evacuation board.'
   if(e.open!=null&&e.open!==r)return 'One row at a time: '+name(e.open)+' is still getting out.'
@@ -120,6 +127,9 @@ export const evacMethods={
   const k=c.side?1:-1,a=zone(c),b=to.zone??zone(to),wide=[1,-1].includes(b)?(b>0?3.02:2.95):0,out=[]
   const past=(z,q)=>z===-1?q[0]>c.x+.05:q[0]<c.x-.05,ahead=(z,q)=>z===-1?q[0]<c.x-.05:q[0]>c.x+.05
   let from=c
+  // In the booth the way to the LOCKOUT switch leads round behind the console.
+  const round=[5.7,4.25],deep=q=>q.x>5.5&&q.z<4.1
+  if(a===2&&deep(c)&&!(b===2&&to.x>5.5))out.push(round)
   if(a&&a!==b){
    const w=[...ways[a]].reverse().filter(q=>past(a,q));if(a!==2&&far(c.x))out.push([c.x,a>0?3.02:2.95])
    out.push(...w);const q=ways[a][0];from={x:q[0],z:q[1]*k}
@@ -130,16 +140,31 @@ export const evacMethods={
   else{
    // A few steps go straight; farther they pass on the outside.
    if(b!==2&&!(a===b&&Math.abs(to.x-c.x)<3)){if(a===b&&far(c.x))out.unshift([c.x,wide]);out.push([to.x,wide])}
+   if(b===2&&deep(to)&&!(a===2&&c.x>5.5))out.push(round)
    out.push([to.x,to.z*k])
   }
   c.path=out.map(([x,z])=>({x,z:z*k}));c.face=face??null
  },
  get evacOff(){return this.crews.some(c=>[1,-1].includes(zone(c)))||this.role==='operator'&&[1,-1].includes(zone(this.op))},
+ // ---- Their own padlock on the booth's hasp before they go out on the track,
+ // and off it once they are done out there; null when neither.
+ crewLock(i){
+  const e=this.evac,q=this.lockout.booth,h=q.hands[i],own=q.locks.some(l=>l.who===i),at=points.booth
+  const done=e.counted&&!e.shut.includes(false)&&!e.board&&!e.strap,out=i===e.b&&!done||i===e.a&&(e.pack?.by===i||e.sent&&e.order.some(r=>e.rows[r]!=='off'))
+  if(own?out:!out&&!h)return null
+  const go=(id,k,len)=>({id,spot:at[k].spot,face:at[k].face,len})
+  if(!out)return own?go('lockOff','switch',1.4):go('lockHang','holder',1.2)
+  // The operator's lock first; the one with the strap before the other.
+  if(!e.ok||!this.lockedOut('op','booth')||i!==e.b&&!done&&!q.locks.some(l=>l.who===e.b))return {id:'hold'}
+  return h?go('lockOn','switch',2):go('lockTake','holder',1.2)
+ },
  // ---- What each of the two exit-side attendants does next.
  evacJob(i){
   const e=this.evac,t=this.evacTrain,mine=i===e.a,down=e.site==='lift'?-Math.PI/2:Math.PI/2
   if(i!==e.a&&i!==e.b)return null
-  if(e.ok&&e.lock&&i===e.b){
+  const k=this.crewLock(i);if(k)return k.id==='hold'?null:k
+  if(!this.lockedOut(i,'booth'))return null
+  if(e.ok&&this.evacLocked&&i===e.b){
    if(!e.strap&&!e.counted)return {id:'strap',spot:this.besideCar(t,CARS-1,-1.3),len:5}
    if(!e.board&&!e.counted)return {id:'board',spot:this.besideCar(t,0,1.25),len:4}
   }
@@ -150,7 +175,7 @@ export const evacMethods={
     // Behind the last of the riders, not through them.
     if(r==null&&e.out<e.n)return {id:'wait',spot:this.packSpot(t,e.order.at(-1),1),face:Math.PI}
     if(r==null)return {id:'hang',spot:charger.spot,face:charger.face,len:1.4}
-    if(this.evacBlock(r)&&e.rows[r]==='on')return e.lock?{id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}:{id:'wait',spot:{...station.panels.frontUnload.spot,zone:0}}
+    if(this.evacBlock(r)&&e.rows[r]==='on')return this.evacLocked?{id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}:{id:'wait',spot:{...station.panels.frontUnload.spot,zone:0}}
     const id=e.plug==null?'plug':e.rows[r]==='on'?'release':e.rows[r]==='off'?'unplug':'wait'
     // The last of the row passes the socket first.
     if(id==='unplug'&&e.file.some(w=>!w.done&&Math.abs(w.x-this.besideCar(t,r,.05).x)<1.1))return {id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}
@@ -181,6 +206,11 @@ export const evacMethods={
   }
   if(c.action)return true
   c.signal=null;if(c.holding)this.releaseEnable(c)
+  // One of them in the booth at a time, and not past the operator.
+  if(zone(q.spot)===2&&q.spot.zone==null){
+   if(e.booth!=null&&e.booth!==i||this.role!=='operator'&&(!this.op.out||this.op.path?.length))return true
+   e.booth=i
+  }
   if(Math.hypot(c.x-q.spot.x,c.z-q.spot.z)>.14){const g=c.goal;if(!c.path.length||!g||Math.hypot(g.x-q.spot.x,g.z-q.spot.z)>.05){c.goal=q.spot;this.evacGo(c,q.spot,q.face??Math.PI)}return true}
   c.path.length=0;if(q.face!=null)c.heading=q.face
   if(q.len&&!(q.id==='shut'&&e.file.some(w=>!w.done)))c.action={kind:'evac',job:q.id,r:q.r,t:0,len:q.len}
@@ -189,7 +219,11 @@ export const evacMethods={
  // ---- A finished piece of work, by an attendant or by the player.
  evacDid(by,job,r){
   const e=this.evac,t=this.evacTrain;if(!e)return
-  const who={who:'Exit'}
+  const who={who:'Exit'},lock=(...steps)=>{for(const k of steps)this.lockDo('booth',k,by)}
+  if(job==='lockTake')lock('take')
+  if(job==='lockOn')lock('lock','key')
+  if(job==='lockOff')lock('keyIn')
+  if(job==='lockHang')lock('hang')
   if(job==='strap'){e.strap=true;this.event('strap');feed(this,'The rear car is strapped to the track.',who)}
   if(job==='board'){e.board=true;this.event('strap');feed(this,'The evacuation board is down in front of the front row.',who)}
   if(job==='take'){e.pack={by,side:1};this.event('packTake')}
@@ -248,6 +282,7 @@ export const evacMethods={
   if(!on){if(e){e.holding=false;e.hold=0}return null}
   if(!q)return 'Nothing to do here.'
   if(q.id==='take'&&!e.ok)return 'Wait for Park Ops to approve the evacuation.'
+  if(q.id!=='hang'&&this.keyOut&&!this.lockedOut(by))return by==='op'?'Lock out first: LOCKOUT switch OFF, hasp on, your padlock closed and its key out.':'Hang your own padlock on the hasp at the LOCKOUT switch first, and keep its key.'
   if(q.id==='plug'||q.id==='release'){const why=this.evacBlock(q.r);if(why)return why}
   if(q.id==='release'){e.holding=true;return null}
   e.sent=false;this.evacDid(by,q.id,q.r);return null
@@ -265,10 +300,9 @@ export const evacMethods={
   if(!e.ok&&this.time>=e.answerAt){e.ok=true;radio(this,'Park Ops','Iron Menace, evacuation approved. Supervisors and First Aid are on their way to the exit. Tell me when you have your head count.')}
   // The train in the station: nobody new, and whoever sits in it steps off.
   if(st&&!this.locked&&this.floor>.995)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
-  // Maintenance: the drives off, a lock and a tag on the switch.
-  if(e.ok&&this.keyOut&&!this.gateNeeded&&!e.lock&&!e.counted){e.lockT+=dt;if(e.lockT>=lockTime){
-   e.lock=true;if(e.site==='lift')this.crest.isolated=true
-   this.event('isolator');radio(this,'Maintenance',(e.site==='lift'?'The lift drives are':'The drive tires and clamps are')+' off, locked and tagged. The train is yours to unload.')}}
+  // Maintenance locks out by themselves (lockout.js).
+  if(!e.locked&&this.lockedOut('maintenance','room')&&!this.roomTech){e.locked=true;radio(this,'Maintenance','The ride is locked out in the electrical room and my key is in my pocket. The train is yours to unload.')}
+  if(e.booth!=null){const c=this.crews[e.booth];if(zone(c)!==2&&!(c.path.length&&c.goal&&zone(c.goal)===2))e.booth=null}
   // From the load side nobody gets across an empty station to the booth: then
   // the exit attendant goes for the pack without being asked.
   const me=this.role==='attendant'&&this.crews[this.playerCrew]
@@ -279,13 +313,16 @@ export const evacMethods={
   if(!e.counted||e.shut.includes(false)||e.board||e.strap||e.pack)return
   const next=this.stranded[0]
   if(next){this.evac=this.newEvac(next,e);feed(this,'Next: the '+next.seats.filter(x=>x.p).length+' riders on train '+(next.id+1)+', '+rideName[this.evac.site]+'.',{who:'Exit'});return}
+  e.clear=true
   const f=this.activeFaults.find(f=>f.major)
   if(f&&f.fixAt==null){f.fixAt=this.time+28+24*this.random();return}
   if(f?.needsTech)return
-  if(e.lock){e.unlockT+=dt;if(e.unlockT<4)return;e.lock=false;this.crest.isolated=false;this.event('isolator');radio(this,'Maintenance','Lock and tag are off. Iron Menace is yours again: run it empty twice before anybody rides.')}
-  if(this.evacOff)return
+  if(this.lockBusy('room','maintenance'))return
+  if(e.locked){e.locked=false;radio(this,'Maintenance','My lock is off and the LOCKOUT switch in the electrical room is ON. Iron Menace is yours again: run it empty twice before anybody rides.')}
+  const q=this.lockout.booth
+  if(this.evacOff||q.locks.some(l=>l.who!=='op')||Object.keys(q.hands).some(k=>k!=='op'))return
   this.evac=null;this.testCycles=Math.max(this.testCycles,2)
-  if(op)this.tell('Everybody is off the track. Back to the booth: PANEL POWER on, E-STOP out, E-STOP RESET, ACKNOWLEDGE, OPERATION MODE in AUTO, RIDE START, then two empty trains.')
+  if(op)this.tell('Everybody is off the track. Back to the booth: your lock and the hasp off, LOCKOUT switch ON, PANEL POWER on, E-STOP out, E-STOP RESET, ACKNOWLEDGE, OPERATION MODE in AUTO, RIDE START, then two empty trains.')
  },
  // Out of the row toward the exit side, then in single file down the stairs or
  // along the deck to the platform.
@@ -386,10 +423,11 @@ export const evacMethods={
     ai.wait=Math.max(ai.wait,1.5);return true
    }
    if(!e.ok||this.rescue)return true
-   if(this.gateNeeded&&!e.lock)return this.openFrontGate()
+   if(this.gateNeeded)return this.openFrontGate()
    if(!d.estop){this.press('estop');ai.wait=1.2;return true}
    if(d.panelKey){this.turn('panelPower',false);ai.wait=1.1;return true}
    if(d.keys.panelPower){this.takeKey('panelPower');ai.wait=1.1;return true}
+   if(!this.lockedOut('op','booth')){ai.lockGoal=true;return true}
    this.opGo(true);return true
   }
   if(this.time-this.paAt>90&&e.order.some(r=>e.rows[r]==='on'))this.announce('evac')
@@ -421,13 +459,14 @@ export const evacMethods={
    ['station','Station train empty',this.stationEmpty||!this.desk.power],
    ...e.site==='lift'?[['gate','Front gate open: MANUAL, PLATFORM RETRACT',!this.gateNeeded]]:[],
    ['key','E-STOP in, PANEL POWER off, key out',this.keyOut],
-   ['lock','Maintenance locks and tags the drives',e.lock],
-   ['strap','Rear car strapped, board at the front row',e.counted||e.strap&&e.board],
+   ['booth','LOCKOUT switch OFF, hasp on, your lock closed, key out',e.counted||this.lockedOut('op','booth')],
+   ['lock','Maintenance locks out in the electrical room',e.counted||e.locked],
+   ['strap','Exit attendants\' own locks on, rear car strapped, board at the front row',e.counted||e.strap&&e.board],
    ['pack','Battery pack off its charger',!!e.pack||e.order.every(r=>e.rows[r]==='off')],
    ...e.order.map(r=>['row'+r,'Row '+(r+1)+' released and out',e.rows[r]==='off']),
    ['count','Head count '+e.out+' of '+e.n+' to Park Ops',e.counted],
    ['clear','Vests down, strap off, pack back',e.counted&&!e.shut.includes(false)&&!e.strap&&!e.board&&!e.pack],
-   ['fix','Repaired, lock and tag off',e.counted&&!f?.needsTech&&!e.lock]
+   ['fix','Repaired, everybody\'s lock off, LOCKOUT switches ON',e.counted&&!f?.needsTech&&!this.lockedOff]
   ]
   return list.map(([id,text,done])=>({id,text,done:!!done}))
  }

@@ -36,6 +36,7 @@ import {installRelease,releaseMethods} from './release.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
 import {dutyMethods,installDuty} from './duty.js'
 import {installPower,powerMethods} from './power.js'
+import {installLockout,lockMethods} from './lockout.js'
 import {installDay,dayMethods} from './openclose.js'
 export {station,panelIds}
 export const ROWS=CARS
@@ -100,6 +101,7 @@ export class IronMenace{
   installUpkeep(this)
   installPower(this)
   installDay(this)
+  installLockout(this)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -171,9 +173,14 @@ export class IronMenace{
  }
  get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.supply.ready.lift===1&&this.desk.power&&!this.latched&&!this.estopIn&&!(this.stationHold&&this.trainIn('station')?.phase==='lift')}
  // Any E-stop in: the desk's, the transfer panel's, the lift panel's or one of
- // the four on the station walls.
- get estopIn(){return this.desk.estop||this.transfer.estop||this.crest.estop||panelIds.some(k=>this.panels[k].estop)}
- get estopWhere(){return this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':this.crest.estop?'LIFT PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
+ // the four on the station walls. A LOCKOUT switch at OFF (lockout.js) is in
+ // the same circuit.
+ get estopIn(){return this.stopPressed||!!this.lockedOff}
+ get stopPressed(){return this.desk.estop||this.transfer.estop||this.crest.estop||panelIds.some(k=>this.panels[k].estop)}
+ get estopText(){return this.stopPressed?'E-STOP PRESSED'+(this.desk.estop?'':' · '+this.estopWhere):this.lockedOff?'LOCKOUT SWITCH OFF · '+this.lockedOff:null}
+ // Why no drive moves, in a word, for a refusal.
+ get stopBlock(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.estopIn||this.latched?'E-STOP':null}
+ get estopWhere(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':this.crest.estop?'LIFT PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
  get frontGate(){return this.floor<.005?'open':this.floor>=gateShut-.001?'closed':'moving'}
  // An ENABLE counts only while the restraints are proven: a train standing in
  // the station, unlocked since it arrived, locked again and every seat's
@@ -193,7 +200,7 @@ export class IronMenace{
  get inhibits(){
   const d=this.desk,st=this.stationTrain,out=[]
   if(!d.power)out.push('CONTROL POWER OFF')
-  if(this.estopIn)out.push(d.estop?'E-STOP PRESSED':'E-STOP PRESSED · '+this.estopWhere)
+  if(this.estopIn)out.push(this.estopText)
   else if(this.latched)out.push('E-STOP RESET NEEDED')
   if(this.stationHold)out.push(this.stationStopIn?'STATION STOP · '+station.panels[this.stationStopIn].name+' PANEL':'STATION STOP · RIDE START TO RESTART')
   if(this.activeFaults.length)out.push(this.activeFaults[0].text)
@@ -243,7 +250,7 @@ export class IronMenace{
   if(!d.power)return this.refuse('CONTROL POWER OFF')
   switch(id){
    case 'estopReset':
-    if(this.estopIn)return this.refuse('E-STOP STILL PRESSED'+(d.estop?'':' · '+this.estopWhere))
+    if(this.estopIn)return this.refuse(this.stopPressed?'E-STOP STILL PRESSED'+(d.estop?'':' · '+this.estopWhere):'RESET REFUSED · '+this.estopText)
     if(!this.latched)return false
     this.latched=false;this.record('E-STOP RESET');return true
    case 'rideStart':return this.rideStart()
@@ -280,8 +287,8 @@ export class IronMenace{
  // The PANEL POWER key is in the operator's pocket while anybody is out on the
  // track, but for the moment the front gate still has to be opened.
  pocketed(id){
-  if(id!=='panelPower'||this.desk.keys[id]||!this.evac||this.gateNeeded&&!this.evac.lock)return false
-  this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return true
+  if(id!=='panelPower'||this.desk.keys[id]||!this.evac||this.gateNeeded&&!this.evac.locked)return false
+  this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken their lock off.');return true
  }
  // The simulated operator's hand: the key in, then the turn.
  turnKey(id,value){return this.putKey(id)?false:this.turn(id,value)}
@@ -324,7 +331,7 @@ export class IronMenace{
  }
  rideStart(){
   const d=this.desk
-  if(this.estopIn||this.latched)return this.refuse('RIDE START REFUSED · E-STOP')
+  if(this.stopBlock)return this.refuse('RIDE START REFUSED · '+this.stopBlock)
   if(this.activeFaults.length)return this.refuse('RIDE START REFUSED · '+this.activeFaults[0].text)
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE ALARMS')
   if(this.crest.enabled)return this.refuse('RIDE START REFUSED · LIFT PANEL HAS CONTROL')
@@ -437,7 +444,7 @@ export class IronMenace{
   if(to===1&&this.trains.some(x=>x.phase==='advance'||x.phase==='depart'))return this.refuse('EXTEND REFUSED · TRAIN MOVING')
   if(to===0&&t&&t.seats.some(x=>!x.sensed)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT LOCKED')
   if(this.fault('floor')||this.fault('floorDrive'))return this.refuse('PLATFORM FAULT')
-  if(this.estopIn)return this.refuse('PLATFORM REFUSED · E-STOP')
+  if(this.estopIn)return this.refuse('PLATFORM REFUSED · '+this.stopBlock)
   if(this.supply.ready.tires<1)return this.refuse('PLATFORM REFUSED · DRIVES HAVE NO SUPPLY')
   if(this.stationHold)return this.refuse('PLATFORM REFUSED · STATION STOP')
   this.floorCmd=to;this.record('PLATFORM '+(to?'EXTEND':'RETRACT'));this.event('floor')
@@ -527,7 +534,7 @@ export class IronMenace{
   }
   if(action==='liftOff'){if(!this.crest.enabled)return false;this.crest.enabled=false;this.record('LIFT PANEL DISABLED');return true}
   if(d.mode!=='transfer'&&!['release','lock','brakeTest'].includes(action))return this.refuse('NOT IN TRANSFER')
-  if(this.latched||this.estopIn)return this.refuse('E-STOP')
+  if(this.stopBlock)return this.refuse(this.stopBlock)
   if(action==='brakeTest')return this.startBrakeTest()
   if(action==='release')return this.releaseSelected()
   if(action==='lock')return this.lockSelected()
@@ -558,7 +565,7 @@ export class IronMenace{
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
   this.platformStep?.(dt)
-  this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
+  this.lockStep(dt);this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
   this.openingStep();this.closingStep();this.fieldStep(dt)
  }
  // Automatic moves between blocks.
@@ -680,4 +687,4 @@ export class IronMenace{
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,dayMethods,releaseMethods,upkeepMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

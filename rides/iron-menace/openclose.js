@@ -14,6 +14,7 @@ import {radio,feed} from '../../engine/messages.js'
 import {panelIds} from './platform.js'
 import {marks} from './track.js'
 import {lieDark,lowAir} from './power.js'
+import {lieLocked} from './lockout.js'
 
 export const emptyTrains=4       // two laps for each train (the guides say three to five)
 const jogTime=2                  // seconds of chain each way that count as a look at it
@@ -23,7 +24,7 @@ export function installDay(s){s.opening=null;s.shutdown=null}
 // trains are on, and only the crew's own checks are left.
 export function startOpening(s,dark){
  s.testCycles=emptyTrains;s.opening={full:dark}
- if(dark)lieDark(s,marks.br2)
+ if(dark){lieDark(s,marks.br2);lieLocked(s)}
 }
 const home=t=>t.phase==='station'||t.phase==='br2Hold'||t.phase==='storage'
 export const dayMethods={
@@ -42,7 +43,7 @@ export const dayMethods={
   const left=(o.estopsLeft??[]).map(k=>({desk:'desk',transfer:'transfer panel',lift:'lift panel'})[k]??'walls'),stops=[...new Set(left)]
   return [
    ...o.full?[
-    ['lock','Track walk done, maintenance takes its lock off'],
+    ['lock','Track walk done, maintenance takes its lock off, LOCKOUT ON'],
     ['power','Cabinets under the station on, brake air up'],
     ['desk','PANEL POWER key in and on, E-stop reset, alarms acknowledged'],
     ['brakes','Brake test: every fin and clamp'],
@@ -59,11 +60,11 @@ export const dayMethods={
  },
  openingStep(){
   const o=this.opening;if(!o||o.done)return
-  const st=this.stationTrain,q=this.supply
+  const st=this.stationTrain
   o.seen??={};o.verified??={}
   if(o.full){
-   if(!o.asked0&&this.time>2){o.asked0=true;if(q.lock==='maintenance')this.sendField('lockOff')}
-   if(!q.lock)o.lock=true
+   if(!o.asked0&&this.time>2){o.asked0=true;if(this.lockedOut('maintenance','room'))this.sendField('lockOff')}
+   if(this.lockRest('room'))o.lock=true
    if(this.supplyReady&&this.airBase>=lowAir)o.power=true
    if(this.desk.power&&this.time>=this.screenBack&&!this.latched&&!this.estopIn&&!this.alarms.length)o.desk=true
    if(this.brakeTestAt!=null)o.brakes=true
@@ -103,7 +104,7 @@ export const dayMethods={
    ['stop','Ride stopped, MODE in AUTO, both loose keys out',!this.run&&d.mode==='auto'&&!d.bypass&&!d.keys.mode&&!d.keys.bypass],
    ['panel','PANEL POWER off, key out',!d.keys.panelPower],
    ['cabinets','Cabinets off: air, tires, lift, PLC, then the main',off],
-   ['lock','Lock and tag on the main disconnect',!!p.lock],
+   ['lock','LOCKOUT switch OFF beside them, hasp and lock on, key out',off&&this.lockout.room.locks.some(l=>!l.key)],
    ['ops','Park Ops: ride closed, '+this.riders+' riders',!!q.done]
   ].map(([id,text,done])=>({id,text,done}))
  },

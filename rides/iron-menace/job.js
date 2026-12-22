@@ -7,7 +7,7 @@ import {cabinets,cabinetSpot,lowAir} from './power.js'
 
 const id=k=>document.getElementById(k),row=n=>'row '+(n+1)
 const mmss=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
-export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volume,walkTo}){
+export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volume,walkTo,lockGo}){
  let menu=null,menuKey='',held=false,listKey='',callKey='',useKey=''
  const op=()=>getRole()==='operator',by=()=>op()?'op':getSim().playerCrew
  // ---- Menus: the microphone and the phone.
@@ -38,10 +38,22 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  function use(on){
   const s=getSim()
   if(!on){if(held){held=false;s.packUse(by(),false)}return false}
-  const q=near();if(!q)return cabinet()
+  const l=lockFirst()?locking():null,q=near()
+  if(l){lockGo(l.at,l.step);return true}
+  if(!q)return cabinet()
   const why=s.packUse(by());if(why)note(why,4200);else held=!!q.hold
   return true
  }
+ // The next thing to do at the LOCKOUT switch here (lockout.js). At the desk
+ // F stays the dispatch button unless it is time to lock out, or they have
+ // begun, or stand at the switch.
+ function locking(){
+  const s=getSim(),k=by();if(getRole()==='staff'||k==null||k===-1)return null
+  const q=s.lockOffer(k)
+  return !q||q.at==='room'&&nextCabinet()||op()&&atDesk()&&s.op.x<5.75&&s.lockWanted(q.at,k)==null&&!s.lockBusy(q.at,k)?null:q
+ }
+ // It goes before the battery pack when it is time to lock out.
+ const lockFirst=()=>!near()||getSim().lockWanted('booth',by())===true
  // The next switch in the electrical room: walk along to it, then throw it.
  const nextCabinet=()=>{const s=getSim();return op()&&s.inCabinets(s.op)?s.nextSwitch:null}
  function cabinet(){
@@ -89,8 +101,12 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    }
    if(next==='key')return say((s.desk.estop?'':'E-STOP in (Esc). ')+(s.desk.keys.panelPower?(s.desk.panelKey?'Turn the PANEL POWER key off (click it), then hold':'Hold')+' the click on it to take it out, and keep it with you.':'')+' Nothing may move while people are on the track.')
   }
-  if(['tell','ok','station','gate','key'].includes(next))return say('The booth clears it with Park Ops, empties the station'+(e.site==='lift'?', opens the front gate from the panel':'')+' and takes the panel key out.')
-  if(next==='lock')return say('Maintenance is switching the drives off and hanging a lock and a tag on them.')
+  // Everybody who goes out hangs a lock of their own first.
+  if(o&&next==='booth')return say('Lock out in the booth, on the right of the panel: LOCKOUT switch OFF, hasp and a padlock off the holder on the right wall, hasp on, padlock closed, key out. '+(locking()?'Next: '+locking().label.toLowerCase()+' (F, or click it).':'Go back into the booth for it.'))
+  if(['tell','ok','station','gate','key','booth'].includes(next))return say('The booth clears it with Park Ops, empties the station'+(e.site==='lift'?', opens the front gate from the panel':'')+', takes the panel key out and locks the ride out.')
+  if(next==='lock')return say('Maintenance is locking out in the electrical room.')
+  if(!o&&!s.lockedOut(by())&&!e.clear&&(mine||!e.pack&&!e.sent&&r!=null))return say(zone(s.crews[by()])===2?'Your own padlock first: '+(locking()?.label.toLowerCase()??'on the hasp at the LOCKOUT switch')+' (F).':'To go out there, hang a padlock of your own on the hasp in the booth first, right of the panel (F). Or send the exit attendant.')
+  if(e.clear&&s.lockout.booth.locks.some(l=>l.who===by())&&(!o||!s.evacOff&&s.lockRest('room')))return say('Everybody is off the track. Take your own lock off in the booth again'+(locking()?': '+locking().label.toLowerCase()+' (F).':'.'))
   if(e.open!=null)return say('Row '+(e.open+1)+' is getting out one by one and '+(e.site==='lift'?'coming down the stairs on the handrail.':'walking back along the deck.')+' The other rows stay locked.')
   if(mine&&e.plug!=null&&e.rows[e.plug]==='on')return say(near()?.id==='release'?'Hold RELEASE on the pack (F) until the row lets go.':'Go back beside the '+row(e.plug)+' car: the pack is plugged in there.')
   if(mine&&e.plug!=null)return say('Row '+(e.plug+1)+' is empty. Unplug (F) and go to the next car.')
@@ -102,7 +118,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(next==='count')return say(e.out<e.n?'The last riders are on their way down. '+e.out+' of '+e.n+' out.':o?'Everybody is out: '+e.out+' of '+e.n+'. Phone Park Ops the head count (Y).':'Everybody is out. The booth reports the head count.')
   if(mine)return say('Hang the battery pack back on its charger'+(near()?.id==='hang'?' (F).':'.'))
   if(next==='clear')return say('The attendants push the vests down and take the board and the strap off the train.')
-  if(next==='fix')return say('Maintenance makes the repair, then takes the lock and the tag off.')
+  if(next==='fix')return say('Maintenance makes the repair, then takes their lock off in the electrical room.'+(o&&s.lockout.booth.locks.length?' Yours comes off last.':''))
   return say(s.evacOff&&o&&zone(s.op)&&zone(s.op)!==2?'Everybody off the track, you too. Then the ride can be started again, with OPERATION MODE back in AUTO.':'Everybody off the track; then the ride can be started again.')
  }
  // The morning, one step after another (openclose.js). Null while the ride's
@@ -111,6 +127,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  const switches=s=>cabinets.filter(c=>s.supply[c.id]).length
  const needMode=(s,m)=>s.desk.mode===m?'':'OPERATION MODE to '+m.toUpperCase()+' (M: key in, then turn). '
  function rearm(s){
+  if(s.lockedOff&&!s.stopPressed)return 'The LOCKOUT switch '+(s.lockout.booth.on?'in the electrical room':'on the right of the panel')+' is OFF. '+(locking()?'Next: '+locking().label.toLowerCase()+' (F).':'Lock and hasp off, then turn it ON.')
   if(s.estopIn)return s.desk.estop?'Pull the E-STOP out again (Esc), then E-STOP RESET (T) and ACKNOWLEDGE (N).':s.crest.estop||s.transfer.estop?'Pull the panel\'s E-stop out again (click it). Then E-STOP RESET (T) and ACKNOWLEDGE (N) at the desk (G).':null
   return s.latched?'E-STOP RESET (T), then ACKNOWLEDGE (N).':s.alarms.length?'ACKNOWLEDGE (N).':null
  }
@@ -121,7 +138,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    if(s.testCycles||!o.cycles)return null
    return [t+'crew checks','Still open: '+s.openingList.filter(k=>!k.done&&k.id!=='ready').map(k=>k.text.split(' · ')[0].toLowerCase()).join(', ')+'.']
   }
-  if(!o.lock)return [t+'before the power','Maintenance is finishing the track walk. Their lock is on the main disconnect: nothing is switched on until they take it off.']
+  if(!o.lock)return [t+'before the power','Maintenance is finishing the track walk. Their lock is on the LOCKOUT switch in the electrical room: nothing is switched on until they take it off.']
   if(!o.power&&switches(s)<cabinets.length)return [t+'power',fk==='cabinetsOn'?'Maintenance is switching the cabinets on, from the main down.':mapText(s)+(s.nextSwitch&&s.inCabinets(s.op)?'Next: '+s.nextSwitch.label.replace('Switch on: ','')+' (F, or click its handle). ':'Main disconnect first, then PLC, lift drive, tire and floor drives and the air. ')+(s.inCabinets(s.op)?'':'Or have maintenance do it: phone (Y).')]
   if(!o.power||!o.desk){
    const wait=[q.ready.plc<1?'PLC starting '+Math.round(q.ready.plc*100)+'%':null,q.ready.lift<1?'lift drive charging':null,s.airBase<lowAir?'brake air '+Math.round(s.airBase)+' of '+lowAir+' psi':null].filter(Boolean).join(', ')
@@ -152,7 +169,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    const left=o.estopsLeft,walls=left.some(k=>s.panels[k])
    if(walls)return [t+'E-stops','Have the attendants try their wall E-stops, one after another: the button under the list.']
    if(left.includes('desk'))return [t+'E-stops','Now yours: E-STOP in (Esc), out again (Esc), E-STOP RESET (T), ACKNOWLEDGE (N).']
-   if(left.length)return [t+'E-stops','Left: the one on the '+left.map(k=>k==='lift'?'lift panel':'transfer panel').join(' and the ')+'. '+(left.includes('lift')?'Lift panel view (ride stopped)':'OPERATION MODE to TRANSFER, then the Transfer panel view')+': press it and pull it out again.']
+   if(left.length)return [t+'E-stops','Left: the one on the '+left.map(k=>k==='lift'?'lift panel':'transfer panel').join(' and the ')+'. '+(left.includes('lift')?'MANUAL, HMI LIFT page (4): hold HMI ENABLE (H) and touch ENABLE, then the Lift panel view':'OPERATION MODE to TRANSFER, then the Transfer panel view')+': press it and pull it out again.']
   }
   if(!o.pa)return [t+'microphone','Try the microphone (P): any announcement.']
   if(!s.run&&!s.estopIn&&!s.latched)return [t+'empty trains','RIDE START (I). Then '+s.testCycles+' empty trains, checked and dispatched like any other, two laps for each train.']
@@ -180,8 +197,9 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    if(d.keys.mode||d.keys.bypass)return [t+'the desk','Take the loose key out: hold '+(d.keys.mode?'OPERATION MODE (M)':'MAINTENANCE BYPASS (B)')+' down.']
    return [t+'the desk','Turn PANEL POWER off (click the key).']
   }
-  if(fk==='cabinetsOff')return [t+'cabinets','Maintenance is switching the cabinets off and hangs its lock on the main.']
-  if(s.nextSwitch)return [t+'cabinets',mapText(s)+(s.inCabinets(s.op)?s.nextSwitch.label+' (F, or click it).':'Air, tires, lift, PLC, then the main, and your lock and tag on it. Or have maintenance do it: phone (Y).')]
+  if(fk==='cabinetsOff')return [t+'cabinets','Maintenance is switching the cabinets off, then locks out beside them.']
+  if(s.nextSwitch)return [t+'cabinets',mapText(s)+(s.inCabinets(s.op)?s.nextSwitch.label+' (F, or click it).':'Air, tires, lift, PLC, then the main; then lock out beside them. Or have maintenance do it: phone (Y).')]
+  if(!c.lock)return [t+'lock out',mapText(s)+(locking()?'Next: '+locking().label.toLowerCase()+' (F, or click it).':'LOCKOUT switch OFF, hasp and a padlock off the holder, hasp on, padlock closed, key out.')]
   return null
  }
  // One restraint in the station that the HMI does not open (release.js).
@@ -218,7 +236,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   id('paOpen').classList.toggle('lit',o&&atDesk()&&(!!s.evac&&!s.evac.told||s.filming&&s.filming.told==null||s.trains.some(t=>t.stuckAt!=null&&s.time-Math.max(t.stuckAt,s.paAt,t.talkedAt??0)>25)))
   id('phoneOpen').classList.toggle('lit',o&&s.phoneList.some(q=>q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evac?.out>=s.evac?.n||q.id==='evac'&&s.activeFaults.some(f=>f.verdict)))
   // What F does with the pack right here.
-  const q=near()??nextCabinet(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
+  const q=lockFirst()&&locking()||near()||nextCabinet(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
   if(uk!==useKey){useKey=uk;work.hidden=!q;if(q){work.textContent=q.label+' · F';work.style.background=q.hold?'linear-gradient(90deg,#2f8f55 '+Math.round(sec/releaseHold*100)+'%,#304258 0)':'#304258'}}
   id('sendPack').hidden=!(e&&!e.pack&&!e.sent&&getRole()!=='staff'&&e.order.some(r=>e.rows[r]!=='off')||!e?.pack&&s.rescue&&!s.rescue.pack&&s.rescue.by==null&&getRole()!=='staff')
   // The lists.
@@ -249,5 +267,5 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   id('report').showModal()
  }
  id('reportOpen').onclick=report;id('closeReport').onclick=()=>id('report').close()
- return {open,close,digit,use,near,guide,paint,report,get menu(){return menu}}
+ return {open,close,digit,use,near,locking,guide,paint,report,get menu(){return menu}}
 }

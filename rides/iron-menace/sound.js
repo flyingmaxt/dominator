@@ -16,6 +16,7 @@ import {lipS,at,carS,marks,zones,joints,speeds,P} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station} from './platform.js'
 import {room as plant} from './power.js'
+import {points as lockPoints} from './lockout.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import climb from './audio/climb.mp3'
@@ -158,9 +159,17 @@ export function soundscape(){
    if(e==='keyIn'||e==='keyOut'||e==='keyTurn'){const v=near(desk,3);if(e==='keyTurn'){burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'})}else for(let i=0;i<4;i++)burst({freq:4200-i*260,q:5,dur:.018,vol:.17*v,at:i*.028})}
    if(e==='liftButton'){const v=near(liftAt,3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
    if(e==='isolator'){const v=near(s.evac?.site==='brakes'?transferAt(s):liftAt,s.evac?6:3);burst({freq:900,q:1.5,dur:.05,vol:.5*v});tone({freq:210,dur:.06,vol:.3*v,type:'triangle',at:.01})}
-   // The electrical room: a disconnect going over, the padlock.
+   // The electrical room: a disconnect going over.
    if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
-   if(e==='padlock'){const v=near(roomAt,4);burst({freq:3600,q:5,dur:.03,vol:.4*v});burst({freq:2500,q:4,dur:.05,vol:.3*v,at:.09})}
+   // Locking out: the switch turning over, the hasp, a padlock, its key.
+   if(e.startsWith('lockout:')){
+    const [,what,where]=e.split(':'),v=near(lockPoints[where].switch.at,3)
+    if(what==='switch'){burst({freq:760,q:1.2,dur:.07,vol:.7*v});tone({freq:150,dur:.09,vol:.35*v,type:'triangle'});burst({freq:1900,q:2,dur:.04,vol:.35*v,at:.09})}
+    if(what==='take')for(let i=0;i<3;i++)burst({freq:3000+700*i,q:7,dur:.035,vol:(.3-.06*i)*v,at:.07*i+.02*Math.random()})
+    if(what==='hasp'){burst({freq:2700,q:6,dur:.05,vol:.35*v});burst({freq:1700,q:4,dur:.04,vol:.4*v,at:.12})}
+    if(what==='padlock'){burst({freq:3600,q:5,dur:.03,vol:.45*v});burst({freq:2500,q:4,dur:.05,vol:.35*v,at:.09})}
+    if(what==='key')for(let i=0;i<4;i++)burst({freq:5200+600*(i%2),q:9,dur:.025,vol:.2*v,at:.06*i})
+   }
    // The microphone's chime over the loudspeakers, and in the booth itself.
    if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));[[659,0],[523,.28]].forEach(([f,at])=>{tone({freq:f,dur:1.1,vol:.2*v,at});tone({freq:f*2.01,dur:.7,vol:.05*v,at})})}
    // The phone: somebody else speaks.

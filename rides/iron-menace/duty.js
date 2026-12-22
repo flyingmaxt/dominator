@@ -73,7 +73,7 @@ export const dutyMethods={
    if(o?.full&&o.desk&&!o.lift)q.push(['do:lift','Maintenance: check the lift'])
    if(o?.full&&o.desk&&!o.train)q.push(['do:bring','Maintenance: bring train 2 on'])
    if(z&&this.desk.power&&!c.store)q.push(['do:store','Maintenance: put a train away'])
-   if(z&&c.panel&&!(c.cabinets&&c.lock))q.push(['do:cabinetsOff','Maintenance: cabinets off, lock on'])
+   if(z&&c.panel&&!(c.cabinets&&c.lock))q.push(['do:cabinetsOff','Maintenance: cabinets off, lock out'])
   }
   return q
  },
@@ -103,7 +103,7 @@ export const dutyMethods={
   // Down: stopped by anything but the start of the shift.
   if(this.run&&!this.wasUp)this.wasUp=true
   // Trying the E-stops before opening is not a breakdown.
-  if(!this.run&&this.wasUp&&!this.down&&!this.closed&&!(!this.opened&&!this.activeFaults.length))this.down={at:this.time,why:this.activeFaults[0]?.text||this.history.find(h=>/^RIDE STOPPED|E-STOP PRESSED|PANEL POWER OFF|ISOLATED/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
+  if(!this.run&&this.wasUp&&!this.down&&!this.closed&&!(!this.opened&&!this.activeFaults.length))this.down={at:this.time,why:this.activeFaults[0]?.text||this.history.find(h=>/^RIDE STOPPED|E-STOP PRESSED|PANEL POWER OFF|LOCKOUT SWITCH OFF|ISOLATED/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
   if(this.run&&this.down){this.downtime.push({...this.down,to:this.time});this.down=null}
   // The simulated operator keeps Park Ops and the line informed.
   if(this.role!=='operator'){

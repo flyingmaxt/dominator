@@ -74,10 +74,11 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  const head=new T.Group();head.position.set(0,my,0);head.rotation.x=-.1;head.userData.keep=true;mon.add(head)
  const shell=new T.Mesh(new RoundedBoxGeometry(Wm+.026,Hm+.034,.04,3,.008),black);shell.position.set(0,-.004,-.022);shell.castShadow=true;head.add(shell)
  {
-  // A little to the right of the monitor, for the keys' sake.
+  // A little to the right of the monitor, for the keys' sake; a short board,
+  // clear of the locks on the LOCKOUT switch (lockgear.js).
   const desk=new T.Group(),q=mon.rotation.y;desk.position.set(.05*Math.cos(q),0,.05*Math.sin(q));mon.add(desk)
-  const kb=new T.Mesh(new RoundedBoxGeometry(.4,.018,.14,2,.006),grey);kb.position.set(-.06,.011,.21);desk.add(kb)
-  for(let r=0;r<5;r++)B(desk,0x222426,-.06,.022,.16+r*.024,.38,.005,.018,{shadow:false})
+  const kb=new T.Mesh(new RoundedBoxGeometry(.32,.018,.14,2,.006),grey);kb.position.set(-.02,.011,.21);desk.add(kb)
+  for(let r=0;r<5;r++)B(desk,0x222426,-.02,.022,.16+r*.024,.3,.005,.018,{shadow:false})
   const mouse=new T.Mesh(new T.SphereGeometry(.03,14,8),black);mouse.scale.set(1,.55,1.7);mouse.position.set(.2,.012,.2);desk.add(mouse)
  }
  // ---- The feeds.

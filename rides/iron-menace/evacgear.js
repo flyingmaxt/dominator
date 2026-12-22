@@ -1,8 +1,7 @@
 // What an evacuation or a stuck restraint needs, in 3D: the battery pack
 // (battery.js) on its charger, in somebody's hands or in the player's own,
 // its lead and the sockets on the cars, the strap round the rear car, the
-// board in front of the front row and maintenance's padlock and tag. Their
-// looks are invented (evac.js).
+// board in front of the front row. Their looks are invented (evac.js).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,CARS} from './track.js'
@@ -27,7 +26,7 @@ export function sockets(M){
  }
  return out
 }
-export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
+export function makeEvacGear({world,M,cam,canvasTex}){
  const steel=M(0xb4b9bd,.35,.8,null),webM=M(0xe25a12,.75,.02,null),redM=new T.MeshStandardMaterial({color:0xc4161c,roughness:.35,metalness:.15})
  // ---- The pack on its charger in the booth, and the one in somebody's hands
  // with its lead and connector (battery.js).
@@ -58,14 +57,6 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
   const b=new T.Mesh(new T.BoxGeometry(1.05,.045,4.3),new T.MeshStandardMaterial({map:plate,roughness:.5,metalness:.45}));b.position.set(.98,.525,.13);b.castShadow=b.receiveShadow=true;board.add(b)
   for(const z of [-.6,.6]){const f=new T.Mesh(new T.BoxGeometry(.8,.44,.06),steel);f.position.set(1.06,.27,z);board.add(f)}
  }
- // ---- Lock and tag: a red padlock through the switch and a danger tag.
- const lock=new T.Group();lock.visible=false;world.add(lock)
- {
-  const body=new T.Mesh(new RoundedBoxGeometry(.04,.045,.02,2,.005),redM);body.position.y=-.042;const ring=new T.Mesh(new T.TorusGeometry(.014,.0035,8,18,pi),steel);ring.position.y=-.02;lock.add(body,ring)
-  const tag=new T.Mesh(new T.PlaneGeometry(.075,.135),new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.8,map:canvasTex(150,270,(c,w,h)=>{c.fillStyle='#f5f3ec';c.fillRect(0,0,w,h);c.fillStyle='#c4161c';c.fillRect(0,20,w,66);c.fillStyle='#fff';c.textAlign='center';c.font='bold 34px Arial';c.fillText('DANGER',w/2,64);c.fillStyle='#17181a';c.font='bold 22px Arial';c.fillText('LOCKED OUT',w/2,122);c.fillText('DO NOT',w/2,160);c.fillText('OPERATE',w/2,186);c.font='16px Arial';c.fillText('MAINTENANCE',w/2,236)})}))
-  tag.position.set(.03,-.13,.004);tag.rotation.z=.12;lock.add(tag)
- }
- const crestLock=crest.root.localToWorld(V(...crest.spot('isolator'),388)).add(V(0,-.05,0)),transferLock=()=>transfer.root.localToWorld(V(...transfer.spot('estop'),46)).add(V(0,-.045,0))
  const q=new T.Quaternion(),e3=new T.Euler(0,0,0,'YXZ')
  // cars: the car groups of the train the pack is at work on. hand(): where
  // whoever has it carries it, or null. mine: the player holds it and looks
@@ -75,8 +66,6 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
   home.update(!k,t);home.pack.userData.show(1,false,false)
   strap.visible=!!e?.strap;board.visible=!!e?.board
   if(e&&cars){strap.matrix.copy(cars[CARS-1].car.matrix);board.matrix.copy(cars[0].car.matrix);strap.matrixWorldNeedsUpdate=board.matrixWorldNeedsUpdate=true}
-  lock.visible=!!e?.lock
-  if(e?.lock){if(e.site==='lift')lock.position.copy(crestLock);else lock.position.copy(transferLock());lock.rotation.y=pi}
   held.visible=!!k;if(!k){end.visible=cord.visible=false;cordKey='';return}
   if(mine){
    // Low in front of the player, tipped up to read; it follows their look.

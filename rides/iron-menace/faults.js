@@ -9,6 +9,7 @@
 import {radio,feed} from '../../engine/messages.js'
 import {CARS,SEATS,RAIL,at,crestY,sensors,clamps,magnets,tyreSets} from './track.js'
 import {panelIds,station} from './platform.js'
+import {lockOffTime} from './lockout.js'
 const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 
 // per: how many an hour at the occasional setting. stop: 'estop' halts
@@ -123,7 +124,9 @@ export const faultMethods={
   if(!t||this.trains.some(o=>o!==t&&loaded(o)&&['depart','lift','crest','hold','drop','course','br1','advance'].includes(o.phase)))return     // not with another train on its way in
   this.pendingMajor=null;this.breakdown(q.id,true)
  },
- // Maintenance answers the booth phone, works on it and clears the fault.
+ // Maintenance answers the booth phone, works on it and clears the fault. For
+ // a repair out by the track they lock the ride out first (lockout.js) and
+ // report it fixed once their lock is off again.
  serviceStep(){
   this.majorStep()
   for(const f of this.activeFaults){
@@ -133,10 +136,12 @@ export const faultMethods={
     f.callAt=this.time;f.fixAt=f.major?null:this.time+a+(b-a)*this.random();f.hereAt=this.time+(f.major?8:Math.min(9,(f.fixAt-this.time)*.3))
     radio(this,'Booth','Maintenance to Iron Menace: '+f.text.toLowerCase()+'.')
    }
-   if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
+   const out=this.trackFault(f)
+   if(out&&!f.wentOut&&!this.roomTech&&this.lockedOut('maintenance','room')){f.wentOut=true;if(f.fixAt!=null)f.fixAt=Math.max(f.fixAt,this.time+lockOffTime+5)}
+   if(!f.here&&this.time>=f.hereAt&&(!out||f.major||f.wentOut)){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
    if(f.major&&!f.verdict&&this.time>=f.hereAt+8){f.verdict=true;radio(this,'Maintenance','Iron Menace, '+f.say+' The riders have to come off the train.')}
    if(f.major&&f.verdict&&f.fixAt==null&&!this.evac&&!this.stranded.length)f.fixAt=this.time+28+24*this.random()
-   if(f.fixAt!=null&&this.time>=f.fixAt){
+   if(f.fixAt!=null&&this.time>=f.fixAt&&(!out||f.wentOut&&(this.evac||!this.lockBusy('room','maintenance')||this.techWant))){
     f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
     radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+': '+(f.work?f.work[0].toLowerCase()+f.work.slice(1):'fixed.')+(this.alarms.includes(f.text)?' Acknowledge it':' It is reset')+(this.run?'.':' and restart when ready.'))
     this.record('MAINTENANCE CLEAR · '+f.text)

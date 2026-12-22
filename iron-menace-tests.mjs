@@ -18,6 +18,8 @@ const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);s.events.length=0;i
 const count=(s,sec,name,until)=>{let n=0;for(let t=0;t<sec;t+=dt){s.tick(dt);n+=s.events.filter(e=>e===name).length;s.events.length=0;if(until?.(s))break}return n}
 const last=s=>s.history[0]?.message
 // A turn of a switch whose key may have to go in first.
+// Every step of locking out (or clearing it) at one of the two switches.
+const locking=(s,at,who,on)=>{for(let k;(k=s.lockNext(at,who,on));)assert.equal(s.lockDo(at,k,who),null,k)}
 const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
 const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
 
@@ -872,10 +874,13 @@ console.log('iron menace ok')
  assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
  // Every closed area is, and only with the ride able to run.
  assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-4.35||a.x0>=3.45||a.z0>=9),'nothing on the platform is')
- // Stopped, the same walk ends on the transfer section's deck, which then
- // carries whoever stands on it across to the storage track.
- s.press('estop');run(s,1);assert(!s.run)
- const r=go(desk(),...back);assert.equal(r.why,null,'open with the ride stopped')
+ // Stopped is not enough. Locked out, the same walk ends on the transfer
+ // section's deck, which then carries whoever stands on it across to the
+ // storage track.
+ s.press('estop');run(s,1);assert(!s.run);assert(/Restricted area/.test(go(desk(),...back).why),'closed with an E-stop in')
+ locking(s,'booth','op',true)
+ const r=go(desk(),...back);assert.equal(r.why,null,'open behind a lock of their own')
+ assert(/Restricted area/.test(go(Object.assign(s.crews[2],desk()),...back).why),'and to nobody else')
  assert(near(r.me.y,T.P-.13,.02)&&r.me.x>joints[0]&&r.me.x<joints[1],'down the ramp to the decks')
  carry(s,r.me);const z=r.me.z;s.table.pos=.5;carry(s,r.me);assert(near(r.me.z-z,4.8,1e-9),'rides across on the section');s.table.pos=0;carry(s,r.me)
  assert.equal(go({x:20,z:20,y:.06},[15.3,20],[14,20]).why,null,'back from under the course')
@@ -996,7 +1001,7 @@ console.log('iron menace ok')
     assert(Math.abs(t.s-x0)<1e-9,where+': the train does not move')
     s.evac.order.forEach(r=>{if(s.evac.rows[r]==='open'&&!rows.includes(r))rows.push(r)})
     max=Math.max(max,Object.values(s.evac.rows).filter(q=>q==='open').length)
-    if(s.evac.open!=null)assert(s.keyOut&&s.evac.lock&&s.evac.strap&&s.evac.board,where+': locked, strapped and boarded before a vest opens')
+    if(s.evac.open!=null)assert(s.keyOut&&s.evacLocked&&s.evac.strap&&s.evac.board,where+': locked, strapped and boarded before a vest opens')
     for(const q of s.evacList)if(q.done&&!doneAt[q.id])doneAt[q.id]=s.time
     if(s.evac.out<s.evac.n&&!s.evac.counted)assert(!s.run,where+': the ride stays stopped')
    }
@@ -1022,8 +1027,9 @@ console.log('iron menace ok')
   if(!s.stationEmpty){s.press('ack');key(s,'mode','manual');s.press('platformExtend');run(s,8);s.press('unlockAll');assert(run(s,60,s=>s.stationEmpty))}
   s.press('estop');s.turn('panelPower',false);assert(!s.keyOut,'off, but still in the switch');assert(s.takeKey('panelPower')&&s.keyOut)
   assert(!s.phone('count'),'nobody counted yet')
+  assert(/Lock out first/.test(s.evacUse('op')),'not before the booth is locked out');locking(s,'booth','op',true)
   assert.equal(s.evacUse('op'),null,'pack off its charger')
-  assert(run(s,60,s=>s.evac.strap&&s.evac.board&&s.evac.lock))
+  assert(run(s,90,s=>s.evac.strap&&s.evac.board&&s.evacLocked))
   assert(!key(s,'panelPower',true)&&!s.desk.keys.panelPower&&!s.desk.power&&/pocket/.test(s.notice.text),'the key stays out while people are on the track')
   const go=r=>{const q=s.packSpot(s.evacTrain,r,1);s.op.x=q.x;s.op.y=q.y;s.op.z=q.z}
   go(2);assert.equal(s.evacUse('op'),null,'plugged in')
@@ -1036,7 +1042,8 @@ console.log('iron menace ok')
   for(const r of [0,1]){go(r);assert.equal(s.evacUse('op'),null,'row '+(r+1)+' plugged in');assert(s.evacBlock(r)==null);s.evacUse('op');run(s,2);s.evacUse('op',false);off(r)}
   assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
   s.op.x=charger.spot.x;s.op.y=T.P;s.op.z=charger.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
-  assert(run(s,150,s=>!s.evac),'lock and tag off again');s.op.x=5.4;s.op.z=3.76
+  assert(run(s,150,s=>!s.evac),'every other lock off again');s.op.x=5.4;s.op.z=3.76
+  assert(s.lockedOut('op','booth')&&s.lockout.room.on);locking(s,'booth','op',false)
   key(s,'panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');key(s,'mode','auto')
   assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')
  }
