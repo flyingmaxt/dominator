@@ -4139,7 +4139,8 @@ float flesh=0.,strands=0.,wet=0.,fine=0.;`).replace("#include <map_fragment>",`{
      #include <map_fragment>`).replace("#include <alphatest_fragment>",`float edge=diffuseColor.a;
      diffuseColor.a=fine>0.?smoothstep(.04,.7,edge):clamp((edge-alphaTest)/max(fwidth(edge)*1.4,strands*.45+.0001)+.5,0.,1.);
      if(diffuseColor.a<.03)discard;`).replace("#include <opaque_fragment>","gl_FragColor=vec4(outgoingLight,diffuseColor.a);").replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
-     roughnessFactor=flesh>0.?.56:strands>0.?.6:wet>0.?.09:fine>0.?.95:roughnessFactor;`),A&&(e.fragmentShader=e.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+     roughnessFactor=flesh>0.?.56:strands>0.?.66:wet>0.?.09:fine>0.?.95:roughnessFactor;`),e.fragmentShader=e.fragmentShader.replace("#include <lights_physical_fragment>",`#include <lights_physical_fragment>
+if(strands>0.){float dark=smoothstep(.12,.02,dot(diffuseColor.rgb,vec3(.3333)));material.specularColor*=mix(.45,.16,dark);material.specularF90*=mix(.3,.12,dark);material.roughness=mix(material.roughness,.8,dark);}`),A&&(e.fragmentShader=e.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
    if(flesh+strands>0.){
     vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);float deep=flesh>0.?.002:.0016,h=texture2D(map,vMapUv).g;
     vec2 rise=deep*vec2(texture2D(map,vMapUv+dx).g-h,texture2D(map,vMapUv+dy).g-h);

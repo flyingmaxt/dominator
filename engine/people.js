@@ -239,7 +239,9 @@ export function bodyMaterial(map,near=false,more=null,key=''){
    // The picture's samples need the coverage, which three.js overwrites with 1.
    .replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-     roughnessFactor=flesh>0.?.56:strands>0.?.6:wet>0.?.09:fine>0.?.95:roughnessFactor;`)
+     roughnessFactor=flesh>0.?.56:strands>0.?.66:wet>0.?.09:fine>0.?.95:roughnessFactor;`)
+  // Dark hair must not turn grey on the crown under an open sky.
+  sh.fragmentShader=sh.fragmentShader.replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nif(strands>0.){float dark=smoothstep(.12,.02,dot(diffuseColor.rgb,vec3(.3333)));material.specularColor*=mix(.45,.16,dark);material.specularF90*=mix(.3,.12,dark);material.roughness=mix(material.roughness,.8,dark);}')
   if(near)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    if(flesh+strands>0.){
     vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);float deep=flesh>0.?.002:.0016,h=texture2D(map,vMapUv).g;
