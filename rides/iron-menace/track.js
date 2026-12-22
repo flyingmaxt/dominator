@@ -38,7 +38,7 @@ const deg=Math.PI/180
 // The final brake run, level, about 5.6 m above the station rails.
 export const brakeY=RAIL+5.75
 const dip=14*deg,dipR=60,liftR=25,liftA=45*deg,lipR=7,dropA=95*deg
-start(-110,brakeY,0)
+start(-100,brakeY,0)
 add(42,0,'brake run')
 add(dipR*dip,-1/dipR,'descent')
 const fall=brakeY-RAIL-2*dipR*(1-Math.cos(dip))
@@ -79,19 +79,19 @@ export const segments=segs
 // Marks and zones (s of the train centre unless noted). All are estimates
 // placed on the reconstructed layout.
 export const marks={
- br1:sAt(-97),        // block brake stop
- br2:sAt(-76),        // final brake stop: the next train waits here
- table:sAt(-25.6),    // transfer table centre
+ br1:sAt(-87),        // block brake stop
+ br2:sAt(-66),        // final brake stop: the next train waits here
+ table:sAt(-16),      // transfer table centre
  station:sAt(0),      // load and unload position
  hold:lipS+2          // hold brake: the front car over the edge
 }
 export const zones={
- br1:[sAt(-108),sAt(-91)],
- br2:[sAt(-89),sAt(-68.5)],
- descent:[sAt(-68.5),sAt(-31.2)],
- table:[sAt(-31.2),sAt(-20)],
- approach:[sAt(-20),sAt(-11.6)],
- station:[sAt(-11.6),sAt(15)],
+ br1:[sAt(-98),sAt(-81)],
+ br2:[sAt(-79),sAt(-58.5)],
+ descent:[sAt(-58.5),sAt(-20.4)],
+ table:[sAt(-20.4),sAt(-11.6)],
+ approach:[sAt(-11.6),sAt(-9.6)],
+ station:[sAt(-9.6),sAt(15)],
  chain:[sAt(14),0],
  hold:[sAt(holdStartX-12),lipS+4.5]
 }
