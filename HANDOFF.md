@@ -39,6 +39,7 @@ Iron Menace (B&M Dive Coaster) is in `rides/iron-menace/` and on the index, the 
   - `hmi.js` replaces `drawHMI` in `desk.js`: seven pages on a 1280 x 720 layout, `conditions(s)` (the tests hold it equal to `s.inhibits`), `hmiHit`, `hmiStamp`. TRANSFER's two buttons hand control to the panel and take it back.
   - `main.js`: `panelDown`/`panelUp` for the transfer panel (3D clicks in the Transfer panel view, or W, C, Z, Q in TRANSFER); `transferHint` for the next step. The tablet's glare no longer catches the touches meant for the screen.
   - Station shell: eaves and ridges lowered, a wider brake-run opening (`rearA`, `rearB`), rust-streaked sheet (`rustWhite`) and coloured panes (`stainedTex`), and the back attendant panels moved out to match (`platform.js`).
+  - Ground layers (lawn, mulch, chips, paving, gravel) use polygon offset (`under` in `view.js`) so they do not flicker from far away; give any new layer its own step.
   - The scale checks compare renders from the video's camera spots with its frames; the videos are not in the repository.
 
 Open: the course itself, measured station heights and interior dimensions, the real queue route and transfer track, recordings, a playable exit attendant, multiplayer. REALISM.md lists every estimate, including the inferred DROP START legend, the lamp rules and the HMI pages.

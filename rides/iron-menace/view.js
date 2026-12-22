@@ -75,7 +75,7 @@ export function view(canvas){
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0
  let quality=new URLSearchParams(location.search).get('quality')
  try{quality??=localStorage.getItem('dominator-graphics')}catch{}
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.05,1200)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.1,1200)
  scene.background=new T.Color(0xb9d2e8);scene.fog=new T.FogExp2(0xc3d6e8,.0021)
  scene.environment=environment(renderer)
  const sun=new T.DirectionalLight(0xfff0dc,3.4);sun.castShadow=true;scene.add(sun,sun.target)
@@ -166,17 +166,22 @@ export function view(canvas){
  // amber, lilac and grey in brown steel.
  const rustWhite=canvasTex(1024,1024,(g,w,h)=>{
   const n=30,p=w/n
+  // One coat of old off-white over the ribs, chalky in places.
+  g.fillStyle='#cfcabd';g.fillRect(0,0,w,h)
+  for(let i=0;i<60;i++){const x=rnd()*w,y=rnd()*h,q=60+rnd()*160,gr=g.createRadialGradient(x,y,0,x,y,q),v=rnd()<.5?'150,142,126':'226,222,212';gr.addColorStop(0,`rgba(${v},.3)`);gr.addColorStop(1,`rgba(${v},0)`);g.fillStyle=gr;for(const dx of [-w,0,w])for(const dy of [-h,0,h]){g.save();g.translate(dx,dy);g.fillRect(x-q,y-q,2*q,2*q);g.restore()}}
+  // Rust: bleeding down the ribs from laps and fixings, whole ribs gone in places.
   for(let i=0;i<n;i++){
-   const warm=rnd(),base=[196+rnd()*26,190+rnd()*22,176+rnd()*20]
-   for(let x=0;x<p;x++){const k=.62+.38*Math.sin((x+.5)/p*pi);g.fillStyle=`rgb(${base[0]*k|0},${base[1]*k|0},${base[2]*k|0})`;g.fillRect(i*p+x,0,1.5,h)}
-   for(let k=0,m=1+warm*warm*6;k<m;k++){
-    const y=rnd()*h,l=60+rnd()*rnd()*420,c=rnd()<.5?[142,78,44]:rnd()<.5?[104,64,46]:[168,108,66],a=.12+rnd()*rnd()*.6
-    const gr=g.createLinearGradient(0,y,0,y+l);gr.addColorStop(0,`rgba(${c},${a})`);gr.addColorStop(.35,`rgba(${c},${a*.8})`);gr.addColorStop(1,`rgba(${c},0)`)
-    g.fillStyle=gr;g.fillRect(i*p+rnd()*4,y,p-rnd()*8,l)
+   const worn=rnd()*rnd()
+   for(let k=0,m=2+worn*9;k<m;k++){
+    const y=rnd()*h,l=70+rnd()*rnd()*520,c=rnd()<.55?[132,72,40]:rnd()<.5?[96,58,42]:[164,104,62],al=.1+rnd()*rnd()*.55,x=i*p+rnd()*p*.4,ww=p*(.3+rnd()*.6)
+    const gr=g.createLinearGradient(0,y,0,y+l);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.06,`rgba(${c},${al})`);gr.addColorStop(.4,`rgba(${c},${al*.7})`);gr.addColorStop(1,`rgba(${c},0)`)
+    g.fillStyle=gr;for(const dy of [0,-h]){g.save();g.translate(0,dy);g.fillRect(x,y,ww,l);g.fillRect(x+ww*.25,y,ww*.5,l);g.restore()}
    }
-   g.fillStyle='#00000055';g.fillRect(i*p,0,2,h)
   }
-  for(let i=0;i<2600;i++){g.fillStyle=`rgba(${rnd()<.6?'70,44,30':'225,220,205'},${.06+rnd()*.16})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*5,3+rnd()*26)}
+  // Pitting and flakes, fine and soft.
+  for(let i=0;i<9000;i++){const d=rnd()<.7;g.fillStyle=`rgba(${d?'84,52,36':'236,232,222'},${.05+rnd()*.2})`;const q=.6+rnd()*1.6;g.beginPath();g.ellipse(rnd()*w,rnd()*h,q,q*(1+rnd()*3),0,0,pi*2);g.fill()}
+  // The ribs' light and shade over it all.
+  for(let i=0;i<n;i++)for(let x=0;x<p;x++){const k=Math.sin((x+.5)/p*pi);g.fillStyle=k>.7?`rgba(255,253,246,${(k-.7)*.32})`:`rgba(30,24,20,${(.7-k)*.62})`;g.fillRect(i*p+x,0,1.4,h)}
  },true)
  const stainedTex=canvasTex(512,512,(g,w,h)=>{
   const tones=[[128,124,118],[140,130,124],[112,110,108],[150,140,120],[172,158,112],[98,106,124],[84,98,128],[130,118,128],[118,124,120],[158,148,126],[104,112,118],[122,116,112],[136,130,122]]
@@ -197,6 +202,10 @@ export function view(canvas){
 
  // ---- Ground: grass, paths, the queue yard and gravel under the track.
  const lawn=weather(worldMapped(new T.MeshStandardMaterial({map:grassTexture(),color:0xc9d3a8,roughness:.97,envMapIntensity:.5}),2.6),{scale:.09,amount:.1,macro:.28,rough:.04,grime:[.62,.56,.36],seed:3})
+ // Ground layers lie within a few centimetres of each other: push each one
+ // back in depth so that the upper always wins, however far away.
+ const under=(m,k)=>{m.polygonOffset=true;m.polygonOffsetFactor=k;m.polygonOffsetUnits=k*24;return m}
+ under(lawn,4)
  const ground=new T.Mesh(new T.PlaneGeometry(1600,1600),lawn);ground.rotation.x=-pi/2;ground.receiveShadow=true;world.add(ground)
  const paving=weather(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#c9c2b4'),roughness:.9}),2.4),{scale:.22,amount:.1,macro:.14,rough:.08,grime:[.5,.46,.4],seed:5})
  const gravelTex=canvasTex(256,256,(g)=>{g.fillStyle='#6a6964';g.fillRect(0,0,256,256);for(let i=0;i<11000;i++){const v=55+rnd()*115|0;g.fillStyle=`rgb(${v},${v-3},${v-8})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*2.5,1+rnd()*2.5)}},true)
@@ -204,10 +213,11 @@ export function view(canvas){
  const slab=(x0,x1,z0,z1,y=.012,mat=paving)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,.04,z1-z0),mat);o.position.set((x0+x1)/2,y,(z0+z1)/2);o.receiveShadow=true;world.add(o);return o}
  {const mulchTex=canvasTex(256,256,(g)=>{g.fillStyle='#4a3b2f';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=44+rnd()*66|0;g.fillStyle=`rgb(${v+10|0},${v*.86|0},${v*.68|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
   const mulch=worldMapped(new T.MeshStandardMaterial({map:mulchTex,roughness:1}),2)
-  slab(-78,62,-20,22,.008,mulch)
+  slab(-78,62,-20,22,.008,under(mulch,3))
   // Pale wood chips under the crest and the drop (the view over the edge).
   const chipTex=canvasTex(256,256,(g)=>{g.fillStyle='#b0905c';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=120+rnd()*110|0;g.fillStyle=`rgb(${v+14|0},${v*.86|0},${v*.58|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
-  slab(61,112,-14,12,.012,worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2))}
+  slab(61,112,-14,12,.012,under(worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2),2.5))}
+ under(paving,2);under(gravel,1)
  slab(startX-8,-14,-4,4,.02,gravel);slab(11,92,-6,6,.02,gravel)
  slab(yard.far-8,building.x0,-18,-9.4)              // queue yard and the entry stairs
  slab(11.3,14.4,5.2,24)                             // exit path from the exit stairs
@@ -399,7 +409,7 @@ export function view(canvas){
   // header, the gable over it.
   wall(g,true,sz0,sx0,sx1,0,eave,[{a0:sx0+.25,a1:sx1-.25,y0:deckTop+1.05,y1:deckTop+2.5}])
   for(let x=sx0+2.3;x<sx1-1;x+=2.3)B(g,fascia,x,deckTop+1.78,sz0,.14,1.46,.14)
-  gable(g,wood,sz0,sx0-over,sx1+over,eave,ridge)
+  gable(g,wood,sz0,sx0,sx1,eave,ridge)
   // The green wall between the platform and the maintenance bay: green
   // corrugated on the platform side with red diagonal bracing, boards
   // behind, the exit gate.
@@ -418,7 +428,7 @@ export function view(canvas){
   // The far wall of the exit passage, shared with the maintenance bay, up to
   // the bay's eave; behind the gate the passage is shut off.
   wall(g,true,sz1,bay.x0,bay.x1,0,bay.eave,[],corrM,.16)
-  gable(g,wood,sz1,sx0-over,sx1+over,eave-.1,ridge+.05)
+  gable(g,wood,sz1,sx0,sx1,eave,ridge)
   wall(g,false,gateX-gw/2-.08,wz,sz1,deckTop,eave,[],wood,.08)
  }
  const fans=[]
