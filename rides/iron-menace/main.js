@@ -359,6 +359,8 @@ const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the
  br1:'on the brake run',br1Hold:'held at the end of the brake run',br2:'rolling onto the transfer track',br2Hold:'waiting on the transfer track',advance:'moving between the transfer track and the station',
  storage:'in the maintenance bay',shunt:'moving in or out of the maintenance bay',stopped:'stopped',station:'in the station'}
 // What to do next in TRANSFER.
+// Guests still getting off, or waiting at open gates.
+const toLoad=(s,st)=>s.panels.backLoad.airGates||st.seats.some(x=>x.p?.state==='riding')||s.walkers.some(w=>w.state==='leave'&&w.z<2.4)
 function transferHint(s,op){
  const q=s.transfer,b=s.table,w=s.onTransfer
  if(!op)return ['Transfer','The ride is down while a train is moved in or out of the maintenance bay.']
@@ -433,6 +435,8 @@ function status(s){
   else if(st&&s.enables[c.panel]&&c.signal==='clear'){title='Holding ENABLE';hint=s.sequence?'Keep holding: the floor is going away. Letting go stops the dispatch.':s.allEnabled?'Keep holding. The booth has its flashing ADVANCE & DISPATCH.':'Keep holding. Every ENABLE has to be held; still waiting on '+waitingOn(s)+'.'}
   else if(s.clearing&&c.signal==='clear'){title='Train leaving';hint=s.enables[c.panel]?'Keep holding ENABLE with your thumb up until the train has cleared the station.':'You let go early: hold ENABLE until the train has cleared the station.'}
   else if(!st&&s.panels[c.panel].enable){title='Station clear';hint='Let go of ENABLE. The next train is on its way in.'}
+  // The booth cannot lock or send anything while the ride is stopped.
+  if(st&&!s.run&&!s.locked&&!halted&&!c.action&&!toLoad(s,st))hint='The ride is stopped'+(fault?' ('+fault.text.toLowerCase()+')':'')+', so the booth is not locking yet. Keep the air gates closed and let your guests know.'
   if(c.action)hint=c.action.kind==='panel'?(c.action.button==='airGates'?'Turning the air gate switch.':c.action.button==='enable'?'Pressing ENABLE.':'Hitting the E-stop.'):({check:c.action.t<c.action.len*.55?'Pulling the vest down.':'Pulling on the belt.',lever:'Pushing the lever up inside the shell.',clean:'Cleaning the seat.',measure:'Height stick.'})[c.action.kind]
  }
  if(role==='attendant'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
@@ -471,6 +475,6 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 syncViews();configureRole()
-if(debug)window.__im={get sim(){return sim},view:v,startShift,ui}
+if(debug)window.__im={get sim(){return sim},view:v,startShift,ui,sound}
 roles.showModal()
 requestAnimationFrame(frame)

@@ -766,6 +766,36 @@ function loadAndDispatchUntilReady(s){
  console.log('iron menace hmi ok')
 }
 console.log('iron menace ok')
+// ---- Walking: the operator's way round, and what is closed to them.
+{
+ const {step,footing,areas,carry}=await import('./rides/iron-menace/walk.js')
+ const {joints,startX}=T,o={stairX:6.5,stairY:x=>T.P+Math.max(0,(x-6.5)*.9)},s=quiet();s.press('rideStart')
+ run(s,20)
+ // Walk toward each corner in turn; true once within 10 cm of the last.
+ const go=(me,...way)=>{let why=null;for(const [x,z] of way){for(let n=0;n<4000&&Math.hypot(x-me.x,z-me.z)>.1;n++){const d=Math.hypot(x-me.x,z-me.z),k=Math.min(.06,d)/d,p=[me.x,me.z];why=step(s,me,(x-me.x)*k,(z-me.z)*k,o)??why;if(p[0]===me.x&&p[1]===me.z)return {me,why}}if(Math.hypot(x-me.x,z-me.z)>.1)return {me,why}}return {me,why:null}}
+ const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[3.75,3.55],exit=[3.3,3.45]
+ assert(s.run&&s.desk.mode==='auto')
+ assert.equal(go(desk(),door,exit,[2.6,2]).why,null,'out of the booth to the exit platform')
+ // Behind the back gate is the ride's side: closed while it can run.
+ const back=[[3.75,3.55],[3.3,3.45],[2.6,2.4],[-4.9,2.4],[-6.4,2.4],[-7.6,2.4]]
+ assert(/Restricted area/.test(go(desk(),...back).why),'closed while the ride can run')
+ assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
+ // Every closed area is, and only with the ride able to run.
+ assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-5||a.x0>=3.5||a.z0>=9),'nothing on the platform is')
+ // Stopped, the same walk ends on the transfer section's deck, which then
+ // carries whoever stands on it across to the storage track.
+ s.press('estop');run(s,1);assert(!s.run)
+ const r=go(desk(),...back);assert.equal(r.why,null,'open with the ride stopped')
+ assert(near(r.me.y,T.P-.13,.02)&&r.me.x>joints[0]&&r.me.x<joints[1],'down the ramp to the decks')
+ carry(s,r.me);const z=r.me.z;s.table.pos=.5;carry(s,r.me);assert(near(r.me.z-z,4.8,1e-9),'rides across on the section');s.table.pos=0;carry(s,r.me)
+ assert.equal(go({x:20,z:20,y:.06},[15.3,20],[14,20]).why,null,'back from under the course')
+ // Nobody walks over the track without a train and the floor up, and the
+ // booth's glass and the air stop everyone.
+ const f=quiet({role:'staff',crowd:1});run(f,400,s=>!s.stationTrain)
+ assert(/floor is away|train is moving/.test(step(f,{x:3.2,z:1.1,y:T.P},0,-.15,o)??''),'no crossing with the floor away')
+ assert.equal(footing(f,0,40,T.P,o),null);assert.equal(footing(f,startX,0,T.P,o),null)
+ console.log('iron menace walking ok')
+}
 // ---- A weather hold: the crew stops loading and the riders step off.
 {
  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:7})

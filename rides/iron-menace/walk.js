@@ -43,8 +43,11 @@ export function areas(s,{stairX=6.5,stairY=()=>P}={}){
     box(joints[1]-.25,-6.2,...r(),{no,y:()=>deckY}),box(-23.1,joints[0]+.25,...r(),{no,y:()=>deckY})]}),
   // The transfer section's own deck, wherever it stands.
   ...[1,-1].map(k=>box(joints[0]+(z>.02?.35:-.05),joints[1]-(z>.02?.35:-.05),z+(k>0?1.5:-3.2),z+(k>0?3.2:-1.5),{no,y:()=>deckY})),
-  // The grounds: past the exit stairs, round behind the maintenance bay.
-  box(e.foot[0]-.1,34,5.2,30),box(-34,34,18.6,30),box(-34,-6.4,13.9,30),box(-34,-16,4.2,30),
+  // The way out past the foot of the exit stairs. The rest of the grounds
+  // lies under the course, closed like the track: round behind the
+  // maintenance bay, along the loop and out to the pit.
+  box(e.foot[0]-.1,15.2,5.2,26),
+  box(15,60,9.6,30,{no}),box(-60,34,18.6,30,{no}),box(-34,-6.4,13.9,30,{no}),box(-34,-16,4.2,30,{no}),box(39.5,118,-9,8.3,{no}),box(39.5,60,8,10,{no}),
   // The bay: in from the back, its floor, its steps and work platform.
   box(-7,8.2,14.3,17.3,{y:()=>.06}),box(6.4,8.2,11.4,17.3,{y:()=>.06}),
   box(5.3,7.9,transferTravel+2.75,transferTravel+3.3,{y:x=>x>7.8?.06:Math.max(.06,deckY-(x-5.4)*deckY/2.43)}),box(-5.2,5.5,transferTravel+2.75,transferTravel+3.95,{y:()=>deckY})
@@ -60,16 +63,16 @@ export function footing(s,x,z,y=P,o){
  return best
 }
 // One step of dx, dz for me {x,z,y}: straight on, or sliding along whatever
-// is in the way. Returns why not, if a closed area is all that stopped it.
+// is in the way. Returns why not, if a closed area is what stopped it.
 export function step(s,me,dx,dz,o){
- const list=areas(s,o),y=me.y??P,inside=list.some(a=>a.no&&within(a,me.x,me.z))
+ const list=areas(s,o),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)&&Math.abs(heightIn(a,me.x,me.z)-y)<.45),inside=here.length>0&&here.every(a=>a.no)
  let why=null
  for(const [ax,az] of [[dx,dz],[dx,0],[0,dz]]){
   if(!ax&&!az)continue
   const x=me.x+ax,z=me.z+az,hits=list.filter(a=>within(a,x,z)&&Math.abs(heightIn(a,x,z)-y)<.45)
   // Whoever is out there when an area closes can still walk back in.
   const ok=hits.filter(a=>!a.no||inside)
-  if(ok.length){me.x=x;me.z=z;me.y=ok.map(a=>heightIn(a,x,z)).reduce((p,q)=>Math.abs(q-y)<Math.abs(p-y)?q:p);return null}
+  if(ok.length){me.x=x;me.z=z;me.y=ok.map(a=>heightIn(a,x,z)).reduce((p,q)=>Math.abs(q-y)<Math.abs(p-y)?q:p);return Math.hypot(ax,az)<.4*Math.hypot(dx,dz)?why:null}
   why??=hits.find(a=>a.no)?.no??null
  }
  return why

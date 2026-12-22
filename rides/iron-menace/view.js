@@ -1049,7 +1049,7 @@ export function view(canvas){
   if(debugCam.free){const f=debugCam.free;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);cam.fov=f[6]||50;cam.updateProjectionMatrix();return}
   const aim=(e,yaw,pitch,fov)=>{
    cam.position.copy(e);look.fov=fov
-   const y=look.heading=yaw+look.yaw,p=Math.max(-1.45,Math.min(1.45,pitch+look.pitch))
+   const y=look.heading=yaw+look.yaw,p=look.tilt=Math.max(-1.45,Math.min(1.45,pitch+look.pitch))
    cam.lookAt(e.x+Math.sin(y)*Math.cos(p),e.y+Math.sin(p),e.z+Math.cos(y)*Math.cos(p))
    cam.fov=lens(fov,look.dist)
   }
@@ -1238,8 +1238,13 @@ export function view(canvas){
   zoom(k,nx=0,ny=0){
    const was=look.dist;look.dist=Math.max(look.fov?.01:.07,Math.min(2.5,was*k))
    if(!look.fov)return
-   const side=d=>{const h=Math.tan(lens(look.fov,d)*pi/360);return [Math.atan(nx*h*cam.aspect),Math.atan(ny*h)]},[a,b]=side(was),[c,d]=side(look.dist)
-   look.yaw-=a-c;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch+b-d))
+   // The pointer's ray at the old zoom, then the heading and tilt that put it
+   // back under the pointer at the new one.
+   const at=d=>{const h=Math.tan(lens(look.fov,d)*pi/360);return [nx*h*cam.aspect,ny*h]},y=look.heading,p=look.tilt,[a,b]=at(was),[c,d]=at(look.dist)
+   const flat=(v,p)=>Math.cos(p)-v*Math.sin(p),azimuth=y-Math.atan2(a,flat(b,p)),rise=(Math.sin(p)+b*Math.cos(p))/Math.hypot(1,a,b)
+   const p1=Math.asin(Math.max(-1,Math.min(1,rise*Math.hypot(1,c,d)/Math.hypot(1,d))))-Math.atan(d),y1=azimuth+Math.atan2(c,flat(d,p1))
+   const tilt=Math.max(-1.2,Math.min(1.2,look.pitch+p1-p))-look.pitch;look.pitch+=tilt;look.tilt+=tilt
+   const turn=Math.atan2(Math.sin(y1-y),Math.cos(y1-y));look.yaw+=turn;look.heading+=turn
   },
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},

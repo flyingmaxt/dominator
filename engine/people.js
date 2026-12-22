@@ -574,6 +574,7 @@ export function gaze(t,id,{range=.6,rest=0,down=0}={}){
 // Walking. d adds metres walked since the last frame to the person's own
 // stride, v is the speed in m/s (both on the ground).
 export function gaitPose(person,d,v,extra={}){
+ person.hold(null)
  const k=person.root.scale.y||1,s=person.height/1.75,sp=Math.min(2.4,v/k/s),C=s*(.52+.62*Math.min(1.75,sp)),amp=Math.min(1,sp/1.1)
  const u0=person.gait=((person.gait??noise(person.variant,3))+d/k/C)%1
  const share=.62,front=share*C*.44,back=-share*C*.56,ball=.13*s
@@ -618,12 +619,14 @@ const gestures=[['',''],['',''],['pocket',''],['pocket','pocket'],['hip',''],[''
 export function idlePose(person,t,id=0,extra={}){
  const s=person.height/1.75,L=8+7*noise(id,11),c=t/L+noise(id,12)*7,n=Math.floor(c),g=extra.gesture??gestures[Math.floor(noise(id,n+20)*gestures.length)]
  if(!extra.arms)person.transitionTo('idle:'+g,t,id,.75)
+ person.hold(!extra.arms&&g[1]==='phone'?'phone':null)
  const W=6+6*noise(id,13),cw=t/W+noise(id,14)*5,m=Math.floor(cw),wt=q=>(noise(id,q+60)<.5?-1:1)*(.45+.55*noise(id,q+90)),w=wt(m-1)+(wt(m)-wt(m-1))*smooth((cw-m)*W/1.1)
  const hips=person.rest[0].clone();hips.x+=.042*s*w;hips.y-=(.012+.012*Math.abs(w))*s;hips.z-=.006
  const life=idle(t,id),eye=g[1]==='phone'?{look:.06,nod:.3}:gaze(t,id,{rest:extra.look||0}),legs={},arms={}
  for(const [side,d] of [['L',1],['R',-1]]){
   const r=person.at('foot.'+side),free=Math.max(0,-w*d)
-  legs[side]={foot:V(r.x+d*(.012+.03*free+.02*noise(id,30)),r.y,r.z+.055*free*(noise(id,31)<.7?1:-.6)),knee:V(d*(.12+.12*free),0,1),sole:[0,d*(.13+.16*free)]}
+  // About a hip's width between the feet, a little more on the free side.
+  legs[side]={foot:V(d*(.1*s+.012+.03*free+.025*noise(id,30)),r.y,r.z+.055*free*(noise(id,31)<.7?1:-.6)),knee:V(d*(.12+.12*free),0,1),sole:[0,d*(.13+.16*free)]}
   arms[side]=gestureArm(person,g[d>0?0:1],d,t,id)||{swing:.025*(d*w>0?1:-.3),out:.018+.012*noise(id,33+d),fingers:'relaxed'}
  }
  person.pose({...life,hips,roll:.05*w,sway:-.055*w,yaw:.07*w,twist:life.twist-.05*w,look:eye.look,nod:eye.nod+(extra.nod||0),tilt:life.tilt-.02*w,lean:extra.lean||0,legs,arms:extra.arms||arms})
