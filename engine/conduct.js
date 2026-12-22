@@ -15,6 +15,8 @@ export const codes={
  restraintEarly:{points:4,title:'Restraints locked before every guest was seated'},
  noAllClear:{points:8,title:'Dispatched without the attendant\'s all clear'},
  unacknowledged:{points:0,title:'Hand signal not acknowledged'},
+ releaseNoSignal:{points:4,title:'Opened a restraint without an attendant at the row asking for it'},
+ lockNoSignal:{points:3,title:'Locked a reopened restraint before the attendant\'s closed fist'},
  gateMoving:{points:4,title:'Opened a platform gate while a car was moving into the station'},
  bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'}
 }

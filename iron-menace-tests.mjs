@@ -439,6 +439,111 @@ function loadAndDispatchUntilReady(s){
  assert(s.fins.every(f=>f===1)&&s.grips.every(k=>k===1)&&s.tyreV.every(v=>v===0)&&s.chainV===0,'fail-safe: fins up, clamps shut, drives stopped')
 }
 
+// ---- Guests of every size, their troubles and the hand signals.
+{
+ const G=await import('./rides/iron-menace/guests.js')
+ // Where the vest stops follows the chest; everyone ordinary gets past verify.
+ const stops=[];for(let id=0;id<4000;id++)stops.push(G.bodyOf({id,heightIn:48+id%29}).stop)
+ assert(Math.max(...stops)-Math.min(...stops)>.12,'vests close to many different heights')
+ assert(Math.min(...stops)>G.verify+G.click*.5,'an ordinary guest reaches minimum verify: '+Math.min(...stops).toFixed(3))
+ for(let id=0;id<500;id++)assert(G.bodyOf({id,heightIn:70,issue:{kind:'big'}}).stop<G.verify,'too big stays short of it')
+ // A loaded, locked train with one seat's guest given a problem.
+ const loaded=(kind,role='staff')=>{
+  const s=newShift({role,hour:12,crowd:1.3,seed:21})
+  if(role==='operator'){s.role='staff';assert(run(s,200,s=>!s.locked&&s.stationTrain.seats.filter(x=>x.p?.state==='seated').length>16&&!s.boardingNow()&&!s.gateCmd.some(Boolean)));s.role='operator'}
+  else assert(run(s,200,s=>!s.locked&&s.stationTrain.seats.filter(x=>x.p?.state==='seated').length>16&&!s.boardingNow()))
+  const st=s.stationTrain,k=st.seats.findIndex((x,k)=>x.p&&k>=8),p=st.seats[k].p
+  p.issue={kind};if(kind==='big')p.stop=.78
+  return {s,st,k,p,row:Math.floor(k/7)}
+ }
+ // The simulated crew walks a guest off by itself, in the right order.
+ for(const kind of ['big','fear']){
+  const {s,st,k,p}=loaded(kind),seen=[]
+  assert(run(s,200,s=>{for(const c of s.crews)if(c.signal&&seen.at(-1)!==c.signal)seen.push(c.signal);return st.phase==='depart'}),kind+': the train still leaves')
+  const order=['open','fist','clear'].map(x=>seen.indexOf(x)),at=seen.lastIndexOf('clear')
+  assert(order[0]>=0&&order[1]>order[0]&&at>order[1],kind+': open hand, closed fist, then thumbs up: '+seen)
+  assert(!st.seats[k].p&&s.riderStats.removed===1&&st.seats.every(x=>x.sensed||x.h>=G.verify),kind+': guest off, seats locked')
+  assert(st.seats.filter(x=>x.p).every(x=>x.buckled),kind+': everyone else still belted')
+  assert(!s.history.some(h=>/^UNLOCK ALL/.test(h.message)&&h.at>p.boardedAt),kind+': only the row was opened')
+ }
+ // A normal train never gets a fist.
+ {
+  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:4});const seen=new Set()
+  run(s,400,s=>{for(const c of s.crews)if(c.signal)seen.add(c.signal);return false})
+  assert.deepEqual([...seen],['clear'],'only thumbs up on normal trains')
+ }
+ // The player in the booth: mark the row, hold HMI ENABLE, open it, lock on the fist.
+ {
+  const {s,st,k,row}=loaded('big','operator')
+  assert(s.press('lockAll'))
+  assert(!s.hmi('sel:'+row)||s.sel.row===row,'marked');assert(!s.hmi('release'),'refused without HMI ENABLE')
+  s.press('hmiEnable',true)
+  assert(run(s,120,s=>s.crews.some(c=>c.signal==='open')),'the attendant asks')
+  const c=s.crews.find(c=>c.signal==='open');assert.equal(c.row,row)
+  assert(Math.abs(c.x-s.seatSpot(k,c.side).x)<.2,'standing in front of that row')
+  assert(!s.enablePermit&&st.seats.some(x=>!x.sensed))
+  assert(s.hmi('release')&&st.seats.every((x,i)=>x.lock===(Math.floor(i/7)!==row)),'that row and no other')
+  assert(s.inhibits.includes('RESTRAINT RELEASED'))
+  assert(run(s,60,s=>s.crews.some(c=>c.signal==='fist')),'closed fist once the guest is out')
+  assert(!st.seats[k].p);s.press('hmiEnable',false)
+  assert(s.press('lockAll')&&!s.reopened,'LOCK ALL takes the open row too')
+  assert(run(s,120,s=>s.allEnabled),'checked again and enabled')
+  assert(!s.conduct.length,'nothing to write down: '+s.conduct.map(c=>c.code))
+  // One seat alone; without being asked it is a conduct note.
+  s.press('hmiEnable',true);s.hmi('sel:0:3');assert.equal(s.selName,'ROW 1 SEAT 4')
+  assert(s.hmi('release')&&st.seats.filter(x=>!x.lock).length===1&&!s.allEnabled)
+  assert(s.conduct.some(c=>c.code==='releaseNoSignal'))
+  assert(s.hmi('lock')&&s.conduct.some(c=>c.code==='lockNoSignal'))
+ }
+ // A stuck restraint is let go by the lever behind the seat, and the seat stays closed.
+ {
+  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:6})
+  assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))));assert(s.breakdown('stuck'))
+  const t=s.trains.find(t=>t.seats.some(x=>x.stuck)),k=t.seats.findIndex(x=>x.stuck)
+  assert(run(s,200,s=>t===s.stationTrain&&!s.locked));assert(t.seats[k].lock&&t.seats[k].p,'still held after UNLOCK ALL')
+  assert(run(s,60,()=>!t.seats[k].p),'released by hand');assert(t.seats[k].out)
+  assert(run(s,200,()=>t.phase==='depart')&&!t.seats[k].p&&t.seats.some(x=>x.p),'the seat rides empty')
+ }
+ // Sick: nobody boards until the seat is clean. Faint: the train waits.
+ {
+  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:9})
+  assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))))
+  const t=s.trains.find(t=>t.phase==='course'),k=t.seats.findIndex(x=>x.p);t.seats[k].p.issue={kind:'sick'}
+  assert(run(s,200,()=>t.seats[k].dirty),'soiled seat')
+  assert(!run(s,100,s=>{if(!t.seats[k].dirty)return s.boardingNow();return s.boardingNow()?assert.fail('boarded a dirty row'):false})||!t.seats[k].dirty)
+  assert(run(s,100,()=>t.phase==='depart'))
+ }
+ // Turned away at the corral, and a guest over the fence stops the ride.
+ {
+  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:15})
+  assert(run(s,300,s=>s.stationTrain===null&&s.lanes[0].length>2));const w=s.lanes[0][1];w.issue={kind:'short'};w.joinedAt=0
+  assert(run(s,90,s=>w.state==='away')||w.state!=='seated','a guest under 48 in does not ride')
+  assert(run(s,300,s=>s.trains.some(t=>t.phase==='advance')||s.lanes[0].length>1))
+  assert(run(s,300,s=>s.lanes.some(l=>l.length)&&!s.trains.some(t=>['advance','depart'].includes(t.phase))))
+  const o=s.lanes.find(l=>l.length)[0];o.issue={kind:'over'}
+  assert(run(s,300,s=>s.over||o.state==='seated'))
+  if(s.over){assert(run(s,10,s=>s.estopIn),'E-stop for a guest over the fence');assert(run(s,120,s=>s.run&&!s.latched),'and running again afterwards')}
+ }
+}
+
+// ---- Every breakdown stops or holds what it should and the ride comes back.
+{
+ const {faultKinds}=await import('./rides/iron-menace/faults.js')
+ for(const f of faultKinds.filter(f=>!f.crew)){
+  const s=newShift({role:'staff',hour:12,crowd:1.2,seed:11})
+  assert(run(s,300,s=>s.cycles>1&&s.stationTrain&&s.locked&&s.stationTrain.unlocked))
+  const n=s.cycles;assert(s.breakdown(f.id),f.id)
+  assert(s.alarms.length&&!s.dispatchReady,f.id+' holds the dispatch')
+  if(f.stop==='estop')assert(!s.run,f.id+' stops everything')
+  assert.equal(!!f.latch,s.latched,f.id+' reset')
+  assert(run(s,1500,s=>s.cycles>=n+2),f.id+': running again')
+  assert(!s.activeFaults.length&&s.run)
+ }
+ // Without the compressor the brake air falls and the ride stops itself.
+ const s=newShift({role:'operator',hour:12,crowd:0,seed:11});s.press('rideStart');s.breakdown('air')
+ assert(run(s,120,s=>s.alarms.includes('LOW BRAKE AIR')),'low air');assert(run(s,60,s=>!s.run))
+}
+
 // ---- The attendant's post: the air gates, checks, ENABLE and the thumbs up.
 {
  const s=newShift({role:'attendant',hour:12,crowd:1.3,seed:13})
@@ -474,7 +579,7 @@ function loadAndDispatchUntilReady(s){
  for(const k of crewSeats(c)){
   const p=s.seatSpot(k,0);go(p)
   assert(s.attendantAction('check',k),'check '+k)
-  run(s,.7)
+  run(s,2)
  }
  assert(crewSeats(c).every(k=>c.checked.has(k)))
  // ENABLE only on the player's own side.

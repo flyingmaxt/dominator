@@ -586,5 +586,8 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   lastPos=pos
  }
  const tA=V()
- return {section,update,lanterns,sweep,ring,offs,frameAt,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY}
+ // Feet on the lift's stairs or the crest platform at x.
+ const treads=[];for(let u=0;u<stairsB;u+=.25){const q=flight(u).p;treads.push([q.x,q.y])}
+ const stairY=x=>{if(x<=stairX)return deckY;let i=treads.findIndex(q=>q[0]>x);if(i<0)return topY;i=Math.max(1,i);const [a,b]=treads[i-1],[c,d]=treads[i];return b+(d-b)*(x-a)/(c-a)}
+ return {stairX,stairY,section,update,lanterns,sweep,ring,offs,frameAt,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY}
 }

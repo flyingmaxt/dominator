@@ -32,21 +32,14 @@ export function dress(f,id,distance=0){
  if(code){
   const key=(f.variant*5+code)*2+Number(near)
   if(!outfits.has(key)){
-   const cloth=f.mesh.material.clone(),h=f.hipHeight,neck=f.at('neck').y
-   // The detailed version has an actual garment UV island. The far mesh
-   // has its shirt baked on, so retain its bind-pose torso mask.
-   const female=variants[f.variant].gender==='female'
+   const cloth=f.mesh.material.clone()
    cloth.onBeforeCompile=shader=>{
-    shader.uniforms.hem={value:new T.Vector2(h,neck)}
     shader.uniforms.tint={value:new T.Vector3(...tints[code])}
-    shader.vertexShader='uniform vec2 hem; varying float fabric;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n fabric='+ (near?
-      'float(uv.x>.5 && uv.y<.454 && (uv.y>.266 '+(female?'|| uv.x>.88':'')+'));':
-      'smoothstep(hem.x-.04,hem.x+.045,position.y)*(1.-smoothstep(hem.y-.14,hem.y-.06,position.y))*(1.-smoothstep(.15,.24,abs(position.x)));'))
+    shader.vertexShader='attribute float cloth; varying float fabric;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n fabric=cloth;')
     shader.fragmentShader='uniform vec3 tint; varying float fabric;\n'+shader.fragmentShader.replace('#include <map_fragment>',
      '#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),tint,fabric);')
    }
-   cloth.customProgramCacheKey=()=>near?'portrait-shirt-'+female:'crowd-shirt'
+   cloth.customProgramCacheKey=()=>'shirt'
    outfits.set(key,cloth)
   }
   f.mesh.material=outfits.get(key)

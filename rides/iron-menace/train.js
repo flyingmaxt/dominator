@@ -199,9 +199,6 @@ const buckleAt=V(...hl([0,1.114,.512]))
 // Fully open the restraint stands about 97 degrees up from closed (measured
 // against open restraints on Yukon Striker's empty train, 5EGYibfCYCw).
 export const vestOpen=1.7
-// Closed on an empty seat it goes further, down onto the pan (the factory
-// photograph).
-const emptyTurn=.23
 export const harness={hinge,hip:[.966,.305],foot:[.53,.775],feet:.125,splay:.1,
  gripCentre:d=>V(...hl([d*.246,1.54,.468])),gripAxis:d=>V(-.1*(d||0),-.93,.3).normalize()}
 // Where an attendant takes hold, in seat space: a horn (side d) and the belt
@@ -210,12 +207,9 @@ export function holdPoints(turn,d){
  const ax=V(1,0,0)
  return {horn:V(...hl([d*.236,1.46,.5])).applyAxisAngle(ax,turn).add(hinge),belt:beltOver[1].clone().applyAxisAngle(ax,turn).add(hinge).add(V(0,-.02,.012))}
 }
-// How far a restraint is turned: h is 0 open to 1 closed, p its rider.
-// Bigger riders stop it a little earlier.
-export const vestTurn=(x,p)=>{
- const near=smooth((x.h-.6)/.4)
- return (x.h-1)*vestOpen+near*(p?-clamp(((p.kg??74)-70)*.0016,-.03,.095):emptyTurn)-(x.pull||0)*.035
-}
+// How far a restraint is turned: its travel h is 0 open and about 1 on an
+// average chest, less on a broad one and up to 1.135 on an empty seat.
+export const vestTurn=x=>(x.h-1)*vestOpen-(x.pull||0)*.035
 
 export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims}){
  const {seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}=dims

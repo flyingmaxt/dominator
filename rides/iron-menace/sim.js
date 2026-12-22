@@ -23,11 +23,13 @@
 // RETRACT. The PLC senses the front gate, the enables, the air gates
 // and every E-stop; the train check screen on the back unload wall shows the
 // interval and each seat's lock.
-import {record,radio,feed} from '../../engine/messages.js'
+import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {L,marks,zones,blocks,carS,carHalf,speeds,g,slope,courseTime,CARS,SEATS} from './track.js'
+import {P,L,marks,zones,blocks,carS,carHalf,speeds,g,slope,courseTime,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
+import {guestMethods} from './guests.js'
+import {faultMethods} from './faults.js'
 export {station,panelIds}
 export const ROWS=CARS
 export const holdTime=3          // shp.com: "Three-Second Hold"
@@ -50,8 +52,8 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const moving=new Set(['depart','lift','crest','drop','course','br1','br2','advance'])
 
 export class IronMenace{
- constructor({role='operator',faultRate=0,testCycles=0,attendants=4,seed}={}){
-  this.role=role;this.faultRate=faultRate;this.testCycles=testCycles
+ constructor({role='operator',faultRate=0,issueRate=0,testCycles=0,attendants=4,seed}={}){
+  this.role=role;this.faultRate=faultRate;this.issueRate=issueRate;this.testCycles=testCycles
   this.attendants=attendants          // four, one a corner, or two at the rear panels
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
   this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
@@ -62,7 +64,11 @@ export class IronMenace{
   this.floor=0;this.floorCmd=0        // front floor: 0 retracted, 1 extended
   this.faults=[];this.alarms=[]       // alarms: unacknowledged messages
   this.locked=true                    // restraint lock command (station)
-  this.twoHand=0;this.lastDispatch=-1e9
+  this.twoHand=0;this.lastDispatch=-1e9;this.parkedAt=0
+  this.sel=null                       // the HMI's selected row or seat {row,seat}
+  this.airBase=this.airTarget=118;this.stepDt=0
+  this.gremlins={lamps:{},gate:null,camera:null};this.screenBack=0
+  this.dropped=[];this.over=null;this.notice=null
   this.sequence=null                  // AUTO's dispatch sequence, once started
   this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',courseT:0,courseDur:0,heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
   // One train waits on the transfer section, right behind the station.
@@ -73,7 +79,7 @@ export class IronMenace{
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
  event(name){this.events.push(name)}
- emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,sensed:false,buckled:false,checked:false,item:null}))}
+ emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,sensed:false,buckled:false,belt:0,checked:false}))}
  // ---- Train lookup and blocks.
  get stationTrain(){return this.trains.find(t=>t.phase==='station')||null}
  occupied(id){
@@ -93,6 +99,7 @@ export class IronMenace{
  // Rotations: the post changes hands with an empty train home and the
  // desk quiet.
  handover(role){
+  Object.assign(this.op,{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0})
   this.role=role
   this.playerCrew=role==='attendant'?0:-1
   this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;this.releaseEnable(c)})
@@ -109,7 +116,7 @@ export class IronMenace{
   const st=this.stationTrain
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
-   locks:st?st.seats.map(x=>x.sensed):null,
+   locks:st?st.seats.map(x=>x.sensed):null,open:st?st.seats.map(x=>!x.lock):null,
    floorUp:this.floor>.995,floorDown:this.floor<.005,frontGate:this.frontGate,
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
@@ -117,6 +124,7 @@ export class IronMenace{
    made:this.made,fins:this.fins.map(f=>f>.98?'up':f<.02?'down':'moving'),grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyreV,chainV:this.chainV,
    chain:this.chainOn,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
    speed:Math.max(...this.trains.filter(t=>t.phase!=='course'&&t.phase!=='storage').map(t=>Math.abs(t.v)),0),
+   parked:st&&!st.v?this.time-this.parkedAt:null,
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
   }
  }
@@ -154,8 +162,9 @@ export class IronMenace{
   if(!st)out.push('NO TRAIN IN STATION')
   else{
    const n=st.seats.filter(x=>!x.sensed).length
-   if(n&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
+   if(n&&!this.reopened&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
    // In AUTO the sequence takes the floor away; in MANUAL the operator does.
+   if(this.reopened)out.push('RESTRAINT RELEASED')
    if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
    if(!(d.bypass&&d.mode==='manual')){
     const en=this.enables
@@ -181,6 +190,7 @@ export class IronMenace{
  // ---- Desk inputs.
  press(id,on=true){
   const d=this.desk
+  if(on)this.touched={id,at:this.time}       // whose hand was where, for the view
   if(id==='dispatchL'||id==='dispatchR'){d[id]=on;if(!on)this.twoHand=0;return true}
   if(id==='hmiEnable'){d.hmiEnable=on;return true}
   if(!on)return false
@@ -212,6 +222,7 @@ export class IronMenace{
  }
  turn(id,value){
   const d=this.desk
+  this.touched={id,at:this.time}
   if(id==='mode'){
    const next=value??{auto:'manual',manual:'transfer',transfer:'auto'}[d.mode]
    if(next===d.mode)return false
@@ -296,9 +307,13 @@ export class IronMenace{
  lockAll(){
   const t=this.stationTrain
   if(!t)return this.refuse('LOCK REFUSED · NO TRAIN IN STATION')
-  if(this.locked)return false
+  if(this.locked){
+   // Something was opened again after the lock.
+   if(!this.reopened)return false
+   this.relock(t.seats.filter(x=>!x.lock));this.record('LOCK ALL RESTRAINTS');return true
+  }
   this.locked=true
-  for(const x of t.seats)x.lock=true
+  for(const x of t.seats){x.lock=true;x.reopened=false}
   this.record('LOCK ALL RESTRAINTS');this.event('lock')
   // Restraints locked on a guest still boarding.
   if(this.boardingNow()&&this.role==='operator')noteConduct(this,'restraintEarly','',this.role)
@@ -309,9 +324,9 @@ export class IronMenace{
   if(!t)return this.refuse('UNLOCK REFUSED · NO TRAIN IN STATION')
   if(t.v!==0)return this.refuse('UNLOCK REFUSED · TRAIN MOVING')
   if(this.floor<.995&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('UNLOCK REFUSED · PLATFORM NOT EXTENDED')
-  if(!this.locked&&t.seats.every(x=>!x.lock))return false
+  if(!this.locked&&t.seats.every(x=>!x.lock||x.stuck))return false
   this.locked=false
-  for(const x of t.seats){x.lock=false;x.checked=false}
+  for(const x of t.seats){x.checked=false;if(!x.stuck)x.lock=false}
   t.unlocked=true
   this.signalsReset?.()
   this.record('UNLOCK ALL RESTRAINTS');this.event('unlock')
@@ -395,60 +410,30 @@ export class IronMenace{
   if(w&&st){this.refuse('ADVANCE REFUSED · STATION OCCUPIED');return}
   this.refuse('ADVANCE REFUSED · NO TRAIN TO MOVE')
  }
- // ---- HMI commands, with HMI ENABLE held: handing the transfer section to
- // its own panel and taking it back.
+ // ---- HMI commands, with HMI ENABLE held: opening or locking the marked
+ // row or seat, handing the transfer section to its own panel and taking it back.
  hmi(action){
   const d=this.desk
-  if(!d.power)return false
+  if(!d.power||this.time<this.screenBack)return false
+  // Touching a row or a seat only marks it.
+  const m=/^sel:(\d)(?::(\d))?$/.exec(action)
+  if(m){const q={row:+m[1],seat:m[2]==null?null:+m[2]},was=this.sel;this.sel=was&&was.row===q.row&&was.seat===q.seat?null:q;return true}
   if(!d.hmiEnable)return this.refuse('HOLD HMI ENABLE')
-  if(d.mode!=='transfer')return this.refuse('NOT IN TRANSFER')
+  if(d.mode!=='transfer'&&action!=='release'&&action!=='lock')return this.refuse('NOT IN TRANSFER')
   if(this.latched||this.estopIn)return this.refuse('E-STOP')
+  if(action==='release')return this.releaseSelected()
+  if(action==='lock')return this.lockSelected()
   if(action==='panelEnable'){if(this.transfer.enabled)return false;this.transfer.enabled=true;this.record('TRANSFER PANEL ENABLED');return true}
   if(action==='panelDisable'){if(!this.transfer.enabled)return false;this.transfer.enabled=false;this.record('TRANSFER PANEL DISABLED');return true}
   return false
  }
- // ---- Faults.
- fault(id){return this.faults.find(f=>f.id===id&&f.active)}
- addFault(f){
-  if(this.fault(f.id))return
-  this.faults.push({active:true,at:this.time,cause:()=>false,...f})
-  this.alarm(f.text)
-  if(f.stop==='estop')this.halt(f.text,false)
-  else if(f.stop)this.rideStop(f.text)
- }
- faultStep(dt){
-  if(!this.faultRate||!this.run)return
-  // Rates per hour of running at the 'occasional' setting (game values).
-  const p=this.faultRate*dt/3600
-  const r=this.random()
-  if(r<p*.5)this.addFault({id:'air',text:'LOW AIR PRESSURE · BRAKES',stop:true,needsTech:true})
-  else if(r<p*.9)this.addFault({id:'lift',text:'LIFT MOTOR OVERLOAD',stop:'estop',needsTech:true})
-  else if(r<p*1.2)this.addFault({id:'hold',text:'HOLD BRAKE NOT PROVEN OPEN',stop:true,needsTech:true})
-  else if(r<p*1.6)this.addFault({id:'floor',text:'PLATFORM PROX FAULT',stop:false,needsTech:true})
-  else if(r<p*2.4&&this.stationTrain){
-   const k=Math.floor(this.random()*CARS*SEATS)
-   this.addFault({id:'prox',text:'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)+' LOCK PROX',stop:false,needsTech:true,seat:k})
-  }
- }
- // Maintenance answers the booth phone and clears the fault.
- serviceStep(){
-  for(const f of this.activeFaults){
-   if(!f.needsTech)continue
-   if(f.callAt==null){f.callAt=this.time;f.fixAt=this.time+90+this.random()*150;radio(this,'Booth','Maintenance to Iron Menace: '+f.text.toLowerCase()+'.')}
-   if(this.time>=f.fixAt){
-    f.needsTech=false;f.cause=()=>false
-    radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+' is fixed. Acknowledge and restart when ready.')
-    this.record('MAINTENANCE CLEAR · '+f.text)
-   }
-  }
- }
  // ---- Motion.
  tick(dt){
-  this.time+=dt
+  this.time+=dt;this.stepDt=dt
   this.updateDay?.()
   this.dispatchStep(dt)
   this.faultStep(dt);this.serviceStep()
-  this.air=118+Math.sin(this.time*.21)*3
+  this.air=this.airBase+Math.sin(this.time*.21)*3
   // Front floor and transfer table strokes.
   if(this.floor!==this.floorCmd&&!this.estopIn){
    const before=this.floor
@@ -560,7 +545,7 @@ export class IronMenace{
   t.s=Math.min(L,t.s+t.v*dt)
  }
  arrived(t){
-  t.phase='station';t.v=0;t.s=marks.station;this.locked=true;t.unlocked=false;t.opened=null
+  t.phase='station';t.v=0;t.s=marks.station;this.locked=true;t.unlocked=false;t.opened=null;this.parkedAt=this.time;this.sel=null
   this.record('TRAIN IN STATION');this.event('arrive')
   if(t.dispatchedAt>0){
    this.cycles++
@@ -571,4 +556,4 @@ export class IronMenace{
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-Object.assign(IronMenace.prototype,platformMethods)
+for(const m of [platformMethods,guestMethods,faultMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

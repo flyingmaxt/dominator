@@ -24,7 +24,7 @@ export const controls=[
  {id:'platformExtend',kind:'pb',x:c2,y:r2,label:'PLATFORM\nEXTEND',color:'clear',key:'E'},
  {id:'bypass',kind:'key',x:c1,y:r3,label:'MAINTENANCE BYPASS',pos:[false,true],key:'B'},
  {id:'platformRetract',kind:'pb',x:c2,y:r3,label:'PLATFORM\nRETRACT',color:'clear',key:'R'},
- {id:'ack',kind:'pb',x:c1,y:r4,label:'ACKNOWLEDGE',color:'blue',key:'A'},
+ {id:'ack',kind:'pb',x:c1,y:r4,label:'ACKNOWLEDGE',color:'blue',key:'N'},
  {id:'lampL',kind:'pilot',x:.405,y:r3,label:'ADVANCE & DISPATCH',color:'green'},
  {id:'lampR',kind:'pilot',x:.595,y:r3,label:'ADVANCE & DISPATCH',color:'green'},
  {id:'dispatchL',kind:'guard',x:.295,y:r4,label:'ADVANCE & DISPATCH',key:'F',hold:true},
@@ -33,11 +33,11 @@ export const controls=[
  {id:'unlockAll',kind:'pb',x:.595,y:r4,label:'UNLOCK ALL RESTRAINTS',color:'amber',key:'U'},
  {id:'dispatchR',kind:'guard',x:.705,y:r4,label:'ADVANCE & DISPATCH',key:'Space',hold:true},
  {id:'estop',kind:'mush',x:c4,y:r1,label:'E-STOP',key:'Escape'},
- {id:'dropStart',kind:'pb',x:c3,y:r2,label:'DROP START',color:'green',key:'D'},
+ {id:'dropStart',kind:'pb',x:c3,y:r2,label:'DROP START',color:'green',key:'O'},
  {id:'estopReset',kind:'pb',x:c4,y:r2,label:'E-STOP RESET',color:'blue',key:'T'},
  {id:'liftStart',kind:'pb',x:c3,y:r3,label:'LIFT START',color:'green',key:'K'},
  {id:'liftStop',kind:'pb',x:c4,y:r3,label:'LIFT STOP',color:'red',key:'J'},
- {id:'rideStart',kind:'pb',x:c3,y:r4,label:'RIDE START',color:'green',key:'S'},
+ {id:'rideStart',kind:'pb',x:c3,y:r4,label:'RIDE START',color:'green',key:'I'},
  {id:'rideStop',kind:'pb',x:c4,y:r4,label:'RIDE STOP',color:'red',key:'X'}
 ]
 // Painted plates: [colour, x0, y0, x1, y1] in desk fractions.

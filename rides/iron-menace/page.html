@@ -104,7 +104,7 @@ body.immersive{min-height:0}
 #att .rows{grid-template-columns:repeat(4,1fr)}
 #attGates{grid-template-columns:repeat(3,1fr)!important}
 #att .rows button.open{background:#6a2a22}#att .rows button[data-empty="1"]{color:#8fa0ad}
-#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
+#openSig.lit,#fistSig.lit{box-shadow:0 0 0 3px #ffd995 inset}#att .sig{flex-wrap:wrap}#toDesk{font:inherit;background:#26313b;color:#e6eef3;border:1px solid #ffffff30;border-radius:5px;padding:2px 8px}#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
 #prefs .prefs{grid-template-columns:repeat(2,minmax(0,1fr))}
 #prefsClose{float:right;font-size:14px;color:#ffd377;padding:8px 0}
 </style></head><body>
@@ -122,19 +122,19 @@ body.immersive{min-height:0}
  <aside>
   <div id="status"><h2 id="title">Iron Menace</h2><p id="hint"></p></div>
   <div id="opPanel"><h3>Operator console <span><button id="tabletZoom" aria-pressed="false">Tablet</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1600" height="900" aria-label="Iron Menace operator console"></canvas>
-   <div id="keys"><kbd>F</kbd>+<kbd>Space</kbd> hold both ADVANCE &amp; DISPATCH · <kbd>E</kbd> platform extend · <kbd>R</kbd> platform retract · <kbd>U</kbd> unlock all · <kbd>L</kbd> lock all · <kbd>S</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>K</kbd> lift start · <kbd>J</kbd> lift stop · <kbd>D</kbd> drop start · <kbd>Esc</kbd> E-stop (again to pull out) · <kbd>T</kbd> E-stop reset · <kbd>A</kbd> acknowledge · <kbd>M</kbd> mode key · <kbd>B</kbd> bypass key · hold <kbd>H</kbd> HMI enable · <kbd>1</kbd>–<kbd>7</kbd> HMI pages · in TRANSFER, at the transfer panel: hold <kbd>W</kbd> track move, <kbd>C</kbd> train forward, <kbd>Z</kbd> train reverse, <kbd>Q</kbd> selector · <kbd>V</kbd> next view</div></div>
-  <div id="att" hidden><div id="walkHelp">Click a seat or a button on a wall panel to walk there and work it, or walk with WASD (drag to look) and press F beside it. G air gates · hold N for ENABLE · H thumbs up overhead · X stop · B back to your post. Any wall E-stop: click it.</div>
+   <div id="keys"><button id="toDesk">Back to the desk · G</button> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows walk (<kbd>Shift</kbd> faster), drag to look, wheel to zoom · <kbd>F</kbd>+<kbd>Space</kbd> hold both ADVANCE &amp; DISPATCH · <kbd>E</kbd> platform extend · <kbd>R</kbd> platform retract · <kbd>U</kbd> unlock all · <kbd>L</kbd> lock all · <kbd>I</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>K</kbd> lift start · <kbd>J</kbd> lift stop · <kbd>O</kbd> drop start · <kbd>Esc</kbd> E-stop (again to pull out) · <kbd>T</kbd> E-stop reset · <kbd>N</kbd> acknowledge · <kbd>M</kbd> mode key · <kbd>B</kbd> bypass key · hold <kbd>H</kbd> HMI enable · <kbd>1</kbd>–<kbd>7</kbd> HMI pages · in TRANSFER, at the transfer panel: hold <kbd>Y</kbd> track move, <kbd>C</kbd> train forward, <kbd>Z</kbd> train reverse, <kbd>Q</kbd> selector · <kbd>V</kbd> next view</div></div>
+  <div id="att" hidden><div id="walkHelp">Walk with WASD or the arrows (Shift faster, drag to look, wheel to zoom) and press F beside something to work it, or click it to walk there. G air gates · hold N for ENABLE · H thumbs up · O open and close your hand: open this row · C closed fist: lock it again · X stop · B back to your post. Click a guest in a corral to hold the height stick to them. Any wall E-stop: click it.</div>
    <h3>Back load panel</h3><div class="rows" id="attGates"></div>
    <h3 id="seatTitle"></h3><div class="rows" id="attSeats"></div>
-   <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button></div></div>
+   <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button><button id="openSig">Open hand: open row · O</button><button id="fistSig">Closed fist: lock · C</button><button id="turnAway" hidden>Turn guest away · T</button></div></div>
   <h3>Event log</h3><div id="log"></div>
  </aside>
 </main>
 <dialog id="roles">
  <div class="eyebrow">DORNEY PARK · IRON MENACE</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
- <button data-job="operator">Operator<small>Work the console in the booth: restraint locks, two-hand dispatch, the front floor in MANUAL, the lift, the holding brake and the transfer track.</small></button>
- <button data-job="attendant">Load attendant<small>Open and close the air gates from the back load panel, push every vest and pull every belt on your seats, then back to your ENABLE: hold it with a thumb up until the train clears the station.</small></button>
+ <button data-job="operator">Operator<small>Work the console in the booth: restraint locks, two-hand dispatch, opening a row when an attendant asks, the lift, the holding brake and the transfer track. Walk out to it with WASD.</small></button>
+ <button data-job="attendant">Load attendant<small>Open and close the air gates from the back load panel, pull down every vest and tug every belt on your seats, sort out guests who cannot ride, then hold your ENABLE with a thumb up until the train clears the station.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the station; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
@@ -142,6 +142,7 @@ body.immersive{min-height:0}
   <label>Attendants<select id="attendants"><option value="4" selected>4 · one at each panel</option><option value="2">2 · both at the rear panels</option></select></label>
   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Gusty</option><option value="storm">Thunderstorms</option></select></label>
   <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
+  <label>Guest issues<select id="issues"><option value="0">None</option><option value="1" selected>Normal day</option><option value="3">Rough day</option></select></label>
   <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
  </div>
 </dialog>
@@ -154,7 +155,7 @@ body.immersive{min-height:0}
   <label>Follow and seat train<select id="trainChoice"><option value="0">Train 1</option><option value="1">Train 2</option></select></label>
   <label><input type="checkbox" id="steady"> Reduced movement</label>
  </div>
- <p>Sounds are synthesised stand-ins: no recording of the ride was available. See REALISM.md.</p>
+ <p>Ride sounds are cut from two on-ride videos of Iron Menace; small ones (switches, beeps, belts) are synthesized. See REALISM.md.</p>
 </dialog>
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
@@ -164,11 +165,15 @@ body.immersive{min-height:0}
  <ol>
   <li><b>Arrival.</b> The train stops in the station. In AUTO the front gate closes and the floor in front of the first row comes up by itself (the rows behind stand on the car ahead's floor); in MANUAL you work it with PLATFORM EXTEND and RETRACT. With the floor up, UNLOCK ALL RESTRAINTS releases the vests.</li>
   <li><b>Unload and load.</b> Riders leave to the exit side, past the cubbies. The load attendant opens the air gates from the back load panel once the riders are clear and closes them behind the new ones. Loose articles go in the cubbies.</li>
-  <li><b>Lock and check.</b> LOCK ALL RESTRAINTS. The attendants push each vest down and pull each belt (load side seats 1–4, exit side 5–7; the back pair take rows 2 and 3, the front pair row 1, or a crew of two takes every row), then go back to the ENABLE panel in their corner. The green ENABLE flashes only once every restraint on the train is verified: hold it down with a thumb up to the booth, and keep both there until the train has cleared the station.</li>
+  <li><b>Lock and check.</b> LOCK ALL RESTRAINTS. The attendants pull each vest down and tug each belt (load side seats 1–4, exit side 5–7; the back pair take rows 2 and 3, the front pair row 1, or a crew of two takes every row), then go back to the ENABLE panel in their corner. The green ENABLE flashes only once every restraint on the train is verified: hold it down with a thumb up to the booth, and keep both there until the train has cleared the station.</li>
   <li><b>Dispatch.</b> With all four ENABLEs held (the two rear ones with a crew of two) the ADVANCE &amp; DISPATCH lamps flash: hold both guarded buttons together (F and Space). That starts the dispatch sequence: the floor folds and slides under the concrete, the front gate opens and the train leaves. Letting go of an ENABLE before then stops it. In MANUAL, PLATFORM RETRACT comes first.</li>
   <li><b>Lift and hold.</b> The chain takes the train up. At the crest it stops on the holding brake with the front row over the edge, holds for three seconds and drops. In MANUAL, DROP START releases it.</li>
   <li><b>Return.</b> Back from the course, the raised white magnetic fins slow the train on the brake run. If the transfer track behind the station is empty the last fins drop and the train rolls onto its drive tires, where it waits for the station; otherwise the clamp brakes hold it at the end of the run.</li>
  </ol>
+ <p><b>Every guest is a different size.</b> A vest stops where the chest under it stops: high on a big guest, low on a small one. It has to go past minimum verify before the seat counts as locked, and the HMI and the check screen only show that, not how far it is.</p>
+ <p><b>Opening a row again.</b> When a guest cannot ride (too big for the vest, changed their mind), the attendant stands in front of that row and opens and closes a hand to the booth. On the HMI's STATION page the operator touches the row (or one seat), holds HMI ENABLE and touches RELEASE: only that row opens. When the guest is off, the attendant points a closed fist at the booth and the operator locks again. A fist is only ever for a restraint that was opened again, never for the normal lock. Then the row is checked once more and the thumbs go up.</p>
+ <p><b>Things go wrong.</b> Guests turn up too short or too tall, with loose articles, a twisted belt, in flip-flops, sick, or over the fence after a hat. A vest that will not let go is opened by the lever inside the back of the shell; maintenance checks the seat, and until then it rides empty. Equipment trips, sensors disagree, lamps burn out: read the ALARMS page, call it in, and wait until it is fixed. Turn the amounts up or down when you start a shift.</p>
+ <p><b>Walking.</b> The operator can leave the desk: to the transfer panel, up the lift, into the bay. Past the ends of the station only with the ride stopped or in TRANSFER. Nothing on the desk works while you are away from it. The monitor on the right shows four cameras; click a picture to fill the screen.</p>
  <p><b>RIDE STOP</b> stops at the next safe point: a train on the lift continues to the holding brake. <b>E-STOP</b> stops everything where it is; pull it out, press E-STOP RESET, ACKNOWLEDGE and RIDE START. The OPERATION MODE key selects AUTO, MANUAL and TRANSFER; TRANSFER takes a train off the ride: hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL on the HMI's TRANSFER page (5), then go to the <b>Transfer panel</b> view. Select STORAGE (Q), hold TRACK MOVE (W) until the track reaches the maintenance bay and let go so the pins lock, then hold TRAIN FORWARD (C) to roll the train in. TRAIN REVERSE (Z) brings it back out. Every move stops when you let go, and the key leaves TRANSFER only with the track home and locked. MAINTENANCE BYPASS lets an empty train run in MANUAL without its locks.</p>
  <p>The console is reconstructed from a photograph of the installed desk. What each lamp shows, the HMI's pages, timings, the transfer panel's legends, the storage track, the booth and many dimensions are estimates; see REALISM.md for sources and the full list.</p>
  <button class="go" id="closeGuide">Close</button>

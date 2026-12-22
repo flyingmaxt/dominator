@@ -82,10 +82,12 @@ export function unpackPerson(v,raw,rig=v){
  for(let i=0;i<n*3;i++){const a=i%3;pos[i]=v.lo[a]+q[i]/65535*(v.hi[a]-v.lo[a])}
  distributeTwist(rig,pos,bi,bw)
  const g=new T.BufferGeometry()
+ // Contact shade, and which vertices are the shirt.
+ const ao=take(Uint8Array,n),rgb=new Uint8Array(n*3)
+ for(let i=0;i<n;i++)rgb.fill(ao[i],3*i,3*i+3)
+ g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+ g.setAttribute('cloth',new T.BufferAttribute(take(Uint8Array,n).slice(),1))
  if(v.expressions){
-  const ao=take(Uint8Array,n),rgb=new Uint8Array(n*3)
-  for(let i=0;i<n;i++)rgb.fill(ao[i],3*i,3*i+3)
-  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
   g.morphTargetsRelative=true
   g.morphAttributes.position=Array.from({length:v.expressions},()=>{
    const motion=take(Int8Array,n*3)
@@ -106,7 +108,7 @@ function variantMaterial(k){
  if(materials[k])return materials[k]
  const map=new T.TextureLoader().load(atlases[k])
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return materials[k]=new T.MeshStandardMaterial({map,roughness:.72,metalness:0,alphaTest:.5,side:T.DoubleSide})
+ return materials[k]=new T.MeshStandardMaterial({map,roughness:.78,metalness:0,vertexColors:true,alphaTest:.45,side:T.DoubleSide})
 }
 export const variants=info.variants
 export const guestVariants=info.variants.map((v,i)=>v.role==='guest'&&!v.big?i:-1).filter(i=>i>=0)
@@ -472,7 +474,9 @@ export class Person{
    const leg=p.legs?.[s]
    if(leg?.foot){
     this.reach('thigh.'+s,'shin.'+s,leg.foot,leg.knee||V(0,0,1))
-    this.local(index['foot.'+s],leg.toe||0,0,0)
+    // sole: [pitch, yaw] sets the foot itself on the ground.
+    if(leg.sole)this.world(index['foot.'+s],tmpQ3.setFromEuler(tmpE.set(leg.sole[0],leg.sole[1],0,'YXZ')))
+    else this.local(index['foot.'+s],leg.toe||0,0,0)
    }else{
     const l=leg||{}
     this.local(index['thigh.'+s],l.thigh||0,0,side*(l.spread||0))
@@ -487,7 +491,7 @@ export class Person{
     const wrist=arm.grip?arm.hand.clone().sub(this.palm[s].grip.clone().applyQuaternion(q)):arm.hand
     if(arm.from){
      wrist.lerp(arm.from,1-arm.mix)
-     if(!arm.follow)q.slerp(this.handTurn(s,V(-side*.1,-1,.22),V(-side,0,-.3),new T.Quaternion(),'fdir'),1-arm.mix)
+     if(!arm.follow)q.slerp(this.handTurn(s,arm.rest?.fdir??V(-side*.1,-1,.22),arm.rest?.palm??V(-side,0,-.3),new T.Quaternion(),'fdir'),1-arm.mix)
     }
     this.reach('upperarm.'+s,'forearm.'+s,wrist,arm.elbow||V(side*.6,-.3,-1))
     if(arm.follow){
@@ -501,7 +505,7 @@ export class Person{
    }else{
     // Relaxed: hang the arm at the side from the shoulder.
     const sh=this.joint('upperarm.'+s,V()),a=arm||{}
-    const target=sh.clone().add(V(side*(.035+(a.out||0)),-(this.len['upperarm.'+s]+this.len['forearm.'+s])*.96,(a.swing||0)+.03))
+    const target=sh.clone().add(V(side*(.035+(a.out||0)),(a.up||0)-(this.len['upperarm.'+s]+this.len['forearm.'+s])*.96,(a.swing||0)+.03))
     this.reach('upperarm.'+s,'forearm.'+s,target,V(side*.05,0,-1))
     this.relaxHand(s,a.palm)
    }
@@ -557,6 +561,83 @@ export function standPose(person,t,id=0,extra={}){
   legs:{L:{thigh:-.02,knee:.03+.03*Math.max(0,w),spread:person.stance+.02},R:{thigh:.01,knee:.03+.03*Math.max(0,-w),spread:person.stance-.02}},
   arms:extra.arms||{L:{swing:.03,out:.02},R:{swing:-.02,out:.02}}})
 }
+// ---- People who move on their own: feet planted on the ground, a stride that
+// matches the distance walked, looks that jump and rest, and small gestures.
+const noise=(a,b)=>{const q=Math.sin(a*127.1+b*311.7+7.3)*43758.5453;return q-Math.floor(q)}
+// Where someone looks: a quick turn of the head, then a rest.
+export function gaze(t,id,{range=.6,rest=0,down=0}={}){
+ const len=2+noise(id,1)*2.2,c=t/len+noise(id,2)*9,n=Math.floor(c),u=(c-n)*len
+ const at=n=>noise(id,n*3+5)<.42?[rest,down]:[rest+(noise(id,n*3+6)-.5)*2*range,down+(noise(id,n*3+7)-.42)*.24]
+ const k=smooth(u/.38),a=at(n-1),b=at(n)
+ return {look:a[0]+(b[0]-a[0])*k,nod:a[1]+(b[1]-a[1])*k}
+}
+// Walking. d adds metres walked since the last frame to the person's own
+// stride, v is the speed in m/s (both on the ground).
+export function gaitPose(person,d,v,extra={}){
+ const k=person.root.scale.y||1,s=person.height/1.75,sp=Math.min(2.4,v/k/s),C=s*(.52+.62*Math.min(1.75,sp)),amp=Math.min(1,sp/1.1)
+ const u0=person.gait=((person.gait??noise(person.variant,3))+d/k/C)%1
+ const share=.62,front=share*C*.44,back=-share*C*.56,ball=.13*s
+ const legs={},arms={}
+ for(const [side,q] of [['L',1],['R',-1]]){
+  const u=(u0+(q>0?0:.5))%1,r=person.at('foot.'+side)
+  let z,y=0,p
+  if(u<share){
+   z=front+(back-front)*u/share
+   p=u<.07?-.3*amp*(1-u/.07):.8*amp*smooth((u-.36)/(share-.36+.05))
+   if(p>0){y=ball*Math.sin(p);z+=ball*(1-Math.cos(p))}
+  }else{
+   const w=(u-share)/(1-share),p0=.8*amp*smooth((share-.36)/(share-.31)),e=w*w*(3-2*w)
+   p=p0+(-.3*amp-p0)*smooth(w*1.15)
+   z=back+ball*(1-Math.cos(p0))*(1-w)+(front-back)*e;y=ball*Math.sin(p0)*(1-w)**2+.055*amp*Math.sin(Math.PI*w)
+  }
+  legs[side]={foot:V(r.x*.72,r.y+y,r.z+z),knee:V(q*.06,0,1),sole:[p,q*.1]}
+  const a=-Math.cos((u0-.03)*2*Math.PI)*q
+  arms[side]={swing:(.05+.17*amp)*a+(a<0?.02:.03),up:.05*amp*Math.max(0,a),out:.03}
+ }
+ const mid=2*Math.PI*(u0-.31),c=Math.cos(2*Math.PI*u0),hips=person.rest[0].clone()
+ hips.y+=s*(-.034*amp-.008+.014*amp*Math.cos(2*mid));hips.x+=.022*Math.cos(mid);hips.z+=.01
+ person.pose({hips,pitch:.03*amp,yaw:-.075*amp*c,twist:.2*amp*c,sway:.018*Math.cos(mid),roll:.02*amp*Math.cos(mid),lean:.03+.03*amp+(extra.lean||0),
+  look:(extra.look||0),nod:extra.nod||0,blink:extra.blink||0,legs,arms:{...arms,...extra.arms}})
+}
+// What a hand does while its owner stands about. d is 1 for the left.
+function gestureArm(person,g,d,t,id){
+ const s=person.height/1.75,Y=person.rest[6].y,H=person.rest[0].y,X=Math.abs(person.rest[6].x),sway=.006*Math.sin(t*1.3+id+d)
+ if(g==='hip')return {hand:V(d*(X+.105*s),H+.115*s,-.02*s),fdir:V(-d*.62,-.42,.66),palm:V(-d*.72,-.1,-.68),elbow:V(d*1,.05,-.55),fingers:{f:.25,t:.35,d:.2,th:-.1,tt:.1,ad:.5}}
+ if(g==='pocket')return {hand:V(d*(X+.03*s),H+.02*s,.085*s),fdir:V(-d*.22,-.95,.18),palm:V(-d*.85,0,-.5),elbow:V(d*.75,0,-.9),fingers:{f:.45,t:.5,d:.3,th:.2,tt:.2,ad:.8}}
+ if(g==='clasp')return {hand:V(d*.062*s,H+.045*s+sway-(d<0?.012:0),(.185+(d<0?.035:0))*s),fdir:V(-d*.86,-.45,.12),palm:V(0,.25,-1),elbow:V(d*.8,-.4,-.7),fingers:{f:.42,t:.5,d:.25,th:.15,tt:.15,ad:.8}}
+ if(g==='cross')return d>0?{hand:V(-.075*s,Y-.255*s+sway,.215*s),fdir:V(-.96,.12,-.2),palm:V(0,-.2,-1),elbow:V(.45,-1,.12),forward:.12,fingers:{f:.2,t:.3,d:.2,th:.1,tt:.1,ad:.7}}
+  :{hand:V(.085*s,Y-.225*s+sway,.255*s),fdir:V(.93,.05,-.32),palm:V(.1,-.1,-1),elbow:V(-.45,-1,.12),forward:.14,fingers:{f:.4,t:.5,d:.3,th:.1,tt:.1,ad:.7}}
+ if(g==='phone')return {hand:V(-.075*s,Y-.29*s+sway,.3*s),fdir:V(.3,.78,.5),palm:V(.35,.45,-.95),elbow:V(-.42,-.95,-.25),fingers:'phone'}
+ if(g==='hair')return {hand:V(d*(.115+.012*Math.sin(t*2.1))*s,Y+.2*s,.055*s),fdir:V(-d*.35,.8,-.35),palm:V(-d*.9,0,-.3),elbow:V(d*1,-.35,.35),lift:.12,fingers:{f:.2,t:.3,d:.2,th:.1,tt:.1,ad:.2}}
+ if(g==='point')return {hand:V(d*(X+.06*s),Y+.1*s,.47*s),fdir:V(d*.05,.35,1),palm:V(-d*.4,-1,0),elbow:V(d*.6,-1,-.2),lift:.08,forward:.15,fingers:{f:.55,t:.7,d:.4,th:.2,tt:.2,ad:.9}}
+ return null
+}
+const gestures=[['',''],['',''],['pocket',''],['pocket','pocket'],['hip',''],['','hip'],['clasp','clasp'],['cross','cross'],['','phone'],['hair',''],['','']]
+// Standing about: weight on one leg, feet flat, now and then something else
+// to do with the hands. extra.arms or extra.gesture ([left, right]) fixes them.
+export function idlePose(person,t,id=0,extra={}){
+ const s=person.height/1.75,L=8+7*noise(id,11),c=t/L+noise(id,12)*7,n=Math.floor(c),g=extra.gesture??gestures[Math.floor(noise(id,n+20)*gestures.length)]
+ if(!extra.arms)person.transitionTo('idle:'+g,t,id,.75)
+ const W=6+6*noise(id,13),cw=t/W+noise(id,14)*5,m=Math.floor(cw),wt=q=>(noise(id,q+60)<.5?-1:1)*(.45+.55*noise(id,q+90)),w=wt(m-1)+(wt(m)-wt(m-1))*smooth((cw-m)*W/1.1)
+ const hips=person.rest[0].clone();hips.x+=.042*s*w;hips.y-=(.012+.012*Math.abs(w))*s;hips.z-=.006
+ const life=idle(t,id),eye=g[1]==='phone'?{look:.06,nod:.3}:gaze(t,id,{rest:extra.look||0}),legs={},arms={}
+ for(const [side,d] of [['L',1],['R',-1]]){
+  const r=person.at('foot.'+side),free=Math.max(0,-w*d)
+  legs[side]={foot:V(r.x+d*(.012+.03*free+.02*noise(id,30)),r.y,r.z+.055*free*(noise(id,31)<.7?1:-.6)),knee:V(d*(.12+.12*free),0,1),sole:[0,d*(.13+.16*free)]}
+  arms[side]=gestureArm(person,g[d>0?0:1],d,t,id)||{swing:.025*(d*w>0?1:-.3),out:.018+.012*noise(id,33+d),fingers:'relaxed'}
+ }
+ person.pose({...life,hips,roll:.05*w,sway:-.055*w,yaw:.07*w,twist:life.twist-.05*w,look:eye.look,nod:eye.nod+(extra.nod||0),tilt:life.tilt-.02*w,lean:extra.lean||0,legs,arms:extra.arms||arms})
+}
+// A guest of a given height: the body nearest in build, and how much to scale
+// it, wider for a heavier build. p.tall in metres, p.kg.
+const guestHeights=[...guestVariants,...bigVariants].map(k=>[k,info.variants[k].hi[1]])
+export function lookSized(id,p){
+ if(!p?.tall)return {variant:lookFor(id,p),scale:[1,1,1]}
+ const heavy=p.oversize||p.kg>=93,list=guestHeights.filter(([k])=>bigVariants.includes(k)===heavy).sort((a,b)=>Math.abs(a[1]-p.tall)-Math.abs(b[1]-p.tall)||a[0]-b[0])
+ const [variant,h]=list[(id*7+(id>>2))%Math.min(list.length,heavy?2:4)],k=Math.max(.78,Math.min(1.2,p.tall/h))
+ const bmi=p.kg/p.tall**2,w=Math.max(.95,Math.min(1.12,1+(bmi-(heavy?34:22.5))*.011))
+ return {variant,scale:[k*w,k,k*(1+(w-1)*1.2)]}
+}
 // Which body a guest gets. Heavier guests use the large builds; a guest who
 // doesn't fit the harness always does.
 export function lookFor(id,p){
@@ -603,6 +684,13 @@ export function crewPose(person,p,t){
   if(!signal||signal!=='stop'&&k!==(press==='R'?'L':'R'))continue
   // Sweep forward and out from the shoulder. A straight line from hip to
   // overhead would drive the wrist through the elbow's pivot mid-raise.
+  // A closed fist held straight out at whoever is meant to see it.
+  if(signal==='point'){
+   const u=smooth(signalT/.42),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k]
+   const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x-d*.02*s,shoulderY+.035*s,len*.93),u);hand.z+=.06*s*Math.sin(u*Math.PI)
+   arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(-d*.06,.06,1),palm:V(-d*.3,-1,0),forward:.2*u,lift:.05*u,elbow:V(d*.8,-.7,-.2),fingers:blendHands('relaxed','fist',smooth(u*1.5))}
+   continue
+  }
   const high=signal==='clear',cross=signal==='stop'
   const u=smooth(signalT/(cross?.41:.48)),arc=Math.sin(u*Math.PI)
   const length=person.len['upperarm.'+k]+person.len['forearm.'+k]

@@ -29,19 +29,19 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
-import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
-import {dress,react} from '../../engine/appearance.js'
-import {poseRider} from '../../engine/rider-pose.js'
+import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,L,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station,crewSeats,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
-import {path as queuePath,yard} from './queue.js'
+import {yard} from './queue.js'
 import {makePanel} from './panel.js'
 import {trackwork,deckY} from './trackwork.js'
 import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
-import {makeTrains,harness as imHarness,vestTurn} from './train.js'
+import {makeTrains,vestTurn} from './train.js'
+import {makeCast} from './cast.js'
+import {boothDesk} from './cctv.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -664,12 +664,13 @@ export function view(canvas){
  // player), so the operator faces the track and the lift and turns to see
  // the platform through the door.
  const panel=makePanel()
+ let cctv
  {
   const g=new T.Group();stationGroup.add(g)
   const {x0,x1,z0,z1}=booth,h=2.55
   const glass=new T.MeshStandardMaterial({color:0x9fb8c4,roughness:.08,metalness:.1,transparent:true,opacity:.22,depthWrite:false})
   const pane=(x,z,w,d,y0,y1)=>{const o=new T.Mesh(new T.BoxGeometry(w,y1-y0,d),glass);o.position.set(x,(y0+y1)/2,z);g.add(o)}
-  const dz0=z0+.05,dz1=z0+.95                // the door
+  const dz0=z0+.12,dz1=z0+1.04               // the door's opening
   // Paler than the shed's walls: weathered mint, streaked with rust.
   const mint=canvasTex(256,256,(c,w,h)=>{
    for(let x=0;x<w;x++){const k=.5+.5*Math.sin(x/w*pi*2*10),v=k*62;c.fillStyle=`rgb(${100+v|0},${134+v|0},${104+v|0})`;c.fillRect(x,0,1,h)}
@@ -724,10 +725,17 @@ export function view(canvas){
    for(const x of [x0+.5,(x0+x1)/2,x1-.5]){const l=new T.Mesh(new T.CapsuleGeometry(.045,.1,4,10),amber);l.position.set(x,P+2.1,z1-.14);g.add(l);B(g,charcoal,x,P+2.22,z1-.12,.12,.04,.14)}
   }
   // The glass door, hinged at the track end, with a green light over it.
-  const door=new T.Group();door.position.set(x0,P,dz0);g.add(door)
-  const frameM=M(0x8c9093,.4,.7,null)
-  for(const [a,b] of [[[0,0,0],[0,2.1,0]],[[0,2.1,0],[0,2.1,.9]],[[0,0,.9],[0,2.1,.9]],[[0,0,0],[0,0,.9]],[[0,1,0],[0,1,.9]]]){const o=beam(door,frameM,a,b,.05,.05);o.userData.keep=true}
-  const dg=new T.Mesh(new T.BoxGeometry(.02,2.0,.84),glass);dg.position.set(0,1.05,.45);door.add(dg)
+  // A steel frame lines the opening; the door hangs just inside it on the
+  // platform face, clear of the wall and the corner post all the way round.
+  const frameM=M(0x8c9093,.4,.7,null),jamb=M(0x6f7376,.45,.6,null),wide=dz1-dz0-.1
+  for(const z of [dz0+.02,dz1-.02])B(g,jamb,x0,P+1.1,z,.13,2.2,.04)
+  B(g,jamb,x0,P+2.18,(dz0+dz1)/2,.13,.04,dz1-dz0-.08)
+  const door=new T.Group();door.position.set(x0-.035,P+.012,dz0+.05);g.add(door)
+  for(const [y,h2] of [[.05,.1],[1,.07],[2.1,.08]])B(door,frameM,0,y,wide/2,.04,h2,wide).userData.keep=true
+  for(const z of [.03,wide-.03])B(door,frameM,0,1.07,z,.04,2.14,.06).userData.keep=true
+  for(const y of [.25,1.07,1.9]){const h2=new T.Mesh(new T.CylinderGeometry(.012,.012,.1,10),jamb);h2.position.set(-.024,y,-.004);h2.userData.keep=true;door.add(h2)}
+  for(const x of [-.045,.045]){const h2=beam(door,jamb,[x,.95,wide-.075],[x,1.13,wide-.075],.018,.018,{round:true});h2.userData.keep=true}
+  for(const [y,h2] of [[.565,.8],[1.545,1.02]]){const dg=new T.Mesh(new T.BoxGeometry(.012,h2,wide-.12),glass);dg.position.set(0,y,wide/2);door.add(dg)}
   const status=new T.Mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x33ff66,emissive:0x22ff55,emissiveIntensity:2}));status.position.set(x0-.07,P+2.3,(dz0+dz1)/2);g.add(status)
   g.userData.door=door
   // The console: a light grey sloped cabinet under the track window, built
@@ -742,6 +750,7 @@ export function view(canvas){
   top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
   B(desk,cab,0,P+.86,-.24,1.0,.06,.12)
   g.userData.consoleTop=top
+  cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam})
   const lamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp)
  }
  // ---- The front of the platform (the player; Wikipedia, Dive Coaster): a
@@ -919,7 +928,8 @@ export function view(canvas){
   c.fillStyle='#05080b';c.fillRect(0,0,W,H)
   c.fillStyle='#9fb3c8';c.font='bold 22px Arial';c.textAlign='left';c.fillText('TRAIN CHECK',16,32)
   if(st){c.textAlign='right';c.fillText('TRAIN '+(st.id+1),W-16,32)}
-  const iv=s.lastDispatch>0?s.time-s.lastDispatch:null
+  // Counting up from when the train parked (the player).
+  const iv=st&&s.parkedAt!=null?s.time-s.parkedAt:null
   c.textAlign='left';c.fillStyle='#e8eef4';c.font='bold 20px Arial';c.fillText('INTERVAL',16,72)
   c.font='bold 40px Arial';c.fillText(iv==null?'--:--':Math.floor(iv/60)+':'+String(Math.floor(iv%60)).padStart(2,'0'),130,76)
   if(!st){c.font='bold 22px Arial';c.fillStyle='#9fb3c8';c.fillText('NO TRAIN IN STATION',16,170);return}
@@ -1026,26 +1036,7 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const pool=new Map(),freeFigs=[]
- function fig(key,variant){
-  let f=pool.get(key)
-  if(!f){f=freeFigs.pop()||new Person(variant);world.add(f.root);pool.set(key,f)}
-  f.setVariant(variant);f.root.visible=true;f.used=true
-  return f
- }
- const riderPool=new Map(),freeRiders=[]
- function riderFig(key,seat){
-  let f=riderPool.get(key)
-  if(!f){f=freeRiders.pop()||new Person(0);riderPool.set(key,f)}
-  if(f.root.parent!==seat)seat.add(f.root)
-  f.root.visible=true;f.used=true
-  return f
- }
- const crewFigs=station.crew.map((_,i)=>{const f=new Person(crewVariant('crew')+i%2);world.add(f.root);return f})
- const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
- // Maintenance at the transfer panel, on the section's deck, while the booth
- // has handed it over.
- const techFig=new Person(crewVariant('crew'));world.add(techFig.root)
+ const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos}})
 
  // ---- Camera.
  const debugCam={free:null}
@@ -1072,21 +1063,24 @@ export function view(canvas){
   if(t.phase==='shunt'||t.phase==='storage')return {z:storageZ,x:storeTravel*(t.st??1)}
   return {z:0,x:0}
  }
+ const lens=(fov,dist)=>Math.min(100,fov*dist**.4)
  function camera(s,role){
+  look.fov=0
   cam.fov=60;cam.up.set(0,1,0)
   if(debugCam.free){const f=debugCam.free;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);cam.fov=f[6]||50;cam.updateProjectionMatrix();return}
   const aim=(e,yaw,pitch,fov)=>{
-   cam.position.copy(e)
-   const y=yaw+look.yaw,p=Math.max(-1.45,Math.min(1.45,pitch+look.pitch))
+   cam.position.copy(e);look.fov=fov
+   const y=look.heading=yaw+look.yaw,p=Math.max(-1.45,Math.min(1.45,pitch+look.pitch))
    cam.lookAt(e.x+Math.sin(y)*Math.cos(p),e.y+Math.sin(p),e.z+Math.cos(y)*Math.cos(p))
-   cam.fov=Math.min(100,fov*look.dist**.4)
+   cam.fov=lens(fov,look.dist)
   }
   if(mode==='booth'){
-   const c=station.console
-   aim(V(c.x,P+1.66,c.z+.06),pi+.3,-.34,76)
+   // The operator's own eyes, at the desk or out on foot.
+   const o=s.op,off=Math.min(1,Math.hypot(o.x-station.console.x,o.z-station.console.z)/.9)
+   aim(V(o.x,o.y+1.66,o.z+.06*(1-off)),pi+.3,-.34+.26*off,76)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)]
-   aim(V(me.x,P+1.64,me.z),me.side?pi:0,-.2,74)
+   aim(V(me.x,(me.y??P)+1.64,me.z),me.side?pi:0,-.2,74)
   }else if(mode==='station'){
    aim(V(station.rear+.45,P+2.05,-5.3),pi/2-.72,-.17,74)
   }else if(mode==='lift'){
@@ -1127,6 +1121,7 @@ export function view(canvas){
  }
 
  // ---- Drawing.
+ let exitOpen=0,doorOpen=0
  const focus=V(),ridgeTop=building.ridge
  let adapt=1
  function draw(s,role,ui={}){
@@ -1169,7 +1164,7 @@ export function view(canvas){
     // ENABLE flashes once every restraint is verified, steady while held.
     const q=s.panels[id],mix=1-Math.exp(-ms/45)
     setPressed(pp.estop,q.estop,mix);setPressed(pp.enable,q.enable,mix)
-    setLamp(pp.enable,lit[id]||s.enableWanted(id)&&blink)
+    setLamp(pp.enable,!s.gremlins.lamps[id]&&(lit[id]||s.enableWanted(id)&&blink))
     if(pp.knob)setTurn(pp.knob,q.airGates?-pi/4:pi/4,mix)
    }
    if(now>checkScreen.next){checkScreen.next=now+250;paintCheck(s)}
@@ -1179,9 +1174,9 @@ export function view(canvas){
   const door=stationGroup.children.find(c=>c.userData.door)?.userData.door
   // Trains.
   const detail=[1,1.2,1.5,1.85][post.level]
-  for(const f of riderPool.values())f.used=false
+  cast.begin()
   s.trains.forEach((tr,ti)=>{
-   const cars=trains[ti],off=trainOffset(s,tr),hidden=tr.phase==='course'
+   const cars=trains[ti],off=trainOffset(s,tr),hidden=tr.phase==='course',busy=cast.busy(s,tr)
    cars.forEach((c,k)=>{
     c.car.visible=!hidden
     if(hidden)return
@@ -1191,77 +1186,27 @@ export function view(canvas){
     c.seats.forEach((sc,i)=>{
      const x=tr.seats[k*SEATS+i],p=x.p
      // The restraint (h 0 up, 1 down) and the belt.
-     const turn=vestTurn(x,p)
-     sc.pose(turn,x)
+     const turn=vestTurn(x)
+     sc.turned=turn;sc.pose(turn,x)
      const far=cam.position.distanceTo(focus.set(m.elements[12],m.elements[13],m.elements[14]))*detail
      if(!p||far>110||p.state==='leave'||p.state==='board')return
-     const f=riderFig(p.id,sc.seat)
-     dress(f,p.id,far)
-     const riding=p.state==='riding'&&tr.phase!=='station'
-     const g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
-     poseRider(f,{p,ticket:p.id,t,bar:x.h,turn,harness:imHarness,walk:0,g,look:riding?0:.12*Math.sin(t*.73+p.id),floorOffset:0,standTravel:0,
-      lean:0,squint:riding&&tr.phase==='drop'?.8:0,moving:false,phase:0,swing:riding?.03*Math.sin(t*3+i):0,kick:.02})
-     react(f,p,t,0,riding&&tr.phase==='drop'?1:0,0)
-     f.root.visible=!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick)
+     cast.rider(p,x,k*SEATS+i,sc.seat,turn,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick),busy)
     })
    })
   })
-  for(const [k,f] of riderPool)if(!f.used){f.root.visible=false;f.root.removeFromParent();riderPool.delete(k);freeRiders.push(f)}
-  // Guests off the train.
-  for(const f of pool.values())f.used=false
-  const place=(p,x,y,z,heading,moving,phase)=>{
-   if(Math.hypot(x-cam.position.x,z-cam.position.z)>80)return
-   const f=fig(p.id,lookFor(p.id,p))
-   dress(f,p.id,cam.position.distanceTo(focus.set(x,y+1.3,z))*detail)
-   react(f,p,t)
-   f.root.position.set(x,y,z);f.root.rotation.y=heading
-   if(moving)walkPose(f,phase,p.assistance?.7:1,{look:.1*Math.sin(t*1.1+p.id)})
-   else standPose(f,t,p.id)
+  cast.endRiders()
+  // The exit gate in the fence swings away from people walking out.
+  {
+   const e=station.exitGate,by=[...s.walkers,s.op,...s.crews].some(p=>Math.abs(p.x-e.x)<.75&&p.z>station.fenceZ-1&&p.z<station.fenceZ+.7)
+   exitOpen+=((by?1:0)-exitOpen)*(1-Math.exp(-ms/(by?160:420)));exitGate.rotation.y=-1.35*smooth(exitOpen)
+   const at=booth.x0,through=Math.abs(s.op.x-at)<.85&&Math.abs(s.op.z-(booth.z0+.6))<.7
+   doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?170:500)));if(door)door.rotation.y=-1.5*smooth(doorOpen)
   }
-  for(const p of s.line?.people||[]){const q=queuePath.at(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi))}
-  for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading,p.v>.05,(p.d*3.1)%(2*pi))}
-  const yAt=levelAt
-  for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0,!!p.path?.length,(t*4.4+p.id)%(2*pi))
-  for(const p of s.walkers)place(p,p.x,yAt(p.x,p.z),p.z,p.heading??0,!!p.path?.length,(t*4.4+p.id)%(2*pi))
-  for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
-  // Crew: the attendants and the operator at the console.
-  crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
-  s.crews.forEach((c,i)=>{
-   const f=crewFigs[i]
-   f.root.visible=!(Math.max(0,s.playerCrew)===i&&mode==='platform')
-   dress(f,undefined,cam.position.distanceTo(focus.set(c.x,P+1.3,c.z))*detail)
-   f.root.position.set(c.x,P,c.z)
-   const signalling=!!c.signal,acting=!!c.action
-   // A hand on a wall panel's button, in the attendant's own space; holding
-   // ENABLE they face the panel, the other arm still up for the booth.
-   const on=c.holding?{id:c.holding,button:'enable'}:acting&&c.action.kind==='panel'?c.action:null
-   const turnTo=on||c.path.length?c.heading:signalling?Math.atan2(station.console.x-c.x,station.console.z-c.z):c.heading
-   f.root.rotation.y=turnTo
-   let pressAt
-   if(on){
-    const a=station.panels[on.id].at,out=on.id.startsWith('front')?-.04:.04,dx=a.x+out-c.x,dz=a.z-c.z,sn=Math.sin(turnTo),cs=Math.cos(turnTo)
-    pressAt=V(dx*cs-dz*sn,on.button==='estop'?panelY+.09:on.button==='enable'?panelY-.06:panelY-.228,dx*sn+dz*cs)
-   }
-   crewPose(f,{pressAt,reach:acting&&!on?smooth(c.action.t/.25):0,seat:acting&&c.action.kind==='check'?0:-1,swing:c.path.length?Math.sin(t*7):0,stride:c.path.length?1:0,
-    signal:signalling?(c.signal==='clear'?'clear':'stop'):'',signalT:t-(c.signalAt??0)},t)
-  })
-  const op=station.console
-  opFig.root.visible=mode!=='booth'
-  dress(opFig,undefined,cam.position.distanceTo(focus.set(op.x,P+1.3,op.z))*detail)
-  opFig.root.position.set(op.x,P,op.z+.06);opFig.root.rotation.y=pi
-  crewPose(opFig,{reach:.4,seat:-1},t)
-  techFig.root.visible=s.transfer.enabled&&mode!=='transfer'
-  if(techFig.root.visible){
-   const q=s.transfer,x=transferSpot.x-.1,z=transferSpot.z-.62+storageZ*s.table.pos
-   dress(techFig,undefined,cam.position.distanceTo(focus.set(x,deckY+1.3,z))*detail)
-   techFig.root.position.set(x,deckY,z);techFig.root.rotation.y=0
-   const on=['move','forward','reverse'].find(k=>q[k]),[bx,by]=on?tpanel.spot(on):[0,0]
-   crewPose(techFig,{pressAt:on?V(transferSpot.x-bx/1000-x,transferSpot.y+by/1000-deckY,transferSpot.z-.05+storageZ*s.table.pos-z):undefined,reach:0,seat:-1},t)
-  }
+  cast.draw(s,t,{mode,trains,ui})
   // Cubbies: guests' bags.
   bags.forEach(m=>{m.visible=false})
   {const n=[0,0,0];for(const b of s.binItems){const r=b.row??0,k=n[r]++;if(k<8)bags[cubbySlots.findIndex((q,i)=>q.row===r&&i%8===k)].visible=true}}
-  panel.update(s,ui)
+  panel.update(s,ui);cctv.update(s,mode)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='follow'||mode==='hold'||mode==='lift'
   followShadow(sun,wide?V(cam.position.x*.3,10,0):V(cam.position.x-2,cam.position.y,cam.position.z),wide?90:26)
@@ -1293,7 +1238,11 @@ export function view(canvas){
    if(P0.airGates&&id===me.panel)tryAt(P0.at.x+out,P+panelY-.228,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
   }
   const st=s.stationTrain
-  if(st)for(const k of crewSeats(me))tryAt(rowOffset(Math.floor(k/SEATS))+seatX+.25,P+1.17,seatZ(k%SEATS),{kind:'check',k})
+  if(st)for(let k=0;k<CARS*SEATS;k++){
+   const x=st.seats[k],mine=crewSeats(me).includes(k),kind=x.stuck&&!s.locked?'lever':mine?x.dirty&&!x.p?'clean':'check':null
+   if(kind)tryAt(rowOffset(Math.floor(k/SEATS))+seatX+(kind==='lever'?-.2:.25),P+1.17,seatZ(k%SEATS),{kind,k})
+  }
+  s.lanes.forEach((l,r)=>{for(const w of l.slice(0,SEATS+2))tryAt(w.x,P+1.25,w.z,{kind:'measure',k:{r,id:w.id}})})
   return best
  }
 
@@ -1301,18 +1250,28 @@ export function view(canvas){
   draw,cam,renderer,panel,
   setMode(m){mode=m;look.yaw=look.pitch=0;look.dist=1},
   get mode(){return mode},
-  get yaw(){return look.yaw},
+  get heading(){return look.heading??0},
+  walk:{stairX:tw.stairX,stairY:tw.stairY},
   setSeat(i){seatPick=i},
   setTrain(i){followTrain=i},
   set steady(on){steady=on},
-  drag(dx,dy){look.yaw-=dx*.004;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003))},
-  zoom(k){look.dist=Math.max(.3,Math.min(2.5,look.dist*k))},
+  // Zoomed in, the same drag turns the view less.
+  drag(dx,dy){const k=look.fov?cam.fov/look.fov:1;look.yaw-=dx*.004*k;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003*k))},
+  // Toward the pointer (nx, ny from -1 to 1): what is under it stays there.
+  zoom(k,nx=0,ny=0){
+   const was=look.dist;look.dist=Math.max(look.fov?.01:.07,Math.min(2.5,was*k))
+   if(!look.fov)return
+   const side=d=>{const h=Math.tan(lens(look.fov,d)*pi/360);return [Math.atan(nx*h*cam.aspect),Math.atan(ny*h)]},[a,b]=side(was),[c,d]=side(look.dist)
+   look.yaw-=a-c;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch+b-d))
+  },
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
   // The desk under the pointer (operator, booth view).
   pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
   // The transfer panel's operator under the pointer.
-  pickTransfer(nx,ny){return mode==='transfer'?tpanel.pick(nx,ny,cam):null},
+  pickTransfer(nx,ny){return mode==='transfer'||mode==='booth'?tpanel.pick(nx,ny,cam):null},
+  pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny):null},
+  toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,
   debug:{trains,scene,world,cam:debugCam}
  }

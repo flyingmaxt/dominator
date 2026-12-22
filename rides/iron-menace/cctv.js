@@ -1,0 +1,132 @@
+// The booth's counters and the camera monitor (the player): a plain wood
+// desk either side of the console, and on the right a computer monitor with
+// four pictures: the lift, the brake run and two in the station. The feeds
+// are real second views of the scene, drawn one at a time at a camera's own
+// slow rate. Where each camera hangs, its lens and the recorder's captions
+// are estimates.
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {P,at,zones} from './track.js'
+import {station} from './platform.js'
+
+const V=(...a)=>new T.Vector3(...a)
+export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
+ const {x0,x1}=booth,con=station.console,z=con.z-.52
+ // ---- Wood: planks with a clear coat gone dull, two-by-four legs.
+ const grain=canvasTex(512,128,(c,w,h)=>{
+  c.fillStyle='#a97c4c';c.fillRect(0,0,w,h)
+  for(let k=0;k<4;k++){c.fillStyle=['#ad8050','#a2743f','#b18556','#a67947'][k];c.fillRect(0,k*32,w,31)
+   for(let i=0;i<26;i++){const y=k*32+Math.random()*31;c.strokeStyle=`rgba(94,58,24,${.08+Math.random()*.2})`;c.lineWidth=.6+Math.random()*1.3;c.beginPath();c.moveTo(0,y);for(let x=0;x<=w;x+=32)c.lineTo(x,y+Math.sin(x*.012+i)*2.4);c.stroke()}
+   for(let i=0;i<2;i++){c.fillStyle='rgba(80,46,18,.55)';c.beginPath();c.ellipse(Math.random()*w,k*32+8+Math.random()*16,5,2.6,0,0,7);c.fill()}
+   c.fillStyle='rgba(50,28,10,.75)';c.fillRect(0,k*32+31,w,1)}
+ },true)
+ const wood=new T.MeshStandardMaterial({map:grain,roughness:.58}),post=M(0xb58a58,.75,0,null),black=M(0x17181a,.5,.2,null),grey=M(0x3a3d40,.5,.3,null)
+ const slab=(a,b,y,d=.5,t=.034)=>{const o=new T.Mesh(new T.BoxGeometry(b-a,t,d),wood);o.position.set((a+b)/2,y,z);o.castShadow=o.receiveShadow=true;const uv=o.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(b-a)/1.1,uv.getY(i)*(i>=8&&i<16?1:.1));g.add(o);return o}
+ const top=P+.86,sides=[[con.x-.51-.54,con.x-.505],[con.x+.505,x1-.065]]
+ for(const [a,b] of sides){
+  slab(a,b,top);slab(a+.03,b-.03,P+.3,.4,.02)
+  B(g,post,(a+b)/2,top-.055,z+.215,b-a-.02,.075,.036);B(g,post,(a+b)/2,top-.055,z-.215,b-a-.02,.075,.036)
+  for(const x of [a+.035,b-.035])for(const k of [-.2,.2])B(g,post,x,(P+top-.017)/2,z+k,.042,top-P-.034,.085)
+ }
+ // ---- Left: the maintenance phone, the log on a clipboard, a radio-free
+ // desk otherwise; a cup.
+ {
+  const [a]=sides[0],y=top+.017
+  const phone=new T.Group();phone.position.set(a+.15,y,z-.1);phone.rotation.y=.25;g.add(phone)
+  const body=new T.Mesh(new RoundedBoxGeometry(.17,.045,.2,3,.012),black);body.position.y=.028;body.rotation.x=.16;phone.add(body)
+  const ear=new T.Mesh(new RoundedBoxGeometry(.05,.04,.2,3,.014),black);ear.position.set(-.055,.066,0);ear.rotation.x=.16;phone.add(ear)
+  for(let r=0;r<4;r++)for(let k=0;k<3;k++)B(phone,0xc9cbc8,.012+k*.022,.056-.0036*(r*2-3),-.03+r*.022,.014,.006,.012,{shadow:false})
+  const log=canvasTex(180,240,(c,w,h)=>{c.fillStyle='#f3f1e9';c.fillRect(0,0,w,h);c.fillStyle='#222';c.font='bold 13px Arial';c.textAlign='center';c.fillText('IRON MENACE',w/2,20);c.font='10px Arial';c.fillText('OPERATOR LOG',w/2,34);c.strokeStyle='#9aa';for(let y=48;y<h-8;y+=14){c.beginPath();c.moveTo(10,y);c.lineTo(w-10,y);c.stroke()}for(const x of [48,120]){c.beginPath();c.moveTo(x,42);c.lineTo(x,h-10);c.stroke()}c.strokeStyle='#26418f';for(let y=58;y<150;y+=14){c.beginPath();for(let x=14;x<w-20;x+=5)c.lineTo(x,y-3+Math.random()*5-2);c.stroke()}})
+  const board=new T.Group();board.position.set(a+.4,y,z+.06);board.rotation.y=-.12;g.add(board)
+  B(board,0x6b4a2c,0,.004,0,.23,.006,.32);const sheet=new T.Mesh(new T.PlaneGeometry(.21,.28),new T.MeshStandardMaterial({map:log,roughness:.9}));sheet.rotation.x=-Math.PI/2;sheet.position.set(0,.0085,.012);board.add(sheet);B(board,0xb9bcbe,0,.014,-.15,.1,.016,.03)
+ }
+ // ---- Right: the monitor, keyboard and mouse.
+ const [r0,r1]=sides[1],mon=new T.Group();mon.position.set((r0+r1)/2+.02,top+.017,z-.08);g.add(mon)
+ mon.rotation.y=Math.atan2(con.x-mon.position.x,con.z+.1-mon.position.z)*.8
+ const Wm=.55,Hm=.315,my=.3
+ B(mon,black,0,.006,-.02,.24,.012,.17);B(mon,black,0,.13,-.05,.06,.25,.03)
+ const head=new T.Group();head.position.set(0,my,0);head.rotation.x=-.1;mon.add(head)
+ const shell=new T.Mesh(new RoundedBoxGeometry(Wm+.026,Hm+.034,.04,3,.008),black);shell.position.set(0,-.004,-.022);shell.castShadow=true;head.add(shell)
+ {
+  const kb=new T.Mesh(new RoundedBoxGeometry(.4,.018,.14,2,.006),grey);kb.position.set(-.06,.011,.21);mon.add(kb)
+  for(let r=0;r<5;r++)B(mon,0x222426,-.06,.022,.16+r*.024,.38,.005,.018,{shadow:false})
+  const mouse=new T.Mesh(new T.SphereGeometry(.03,14,8),black);mouse.scale.set(1,.55,1.7);mouse.position.set(.2,.012,.2);mon.add(mouse)
+ }
+ // ---- The feeds.
+ const lift=at(zones.chain[0]+10)
+ const cams=[
+  {name:'LIFT',eye:V(lift.x-13.5,P+4.4,-4.6),aim:V(lift.x+9,P+9.5,0),fov:52},
+  {name:'BRAKE RUN',eye:V(-21.6,P+4.6,3.9),aim:V(-43,P+2.6,-.4),fov:46},
+  {name:'STATION LOAD',eye:V(station.front-.7,P+2.35,-4.9),aim:V(-2.6,P+.6,-1.2),fov:74},
+  {name:'STATION UNLOAD',eye:V(station.rear+.35,P+2.35,2.9),aim:V(1.4,P+.7,.2),fov:74}
+ ]
+ const FW=384,FH=216,lens=new T.PerspectiveCamera(50,FW/FH,.15,260)
+ const feeds=cams.map((c,i)=>{
+  const target=new T.WebGLRenderTarget(FW,FH,{samples:0});target.texture.colorSpace=T.SRGBColorSpace
+  const mesh=new T.Mesh(new T.PlaneGeometry(Wm/2-.002,Hm/2-.002),new T.MeshBasicMaterial({map:target.texture,toneMapped:false}));head.add(mesh)
+  return {...c,target,mesh,drawn:-9,i}
+ })
+ const osd=document.createElement('canvas');osd.width=1024;osd.height=576
+ const osdTex=new T.CanvasTexture(osd);osdTex.colorSpace=T.SRGBColorSpace
+ const over=new T.Mesh(new T.PlaneGeometry(Wm,Hm),new T.MeshBasicMaterial({map:osdTex,transparent:true,toneMapped:false,depthWrite:false}));over.position.z=.0022;head.add(over)
+ let full=-1,stamp='',next=0,turn=0
+ function layout(){
+  for(const f of feeds){
+   const big=full===f.i;f.mesh.visible=full<0||big
+   f.mesh.scale.setScalar(big?2:1);f.mesh.position.set(big?0:(f.i%2?1:-1)*Wm/4,big?0:(f.i<2?1:-1)*Hm/4,.0008)
+  }
+ }
+ layout()
+ const clock=s=>{const h=s.hour??12,q=Math.floor(h*3600);return [Math.floor(q/3600)%24,Math.floor(q/60)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}
+ function captions(s,lost){
+  const key=clock(s)+full+lost;if(key===stamp)return;stamp=key
+  const c=osd.getContext('2d'),W=1024,H=576;c.clearRect(0,0,W,H)
+  c.textBaseline='alphabetic';c.shadowColor='#000';c.shadowBlur=4
+  for(const f of feeds){
+   if(full>=0&&full!==f.i)continue
+   const x=full<0&&f.i%2?W/2:0,y=full<0&&f.i>1?H/2:0,w=full<0?W/2:W,h=full<0?H/2:H
+   if(lost===f.i){c.shadowBlur=0;c.fillStyle='#10131a';c.fillRect(x+2,y+2,w-4,h-4);c.fillStyle='#d8dde2';c.font='bold 30px Consolas, monospace';c.textAlign='center';c.fillText('NO VIDEO',x+w/2,y+h/2);c.shadowBlur=4}
+   c.fillStyle='#fff';c.font='bold 22px Consolas, monospace';c.textAlign='left';c.fillText('CAM '+(f.i+1)+'  '+f.name,x+14,y+h-16);c.textAlign='right';c.fillText(stamp.slice(0,8),x+w-14,y+30)
+  }
+  c.shadowBlur=0;if(full<0){c.fillStyle='#000';c.fillRect(W/2-2,0,4,H);c.fillRect(0,H/2-2,W,4)}
+  osdTex.needsUpdate=true
+ }
+ const seen=V(),from=V()
+ function update(s,mode){
+  // Only while someone is close enough to read it and looking its way.
+  over.getWorldPosition(seen);from.copy(seen).sub(cam.position);const d=from.length()
+  const live=d<4.5&&from.dot(cam.getWorldDirection(V()))>d*.45&&s.desk.power
+  head.visible=true;over.visible=true
+  for(const f of feeds)f.mesh.material.color.setScalar(s.desk.power?1:0)
+  if(!live)return
+  const lost=s.gremlins?.camera?s.gremlins.camera.n:-1
+  captions(s,lost)
+  const now=performance.now();if(now<next)return
+  next=now+(full<0?55:90)
+  let f=full<0?feeds[turn++%4]:feeds[full];if(f.i===lost)return
+  lens.position.copy(f.eye);lens.lookAt(f.aim);lens.fov=f.fov;lens.updateProjectionMatrix()
+  sky.position.copy(lens.position)
+  const auto=renderer.shadowMap.autoUpdate,due=renderer.shadowMap.needsUpdate,was=renderer.getRenderTarget(),hide=[head,g.userData.consoleTop].filter(o=>o?.visible)
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false
+  for(const o of hide)o.visible=false
+  renderer.setRenderTarget(f.target);renderer.render(scene,lens);renderer.setRenderTarget(was)
+  for(const o of hide)o.visible=true
+  renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=due
+  sky.position.copy(cam.position)
+ }
+ const ray=new T.Raycaster(),ndc=new T.Vector2()
+ // Click a picture for the whole screen, and again for all four.
+ function pick(nx,ny){
+  ray.setFromCamera(ndc.set(nx,ny),cam);const h=ray.intersectObject(over,false)[0]
+  if(!h||h.distance>4)return null
+  const i=(h.uv.x>.5?1:0)+(h.uv.y<.5?2:0)
+  return {kind:'cctv',i,label:full<0?'Camera '+(i+1)+' · '+cams[i].name.toLowerCase()+' · full screen':'All four cameras'}
+ }
+ function toggle(i){full=full<0?i:-1;stamp='';layout()}
+ // Small bullet cameras where the outdoor views come from.
+ for(const c of cams.slice(0,2)){
+  const o=new T.Group();o.position.copy(c.eye);o.lookAt(c.aim);world.add(o)
+  const b=new T.Mesh(new T.CylinderGeometry(.045,.045,.2,14),M(0xe4e5e2,.45,.1,null));b.rotation.x=Math.PI/2;b.position.z=-.16;o.add(b);B(o,0xe4e5e2,0,.055,-.12,.11,.012,.26)
+ }
+ return {update,pick,toggle,cams}
+}

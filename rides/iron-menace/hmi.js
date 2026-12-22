@@ -22,6 +22,18 @@ export const hmiButtons=[
  {page:4,action:'panelEnable',label:'ENABLE LOCAL PANEL',x:858,y:560,w:190,h:72},
  {page:4,action:'panelDisable',label:'DISABLE LOCAL PANEL',x:1062,y:560,w:192,h:72}
 ]
+// The station page's seat tiles and row headings: touching one marks it for
+// RELEASE and LOCK. B&M inverted coasters are described as opening a row or a
+// pair of rows from the console; a single seat, and the look of this block,
+// are a reconstruction.
+export const rowX=r=>392+(1-r)*179.4,tileY=i=>352+(i-3)*44.6
+const seatKeys=[...Array(CARS*SEATS).keys()].map(k=>{const r=Math.floor(k/SEATS),i=k%SEATS;return {page:1,action:'sel:'+r+':'+i,label:'Mark row '+(r+1)+' seat '+(i+1),x:rowX(r)-32,y:tileY(i)-19,w:64,h:38}})
+const rowKeys=[...Array(CARS).keys()].map(r=>({page:1,action:'sel:'+r,label:'Mark row '+(r+1),x:rowX(r)-40,y:162,w:80,h:30}))
+const releaseKeys=[
+ {page:1,action:'release',label:'RELEASE marked restraints',text:'RELEASE',x:404,y:572,w:124,h:58},
+ {page:1,action:'lock',label:'LOCK marked restraints',text:'LOCK',x:536,y:572,w:124,h:58}
+]
+hmiButtons.push(...seatKeys,...rowKeys,...releaseKeys)
 const arrows=[{step:-1,x:1196,y:120,w:66,h:200},{step:1,x:1196,y:436,w:66,h:200}]
 const inside=(b,x,y)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h
 export function hmiHit(u,v,page){
@@ -66,13 +78,14 @@ export function stateText(s){
  if(!st)return [s.trains.some(t=>t.phase==='advance')?'TRAIN ADVANCING TO STATION':'STATION EMPTY','on']
  if(d.mode==='auto'&&s.floorCmd===1&&s.floor<.995)return ['PLATFORM EXTENDING','on']
  if(!s.locked)return ['RESTRAINTS RELEASED · UNLOAD AND LOAD','on']
+ if(s.reopened)return ['RESTRAINT RELEASED · ROW '+[...new Set(st.seats.map((x,k)=>x.lock?0:Math.floor(k/SEATS)+1).filter(Boolean))].join(', '),'warn']
  if(!st.unlocked)return ['TRAIN IN STATION · RESTRAINTS LOCKED','on']
  return s.dispatchReady?['READY FOR DISPATCH','on']:['WAITING · '+(s.inhibits[0]||''),'on']
 }
 // Everything the screen shows, coarse enough to redraw only on a change.
 export function hmiStamp(s,page,ui){
  const S=s.sensed
- return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
+ return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
 }
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%24)+24)%24*3600);return [q/3600|0,(q/60|0)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}
@@ -80,8 +93,16 @@ const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%2
 export function drawHMI(g,w,h,s,page=0,ui={}){
  g.save();g.scale(w/SW,h/SH)
  g.fillStyle='#050607';g.fillRect(0,0,SW,SH)
- if(s.desk.power)paint(g,s,page,ui)
+ if(s.desk.power){if(s.time<s.screenBack)boot(g,s);else paint(g,s,page,ui)}
  g.restore()
+}
+// The panel PC coming back up after a restart.
+function boot(g,s){
+ const left=s.screenBack-s.time
+ g.textAlign='left';g.textBaseline='middle'
+ if(left>16){g.fillStyle='#c9ced2';g.font='22px Consolas, monospace';['Panel PC BIOS','Memory test OK','Fixed disk 0 ... OK','Starting operating system'].slice(0,1+Math.floor((24-left)/2)).forEach((t,i)=>g.fillText(t,40,60+i*34));return}
+ g.fillStyle='#0c3a68';g.fillRect(0,0,SW,SH);g.fillStyle='#fff';g.font='bold 34px Arial';g.textAlign='center';g.fillText(left>6?'Starting the visualization':'Connecting to the controller',SW/2,330)
+ g.font='20px Arial';g.fillText('The ride and the desk buttons are not affected',SW/2,380);g.strokeStyle='#fff';g.strokeRect(440,420,400,20);g.fillRect(442,422,396*Math.min(1,1-left/16),16)
 }
 function paint(g,s,page,ui){
  const S=s.sensed,d=s.desk,blink=Math.floor(s.time*2)%2===0
@@ -165,7 +186,7 @@ function paint(g,s,page,ui){
    ['BRAKE AIR',Math.round(S.air)+' psi',S.air<100?'bad':'on'],
    ['WIND',Math.round(S.wind)+' mph',S.wind>35?'bad':S.wind>25?'warn':'on'],
    ['TRAINS IN SERVICE',String(S.trains),'white'],
-   ['DISPATCH INTERVAL',s.lastDispatch>0?mmss(s.time-s.lastDispatch)+(s.lastInterval?'  (last '+mmss(s.lastInterval)+')':''):'--:--','white'],
+   ['TIME IN STATION',(S.parked!=null?mmss(S.parked):'--:--')+(s.lastInterval?'  (cycle '+mmss(s.lastInterval)+')':''),'white'],
    ['CYCLES TODAY',String(s.cycles),'white']]
   list.forEach(([l,v,c],i)=>row(24,y0+i*dy,280,l,v,c,.47))
   const cond=conditions(s),all=cond.every(c=>c[1])
@@ -192,12 +213,13 @@ function paint(g,s,page,ui){
   for(const side of [-1,1]){const o=S.frontGate==='closed';line(o?[[X(4.28),Z(0)],[X(4.28),Z(side*1.5)]]:[[X(4.28),Z(side*1.5)],[X(4.28)-side*0-46,Z(side*1.5)]],gc,8)}
   txt('FRONT GATE',798,Z(1.86),12,col.ink,'right')
   for(let r=0;r<CARS;r++){
-   const x=X((1-r)*1.95)-8
+   const x=rowX(r),marked=s.sel?.row===r&&s.sel.seat==null
    if(st)bevel(x-40,Z(-2.55),80,Z(2.55)-Z(-2.55),'#7d3a16')
-   txt('ROW '+(r+1),x,Z(-2.55)-14,14,col.ink,'center')
+   bevel(x-40,162,80,30,marked?col.blue:'#cfd4d7',marked);txt('ROW '+(r+1),x,177,14,marked?'#fff':col.ink,'center')
    for(let i=0;i<SEATS;i++){
-    const v=S.locks?.[r*SEATS+i],y=Z((i-3)*.72)
-    tag(x-32,y-19,64,38,S.locks?(i+1)+'':'',S.locks?v?'on':s.locked&&blink?'bad':'warn':'off',18)
+    const k=r*SEATS+i,v=S.locks?.[k],y=tileY(i)
+    tag(x-32,y-19,64,38,S.locks?(i+1)+'':'',S.locks?v?'on':S.open[k]||!blink?'warn':'bad':'off',18)
+    if(s.sel?.row===r&&(s.sel.seat==null||s.sel.seat===i)){g.strokeStyle=col.blue;g.lineWidth=5;g.strokeRect(x-32,y-19,64,38)}
    }
    // Air gates on the load side.
    const open=s.gates[r];tag(x-34,122,68,24,open>.98?'OPEN':open<.02?'CLOSED':'MOVING',open<.02?'on':'warn',12)
@@ -210,10 +232,17 @@ function paint(g,s,page,ui){
    txt(p.name,x+62,y+4,12,col.ink,'center')
    tag(x,y+14,124,20,e?'ENABLE HELD':need?'ENABLE':'NOT IN USE',e?'on':'off',12);tag(x,y+36,124,20,S.estops[k]?'E-STOP IN':'E-STOP OK',S.estops[k]?'bad':'on',12)
   }
+  // Opening what was locked: mark a row or a seat, hold HMI ENABLE, touch.
+  {
+   const why=s.releaseBlock,live=d.hmiEnable,can={release:!why&&s.selectedSeats.some(k=>!S.open[k]),lock:!!s.sel&&s.reopened&&s.selectedSeats.some(k=>S.open[k])}
+   bevel(172,560,496,82,col.field);txt('MARKED',182,578,12,col.dim);tag(182,592,212,28,s.selName,s.sel?'white':'off',16)
+   txt(why&&!can.lock?why:live?'TOUCH RELEASE OR LOCK':'HOLD HMI ENABLE, THEN TOUCH',182,632,11,why?col.dim:live?col.ink:blink?col.bad:col.ink,'left','bold',212)
+   for(const b of releaseKeys){const lit=live&&can[b.action];bevel(b.x,b.y,b.w,b.h,lit?b.action==='release'?col.warn:col.on:'#c3c8cb',!lit);txt(b.text,b.x+b.w/2,b.y+b.h/2,18,lit?b.action==='release'?col.ink:'#fff':can[b.action]?col.ink:'#7c868d','center')}
+  }
   field(828,72,438,576,'RESTRAINTS AND DISPATCH')
   const locks=S.locks,open=locks?locks.map((v,i)=>v?null:'R'+(Math.floor(i/SEATS)+1)+' S'+(i%SEATS+1)).filter(Boolean):[]
   row(842,122,410,'TRAIN',st?'TRAIN '+(st.id+1):'NONE',st?'warn':'off')
-  row(842,152,410,'LOCK COMMAND',s.locked?'LOCK':'RELEASE',s.locked?'on':'warn')
+  row(842,152,410,'LOCK COMMAND',s.reopened?'PART RELEASED':s.locked?'LOCK':'RELEASE',s.locked&&!s.reopened?'on':'warn')
   row(842,182,410,'LOCKED SENSED',locks?locks.filter(Boolean).length+' OF '+locks.length:'--',locks?open.length?'warn':'on':'off')
   row(842,212,410,'TWO-HAND CONTROL',d.dispatchL&&d.dispatchR?'BOTH':d.dispatchL?'LEFT':d.dispatchR?'RIGHT':'RELEASED',d.dispatchL||d.dispatchR?'on':'off')
   row(842,242,410,'SEQUENCE',s.sequence?s.floor>.64?'FLOOR FOLDING':s.floor>.3?'FLOOR RETRACTING':'GATE OPENING':'NOT ACTIVE',s.sequence?'on':'off')
@@ -325,7 +354,7 @@ function paint(g,s,page,ui){
   why('TRACK MOVE',s.moveBlock,394);why('TRAIN FORWARD',s.jogBlock(1),424);why('TRAIN REVERSE',s.jogBlock(-1),454);why('LEAVE TRANSFER MODE',s.transferSecure?null:'TRACK NOT HOME',484)
   const can=d.mode==='transfer'&&!s.latched&&!s.estopIn,live=can&&d.hmiEnable
   txt(!can?'SELECT TRANSFER MODE TO ENABLE THE PANEL':live?'TOUCH TO CHANGE CONTROL':'HOLD HMI ENABLE, THEN TOUCH',858,530,14,live||!can?col.dim:blink?col.bad:col.ink,'left','bold',396)
-  for(const b of hmiButtons){const on=b.action==='panelEnable'?!q.enabled:q.enabled,lit=live&&on;bevel(b.x,b.y,b.w,b.h,lit?col.blue:'#c3c8cb',!lit);const [a,...r]=b.label.split(' ');txt(a,b.x+b.w/2,b.y+25,17,lit?'#fff':'#7c868d','center');txt(r.join(' '),b.x+b.w/2,b.y+49,15,lit?'#fff':'#7c868d','center')}
+  for(const b of hmiButtons){if(b.page!==4)continue;const on=b.action==='panelEnable'?!q.enabled:q.enabled,lit=live&&on;bevel(b.x,b.y,b.w,b.h,lit?col.blue:'#c3c8cb',!lit);const [a,...r]=b.label.split(' ');txt(a,b.x+b.w/2,b.y+25,17,lit?'#fff':'#7c868d','center');txt(r.join(' '),b.x+b.w/2,b.y+49,15,lit?'#fff':'#7c868d','center')}
  }else{
   // Lists: alarms (state, coming and going) and the event log.
   const alarms=page===5

@@ -1,0 +1,117 @@
+// What breaks on Iron Menace over a day, what the control system does about
+// it and who puts it right. DOM-free; mixed into the ride like platform.js.
+//
+// The control system only reports what it can sense: a switch that does not
+// agree, an overload, a pressure. A dead lamp or a stuck gate is for the crew
+// to notice. Kinds, rates and repair times are game values built from how
+// two-train coasters are generally looked after; none is Iron Menace's own
+// record.
+import {radio,feed} from '../../engine/messages.js'
+import {CARS,SEATS,sensors,clamps,tyreSets} from './track.js'
+import {panelIds,station} from './platform.js'
+const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
+
+// per: how many an hour at the occasional setting. stop: 'estop' halts
+// everything where it is, true runs a controlled ride stop, false only
+// inhibits a dispatch. fix: seconds for maintenance. self: seconds until the
+// cause goes away by itself, leaving the operator to acknowledge. at: where
+// maintenance is seen working once the ride is stopped.
+export const faultKinds=[
+ {id:'air',per:.3,quiet:true,start(s){s.airTarget=86},text:'BRAKE AIR COMPRESSOR TRIPPED',stop:false,warn:true,fix:[110,220],done(s){s.airTarget=118},work:'The compressor tripped on its thermal switch. It is running again.',at:'bay'},
+ {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[120,260],work:'Overload reset, motor current is normal.',at:'lift'},
+ {id:'liftComm',per:.25,text:'LIFT DRIVE COMMUNICATION LOST',stop:'estop',self:9},
+ {id:'chain',per:.12,text:'CHAIN TENSION SWITCH',stop:true,fix:[150,280],work:'The take-up is back in its range.',at:'lift'},
+ {id:'hold',per:.2,text:'HOLD BRAKE NOT PROVEN OPEN',stop:true,fix:[100,220],work:'A switch on the holding brake was out of line.',at:'lift'},
+ {id:'floor',per:.3,text:'PLATFORM PROX FAULT',stop:false,fix:[70,160],work:'Mud on the floor switch, cleaned off.',at:'floor'},
+ {id:'frontGate',per:.2,text:'FRONT GATE CLOSED SWITCH',stop:false,fix:[60,140],work:'The gate switch bracket is tight again.',at:'floor'},
+ {id:'block',per:.25,make(s){const q=s.choose(sensors.filter(p=>p.x<6&&!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[90,200],work:'Gap reset on the block switch.',at:'brakes'},
+ {id:'clamp',per:.2,make(s){const q=s.choose(clamps);return {text:'CLAMP '+q.id+' NOT PROVEN CLOSED',part:q.id}},stop:true,fix:[100,220],work:'Valve swapped, the clamp proves closed.',at:'brakes'},
+ {id:'tire',per:.25,make(s){const q=s.choose(tyreSets.filter(q=>!q.crest));return {text:'DRIVE TIRE '+q.id+' OVERLOAD',part:q.id}},stop:true,fix:[80,190],work:'Tire pressure was low; pumped up and the overload is reset.',at:'brakes'},
+ {id:'pin',per:.12,text:'TRANSFER LOCK PIN PROX',stop:true,fix:[80,170],work:'The pins are home; the switch was loose.',at:'transfer'},
+ {id:'estopChain',per:.2,text:'E-STOP CIRCUIT DROPPED OUT',stop:'estop',latch:true,self:6},
+ {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
+ {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[80,180],work:'The wind gauge plug had water in it.',at:'lift'},
+ {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' LOCK PROX',seat:k,quiet:seatText(k)}},stop:false,fix:[70,150],work:'Seat switch adjusted.',at:'seat'},
+ // The crew's own to notice; nothing on the screen.
+ {id:'stuck',per:.45,seat:true,crew:true},
+ {id:'lamp',per:.25,crew:true},
+ {id:'airGate',per:.3,crew:true},
+ {id:'camera',per:.25,crew:true},
+ {id:'screen',per:.1,crew:true}
+]
+const total=faultKinds.reduce((n,k)=>n+k.per,0)
+export const faultMethods={
+ choose(l){return l[Math.min(l.length-1,Math.floor(this.random()*l.length))]},
+ fault(id){return this.faults.find(f=>f.id===id&&f.active)},
+ addFault(f){
+  if(this.fault(f.id))return
+  this.faults.push({active:true,at:this.time,cause:()=>false,...f})
+  this.alarm(f.text)
+  if(f.stop==='estop')this.halt(f.text,!!f.latch)
+  else if(f.stop)this.rideStop(f.text)
+ },
+ // One kind by name (the tests and the training drills use it too).
+ breakdown(id){
+  const k=faultKinds.find(k=>k.id===id);if(!k)return false
+  if(k.crew)return this.crewFault(k.id)
+  if(this.fault(k.id))return false
+  if(k.seat&&!this.stationTrain)return false
+  k.start?.(this)
+  this.addFault({...k,...k.make?.(this),needsTech:!!k.fix,endsAt:k.self?this.time+k.self:null,cause:()=>false})
+  const f=this.fault(k.id);if(k.self)f.cause=()=>this.time<f.endsAt
+  return true
+ },
+ crewFault(id){
+  const g=this.gremlins
+  if(id==='stuck'){
+   // The next train in: one seat will not let go when the rest are released.
+   const t=this.trains.find(t=>t.seats.some(x=>x.p?.state==='riding')&&t.phase!=='station');if(!t)return false
+   const ks=t.seats.map((x,k)=>k).filter(k=>t.seats[k].p&&!t.seats[k].out)
+   if(!ks.length)return false
+   t.seats[this.choose(ks)].stuck=true;return true
+  }
+  if(id==='lamp'){const free=panelIds.filter(k=>!g.lamps[k]);if(!free.length)return false;g.lamps[this.choose(free)]={until:this.time+300+this.random()*400};return true}
+  if(id==='airGate'){if(g.gate!=null)return false;g.gate={r:Math.floor(this.random()*CARS)};return true}
+  if(id==='camera'){if(g.camera)return false;g.camera={n:Math.floor(this.random()*4),until:this.time+90+this.random()*240};return true}
+  if(id==='screen'){if(this.screenBack>this.time)return false;this.screenBack=this.time+24;this.record('PANEL PC RESTART');radio(this,'Booth','The touchscreen has restarted itself. The desk buttons still work.');return true}
+  return false
+ },
+ faultStep(dt){
+  if(!this.faultRate||!this.run)return
+  if(this.random()>=this.faultRate*total*dt/3600)return
+  let u=this.random()*total
+  for(const k of faultKinds){u-=k.per;if(u<0){this.breakdown(k.id);return}}
+ },
+ // Maintenance answers the booth phone, works on it and clears the fault.
+ serviceStep(){
+  for(const f of this.activeFaults){
+   if(!f.needsTech)continue
+   if(f.callAt==null){
+    const [a,b]=f.fix??[90,240]
+    f.callAt=this.time;f.fixAt=this.time+a+(b-a)*this.random();f.hereAt=this.time+Math.min(45,(f.fixAt-this.time)*.4)
+    radio(this,'Booth','Maintenance to Iron Menace: '+f.text.toLowerCase()+'.')
+   }
+   if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
+   if(this.time>=f.fixAt){
+    f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
+    radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+': '+(f.work?f.work[0].toLowerCase()+f.work.slice(1):'fixed.')+' Acknowledge and restart when ready.')
+    this.record('MAINTENANCE CLEAR · '+f.text)
+   }
+  }
+  // Brake air bleeds away without the compressor; below 100 psi the ride stops.
+  this.airBase+=Math.max(-.22*this.stepDt,Math.min(1.1*this.stepDt,this.airTarget-this.airBase))
+  if(this.airBase<100&&this.run&&!this.stopping&&this.airTarget<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
+  const g=this.gremlins
+  for(const [k,l] of Object.entries(g.lamps)){
+   if(!l.told&&this.enableWanted(k)&&!this.panels[k].enable){l.told=true;feed(this,station.panels[k].name.toLowerCase()+' panel · the ENABLE lamp is burned out. The button still works; maintenance will bring a lamp.',{who:station.panels[k].side?'Exit':'Load'})}
+   if(this.time>l.until&&!this.enables[k])delete g.lamps[k]
+  }
+  if(g.camera&&this.time>g.camera.until)g.camera=null
+  // Seats closed after a hand release: looked at between trains.
+  for(const t of this.trains)t.seats.forEach((x,k)=>{
+   if(!x.out)return
+   x.outUntil??=this.time+260+this.random()*300
+   if(this.time>=x.outUntil&&!x.p){x.out=false;x.outUntil=null;feed(this,'Train '+(t.id+1)+' '+seatText(k).toLowerCase()+' · checked by maintenance and back in use.',{who:'Maintenance'})}
+  })
+ }
+}

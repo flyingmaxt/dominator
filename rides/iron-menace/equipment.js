@@ -30,7 +30,7 @@ export const transferPanel=[
  {id:'power',kind:'pilot',col:0,row:0,color:'green',label:'CONTROL\nPOWER'},
  {id:'enabled',kind:'pilot',col:1,row:0,color:'green',label:'TRANSFER\nENABLED'},
  {id:'estop',kind:'mush',col:2,row:0,label:'E-STOP'},
- {id:'move',kind:'black',col:1,row:1,label:'TRACK\nMOVE',hold:true,key:'W'},
+ {id:'move',kind:'black',col:1,row:1,label:'TRACK\nMOVE',hold:true,key:'Y'},
  {id:'select',kind:'sel',col:2,row:1,label:'RIDE  STORAGE',key:'Q'},
  {id:'reverse',kind:'black',col:1,row:2,label:'TRAIN\nREVERSE',hold:true,key:'Z'},
  {id:'forward',kind:'black',col:2,row:2,label:'TRAIN\nFORWARD',hold:true,key:'C'}

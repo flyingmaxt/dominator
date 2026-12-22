@@ -29,13 +29,15 @@ const defaultHarness={
 const seatFoot=V(),standFoot=V(),hangHand=V()
 export function poseRider(fig,o){
  const w=o.walk,harness=o.harness??defaultHarness
- fig.setVariant(lookFor(o.ticket,o.p))
+ if(o.size){fig.setVariant(o.size.variant);fig.root.scale.set(...o.size.scale)}else fig.setVariant(lookFor(o.ticket,o.p))
  const s=fig.height/1.75
  fig.mesh.visible=!o.hidden
  fig.root.position.set(0,(o.floorOffset??-.062)*w,.29+(o.standTravel||0)*w)
- const off=fig.root.position,shoulderY=fig.rest[6].y
+ // Seat space into the figure's own, whatever its size.
+ const off=fig.root.position,size=fig.root.scale,own=v=>v.sub(off).divide(size),shoulderY=fig.rest[6].y
  const held=o.prop
- fig.transitionTo(o.raise?'raise':held?'carrying':w>.995?(o.moving?'walk':'stand'):'sit',o.t,o.ticket,.28)
+ const does=o.hands?'sit:'+o.hands.L+o.hands.R:'sit'
+ fig.transitionTo(o.raise?'raise':held?'carrying':w>.995?(o.moving?'walk':'stand'):does,o.t,o.ticket,o.hands?.5:.28)
  fig.hold(held||null)
  if(fig.props)fig.props.obj.visible=!o.hidden
  if(w>.995){
@@ -46,11 +48,11 @@ export function poseRider(fig,o){
  }
  const thigh=fig.at('thigh.L').sub(fig.rest[0])
  const [hipY,hipZ]=harness.hip??[.946,.31],[footY,footZ]=harness.foot??[.47,.78]
- const seated=V(0,hipY-thigh.y,hipZ-thigh.z).sub(off)
+ const seated=own(V(0,hipY,hipZ)).setX(0).sub(thigh.clone().setX(0))
  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
  const legs={},arms={}
  for(const [k,d] of [['L',1],['R',-1]]){
-  seatFoot.set(d*(harness.feet??.13),footY,footZ).sub(off)
+  own(seatFoot.set(d*(harness.feet??.13),footY,footZ))
   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
   if(o.swing){
    seatFoot.z+=(o.swing+d*(o.kick||0))*(1-w)
@@ -63,14 +65,22 @@ export function poseRider(fig,o){
   // and the attendant's tug. Only the buckle hand lets go to thread it.
   const closed=smooth(((b?.bar??o.bar)-.67)/.28)
   const hold=Math.max(b?.reach||0,closed)*(1-w)
-  const on=hold*(1-attach*(buckleHand?1:0))
-  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge).sub(off)
-  const lap=V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614).sub(off)
+  // hands: what each is doing once the restraint is down: on its grip,
+  // resting on a thigh ('lap') or in the air ('up').
+  const want=o.hands?.[k]
+  if(want==='up'&&hold>.5){
+   const wave=.05*Math.sin(o.t*5.3+o.ticket+d)
+   arms[k]={hand:V(d*(.25+.03*Math.sin(o.ticket*3+d))*s+wave*.4,shoulderY+(.43+wave*.5)*s,(.1+.05*Math.sin(o.ticket+d))*s),fdir:V(-d*.08,1,.1),palm:V(-d*.35,0,1),elbow:V(d*.9,-.3,-.2),lift:.24,forward:.08,fingers:'open'}
+   continue
+  }
+  const on=want==='lap'?0:hold*(1-attach*(buckleHand?1:0))
+  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge);own(handle)
+  const lap=own(V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614))
   if(attach&&buckleHand){
    if(b.target){
     // Keep the actual grip centre on the tongue, not the wrist.
-    handle.lerp(b.target.clone().sub(off),attach)
-   }else lap.lerp(harness.tongue(b.belt).add(V(.066,.788,.648)).sub(off),attach)
+    handle.lerp(own(b.target.clone()),attach)
+   }else lap.lerp(own(harness.tongue(b.belt).add(V(.066,.788,.648))),attach)
   }
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)
   const rest=lap.lerp(hangHand,w)
@@ -82,7 +92,7 @@ export function poseRider(fig,o){
   const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),buckleHand?attach:0))
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis(d).applyAxisAngle(axisX,turn),
+  arms[k]={hand:handle,from:rest,rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis(d).applyAxisAngle(axisX,turn),
    palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
