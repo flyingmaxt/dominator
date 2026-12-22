@@ -147,8 +147,10 @@ export const faultMethods={
   for(const f of this.activeFaults)if(!f.needsTech&&!f.cause()&&!this.alarms.includes(f.text)){f.active=false;this.record('FAULT RESET · '+f.text)}
   if(this.faults.some(f=>!f.active))this.faults=this.faults.filter(f=>f.active)
   // Brake air bleeds away without the compressor; below 100 psi the ride stops.
-  this.airBase+=Math.max(-.8*this.stepDt,Math.min(1.1*this.stepDt,this.airTarget-this.airBase))
-  if(this.airBase<100&&this.run&&!this.stopping&&this.airTarget<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
+  // An empty receiver fills faster than a full one tops up.
+  const airTo=this.compressor?this.airTarget:0
+  this.airBase+=Math.max(-(this.compressor?.8:1)*this.stepDt,Math.min((this.airBase<90&&airTo>100?3:1.1)*this.stepDt,airTo-this.airBase))
+  if(this.airBase<100&&this.run&&!this.stopping&&airTo<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
   const g=this.gremlins
   for(const [k,l] of Object.entries(g.lamps)){
    if(!l.told&&this.enableWanted(k)&&!this.panels[k].enable){l.told=true;feed(this,station.panels[k].name.toLowerCase()+' panel · the ENABLE lamp is burned out. The button still works; maintenance will bring a lamp.',{who:station.panels[k].side?'Exit':'Load'})}

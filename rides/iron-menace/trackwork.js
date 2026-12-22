@@ -392,11 +392,12 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // In front of the station: plate either side out to the foot of the stairs.
  {
   const x1=stairX+.03,edge=(x,side)=>V(x,deckY-.06,side*stairIn)
-  plate(root,6.25,x1,-deckOut-.1,-stairIn,deckY);plate(root,3.82,6.65,stairIn,2.74,deckY);plate(root,6.65,x1,stairIn,deckOut+.1,deckY)
+  plate(root,6.25,x1,-deckOut-.1,-stairIn,deckY);plate(root,3.82,6.65,stairIn,2.74,deckY);plate(root,6.65,x1,stairIn,2.86,deckY);plate(root,6.91,x1,2.86,deckOut+.1,deckY)
   plate(root,3.82,6.25,-1.95,-stairIn,deckY)
   for(const [a,b,side] of [[3.85,x1,-1],[3.85,x1,1]]){B(root,frameM,(a+b)/2,deckY-.14,side*stairIn,b-a,.22,.06);strip(root,sAt(a),sAt(b),s=>edge(at(s).x,side),[-.62,side*.72],meshM,.4,.6)}
   for(const [a,b,side] of [[6.35,x1,-1],[6.85,x1,1]]){handrail(root,a,b,deckY,side*(deckOut+.07),{toe:-side,post:1.2});B(root,frameM,(a+b)/2,deckY-.17,side*(deckOut+.07),b-a,.28,.08)}
-  for(const x of [4.3,6.1,7.7])for(const side of [-1,1]){B(root,frameM,x,deckY-.2,side*2.35,.1,.18,2.2);B(root,frameM,x,(deckY-.3)/2,side*3.3,.14,deckY-.3,.14)}
+  // On the exit side the first two end at the block wall under the booth.
+  for(const x of [4.3,6.1,7.7])for(const side of [-1,1]){const z=side>0&&x<7?2.76:3.45;B(root,frameM,x,deckY-.2,side*(1.25+z)/2,.1,.18,z-1.25);B(root,frameM,x,(deckY-.3)/2,side*(z>3?3.3:2.76),.14,deckY-.3,.14)}
  }
  // ---- Lift stairs: wide flights both sides, one straight run from the end
  // of the deck up beside the lift, bending over only with the crest; galvanised

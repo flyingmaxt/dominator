@@ -23,6 +23,7 @@ const col={ground:'#b8bec3',field:'#d5d9dc',white:'#f4f5f5',ink:'#14191d',dim:'#
 export const hmiButtons=[
  {page:4,action:'panelEnable',label:'ENABLE LOCAL PANEL',x:858,y:560,w:190,h:72},
  {page:4,action:'panelDisable',label:'DISABLE LOCAL PANEL',x:1062,y:560,w:192,h:72},
+ {page:2,action:'brakeTest',label:'BRAKE TEST',x:962,y:602,w:292,h:40},
  {page:3,action:'liftOn',label:'ENABLE LIFT PANEL',x:384,y:510,w:188,h:52},
  {page:3,action:'liftOff',label:'DISABLE LIFT PANEL',x:384,y:570,w:188,h:52}
 ]
@@ -66,7 +67,8 @@ export function conditions(s){
   ['AIR GATES CLOSED',!st||!s.panels.backLoad.airGates&&!s.gates.some(g=>g>.02)],
   ...d.mode==='auto'?[]:[['PLATFORM RETRACTED',!st||s.floor<=.005]],
   ['LIFT CLEAR AND RUNNING',!S.blocks.lift&&!S.blocks.hold&&(s.liftRun||!s.run)],
-  ['WIND BELOW LIMIT',!s.inhibits.includes('HIGH WIND')]
+  ['WIND BELOW LIMIT',!s.inhibits.includes('HIGH WIND')],
+  ...s.supplyBlock?[[s.supplyBlock,false]]:[]
  ]
 }
 // What the system is waiting for, in one line.
@@ -79,6 +81,8 @@ export function stateText(s){
  if(s.crest.isolated)return ['LIFT DRIVES ISOLATED','warn']
  if(s.stopping)return ['RIDE STOPPING · TRAINS RUN TO NEXT BRAKE','warn']
  if(d.mode==='transfer')return [s.transfer.enabled?'TRANSFER · LOCAL PANEL HAS CONTROL':'TRANSFER · LOCAL PANEL NOT ENABLED','warn']
+ if(s.brakeTest)return ['BRAKE TEST RUNNING','warn']
+ if(!s.run&&s.supplyBlock)return ['RIDE STOPPED · '+s.supplyBlock,'warn']
  if(!s.run)return ['RIDE STOPPED · READY FOR RIDE START','warn']
  if(s.sequence)return [s.floor>.005?'DISPATCH SEQUENCE · PLATFORM RETRACTING':'DISPATCH SEQUENCE','on']
  const st=s.stationTrain
@@ -110,7 +114,7 @@ function boot(g,s){
  g.textAlign='left';g.textBaseline='middle'
  if(left>16){g.fillStyle='#c9ced2';g.font='22px Consolas, monospace';['Panel PC BIOS','Memory test OK','Fixed disk 0 ... OK','Starting operating system'].slice(0,1+Math.floor((24-left)/2)).forEach((t,i)=>g.fillText(t,40,60+i*34));return}
  g.fillStyle='#0c3a68';g.fillRect(0,0,SW,SH);g.fillStyle='#fff';g.font='bold 34px Arial';g.textAlign='center';g.fillText(left>6?'Starting the visualization':'Connecting to the controller',SW/2,330)
- g.font='20px Arial';g.fillText('The ride and the desk buttons are not affected',SW/2,380);g.strokeStyle='#fff';g.strokeRect(440,420,400,20);g.fillRect(442,422,396*Math.min(1,1-left/16),16)
+ g.font='20px Arial';g.fillText(s.coldBoot===s.screenBack?'The safety circuit has to be reset before the ride can start':'The ride and the desk buttons are not affected',SW/2,380);g.strokeStyle='#fff';g.strokeRect(440,420,400,20);g.fillRect(442,422,396*Math.min(1,1-left/16),16)
 }
 function paint(g,s,page,ui){
  const S=s.sensed,d=s.desk,blink=Math.floor(s.time*2)%2===0
@@ -299,6 +303,11 @@ function paint(g,s,page,ui){
   row(962,518,292,'STATION',S.blocks.station?'OCCUPIED':'CLEAR',S.blocks.station?'warn':'on',.42)
   row(962,550,292,'PLATFORM',S.floorDown?'RETRACTED':'NOT CLEAR',S.floorDown?'on':'warn',.42)
   row(962,582,292,'TRANSFER TRK',s.tableHome?'LOCKED':'NOT LOCKED',s.tableHome?'on':'bad',.42)
+  // The opening test: every fin and clamp once (a reconstruction).
+  {
+   const b=hmiButtons.find(b=>b.action==='brakeTest'),why=s.brakeTestBlock,now=s.brakeTestText([...magnets,...clamps].map(m=>m.id)),lit=!why&&!now&&d.hmiEnable
+   bevel(b.x,b.y,b.w,b.h,now?col.warn:lit?col.blue:'#c3c8cb',!lit&&!now);txt(now?'TESTING '+now:'BRAKE TEST',b.x+b.w/2,b.y+13,16,lit?'#fff':now?col.ink:'#7c868d','center');txt(now?'EVERY FIN AND CLAMP ONCE':why||(d.hmiEnable?'TOUCH TO START':'HOLD HMI ENABLE'),b.x+b.w/2,b.y+30,12,lit?'#fff':now?col.ink:'#7c868d','center','normal',b.w-10)
+  }
  }else if(page===3){
   field(14,72,700,576,'LIFT · CREST HOLD')
   const X=x=>66+(x-2)*8.1,Y=y=>622-y*9.6,pt=q=>{const p=at(q);return [X(p.x),Y(p.y)]}

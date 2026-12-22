@@ -342,8 +342,25 @@ No evacuation plan, photograph or report for Iron Menace was found, and nothing 
 - Who does what, the phone calls and every announcement's words. The platform crew is never on the phone or a radio (the player).
 - The times, all shortened: an evacuation takes three to five minutes here and would take far longer in life.
 - Nobody is evacuated while held at the edge or halfway out of the station; those places have no deck beside every row.
-- The microphone on the desk, the opening checks, and what the shift report lists.
+- The microphone on the desk and what the shift report lists.
 - How riders take it: uneasy when nobody talks to them, some of them frozen on the stairs until an attendant comes, some wobbly or cheering after a normal ride.
+
+### Opening and closing the ride
+
+Nothing found describes how Iron Menace, or any B&M coaster, is powered up, and no photograph of its control cabinets turned up. What the opening and closing rest on, read mostly as search extracts:
+
+- **From the player:** there are PLC cabinets under the station; one train spends the night in the maintenance bay and one in the station, so one is brought on in the morning and one taken off at night; at the start of a shift the platform floor is up and the second train's restraints are closed.
+- **Every morning, in general:** maintenance walks the track under lock and tag, then checks sensors, E-stops, brakes, wheels, restraints and the lift, runs empty trains, fills in a log, and both maintenance and operations sign before guests board ([Coaster101](https://www.coaster101.com/2024/01/31/coasters-101-daily-inspections/), [WCPO on Kings Island](https://www.wcpo.com/news/local-news/before-the-thrills-kings-islands-coasters-get-layers-of-inspections-including-a-daily-walk-through), [Attractions Near Me](https://www.attractionsnearme.co.uk/ride-safety/behind-the-screams-the-rigorous-daily-inspections-of-wooden-roller-coasters/), [Amusement Park Community](https://amusementparkcommunity.com/guides/roller-coaster-safety/), which gives three to five empty laps).
+- **What is in the cabinets:** one published coaster control system, not a B&M, has a PLC that runs the ride, the air compressor and the brakes, pressure switches that prove the brakes, and a variable speed drive for the chain ([Automation World](https://www.automationworld.com/article/technologies/plcs-pacs/roller-coaster-overhaul)).
+
+**Assumed:**
+
+- The room: a small block-walled one under the booth with its door beside the exit stairs. Five cabinets (main disconnect, PLC, lift drive, tire and floor drives, brake air), what each one feeds, their screens and lamps, and the compressor beside them.
+- The order they go on and off, 14 s for the PLC, 8 s for the lift drive, 5 s for the small drives, and brake air up to 100 psi in about half a minute. All shortened.
+- The brake test, one fin and one clamp after another, and its button on the HMI's BRAKE RUN page.
+- Four empty trains, two laps for each train. The lift check as two seconds of chain each way.
+- That the operator may switch the cabinets on and off. In life this may well be maintenance's work alone; in the game a phone call hands it to them.
+- Whose lock is on the main disconnect overnight, and every word on the phone.
 
 ### Sounds
 

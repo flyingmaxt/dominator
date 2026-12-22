@@ -453,7 +453,7 @@ export const platformMethods={
  },
  aside(r,side){return !r&&side?station.panels.frontUnload.spot:{x:rowOffset(r)-(r===CARS-1?1.35:.1),z:side?2.72:-2.7}},
  // The operator on foot by the booth's door, and no guest in the way.
- get operatorByDoor(){const o=this.op;return !!o&&Math.hypot(o.x-3.35,o.z-3.4)<1.5&&!this.walkers.some(w=>w.z>1.6&&w.z<4&&w.x>1.2&&w.x<4)},
+ get operatorByDoor(){const o=this.op;return !!o&&Math.abs(o.y-P)<.5&&Math.hypot(o.x-3.35,o.z-3.4)<1.5&&!this.walkers.some(w=>w.z>1.6&&w.z<4&&w.x>1.2&&w.x<4)},
  crewAI(c,st){
   if(c.action||c.path.length||c.holding)return
   // A guest is coming out of the row they stand in front of: out of the way.
@@ -468,12 +468,14 @@ export const platformMethods={
   // gates from the back load panel; close them behind the last new rider.
   const sw=this.panels.backLoad.airGates
   if(gates&&this.floor>.995&&!this.locked){
+   // Tried once before the ride opens.
+   const trial=!this.opened&&!this.opening.gates
    const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.visit&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
    // Nobody boards during the empty test cycles or while a train is being
    // evacuated.
    const toBoard=!this.evac&&!this.testing&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
-   if(!sw&&toBoard&&unloaded)return this.reachPanel(c,'backLoad','airGates')
-   if(sw&&!toBoard&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
+   if(!sw&&(toBoard||trial)&&unloaded)return this.reachPanel(c,'backLoad','airGates')
+   if(sw&&!toBoard&&!(trial&&this.gates.some(g=>g<.98))&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
   }
   if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
   if(!this.locked){if(!atPost)this.walk(c,home.x,home.z,station.panels[c.panel].watch);return}
@@ -493,6 +495,8 @@ export const platformMethods={
   // Nothing goes while a train is being evacuated, the pack is plugged in or
   // maintenance looks at a wheel.
   if(this.evac||this.rescue||this.visit){if(!atPost)this.walk(c,home.x,home.z,at0.watch);return}
+  // Closed for the day: nothing leaves any more.
+  if(this.shutdown){if(!atPost)this.walk(c,home.x,home.z,at0.watch);return}
   const id=c.panel,at=station.panels[id].spot
   if(dist(c,at)>.12){this.walk(c,at.x,at.z,station.panels[id].face);return}
   if(!this.enableWanted(id)||this.gateCmd.some(Boolean))return
@@ -622,8 +626,8 @@ export const platformMethods={
   ai.wait=.6+this.random()*.5
   // A train that has to be evacuated comes before everything else.
   if((this.evac||this.op.out||this.op.path?.length||this.activeFaults.some(f=>f.major))&&this.evacOperator())return
-  if(!d.power){this.turn('panelPower',true);ai.wait=1.4;return}
-  if(this.openingAI())return
+  if(!d.power){this.darkAI();return}
+  if(this.openingStops())return
   // Someone else's E-stop at the desk: the operator finds out why before
   // pulling it out. A wall E-stop is pulled out on the platform by whoever
   // pressed it; the booth waits.
@@ -639,10 +643,11 @@ export const platformMethods={
   // A STATION STOP: once it is safe there, RIDE START lets it go.
   if(this.stationHold){if(!this.stationStopIn&&!this.leaning){this.press('rideStart');ai.wait=1}return}
   if(this.crest.isolated&&!this.run){this.isolate(false);ai.wait=2;return}
+  if(this.openingAI()||this.closingAI())return
   if(d.mode!=='auto'){this.turnKey('mode','auto');return}
   if(d.bypass){this.turnKey('bypass',false);return}
   for(const k in d.keys)if(d.keys[k]){this.takeKey(k);return}
-  if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold'))this.press('rideStart');return}
+  if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold')){if(!this.supplyBlock)this.press('rideStart')}return}
   if(this.run&&!this.liftRun){this.press('liftStart');return}
   const st=this.stationTrain
   if(!st||st.v)return
@@ -658,7 +663,7 @@ export const platformMethods={
   if(this.openStuck())return
   const riders=st.seats.some(x=>x.p&&x.p.state==='riding')
   // An empty train still goes when riders wait behind it (and on test runs).
-  const send=this.testing||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
+  const send=this.testCycles>0||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
   const waiting=this.lanes.some(l=>l.length)||this.walkers.some(w=>w.state==='board')
   if(this.floor>.995&&this.locked&&!st.unlocked&&(riders||waiting||send)){this.press('unlockAll');ai.wait=2;return}
   // A weather hold: guests already seated are asked to step off.

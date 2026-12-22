@@ -5,6 +5,7 @@
 // in the air on the drop; who does what, and the crew's small habits, are
 // invented.
 import * as T from 'three'
+import {cabinets,cabinetSpot} from './power.js'
 import {Person,crewPose,crewVariant,gaitPose,idlePose,gaze,lookSized} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {dress,react} from '../../engine/appearance.js'
@@ -24,7 +25,7 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const turn=(a,b)=>((b-a+pi)%(2*pi)+2*pi)%(2*pi)-pi
 const noise=(a,b)=>{const q=Math.sin(a*91.7+b*47.3)*9871.37;return q-Math.floor(q)}
 
-export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
+export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
  // ---- Figures, pooled.
  const pool=new Map(),freeFigs=[],riderPool=new Map(),freeRiders=[]
  function fig(key,size){
@@ -347,7 +348,22 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
  }
 
  // ---- Maintenance at the transfer panel, and on a call.
+ let fieldAt=null
+ const cabinetIds=new Set(cabinets.map(c=>c.id))
  function panelTech(s,t,z0,hidden,hiddenTop){
+  // At the cabinets under the station: along the row, a hand on each switch.
+  if(s.field?.at&&cabinetIds.has(s.field.at)){
+   const to=cabinetSpot(s.field.at),mine=s.op.y<1&&Math.hypot(s.op.x-to.x,s.op.z-to.z)<.6
+   to.x+=.12;if(mine)to.x+=.62
+   if(!fieldAt||fieldAt.t>t||t-fieldAt.t>1)fieldAt={...to,t}
+   const far=to.x-fieldAt.x,dt=t-fieldAt.t;fieldAt.t=t;if(Math.abs(far)>.02)fieldAt.x+=Math.sign(far)*Math.min(Math.abs(far),1.3*dt)
+   dress(techFig,undefined,away(fieldAt.x,fieldAt.y,fieldAt.z));techFig.root.visible=true;techFig.root.position.set(fieldAt.x,fieldAt.y,fieldAt.z)
+   const m=motion(techFig,fieldAt.x,fieldAt.z,t,Math.abs(far)>.1?Math.sign(far)*pi/2:pi,8);techFig.root.rotation.y=m.h
+   if(m.v>.2){techFig.transitionTo('walk',t,1020,.3);return gaitPose(techFig,m.d,m.v,{})}
+   if(!s.field.press)return idlePose(techFig,t,1020)
+   const q=cabinet(s.field.press);return crewPose(techFig,{pressAt:V(fieldAt.x-q.x,q.y-fieldAt.y,fieldAt.z-q.z),reach:0,seat:-1},t)
+  }
+  fieldAt=null
   const near=Math.hypot(s.op.x-transfer.x,s.op.z-transfer.z-z0)<1.4
   const show=(on,x,y,z)=>{techFig.root.visible=on;if(on){dress(techFig,undefined,away(x,y,z));techFig.root.position.set(x,y,z);techFig.root.rotation.y=0};return on}
   if(s.crest.enabled){
@@ -407,12 +423,13 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
  const cheers=[['hair',''],['','hip'],null,null,null,null,null,null]
  return {
   opFig,crewFigs,pack,
+  get fieldAt(){return fieldAt},
   begin(){measured=0;for(const f of riderPool.values())f.used=false},
   // Seats someone's hands are on, by the train in the station.
   busy(s,tr){const b=new Set();if(tr===s.stationTrain)for(const c of s.crews)if(c.action?.kind==='check')b.add(c.action.k);return b},
   rider,fit,
   endRiders(){for(const [k,f] of riderPool)if(!f.used){f.root.visible=false;f.root.removeFromParent();riderPool.delete(k);freeRiders.push(f)}},
-  draw(s,t,{mode,trains,ui}){
+  draw(s,t,{mode,trains,ui,eyes=mode==='booth'}){
    for(const f of pool.values())f.used=false
    const place=(p,x,y,z,heading,o)=>{
     if(Math.hypot(x-cam.position.x,z-cam.position.z)>80)return
@@ -429,7 +446,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
    stick.visible=false;pack.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
    s.crews.forEach((c,i)=>attendant(s,c,i,t,trains,Math.max(0,s.playerCrew)===i&&mode==='platform'))
-   operator(s,t,mode==='booth',ui)
+   operator(s,t,eyes,ui)
    panelTech(s,t,transfer.shift(s),mode==='transfer',mode==='crest');onCall(s,t,mode==='crest')
   }
  }

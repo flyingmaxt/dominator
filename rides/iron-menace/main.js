@@ -18,6 +18,7 @@ import {at,carS,CARS,SEATS,RAIL,P,L,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
 import {step as walkStep,carry} from './walk.js'
 import {guestIssues} from './guests.js'
+import {cabinets,cabinetSpot} from './power.js'
 import {jobPanel} from './job.js'
 
 const id=k=>document.getElementById(k)
@@ -46,7 +47,7 @@ function startShift(job,over={}){
  roles.close();sound.start()
 }
 function afterRole(){
- page=0;ui.page=0;pending=null;reported=false;expandDesk(false);focusTablet(false);job.close()
+ page=0;ui.page=0;pending=null;stroll=null;reported=false;expandDesk(false);focusTablet(false);job.close()
  v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
  id('job').textContent=jobName[role]
  configureRole()
@@ -78,6 +79,8 @@ for(const m of views){const b=document.createElement('button');b.textContent=vie
 // has to be off the ride.
 function showView(m){
  if(role==='operator'&&m==='booth')return goDesk()
+ // Down to the cabinets: with the ride stopped, straight there.
+ if(role==='operator'&&m==='power'&&!sim.run&&!sim.inCabinets(sim.op)){letGo();Object.assign(sim.op,{...cabinetSpot(sim.nextSwitch?.at??'plc'),heading:Math.PI})}
  if(role==='operator'&&(m==='transfer'&&sim.desk.mode==='transfer'||m==='crest'&&!sim.run)){letGo();Object.assign(sim.op,{...walls[m].spot(),heading:0})}
  v.setMode(m);syncViews()
 }
@@ -89,6 +92,11 @@ const walls={
 // The one in reach.
 const atPanel=()=>Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<1})
 const pickWall=e=>{const w=role==='operator'&&atPanel(),c=w&&v.pickWall(w,...ndc(e,canvas));return c?{...c,wall:w}:null}
+// The switches in the electrical room, and the lock on the main.
+const pickCabinet=e=>role==='operator'&&sim.inCabinets(sim.op)?v.pickCabinet(...ndc(e,canvas)):null
+const cabinetName=k=>{const q=sim.supply;return k==='lock'?q.lock==='maintenance'?"Maintenance's lock and tag":q.lock?'Take your lock and tag off':'Lock and tag: hang them through the handle':cabinets.find(c=>c.id===k).name+' · '+(q[k]?'ON, switch off':'OFF, switch on')}
+// A few steps by itself to where a hand reaches, then what it came for.
+let stroll=null
 function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 
 // ---- Pointer: the console in the booth view, gates and seats on the platform.
@@ -102,6 +110,8 @@ canvas.addEventListener('pointerdown',e=>{
   if(c){down(c);drag={control:c};return}
   const q=pickWall(e)
   if(q){panelDown(q);drag={panel:q};return}
+  const b=pickCabinet(e)
+  if(b){stroll={to:cabinetSpot(b.id==='lock'?'main':b.id),then:()=>sim.throwSwitch(b.id)};return}
   const m=v.pickMonitor(...ndc(e,canvas))
   if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return}
   const hit=role==='attendant'?v.pickPlatform(sim,...ndc(e,canvas)):null
@@ -114,9 +124,9 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&!drag.control&&!drag.panel){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const c=role==='operator'&&!drag&&atDesk()?v.pick(...ndc(e,canvas),page):null
  const hit=role==='attendant'&&!drag?v.pickPlatform(sim,...ndc(e,canvas)):null
- const q=!drag?pickWall(e):null
+ const q=!drag?pickWall(e):null,b=!drag&&!q?pickCabinet(e):null
  const m=!drag&&!c?v.pickMonitor(...ndc(e,canvas)):null
- const text=c?controlName(c):q?panelLabel(q):hit?hitName(hit):m?m.label:''
+ const text=c?controlName(c):q?panelLabel(q):b?cabinetName(b.id):hit?hitName(hit):m?m.label:''
  canvas.classList.toggle('hot',!!text)
  const tip=id('tip');tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
@@ -333,7 +343,14 @@ function move(dt){
  }
  const ax=(a,b)=>Number(moves.has(a))-Number(moves.has(b)),f=ax('W','S'),r=ax('D','A')
  if(op)carry(sim,c)
+ if(!f&&!r&&op&&stroll){
+  const q=stroll,dx=q.to.x-c.x,dz=q.to.z-c.z,d=Math.hypot(dx,dz),k=Math.min(d,1.9*dt)
+  if(d>.04){const x=c.x,z=c.z;walkStep(sim,c,dx/d*k,dz/d*k,v.walk);c.stride=1;c.heading=Math.atan2(dx,dz);if(Math.hypot(c.x-x,c.z-z)<k*.2)stroll=null}
+  else{stroll=null;c.stride=0;c.heading=Math.PI;q.then()}
+  return
+ }
  if(!f&&!r){if(op)c.stride=0;return}
+ stroll=null
  if(!op)c.path.length=0
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
@@ -395,7 +412,7 @@ function paintAttendant(){
 }
 
 // ---- The microphone, the phone, the battery pack and the lists: job.js.
-const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs,volume:()=>+id('volume').value/100})
+const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs,volume:()=>+id('volume').value/100,walkTo:(to,then)=>{stroll={to,then}}})
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
@@ -497,9 +514,9 @@ function status(s){
  // Riders stranded or being walked off comes before everything else.
  const lead=job.guide();if(lead)[title,hint]=lead
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
- if(op&&!lead&&!atDesk()&&performance.now()>=noteUntil&&s.run)hint='Away from the desk (G goes back). '+hint
+ if(op&&!lead&&!atDesk()&&performance.now()>=noteUntil&&s.run&&!s.shutdown)hint='Away from the desk (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
- if(s.dayDone){title='Shift complete';hint='The last riders are off. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;job.report()}}
+ if(s.dayDone){title='Shift complete';hint=op?'The ride is locked out for the night. Open New shift for another.':'The last riders are off and the train is closed up. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;job.report()}}
  id('title').textContent=title;id('hint').textContent=hint
  const away=s.trains.find(t=>t.phase==='course')
  id('caption').hidden=!away

@@ -28,6 +28,8 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
+import {switchRoom} from './cabinets.js'
+import {room} from './power.js'
 import {fuse} from '../../engine/lod.js'
 import {makeWallPanel,panelY,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
@@ -53,8 +55,8 @@ import {drawCheck} from './checkscreen.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-export const views=['booth','platform','transfer','station','lift','hold','crest','brakes','bay','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'The edge',crest:'Lift panel',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const views=['booth','platform','transfer','power','station','lift','hold','crest','brakes','bay','offride','pov','follow']
+export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'The edge',crest:'Lift panel',brakes:'Brake run',transfer:'Transfer panel',power:'Cabinets',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 // Layout (metres), measured off the player's two front-row videos with the
 // lens fitted to the running rails, the seats and the platform's edge: a low
 // shed 9.5 m along the track, its track openings 5.9 m (brake-run face) and
@@ -94,6 +96,7 @@ export function view(canvas){
  const post=pipeline(renderer,scene,cam,{quality})
  const world=new T.Group();scene.add(world)
 
+ let boothLamp=null
  // ---- Materials and primitives.
  const paint={scale:.9,amount:.06,streak:.2,rough:.12,grime:[.45,.4,.34]}
  const mats=new Map()
@@ -339,9 +342,18 @@ export function view(canvas){
    if(z1===-pit)z1=-pitLow;if(z0===pit)z0=pitLow
    B(g,plinth,(x0+x1)/2,(deckTop-.3)/2,(z0+z1)/2,x1-x0,deckTop-.3,z1-z0)
   }
-  slabAt(sx0,sx1,sz0,-pit);slabAt(sx0,sx1,pit,sz1)
+  // Over the electrical room (cabinets.js) only the slab goes on, thinner.
+  const R=room,thin=(x0,x1)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,deckTop-R.ceil,R.z1-R.z0),painted);o.position.set((x0+x1)/2,(deckTop+R.ceil)/2,(R.z0+R.z1)/2);o.castShadow=o.receiveShadow=true;g.add(o)}
+  slabAt(sx0,sx1,sz0,-pit);slabAt(sx0,R.x0,pit,sz1);slabAt(R.x0,sx1,pit,R.z0);slabAt(R.x0,sx1,R.z1,sz1);thin(R.x0,sx1)
   // In front on the exit side: the booth's floor and the exit landing.
-  slabAt(sx1,station.stairs.exit.top[0],booth.z0,sz1)
+  {
+   const x=station.stairs.exit.top[0],d=R.door,head=1.92
+   slabAt(sx1,x,booth.z0,R.z0);slabAt(sx1,x,R.z1,sz1);thin(sx1,x)
+   // The block wall round the room's door, and the edge of the slab over it.
+   for(const [a,b] of [[R.z0,d.z0],[d.z1,R.z1]])B(g,plinth,(R.x1+x)/2,(deckTop-.3)/2,(a+b)/2,x-R.x1,deckTop-.3,b-a)
+   const edge=new T.Mesh(new T.BoxGeometry(x-R.x1,R.ceil-head,R.z1-R.z0),painted);edge.position.set((R.x1+x)/2,(R.ceil+head)/2,(R.z0+R.z1)/2);g.add(edge)
+   for(const [a,b] of [[R.z0,d.z0],[d.z1,R.z1]])B(g,plinth,(R.x1+x)/2,(head+deckTop-.3)/2,(a+b)/2,x-R.x1-.002,head-deckTop+.3,b-a)
+  }
   worldMapped(deck,1.2)
   // Along both sides of the channel a band of worn steel plate with a dark
   // red angle behind it; yellow lines run across the platform at its front
@@ -455,7 +467,8 @@ export function view(canvas){
    {a0:wz,a1:sz1-.06,y0:deckTop,y1:deckTop+2.4}])
   wall(g,false,sx1,-openZ,openZ,head,eave)
   // Under the deck, boards to the ground either side of the channel.
-  for(const x of [sx0,sx1])for(const [a,b] of [[sz0,-pitLow],[pitLow,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
+  // (On the lift side it leaves out the electrical room.)
+  for(const x of [sx0,sx1])for(const [a,b] of x===sx0?[[sz0,-pitLow],[pitLow,sz1]]:[[sz0,-pitLow],[pitLow,room.z0],[room.z1,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
   for(const [a,b] of [[sz0,-pit],[pit,sz1]])B(g,steelRed,sx0-.02,deckTop-.24,(a+b)/2,.2,.3,b-a)
   // The load side's outer wall: boards to rail height, open above to the
   // header, the gable over it.
@@ -788,7 +801,7 @@ export function view(canvas){
   top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
   g.userData.consoleTop=top;top.userData.keep=true
   cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam})
-  const lamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp)
+  const lamp=boothLamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp);boothLamp.userData.home=lamp.position.clone()
  }
  // ---- The front of the platform (the player; Wikipedia, Dive Coaster): a
  // two-leaf gate across the track in front of the front row, and between
@@ -992,6 +1005,9 @@ export function view(canvas){
   batch(g)
  }
 
+ // The electrical room under the booth: cabinets.js.
+ const cabs=switchRoom({world,M,B,beam,canvasTex,fuse})
+
  // What stands still in the station, joined by material; each gate and door
  // leaf by itself.
  const door=stationGroup.children.find(c=>c.userData.door).userData.door
@@ -1006,7 +1022,7 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const cast=makeCast({world,cam,post,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},deskMic:cctv.micTop})
+ const cast=makeCast({world,cam,post,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  // ---- What an evacuation needs: evacgear.js.
  const gear=makeEvacGear({world,M,cam,canvasTex,crest:lpanel,transfer:tpanel})
 
@@ -1068,6 +1084,10 @@ export function view(canvas){
   }else if(mode==='crest'){
    // Standing on the crest deck at the lift panel.
    aim(V(liftSpot.x-.12,tw.topY+1.62,2.62),.02,-.4,68)
+  }else if(mode==='power'){
+   // In front of the cabinets: the operator's own eyes, or from the door.
+   const o=s.op,own=role==='operator'&&o.y<1&&cabs.inside(o)
+   if(own)aim(V(o.x,o.y+1.62,o.z+.2),pi,-.22,74);else aim(V(6.25,room.floor+1.62,4.85),-pi/2-.55,-.12,72)
   }else if(mode==='bay'){
    aim(V(bay.x1-.9,deckY+2.5,bay.z1-1.5),-pi/2-.62,-.3,74)
   }else if(mode==='offride'){
@@ -1174,10 +1194,16 @@ export function view(canvas){
    const e=station.exitGate,by=[...s.walkers,s.op,...s.crews].some(p=>Math.abs(p.x-e.x)<.75&&p.z>station.fenceZ-1&&p.z<station.fenceZ+.7)
    exitOpen+=((by?1:0)-exitOpen)*(1-Math.exp(-ms/(by?160:420)));exitGate.rotation.y=-1.35*smooth(exitOpen)
    // The booth door swings out ahead of whoever comes to it from either side.
-   const through=[s.op,...s.crews].some(q=>Math.abs(q.x-booth.x0)<1.35&&Math.abs(q.z-(booth.z0+.6))<.62)
+   const through=[s.op,...s.crews].some(q=>Math.abs((q.y??P)-P)<.5&&Math.abs(q.x-booth.x0)<1.35&&Math.abs(q.z-(booth.z0+.6))<.62)
    doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?130:420)));door.rotation.y=1.5*smooth(doorOpen)
    }
-  cast.draw(s,t,{mode,trains,ui})
+  cast.draw(s,t,{mode,trains,ui,eyes:mode==='booth'||mode==='power'&&role==='operator'&&s.op.y<1&&cabs.inside(s.op)})
+  {
+   // The booth's lamp lights the room under it while the camera is in there.
+   const down=cabs.update(s,cam,ms,[s.op,cast.fieldAt]),h=boothLamp.userData.home
+   if(down)boothLamp.position.set(Math.max(room.x0+1,Math.min(room.x1-1,cam.position.x)),room.ceil-.25,4.35);else boothLamp.position.copy(h)
+   boothLamp.intensity=down?1.7:2.4
+  }
   {
    const e=s.packWork??s.evac,by=s.packWork?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
    gear.update(s,{cars:e&&trains[e.train],hand:()=>cast.pack.on?cast.pack:null,mine,t})
@@ -1260,6 +1286,7 @@ export function view(canvas){
   // The desk under the pointer (operator, booth view).
   pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
   // The operator of a maintenance panel under the pointer.
+  pickCabinet(nx,ny){return mode==='power'||mode==='booth'?cabs.pick(nx,ny,cam):null},
   pickWall(id,nx,ny){return mode===id||mode==='booth'?(id==='crest'?lpanel:tpanel).pick(nx,ny,cam):null},
   liftSpot,
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny)??cctv.pickThing(nx,ny):null},

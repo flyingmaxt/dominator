@@ -28,13 +28,15 @@ import {noteConduct} from '../../engine/conduct.js'
 import {P,L,marks,zones,chainOut,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
-import {guestMethods} from './guests.js'
+import {guestMethods,emptyStop} from './guests.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
 import {evacMethods,evacZone} from './evac.js'
 import {installRelease,releaseMethods} from './release.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
 import {dutyMethods,installDuty} from './duty.js'
+import {installPower,powerMethods} from './power.js'
+import {installDay,dayMethods} from './openclose.js'
 export {station,panelIds}
 export const ROWS=CARS
 export const holdTime=3          // shp.com: "Three-Second Hold"
@@ -72,10 +74,12 @@ export class IronMenace{
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
-  this.desk={power:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
+  this.desk={power:true,panelKey:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
    keys:{mode:false,bypass:false}}   // which keys stand in their switches; PANEL POWER's always does
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
-  this.floor=0;this.floorCmd=0        // front floor: 0 retracted, 1 extended
+  // A shift starts with the floor up in front of the train in the station and
+  // every restraint on the waiting train closed (the player).
+  this.floor=1;this.floorCmd=1        // front floor: 0 retracted, 1 extended
   this.faults=[];this.alarms=[]       // alarms: unacknowledged messages
   this.locked=true                    // restraint lock command (station)
   this.twoHand=0;this.lastDispatch=-1e9;this.parkedAt=0
@@ -87,11 +91,14 @@ export class IronMenace{
   this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
   // One train waits on the transfer section, right behind the station.
   Object.assign(this.trains[1],{s:marks.br2,phase:'br2Hold'})
+  for(const x of this.trains[1].seats)Object.assign(x,{h:emptyStop,past:true,sensed:true,buckled:true,belt:1})
   installEquipment(this)
   installPlatform(this)
   installDuty(this)
   installRelease(this)
   installUpkeep(this)
+  installPower(this)
+  installDay(this)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -111,7 +118,6 @@ export class IronMenace{
   const b=blocks.find(k=>k.id===id)
   return this.trains.find(t=>t.phase!=='storage'&&onBlock(t,b))||null
  }
- get testing(){return this.testCycles>0}
  // Rotations: the post changes hands with an empty train home and the
  // desk quiet.
  handover(role){
@@ -121,8 +127,10 @@ export class IronMenace{
   this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;this.releaseEnable(c)})
   this.desk.dispatchL=this.desk.dispatchR=this.desk.hmiEnable=false;this.ai.release=null
  }
- get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()}
- get dayDone(){return !!(this.closing&&this.closed&&this.postFree&&!this.walkers.length&&!this.lanes.some(l=>l.length))}
+ get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()&&this.opened&&!this.shutdown}
+ // The operator's day ends with the ride locked out; an attendant's with the
+ // station train closed up behind the last guest.
+ get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.lanes.some(l=>l.length)&&(this.shut||this.role==='attendant'&&this.shutdown&&this.closedUp))}
  get changeSafe(){return this.postFree}
  get holding(){return this.trains.find(t=>t.phase==='hold')||null}
  // The chain running fast to let the held train go, until it is off the chain.
@@ -160,7 +168,7 @@ export class IronMenace{
   const over=this.trains.find(t=>t.phase==='crest')
   return this.liftCalled?speeds.chain:over?Math.max(speeds.idle,over.v):speeds.idle
  }
- get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.desk.power&&!this.latched&&!this.estopIn&&!(this.stationHold&&this.trainIn('station')?.phase==='lift')}
+ get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.supply.ready.lift===1&&this.desk.power&&!this.latched&&!this.estopIn&&!(this.stationHold&&this.trainIn('station')?.phase==='lift')}
  // Any E-stop in: the desk's, the transfer panel's, the lift panel's or one of
  // the four on the station walls.
  get estopIn(){return this.desk.estop||this.transfer.estop||this.crest.estop||panelIds.some(k=>this.panels[k].estop)}
@@ -188,6 +196,7 @@ export class IronMenace{
   else if(this.latched)out.push('E-STOP RESET NEEDED')
   if(this.stationHold)out.push(this.stationStopIn?'STATION STOP · '+station.panels[this.stationStopIn].name+' PANEL':'STATION STOP · RIDE START TO RESTART')
   if(this.activeFaults.length)out.push(this.activeFaults[0].text)
+  if(this.supplyBlock)out.push(this.supplyBlock)
   if(!this.tableHome)out.push(this.table.pos<.0005?'TRANSFER TRACK NOT LOCKED':'TRANSFER TRACK NOT AT RIDE')
   if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
   if(d.mode==='transfer')out.push('TRANSFER MODE')
@@ -288,7 +297,10 @@ export class IronMenace{
   if(id==='panelPower'){
    // The key is in the operator's pocket while anybody is out on the track.
    if(!d.power&&this.evac&&!(this.gateNeeded&&!this.evac.lock)){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
-   d.power=value??!d.power;this.event('keyTurn');if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
+   d.panelKey=value??!d.panelKey;this.event('keyTurn')
+   if(d.panelKey){if(this.supply.ready.plc===1)this.powerOn();else this.tell('The desk stays dark: the PLC cabinet under the station is off or still starting.')}
+   else if(d.power){d.power=false;this.halt('PANEL POWER OFF',true)}
+   return true}
   return false
  }
  refuse(text){this.denied++;this.record(text);this.event('deny');return false}
@@ -312,6 +324,7 @@ export class IronMenace{
   if(this.crest.enabled)return this.refuse('RIDE START REFUSED · LIFT PANEL HAS CONTROL')
   if(this.crest.isolated)return this.refuse('RIDE START REFUSED · LIFT DRIVES ISOLATED')
   if(this.stationStopIn)return this.refuse('RIDE START REFUSED · STATION STOP IN')
+  if(this.supplyBlock)return this.refuse('RIDE START REFUSED · '+this.supplyBlock)
   const held=this.stationHold;this.stationHold=null
   if(this.run&&!this.stopping){if(held){this.record('STATION RESTART');this.event('rideStart')}return !!held}
   this.run=true;this.stopping=null
@@ -419,6 +432,7 @@ export class IronMenace{
   if(to===0&&t&&t.seats.some(x=>!x.sensed)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT LOCKED')
   if(this.fault('floor')||this.fault('floorDrive'))return this.refuse('PLATFORM FAULT')
   if(this.estopIn)return this.refuse('PLATFORM REFUSED · E-STOP')
+  if(this.supply.ready.tires<1)return this.refuse('PLATFORM REFUSED · DRIVES HAVE NO SUPPLY')
   if(this.stationHold)return this.refuse('PLATFORM REFUSED · STATION STOP')
   this.floorCmd=to;this.record('PLATFORM '+(to?'EXTEND':'RETRACT'));this.event('floor')
   return true
@@ -506,8 +520,9 @@ export class IronMenace{
    this.crest.enabled=true;this.record('LIFT PANEL ENABLED');return true
   }
   if(action==='liftOff'){if(!this.crest.enabled)return false;this.crest.enabled=false;this.record('LIFT PANEL DISABLED');return true}
-  if(d.mode!=='transfer'&&action!=='release'&&action!=='lock')return this.refuse('NOT IN TRANSFER')
+  if(d.mode!=='transfer'&&!['release','lock','brakeTest'].includes(action))return this.refuse('NOT IN TRANSFER')
   if(this.latched||this.estopIn)return this.refuse('E-STOP')
+  if(action==='brakeTest')return this.startBrakeTest()
   if(action==='release')return this.releaseSelected()
   if(action==='lock')return this.lockSelected()
   if(action==='panelEnable'){if(this.transfer.enabled)return false;this.transfer.enabled=true;this.record('TRANSFER PANEL ENABLED');return true}
@@ -518,11 +533,12 @@ export class IronMenace{
  tick(dt){
   this.time+=dt;this.stepDt=dt
   this.updateDay?.()
+  this.supplyStep(dt)
   this.dispatchStep(dt)
   this.faultStep(dt);this.serviceStep()
-  this.air=this.airBase+Math.sin(this.time*.21)*3
+  this.air=this.airBase*(1+Math.sin(this.time*.21)*.025)
   // Front floor and transfer table strokes.
-  if(this.floor!==this.floorCmd&&!this.estopIn&&!this.stationHold){
+  if(this.floor!==this.floorCmd&&!this.estopIn&&!this.stationHold&&this.supply.ready.tires===1){
    const before=this.floor
    this.floor=clamp(this.floor+Math.sign(this.floorCmd-this.floor)*dt/floorTime,0,1)
    if((this.floor===0||this.floor===1)&&before!==this.floor)this.event('floorEnd')
@@ -537,6 +553,7 @@ export class IronMenace{
   }
   this.platformStep?.(dt)
   this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
+  this.openingStep();this.closingStep();this.fieldStep(dt)
  }
  // Automatic moves between blocks.
  blockStep(){
@@ -657,4 +674,4 @@ export class IronMenace{
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,releaseMethods,upkeepMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,dayMethods,releaseMethods,upkeepMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

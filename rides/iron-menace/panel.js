@@ -114,7 +114,7 @@ export function makePanel(){
   stamp=next
   ops.forEach((op,i)=>{
    const c=controls[i],id=c.id,down=!!ui.pressed?.has(id)
-   if(op.sel){op.head.rotation.z=keyAngle[String(id==='mode'?d.mode:id==='bypass'?d.bypass:d.power)];op.hanging.rotation.z=-op.head.rotation.z
+   if(op.sel){op.head.rotation.z=keyAngle[String(id==='mode'?d.mode:id==='bypass'?d.bypass:d.panelKey)];op.hanging.rotation.z=-op.head.rotation.z
     const key=id==='panelPower'?!(s.evac&&s.keyOut):d.keys[id];for(const o of op.key)o.visible=key;return}
    light(op,!!L[id])
    op.head.position.z=(id==='estop'?d.estop:down)?op.travel:0

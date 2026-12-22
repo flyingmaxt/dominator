@@ -15,6 +15,7 @@
 import {lipS,at,carS,marks,zones,joints,speeds,P} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station} from './platform.js'
+import {room as plant} from './power.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import climb from './audio/climb.mp3'
@@ -37,7 +38,7 @@ const looped={room:.8,lift:.6,climb:.5,roar:.6,crest:.5,creep:.35}
 export function soundscape(){
  let ctx,master,noise,sim,cam,volume=.7
  const loops={},buffers={},playing=new Set()
- let hum=null,braked=null
+ let hum=null,motor=null,fan=null,thumpAt=0,braked=null
  function start(){
   if(ctx){ctx.resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext
@@ -56,6 +57,9 @@ export function soundscape(){
   // The transfer track's drive: a low motor hum.
   const osc=ctx.createOscillator(),f=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.value=62;f.type='lowpass';f.frequency.value=420
   hum=out();osc.connect(f).connect(hum.g);osc.start()
+  // The electrical room: the compressor's motor, and the drives' fans.
+  {const o=ctx.createOscillator(),q=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=59;q.type='lowpass';q.frequency.value=260;motor=out();o.connect(q).connect(motor.g);o.start()
+   const n=ctx.createBufferSource(),w=ctx.createBiquadFilter();n.buffer=noise;n.loop=true;w.type='bandpass';w.frequency.value=620;w.Q.value=.6;fan=out();n.connect(w).connect(fan.g);n.start()}
  }
  // A gain and a panner into the master.
  function out(){
@@ -118,6 +122,7 @@ export function soundscape(){
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
  const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},speaker={x:-1,y:P+2.6,z:-3},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const roomAt={x:(plant.x0+plant.x1)/2,y:1.2,z:(plant.front+plant.z1)/2}
  const crestP=at(lipS),liftAt={x:crestP.x-7.3,y:crestP.y+1.6,z:3.5}
  const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})
  const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
@@ -153,6 +158,9 @@ export function soundscape(){
    if(e==='keyIn'||e==='keyOut'||e==='keyTurn'){const v=near(desk,3);if(e==='keyTurn'){burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'})}else for(let i=0;i<4;i++)burst({freq:4200-i*260,q:5,dur:.018,vol:.17*v,at:i*.028})}
    if(e==='liftButton'){const v=near(liftAt,3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
    if(e==='isolator'){const v=near(s.evac?.site==='brakes'?transferAt(s):liftAt,s.evac?6:3);burst({freq:900,q:1.5,dur:.05,vol:.5*v});tone({freq:210,dur:.06,vol:.3*v,type:'triangle',at:.01})}
+   // The electrical room: a disconnect going over, the padlock.
+   if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
+   if(e==='padlock'){const v=near(roomAt,4);burst({freq:3600,q:5,dur:.03,vol:.4*v});burst({freq:2500,q:4,dur:.05,vol:.3*v,at:.09})}
    // The microphone's chime over the loudspeakers, and in the booth itself.
    if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));[[659,0],[523,.28]].forEach(([f,at])=>{tone({freq:f,dur:1.1,vol:.2*v,at});tone({freq:f*2.01,dur:.7,vol:.05*v,at})})}
    // The phone: somebody else speaks.
@@ -202,6 +210,7 @@ export function soundscape(){
    const slow=s.trains.find(t=>(t.phase==='br2'||t.phase==='br1'&&t.s>marks.br1-6||t.phase==='shunt'||t.phase==='advance'&&s.desk.mode==='transfer')&&Math.abs(t.v)>.05)
    const sq=slow&&follow(slow)();if(slow?.phase==='shunt'){sq.x+=storeTravel*slow.st;sq.z=transferTravel}
    loop('creep',slow?1.3*near(sq,10)*Math.min(1,Math.abs(slow.v)/.8):0,sq,slow?.75+Math.min(.45,Math.abs(slow.v)*.3):1)
+   {const v=near(roomAt,3.2);ease(motor.g.gain,s.pumping?.5*v:0,.12);if(s.pumping&&v>.02&&(s.time>=thumpAt||thumpAt-s.time>1)){thumpAt=s.time+.085;tone({freq:88,dur:.05,vol:.3*v,type:'triangle'});burst({freq:900,q:.8,dur:.03,vol:.1*v})}ease(fan.g.gain,s.supply.ready.lift>0?.07*v:0,.3)}
    const tq2=transferAt(s);ease(hum.g.gain,s.table.moving?.16*near(tq2,10):0,.06)
    oneShots(s,events)
   }

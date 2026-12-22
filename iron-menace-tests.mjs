@@ -163,7 +163,7 @@ function loadAndDispatch(s){
  }
  assert.equal(s.press('platformExtend'),false,'the desk does not move the floor in AUTO');assert.match(last(s),/PLATFORM IN AUTO/)
  assert(run(s,10,s=>s.floor>.995),'the floor comes up by itself')
- assert(s.press('unlockAll'))
+ if(s.locked)assert(s.press('unlockAll'))
  // The crew unloads and loads; lock once everyone is seated.
  assert(run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r))&&st.seats.some(x=>x.p)),'boarded')
  assert(s.press('lockAll'))
@@ -261,7 +261,7 @@ function loadAndDispatch(s){
  assert(run(s,60,s=>!!s.stationTrain))
  assert(s.inhibits.includes('LIFT OCCUPIED'))
  // No train in the station: lock and extend are refused.
- const q=quiet({role:'operator'});q.press('rideStart')
+ const q=quiet({role:'operator'});q.floor=q.floorCmd=0;q.press('rideStart')
  q.trains[0].phase='br2Hold';q.trains[0].s=T.marks.br2;q.trains[1].phase='br1Hold';q.trains[1].s=T.marks.br1
  key(q,'mode','manual');assert.equal(q.press('platformExtend'),false);assert.match(last(q),/NO TRAIN IN STATION/);key(q,'mode','auto')
  assert.equal(q.press('lockAll'),false)
@@ -472,6 +472,8 @@ function loadAndDispatchUntilReady(s){
  // REVERSE brings the empty train out of the station onto the section.
  const e=s.stationTrain
  run(s,10,s=>s.floor<.005)
+ if(!s.locked)assert(s.press('lockAll'))
+ assert(run(s,60,s=>s.closedUp),'the attendants close the empty train')
  if(s.floor>.005){s.press('platformRetract');run(s,10,s=>s.floor<.005)}
  assert(s.panelPress('reverse',true),last(s));assert(run(s,60,()=>e.phase==='br2Hold'));s.panelPress('reverse',false)
  assert(near(e.s,T.marks.br2,1e-6))
@@ -747,7 +749,13 @@ function loadAndDispatchUntilReady(s){
 
 // ---- The front platform: gate, floor slide and tilt, in order.
 {
- const s=quiet({role:'operator'});s.press('rideStart')
+ // How a shift starts (the player): the platform up in front of the train in
+ // the station, every restraint on the waiting train closed.
+ const s=quiet({role:'operator'})
+ assert(s.floor===1&&s.frontGate==='closed'&&!s.locked,'the platform is up')
+ assert(s.waiting.seats.every(x=>x.sensed&&x.past&&x.buckled&&x.belt===1),'second train closed and belted')
+ run(s,30);assert(s.waiting.seats.every(x=>x.sensed),'and stays closed')
+ s.floor=s.floorCmd=0;s.press('rideStart')
  assert.equal(s.frontGate,'open','gate open with the floor away')
  const p=floorParts(.4);assert(p.gate>0&&p.gate<1&&p.slide===0&&p.fold===0,'the gate moves first')
  const q=floorParts(.95);assert(q.gate===1&&q.slide===1&&q.fold>0&&q.fold<1,'the leaves come level last')
@@ -1035,8 +1043,11 @@ console.log('iron menace ok')
 }
 // ---- The operator's day: microphone, phone, opening checks, log.
 {
- const s=newShift({role:'operator',hour:9.5,crowd:1,seed:8})
- assert(s.opening&&!s.opening.done&&s.testing,'opens with the checks to do and two empty trains')
+ // An attendant takes the ride over powered up, with both trains on and the
+ // crew's own checks still to do.
+ const s=newShift({role:'attendant',hour:9.5,crowd:1,seed:8})
+ assert(s.opening&&!s.opened&&s.testing&&s.desk.power&&s.waiting&&!s.opening.full,'the crew has its part of the opening left')
+ s.handover('operator')
  assert(s.testEstops()&&!s.testEstops(),'the wall E-stops, once');assert(run(s,30,s=>!s.estopTest))
  assert.deepEqual(s.opening.estopsLeft,['desk']);s.press('estop');run(s,.5);s.press('estop');run(s,.2);assert(s.opening.estops)
  assert(s.announce()&&s.opening.pa&&s.pa.text);assert(!s.announce('nothing'))

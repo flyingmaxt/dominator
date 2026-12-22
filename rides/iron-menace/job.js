@@ -2,12 +2,12 @@
 // was just said, the lists of an evacuation and of the opening checks, working
 // the battery pack, and the shift report. The words and rules come from the
 // sim (duty.js, evac.js).
-import {openingChecks} from './duty.js'
 import {evacZone as zone,releaseHold} from './evac.js'
+import {cabinets,cabinetSpot,lowAir} from './power.js'
 
 const id=k=>document.getElementById(k),row=n=>'row '+(n+1)
 const mmss=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
-export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volume}){
+export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volume,walkTo}){
  let menu=null,menuKey='',held=false,listKey='',callKey='',useKey=''
  const op=()=>getRole()==='operator',by=()=>op()?'op':getSim().playerCrew
  // ---- Menus: the microphone and the phone.
@@ -38,8 +38,15 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  function use(on){
   const s=getSim()
   if(!on){if(held){held=false;s.packUse(by(),false)}return false}
-  const q=near();if(!q)return false
+  const q=near();if(!q)return cabinet()
   const why=s.packUse(by());if(why)note(why,4200);else held=!!q.hold
+  return true
+ }
+ // The next switch in the electrical room: walk along to it, then throw it.
+ const nextCabinet=()=>{const s=getSim();return op()&&s.inCabinets(s.op)?s.nextSwitch:null}
+ function cabinet(){
+  const s=getSim(),q=nextCabinet();if(!q)return false
+  walkTo(cabinetSpot(q.at),()=>{const k=getSim().nextSwitch;if(k?.id===q.id)getSim().throwSwitch(q.id)})
   return true
  }
  const work=id('work');work.style.touchAction='none'
@@ -56,6 +63,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   }
   // Somebody holds up a phone on the lift.
   if(o&&!e&&s.filming&&s.filming.told==null)return ['Phone out on the lift','Row '+(Math.floor(s.filming.k/7)+1)+' seat '+(s.filming.k%7+1)+' is filming. Microphone (P), then 1: Phone away, please.']
+  if(o&&!e&&!f){const q=s.shutdown?closeGuide(s):!s.opened?openGuide(s):null;if(q)return q}
   if(!e?.pack&&s.rescue&&!s.estopIn&&!s.latched){const q=rescueGuide(s,o);if(q)return q}
   if(!e){
    if(!f)return s.visit&&!s.estopIn?['Maintenance at the train',(s.visit.find[0].toUpperCase()+s.visit.find.slice(1))+'. '+(s.visit.here?'Maintenance is working on it, about '+Math.max(1,Math.ceil(s.visit.fixAt-s.time))+' s to go. ':'Maintenance is on the way. ')+(s.visit.kind==='wheel'?'Riders get off as usual; nobody boards until it is done.':'The attendants hold their ENABLEs back until it is done.')]:null
@@ -97,6 +105,85 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(next==='fix')return say('Maintenance makes the repair, then takes the lock and the tag off.')
   return say(s.evacOff&&o&&zone(s.op)&&zone(s.op)!==2?'Everybody off the track, you too. Then the ride can be started again, with OPERATION MODE back in AUTO.':'Everybody off the track; then the ride can be started again.')
  }
+ // The morning, one step after another (openclose.js). Null while the ride's
+ // own state says it better.
+ const mapText=s=>s.inCabinets(s.op)?'':'The cabinets are in the room under the booth: out past the cubbies, down the exit stairs and back beside them, or the Cabinets view. '
+ const switches=s=>cabinets.filter(c=>s.supply[c.id]).length
+ const needMode=(s,m)=>s.desk.mode===m?'':'OPERATION MODE to '+m.toUpperCase()+' (M: key in, then turn). '
+ function rearm(s){
+  if(s.estopIn)return s.desk.estop?'Pull the E-STOP out again (Esc), then E-STOP RESET (T) and ACKNOWLEDGE (N).':s.crest.estop||s.transfer.estop?'Pull the panel\'s E-stop out again (click it). Then E-STOP RESET (T) and ACKNOWLEDGE (N) at the desk (G).':null
+  return s.latched?'E-STOP RESET (T), then ACKNOWLEDGE (N).':s.alarms.length?'ACKNOWLEDGE (N).':null
+ }
+ function openGuide(s){
+  const o=s.opening,q=s.supply,d=s.desk,fk=s.field?.kind,t='Opening · '
+  if(o.signed)return [t+'ready for guests','Every check is done and maintenance has signed. Phone Park Ops (Y): Ready for guests.']
+  if(!o.full){
+   if(s.testCycles||!o.cycles)return null
+   return [t+'crew checks','Still open: '+s.openingList.filter(k=>!k.done&&k.id!=='ready').map(k=>k.text.split(' · ')[0].toLowerCase()).join(', ')+'.']
+  }
+  if(!o.lock)return [t+'before the power','Maintenance is finishing the track walk. Their lock is on the main disconnect: nothing is switched on until they take it off.']
+  if(!o.power&&switches(s)<cabinets.length)return [t+'power',fk==='cabinetsOn'?'Maintenance is switching the cabinets on, from the main down.':mapText(s)+(s.nextSwitch&&s.inCabinets(s.op)?'Next: '+s.nextSwitch.label.replace('Switch on: ','')+' (F, or click its handle). ':'Main disconnect first, then PLC, lift drive, tire and floor drives and the air. ')+(s.inCabinets(s.op)?'':'Or have maintenance do it: phone (Y).')]
+  if(!o.power||!o.desk){
+   const wait=[q.ready.plc<1?'PLC starting '+Math.round(q.ready.plc*100)+'%':null,q.ready.lift<1?'lift drive charging':null,s.airBase<lowAir?'brake air '+Math.round(s.airBase)+' of '+lowAir+' psi':null].filter(Boolean).join(', ')
+   if(!d.panelKey)return [t+'the desk',(wait?'Coming up: '+wait+'. ':'')+'Turn the PANEL POWER key on at the desk (click it'+(atDesk()?'':'; G goes there')+').']
+   if(!d.power)return [t+'the desk','The desk lights up with the PLC: '+wait+'.']
+   if(s.time<s.screenBack)return [t+'the desk','The touchscreen is starting. '+(rearm(s)??'')]
+   const r=rearm(s);if(r)return [t+'the desk',r+(wait?' Still coming up: '+wait+'.':'')]
+   return [t+'the desk','Coming up: '+wait+'.']
+  }
+  const r=rearm(s);if(r&&!s.estopTest)return [t+'E-stop',r]
+  if(!o.brakes&&!s.crest.enabled&&d.mode!=='transfer'&&!fk)return [t+'brake test',s.brakeTest?'Every magnetic fin goes down and up, then every clamp opens and closes. Watch them on the brake run camera or the BRAKE RUN page.':needMode(s,'manual')+'HMI BRAKE RUN page (3): hold HMI ENABLE (H) and touch BRAKE TEST.']
+  if((!o.lift||s.crest.enabled&&!o.seen.lift&&!fk)&&d.mode!=='transfer'&&fk!=='bring'){
+   if(fk==='lift')return [t+'lift check',s.crest.enabled?'Maintenance is running the chain forward and back from the panel at the top.':'Maintenance is '+(s.field.at?'at the lift panel, waiting for you: ':'on the way up. ')+needMode(s,'manual')+'HMI LIFT page (4): hold HMI ENABLE (H) and touch ENABLE.']
+   if(!s.crest.enabled)return [t+'lift check',needMode(s,'manual')+'HMI LIFT page (4): hold HMI ENABLE (H), touch ENABLE, then go to the Lift panel view. Or have maintenance do it: phone (Y).']
+   if(!o.lift)return [t+'lift check','At the Lift panel: '+[o.fwd>=2?null:'hold LIFT JOG FORWARD (C) for a few seconds',o.rev>=2?null:'hold LIFT JOG REVERSE (Z) for a few seconds'].filter(Boolean).join(', then ')+'. Watch the chain and its guides.']
+   return [t+'lift check','The chain is good. While you are up here: press the panel\'s red E-stop and pull it out again.']
+  }
+  if(s.crest.enabled)return [t+'lift check','Take the lift back: HMI LIFT page (4), hold HMI ENABLE (H) and touch DISABLE.']
+  if(!o.train||!o.seen.transfer&&d.mode==='transfer'&&!fk){
+   if(fk==='bring')return [t+'train 2',s.transfer.enabled?'Maintenance is bringing train 2 out of the bay from the transfer panel.':'Maintenance is '+(s.field.at?'at the transfer panel, waiting for you: ':'on the way to the transfer panel. ')+needMode(s,'transfer')+'HMI TRANSFER page (5): hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL.']
+   if(d.mode!=='transfer')return [t+'train 2','Train 2 stood in the maintenance bay overnight. '+needMode(s,'transfer')+'Or have maintenance bring it: phone (Y).']
+   if(!o.train&&s.transfer.enabled&&s.tableHome&&s.stored)return [t+'train 2','At the Transfer panel: select STORAGE (Q) and hold TRACK MOVE (Y) until the empty transfer track is at the bay. Let go and the pins lock; then TRAIN REVERSE (Z) brings train 2 out.']
+   if(o.train&&s.transfer.enabled)return [t+'train 2','Train 2 is on and the transfer track is locked. While you are here: press the panel\'s red E-stop and pull it out again.']
+   return null
+  }
+  if(d.mode!=='auto')return [t+(o.brakes&&o.lift?'back to AUTO':'next check'),(o.brakes&&o.lift?needMode(s,'auto'):needMode(s,'manual')+'Still open: '+(o.brakes?'the lift check':'the brake test')+'.')+(o.brakes&&o.lift?'Then take the key out (hold the switch down).':'')]
+  if(!o.estops&&!s.estopTest){
+   const left=o.estopsLeft,walls=left.some(k=>s.panels[k])
+   if(walls)return [t+'E-stops','Have the attendants try their wall E-stops, one after another: the button under the list.']
+   if(left.includes('desk'))return [t+'E-stops','Now yours: E-STOP in (Esc), out again (Esc), E-STOP RESET (T), ACKNOWLEDGE (N).']
+   if(left.length)return [t+'E-stops','Left: the one on the '+left.map(k=>k==='lift'?'lift panel':'transfer panel').join(' and the ')+'. '+(left.includes('lift')?'Lift panel view (ride stopped)':'OPERATION MODE to TRANSFER, then the Transfer panel view')+': press it and pull it out again.']
+  }
+  if(!o.pa)return [t+'microphone','Try the microphone (P): any announcement.']
+  if(!s.run&&!s.estopIn&&!s.latched)return [t+'empty trains','RIDE START (I). Then '+s.testCycles+' empty trains, checked and dispatched like any other, two laps for each train.']
+  if(!s.testCycles&&!o.cycles)return [t+'last empty train','Wait until both trains are home again. Maintenance watches the last lap.']
+  if(!s.testCycles)return [t+'nearly there','Still open: '+s.openingList.filter(k=>!k.done&&k.id!=='ready').map(k=>k.text.split(' · ')[0].toLowerCase()).join(', ')+'.']
+  return null
+ }
+ // The evening, in reverse.
+ function closeGuide(s){
+  const d=s.desk,t='Closing · ',c=Object.fromEntries(s.closingList.map(k=>[k.id,k.done])),fk=s.field?.kind
+  if(s.shutdown.done)return null
+  if(s.readyToClose)return [t+'last call','Everything is off and locked. Phone Park Ops (Y): Ride closed for the night.']
+  if(!c.panel){
+   if(!d.power)return null
+   const r=rearm(s);if(r)return [t+'E-stop',r]
+   if(!c.train)return [t+'station train',s.locked?'The attendants push every vest down and fasten every belt, all 21 seats.':'LOCK ALL RESTRAINTS (L). The attendants push every vest down and fasten every belt on the empty train.']
+   if(s.run)return [t+'ride stop','RIDE STOP (X).']
+   if(!c.store){
+    if(fk==='store')return [t+'second train',s.transfer.enabled?'Maintenance is putting the train into the bay from the transfer panel.':'Maintenance is '+(s.field.at?'at the transfer panel, waiting for you: ':'on the way to the transfer panel. ')+needMode(s,'transfer')+'HMI TRANSFER page (5): hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL.']
+    if(d.mode!=='transfer')return [t+'second train','One train goes into the maintenance bay for the night. '+needMode(s,'transfer')+'Or have maintenance do it: phone (Y).']
+    if(s.stored&&s.transfer.enabled&&!s.table.moving)return [t+'second train','The train is in the bay. Select RIDE (Q) and hold TRACK MOVE (Y) until the empty transfer track is back; let go and the pins lock.']
+    return null
+   }
+   if(d.mode!=='auto'||d.bypass)return [t+'the desk',needMode(s,'auto')+(d.bypass?'MAINTENANCE BYPASS off (B). ':'')]
+   if(d.keys.mode||d.keys.bypass)return [t+'the desk','Take the loose key out: hold '+(d.keys.mode?'OPERATION MODE (M)':'MAINTENANCE BYPASS (B)')+' down.']
+   return [t+'the desk','Turn PANEL POWER off (click the key).']
+  }
+  if(fk==='cabinetsOff')return [t+'cabinets','Maintenance is switching the cabinets off and hangs its lock on the main.']
+  if(s.nextSwitch)return [t+'cabinets',mapText(s)+(s.inCabinets(s.op)?s.nextSwitch.label+' (F, or click it).':'Air, tires, lift, PLC, then the main, and your lock and tag on it. Or have maintenance do it: phone (Y).')]
+  return null
+ }
  // One restraint in the station that the HMI does not open (release.js).
  function rescueGuide(s,o){
   const q=s.rescue,mine=q.pack?.by===by(),row=q.r+1,here=near()?.id,say=x=>[q.name+' will not open',x]
@@ -129,20 +216,20 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    if(emptyAt&&(q.length||performance.now()>emptyAt)){emptyAt=0;if(!q.length)close()}
   }
   id('paOpen').classList.toggle('lit',o&&atDesk()&&(!!s.evac&&!s.evac.told||s.filming&&s.filming.told==null||s.trains.some(t=>t.stuckAt!=null&&s.time-Math.max(t.stuckAt,s.paAt,t.talkedAt??0)>25)))
-  id('phoneOpen').classList.toggle('lit',o&&s.phoneList.some(q=>q.id==='count'&&s.evac?.out>=s.evac?.n||q.id==='evac'&&s.activeFaults.some(f=>f.verdict)))
+  id('phoneOpen').classList.toggle('lit',o&&s.phoneList.some(q=>q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evac?.out>=s.evac?.n||q.id==='evac'&&s.activeFaults.some(f=>f.verdict)))
   // What F does with the pack right here.
-  const q=near(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
+  const q=near()??nextCabinet(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
   if(uk!==useKey){useKey=uk;work.hidden=!q;if(q){work.textContent=q.label+' · F';work.style.background=q.hold?'linear-gradient(90deg,#2f8f55 '+Math.round(sec/releaseHold*100)+'%,#304258 0)':'#304258'}}
   id('sendPack').hidden=!(e&&!e.pack&&!e.sent&&getRole()!=='staff'&&e.order.some(r=>e.rows[r]!=='off')||!e?.pack&&s.rescue&&!s.rescue.pack&&s.rescue.by==null&&getRole()!=='staff')
   // The lists.
-  const open=s.opening&&!s.opening.done&&s.testing!==false&&(s.testing||!s.opening.cycles)?s.opening:null
-  const list=e?s.evacList:open?Object.entries(openingChecks).map(([k,text])=>({text,done:!!open[k]})):[]
-  const lk=(e?'e':'o')+list.map(q=>q.text+q.done).join()
+  const open=s.opened?null:s.opening,shut=s.shutdown&&getRole()!=='attendant'
+  const list=e?s.evacList:open?s.openingList:shut?s.closingList:[]
+  const lk=(e?'e':open?'o':'c')+list.map(q=>q.text+q.done).join()
   if(lk!==listKey){
    listKey=lk;id('tasks').hidden=!list.length
-   if(list.length){id('taskTitle').textContent=e?'Evacuation':'Opening checks';const now=list.findIndex(q=>!q.done);id('taskList').replaceChildren(...list.map((q,i)=>{const d=document.createElement('div');d.className=q.done?'done':e&&i===now?'now':'';d.textContent=q.text;return d}))}
+   if(list.length){id('taskTitle').textContent=e?'Evacuation':open?'Opening the ride':'Closing the ride';const now=list.findIndex(q=>!q.done);id('taskList').replaceChildren(...list.map((q,i)=>{const d=document.createElement('div');d.className=q.done?'done':i===now?'now':'';d.textContent=q.text;return d}))}
   }
-  id('wallStops').hidden=!(open&&o&&!open.estops)
+  id('wallStops').hidden=!(open&&o&&s.desk.power&&open.estopsLeft?.some(k=>s.panels[k])&&(!open.full||open.train))
  }
  let emptyAt=0
  // ---- The shift report.

@@ -138,6 +138,7 @@ export const equipmentMethods={
  liftJogBlock(dir){
   const why=this.liftPanelBlock||(!this.desk.power?'CONTROL POWER OFF':!this.crest.enabled?'PANEL NOT ENABLED':null);if(why)return why
   if(this.crest.isolated)return 'LIFT DRIVES ISOLATED'
+  if(this.supply.ready.lift<1)return 'LIFT DRIVE HAS NO SUPPLY'
   const f=this.fault('lift')||this.fault('liftComm')||this.fault('chain');if(f)return f.text
   if(this.crest.forward&&this.crest.reverse)return 'BOTH DIRECTIONS'
   if(this.holding)return 'TRAIN HELD AT THE EDGE'
@@ -153,6 +154,7 @@ export const equipmentMethods={
   if(this.estopIn||this.latched)return 'E-STOP'
   if(this.desk.mode!=='transfer')return 'NOT IN TRANSFER'
   if(!this.transfer.enabled)return 'PANEL NOT ENABLED'
+  if(this.supply.ready.tires<1)return 'TIRE DRIVES HAVE NO SUPPLY'
   const joint=zones.table
   if(this.trains.some(t=>{
    if(t.phase==='storage'||t.phase==='course'||t.phase==='br2Hold')return false
@@ -169,6 +171,8 @@ export const equipmentMethods={
   if(this.estopIn||this.latched)return 'E-STOP'
   if(this.desk.mode!=='transfer')return 'NOT IN TRANSFER'
   if(!this.transfer.enabled)return 'PANEL NOT ENABLED'
+  if(this.supply.ready.tires<1)return 'TIRE DRIVES HAVE NO SUPPLY'
+  if(this.airBase<100)return 'BRAKE AIR LOW'
   if(this.trains.some(t=>t.phase==='shunt'))return this.tableStored?null:'TRANSFER TRACK NOT LOCKED'
   const mid=this.trains.some(t=>t.phase==='advance')
   const w=this.onTransfer,st=this.stationTrain
@@ -248,21 +252,22 @@ export const equipmentMethods={
  wayOn(t){return this.run&&!this.latched&&!this.estopIn&&this.tableHome&&this.desk.mode!=='transfer'&&!this.trains.some(o=>o!==t&&(o.phase!=='storage'&&o.phase!=='course')&&carS(o.s).some(c=>c>=zones.br2[0]-carHalf&&c<zones.br2[1]+carHalf))},
  // ---- What moves: fins, clamps, tyres, chain and the switches.
  equipmentStep(dt){
-  const air=this.desk.power&&!this.estopIn&&!this.latched
+  const air=this.desk.power&&!this.estopIn&&!this.latched&&this.airBase>60
+  this.brakeTestStep(dt,magnets.length,clamps.length)
   const onRun=this.trains.find(t=>t.phase==='br1'||t.phase==='br1Hold')
   // Fins up is the safe state. They drop only under a train already at
   // walking pace with a clear way on, and rise behind it.
   magnets.forEach((m,i)=>{
    const under=onRun&&carS(onRun.s).some(c=>c>m.s0-1.6&&c<m.s1+1.2)
    const drop=air&&onRun&&under&&onRun.v<2.2&&onRun.phase==='br1'&&m.trim&&this.wayOn(onRun)
-   this.fins[i]=ease(this.fins[i],drop?0:1,dt/.7)
+   this.fins[i]=ease(this.fins[i],drop||this.inTest(i)?0:1,dt/.7)
   })
   // Clamps close on a standing train and whenever their air is off; they are
   // open for a train passing through.
   clamps.forEach((c,i)=>{
    const near=t=>carS(this.localS(t)).some(k=>Math.abs(k-c.s)<1.7)
    const pass=air&&this.trains.some(t=>t.phase!=='storage'&&t.phase!=='course'&&['br1','br2','advance','shunt'].includes(t.phase)&&near(t)&&!(t.phase==='br1'&&!this.wayOn(t)&&marks.br1-t.s<4)&&!(t.phase==='br2'&&t.v<.3))
-   this.grips[i]=ease(this.grips[i],pass?0:1,dt/.35)
+   this.grips[i]=ease(this.grips[i],pass||this.inTest(magnets.length+i)?0:1,dt/.35)
   })
   // Tyres run at the train's speed under it and spin up just ahead of it.
   tyreSets.forEach((d,i)=>{

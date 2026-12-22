@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: attendant panels, one battery pack, stuck restraints, belts, more trouble
+## Latest session — Iron Menace: opening from dark cabinets, closing for the night
+
+This supersedes the sections below wherever they differ. From the player: PLC cabinets under the station; overnight one train in the maintenance bay, one in the station; a shift starts with the platform floor up and the second train's restraints closed.
+
+- **Files.** DOM-free: `power.js` (the supply `s.supply`, the compressor, the brake test, maintenance's jobs as generators in `s.field`) and `openclose.js` (`s.opening`, `s.shutdown`, their lists and the simulated operator's part). `cabinets.js` draws the electrical room.
+- **Power.** `desk.panelKey` is the position of the PANEL POWER key; `desk.power` is true only with the key on and the PLC running. `supplyBlock` says in words what is missing. `lieDark` is the overnight state. `throwSwitch(id,on)` works in any order but refuses the main while a lock is on it; `nextSwitch` is the next one in order, what **F** throws in the room.
+- **Lists.** `openingList` and `closingList` tick themselves off from the state of the ride, whoever does it. `opened`, `testing`, `closedUp`, `shut` and `readyToClose` are what other modules ask for. `phone('ready')` opens the ride, `phone('closed')` ends the day, `phone('do:cabinetsOn' | 'do:lift' | 'do:bring' | …)` hands a job to maintenance.
+- **Shift start.** `newShift` starts dark when the hour is before `day.openHour` (10 without a career plan); attendants start with the ride powered. Any other shift takes over a train standing open at the platform.
+- **Room.** Everything else keeps out of `room` in `power.js`: the slab, the plinth and the deck steel of `trackwork.js` leave it free. `walk.js` has its floor and the way to it.
+- **Checks.** `iron-menace-day-tests.mjs` (part of `npm test`) opens and closes the ride by hand, with maintenance and with crews of four and two. In Chromium both were played through the page with the real keys.
+- **Open.** The real cabinets, their place, the power-up order and any brake test on the real HMI: ask the player.
+
+## Earlier session — Iron Menace: attendant panels, one battery pack, stuck restraints, belts, more trouble
 
 This supersedes the sections below wherever they differ. From the player: there is one battery pack, in the booth; the front gate opens only from the panel in MANUAL; attendants have no release at a seat; an empty seat that is closed gets its belt fastened; the attendant panels look as in their two photographs.
 

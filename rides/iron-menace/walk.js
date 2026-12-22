@@ -11,6 +11,7 @@ import {station,levelAt} from './platform.js'
 import {joints,lipS,at,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {ramp,rampY} from './footway.js'
+import {room} from './power.js'
 const deckY=P-.13,lipX=at(lipS).x
 const closed='Restricted area: nobody goes past the gate while the ride can run. Stop the ride (X) or turn OPERATION MODE to TRANSFER (M) first.'
 const gateShut='The front gate is shut. It only opens from the operator panel: OPERATION MODE to MANUAL, then PLATFORM RETRACT.'
@@ -54,6 +55,10 @@ export function areas(s,{stairX=6.5,stairY=()=>P}={}){
   // lies under the course, closed like the track: round behind the
   // maintenance bay, along the loop and out to the pit.
   box(e.foot[0]-.1,15.2,5.2,26),
+  // Back beside the stairs to the electrical room under the booth, and in
+  // front of its cabinets (the compressor stands at the far end).
+  box(7.15,e.foot[0]+.5,room.door.z0+.2,5.2,{y:()=>0}),box(room.x1-.3,7.4,room.door.z0+.2,room.door.z1-.2,{y:x=>x>room.wall?0:room.floor}),
+  box(room.x0+.25,room.x1-.22,room.front+.3,4.5,{y:()=>room.floor}),box(3.2,room.x1-.22,4.4,room.z1-.42,{y:()=>room.floor}),
   box(15,60,9.6,30,{no}),box(-60,34,18.6,30,{no}),box(-34,-6.4,13.9,30,{no}),box(-34,-16,4.2,30,{no}),box(39.5,118,-9,8.3,{no}),box(39.5,60,8,10,{no}),
   // The bay: in from the back, its floor, its steps and work platform.
   box(-7,8.2,14.3,17.3,{y:()=>.06}),box(6.4,8.2,11.4,17.3,{y:()=>.06}),

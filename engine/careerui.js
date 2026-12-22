@@ -79,7 +79,7 @@ export function careerScreens({startShift,takePost,postFree,getSim,roles,ride,da
   dialog.close()
   startShift(post.role,{tower:post.tower,startHour:p.start,crowd:p.crowd*(p.neighborDown?1.2:1),weather:p.weather,neighbor:p.neighborDown?'closed':'open',
    risk:post.role==='operator'?'.12':'.12',guests:'normal',program:'auto',tutorial:false,expert:false,hints:r.training?true:undefined,
-   day:{closeHour:p.close,fastShare:p.fastShare,storm:p.stormStart!=null?{strikes:strikesFrom(p.stormStart,c.seed),clearAfter:1800}:undefined}})
+   day:{openHour:p.open,closeHour:p.close,fastShare:p.fastShare,storm:p.stormStart!=null?{strikes:strikesFrom(p.stormStart,c.seed),clearAfter:1800}:undefined}})
   live={plan:p,rot:0,start:getSim().time,snap:snapshot(getSim()),results:[],post:r.post,busy:0,seen:null}
   hud.hidden=false
  }
