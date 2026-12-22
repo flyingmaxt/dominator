@@ -144,6 +144,14 @@ function hexFoot(){
  s.closePath()
  return put(new T.ExtrudeGeometry(s,{depth:5.4,bevelEnabled:true,bevelThickness:1,bevelSize:1.3,bevelOffset:-1.3,bevelSegments:2}),0,0,5.2)
 }
+// The attendant panels' STATION STOP and E-STOP (the player's photograph of
+// one): a thick black rubber ring and a plain steel hexagon.
+function hexNut(){
+ const flats=19.4,s=new T.Shape();for(let i=0;i<6;i++){const a=(i+.35)*pi/3,r=flats/Math.cos(pi/6);s[i?'lineTo':'moveTo'](r*Math.cos(a),r*Math.sin(a))}
+ s.closePath()
+ const hole=new T.Path();hole.absarc(0,0,14.8,0,tau,true);s.holes.push(hole)
+ return put(new T.ExtrudeGeometry(s,{depth:4.4,bevelEnabled:true,bevelThickness:1.1,bevelSize:1.5,bevelOffset:-1.5,bevelSegments:3,curveSegments:40}),0,0,5.4)
+}
 // The rounded bezel above the nut.
 const collar=(top=9.6)=>lathe([[17.4,6],[17.6,6.8],[17.6,top-1.4],[17,top-.4],[16,top],[13,top]])
 // The extended guard: a chrome tube with six finger ports and a rolled lip.
@@ -249,8 +257,13 @@ export function hardwareSet(root){
    lamp(part(plain,shape('wideHead',()=>lathe([[13,26],[25.6,26.1],[27.6,26.7],[28.4,28],[headR,29.2],[28.2,30.3],[27.2,31],[24,31.9],[20,32.9],[16.6,33.7],[14.8,34]],88))),plain,lit)
    op.travel=-6;return op
   }
-  still(dark(),shape('gasket',()=>lathe([[19.6,0],[19.6,1.2],[15,1.6]])))
-  still(chrome(k),shape('nut',nut))
+  if(c.hex){
+   still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('ring22',()=>lathe([[21.8,0],[22.2,1],[22.2,3.4],[21.5,4.3],[15,4.4]])))
+   still(satin(k),shape('hexNut',hexNut))
+  }else{
+   still(dark(),shape('gasket',()=>lathe([[19.6,0],[19.6,1.2],[15,1.6]])))
+   still(chrome(k),shape('nut',nut))
+  }
   if(c.kind==='pb'){
    const tube=shape('tube',guardTube)
    still(chrome(k),shape('collar',()=>collar()))
@@ -263,16 +276,6 @@ export function hardwareSet(root){
    still(chrome(k),shape('flushRing',()=>lathe([[17.4,6],[17.6,7],[17.6,11],[16.9,12.4],[15.6,12.9],[14.6,12.5],[14.4,8]])))
    part(black(k),shape('flushCap',()=>mergeGeometries([lathe([[14.1,8],[14.1,11.6],[13.6,12.3],[12.8,12.5]]),ridged(12.8,12.4,1.9,.13)])))
    op.travel=-3.5;return op
-  }
-  // A mushroom head red all over, a silver rim round its edge.
-  if(c.kind==='redMush'){
-   const red=once('redMush'+k,()=>shiny(k,{color:0xc01018,metalness:0,roughness:.24},.55))
-   still(chrome(k),shape('collar',()=>collar()))
-   still(chrome(k),shape('estopBush',()=>lathe([[15.4,9],[15.2,12.5],[14.4,13.6],[12,13.8]])))
-   part(red,shape('redNeck',()=>lathe([[12.2,6],[12.4,24],[13.4,27.4],[17,28.8],[19.6,29.4]])))
-   part(satin(k),shape('redRim',()=>lathe([[17.8,28.7],[20.2,28.9],[21,29.8],[21.1,32.2],[20.6,33.3],[19.4,33.7],[18.6,33.2]])))
-   part(red,shape('redDome',()=>lathe([[19.5,33],[19.1,34.9],[17.6,37],[14.8,38.9],[10.8,40.3],[5.6,41.1],[0,41.3]])))
-   op.travel=-7;return op
   }
   if(c.kind==='pilot'){
    still(chrome(k),shape('pilotRing',()=>lathe([[17.4,6],[17.6,7],[17.4,9.4],[16.4,10.6],[14.9,10.8]])))
@@ -292,12 +295,14 @@ export function hardwareSet(root){
    op.sel=true;return op
   }
   if(c.kind==='mush'){
-   still(chrome(k),shape('collar',()=>collar()))
+   still(c.hex?satin(k):chrome(k),c.hex?shape('hexCollar',()=>lathe([[16.6,10],[16.6,13.4],[15.8,14.4],[12,14.6]])):shape('collar',()=>collar()))
    still(chrome(k),shape('estopBush',()=>lathe([[15.4,9],[15.2,12.5],[14.4,13.6],[12,13.8]])))
-   part(once('neck',()=>shiny(k,{color:0xb3260c,metalness:0,roughness:.12,emissive:0x5a0f02,emissiveIntensity:.35},1.2)),shape('neck',()=>lathe([[12.2,6],[12.4,24],[13.4,28],[14.5,29.5]])))
-   part(satin(k),shape('estopHead',()=>lathe([[13,28.6],[17.4,29],[19.6,30.4],[20.4,32.6],[20.4,35],[19.6,37],[17.6,38.6],[14.6,39.4],[11,39.5],[10.3,39.1],[10,38.2]])))
-   const [off]=lensPair(k,'red')
-   part(off,shape('estopLens',()=>ridged(10.1,38.1,1.8,.08)))
+   part(once('neck',()=>shiny(k,{color:0x6c0d0a,metalness:0,roughness:.14,emissive:0x2a0402,emissiveIntensity:.25},.8)),shape('neck',()=>lathe([[12.2,6],[12.4,24],[13.4,28],[14.5,29.5]])))
+   // The aluminum head, a thick disk with round shoulders and a broad face
+   // rising a little to the lens, which sits just below it: dark red, with
+   // fine rings (the player's photograph).
+   part(satin(k),shape('estopHead',()=>lathe([[13,28.2],[17.8,28.4],[19.7,29.3],[20.7,31.2],[20.8,33.4],[20.2,35.3],[18.8,36.8],[16.8,37.7],[13.6,38.6],[10.6,39.2],[9.9,39],[9.6,38.2]])))
+   part(once('estopLens'+k,()=>shiny(k,{color:0xa8a0a0,metalness:0,roughness:.2,map:radial([[0,'#d8343c'],[.1,'#8c1019'],[.34,'#8a0f18'],[.7,'#5c0a10'],[1,'#30060a']],256,(g,n)=>{const c=n/2;for(let r=.1;r<.95;r+=.135){g.lineWidth=n*.013;g.strokeStyle='#e0525ab0';g.beginPath();g.arc(c,c,c*r,0,tau);g.stroke();g.strokeStyle='#26030890';g.beginPath();g.arc(c,c,c*(r+.045),0,tau);g.stroke()}})},.5)),shape('estopLens',()=>ridged(9.8,38.1,1.35,.14)))
    // A pale shroud round the head, open at the sides (the transfer panel).
    if(c.shroud)still(once('shroud',()=>new T.MeshStandardMaterial({color:0xdcd9cf,roughness:.5,metalness:.1})),shape('shroud',()=>{const ring=(a,l)=>new T.LatheGeometry([[24,2],[24,33],[25,34.5],[27,34.5],[28,33],[28,2]].map(([r,h])=>new T.Vector2(r,h)),24,a,l).rotateX(pi/2).toNonIndexed();return mergeGeometries([ring(.45,pi-.9),ring(pi+.45,pi-.9),lathe([[28,0],[28,5],[24,5],[21,3]]).toNonIndexed()])}))
    op.travel=-7;return op

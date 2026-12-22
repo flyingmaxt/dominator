@@ -17,7 +17,7 @@
 // lift end; a grey diamond-plate floor with hinged plates and drive tyres
 // between the rails; a black smokestack and a white air receiver beside the
 // station. The front of the platform: a two-leaf green perforated gate with
-// rider instruction signs and caged lanterns on its posts, the floor in
+// rider instruction signs, hung on short fat drums, the floor in
 // pieces that fold under the concrete (the player's photo and description).
 // The booth's console under its flat window facing the lift, a grey 800T
 // panel on the wall in each corner, the train check screen hung over the
@@ -678,9 +678,10 @@ export function view(canvas){
 
  // ---- The booth, in front of the exit platform beside the lift entrance:
  // pale green corrugated steel below and above a tall clear window, a light
- // metal sill ledge and a silver strip at the window head, thin dark
- // mullions, caged amber lanterns under the sill and a yellow CONDEMNED sign
- // low in the glass (the player's front-row photo, f60X7NhdKTY sd3); the
+ // metal sill ledge and a silver strip at the window head, one thin black
+ // joint in the glass and a single pane round the corner facing the lift,
+ // caged amber lanterns under the sill and a yellow CONDEMNED sign low in
+ // the glass (the player, the player's front-row photo and videos); the
  // grey framed glass door at the track end of the platform side
  // (R41mXtTJV4E). The big window faces the lift track, its glass straight
  // up and down (the player). The console stands under that window (the
@@ -706,14 +707,23 @@ export function view(canvas){
   // glass; track side the same; lift end clad with a small window.
   wall(g,false,x0,z0,z1,P,P+h,[{a0:dz0,a1:dz1,y0:P,y1:P+2.2},{a0:dz1+.1,a1:z1-.1,y0:P+1,y1:P+2.4}],clad)
   pane(x0,(dz1+z1)/2,.03,z1-dz1-.2,P+1,P+2.4)
-  wall(g,true,z0,x0,x1,P,P+h,[{a0:x0+.12,a1:x1-.12,y0:P+1,y1:P+winTop}],clad)
+  // The track window is two panes with one thin black joint between them. At
+  // the lift end its glass meets the side's, a single pane, edge to edge at
+  // the corner with no post (the player; fUb_ZEUoEv4 and WCkLjKc522o).
+  const sideEnd=z1-.78,joint=(x0+x1)/2
+  wall(g,true,z0,x0,x1,P,P+h,[{a0:x0+.12,a1:x1+.06,y0:P+1,y1:P+winTop}],clad)
+  wall(g,false,x1,z0+.06,z1,P,P+h,[{a0:z0+.06,a1:sideEnd,y0:P+1,y1:P+winTop}],clad)
   {
-   pane((x0+x1)/2,z0,x1-x0-.24,.02,P+1,P+winTop)
-   const mull=M(0x2a2622,.6,.3,null)
-   for(const x of [x0+.12,x0+.12+(x1-x0-.24)/3,x1-.12-(x1-x0-.24)/3,x1-.12])beam(g,mull,[x,P+1,z0],[x,P+winTop,z0],.03,.05)
-   // A silver strip along the window head and the sill ledge.
-   B(g,silver,(x0+x1)/2,P+winTop+.02,z0-.04,x1-x0+.14,.06,.14)
-   B(g,silver,(x0+x1)/2,P+.965,z0-.07,x1-x0+.16,.07,.24)
+   pane((x0+.12+joint)/2,z0,joint-x0-.12,.014,P+1,P+winTop);pane((joint+x1)/2,z0,x1-joint,.014,P+1,P+winTop)
+   pane(x1,(z0+.007+sideEnd)/2,.014,sideEnd-z0-.007,P+1,P+winTop)
+   const black=M(0x0c0d0e,.55,0,null),up=(x,z,w,d)=>B(g,black,x,P+(1+winTop)/2,z,w,winTop-1,d)
+   up(joint,z0,.022,.026);up(x1+.001,z0-.001,.016,.016);up(x0+.127,z0,.014,.03);up(x1,sideEnd-.007,.03,.014)
+   // A black bead round the glass under a silver strip at its head, and the
+   // two-step sill ledge; both run round the corner.
+   for(const y of [P+winTop-.007,P+1.007]){B(g,black,(x0+.12+x1)/2,y,z0,x1-x0-.12,.014,.03);B(g,black,x1,y,(z0+sideEnd)/2,.03,.014,sideEnd-z0)}
+   B(g,silver,(x0+x1)/2+.005,P+winTop+.02,z0-.04,x1-x0+.15,.06,.14);B(g,silver,x1+.05,P+winTop+.02,(z0+z1)/2+.015,.12,.06,z1-z0-.03)
+   B(g,silver,(x0+x1)/2+.02,P+.965,z0-.07,x1-x0+.2,.07,.24);B(g,silver,x1+.05,P+.965,(z0+z1)/2+.025,.18,.07,z1-z0-.05)
+   B(g,silver,(x0+x1)/2+.02,P+.915,z0-.055,x1-x0+.17,.04,.19);B(g,silver,x1+.04,P+.915,(z0+z1)/2+.02,.15,.04,z1-z0-.04)
    // Caged amber lanterns on wall brackets under the sill at the corners.
    for(const x of [x0+.22,x1-.22]){
     const l=new T.Group();l.position.set(x,P+.62,z0-.2);g.add(l)
@@ -724,8 +734,6 @@ export function view(canvas){
     const glow=new T.Mesh(new T.CapsuleGeometry(.045,.1,4,12),new T.MeshStandardMaterial({color:0xffdc9a,emissive:0xffa030,emissiveIntensity:0,roughness:.3}));glow.position.y=.02;l.add(glow);lanterns.push(glow.material)
    }
   }
-  wall(g,false,x1,z0,z1,P,P+h,[{a0:z0+.25,a1:z0+1.25,y0:P+1.2,y1:P+2.2}],clad)
-  pane(x1,z0+.75,.03,1,P+1.2,P+2.2)
   wall(g,true,z1,x0,x1,P,P+h,[],clad)
   for(const x of [x0,x1])B(g,steelRed,x,P+h/2,z1,.14,h,.14)
   for(const x of [x0,x1])B(g,clad,x,P+.5,z0,.15,1,.15)
@@ -734,16 +742,19 @@ export function view(canvas){
   // A roof over the booth and the exit landing beside it.
   B(g,brown,(x0+station.stairs.exit.top[0])/2+.05,P+h+.06,(z0+sz1)/2-.25,station.stairs.exit.top[0]-x0+.5,.12,sz1-z0+.7)
   B(g,0x2f2f2f,(x0+station.stairs.exit.top[0])/2+.05,P+h+.2,(z0+sz1)/2-.25,station.stairs.exit.top[0]-x0+.6,.16,sz1-z0+.8)
-  // Low in the track window at the platform end, facing out: the yellow
-  // hazard-striped THIS PROPERTY IS CONDEMNED sign; inside, caged amber
-  // lamps on the back wall (both in the player's photo).
+  // Low in the track window beside the joint, facing out: the yellow
+  // hazard-striped sign, its wording read from fUb_ZEUoEv4; inside, caged
+  // amber lamps on the back wall (both in the player's photo).
   {
-   const cond=canvasTex(320,200,(c,w,h)=>{
-    c.fillStyle='#e6bb1e';c.fillRect(0,0,w,h);c.fillStyle='#1d1908'
-    for(const y of [8,h-34])for(let x=-10;x<w;x+=30){c.beginPath();c.moveTo(x,y+26);c.lineTo(x+14,y+26);c.lineTo(x+30,y);c.lineTo(x+16,y);c.fill()}
-    c.textAlign='center';c.textBaseline='middle';c.font='bold 25px Arial';c.fillText('THIS PROPERTY IS',w/2,h/2-32);c.font='bold 47px Arial';c.fillText('CONDEMNED',w/2,h/2+6);c.font='bold 15px Arial';c.fillText('BY ORDER OF THE COUNTY',w/2,h/2+40)
+   const cond=canvasTex(520,370,(c,w,h)=>{
+    c.fillStyle='#d9b32c';c.fillRect(0,0,w,h);c.strokeStyle=c.fillStyle='#241d0a';c.lineWidth=5;c.strokeRect(17,17,w-34,h-34)
+    c.save();c.beginPath();c.rect(17,17,w-34,62);c.clip()
+    for(let x=-30;x<w;x+=40){c.beginPath();c.moveTo(x,79);c.lineTo(x+21,79);c.lineTo(x+53,17);c.lineTo(x+32,17);c.fill()}
+    c.restore();for(const y of [79,248])c.fillRect(17,y-2,w-34,5)
+    c.textAlign='center';c.textBaseline='middle'
+    for(const [t,size,y,wide] of [['THIS PROPERTY IS',46,112,360],['CONDEMNED',92,188,456],['BY THE AUTHORITY OF THE',32,281,440],['POLICE DEPARTMENT',36,323,440]]){c.font='bold '+size+'px Arial';c.fillText(t,w/2,y,wide)}
    })
-   const pm=new T.Mesh(new T.PlaneGeometry(.5,.31),new T.MeshStandardMaterial({map:cond,roughness:.6}));pm.position.set(x0+.52,P+1.2,z0-.02);pm.rotation.y=pi;g.add(pm)
+   const pm=new T.Mesh(new T.PlaneGeometry(.4,.285),new T.MeshStandardMaterial({map:cond,roughness:.6}));pm.position.set(joint+.29,P+1.12,z0-.012);pm.rotation.y=pi;g.add(pm)
    const amber=new T.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb040,emissiveIntensity:1.7})
    for(const x of [x0+.5,(x0+x1)/2,x1-.5]){const l=new T.Mesh(new T.CapsuleGeometry(.045,.1,4,10),amber);l.position.set(x,P+2.1,z1-.14);g.add(l);B(g,charcoal,x,P+2.22,z1-.12,.12,.04,.14)}
   }
@@ -859,13 +870,13 @@ export function view(canvas){
    const r=hole/2/.118*w
    for(const [x,y] of [[0,0],[1,0],[0,1],[1,1],[.5,.5]]){c.beginPath();c.arc(x*w,y*h,r,0,pi*2);c.fill()}
   },true)
-  const sheet=hole=>new T.MeshStandardMaterial({color:0x56604a,alphaMap:perf(hole),alphaTest:.5,side:T.DoubleSide,roughness:.65,metalness:.3})
+  const sheet=hole=>new T.MeshStandardMaterial({color:0x7e8a68,alphaMap:perf(hole),alphaTest:.5,side:T.DoubleSide,roughness:.65,metalness:.3})
   const upperM=sheet(.03),lowerM=sheet(.022)
   const patina=canvasTex(256,256,(c,w,h)=>{
-   c.fillStyle='#5e5f50';c.fillRect(0,0,w,h)
-   for(let i=0;i<1500;i++){const v=rnd();c.fillStyle=v<.45?`rgba(70,88,66,${.15+rnd()*.35})`:v<.8?`rgba(92,64,42,${.12+rnd()*.35})`:`rgba(150,152,134,${.12+rnd()*.3})`;c.beginPath();c.ellipse(rnd()*w,rnd()*h,1+rnd()*8,1+rnd()*8,rnd()*3,0,pi*2);c.fill()}
+   c.fillStyle='#7d8570';c.fillRect(0,0,w,h)
+   for(let i=0;i<1500;i++){const v=rnd();c.fillStyle=v<.5?`rgba(104,124,96,${.12+rnd()*.28})`:v<.8?`rgba(112,80,54,${.08+rnd()*.24})`:`rgba(166,170,150,${.1+rnd()*.24})`;c.beginPath();c.ellipse(rnd()*w,rnd()*h,1+rnd()*8,1+rnd()*8,rnd()*3,0,pi*2);c.fill()}
   },true)
-  const tube=worldMapped(new T.MeshStandardMaterial({map:patina,roughness:.6,metalness:.35,envMapIntensity:.6}),.6),green=M(0x4c5a44,.55,.4,null)
+  const tube=worldMapped(new T.MeshStandardMaterial({map:patina,roughness:.6,metalness:.35,envMapIntensity:.6}),.6)
   const sign=canvasTex(512,240,(c,w,h)=>{
    c.fillStyle='#f4f1ea';c.fillRect(0,0,w,h)
    for(const y of [10,h-34]){c.fillStyle='#ffffff';c.fillRect(8,y,w-16,24);c.fillStyle='#c8141c';for(let x=4;x<w;x+=30){c.beginPath();c.moveTo(x,y+24);c.lineTo(x+14,y+24);c.lineTo(x+26,y);c.lineTo(x+12,y);c.fill()}}
@@ -876,30 +887,51 @@ export function view(canvas){
    c.beginPath();for(let k=0;k<10;k++){const a=-pi/2+k*pi/5,r=k%2?5:12;c.lineTo(w/2+Math.cos(a)*r,h-51+Math.sin(a)*r)}c.closePath();c.fill()
   })
   const signM=new T.MeshStandardMaterial({map:sign,roughness:.55})
+  // What the leaves turn on: a short, fat steel drum, rusted, capped just
+  // above the top rail and bolted to a low plinth with cut corners, two
+  // yellow guards on the floor in front of it. No lamps on the gate
+  // (WCkLjKc522o 119 to 121 s; the player). Scaled off the rails.
+  const drumZ=hingeZ+.04,drumR=.14,drumTop=1.2,baseH=.15
+  const rust=worldMapped(new T.MeshStandardMaterial({map:canvasTex(256,256,(c,w,h)=>{
+   c.fillStyle='#86897b';c.fillRect(0,0,w,h)
+   // Broad soft stains of rust over grey green steel, then fine specks.
+   const stain=(x,y,r,q)=>{const s=c.createRadialGradient(x,y,0,x,y,r);s.addColorStop(0,`rgba(${q[0]},${q[1]},${q[2]},${q[3]})`);s.addColorStop(1,`rgba(${q[0]},${q[1]},${q[2]},0)`);c.fillStyle=s;for(const a of [-w,0,w])for(const b of [-h,0,h]){c.setTransform(1,0,0,1,a,b);c.fillRect(x-r,y-r,2*r,2*r)}c.setTransform(1,0,0,1,0,0)}
+   for(let i=0;i<46;i++){const v=rnd();stain(rnd()*w,rnd()*h,14+rnd()*46,v<.55?[126,74,46,.18+rnd()*.3]:v<.85?[98,112,92,.25+rnd()*.3]:[74,58,46,.2+rnd()*.2])}
+   for(let i=0;i<500;i++){c.fillStyle=rnd()<.6?`rgba(110,60,34,${.08+rnd()*.2})`:`rgba(190,192,178,${.06+rnd()*.14})`;c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}
+  },true),roughness:.46,metalness:.55,envMapIntensity:.85}),.7)
+  const plinthShape=new T.Shape();{const a=.24,b=.15;[[a,b],[b,a],[-b,a],[-a,b],[-a,-b],[-b,-a],[b,-a],[a,-b]].forEach(([x,y],i)=>plinthShape[i?'lineTo':'moveTo'](x,y));plinthShape.closePath()}
+  const plinthG=new T.ExtrudeGeometry(plinthShape,{depth:baseH-.012,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelOffset:-.006,bevelSegments:2}).rotateX(-pi/2).translate(0,.006,0)
+  const guardM=M(0xe0a51a,.5,.15,null)
   for(const side of [-1,1]){
-   // The hinge post with a caged lantern on top (the player's photo).
-   beam(g,green,[gateX,P,side*(hingeZ+.04)],[gateX,P+1.5,side*(hingeZ+.04)],.07,.07,{round:true})
-   const lamp=new T.Group();lamp.position.set(gateX,P+1.62,side*(hingeZ+.04));g.add(lamp)
-   B(lamp,charcoal,0,.13,0,.18,.04,.18);B(lamp,charcoal,0,-.12,0,.14,.03,.14)
-   for(const [dx,dz] of [[.06,.06],[-.06,.06],[.06,-.06],[-.06,-.06]])beam(lamp,charcoal,[dx,-.12,dz],[dx,.13,dz],.012,.012)
-   const glow=new T.Mesh(new T.CylinderGeometry(.055,.055,.2,10),new T.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb85a,emissiveIntensity:0,roughness:.3}));lamp.add(glow);lanterns.push(glow.material)
+   const put=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(gateX+x,P+y,side*drumZ+z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
+   put(plinthG,rust,0,0,0);put(new T.CylinderGeometry(drumR,drumR,drumTop-baseH,40),rust,0,(drumTop+baseH)/2,0)
+   put(new T.CylinderGeometry(drumR+.004,drumR+.004,.012,40),rust,0,drumTop+.004,0);put(new T.TorusGeometry(drumR+.004,.008,6,40).rotateX(pi/2),rust,0,baseH+.004,0)
+   for(let k=0;k<8;k++){const a=(k+.5)*pi/4;put(new T.CylinderGeometry(.011,.011,.016,6),rust,.205*Math.cos(a),baseH+.008,.205*Math.sin(a))}
+   for(const z of [-.17,.17]){const at=(w,h2,d,x,y)=>B(g,guardM,gateX-.29+x,P+y,side*drumZ+z,w,h2,d);at(.07,.012,.26,0,.056);for(const s of [-1,1])B(g,guardM,gateX-.29,P+.028,side*drumZ+z+s*.121,.07,.056,.018);at(.012,.03,.26,.029,.036)}
    // The leaf, built from its hinge toward the middle of the track.
-   const leaf=new T.Group();leaf.position.set(gateX,P,side*hingeZ);g.add(leaf)
-   const L1=hingeZ-.025,dz=-side
+   const leaf=new T.Group();leaf.position.set(gateX,P,side*drumZ);g.add(leaf)
+   const L1=drumZ-.025,dz=-side,in0=drumR-.02
    const z=f=>dz*f
    const pipe=(a,b,r=.022)=>{const o=beam(leaf,tube,a,b,r*2,r*2,{round:true});o.userData.keep=true}
    // Two heavy pipes carry the sheet, open at the free end (the videos).
-   pipe([0,.4,z(.03)],[0,.4,z(L1)],.05);pipe([0,1.06,z(.03)],[0,1.06,z(L1)],.055)
-   pipe([0,.05,z(.03)],[0,1.12,z(.03)],.03)
+   pipe([0,.4,z(in0)],[0,.4,z(L1)],.05);pipe([0,1.06,z(in0)],[0,1.06,z(L1)],.055)
    for(const y of [.4,1.06]){const cap=new T.Mesh(new T.SphereGeometry(y<1?.05:.055,14,8),tube);cap.position.set(0,y,z(L1));cap.scale.z=.35;leaf.add(cap)}
    // Folded ribs down the sheet, both faces.
-   for(let k=0;k<9;k++){const f=.18+k*(L1-.3)/8;const o=B(leaf,tube,0,.715,z(f),.03,.54,.022,{shadow:false});o.userData.keep=true}
-   for(const y of [.09,.355]){const o=B(leaf,tube,0,y,z((L1+.03)/2),.02,.02,L1-.06,{shadow:false});o.userData.keep=true}
-   const panelAt=(m,y0,y1)=>{const o=new T.Mesh(new T.PlaneGeometry(L1-.06,y1-y0),m);o.position.set(0,(y0+y1)/2,z((L1+.03)/2));o.rotation.y=pi/2;o.userData.keep=true;m.alphaMap.repeat.set((L1-.06)/.118,(y1-y0)/.106);leaf.add(o)}
+   for(let k=0;k<8;k++){const f=.52+k*(L1-.64)/7;const o=B(leaf,tube,0,.715,z(f),.03,.54,.022,{shadow:false});o.userData.keep=true}
+   for(const y of [.09,.355]){const o=B(leaf,tube,0,y,z((L1+.2)/2),.02,.02,L1-.2,{shadow:false});o.userData.keep=true}
+   const panelAt=(m,y0,y1)=>{const l=L1-.2,o=new T.Mesh(new T.PlaneGeometry(l,y1-y0),m);o.position.set(0,(y0+y1)/2,z((L1+.2)/2));o.rotation.y=pi/2;o.userData.keep=true;m.alphaMap.repeat.set(l/.118,(y1-y0)/.106);leaf.add(o)}
    panelAt(upperM,.44,.985);panelAt(lowerM,.1,.36)
+   // At the hinge the upper sheet ends in a half round, bolted along its
+   // edge to a plain plate that fills the corner to the drum.
+   {
+    const h0=.42,h1=1.03,mid=(h0+h1)/2,arc=Array.from({length:21},(_,i)=>{const a=-pi/2+i/20*pi;return [.45-.24*Math.cos(a),mid+(h1-h0)/2*Math.sin(a)]})
+    const s=new T.Shape();[[in0,h0],...arc,[in0,h1]].forEach(([f,y],i)=>s[i?'lineTo':'moveTo'](dz*f,y));s.closePath()
+    const o=new T.Mesh(new T.ExtrudeGeometry(s,{depth:.012,bevelEnabled:false}).translate(0,0,-.006).rotateY(-pi/2),tube);o.castShadow=o.receiveShadow=true;o.userData.keep=true;leaf.add(o)
+    for(let i=1;i<20;i+=2)for(const x of [-.009,.009]){const b=new T.Mesh(new T.SphereGeometry(.009,8,6),tube);b.position.set(x,arc[i][1],dz*(arc[i][0]-.022));b.userData.keep=true;leaf.add(b)}
+   }
    // The short stand-offs that carry the sheet off the rails.
-   for(let k=0;k<5;k++){const f=.2+k*(L1-.35)/4;pipe([0,.98,z(f)],[0,1.03,z(f)],.016);pipe([0,.36,z(f)],[0,.45,z(f)],.012)}
-   const sg=new T.Mesh(new T.PlaneGeometry(1.12,.525),signM);sg.position.set(-.024,.72,z(L1*.5));sg.rotation.y=-pi/2;leaf.add(sg)
+   for(let k=0;k<5;k++){const f=.5+k*(L1-.65)/4;pipe([0,.98,z(f)],[0,1.03,z(f)],.016);pipe([0,.36,z(f)],[0,.45,z(f)],.012)}
+   const sg=new T.Mesh(new T.PlaneGeometry(1.12,.525),signM);sg.position.set(-.024,.72,z(L1*.56));sg.rotation.y=-pi/2;leaf.add(sg)
    gateLeaves.push({leaf,side})
   }
   // Deck either side beyond the station front for the leaves to swing over,
