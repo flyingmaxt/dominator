@@ -10,14 +10,34 @@
 // behaves, the block layout and every timing are a reconstruction from how
 // two-train B&M dive coasters are generally described, not Iron Menace's
 // program (see REALISM.md).
+//
+// On the platform (the player): a wall panel in each corner with a mushroom
+// E-stop over a green illuminated mushroom ENABLE, both Allen-Bradley 800T;
+// the back load panel's third operator is the AIR GATES selector for the row
+// corrals. Any E-stop holds the ride like the desk's. Dispatch waits for an
+// ENABLE from each side, for the air gates to be closed and for the front
+// gate to be open. The PLC senses the front gate, the enables, the air gates
+// and every E-stop; the train check screen on the back unload wall shows the
+// interval and each seat's lock.
 import {record,radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {L,marks,zones,blocks,carS,speeds,g,slope,courseTime,CARS,SEATS,courseLength,lipS,at} from './track.js'
-import {installPlatform,platformMethods,station} from './platform.js'
-export {station}
+import {installPlatform,platformMethods,station,panelIds} from './platform.js'
+export {station,panelIds}
 export const ROWS=CARS
 export const holdTime=3          // shp.com: "Three-Second Hold"
-export const floorTime=2.6       // front floor stroke (estimate)
+// The front of the platform (the player; Wikipedia, Dive Coaster): a two-leaf
+// gate across the track in front of the front row, and the floor between
+// them in pieces. Extending closes the gate, slides the pieces out from under
+// the concrete and unfolds them flat; retracting folds them, slides them
+// under the concrete and opens the gate. floor runs 0 (gate open, pieces
+// under the concrete) to 1 (floor flat, gate shut). Times are estimates.
+export const floorTime=6.6
+export const gateShare=.3,slideShare=.64
+export function floorParts(f){
+ const k=(a,b)=>Math.max(0,Math.min(1,(f-a)/(b-a)))
+ return {gate:k(0,gateShare),slide:k(gateShare,slideShare),fold:k(slideShare,1)}
+}
 export const restraintTime=1.1   // vest travel when released (estimate)
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -71,7 +91,7 @@ export class IronMenace{
   this.crews.forEach((c,i)=>{c.player=i===this.playerSide;c.action=null})
   this.desk.dispatchL=this.desk.dispatchR=this.desk.hmiEnable=false;this.ai.release=null
  }
- get postFree(){const st=this.stationTrain;return !!st&&!this.desk.estop&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()}
+ get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()}
  get dayDone(){return !!(this.closing&&this.closed&&this.postFree&&!this.walkers.length&&!this.lanes.some(l=>l.length))}
  get changeSafe(){return this.postFree}
  get holding(){return this.trains.find(t=>t.phase==='hold')||null}
@@ -83,18 +103,24 @@ export class IronMenace{
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    locks:st?st.seats.map(x=>x.sensed):null,
-   floorUp:this.floor>.995,floorDown:this.floor<.005,
+   floorUp:this.floor>.995,floorDown:this.floor<.005,frontGate:this.frontGate,
+   estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:[...this.enables],
+   airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
    table:this.table.pos<.005?'ride':this.table.pos>.995?'storage':'moving',
    chain:this.chainOn,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
    speed:Math.max(...this.trains.filter(t=>t.phase!=='course'&&t.phase!=='storage').map(t=>Math.abs(t.v)),0),
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
   }
  }
- get chainOn(){return this.run&&this.liftRun&&this.desk.power&&!this.latched&&!this.desk.estop}
+ get chainOn(){return this.run&&this.liftRun&&this.desk.power&&!this.latched&&!this.estopIn}
+ // Any E-stop in: the desk's or one of the four on the station walls.
+ get estopIn(){return this.desk.estop||panelIds.some(k=>this.panels[k].estop)}
+ get estopWhere(){return this.desk.estop?'DESK':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
+ get frontGate(){return this.floor<.005?'open':this.floor>=gateShare-.001?'closed':'moving'}
  get inhibits(){
   const d=this.desk,st=this.stationTrain,out=[]
   if(!d.power)out.push('CONTROL POWER OFF')
-  if(d.estop)out.push('E-STOP PRESSED')
+  if(this.estopIn)out.push(d.estop?'E-STOP PRESSED':'E-STOP PRESSED · '+this.estopWhere)
   else if(this.latched)out.push('E-STOP RESET NEEDED')
   if(this.activeFaults.length)out.push(this.activeFaults[0].text)
   if(!this.run)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
@@ -104,7 +130,12 @@ export class IronMenace{
   else{
    const n=st.seats.filter(x=>!x.sensed).length
    if(n&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
-   if(this.floor>.005)out.push('PLATFORM NOT RETRACTED')
+   if(this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
+   if(!(d.bypass&&d.mode==='manual')){
+    if(!this.enables[0])out.push('LOAD SIDE NOT ENABLED')
+    if(!this.enables[1])out.push('UNLOAD SIDE NOT ENABLED')
+   }
+   if(this.panels.backLoad.airGates||this.gates.some(g=>g>.02))out.push('AIR GATES OPEN')
   }
   if(this.occupied('lift')||this.occupied('hold'))out.push('LIFT OCCUPIED')
   else if(this.run&&!this.liftRun)out.push('LIFT STOPPED')
@@ -116,7 +147,7 @@ export class IronMenace{
  // The operator's request to advance a waiting train in manual or transfer.
  get canAdvance(){
   const d=this.desk
-  if(!this.run||this.stopping||d.mode==='auto'||this.latched||d.estop)return false
+  if(!this.run||this.stopping||d.mode==='auto'||this.latched||this.estopIn)return false
   const onTable=this.trains.find(t=>t.phase==='table'),st=this.stationTrain
   if(d.mode==='transfer'&&this.waiting&&!onTable)return this.table.pos<.005
   if(d.mode==='manual'&&st)return !this.inhibits.length
@@ -132,7 +163,7 @@ export class IronMenace{
   if(!d.power)return this.refuse('CONTROL POWER OFF')
   switch(id){
    case 'estopReset':
-    if(d.estop)return this.refuse('E-STOP STILL PRESSED')
+    if(this.estopIn)return this.refuse('E-STOP STILL PRESSED'+(d.estop?'':' · '+this.estopWhere))
     if(!this.latched)return false
     this.latched=false;this.record('E-STOP RESET');return true
    case 'rideStart':return this.rideStart()
@@ -183,7 +214,7 @@ export class IronMenace{
  }
  rideStart(){
   const d=this.desk
-  if(d.estop||this.latched)return this.refuse('RIDE START REFUSED · E-STOP')
+  if(this.estopIn||this.latched)return this.refuse('RIDE START REFUSED · E-STOP')
   if(this.activeFaults.length)return this.refuse('RIDE START REFUSED · '+this.activeFaults[0].text)
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE ALARMS')
   if(this.run&&!this.stopping)return false
@@ -212,7 +243,7 @@ export class IronMenace{
  halt(text,latch){
   if(latch)this.latched=true
   this.run=false;this.liftRun=false;this.stopping=null
-  this.desk.dispatchL=this.desk.dispatchR=false
+  this.desk.dispatchL=this.desk.dispatchR=false;this.enables=[false,false]
   for(const t of this.trains){
    if(['depart','lift','crest','br2','advance','toTable','storageIn','storageOut'].includes(t.phase)){t.resume=t.phase;t.phase='stopped'}
   }
@@ -262,6 +293,7 @@ export class IronMenace{
   if(to===1&&this.trains.some(x=>x.phase==='advance'||x.phase==='depart'))return this.refuse('EXTEND REFUSED · TRAIN MOVING')
   if(to===0&&t&&t.seats.some(x=>!x.sensed)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT LOCKED')
   if(this.fault('floor'))return this.refuse('PLATFORM FAULT')
+  if(this.estopIn)return this.refuse('PLATFORM REFUSED · E-STOP')
   this.floorCmd=to;this.record('PLATFORM '+(to?'EXTEND':'RETRACT'));this.event('floor')
   return true
  }
@@ -321,7 +353,7 @@ export class IronMenace{
   const d=this.desk
   if(!d.hmiEnable)return this.refuse('HOLD HMI ENABLE')
   if(d.mode!=='transfer')return this.refuse('NOT IN TRANSFER')
-  if(this.latched||d.estop)return this.refuse('E-STOP')
+  if(this.latched||this.estopIn)return this.refuse('E-STOP')
   const onTable=this.trains.find(t=>t.phase==='table'),stored=this.trains.find(t=>t.phase==='storage')
   // The table moves only with no train part way on or off it.
   const crossing=this.trains.some(t=>t.phase!=='table'&&!t.phase.startsWith('storage')&&carS(t.s).some(c=>c>zones.table[0]-1.3&&c<zones.table[1]+1.3))
@@ -384,7 +416,7 @@ export class IronMenace{
   this.faultStep(dt);this.serviceStep()
   this.air=118+Math.sin(this.time*.21)*3
   // Front floor and transfer table strokes.
-  if(this.floor!==this.floorCmd){
+  if(this.floor!==this.floorCmd&&!this.estopIn){
    const before=this.floor
    this.floor=clamp(this.floor+Math.sign(this.floorCmd-this.floor)*dt/floorTime,0,1)
    if((this.floor===0||this.floor===1)&&before!==this.floor)this.event('floorEnd')
@@ -400,7 +432,7 @@ export class IronMenace{
  }
  // Automatic moves between blocks.
  blockStep(){
-  const d=this.desk,go=this.run&&!this.stopping&&!this.latched&&!d.estop
+  const d=this.desk,go=this.run&&!this.stopping&&!this.latched&&!this.estopIn
   const h=this.holding
   if(h&&!this.holdOpen&&go&&d.mode==='auto'&&this.time-h.heldAt>=holdTime&&!this.occupied('course')&&!this.occupied('br1'))this.release(h)
   for(const t of this.trains){
@@ -409,7 +441,7 @@ export class IronMenace{
   }
  }
  trainStep(t,dt){
-  const run=this.run&&!this.latched&&!this.desk.estop
+  const run=this.run&&!this.latched&&!this.estopIn
   const toward=(target,accel)=>{t.v+=clamp(target-t.v,-accel*dt,accel*dt)}
   // Position a train to stop at mark with a deceleration a.
   const stopAt=(mark,vmax,accel,decel)=>{
@@ -451,7 +483,7 @@ export class IronMenace{
    }
    case 'br1':{
     // Trims to the transfer speed when the final brake is free, else stops.
-    const free=this.run&&!this.stopping&&!this.latched&&!this.desk.estop&&!this.occupied('br2')&&this.table.pos<.005
+    const free=this.run&&!this.stopping&&!this.latched&&!this.estopIn&&!this.occupied('br2')&&this.table.pos<.005
     if(free&&t.s>zones.br1[0]){toward(speeds.tyre,6);if(t.s>=zones.br2[0]){t.phase='br2'}}
     else if(t.s>=zones.br1[0]-1&&stopAt(marks.br1,speeds.brakeEntry,6,6)){t.phase='br1Hold';this.event('brakeClose');this.record('TRAIN ON BLOCK BRAKE')}
     break
@@ -481,7 +513,7 @@ export class IronMenace{
   t.s=Math.min(L,t.s+t.v*dt)
  }
  arrived(t){
-  t.phase='station';t.v=0;t.s=marks.station;this.locked=true;t.unlocked=false;t.opened=[]
+  t.phase='station';t.v=0;t.s=marks.station;this.locked=true;t.unlocked=false;t.opened=null
   this.record('TRAIN IN STATION');this.event('arrive')
   if(t.dispatchedAt>0){
    this.cycles++

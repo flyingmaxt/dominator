@@ -135,9 +135,9 @@ export function drawHMI(g,w,h,s,page=0,ui={}){
   g.fillStyle='#8fa3b5';g.font=f*.75+'px Arial'
   g.fillText('OCCUPIED = AMBER',w/2,top+f*3.4)
   const row=(i,label,value,color)=>{
-   const y=top+f*4.4+i*f*1.45
-   g.textAlign='left';g.fillStyle='#c7d2dc';g.font='bold '+f*.9+'px Arial';g.fillText(label,12,y)
-   box(w*.42,y-f*.6,w*.2,f*1.2,color,value,'#fff',f*.85)
+   const y=top+f*4.4+i*f*1.3
+   g.textAlign='left';g.fillStyle='#c7d2dc';g.font='bold '+f*.85+'px Arial';g.fillText(label,12,y)
+   box(w*.42,y-f*.55,w*.2,f*1.1,color,value,'#fff',f*.8)
   }
   row(0,'MODE',d.mode.toUpperCase(),d.mode==='auto'?ok:warn)
   row(1,'RIDE',s.run?(s.stopping?'STOPPING':'RUNNING'):'STOPPED',s.run&&!s.stopping?ok:bad)
@@ -147,6 +147,9 @@ export function drawHMI(g,w,h,s,page=0,ui={}){
   row(5,'RESTRAINTS',S.locks?(S.locks.every(Boolean)?'ALL LOCKED':S.locks.filter(x=>!x).length+' OPEN'):'—',S.locks?.every(Boolean)?ok:S.locks?bad:off)
   row(6,'WIND',Math.round(S.wind)+' MPH',S.wind>35?bad:ok)
   row(7,'AIR',Math.round(S.air)+' PSI',S.air<100?bad:ok)
+  row(8,'FRONT GATE',S.frontGate.toUpperCase(),S.frontGate==='open'?ok:warn)
+  row(9,'ENABLES',S.enables[0]&&S.enables[1]?'BOTH':S.enables[0]?'LOAD ONLY':S.enables[1]?'UNLOAD ONLY':'NONE',S.enables[0]&&S.enables[1]?ok:off)
+  row(10,'AIR GATES',S.airGates.toUpperCase(),S.airGates==='closed'?ok:warn)
   // Dispatch permissives on the right.
   const x0=w*.66,inh=s.inhibits
   g.textAlign='left';g.fillStyle='#c7d2dc';g.font='bold '+f*.9+'px Arial'

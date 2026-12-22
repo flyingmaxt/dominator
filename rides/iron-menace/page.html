@@ -123,8 +123,8 @@ body.immersive{min-height:0}
   <div id="status"><h2 id="title">Iron Menace</h2><p id="hint"></p></div>
   <div id="opPanel"><h3>Operator console <span><button id="tabletZoom" aria-pressed="false">Tablet</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1600" height="900" aria-label="Iron Menace operator console"></canvas>
    <div id="keys"><kbd>F</kbd>+<kbd>Space</kbd> hold both ADVANCE &amp; DISPATCH · <kbd>E</kbd> platform extend · <kbd>R</kbd> platform retract · <kbd>U</kbd> unlock all · <kbd>L</kbd> lock all · <kbd>S</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>K</kbd> lift start · <kbd>J</kbd> lift stop · <kbd>D</kbd> drop start · <kbd>Esc</kbd> E-stop (again to pull out) · <kbd>T</kbd> E-stop reset · <kbd>A</kbd> acknowledge · <kbd>M</kbd> mode key · <kbd>B</kbd> bypass key · hold <kbd>H</kbd> HMI enable · <kbd>1</kbd>–<kbd>5</kbd> HMI pages · <kbd>V</kbd> next view</div></div>
-  <div id="att" hidden><div id="walkHelp">Click a gate or a seat to walk there and work it, or walk with WASD (drag to look) and press F beside it. H thumbs up overhead · X stop · B back to your post.</div>
-   <h3>Row gates</h3><div class="rows" id="attGates"></div>
+  <div id="att" hidden><div id="walkHelp">Click a seat or a button on a wall panel to walk there and work it, or walk with WASD (drag to look) and press F beside it. G air gates · N ENABLE · H thumbs up overhead · X stop · B back to your post. Any wall E-stop: click it.</div>
+   <h3>Back load panel</h3><div class="rows" id="attGates"></div>
    <h3 id="seatTitle"></h3><div class="rows" id="attSeats"></div>
    <div class="sig"><button id="post">Return to post</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button></div></div>
   <h3>Event log</h3><div id="log"></div>
@@ -134,7 +134,7 @@ body.immersive{min-height:0}
  <div class="eyebrow">DORNEY PARK · IRON MENACE</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the console in the booth: front floor, restraint locks, two-hand dispatch, the lift, the holding brake and the transfer table.</small></button>
- <button data-job="attendant">Load attendant<small>Open and shut the three row corrals, push every vest and pull every belt on seats 1–4, then the thumbs up.</small></button>
+ <button data-job="attendant">Load attendant<small>Open and close the air gates from the back load panel, push every vest and pull every belt on seats 1–4, press ENABLE, then the thumbs up.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the station; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
