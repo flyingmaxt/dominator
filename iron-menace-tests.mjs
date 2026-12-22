@@ -798,8 +798,10 @@ function loadAndDispatchUntilReady(s){
  }
  assert(ready>5&&n>40)
  // Trains step from switch to switch, and the timers run.
- assert(s.entrySpeed>10&&s.entrySpeed<20,'speed over the first two switches '+s.entrySpeed)
- assert(s.liftTime>15&&s.liftTime<30,'lift time '+s.liftTime)
+ // (On a run without faults: a chain fault holds the lift up.)
+ const q=newShift({role:'staff',hour:12,crowd:1.2,faultRate:0,seed:21});run(q,400,q=>q.liftTime&&q.entrySpeed)
+ assert(q.entrySpeed>10&&q.entrySpeed<20,'speed over the first two switches '+q.entrySpeed)
+ assert(q.liftTime>15&&q.liftTime<30,'lift time '+q.liftTime)
  // Nothing the control system cannot sense.
  assert(!words.some(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)),words.find(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)))
  const o=newShift({role:'operator',hour:12,seed:4})
@@ -818,13 +820,13 @@ console.log('iron menace ok')
  const go=(me,...way)=>{let why=null;for(const [x,z] of way){for(let n=0;n<4000&&Math.hypot(x-me.x,z-me.z)>.1;n++){const d=Math.hypot(x-me.x,z-me.z),k=Math.min(.06,d)/d,p=[me.x,me.z];why=step(s,me,(x-me.x)*k,(z-me.z)*k,o)??why;if(p[0]===me.x&&p[1]===me.z)return {me,why}}if(Math.hypot(x-me.x,z-me.z)>.1)return {me,why}}return {me,why:null}}
  const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[3.75,3.55],exit=[3.3,3.45]
  assert(s.run&&s.desk.mode==='auto')
- assert.equal(go(desk(),door,exit,[2.6,2]).why,null,'out of the booth to the exit platform')
+ assert.equal(go(desk(),door,exit,[2.6,2.5]).why,null,'out of the booth to the exit platform')
  // Behind the back gate is the ride's side: closed while it can run.
- const back=[[3.75,3.55],[3.3,3.45],[2.6,2.4],[-4.9,2.4],[-6.4,2.4],[-7.6,2.4]]
+ const back=[[3.75,3.55],[3.3,3.45],[2.6,2.5],[-4.9,2.5],[-6.4,2.4],[-7.6,2.5]]
  assert(/Restricted area/.test(go(desk(),...back).why),'closed while the ride can run')
  assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
  // Every closed area is, and only with the ride able to run.
- assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-5||a.x0>=3.5||a.z0>=9),'nothing on the platform is')
+ assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-5||a.x0>=3.45||a.z0>=9),'nothing on the platform is')
  // Stopped, the same walk ends on the transfer section's deck, which then
  // carries whoever stands on it across to the storage track.
  s.press('estop');run(s,1);assert(!s.run)
@@ -835,9 +837,66 @@ console.log('iron menace ok')
  // Nobody walks over the track without a train and the floor up, and the
  // booth's glass and the air stop everyone.
  const f=quiet({role:'staff',crowd:1});run(f,400,s=>!s.stationTrain)
- assert(/floor is away|train is moving/.test(step(f,{x:3.2,z:1.1,y:T.P},0,-.15,o)??''),'no crossing with the floor away')
+ assert(/while a train is moving/.test(step(f,{x:3.2,z:2.5,y:T.P},0,-.15,o)??''),'clear of the track with no train parked')
  assert.equal(footing(f,0,40,T.P,o),null);assert.equal(footing(f,startX,0,T.P,o),null)
  console.log('iron menace walking ok')
+}
+// ---- The train check screen: green goes by where the vest is, not by the
+// lock; the train's number on top, the time in the station beside the seats.
+{
+ const {drawCheck}=await import('./rides/iron-menace/checkscreen.js'),{verify}=await import('./rides/iron-menace/guests.js')
+ const read=s=>{const words=[];let green=0,style='';const g=new Proxy({},{get:(o,k)=>k==='fillText'?t=>words.push(t):k==='fill'?()=>{green+=style==='#24bd45'}:k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>{if(k==='fillStyle')style=v;return true}});drawCheck(g,1024,768,s);return {words,green}}
+ const s=newShift({role:'operator',hour:12,crowd:1.3,seed:7,issueRate:0});s.press('rideStart')
+ assert(run(s,300,s=>{if(s.floor>.995&&s.locked&&!s.stationTrain?.unlocked)s.press('unlockAll');return s.stationTrain?.seats.filter(x=>x.p?.state==='seated'&&x.p.sitT>5).length>14&&!s.boardingNow()}),'a loaded train')
+ const st=s.stationTrain,down=st.seats.filter(x=>x.h>=verify).length
+ assert(!s.locked&&st.seats.every(x=>!x.sensed)&&down>10&&down<=21,'riders have pulled their vests down, nothing is locked')
+ const a=read(s),t=s.time-s.parkedAt
+ assert.equal(a.green,down,'every vest past minimum verify is green before the lock')
+ assert.deepEqual(a.words,['Train ID: '+(st.id+1),Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'),'1','2','3','4','5','6','7'])
+ s.press('lockAll');run(s,.1);assert.equal(read(s).green,st.seats.filter(x=>x.h>=verify).length,'the lock only holds them')
+ st.seats[4].h=.5;st.seats[4].lock=true;run(s,.05);assert(!st.seats[4].past,'locked short of the mark stays an outline')
+ console.log('iron menace check screen ok')
+}
+// ---- The crew on foot: every way between their panels, the seats, the
+// levers and the corrals goes round the train, and nobody walks into it.
+{
+ const {route,step,cars}=await import('./rides/iron-menace/walk.js'),{carBox,rowOffset,CARS}=T
+ const inside=(x,z)=>[...Array(CARS).keys()].some(r=>x>rowOffset(r)+carBox.back-.2&&x<rowOffset(r)+carBox.front+.2&&Math.abs(z)<carBox.side+.2)
+ const s=quiet({role:'staff'}),up={stationTrain:{v:0},floor:1},spots=Object.values(station.panels).flatMap(p=>[p.spot,p.post].filter(Boolean))
+ for(let k=0;k<21;k+=2)spots.push(s.seatSpot(k,k%7<4?0:1),s.leverSpot(k))
+ for(let r=0;r<CARS;r++)spots.push({x:station.gate(r),z:-3.28})
+ let ways=0
+ for(const a of spots)for(const b of spots){
+  if(a===b)continue
+  const way=[a,...route(up,a,b)];ways++
+  assert(Math.hypot(way.at(-1).x-b.x,way.at(-1).z-b.z)<1e-9)
+  for(let i=1;i<way.length;i++){const p=way[i-1],q=way[i],n=Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/.04);for(let f=0;f<=n;f++)assert(!inside(p.x+(q.x-p.x)*f/n,p.z+(q.z-p.z)*f/n),'through the train from '+JSON.stringify(a)+' to '+JSON.stringify(b))}
+ }
+ assert(ways>800)
+ // In service, for both crew sizes.
+ for(const attendants of [4,2]){
+  const s=newShift({role:'staff',hour:12,crowd:1.3,seed:7,issueRate:0,attendants});let walked=0
+  run(s,500,s=>{for(const c of s.crews){if(c.path.length)walked++;assert(!s.stationTrain||s.stationTrain.v||!inside(c.x,c.z),c.panel+' attendant in the train at '+c.x.toFixed(2)+','+c.z.toFixed(2))}})
+  assert(walked>300,'and they do walk')
+  // Guests who come off after the lock are let by.
+  const q=newShift({role:'staff',hour:12,crowd:1.3,seed:7,issueRate:6,attendants});let touch=0,off=0
+  run(q,1200,q=>{off=q.riderStats.removed;for(const c of q.crews)for(const w of q.walkers)if(Math.hypot(c.x-w.x,c.z-w.z)<.36)touch++})
+  assert(off>3&&touch<8,'crew and guests in each other '+touch+' ticks of 24000, '+off+' off')
+ }
+ // Neither does whoever is playing: keys pressed at random for a while.
+ {
+  const s=quiet({role:'staff'});run(s,200,s=>s.stationTrain&&!s.stationTrain.v&&s.floor>.995&&!s.locked)
+  const me={x:2,z:2.6,y:T.P};let u=7;const rnd=()=>((u=Math.imul(u,1664525)+1013904223>>>0)/4294967296)
+  let h=0;for(let i=0;i<20000;i++){if(i%40===0)h=rnd()*7;step(s,me,Math.sin(h)*.05,Math.cos(h)*.05);assert(!inside(me.x,me.z),'the player in the train at '+me.x.toFixed(2)+','+me.z.toFixed(2))}
+  assert(cars(s).length>=3)
+ }
+ // From the desk out of the booth and back in, straight at the doorway.
+ {
+  const s=quiet({role:'staff'}),me={x:station.console.x,z:station.console.z,y:T.P},walk=(x,z)=>{for(let i=0;i<400&&Math.hypot(x-me.x,z-me.z)>.12;i++){const d=Math.hypot(x-me.x,z-me.z);step(s,me,(x-me.x)/d*.05,(z-me.z)/d*.05)}return Math.hypot(x-me.x,z-me.z)<=.12}
+  for(const z of [3.3,3.45,3.6]){assert(walk(3.2,z),'out by '+z);assert(walk(station.console.x,station.console.z),'and back in to the desk from '+z)}
+  assert(walk(5.4,5),'round behind the operator');assert(walk(4.3,3.7)&&walk(3.2,3.4),'and out again')
+ }
+ console.log('iron menace crew ways ok')
 }
 // ---- A weather hold: the crew stops loading and the riders step off.
 {

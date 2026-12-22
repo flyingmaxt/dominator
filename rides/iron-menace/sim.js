@@ -29,6 +29,7 @@ import {P,L,marks,zones,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CA
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
 import {guestMethods} from './guests.js'
+import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
 export {station,panelIds}
 export const ROWS=CARS
@@ -87,7 +88,7 @@ export class IronMenace{
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
  event(name){this.events.push(name)}
- emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,sensed:false,buckled:false,belt:0,checked:false}))}
+ emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,past:false,sensed:false,buckled:false,belt:0,checked:false}))}
  // ---- Train lookup and blocks.
  get stationTrain(){return this.trains.find(t=>t.phase==='station')||null}
  occupied(id){
@@ -580,4 +581,4 @@ export class IronMenace{
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

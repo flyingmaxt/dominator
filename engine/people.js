@@ -5,6 +5,7 @@
 import * as T from 'three'
 import {info,bin,atlases} from '../people/data.js'
 import {addLevels,levelled,finest} from './lod.js'
+import {solveGrip} from './grip.js'
 
 const raw=Uint8Array.from(atob(bin),c=>c.charCodeAt(0))
 const names=info.bones,parents=info.parents
@@ -244,6 +245,10 @@ function prop(kind){
  return g
 }
 const tmpQ=new T.Quaternion(),tmpQ2=new T.Quaternion(),tmpQ3=new T.Quaternion(),tmpE=new T.Euler(),tmpW=V()
+const grips=new Map()
+// The rotation that takes direction a to c, and b as near d as that allows.
+const frame=(a,b)=>{const x=a.clone().normalize(),y=b.clone().addScaledVector(x,-b.dot(x)).normalize();return new T.Matrix4().makeBasis(x,y,x.clone().cross(y))}
+const turnBasis=(a,b,c,d)=>new T.Quaternion().setFromRotationMatrix(frame(c,d).multiply(frame(a,b).transpose()))
 const fingerTurns=Array.from({length:3},()=>new T.Quaternion())
 export class Person{
  constructor(k){
@@ -286,7 +291,7 @@ export class Person{
    const knuckle=tip('palm.'+s),curl=V(...v.tips['curl.'+s]),fdir=tip('hand.'+s).sub(knuckle).normalize()
    const normal=curl.clone().cross(fdir).normalize()
    this.palm[s]={curl,thumb:V(...v.tips['thumbcurl.'+s]),fdir,normal,pinky:s==='L'?curl.clone():curl.clone().negate(),
-    thumbDir:tip('thumbtip.'+s).sub(this.at('thumb.'+s)).normalize(),
+    thumbDir:tip('thumbtip.'+s).sub(this.at('thumb.'+s)).normalize(),thumbTip:tip('thumbtip.'+s),knuckle,size:v.hi[1]/1.75,
     grip:knuckle.clone().addScaledVector(normal,.034).addScaledVector(fdir,-.009).sub(this.at('hand.'+s))}
    // Thumbs-up: the thumb swung out along the hand's thumb-side edge.
    const P=this.palm[s],up=P.pinky.clone().negate().addScaledVector(fdir,.15).normalize()
@@ -391,7 +396,7 @@ export class Person{
  }
  // Measure the rendered grip, including any transition and view-model scale.
  gripPoint(s){
-  return this.root.worldToLocal(this.bone('hand.'+s).localToWorld(this.palm[s].grip.clone()))
+  return this.root.worldToLocal(this.bone('hand.'+s).localToWorld((this.holding?.[s]?.centre??this.palm[s].grip).clone()))
  }
  // A small object in the right hand: a phone, bottle, hat or bag.
  hold(kind){
@@ -442,13 +447,14 @@ export class Person{
  // the middle finger so a closed hand has no gaps. The thumb bends at its base
  // (th), knuckle (tt) and tip (td); up>0 stands it straight up for a thumbs-up.
  // The little finger closes a touch further than the index, as real hands do.
- fingers(s,c){
+ fingers(s,c,held,close=1){
   const P=this.palm[s],h=this.q[index['hand.'+s]],ad=c.ad??Math.min(1,Math.max(0,c.f/1.3))
   const chain=(names,qs)=>{
    let parent=h
    names.forEach((n,j)=>{
     const i=index[n+'.'+s]
     this.bones[i].quaternion.copy(qs[j])
+    if(held)this.bones[i].quaternion.slerp(held.joints[n],close)
     this.q[i].copy(parent).multiply(qs[j]);parent=this.q[i]
    })
   }
@@ -469,6 +475,32 @@ export class Person{
   q2.setFromAxisAngle(P.thumb,(c.tt??0)*(1-(c.up||0)))
   q3.setFromAxisAngle(P.thumb,(c.td??(c.tt??0)*.8)*(1-(c.up||0)))
   chain(['thumb','thumbtip','thumbd'],[q1,q2,q3])
+ }
+ // The solved grip of one hand round a bar of radius r (this body's metres).
+ // slant: how far the bar lies askew in the palm.
+ gripOn(s,r,slant=0){
+  const step=Math.round(r*1000),key=this.variant+s+step+'/'+Math.round(slant*50)
+  if(!grips.has(key))grips.set(key,solveGrip(variantGeometry(this.variant),names,this.rest,this.palm[s],s,step/1000,slant))
+  return grips.get(key)
+ }
+ // Turn and place a hand round a bar: at a point on it, along (towards the
+ // little finger), the palm facing palm. free: how far the hand may roll
+ // round the bar towards the forearm, as it does to spare the wrist.
+ gripBar(s,arm,out){
+  const G=this.gripOn(s,arm.bar.r/(arm.bar.scale||1),arm.bar.slant||0),q=out,P=this.palm[s]
+  q.copy(turnBasis(G.axis,P.normal,arm.pinky,arm.palm))
+  const wrist=()=>arm.hand.clone().sub(G.centre.clone().applyQuaternion(q)),pole=arm.elbow||V((s==='L'?.6:-.6),-.3,-1)
+  let at=wrist()
+  if(arm.bar.free)for(let i=0;i<2;i++){
+   this.reach('upperarm.'+s,'forearm.'+s,at,pole)
+   const a=G.axis.clone().applyQuaternion(q),fore=this.dir['forearm.'+s].clone().applyQuaternion(this.q[index['forearm.'+s]]),f=P.fdir.clone().applyQuaternion(q)
+   fore.addScaledVector(a,-fore.dot(a));f.addScaledVector(a,-f.dot(a))
+   if(fore.lengthSq()<.02)break
+   const want=turnBasis(G.axis,P.normal,arm.pinky,arm.palm),f0=P.fdir.clone().applyQuaternion(want);f0.addScaledVector(a,-f0.dot(a))
+   const turn=Math.atan2(f0.clone().cross(fore).dot(a),f0.dot(fore)),free=arm.bar.free
+   q.copy(want).premultiply(tmpQ2.setFromAxisAngle(a,free*Math.tanh(turn/free)));at=wrist()
+  }
+  return {G,at}
  }
  // Character-space rotation that turns the hand's rest pinky edge and palm
  // normal onto the given directions.
@@ -579,7 +611,16 @@ export class Person{
     this.local(index['shin.'+s],l.knee||0,0,0)
     this.local(index['foot.'+s],l.ankle||0,0,0)
    }
-   if(arm?.hand&&arm.palm&&(arm.pinky||arm.fdir||arm.thumbDir)){
+   let held=null
+   if(arm?.hand&&arm.bar){
+    const q=new T.Quaternion(),{G,at}=this.gripBar(s,arm,q),mix=arm.from?arm.mix:1
+    held=G
+    if(arm.from){
+     at.lerp(arm.from,1-mix)
+     q.slerp(this.handTurn(s,arm.rest?.fdir??V(-side*.1,-1,.22),arm.rest?.palm??V(-side,0,-.3),new T.Quaternion(),'fdir'),1-mix)
+    }
+    this.reach('upperarm.'+s,'forearm.'+s,at,arm.elbow||V(side*.6,-.3,-1));this.turnHand(s,q)
+   }else if(arm?.hand&&arm.palm&&(arm.pinky||arm.fdir||arm.thumbDir)){
     // Hand turned to a set direction. With grip, the target is the centre of
     // the bar inside the curled fingers, not the wrist.
     const key=arm.thumbDir?'thumbDir':arm.fdir?'fdir':'pinky'
@@ -606,7 +647,8 @@ export class Person{
     this.relaxHand(s,a.palm)
    }
    const c=arm?.fingers
-   this.fingers(s,typeof c==='string'?hands[c]:c||hands.relaxed)
+   ;(this.holding??={})[s]=held
+   this.fingers(s,typeof c==='string'?hands[c]:c||hands.relaxed,held,arm?.close??1)
   }
   const tr=this.transition
   if(tr?.from){
@@ -757,9 +799,15 @@ export function crewPose(person,p,t){
  const bar=p.barPull||0,belt=p.beltPull||0
  const press=p.pressSide||(p.pressAt&&(p.pressAt.x>=0?'L':'R'))
  person.transitionTo(signal||press||(atSeat?'check':stride?'walk':reach?'work':'stand'),t,person.variant,signal?.14:.32)
- const pitch=(atSeat?.12:.23)*reach
+ // As far forward from the hips as it takes for both arms to get there.
+ let bend=0
+ if(p.hands&&atSeat)for(const k of ['L','R'])if(p.hands[k]){
+  const from=person.rest[k==='L'?6:13],h=p.hands[k],arm=person.len['upperarm.'+k]+person.len['forearm.'+k]
+  bend=Math.max(bend,Math.min(.75,(Math.hypot(h.x-from.x,h.y-from.y,h.z-.06)-arm*.93-.03)/.4))
+ }
+ const pitch=((atSeat?.12:.23)+.45*bend)*reach
  const hips=person.rest[0].clone()
- hips.y-=.012*Math.abs(swing)+(.05+.06*belt)*reach;hips.z-=.065*reach
+ hips.y-=.012*Math.abs(swing)+(.05+.06*belt+.03*bend)*reach;hips.z-=(.065+.1*bend)*reach
  const legs={},arms={},shoulderY=person.rest[6].y
  for(const k of ['L','R']){
   const d=side[k],w=d*swing
@@ -776,8 +824,9 @@ export function crewPose(person,p,t){
    const low=k==='R'?smooth(belt*1.5):0
    // A ride can place each hand on its own hardware (character space).
    const contact=p.hands?.[k]?.clone()??(atSeat?V(d*(.12-.105*low),1.067+.022*bar-.196*low,.575-.031*bar-.05*belt*low):V(d*.17*s,shoulderY-.48*s,.47*s))
-   const weight=smooth(reach*1.42)
-   arms[k]={hand:contact,from:hang,mix:weight,grip:true,pinky:V(0,-1,0),palm:V(-d*.68,0,.73),
+   const weight=smooth(reach*1.42),held=p.bars?.[k]
+   arms[k]={hand:contact,from:hang,mix:weight,grip:true,pinky:held?.axis??V(0,-1,0),palm:held?.palm??V(-d*.68,0,.73),
+    bar:held&&{r:held.r,slant:held.slant??.3,free:held.free??.5},close:smooth((weight-.6)*2.5)*(held?.close??1),
     elbow:V(d*.6,-.8,-.4),forward:.16*weight,fingers:blendHands('relaxed',atSeat?'grip':'phone',smooth((weight-.48)*2))}
   }
   if(k===press&&signal!=='stop'){
@@ -811,8 +860,8 @@ export function crewPose(person,p,t){
    elbow:V(d*(.45+.48*u),-.25,-.85+.66*u),fingers:blendHands('relaxed',shape,smooth((u-.1)*1.45))}
  }
  const breath=idle(t,person.variant)
- person.pose({...breath,hips,pitch,lean:(atSeat?.3:.45)*reach+.08*belt,twist:(p.twist||0)+(signal?0:-.12*swing*stride+breath.twist),
-  look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
+ person.pose({...breath,hips,pitch,lean:((atSeat?.3:.45)+.55*bend)*reach+.08*belt,twist:(p.twist||0)+(signal?0:-.12*swing*stride+breath.twist),
+  look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:(.25-.25*bend)*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 

@@ -8,8 +8,8 @@
 // unless OPERATION MODE is in TRANSFER or the ride is stopped (the player:
 // nobody in it while the ride operates).
 import {station,levelAt} from './platform.js'
-import {joints,lipS,at,CARS,rowOffset,P} from './track.js'
-import {transferTravel} from './equipment.js'
+import {joints,lipS,at,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth} from './track.js'
+import {transferTravel,storeTravel} from './equipment.js'
 const deckY=P-.13,lipX=at(lipS).x
 const closed='Restricted area: nobody goes past the gate while the ride can run. Stop the ride (X) or turn OPERATION MODE to TRANSFER (M) first.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
@@ -18,31 +18,37 @@ export function carry(s,me){
  const z=transferTravel*s.table.pos,was=me.table??z;me.table=z
  if(z!==was&&me.x>joints[0]&&me.x<joints[1]&&Math.abs(Math.abs(me.z-was)-2.35)<1.1)me.z+=z-was
 }
+const front=rowOffset(0)+carBox.front+girth,away='Stay clear of the track while a train is moving.'
 export function areas(s,{stairX=6.5,stairY=()=>P}={}){
  const t=s.stationTrain,parked=!!t&&!t.v&&s.floor>.995&&!s.sequence,off=!s.run||s.desk.mode==='transfer'
  const open=parked?null:'The floor is away or a train is moving. Cross only with a train parked and the floor up.'
+ const near=parked||off?null:away
  const no=off?null:closed,e=station.stairs.exit,g=station.exitGate,z=transferTravel*s.table.pos
  const list=[
-  // The booth, its door and the exit platform with the cubbies.
-  box(4.1,6.35,3.58,5.1),box(3.05,4.4,3.42,3.72),
-  box(-5.3,3.55,1.05,3.05),box(.95,2.1,3,3.9),box(-2.3,-.95,3,3.9),box(3.05,3.6,3,3.8),
+  // The booth, round the end of its left counter and out through the door.
+  box(4.12,6.32,3.56,5.1),box(3.1,4.24,3.24,3.68),
+  // The exit platform up to the cubbies, round the panel by the booth, and
+  // the bays between the cubbies.
+  box(-5,3.05,2.44,3.1),box(-5.2,-4.9,2.44,2.58),box(3,3.54,2.44,2.58),box(1.05,3.05,3,3.68),box(3,3.48,3.24,3.68),box(.94,2.12,3,3.92),box(-2.3,-.94,3,3.92),box(-1,1.2,3,3.36),
   // Through the gate in the fence, out along the wall, down the stairs.
-  box(g.x-.32,g.x+.32,3,4.75),box(-3.7,3.35,4.45,5.12),box(e.door[0]-.36,e.door[0]+.36,4.4,6.2),
+  box(g.x-.32,g.x+.32,3,4.75),box(-3.7,2.12,4.45,4.92),box(2.05,3.35,4.72,4.98),box(e.door[0]-.3,e.door[0]+.3,4.72,6.2),
   box(2.4,e.top[0]+.1,5.7,6.35),box(e.top[0],e.foot[0]+.3,5.7,6.35),
-  // Load side: the platform up to the fence.
-  box(-4.6,3.55,-3.45,-1.05),box(-5.3,-4.5,-3,-1.05),
-  // Across: the floor in front of the front row and the rows' own floors.
-  box(rowOffset(0)+.45,3.75,-1.2,1.2,{no:open}),
-  ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+.45,rowOffset(i+1)+1.55,-1.2,1.2,{no:open})),
-  // The front landing beside the gate leaves and the lift's stairs.
-  box(3.5,4.2,1.65,2.25,{no}),box(3.9,stairX+.2,1.6,2.55,{no}),box(3.5,4.2,-1.9,-1.55,{no}),box(3.9,stairX+.2,-1.85,-1.5,{no}),
-  ...[1,-1].map(k=>box(stairX,lipX-.1,k>0?1.6:-3.3,k>0?3.3:-1.6,{no,y:stairY})),
+  // Load side: the platform up to the corral fence.
+  box(-4.55,3.24,-3.28,-2.44),box(-5,-4.5,-3.04,-2.44),box(-5.2,-4.9,-2.62,-2.44),box(3.2,3.54,-2.6,-2.44),
+  // Along the train, between its cars, and across on the floor in front of
+  // the front row and the rows' own floors.
+  ...[1,-1].map(k=>box(-5.2,3.54,k>0?1.05:-2.5,k>0?2.5:-1.05,{no:near})),
+  box(front,3.54,-1.2,1.2,{no:open}),
+  ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+carBox.front+girth,rowOffset(i)+carBox.back-girth,-1.2,1.2,{no:open})),
+  // Out through the front gate, onto the landing and up beside the lift.
+  box(3.45,4.2,1.65,2.15,{no}),box(3.9,stairX+.2,1.6,2.15,{no}),box(3.45,4.2,-2.15,-1.65,{no}),box(3.9,stairX+.2,-2.15,-1.6,{no}),
+  ...[1,-1].map(k=>box(stairX,lipX-.1,k>0?1.6:-3.08,k>0?3.08:-1.6,{no,y:stairY})),
   // Off the back: the ramp and the decks either side of the brakes.
-  ...[1,-1].flatMap(k=>{const r=(a,b)=>k>0?[1.5,3.2]:[-3.2,-1.5]
-   return [box(-6.7,-5.1,...(k>0?[1.5,2.75]:[-2.75,-1.5]),{no,y:x=>x>-5.72?P:x<-6.3?deckY:deckY+.13*(x+6.3)/.58}),
+  ...[1,-1].flatMap(k=>{const r=(a,b)=>k>0?[1.5,3.08]:[-3.08,-1.5]
+   return [box(-6.7,-5.1,...(k>0?[1.5,2.58]:[-2.58,-1.5]),{no,y:x=>x>-5.72?P:x<-6.3?deckY:deckY+.13*(x+6.3)/.58}),
     box(joints[1]-.25,-6.2,...r(),{no,y:()=>deckY}),box(-23.1,joints[0]+.25,...r(),{no,y:()=>deckY})]}),
   // The transfer section's own deck, wherever it stands.
-  ...[1,-1].map(k=>box(joints[0]+(z>.02?.35:-.05),joints[1]-(z>.02?.35:-.05),z+(k>0?1.5:-3.2),z+(k>0?3.2:-1.5),{no,y:()=>deckY})),
+  ...[1,-1].map(k=>box(joints[0]+(z>.02?.35:-.05),joints[1]-(z>.02?.35:-.05),z+(k>0?1.5:-3.08),z+(k>0?3.08:-1.5),{no,y:()=>deckY})),
   // The way out past the foot of the exit stairs. The rest of the grounds
   // lies under the course, closed like the track: round behind the
   // maintenance bay, along the loop and out to the pit.
@@ -54,7 +60,22 @@ export function areas(s,{stairX=6.5,stairY=()=>P}={}){
  ]
  return list
 }
-const within=(a,x,z)=>x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1
+// Every car on the ground's level or on the lift, where it stands now.
+export function cars(s){
+ const out=[]
+ for(const t of s.trains){
+  const store=t.phase==='shunt'||t.phase==='storage',dz=store?transferTravel:t.phase==='br2Hold'?transferTravel*s.table.pos:0,dx=store?storeTravel*(t.st??1):0
+  for(const c of carS(t.s)){const q=at(wrap(c));if(q.seg!=='course'||q.y-RAIL<.5)out.push({x:q.x+dx,y:q.y-RAIL+P,z:(q.z??0)+dz})}
+ }
+ return out
+}
+// How far x,z is inside a car with room for the walker's body; 0 when clear.
+const inCar=(list,x,z,y,room=girth)=>{
+ let d=0
+ for(const c of list)if(Math.abs(c.y-y)<2)d=Math.max(d,Math.min(x-c.x-carBox.back+room,c.x+carBox.front+room-x,carBox.side+room-Math.abs(z-c.z)))
+ return d
+}
+const within=(a,x,z)=>x>=a.x0-1e-9&&x<=a.x1+1e-9&&z>=a.z0-1e-9&&z<=a.z1+1e-9
 const heightIn=(a,x,z)=>a.y?a.y(x,z):levelAt(x,z)
 // The floor under someone at x,z whose feet are now at y.
 export function footing(s,x,z,y=P,o){
@@ -62,18 +83,94 @@ export function footing(s,x,z,y=P,o){
  for(const a of areas(s,o))if(within(a,x,z)){const h=heightIn(a,x,z);if(best==null||Math.abs(h-y)<Math.abs(best-y))best=h}
  return best
 }
-// One step of dx, dz for me {x,z,y}: straight on, or sliding along whatever
-// is in the way. Returns why not, if a closed area is what stopped it.
-export function step(s,me,dx,dz,o){
+// One step of dx, dz for me {x,z,y}: straight on, sliding along whatever is
+// in the way, or round the corner of it when the way past is within reach.
+// others: people to step round. Returns why not, if a closed area is what
+// stopped it.
+export function step(s,me,dx,dz,o,others=[]){
  const list=areas(s,o),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)&&Math.abs(heightIn(a,me.x,me.z)-y)<.45),inside=here.length>0&&here.every(a=>a.no)
+ const train=cars(s),deep=inCar(train,me.x,me.z,y)
  let why=null
- for(const [ax,az] of [[dx,dz],[dx,0],[0,dz]]){
-  if(!ax&&!az)continue
-  const x=me.x+ax,z=me.z+az,hits=list.filter(a=>within(a,x,z)&&Math.abs(heightIn(a,x,z)-y)<.45)
+ // The floor at x,z, or null where there is no way to be.
+ const floor=(x,z,from=y)=>{
+  const c=inCar(train,x,z,from);if(c>1e-9&&c>=deep)return null
+  const hits=list.filter(a=>within(a,x,z)&&Math.abs(heightIn(a,x,z)-from)<.45)
   // Whoever is out there when an area closes can still walk back in.
   const ok=hits.filter(a=>!a.no||inside)
-  if(ok.length){me.x=x;me.z=z;me.y=ok.map(a=>heightIn(a,x,z)).reduce((p,q)=>Math.abs(q-y)<Math.abs(p-y)?q:p);return Math.hypot(ax,az)<.4*Math.hypot(dx,dz)?why:null}
-  why??=hits.find(a=>a.no)?.no??null
+  if(!ok.length){why??=hits.find(a=>a.no)?.no??null;return null}
+  return ok.map(a=>heightIn(a,x,z)).reduce((p,q)=>Math.abs(q-from)<Math.abs(p-from)?q:p)
  }
- return why
+ const to=(x,z)=>{const h=floor(x,z);if(h==null)return false;me.x=x;me.z=z;me.y=h;return true}
+ const len=Math.hypot(dx,dz);if(!len)return null
+ // Somebody in the way: along their side, never through them.
+ for(const p of others){
+  const rx=me.x+dx-p.x,rz=me.z+dz-p.z,d=Math.hypot(rx,rz)
+  if(d>=.46||Math.abs((p.y??P)-y)>1||rx*dx+rz*dz>0&&d>Math.hypot(me.x-p.x,me.z-p.z))continue
+  const k=d>.01?.46/d:1,sx=p.x+rx*k-me.x,sz=p.z+rz*k-me.z,q=Math.min(1,len*1.2/(Math.hypot(sx,sz)||1))
+  let tx=sx*q,tz=sz*q
+  // Dead ahead: round them to the right.
+  if(Math.hypot(tx,tz)<len*.15){tx=-dz;tz=dx}
+  to(me.x+tx,me.z+tz)||to(me.x+dz,me.z-dx);return null
+ }
+ if(to(me.x+dx,me.z+dz))return null
+ const first=why
+ for(const [ax,az] of Math.abs(dx)>Math.abs(dz)?[[dx,0],[0,dz]]:[[0,dz],[dx,0]])if(Math.hypot(ax,az)>.4*len&&to(me.x+ax,me.z+az))return null
+ // Square into a wall: if there is a way past within a short step to either
+ // side, drift to it.
+ const ux=dx/len,uz=dz/len
+ for(let k=.05;k<.61;k+=.05)for(const side of [1,-1]){
+  const nx=-uz*side,nz=ux*side,h=floor(me.x+nx*k,me.z+nz*k)
+  if(h==null||floor(me.x+nx*k+ux*.12,me.z+nz*k+uz*.12,h)==null)continue
+  const q=Math.min(k,len);if(to(me.x+nx*q,me.z+nz*q))return null
+ }
+ for(const [ax,az] of [[dx,0],[0,dz]])if((ax||az)&&to(me.x+ax,me.z+az))return first
+ return first??why
+}
+// ---- The platform crew's way from one spot to another, round the train and
+// everything standing on the platform: a search over a 10 cm grid of the same
+// areas, pulled straight. Each layout of the platform is worked out once.
+const G={x0:-5.2,z0:-3.4,n:89,m:72,d:.1},grids={}
+const parkedCars=Array.from({length:CARS},(_,r)=>({x:rowOffset(r),y:P,z:0}))
+function platformGrid(s){
+ const t=s.stationTrain,up=!!t&&!t.v&&s.floor>.995,key=(up?1:0)+(t?2:0)
+ if(grids[key])return grids[key]
+ const as=areas({stationTrain:up?{v:0}:null,floor:up?1:0,sequence:null,run:true,desk:{mode:'auto'},table:{pos:0}}).filter(a=>!a.y&&a.x1<3.6&&(!a.no||a.no===away&&!t))
+ const free=(x,z)=>as.some(a=>within(a,x,z))&&!(t&&inCar(parkedCars,x,z,P)>1e-6)
+ const open=new Uint8Array(G.n*G.m);for(let j=0;j<G.m;j++)for(let i=0;i<G.n;i++)open[j*G.n+i]=free(G.x0+i*G.d,G.z0+j*G.d)?1:0
+ return grids[key]={free,open,found:new Map()}
+}
+export function route(s,from,to){
+ const {free,open,found}=platformGrid(s),key=[from.x,from.z,to.x,to.z].map(v=>Math.round(v*50)).join()
+ const clear=(a,b)=>{const l=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(l/.04);for(let i=1;i<n;i++)if(!free(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;return true}
+ if(clear(from,to))return [{x:to.x,z:to.z}]
+ const known=found.get(key);if(known)return [...known.map(p=>({...p})),{x:to.x,z:to.z}]
+ const cell=p=>[Math.max(0,Math.min(G.n-1,Math.round((p.x-G.x0)/G.d))),Math.max(0,Math.min(G.m-1,Math.round((p.z-G.z0)/G.d)))]
+ const [si,sj]=cell(from),[ti,tj]=cell(to),goal=tj*G.n+ti,start=sj*G.n+si
+ const cost=new Float64Array(G.n*G.m).fill(Infinity),came=new Int32Array(G.n*G.m).fill(-1),done=new Uint8Array(G.n*G.m)
+ const guess=k=>{const a=Math.abs(k%G.n-ti),b=Math.abs(Math.floor(k/G.n)-tj);return Math.max(a,b)+.4142*Math.min(a,b)}
+ // A binary heap of [estimate, cell].
+ const heap=[[guess(start),start]];cost[start]=0
+ const push=e=>{let i=heap.push(e)-1;while(i){const q=(i-1)>>1;if(heap[q][0]<=e[0])break;heap[i]=heap[q];i=q}heap[i]=e}
+ const pop=()=>{const top=heap[0],e=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=e[0])break;heap[i]=heap[c];i=c}heap[i]=e}return top}
+ while(heap.length){
+  const k=pop()[1];if(done[k])continue;done[k]=1;if(k===goal)break
+  const i=k%G.n,j=(k-i)/G.n
+  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){
+   if(!a&&!b)continue
+   const x=i+a,y=j+b;if(x<0||y<0||x>=G.n||y>=G.m)continue
+   // Where there is no way at all the shortest cut has to do.
+   const n=y*G.n+x,c=cost[k]+(a&&b?1.4142:1)*(open[n]?1:60)
+   if(c<cost[n]-1e-9){cost[n]=c;came[n]=k;push([c+guess(n),n])}
+  }
+ }
+ const way=[];for(let k=came[goal];k>=0&&k!==start;k=came[k])way.unshift({x:G.x0+(k%G.n)*G.d,z:G.z0+Math.floor(k/G.n)*G.d})
+ // Pulled straight: from each corner to the farthest point in plain sight.
+ const all=[...way,{x:to.x,z:to.z}],out=[];let p={x:from.x,z:from.z}
+ for(let i=0;i<all.length;){let n=i;for(let k=all.length-1;k>i;k--)if(clear(p,all[k])){n=k;break}out.push(all[n]);p=all[n];i=n+1}
+ out.pop();if(found.size>600)found.clear();found.set(key,out.map(q=>({...q})))
+ return [...out,{x:to.x,z:to.z}]
+}
+export const walkMethods={
+ // Round the train and whatever else stands on the platform.
+ walk(c,x,z,face){c.path=route(this,c,{x,z});c.face=face??null}
 }

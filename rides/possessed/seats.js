@@ -17,7 +17,7 @@ export const hinge=V(0,1.48,.105)
 // The centre of each harness leg, either side of the seat's centreline.
 export const legX=.155
 // Riders straddle the horn at the front of the pan, knees a little apart.
-export const harnessPose={hinge,gripCentre:d=>V(legX*d,-.3,.487),gripAxis:()=>V(0,-.99,.1),tongue:threadPath,feet:.21,splay:.36}
+export const harnessPose={hinge,gripCentre:d=>V(legX*d,-.3,.487),gripAxis:()=>V(0,-.99,.1),tongue:threadPath,bar:{r:.013,palm:.2},feet:.21,splay:.36}
 // The webbing hangs from a fitting on the outer face of each leg and clips
 // into the rear steel bracket on the pan (off-ride close-ups at 10.6 and
 // 100 s, and the player's Wicked Twister photo).

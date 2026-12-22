@@ -199,14 +199,21 @@ const buckleAt=V(...hl([0,1.114,.512]))
 
 // Fully open the restraint stands about 97 degrees up from closed (measured
 // against open restraints on Yukon Striker's empty train, 5EGYibfCYCw).
+const axisX=V(1,0,0)
 export const vestOpen=1.7
+// The horns down the chest, where hands go round them: u 0 at the elbow, 1 at
+// the lower end.
+const hornAt=(d,u)=>{const p=[[.246,1.545,.462],[.229,1.435,.488],[.206,1.345,.485],[.183,1.268,.477]],k=clamp(u)*2.999,i=Math.floor(k);return V(...hl(p[i].map((v,j)=>mix(v,p[i+1][j],k-i)))).multiply(V(d,1,1))}
+export const horn={r:.034,at:hornAt,axis:(d,u=.5)=>hornAt(d,Math.min(1,u+.14)).sub(hornAt(d,Math.max(0,u-.14))).normalize()}
 export const harness={hinge,hip:[.966,.305],foot:[.53,.775],feet:.125,splay:.1,
- gripCentre:d=>V(...hl([d*.246,1.54,.468])),gripAxis:d=>V(-.1*(d||0),-.93,.3).normalize()}
-// Where an attendant takes hold, in seat space: a horn (side d) and the belt
-// at the buckle.
-export function holdPoints(turn,d){
- const ax=V(1,0,0)
- return {horn:V(...hl([d*.236,1.46,.5])).applyAxisAngle(ax,turn).add(hinge),belt:beltOver[1].clone().applyAxisAngle(ax,turn).add(hinge).add(V(0,-.02,.012))}
+ bar:{r:horn.r,slant:.4,palm:.72},gripCentre:(d,u=.55)=>hornAt(d,u),gripAxis:(d,u=.55)=>horn.axis(d||1,u)}
+// Where an attendant takes hold, in seat space: a horn (side d) low down, and
+// the belt in the clear between the seat's lip and the lap piece. at: a point
+// on it, axis: down along it.
+export function holdPoints(turn,d,tug=0){
+ const foot=beltOver[2].clone().applyAxisAngle(axisX,turn).add(hinge),belt=bracket.clone().lerp(foot,.6)
+ belt.z+=.01+tug*.04
+ return {horn:{at:hornAt(d,.74).applyAxisAngle(axisX,turn).add(hinge),axis:horn.axis(d,.74).applyAxisAngle(axisX,turn),r:horn.r},belt:{at:belt,axis:bracket.clone().sub(foot).normalize(),r:.011}}
 }
 // How far a restraint is turned: its travel h is 0 open and about 1 on an
 // average chest, less on a broad one and up to 1.135 on an empty seat.

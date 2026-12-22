@@ -8,6 +8,7 @@ import {smooth} from './rides/dominator/sim.js'
 
 TextureLoader.prototype.load=()=>new Texture()
 const V=(...v)=>new Vector3(...v)
+let worst=0,loose=0
 function sample(f,last){
  const now=f.mesh.skeleton.bones.map(b=>b.quaternion.clone())
  for(const [i,q] of now.entries()){
@@ -80,18 +81,23 @@ for(const [i,v] of variants.entries()){
     assert.ok(Math.abs(f.joint('forearm.'+side).x)<.345,'elbow in adjacent seat '+i)
     const handle=(profile?V(.197*d,-.415,.49):V(.208*d,-.339,.524)).applyAxisAngle(V(1,0,0),turn).add(V(0,1.69,.105))
     assert.ok(f.gripPoint(side).add(f.root.position).distanceTo(handle)<.002,'handle contact '+i+' '+side)
-    const axis=(profile?V(0,-.995,.1):V(0,-.21,.068)).normalize().applyAxisAngle(V(1,0,0),turn)
-    const geo=f.mesh.geometry.attributes
+    // Skin meets the bar and does not go into it: no part of the hand is
+    // deeper than flesh gives, and every fingertip and the thumb lie on it.
+    const axis=(profile?V(0,-.995,.1):V(0,-.21,.068)).normalize().applyAxisAngle(V(1,0,0),turn),r=(profile?.bar??{r:.02}).r
+    const geo=f.mesh.geometry.attributes,deep={}
     for(let j=0;j<geo.position.count;j++){
-     const bone=f.mesh.skeleton.bones[geo.skinIndex.getX(j)]
-     if(!bone.name.startsWith('thumb')||!bone.name.endsWith(side))continue
-     const thumb=f.mesh.applyBoneTransform(j,V().fromBufferAttribute(geo.position,j)).add(f.root.position)
-     assert.ok(thumb.sub(handle).cross(axis).length()>.018,'thumb inside handle '+i)
+     let bone=null,most=0;for(let c=0;c<4;c++)if(geo.skinWeight.getComponent(j,c)>most){most=geo.skinWeight.getComponent(j,c);bone=f.mesh.skeleton.bones[geo.skinIndex.getComponent(j,c)].name}
+     if(!bone.endsWith('.'+side)||!/^(hand|thumb|f\d)/.test(bone))continue
+     const skin=f.mesh.applyBoneTransform(j,V().fromBufferAttribute(geo.position,j)).add(f.root.position)
+     deep[bone]=Math.max(deep[bone]??-1,r-skin.sub(handle).cross(axis).length())
     }
+    for(const [b,d] of Object.entries(deep)){worst=Math.max(worst,d);assert.ok(d<(b.startsWith('hand')?.009:.0065),b+' '+(d*1000).toFixed(1)+' mm inside the handle, body '+i)}
+    for(const b of ['f2d','f3d','f4d','f5d','thumbd']){const d=-deep[b+'.'+side];loose=Math.max(loose,d);assert.ok(d<.02,b+' hangs '+(d*1000).toFixed(1)+' mm off the handle, body '+i)}
    }
   }
  }
 }
+console.log('Hands on bars: deepest '+(worst*1000).toFixed(1)+' mm, loosest fingertip '+(loose*1000).toFixed(1)+' mm off')
 console.log('All character variants passed skin weights, signal motion and rider grip checks.')
 
 // Check the actual meshes at the palm targets, including the hinge swing.

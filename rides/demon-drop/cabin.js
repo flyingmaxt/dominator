@@ -11,7 +11,8 @@ import {logo} from './artwork.js'
 const pi=Math.PI,V=(...v)=>new T.Vector3(...v)
 export const cabinHarness={
  gripCentre:d=>V(d*.202,-.38,.411),
- gripAxis:()=>V(0,-.967,-.255)
+ gripAxis:()=>V(0,-.967,-.255),
+ bar:{r:.025}
 }
 // Batch the rigid shell and each independently hinged restraint separately.
 // Materials are shared across all six vehicles.

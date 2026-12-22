@@ -251,7 +251,7 @@ function hitName(hit){
  return 'AIR GATES · turn to '+(p.airGates?'CLOSE':'OPEN')
 }
 function spotFor(hit){
- return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='lever'?sim.leverSpot(hit.k):hit.kind==='measure'?{x:station.gate(hit.k.r),z:-3.42}:sim.seatSpot(hit.k,me().side)
+ return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='lever'?sim.leverSpot(hit.k):hit.kind==='measure'?{x:station.gate(hit.k.r),z:-3.28}:sim.seatSpot(hit.k,me().side)
 }
 const me=()=>sim.crews[sim.playerCrew]
 function request(hit){
@@ -269,7 +269,7 @@ function act(hit){
  else if(isEnable(hit)&&!sim.enableWanted(hit.k.id))note('ENABLE is dark until every restraint is verified. Let go, and press it when it flashes.')
 }
 const myPanel=()=>{const c=sim.crews[sim.playerCrew];const ids=Object.keys(station.panels).filter(id=>station.panels[id].side===sim.playerCrew);return ids.sort((a,b)=>Math.hypot(c.x-station.panels[a].spot.x,c.z-station.panels[a].spot.z)-Math.hypot(c.x-station.panels[b].spot.x,c.z-station.panels[b].spot.z))[0]}
-function goPost(){const c=sim.crews[sim.playerCrew],h=c&&station.panels[c.panel];if(c){pending=null;sim.walk(c,h.spot.x,h.spot.z,h.watch)}}
+function goPost(){const c=sim.crews[sim.playerCrew],h=c&&station.panels[c.panel],q=h?.post??h?.spot;if(c){pending=null;sim.walk(c,q.x,q.z,h.watch)}}
 function turnAway(){
  const q=sim.measuring,w=q&&sim.lanes[q.r]?.find(g=>g.id===q.id)
  if(!w)return note('Hold the height stick to a corral guest first: click them.')
@@ -311,7 +311,9 @@ function move(dt){
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
  // The attendants share the corral side: through a gate only when it is open.
- const why=walkStep(sim,c,dx/n*sp,dz/n*sp,v.walk)
+ // Other people are stepped round.
+ const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...op?[]:[sim.op]].filter(near)
+ const why=walkStep(sim,c,dx/n*sp,dz/n*sp,v.walk,others)
  if(why&&performance.now()>walkNote){walkNote=performance.now()+4000;note(why)}
  c.heading=Math.atan2(dx,dz);if(op){c.stride=1;if(!atDesk())letGo()}
 }

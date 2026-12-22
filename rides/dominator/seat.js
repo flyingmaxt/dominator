@@ -14,7 +14,7 @@ export const gripCentre=(side,offset=0)=>V(side*.197,-.415,.49).addScaledVector(
 export function tongue(q,side=0){
  return V(side*.106,-.155+.391*q,.074-.009*q+.172*Math.sin(pi*q))
 }
-export const harness={gripCentre,gripAxis,tongue}
+export const harness={gripCentre,gripAxis,tongue,bar:{r:.019}}
 
 // Rounded mould sections. Each ring has a centre, two half axes and a
 // roundness exponent. Duplicate the UV seam but share the smoothed normals.

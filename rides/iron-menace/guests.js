@@ -15,7 +15,7 @@
 // has been opened after the lock, never for the normal lock.
 import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,SEATS,rowOffset,seatZ} from './track.js'
+import {CARS,SEATS,rowOffset,seatZ,carBox,girth} from './track.js'
 
 export const verify=.84,emptyStop=1.135
 export const heightLimits={min:48,max:78}     // in; published minimum, posted maximum
@@ -182,6 +182,7 @@ export const guestMethods={
    if(st.seats.some(y=>!y.lock)&&this.locked){c.row=rowOf(q.k);if(c.signal!=='fist')this.thumb(c,'fist');return}
    return done()
   }
+  if((q.kind==='lever'||q.kind==='clean')&&this.comingOut(rowOf(q.k)))return
   if(q.kind==='lever'){
    const x=st?.seats[q.k];if(!st||st.v||!x?.stuck)return done()
    const s=this.leverSpot(q.k);if(!near(s.x,s.z,Math.PI/2))return
@@ -194,13 +195,14 @@ export const guestMethods={
   }
   if(q.kind==='away'){
    const w=this.lanes[q.r].find(g=>g.id===q.id);if(!w)return done()
-   if(!near(w.x,-3.42,Math.PI))return
+   if(!near(w.x,-3.28,Math.PI))return
    c.action={kind:'measure',id:q.id,r:q.r,t:0,len:2.6};c.task=null;return
   }
   done()
  },
  // Behind the shell, where its two holes give a hand to the release lever.
- leverSpot(k){return {x:rowOffset(rowOf(k))-1.02,z:seatZ(k%SEATS)}},
+ // Behind the rear car there is no floor over the track.
+ leverSpot(k){const z=seatZ(k%SEATS);return {x:rowOffset(rowOf(k))+carBox.back-girth,z:rowOf(k)===CARS-1&&Math.abs(z)<1.06?Math.sign(z||(this.sideOf(k)?1:-1))*1.06:z}},
  finishTask(c,a){
   const st=this.stationTrain
   if(a.kind==='lever'&&st){

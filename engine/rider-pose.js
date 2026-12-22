@@ -15,11 +15,14 @@ export function tongue(q,side=0){
 // A ride can supply the profile of its own moving grips and buckle, and
 // for a seat with a crotch horn, the seated feet's spread (feet, in m
 // either side) and the knees' outward pole (splay). hip and foot, [y, z],
-// place its hip joints and hanging ankles.
+// place its hip joints and hanging ankles. bar gives the grips' thickness (r,
+// radius), how far they lie askew in the palm (slant), the way the palm faces
+// before the wrist eases (palm), and the elbow's side.
 const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
  gripAxis:()=>V(0,-.95,.31),
+ bar:{r:.02},
  tongue
 }
 // A rider in seat space: seated with the legs hanging and the hands on the
@@ -74,7 +77,7 @@ export function poseRider(fig,o){
    continue
   }
   const on=want==='lap'?0:hold*(1-attach*(buckleHand?1:0))
-  const handle=harness.gripCentre(d).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge);own(handle)
+  const handle=harness.gripCentre(d,o.along).applyAxisAngle(axisX,turn).add(harness.hinge||defaultHinge);own(handle)
   const lap=own(V(.22*d,1.018+.009*Math.sin(o.ticket+o.t+d),.614))
   if(attach&&buckleHand){
    if(b.target){
@@ -88,12 +91,13 @@ export function poseRider(fig,o){
   // only close during the last part of the approach.
   const approach=Math.sin(Math.PI*on)
   rest.x+=d*.105*approach;rest.z+=.115*approach
-  const loose=blendHands('relaxed','open',smooth(on*2))
-  const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),buckleHand?attach:0))
+  const fingers=blendHands('relaxed','open',smooth(on*2)),close=Math.max(smooth((on-.67)/.33),buckleHand?attach:0)
+  const bar=harness.bar??defaultHarness.bar,thin=buckleHand&&b?.target?attach:0
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis(d).applyAxisAngle(axisX,turn),
-   palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
+  arms[k]={hand:handle,from:rest,rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
+   bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.3,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
+   palm:V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
  // Keep the other hand free to grip when a guest is carrying an item.

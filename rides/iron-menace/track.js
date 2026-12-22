@@ -175,6 +175,10 @@ for(const e of [...clamps,...tyreSets,...sensors])e.s=sAt(e.x,0,lipS+2)
 for(const m of magnets)Object.assign(m,{s0:sAt(m.x0),s1:sAt(m.x1)})
 // Car centres of a train at s, front first.
 export const carS=s=>[0,1,2].map(r=>s+rowOffset(r))
+// What a car takes up for somebody on foot, from its row's middle: the trays
+// behind the seats, the riders' shins in front, the wing seats either side
+// (measured off the model). girth: half a person's width.
+export const carBox={back:-.95,front:.65,side:2.2},girth=.24
 // Speeds (m/s). launch: the station's tyres pushing a train out to the chain;
 // it fits the 3.8 s from the train moving to the thump of the chain taking it
 // in the first video. The chain's fits 20 s from the station to the top in the

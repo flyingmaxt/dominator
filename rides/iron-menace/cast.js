@@ -94,7 +94,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const e=gaze(t,p.id,{range:riding?.3:.62})
   const drop=riding&&(tr.phase==='drop'||tr.phase==='course'),fast=drop?Math.min(1,tr.v/22):0
-  poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),walk:0,g,
+  poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:Math.max(.2,Math.min(.85,.52+.34*(noise(p.id,31)-.5)+(size.tall?(1.72-size.tall)*.9:0))),walk:0,g,
    look:drop?0:e.look,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    swing:riding?.035*Math.sin(t*2.6+k):noise(p.id,20)<.35?.05*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.03})
   react(f,p,t,!riding&&Math.abs(e.look)>.3?.6:0,fast,0)
@@ -103,16 +103,17 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
 
  // ---- The seat's grips as a crew member at a seat reaches them.
  const local=(f,p)=>f.root.worldToLocal(p)
- function seatHands(f,seat,turned,a){
+ const heading=(f,seat,v)=>v.transformDirection(seat.matrixWorld).applyQuaternion(f.root.quaternion.clone().invert())
+ function seatHands(f,seat,turned,a,tug){
   seat.updateWorldMatrix(true,false);f.root.updateWorldMatrix(true,false)
-  const point=(d,key)=>local(f,seat.localToWorld(holdPoints(turned,d)[key].clone()))
+  const hold=(d,key)=>{const h=holdPoints(turned,d,tug)[key];return {at:local(f,seat.localToWorld(h.at)),axis:heading(f,seat,h.axis),r:h.r}}
   // Facing the rider: the left hand takes the rider's right-hand horn.
-  const L=point(-1,'horn'),R=point(1,'horn')
-  if(L.x<R.x){const q=L.clone();L.copy(R);R.copy(q)}
-  L.y-=.075;R.y-=.075
-  const u=a.t/a.len,k=smooth((u-.52)/.12)*(1-smooth((u-.96)/.04)),belt=point(1,'belt')
-  if(k){R.lerp(belt,k);R.z-=.05*Math.max(0,Math.sin((u-.58)/.37*pi))*k;L.lerp(L.clone().add(V(.02,.04,0)),k)}
-  return {L,R}
+  let L=hold(-1,'horn'),R=hold(1,'horn');if(L.at.x<R.at.x)[L,R]=[R,L]
+  // The right hand then lets go, comes out round the horn and takes the belt.
+  const u=a.t/a.len,k=smooth((u-.5)/.09)*(1-smooth((u-.955)/.045)),belt=hold(1,'belt'),off=Math.sin(pi*k)
+  const at=R.at.clone().lerp(belt.at,k);at.z-=.11*off;at.x-=.03*off
+  const near=k>.5?belt:R,open=Math.min(1,Math.abs(k-.5)*2)
+  return {hands:{L:L.at,R:at},bars:{L:{r:L.r,axis:L.axis,slant:.35,palm:V(-.55,0,.83)},R:{r:near.r,axis:R.axis.clone().lerp(belt.axis,k).normalize(),slant:.35-.2*k,palm:V(.55+.25*k,0,.83-.25*k).normalize(),close:smooth((open-.45)/.5)}}}
  }
 
  // ---- The platform crew.
@@ -143,7 +144,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
   }
   if(a?.kind==='check'){
    const st=s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
-   if(q){const u=a.t/a.len;o.seat=k;o.hands=seatHands(f,q.seat,q.turned??0,a);o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi));o.look=0;crewPose(f,o,t);return}
+   if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi));o.look=0;crewPose(f,o,t);return}
   }
   if(a?.kind==='clean'||a?.kind==='lever'){
    const lift=a.kind==='lever',w=t*5.2

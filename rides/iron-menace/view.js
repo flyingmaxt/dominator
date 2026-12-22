@@ -46,6 +46,7 @@ import {makeLiftPanel} from './liftpanel.js'
 import {makeTrains,vestTurn} from './train.js'
 import {makeCast} from './cast.js'
 import {boothDesk} from './cctv.js'
+import {drawCheck} from './checkscreen.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -675,7 +676,7 @@ export function view(canvas){
   const {x0,x1,z0,z1}=booth,h=2.55
   const glass=new T.MeshStandardMaterial({color:0x7f949a,roughness:.06,metalness:.1,transparent:true,opacity:.1,depthWrite:false})
   const pane=(x,z,w,d,y0,y1)=>{const o=new T.Mesh(new T.BoxGeometry(w,y1-y0,d),glass);o.position.set(x,(y0+y1)/2,z);g.add(o)}
-  const dz0=z0+.12,dz1=z0+1.04               // the door's opening
+  const dz0=z0+.14,dz1=z0+1.06               // the door's opening
   // Paler than the shed's walls: weathered mint, streaked with rust.
   const mint=canvasTex(256,256,(c,w,h)=>{
    for(let x=0;x<w;x++){const k=.5+.5*Math.sin(x/w*pi*2*10),v=k*62;c.fillStyle=`rgb(${100+v|0},${134+v|0},${104+v|0})`;c.fillRect(x,0,1,h)}
@@ -729,18 +730,25 @@ export function view(canvas){
    const amber=new T.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb040,emissiveIntensity:1.7})
    for(const x of [x0+.5,(x0+x1)/2,x1-.5]){const l=new T.Mesh(new T.CapsuleGeometry(.045,.1,4,10),amber);l.position.set(x,P+2.1,z1-.14);g.add(l);B(g,charcoal,x,P+2.22,z1-.12,.12,.04,.14)}
   }
-  // The glass door, hinged at the track end, with a green light over it.
-  // A steel frame lines the opening; the door hangs just inside it on the
-  // platform face, clear of the wall and the corner post all the way round.
+  // The glass door with a green light over it. A steel frame lines the
+  // opening and the door fills it, hung just inside the platform face. It is
+  // hinged on the side away from the track and swings out over the platform
+  // until it stands along the end of the cubby, clear of the attendant panel
+  // and the column at the corner (the hinge side is an estimate).
   const frameM=M(0x8c9093,.4,.7,null),jamb=M(0x6f7376,.45,.6,null),wide=dz1-dz0-.1
   for(const z of [dz0+.02,dz1-.02])B(g,jamb,x0,P+1.1,z,.13,2.2,.04)
   B(g,jamb,x0,P+2.18,(dz0+dz1)/2,.13,.04,dz1-dz0-.08)
-  const door=new T.Group();door.position.set(x0-.035,P+.012,dz0+.05);g.add(door)
-  for(const [y,h2] of [[.05,.1],[1,.07],[2.1,.08]])B(door,frameM,0,y,wide/2,.04,h2,wide).userData.keep=true
-  for(const z of [.03,wide-.03])B(door,frameM,0,1.07,z,.04,2.14,.06).userData.keep=true
-  for(const y of [.25,1.07,1.9]){const h2=new T.Mesh(new T.CylinderGeometry(.012,.012,.1,10),jamb);h2.position.set(-.024,y,-.004);h2.userData.keep=true;door.add(h2)}
-  for(const x of [-.045,.045]){const h2=beam(door,jamb,[x,.95,wide-.075],[x,1.13,wide-.075],.018,.018,{round:true});h2.userData.keep=true}
-  for(const [y,h2] of [[.565,.8],[1.545,1.02]]){const dg=new T.Mesh(new T.BoxGeometry(.012,h2,wide-.12),glass);dg.position.set(0,y,wide/2);door.add(dg)}
+  B(g,frameM,x0,P+.006,(dz0+dz1)/2,.16,.012,dz1-dz0-.08)
+  const door=new T.Group();door.position.set(x0-.035,P+.016,dz1-.05);g.add(door)
+  for(const [y,h2] of [[.06,.12],[1,.07],[2.1,.08]])B(door,frameM,0,y,-wide/2,.04,h2,wide).userData.keep=true
+  for(const z of [-.03,.03-wide])B(door,frameM,0,1.07,z,.04,2.14,.06).userData.keep=true
+  for(const y of [.25,1.07,1.9]){const h2=new T.Mesh(new T.CylinderGeometry(.012,.012,.1,10),jamb);h2.position.set(-.024,y,.004);h2.userData.keep=true;door.add(h2)}
+  // A pull either side, and the closer's arm at the head.
+  for(const x of [-.045,.045]){
+   const h2=beam(door,jamb,[x,.95,.075-wide],[x,1.13,.075-wide],.018,.018,{round:true});h2.userData.keep=true
+   for(const y of [.96,1.12]){const o=beam(door,jamb,[x,y,.075-wide],[0,y,.075-wide],.012,.012,{round:true});o.userData.keep=true}
+  }
+  for(const [y,h2] of [[.565,.82],[1.545,1.04]]){const dg=new T.Mesh(new T.BoxGeometry(.012,h2,wide-.1),glass);dg.position.set(0,y,-wide/2);door.add(dg)}
   const status=new T.Mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x33ff66,emissive:0x22ff55,emissiveIntensity:2}));status.position.set(x0-.07,P+2.3,(dz0+dz1)/2);g.add(status)
   g.userData.door=door
   // The console: a light grey sloped cabinet under the track window, built
@@ -911,44 +919,26 @@ export function view(canvas){
    for(const q of [estop,enable,knob])if(q)small.push({g:q.base,within:18})
   }
  }
- // ---- The train check screen, high on the back wall of the exit side above
- // its panel (the player; WCkLjKc522o sd3 shows it from the platform): the
- // dispatch interval and each seat, a white outline when unlocked, filled
- // green once locked past minimum verify. The layout is an estimate.
+ // ---- The train check screen, high at the back of the exit side above its
+ // panel (the player; WCkLjKc522o sd3 shows it from the platform): a flat
+ // screen in a thin black frame, hung from the roof steel and tilted down.
  const checkScreen={canvas:document.createElement('canvas'),next:0}
  {
-  checkScreen.canvas.width=512;checkScreen.canvas.height=300
-  checkScreen.tex=new T.CanvasTexture(checkScreen.canvas);checkScreen.tex.colorSpace=T.SRGBColorSpace
-  const P0=station.panels.backUnload
-  // Hung from the roof steel on a pole, clear of the window below.
-  const tv=new T.Group();tv.position.set(P0.at.x+.3,P+2.4,P0.at.z+.2);tv.rotation.set(0,pi/2,0);stationGroup.add(tv)
-  const tilt=new T.Group();tilt.rotation.x=.22;tv.add(tilt)
-  B(tilt,M(0x101113,.5,.4,null),0,0,-.03,.74,.46,.05)
-  const scr=new T.Mesh(new T.PlaneGeometry(.68,.4),new T.MeshBasicMaterial({map:checkScreen.tex,toneMapped:false}));scr.position.z=-.004;tilt.add(scr)
+  checkScreen.canvas.width=1024;checkScreen.canvas.height=768
+  checkScreen.tex=new T.CanvasTexture(checkScreen.canvas);checkScreen.tex.colorSpace=T.SRGBColorSpace;checkScreen.tex.anisotropy=8
+  const P0=station.panels.backUnload,w=.72,h=.54
+  // Clear of the window below.
+  const tv=new T.Group();tv.position.set(P0.at.x+.32,P+2.44,P0.at.z+.12);tv.rotation.set(0,pi/2,0);stationGroup.add(tv)
+  const tilt=new T.Group();tilt.rotation.x=.2;tv.add(tilt)
+  const black=M(0x0d0e10,.45,.35,null)
+  B(tilt,black,0,0,-.024,w+.028,h+.028,.03);B(tilt,black,0,-.02,-.05,w*.6,h*.55,.03)
+  const scr=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:checkScreen.tex,toneMapped:false}));scr.position.z=-.0075;tilt.add(scr)
   const poleM=M(0x2a2b2d,.5,.5,null)
-  beam(tv,poleM,[0,.2,-.07],[0,1.12,-.07],.05,.05,{round:true})
-  B(tilt,poleM,0,.12,-.07,.18,.1,.04)
+  beam(tv,poleM,[0,.12,-.1],[0,1.08,-.1],.05,.05,{round:true})
+  B(tilt,poleM,0,.06,-.085,.2,.2,.03)
  }
  function paintCheck(s){
-  const c=checkScreen.canvas.getContext('2d'),W=512,H=300,st=s.stationTrain
-  c.fillStyle='#05080b';c.fillRect(0,0,W,H)
-  c.fillStyle='#9fb3c8';c.font='bold 22px Arial';c.textAlign='left';c.fillText('TRAIN CHECK',16,32)
-  if(st){c.textAlign='right';c.fillText('TRAIN '+(st.id+1),W-16,32)}
-  // Counting up from when the train parked (the player).
-  const iv=st&&s.parkedAt!=null?s.time-s.parkedAt:null
-  c.textAlign='left';c.fillStyle='#e8eef4';c.font='bold 20px Arial';c.fillText('INTERVAL',16,72)
-  c.font='bold 40px Arial';c.fillText(iv==null?'--:--':Math.floor(iv/60)+':'+String(Math.floor(iv%60)).padStart(2,'0'),130,76)
-  if(!st){c.font='bold 22px Arial';c.fillStyle='#9fb3c8';c.fillText('NO TRAIN IN STATION',16,170);return}
-  const sz=48,gap=14,left=(W-(SEATS*sz+(SEATS-1)*gap))/2+20
-  for(let r=0;r<CARS;r++){
-   const y=100+r*(sz+16)
-   c.fillStyle='#9fb3c8';c.font='bold 16px Arial';c.textAlign='left';c.fillText('ROW '+(r+1),10,y+sz/2+6)
-   for(let i=0;i<SEATS;i++){
-    const x=left+i*(sz+gap),ok=st.seats[r*SEATS+i].sensed
-    if(ok){c.fillStyle='#22c24a';c.fillRect(x,y,sz,sz)}
-    c.strokeStyle=ok?'#22c24a':'#ffffff';c.lineWidth=3;c.strokeRect(x+1.5,y+1.5,sz-3,sz-3)
-   }
-  }
+  drawCheck(checkScreen.canvas.getContext('2d'),checkScreen.canvas.width,checkScreen.canvas.height,s)
   checkScreen.tex.needsUpdate=true
  }
  // Stairs: the queue up the rear load corner, the exit down from the
@@ -1150,7 +1140,7 @@ export function view(canvas){
   {
    const part=floorParts(s.floor)
    for(const f of leaves)placeLeaf(f,part.fold,part.slide)
-   for(const g of gateLeaves)g.leaf.rotation.y=g.side*(1-smooth(part.gate))*pi/2*-1
+   for(const g of gateLeaves)g.leaf.rotation.y=g.side*Math.max(1-smooth(part.gate),smooth(g.pass??0))*pi/2*-1
   }
   // The attendant panels: E-stops in or out, ENABLE lamps, the air gate switch.
   {
@@ -1191,8 +1181,12 @@ export function view(canvas){
   {
    const e=station.exitGate,by=[...s.walkers,s.op,...s.crews].some(p=>Math.abs(p.x-e.x)<.75&&p.z>station.fenceZ-1&&p.z<station.fenceZ+.7)
    exitOpen+=((by?1:0)-exitOpen)*(1-Math.exp(-ms/(by?160:420)));exitGate.rotation.y=-1.35*smooth(exitOpen)
-   const at=booth.x0,through=Math.abs(s.op.x-at)<.85&&Math.abs(s.op.z-(booth.z0+.6))<.7
-   doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?170:500)));door.rotation.y=-1.5*smooth(doorOpen)
+   // The booth door swings out ahead of whoever comes to it from either side.
+   const through=Math.abs(s.op.x-booth.x0)<1.35&&Math.abs(s.op.z-(booth.z0+.6))<.62
+   doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?130:420)));door.rotation.y=1.5*smooth(doorOpen)
+   // The front gate's leaf on the operator's side lets them through to the
+   // landing beside the lift when it is closed and they may go out there.
+   for(const g of gateLeaves){const by=Math.abs(s.op.x-3.8)<.95&&s.op.z*g.side>1.2&&s.op.z*g.side<2.35&&s.op.y>P-.3;g.pass=(g.pass??0)+((by?1:0)-(g.pass??0))*(1-Math.exp(-ms/(by?130:420)))}
   }
   cast.draw(s,t,{mode,trains,ui})
   // Cubbies: guests' bags.

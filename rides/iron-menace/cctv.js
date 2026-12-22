@@ -22,7 +22,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  },true)
  const wood=new T.MeshStandardMaterial({map:grain,roughness:.58}),post=M(0xb58a58,.75,0,null),black=M(0x17181a,.5,.2,null),grey=M(0x3a3d40,.5,.3,null)
  const slab=(a,b,y,d=.5,t=.034)=>{const o=new T.Mesh(new T.BoxGeometry(b-a,t,d),wood);o.position.set((a+b)/2,y,z);o.castShadow=o.receiveShadow=true;const uv=o.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(b-a)/1.1,uv.getY(i)*(i>=8&&i<16?1:.1));g.add(o);return o}
- const top=P+.86,sides=[[con.x-.51-.54,con.x-.505],[con.x+.505,x1-.065]]
+ const top=P+.86,sides=[[con.x-.51-.43,con.x-.505],[con.x+.505,x1-.065]]
  for(const [a,b] of sides){
   slab(a,b,top);slab(a+.03,b-.03,P+.3,.4,.02)
   B(g,post,(a+b)/2,top-.055,z+.215,b-a-.02,.075,.036);B(g,post,(a+b)/2,top-.055,z-.215,b-a-.02,.075,.036)
@@ -32,12 +32,12 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  // desk otherwise; a cup.
  {
   const [a]=sides[0],y=top+.017
-  const phone=new T.Group();phone.position.set(a+.15,y,z-.1);phone.rotation.y=.25;g.add(phone)
+  const phone=new T.Group();phone.position.set(a+.115,y,z-.125);phone.rotation.y=.25;g.add(phone)
   const body=new T.Mesh(new RoundedBoxGeometry(.17,.045,.2,3,.012),black);body.position.y=.028;body.rotation.x=.16;phone.add(body)
   const ear=new T.Mesh(new RoundedBoxGeometry(.05,.04,.2,3,.014),black);ear.position.set(-.055,.066,0);ear.rotation.x=.16;phone.add(ear)
   for(let r=0;r<4;r++)for(let k=0;k<3;k++)B(phone,0xc9cbc8,.012+k*.022,.056-.0036*(r*2-3),-.03+r*.022,.014,.006,.012,{shadow:false})
   const log=canvasTex(180,240,(c,w,h)=>{c.fillStyle='#f3f1e9';c.fillRect(0,0,w,h);c.fillStyle='#222';c.font='bold 13px Arial';c.textAlign='center';c.fillText('IRON MENACE',w/2,20);c.font='10px Arial';c.fillText('OPERATOR LOG',w/2,34);c.strokeStyle='#9aa';for(let y=48;y<h-8;y+=14){c.beginPath();c.moveTo(10,y);c.lineTo(w-10,y);c.stroke()}for(const x of [48,120]){c.beginPath();c.moveTo(x,42);c.lineTo(x,h-10);c.stroke()}c.strokeStyle='#26418f';for(let y=58;y<150;y+=14){c.beginPath();for(let x=14;x<w-20;x+=5)c.lineTo(x,y-3+Math.random()*5-2);c.stroke()}})
-  const board=new T.Group();board.position.set(a+.4,y,z+.06);board.rotation.y=-.12;g.add(board)
+  const board=new T.Group();board.position.set(a+.305,y,z+.075);board.rotation.y=-.12;g.add(board)
   B(board,0x6b4a2c,0,.004,0,.23,.006,.32);const sheet=new T.Mesh(new T.PlaneGeometry(.21,.28),new T.MeshStandardMaterial({map:log,roughness:.9}));sheet.rotation.x=-Math.PI/2;sheet.position.set(0,.0085,.012);board.add(sheet);B(board,0xb9bcbe,0,.014,-.15,.1,.016,.03)
  }
  // ---- Right: the monitor, keyboard and mouse.
