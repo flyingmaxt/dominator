@@ -207,7 +207,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   // Facing the rider: the left hand takes the rider's right-hand horn.
   let L=hold(-1,'horn'),R=hold(1,'horn');if(L.at.x<R.at.x)[L,R]=[R,L]
   // The right hand then lets go, comes out round the horn and takes the belt.
-  const u=a.t/a.len,k=smooth((u-.5)/.09)*(1-smooth((u-.955)/.045)),belt=hold(1,'belt'),off=Math.sin(pi*k)
+  // Opening an empty seat it is the other way round: the belt first, then
+  // both hands on the vest on its way up.
+  const u=a.t/a.len,k=a.kind==='open'?1-smooth((u-.38)/.1):smooth((u-.5)/.09)*(1-smooth((u-.955)/.045)),belt=hold(1,'belt'),off=Math.sin(pi*k)
   const at=R.at.clone().lerp(belt.at,k);at.z-=.11*off;at.x-=.03*off
   const near=k>.5?belt:R,open=Math.min(1,Math.abs(k-.5)*2)
   return {hands:{L:L.at,R:at},bars:{L:{r:L.r,axis:L.axis,slant:.12,palm:V(-.55,0,.83)},R:{r:near.r,axis:R.axis.clone().lerp(belt.axis,k).normalize(),slant:.12,palm:V(.55+.25*k,0,.83-.25*k).normalize(),close:smooth((open-.45)/.5)}}}
@@ -248,9 +250,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
    if(hold){o.twist=Math.max(-.32,Math.min(.32,turned*.35));o.look=Math.max(-1.05,Math.min(1.05,turned-.8*o.twist))+e.look*.2}else o.look=.2*Math.sign(o.pressAt.x)
    crewPose(f,o,t);return
   }
-  if(a?.kind==='check'){
+  if(a?.kind==='check'||a?.kind==='open'){
    const st=s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
-   if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi));o.look=0;crewPose(f,o,t);return}
+   if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));if(a.kind==='open'){o.reach=smooth(u/.14)*(1-smooth((u-.84)/.16));o.beltPull=.5*Math.max(0,Math.sin((u-.14)/.24*pi))}else{o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi))}o.look=0;crewPose(f,o,t);return}
   }
   if(a?.kind==='clean'||a?.kind==='belt'){
    const buckle=a.kind==='belt',w=t*5.2

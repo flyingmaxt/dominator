@@ -1067,7 +1067,7 @@ console.log('iron menace ok')
  assert(s.announce()&&s.opening.pa&&s.pa.text);assert(!s.announce('nothing'))
  assert(!s.phone('count')&&!s.phone('evac'),'only the calls that make sense')
  const r=s.shiftReport;assert(r.riders===0&&r.up>=0&&r.up<=1&&r.pa===1)
- const q=newShift({role:'staff',hour:9.5,crowd:1,seed:8});assert(run(q,900,s=>s.opening?.done&&s.riders>20),'the crew opens the ride by itself')
+ const q=newShift({role:'staff',hour:9.5,crowd:1,seed:8});assert(run(q,1100,s=>s.opening?.done&&s.riders>20),'the crew opens the ride by itself')
  assert.equal(q.shiftReport.hourly.reduce((n,h)=>n+h.riders,0),q.riders,'the hourly counts add up')
  console.log('iron menace operator day ok')
 }

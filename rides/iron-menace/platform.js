@@ -21,7 +21,7 @@
 // dispatch"). Panel positions within each corner are estimates.
 import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {guestIssues,verify} from './guests.js'
+import {guestIssues,verify,proven} from './guests.js'
 import {CARS,SEATS,seatZ,rowOffset,P,carBox,girth} from './track.js'
 
 // Layout in metres, x along the track toward the lift, z across (load side
@@ -95,6 +95,7 @@ export const panelIds=Object.keys(station.panels)
 export const entry=[station.laneX[0],station.lanes[0]]
 const spacing=.55
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const openTime=1.9                      // belt off an empty seat and its vest up
 // Seats checked from each side: 1–4 from the load side, 5–7 from the exit.
 export const sideSeats=[[0,1,2,3],[4,5,6]]
 // Every seat an attendant checks on this train, as train seat numbers. c.own
@@ -253,14 +254,9 @@ export const platformMethods={
     const t=st;if(!t){continue}
     const x=t.seats[w.lane*SEATS+w.seat]
     if(x.p){continue}
-    // The belt is fastened across an empty seat: the guest opens it and lets
-    // the vest up before sitting down.
-    if(x.buckled||x.h>.25){
-     w.openingBelt??=this.time+1+w.id%4*.15
-     if(x.buckled&&this.time>=w.openingBelt){x.buckled=false;this.event('belt')}
-     continue
-    }
-    w.openingBelt=null
+    // Closed again meanwhile: they wait beside it until an attendant has
+    // opened it.
+    if(x.buckled||x.h>.25)continue
     x.p=w;w.state='seated';w.sitT=0;this.walkers.splice(this.walkers.indexOf(w),1)
    }else if(w.state==='leave'&&arrived){
     if(w.toBin){
@@ -278,7 +274,7 @@ export const platformMethods={
    if(this.gates[r]<.9)return
    while(l.length){
     const used=new Set([...this.walkers.filter(w=>w.state==='board'&&w.lane===r).map(w=>w.seat)])
-    for(let i=0;i<SEATS;i++){const x=st.seats[r*SEATS+i];if(x.p||x.out||x.dirty)used.add(i)}
+    for(let i=0;i<SEATS;i++){const x=st.seats[r*SEATS+i];if(x.p||x.out||x.dirty||x.buckled||x.h>.25)used.add(i)}
     // Fill from the far side; a larger guest takes the middle seat of rows 2 and 3.
     const w=l[0],big=w.bmi>31&&r>0&&!used.has(3)
     let seat=big?3:-1
@@ -320,6 +316,8 @@ export const platformMethods={
     // past: the vest is down past minimum verify, locked or not. sensed:
     // and proven locked there.
     x.past=x.h>=verify-1e-6
+    // cycled: seen open in the station since the train was released there.
+    if(t.phase==='station'&&!t.v&&!x.lock&&!x.past)x.cycled=true
     if(x.lock&&x.past){const f=this.fault('prox');x.sensed=!(f&&f.seat===k&&t.phase==='station')}
     else x.sensed=false
    }
@@ -398,6 +396,17 @@ export const platformMethods={
  // and taking it.
  sharedBy(c){return c.shared==null?null:this.crews.find(o=>o.side===c.side&&o.rows.includes(c.shared))??null},
  takeShared(c){if(c.shared==null||this.sharedBy(c))return false;c.rows=[...c.own,c.shared];return true},
+ // Empty seats still closed from the last ride, now that they are released.
+ // Nobody rides on a restraint that has not been cycled, so an attendant takes
+ // the belt off and brings the vest up (the player); at the check it is pushed
+ // down and belted again.
+ get shutSeats(){const t=this.stationTrain;return t&&!t.v&&this.floor>.995?t.seats.flatMap((x,k)=>!x.p&&x.buckled&&!x.lock&&!x.stuck&&(!x.cycled||!this.locked)?[k]:[]):[]},
+ // The one an attendant opens next: the nearest of theirs that nobody else is
+ // on their way to and no guest is still climbing out beside.
+ nextShut(c){
+  const taken=new Set(this.crews.flatMap(o=>o===c?[]:[o.opening,o.action?.kind==='open'?o.action.k:null])),mine=new Set(this.seatsFor(c)),far=k=>dist(c,this.seatSpot(k,c.side))
+  return this.shutSeats.filter(k=>mine.has(k)&&!taken.has(k)&&!this.comingOut(Math.floor(k/SEATS))).sort((a,b)=>far(a)-far(b))[0]??null
+ },
  // Every seat that is an attendant's to look after right now: the shared row
  // until the other one on that side has it.
  seatsFor(c){const by=this.sharedBy(c),rows=c.shared==null||by&&by!==c?c.rows:[...c.own,c.shared].sort();return rows.flatMap(r=>sideSeats[c.side].map(i=>r*SEATS+i))},
@@ -434,6 +443,7 @@ export const platformMethods={
     const a=c.action,was=a.t
     a.t+=dt
     if(a.kind==='check'&&st)this.checkStep(c,a,was,st)
+    if(a.kind==='open'&&st)this.openStep(a,st)
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
    if(c.player)continue
@@ -469,6 +479,7 @@ export const platformMethods={
   if(c.task){this.taskStep(c,st);return}
   const at0=station.panels[c.panel],home=at0.byDoor&&this.operatorByDoor?at0.byDoor:at0.post??at0.spot,gates=!!station.panels[c.panel].airGates
   const atPost=dist(c,home)<.3
+  c.opening=null
   if(!st||st.v){if(!atPost)this.walk(c,home.x,home.z,station.panels[c.panel].watch);return}
   // Load side: once every rider is off and clear of the train, open the air
   // gates from the back load panel; close them behind the last new rider.
@@ -479,11 +490,14 @@ export const platformMethods={
    const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.visit&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
    // Nobody boards during the empty test cycles or while a train is being
    // evacuated.
-   const toBoard=!this.evac&&!this.testing&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
+   const toBoard=!this.evac&&!this.testing&&st.seats.every(x=>x.p||!x.buckled&&x.h<=.25)&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
    if(!sw&&(toBoard||trial)&&unloaded)return this.reachPanel(c,'backLoad','airGates')
    if(sw&&!toBoard&&!(trial&&this.gates.some(g=>g<.98))&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
   }
   if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
+  // Released, and an empty seat of theirs is still closed: open it.
+  c.opening=!this.shutdown&&!this.evac?this.nextShut(c):null
+  if(c.opening!=null){this.reach(c,'open',c.opening);return}
   if(!this.locked){if(!atPost)this.walk(c,home.x,home.z,station.panels[c.panel].watch);return}
   // (Or an empty train whose vests have to be down for the front gate.)
   if(this.boardingNow()||!st.unlocked&&!this.gateNeeded)return
@@ -523,10 +537,16 @@ export const platformMethods={
   const spot=this.seatSpot(k,c.side)
   if(dist(c,spot)>.12){this.walk(c,spot.x,spot.z,-Math.PI/2);return}
   c.heading=-Math.PI/2
-  c.action={kind,k,t:0,len:this.checkTime(k,1)*(kind==='check'?.75+.6*sway(this.time,k):1)}
+  c.action={kind,k,t:0,len:kind==='open'?openTime*(.85+.3*sway(this.time,k)):this.checkTime(k,1)*(kind==='check'?.75+.6*sway(this.time,k):1)}
  },
  // Longer at an empty seat whose belt still has to be fastened.
  checkTime(k,len){const x=this.stationTrain?.seats[k];return x&&!x.p&&!x.buckled?1.75:len},
+ // Opening an empty seat: the belt off, then both hands on the vest as it
+ // comes up.
+ openStep(a,st){
+  const x=st.seats[a.k]
+  if(a.t/a.len>=.36&&x.buckled&&!x.p&&!x.lock){x.buckled=false;this.event('belt')}
+ },
  // A check: both hands pull the vest down, then one pulls on the belt. On an
  // empty seat the attendant fastens the belt first (the player).
  checkStep(c,a,was,st){
@@ -551,6 +571,11 @@ export const platformMethods={
   }
   if(a.kind==='evac'){const i=this.crews.indexOf(c);return this.rescue?.by===i?this.packDid(a.job,i):this.evacDid(i,a.job,a.r)}
   if(this.finishTask(c,a))return
+  if(a.kind==='open'){
+   c.opening=null
+   if(c.player&&st){const n=this.shutSeats.filter(k=>this.seatsFor(c).includes(k)).length;this.tell(seatName(a.k)+(st.seats[a.k].buckled?' · locked again before the belt was off.':' · belt off, vest up.'+(n?' '+n+' more to open.':'')))}
+   return
+  }
   if(a.kind==='check'&&st){
    this.creepSeen(c,a.k,a.from)
    const x=st.seats[a.k],p=x.p,off=this.settleSeat(c,a.k)
@@ -563,6 +588,9 @@ export const platformMethods={
    if((x.h<verify||!x.p&&!x.buckled)&&x.lock&&!x.leak&&!c.player&&(a.tries??0)<4){c.action={kind:'check',k:a.k,t:0,len:this.checkTime(a.k,1),tries:(a.tries??0)+1};return}
    // Opened again under their hands: that was no check.
    if(!x.lock)return
+   // Down and locked, but never up since the train came in: the control
+   // system does not count it.
+   if(!x.cycled&&!this.shutdown){if(c.player)this.tell(seatName(a.k)+' · it was never opened after the last ride, so it does not verify. Signal the booth to open the row (O), take the belt off and bring the vest up.');return}
    if(!x.p&&!x.buckled){this.tell(seatName(a.k)+' · empty, and its belt is still open. Once more.');return}
    c.checked.add(a.k);x.checked=true;this.event('check')
    const more=c.player&&crewSeats(c).every(k=>c.checked.has(k))&&this.takeShared(c)?' You finished first: row '+(c.shared+1)+' is yours too.':''
@@ -593,6 +621,11 @@ export const platformMethods={
    // Starting on the shared row takes it.
    if(Math.floor(k/SEATS)===c.shared&&sideOf(k)===c.side)this.takeShared(c)
    c.action={kind,k,t:0,len:this.checkTime(k,1.05)};return true
+  }
+  // An empty seat still closed from the last ride.
+  if(kind==='open'){
+   if(!this.shutSeats.includes(k)||sideOf(k)!==c.side||dist(c,this.seatSpot(k,c.side))>1.2)return false
+   c.action={kind,k,t:0,len:openTime};return true
   }
   // A belt buckle that has jammed under a rider.
   if(kind==='belt'){
@@ -679,15 +712,19 @@ export const platformMethods={
   // A weather hold: guests already seated are asked to step off.
   if(this.weatherHold&&!this.locked&&this.floor>.995)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
   if(!this.locked){
-   const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6)&&!this.gateCmd.some(Boolean)
+   const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6)&&!this.gateCmd.some(Boolean)&&st.seats.every(x=>x.cycled)
    const seated=st.seats.every(x=>!x.p||x.p.sitT>3)
+   // The crew's try of the air gates before the ride opens comes first.
+   if(!this.opened&&!this.opening.gates&&!this.crews.find(c=>c.panel==='backLoad')?.player)return
    // Lock once nobody is still to come from a corral this train.
    const toCome=!this.testing&&this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
    if(settled&&seated&&!toCome&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.press('lockAll');ai.wait=1}
    return
   }
+  // Locked before every seat had been opened: release them again.
+  if(st.unlocked&&!this.sequence&&!this.reopened&&st.seats.some(x=>!x.cycled)){this.press('unlockAll');ai.wait=2;return}
   if(!st.unlocked||!this.crews.every(c=>c.signal==='clear'))return
-  if(st.seats.some(x=>!x.sensed))return
+  if(!st.seats.every(proven))return
   // Buttons already down do nothing: let go, then press them afresh.
   if(d.dispatchL||d.dispatchR){ai.release??=this.time;return}
   if(!this.sequence&&this.dispatchReady){d.dispatchL=d.dispatchR=true;ai.release=this.time+.5;this.ai.wait=.4}

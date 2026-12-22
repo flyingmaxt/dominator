@@ -12,6 +12,7 @@
 // whoever does it.
 import {radio,feed} from '../../engine/messages.js'
 import {panelIds} from './platform.js'
+import {proven} from './guests.js'
 import {marks} from './track.js'
 import {lieDark,lowAir} from './power.js'
 import {lieLocked} from './lockout.js'
@@ -79,7 +80,7 @@ export const dayMethods={
   if(this.floor<.005&&o.up)o.dropped=true
   if(this.floor>.995){o.up=true;if(o.dropped)o.floor=true}
   if(this.panels.backLoad.airGates)o.gatesUp=true;else if(o.gatesUp)o.gates=true
-  if(st&&!st.v){if(!this.locked)o.verified[st.id]??='open';else if(o.verified[st.id]==='open'&&st.seats.every(x=>x.sensed&&x.checked))o.verified[st.id]='done'}
+  if(st&&!st.v){if(!this.locked)o.verified[st.id]??='open';else if(o.verified[st.id]==='open'&&st.seats.every(x=>proven(x)&&x.checked))o.verified[st.id]='done'}
   if(this.trains.every(t=>o.verified[t.id]==='done'))o.locks=true
   if(!this.testCycles&&this.trains.every(home)&&!this.sequence)o.cycles=true
   if(!o.signed&&this.openingList.every(k=>k.done||k.id==='ready')){

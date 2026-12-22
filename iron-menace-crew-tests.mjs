@@ -199,12 +199,56 @@ console.log('iron menace evacuations on foot ok')
   const s=busy({role:'staff',seed:4,attendants});for(const t of s.trains)for(const k of [1,6,9,12,20]){t.seats[k].out=true;t.seats[k].outUntil=600}
   let sent=0,empty=0,again=0;const was=new Map()
   run(s,1500,s=>{const t=s.trains.find(t=>t.phase==='depart');if(t&&was.get(t)!==t.dispatchedAt){was.set(t,t.dispatchedAt);sent++;t.seats.forEach((x,k)=>{assert(x.buckled,'belt fastened in seat '+k+(x.p?'':' (empty)'));if(!x.p){empty++;x.was=sent}else if(x.was===sent-2)again++})}})
-  assert(sent>8&&empty>5,sent+' trains, '+empty+' empty seats');assert(again>0,'the next guest opens the belt and sits down')
+  assert(sent>8&&empty>5,sent+' trains, '+empty+' empty seats');assert(again>0,'the next guest sits there again')
  }
  const s=busy({role:'staff',seed:4});for(const t of s.trains)for(const k of [1,15]){t.seats[k].out=true;t.seats[k].outUntil=1e9}
  assert(run(s,400,s=>s.stationTrain?.unlocked&&s.locked&&s.stationTrain.seats.some((x,k)=>!x.p&&crewSeats(s.crews[0]).includes(k)&&!x.buckled&&!x.checked)));const c=takeOver(s);c.action=null;c.path=[]
  const st=s.stationTrain,k=crewSeats(c).find(k=>!st.seats[k].p&&!st.seats[k].buckled),q=s.seatSpot(k,c.side);c.x=q.x;c.z=q.z;assert(s.attendantAction('check',k));assert(run(s,4,()=>c.checked.has(k)));assert(st.seats[k].buckled&&st.seats[k].sensed);assert.match(s.notice.text,/empty, vest down and belt fastened/)
  console.log('iron menace empty belts ok')
+}
+// ---- Every restraint is cycled before it verifies again: on an empty seat an
+// attendant takes the belt off and brings the vest up, then pushes it down and
+// belts it at the check.
+{
+ for(const attendants of [4,2]){
+  const s=busy({role:'staff',seed:4,crowd:.35,attendants});let sent=0,opened=0,was=null,up=new Set(),gates=false
+  run(s,1500,s=>{const st=s.stationTrain
+   if(st!==was){was=st;up=new Set()}
+   if(!st)return
+   if(!s.locked)st.seats.forEach((x,k)=>{if(x.h<=.25&&!x.buckled)up.add(k)})
+   for(const c of s.crews)if(c.action?.kind==='open'&&c.action.t<=dt){opened++;assert(!st.seats[c.action.k].p&&!s.locked&&s.floor>.995&&!st.v,'an empty, released seat')}
+   if(s.panels.backLoad.airGates&&!gates)assert(!s.shutSeats.length&&st.seats.every((x,k)=>x.p||x.stuck||up.has(k)),'the air gates open once every vest is up')
+   gates=s.panels.backLoad.airGates
+   if(s.sequence&&!st.counted){st.counted=true;sent++;assert(st.seats.every((x,k)=>x.cycled&&x.sensed&&up.has(k)),'each one was up and is down again')}
+   if(!s.sequence&&!st.unlocked)st.counted=false})
+  assert(sent>6&&opened>40,attendants+' attendants: '+sent+' trains, '+opened+' seats opened')
+ }
+ // Locked before the crew had a chance: down and sensed, but it does not count.
+ const {drawCheck}=await import('./rides/iron-menace/checkscreen.js'),{conditions}=await import('./rides/iron-menace/hmi.js')
+ const green=s=>{let n=0,style='';const g=new Proxy({},{get:(o,k)=>k==='fill'?()=>{n+=style==='#24bd45'}:k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>{if(k==='fillStyle')style=v;return true}});drawCheck(g,1024,768,s);return n}
+ const early=()=>{const s=quiet({role:'operator',faultRate:0,issueRate:0}),st=()=>s.stationTrain
+  for(const x of st().seats)Object.assign(x,{h:1.135,buckled:true,belt:1,lock:true,cycled:true});s.locked=true;st().unlocked=false;s.press('rideStart');run(s,.2)
+  assert.equal(green(s),21,'still verified as it stands after the ride');assert(s.press('unlockAll'));run(s,.1);assert.equal(green(s),0,'released: every one has to be cycled');assert(s.press('lockAll'));run(s,.2)
+  assert(st().seats.every(x=>x.sensed&&!x.cycled));assert(s.inhibits.includes('21 RESTRAINTS NOT CYCLED')&&!s.enablePermit,s.inhibits.join());assert.equal(green(s),0)
+  assert(conditions(s).some(([t,ok])=>t==='RESTRAINTS VERIFIED 0 / 21'&&!ok));assert(!s.press('platformRetract')||s.floorCmd===1);return s}
+ {const s=early();assert(run(s,40,s=>s.crews.some(c=>c.signal==='open')),'an open hand to the booth')
+  assert(!s.crews.some(c=>c.checked.size),'and nobody passes such a seat')
+  assert(s.press('unlockAll'));assert(run(s,60,s=>s.stationTrain.seats.every(x=>x.cycled)),'released again, they open every one');assert(!s.crews.some(c=>c.signal==='open'))
+  assert(s.press('lockAll'));assert(run(s,90,s=>s.enablePermit&&s.crews.every(c=>crewSeats(c).every(k=>c.checked.has(k)))),'pushed down, belted and verified');assert.equal(green(s),21)}
+ // One row at a time from the HMI does it too, with the fist at the end.
+ {const s=early();let n=0;for(let i=0;i<12&&s.stationTrain.seats.some(x=>!x.cycled||!x.lock);i++){
+   assert(run(s,60,s=>s.crews.some(c=>c.signal==='open')||s.reopened&&s.crews.some(c=>c.signal==='fist')||s.stationTrain.seats.every(x=>x.cycled&&x.lock)),'they ask')
+   const c=s.crews.find(c=>c.signal==='open');if(c&&!s.reopened){s.sel={row:c.row,seat:null};s.press('hmiEnable',true);assert(s.hmi('release'));s.press('hmiEnable',false);n++;run(s,.3)}
+   assert(run(s,60,s=>!s.reopened||s.crews.some(c=>c.signal==='fist')),'a fist once the row is done');if(s.reopened)s.press('lockAll');run(s,.3)}
+  assert.equal(n,3,'three rows');assert(run(s,90,s=>s.enablePermit),'verified in the end')}
+ // The player on the load side does their own.
+ {const s=busy({role:'staff',seed:4,crowd:.35});assert(run(s,600,s=>s.shutSeats.filter(k=>k%7<4&&k>=7).length>3&&!s.crews.some(c=>c.action?.kind==='open')));const c=takeOver(s);c.action=null;c.path=[]
+  const mine=()=>s.shutSeats.filter(k=>s.seatsFor(c).includes(k)),k=mine()[0],q=s.seatSpot(k,c.side),x=s.stationTrain.seats[k]
+  assert(!s.attendantAction('open',s.shutSeats.find(k=>k%7>3)??99),'not on the other side');c.x=q.x;c.z=q.z;assert(s.attendantAction('open',k));run(s,.4);assert(x.buckled&&x.h>1);assert(run(s,3,s=>!c.action));run(s,.4);assert(!x.buckled&&x.cycled&&x.h<.2);assert.match(s.notice.text,/belt off, vest up/)
+  const sent=s.dispatches;run(s,40);assert(mine().length&&!s.locked&&s.dispatches===sent&&!s.panels.backLoad.airGates,'the others wait for the player')
+  while(mine().length){const k=mine()[0],q=s.seatSpot(k,c.side);c.x=q.x;c.z=q.z;assert(s.attendantAction('open',k));run(s,2.6)}
+  assert(run(s,60,s=>s.locked||s.stationTrain.seats.every(x=>x.cycled)))}
+ console.log('iron menace cycled restraints ok')
 }
 // ---- Four attendants: rows 1 and 3 have their own, row 2 goes to whoever is
 // done first on that side, and nobody does it twice.

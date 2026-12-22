@@ -28,7 +28,7 @@ import {noteConduct} from '../../engine/conduct.js'
 import {P,L,marks,zones,chainOut,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
-import {guestMethods,emptyStop} from './guests.js'
+import {guestMethods,emptyStop,proven} from './guests.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
 import {evacMethods,evacZone} from './evac.js'
@@ -106,7 +106,7 @@ export class IronMenace{
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
  event(name){this.events.push(name)}
- emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,past:false,sensed:false,buckled:false,belt:0,checked:false}))}
+ emptySeats(){return Array.from({length:CARS*SEATS},()=>({p:null,h:0,lock:true,past:false,sensed:false,cycled:true,buckled:false,belt:0,checked:false}))}
  // ---- Train lookup and blocks.
  get stationTrain(){return this.trains.find(t=>t.phase==='station')||null}
  occupied(id){
@@ -145,7 +145,7 @@ export class IronMenace{
   const st=this.stationTrain
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
-   locks:st?st.seats.map(x=>x.sensed):null,open:st?st.seats.map(x=>!x.lock):null,
+   locks:st?st.seats.map(x=>x.sensed):null,cycled:st?st.seats.map(x=>x.cycled):null,open:st?st.seats.map(x=>!x.lock):null,
    floorUp:this.floor>.995,floorDown:this.floor<.005,frontGate:this.frontGate,
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
@@ -183,11 +183,12 @@ export class IronMenace{
  get estopWhere(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':this.crest.estop?'LIFT PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
  get frontGate(){return this.floor<.005?'open':this.floor>=gateShut-.001?'closed':'moving'}
  // An ENABLE counts only while the restraints are proven: a train standing in
- // the station, unlocked since it arrived, locked again and every seat's
- // lock sensed (MANUAL with the bypass passes the sensors).
+ // the station, unlocked since it arrived, every restraint cycled (seen open
+ // since then: the player) and locked again with its lock sensed (MANUAL with
+ // the bypass passes the sensors).
  get enablePermit(){
   const st=this.stationTrain,d=this.desk
-  return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&!this.stationHold&&(st.seats.every(x=>x.sensed)||d.bypass&&d.mode==='manual')
+  return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&!this.stationHold&&(st.seats.every(proven)||d.bypass&&d.mode==='manual')
  }
  // The dispatched train until it is out of the station block: the ENABLEs and
  // thumbs stay up until then (the player).
@@ -215,6 +216,8 @@ export class IronMenace{
   else{
    const n=st.seats.filter(x=>!x.sensed).length
    if(n&&!this.reopened&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
+   const m=this.locked&&st.unlocked?st.seats.filter(x=>x.sensed&&!x.cycled).length:0
+   if(m&&!this.reopened&&!(d.bypass&&d.mode==='manual'))out.push(m+' RESTRAINT'+(m>1?'S':'')+' NOT CYCLED')
    // In AUTO the sequence takes the floor away; in MANUAL the operator does.
    if(this.reopened)out.push('RESTRAINT RELEASED')
    if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>slideGone?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
@@ -428,6 +431,9 @@ export class IronMenace{
    const shut=this.stuckSeats;if(!shut.length)return false
    this.sendRelease(shut);this.record('UNLOCK ALL RESTRAINTS');this.event('unlock');return true
   }
+  // The first release since the train came in: from here every restraint has
+  // to be seen open once before it verifies again.
+  if(!t.unlocked)for(const x of t.seats)x.cycled=false
   this.locked=false
   for(const x of t.seats){x.checked=false;if(!x.stuck)x.lock=false}
   t.unlocked=true
@@ -442,7 +448,7 @@ export class IronMenace{
   // Nobody shuts the gate on somebody who is still out in front of it.
   if(to===1&&[this.op,...this.crews,...this.walkers].some(q=>evacZone(q)===1)){this.tell('Somebody is still out in front of the front gate. Wait until they are back on the platform.');return false}
   if(to===1&&this.trains.some(x=>x.phase==='advance'||x.phase==='depart'))return this.refuse('EXTEND REFUSED · TRAIN MOVING')
-  if(to===0&&t&&t.seats.some(x=>!x.sensed)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT LOCKED')
+  if(to===0&&t&&!t.seats.every(proven)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT '+(t.seats.every(x=>x.sensed)?'CYCLED':'LOCKED'))
   if(this.fault('floor')||this.fault('floorDrive'))return this.refuse('PLATFORM FAULT')
   if(this.estopIn)return this.refuse('PLATFORM REFUSED · '+this.stopBlock)
   if(this.supply.ready.tires<1)return this.refuse('PLATFORM REFUSED · DRIVES HAVE NO SUPPLY')

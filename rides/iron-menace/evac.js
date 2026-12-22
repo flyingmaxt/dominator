@@ -26,6 +26,7 @@ import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth} from './track.js'
 import {stairX,deckN,footY,tread} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
+import {proven} from './guests.js'
 import {route} from './walk.js'
 import {points} from './lockout.js'
 
@@ -445,7 +446,7 @@ export const evacMethods={
   if(d.mode!=='manual'){this.turnKey('mode','manual');return true}
   e.gateAt??=this.time
   // Somebody's seats are never pushed down: the bypass then.
-  if(st?.seats.some(x=>!x.sensed)&&!d.bypass){if(this.time-e.gateAt>28)this.turnKey('bypass',true);return true}
+  if(st&&!st.seats.every(proven)&&!d.bypass){if(this.time-e.gateAt>28)this.turnKey('bypass',true);return true}
   if(this.floorCmd!==0)this.press('platformRetract')
   return true
  },

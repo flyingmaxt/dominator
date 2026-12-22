@@ -18,6 +18,9 @@ import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS} from './track.js'
 
 export const verify=.84,emptyStop=1.135
+// A restraint counts for a dispatch: locked and sensed there, and cycled, seen
+// open since the train came in (the player).
+export const proven=x=>x.sensed&&x.cycled
 export const heightLimits={min:48,max:78}     // in; published minimum, posted maximum
 const inch=.0254
 // A repeatable number from 0 to 1 for guest id, trait k.
@@ -174,7 +177,8 @@ export const guestMethods={
  tell(text){this.notice={text,at:this.time}},
  // ---- Crew tasks, a stage at a time.
  // off: walk a guest off a locked train. stuck: show the booth the row whose
- // restraint stayed shut. belt: a buckle that has jammed. clean: after the ride. away: turn a guest
+ // restraint stayed shut. cycle: the same for one that was locked again
+ // before anybody had opened it. belt: a buckle that has jammed. clean: after the ride. away: turn a guest
  // back from a corral. fence: somebody is over the fence.
  taskStep(c,st){
   const q=c.task,done=()=>{c.task=null;if(c.signal!=='clear')c.signal=null}
@@ -211,6 +215,19 @@ export const guestMethods={
    const x=st?.seats[q.k];if(!st||st.v||!x?.stuck||this.rescue)return done()
    const s=this.seatSpot(q.k,c.side);if(!near(s.x,s.z,null))return
    c.row=rowOf(q.k);if(c.signal!=='open')this.thumb(c,'open');return
+  }
+  if(q.kind==='cycle'){
+   // An open hand at the row until the booth releases it, belt off and vest
+   // up, then a fist once nothing in that row is left to open.
+   const x=st?.seats[q.k];if(!st||st.v||!x||this.evac)return done()
+   const s=this.seatSpot(q.k,c.side)
+   if(x.lock&&!x.cycled){if(near(s.x,s.z,null)){c.row=rowOf(q.k);if(c.signal!=='open')this.thumb(c,'open')}return}
+   if(c.signal==='open')c.signal=null
+   if(!x.cycled){if(x.buckled&&!x.p&&near(s.x,s.z,-Math.PI/2))this.reach(c,'open',q.k);return}
+   const more=st.seats.findIndex((y,i)=>!y.cycled&&!y.lock&&rowOf(i)===rowOf(q.k)&&this.sideOf(i)===c.side);if(more>=0){q.k=more;return}
+   if(!this.locked||!st.seats.some((y,i)=>!y.lock&&rowOf(i)===rowOf(q.k)))return done()
+   if(st.seats.some((y,i)=>!y.cycled&&rowOf(i)===rowOf(q.k))||!near(s.x,s.z,null))return
+   c.row=rowOf(q.k);if(c.signal!=='fist')this.thumb(c,'fist');return
   }
   if(q.kind==='belt'){
    const x=st?.seats[q.k];if(!st||st.v||!x?.p||!x.buckled)return done()
@@ -271,6 +288,7 @@ export const guestMethods={
     if(!mine(k))continue
     if(x.stuck?.toldAt!=null&&x.lock&&!this.locked&&!this.rescue){c.task={kind:'stuck',k};return}
     if(x.buckled&&x.p?.issue?.kind==='jam'&&x.p.issue.seen&&!x.p.issue.done){c.task={kind:'belt',k};return}
+    if(this.locked&&st.unlocked&&x.lock&&!x.cycled&&!x.stuck&&!this.sequence&&!this.shutdown&&!this.evac&&!this.boardingNow()){c.task={kind:'cycle',k};return}
    }
    const k=this.floor>.995?st.seats.findIndex((x,k)=>x.dirty&&!x.p&&mine(k)):-1
    if(k>=0){c.task={kind:'clean',k};return}

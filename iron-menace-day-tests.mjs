@@ -23,7 +23,7 @@ function send(s){
  assert(run(s,150,s=>s.stationTrain&&!s.stationTrain.v&&s.floor>.995),'a train at the platform')
  const st=s.stationTrain
  if(!st.unlocked)assert(s.press('unlockAll'),last(s))
- run(s,3);if(!s.locked)assert(s.press('lockAll'),last(s))
+ assert(run(s,60,s=>st.seats.every(x=>x.cycled)),'the crew opens every seat');if(!s.locked)assert(s.press('lockAll'),last(s))
  assert(run(s,120,s=>s.dispatchReady),'ready to send '+s.inhibits)
  s.press('dispatchL',true);s.press('dispatchR',true);run(s,.5);s.press('dispatchL',false);s.press('dispatchR',false)
  assert(run(s,30,s=>st.phase!=='station'),'the empty train leaves')

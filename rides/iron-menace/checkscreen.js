@@ -3,7 +3,8 @@
 // the station at the left, and the seven seats of each row under their
 // numbers. A seat is filled green as soon as its restraint is down past
 // minimum verify, whether or not the booth has locked it yet (the lock only
-// holds it there); otherwise it is a white outline. Straightened out, the
+// holds it there), and has been open since the train was released (cycled);
+// otherwise it is a white outline. Straightened out, the
 // photograph gives the positions below as shares of the screen, and its
 // lettering a screen about 4:3; the lines inside an open seat's outline are
 // only a blur in it, so those, and what the screen shows with no train in,
@@ -42,5 +43,5 @@ export function drawCheck(c,W,H,s){
  text('Train ID: '+(st?st.id+1:''),.34,.105,.058,'left')
  text(clock(st&&s.parkedAt!=null?Math.max(0,s.time-s.parkedAt):0),.306,.372,.18,'right',.27)
  for(let i=0;i<SEATS;i++)text(String(i+1),cell.x+i*cell.dx,.222,.05)
- for(let r=0;r<CARS;r++)for(let i=0;i<SEATS;i++)seat(c,(cell.x+i*cell.dx)*W,cell.y[r]*H,cell.w*W,cell.h*H,!!st?.seats[r*SEATS+i].past)
+ for(let r=0;r<CARS;r++)for(let i=0;i<SEATS;i++)seat(c,(cell.x+i*cell.dx)*W,cell.y[r]*H,cell.w*W,cell.h*H,!!st&&st.seats[r*SEATS+i].past&&st.seats[r*SEATS+i].cycled)
 }

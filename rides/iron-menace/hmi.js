@@ -52,7 +52,7 @@ export function hmiHit(u,v,page){
 // Together they agree with the control system's own inhibits.
 export function conditions(s){
  const d=s.desk,S=s.sensed,st=s.stationTrain,over=d.bypass&&d.mode==='manual'
- const locked=S.locks?S.locks.filter(Boolean).length:0,need=S.enablesNeeded,held=need.filter(k=>S.enables[k]).length
+ const locked=S.locks?S.locks.filter((v,k)=>v&&S.cycled[k]).length:0,need=S.enablesNeeded,held=need.filter(k=>S.enables[k]).length
  return [
   ['CONTROL POWER',d.power],
   [s.stopBlock==='LOCKOUT'?'LOCKOUT SWITCH ON · '+s.lockedOff:'E-STOP CIRCUIT',!s.stopBlock],
@@ -62,7 +62,7 @@ export function conditions(s){
   ['TRANSFER TRACK LOCKED',s.tableHome],
   ['MODE · BYPASS OFF',d.mode!=='transfer'&&!(d.bypass&&d.mode==='auto')],
   ['TRAIN IN STATION',!!st],
-  ['RESTRAINTS '+locked+' / '+CARS*SEATS,!!st&&(locked===CARS*SEATS||over)],
+  ['RESTRAINTS VERIFIED '+locked+' / '+CARS*SEATS,!!st&&(locked===CARS*SEATS||over)],
   ['ENABLES '+held+' / '+need.length,!!st&&(held===need.length||over)],
   ['AIR GATES CLOSED',!st||!s.panels.backLoad.airGates&&!s.gates.some(g=>g>.02)],
   ...d.mode==='auto'?[]:[['PLATFORM RETRACTED',!st||s.floor<=.005]],
@@ -185,7 +185,7 @@ function paint(g,s,page,ui){
   label(178,534,'br1','BRAKE RUN');label(432,534,'br2','TRANSFER');label(556,534,'station','STATION');label(945,318,'lift','LIFT');label(1090,96,'hold','CREST HOLD');label(560,612,'course','COURSE')
   // Status left, conditions beside it, blocks under the lift.
   field(14,72,300,404,'RIDE')
-  const y0=116,dy=27.4,st=S.locks
+  const y0=116,dy=27.4,st=S.locks,stale=st?st.filter((v,k)=>v&&!S.cycled[k]).length:0
   const list=[
    ['RIDE',s.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',s.run&&!s.stopping?'on':s.run?'warn':'bad'],
    ['LIFT CHAIN',S.chain?(S.chainIdle?'IDLE ':'')+S.chainV.toFixed(1)+' m/s':'STOPPED',S.chain?'on':'off'],
@@ -193,7 +193,7 @@ function paint(g,s,page,ui){
    ['PLATFORM',S.floorUp?'EXTENDED':S.floorDown?'RETRACTED':'MOVING',S.floorUp||S.floorDown?'on':'warn'],
    ['FRONT GATE',S.frontGate.toUpperCase(),S.frontGate==='moving'?'warn':'on'],
    ['AIR GATES',S.airGates.toUpperCase(),S.airGates==='closed'?'on':'warn'],
-   ['RESTRAINTS',st?st.every(Boolean)?'LOCKED':st.filter(x=>!x).length+' OPEN':'NO TRAIN',st?st.every(Boolean)?'on':'warn':'off'],
+   ['RESTRAINTS',st?st.every(Boolean)?stale?stale+' NOT CYCLED':'LOCKED':st.filter(x=>!x).length+' OPEN':'NO TRAIN',st?st.every(Boolean)&&!stale?'on':'warn':'off'],
    ['TRANSFER TRACK',S.tableLocked?S.table.toUpperCase()+' · LOCKED':'UNLOCKED',s.tableHome?'on':'warn'],
    ['BRAKE AIR',Math.round(S.air)+' psi',S.air<100?'bad':'on'],
    ['WIND',Math.round(S.wind)+' mph',S.wind>35?'bad':S.wind>25?'warn':'on'],
@@ -230,7 +230,9 @@ function paint(g,s,page,ui){
    bevel(x-40,162,80,30,marked?col.blue:'#cfd4d7',marked);txt('ROW '+(r+1),x,177,14,marked?'#fff':col.ink,'center')
    for(let i=0;i<SEATS;i++){
     const k=r*SEATS+i,v=S.locks?.[k],y=tileY(i)
-    tag(x-32,y-19,64,38,S.locks?(i+1)+'':'',S.locks?v?'on':S.open[k]||!blink?'warn':'bad':'off',18)
+    tag(x-32,y-19,64,38,S.locks?(i+1)+'':'',S.locks?v&&S.cycled[k]?'on':S.open[k]||!blink?'warn':'bad':'off',18)
+    // Not seen open since the train came in: a bar along the seat's foot.
+    if(S.cycled&&!S.cycled[k]){g.fillStyle=col.ink;g.fillRect(x-26,y+11,52,5)}
     if(s.sel?.row===r&&(s.sel.seat==null||s.sel.seat===i)){g.strokeStyle=col.blue;g.lineWidth=5;g.strokeRect(x-32,y-19,64,38)}
    }
    // Air gates on the load side.
@@ -253,14 +255,18 @@ function paint(g,s,page,ui){
   }
   field(828,72,438,576,'RESTRAINTS AND DISPATCH')
   const locks=S.locks,open=locks?locks.map((v,i)=>v?null:'R'+(Math.floor(i/SEATS)+1)+' S'+(i%SEATS+1)).filter(Boolean):[]
-  row(842,122,410,'TRAIN',st?'TRAIN '+(st.id+1):'NONE',st?'warn':'off')
-  row(842,152,410,'LOCK COMMAND',s.reopened?'PART RELEASED':s.locked?'LOCK':'RELEASE',s.locked&&!s.reopened?'on':'warn')
-  row(842,182,410,'LOCKED SENSED',locks?locks.filter(Boolean).length+' OF '+locks.length:'--',locks?open.length?'warn':'on':'off')
-  row(842,212,410,'TWO-HAND CONTROL',d.dispatchL&&d.dispatchR?'BOTH':d.dispatchL?'LEFT':d.dispatchR?'RIGHT':'RELEASED',d.dispatchL||d.dispatchR?'on':'off')
-  row(842,242,410,'SEQUENCE',s.sequence?s.floor>.9?'FLOOR FOLDING':s.floor>slideGone?'FLOOR RETRACTING':'GATE OPENING':'NOT ACTIVE',s.sequence?'on':'off')
-  txt('NOT LOCKED',842,280,14,col.dim)
-  if(!open.length)txt(locks?'NONE':'NO TRAIN IN STATION',842,306,15)
-  open.slice(0,21).forEach((t,i)=>tag(842+i%6*69,294+Math.floor(i/6)*28,64,24,t,s.locked?'bad':'warn',13))
+  const fresh=S.cycled?S.cycled.filter(Boolean).length:0,over=locks?locks.map((v,i)=>v&&!S.cycled[i]?'R'+(Math.floor(i/SEATS)+1)+' S'+(i%SEATS+1):null).filter(Boolean):[]
+  row(842,120,410,'TRAIN',st?'TRAIN '+(st.id+1):'NONE',st?'warn':'off')
+  row(842,147,410,'LOCK COMMAND',s.reopened?'PART RELEASED':s.locked?'LOCK':'RELEASE',s.locked&&!s.reopened?'on':'warn')
+  row(842,174,410,'CYCLED SINCE ARRIVAL',locks?!st.unlocked?'NOT RELEASED YET':fresh+' OF '+locks.length:'--',locks&&st.unlocked?fresh===locks.length?'on':'warn':'off')
+  row(842,201,410,'LOCKED SENSED',locks?locks.filter(Boolean).length+' OF '+locks.length:'--',locks?open.length?'warn':'on':'off')
+  row(842,228,410,'TWO-HAND CONTROL',d.dispatchL&&d.dispatchR?'BOTH':d.dispatchL?'LEFT':d.dispatchR?'RIGHT':'RELEASED',d.dispatchL||d.dispatchR?'on':'off')
+  row(842,255,410,'SEQUENCE',s.sequence?s.floor>.9?'FLOOR FOLDING':s.floor>slideGone?'FLOOR RETRACTING':'GATE OPENING':'NOT ACTIVE',s.sequence?'on':'off')
+  // Once locked, what was never opened is what keeps the train here.
+  const stale=!open.length&&over.length&&st.unlocked;if(stale)open.push(...over)
+  txt(stale?'NOT CYCLED':'NOT LOCKED',842,284,14,col.dim)
+  if(!open.length)txt(locks?'NONE':'NO TRAIN IN STATION',842,308,15)
+  open.slice(0,21).forEach((t,i)=>tag(842+i%6*69,297+Math.floor(i/6)*28,64,24,t,s.locked?'bad':'warn',13))
   txt('DISPATCH INHIBITED BY',842,424,14,col.dim)
   const inh=s.inhibits
   if(!inh.length)tag(842,440,410,30,'READY FOR DISPATCH','on',16)
