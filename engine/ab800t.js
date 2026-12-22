@@ -142,6 +142,7 @@ const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rou
 // (a pilot light: bezel and a domed lens, colour from color), black (flush, not lit),
 // dome (jumbo illuminated green mushroom), stop (twist-release E-stop), key
 // (two-position keyed selector with the key in), tag (the same with a key tag),
+// selector (two-position selector with the standard black knob),
 // lock (red rotary lockout handle on a yellow base). x, y in the parent's
 // units; scale is parent units per millimetre.
 export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false,color='green'}){
@@ -209,6 +210,14 @@ export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false,
   lathe(base,m.nickel,[24.5,9],[25.6,10],[25.6,38.4],[25,39.4],[24,39.6],[23.4,39],[23.4,11],[22,10])
   lathe(head,m.ruby,[11.5,5],[12,17],[13.5,21],[21.6,24],[22.5,25],[22.5,33.5],[22.2,35],[21.5,36],[20.7,36.5],[19.9,36.6])
   cap(head,m.lettering,20.2,36.65);depth=36.65;travel=-8
+ }else if(type==='selector'){
+  // Standard knob selector: a black skirted knob with a raised grip bar and
+  // a white index line at its top end.
+  lathe(base,m.nickel,[16.2,9],[16,12],[14.8,13],[13.6,13])
+  lathe(head,m.phenolic,[13.4,9],[13.4,15.5],[12.6,16.6],[0,16.8])
+  pad(head,m.phenolic,0,0,21,9.5,29,11,3)
+  pad(head,m.ivory,0,9.5,26.6,1.8,8.5,.5,.2)
+  return {type,base,head,sel:true,depth:27*scale}
  }else{
   // Keyed selector: nickel cylinder, the key in its slot and, for the park key, a tag.
   lathe(base,m.satin,[15.8,9],[15.6,12],[13.3,14],[12.6,15],[12.6,21],[11.6,23],[10,23.5],[9,23.5])

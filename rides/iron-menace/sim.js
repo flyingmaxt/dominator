@@ -14,9 +14,13 @@
 // On the platform (the player): a wall panel in each corner with a mushroom
 // E-stop over a green illuminated mushroom ENABLE, both Allen-Bradley 800T;
 // the back load panel's third operator is the AIR GATES selector for the row
-// corrals. Any E-stop holds the ride like the desk's. Dispatch waits for an
-// ENABLE from each side, for the air gates to be closed and for the front
-// gate to be open. The PLC senses the front gate, the enables, the air gates
+// corrals. Any E-stop holds the ride like the desk's. The ENABLEs flash only
+// once every restraint is sensed locked and are held down, not latched; with
+// one held on each side ADVANCE & DISPATCH flashes, and holding both starts
+// the dispatch sequence. In AUTO the floor and front gate work by
+// themselves: up when a train parks, away as the first part of the dispatch
+// sequence. In MANUAL the operator works them with PLATFORM EXTEND and
+// RETRACT. The PLC senses the front gate, the enables, the air gates
 // and every E-stop; the train check screen on the back unload wall shows the
 // interval and each seat's lock.
 import {record,radio,feed} from '../../engine/messages.js'
@@ -27,11 +31,11 @@ export {station,panelIds}
 export const ROWS=CARS
 export const holdTime=3          // shp.com: "Three-Second Hold"
 // The front of the platform (the player; Wikipedia, Dive Coaster): a two-leaf
-// gate across the track in front of the front row, and the floor between
-// them in pieces. Extending closes the gate, slides the pieces out from under
-// the concrete and unfolds them flat; retracting folds them, slides them
-// under the concrete and opens the gate. floor runs 0 (gate open, pieces
-// under the concrete) to 1 (floor flat, gate shut). Times are estimates.
+// gate across the track in front of the front row, and a floor leaf from
+// each side meeting over the middle of the track. Retracting, each leaf's
+// outer edge drops below the concrete, the leaf slides out under it, then the
+// gate opens; extending is the reverse. floor runs 0 (gate open, leaves under
+// the concrete) to 1 (floor flat, gate shut). Times are estimates.
 export const floorTime=6.6
 export const gateShare=.3,slideShare=.64
 export function floorParts(f){
@@ -58,6 +62,7 @@ export class IronMenace{
   this.faults=[];this.alarms=[]       // alarms: unacknowledged messages
   this.locked=true                    // restraint lock command (station)
   this.twoHand=0;this.lastDispatch=-1e9
+  this.sequence=null                  // AUTO's dispatch sequence, once started
   this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',courseT:0,courseDur:0,heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
   // One train waits on the final brake at the start of the day.
   Object.assign(this.trains[1],{s:marks.br2,phase:'br2Hold'})
@@ -88,7 +93,7 @@ export class IronMenace{
  handover(role){
   this.role=role
   this.playerSide=role==='attendant'?0:-1
-  this.crews.forEach((c,i)=>{c.player=i===this.playerSide;c.action=null})
+  this.crews.forEach((c,i)=>{c.player=i===this.playerSide;c.action=null;this.releaseEnable(c)})
   this.desk.dispatchL=this.desk.dispatchR=this.desk.hmiEnable=false;this.ai.release=null
  }
  get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()}
@@ -117,6 +122,15 @@ export class IronMenace{
  get estopIn(){return this.desk.estop||panelIds.some(k=>this.panels[k].estop)}
  get estopWhere(){return this.desk.estop?'DESK':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
  get frontGate(){return this.floor<.005?'open':this.floor>=gateShare-.001?'closed':'moving'}
+ // An ENABLE counts only while the restraints are proven: a train standing in
+ // the station, unlocked since it arrived, locked again and every seat's
+ // lock sensed (MANUAL with the bypass passes the sensors).
+ get enablePermit(){
+  const st=this.stationTrain,d=this.desk
+  return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&(st.seats.every(x=>x.sensed)||d.bypass&&d.mode==='manual')
+ }
+ // Held on each side: load, unload.
+ get enables(){const ok=this.enablePermit;return [0,1].map(side=>ok&&panelIds.some(k=>station.panels[k].side===side&&this.panels[k].made))}
  get inhibits(){
   const d=this.desk,st=this.stationTrain,out=[]
   if(!d.power)out.push('CONTROL POWER OFF')
@@ -130,10 +144,12 @@ export class IronMenace{
   else{
    const n=st.seats.filter(x=>!x.sensed).length
    if(n&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
-   if(this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
+   // In AUTO the sequence takes the floor away; in MANUAL the operator does.
+   if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
    if(!(d.bypass&&d.mode==='manual')){
-    if(!this.enables[0])out.push('LOAD SIDE NOT ENABLED')
-    if(!this.enables[1])out.push('UNLOAD SIDE NOT ENABLED')
+    const en=this.enables
+    if(!en[0])out.push('LOAD SIDE NOT ENABLED')
+    if(!en[1])out.push('UNLOAD SIDE NOT ENABLED')
    }
    if(this.panels.backLoad.airGates||this.gates.some(g=>g>.02))out.push('AIR GATES OPEN')
   }
@@ -178,8 +194,9 @@ export class IronMenace{
    case 'dropStart':return this.dropStart()
    case 'lockAll':return this.lockAll()
    case 'unlockAll':return this.unlockAll()
-   case 'platformExtend':return this.moveFloor(1)
-   case 'platformRetract':return this.moveFloor(0)
+   case 'platformExtend':case 'platformRetract':
+    if(d.mode==='auto')return this.refuse('PLATFORM IN AUTO · MANUAL TO MOVE IT')
+    return this.moveFloor(id==='platformExtend'?1:0)
    case 'ack':return this.acknowledge()
   }
   return false
@@ -193,6 +210,7 @@ export class IronMenace{
    if(next==='transfer'&&this.trains.some(t=>circuit.includes(t.phase)||t.phase==='stopped'&&circuit.includes(t.resume))){
     return this.refuse('TRANSFER REFUSED · TRAIN ON THE CIRCUIT')
    }
+   this.stopSequence('MODE CHANGED')
    d.mode=next;this.record('MODE '+next.toUpperCase());return true
   }
   if(id==='bypass'){d.bypass=value??!d.bypass;this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
@@ -243,7 +261,7 @@ export class IronMenace{
  halt(text,latch){
   if(latch)this.latched=true
   this.run=false;this.liftRun=false;this.stopping=null
-  this.desk.dispatchL=this.desk.dispatchR=false;this.enables=[false,false]
+  this.desk.dispatchL=this.desk.dispatchR=false;this.sequence=null;this.dropEnables()
   for(const t of this.trains){
    if(['depart','lift','crest','br2','advance','toTable','storageIn','storageOut'].includes(t.phase)){t.resume=t.phase;t.phase='stopped'}
   }
@@ -297,6 +315,33 @@ export class IronMenace{
   this.floorCmd=to;this.record('PLATFORM '+(to?'EXTEND':'RETRACT'));this.event('floor')
   return true
  }
+ // AUTO's floor: up whenever a train is parked with no dispatch under way.
+ autoFloor(){
+  const st=this.stationTrain
+  if(this.desk.mode!=='auto'||!this.desk.power||!this.run||this.latched||this.estopIn||!st||st.v||this.sequence)return
+  if(this.floorCmd!==1&&!this.fault('floor'))this.moveFloor(1)
+ }
+ // The dispatch sequence (AUTO): floor away, front gate open, train away.
+ // Letting go of an ENABLE, or anything else that inhibits a dispatch, stops
+ // it before the train moves and the floor comes back (an estimate).
+ sequenceStep(){
+  const q=this.sequence;if(!q)return
+  const t=this.stationTrain,why=this.inhibits[0]
+  if(why){this.stopSequence(why);return}
+  if(this.floor>.005)return
+  this.sequence=null
+  // Conduct: the PLC cannot see a missing thumbs up or an open belt.
+  this.dispatchChecks?.(t);this.depart(t,'DISPATCH')
+ }
+ stopSequence(why){
+  if(!this.sequence)return
+  this.sequence=null;this.record('DISPATCH STOPPED · '+why);this.event('deny')
+ }
+ depart(t,text){
+  t.phase='depart';t.dispatchedAt=this.time;this.locked=true
+  this.record(text);this.event('dispatch')
+  this.afterDispatch?.(t)
+ }
  // ---- Dispatch: two-hand, both ADVANCE & DISPATCH held together.
  dispatchStep(dt){
   const d=this.desk
@@ -307,12 +352,11 @@ export class IronMenace{
  }
  dispatch(){
   const t=this.stationTrain
+  if(this.sequence)return false
   if(!this.dispatchReady){this.refuse('DISPATCH REFUSED · '+this.inhibits[0]);return false}
-  // Conduct: the PLC cannot see a missing thumbs up or an open belt.
-  this.dispatchChecks?.(t)
-  t.phase='depart';t.dispatchedAt=this.time;this.locked=true
-  this.record('DISPATCH');this.event('dispatch')
-  this.afterDispatch?.(t)
+  this.sequence={at:this.time}
+  this.record('DISPATCH SEQUENCE');this.event('sequence')
+  if(this.floor>.005)this.moveFloor(0)
   return true
  }
  manualAdvance(){
@@ -324,7 +368,7 @@ export class IronMenace{
    if(block.length){this.refuse('DISPATCH REFUSED · '+block[0]);return}
    if(d.bypass&&st.seats.some(x=>x.p))noteConduct(this,'bypassRiders','',this.role)
    this.dispatchChecks?.(st)
-   st.phase='depart';st.dispatchedAt=this.time;this.record('MANUAL DISPATCH');this.event('dispatch');this.afterDispatch?.(st)
+   this.depart(st,'MANUAL DISPATCH')
    return
   }
   const onTable=this.trains.find(t=>t.phase==='table'),w=this.waiting
@@ -433,6 +477,7 @@ export class IronMenace{
  // Automatic moves between blocks.
  blockStep(){
   const d=this.desk,go=this.run&&!this.stopping&&!this.latched&&!this.estopIn
+  this.sequenceStep();this.autoFloor()
   const h=this.holding
   if(h&&!this.holdOpen&&go&&d.mode==='auto'&&this.time-h.heldAt>=holdTime&&!this.occupied('course')&&!this.occupied('br1'))this.release(h)
   for(const t of this.trains){

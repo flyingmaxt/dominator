@@ -57,7 +57,9 @@ export function lamps(s,t){
  const allLocked=locks.length&&locks.every(Boolean)
  const latched=d.estop||s.latched
  const faults=s.activeFaults.length>0
- const dispatch=on&&(moving||ready&&flash)
+ // Flashes when a hold would dispatch: in AUTO once both ENABLEs are held
+ // (the player); lit steadily through the sequence and while a train moves.
+ const dispatch=on&&(moving||!!s.sequence||ready&&flash)
  return {
   power:on,
   lampL:dispatch,lampR:dispatch,
