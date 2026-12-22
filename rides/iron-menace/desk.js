@@ -1,51 +1,57 @@
 // Iron Menace's operator console, from the photograph of the installed desk:
 // a light grey sloped cabinet; a green left column, a grey centre holding a
-// rugged Windows tablet over a green lower band, a yellow block for the
-// E-STOP over a red right column. Positions are fractions of the desk face,
-// measured from the photo with its perspective taken out. Labels are the
-// photographed legends; DROP START's second word is hidden by the button in
-// the photo and is inferred from its green lens and the START and STOP
-// pairs beside it.
+// widescreen panel PC over a green lower band, a yellow block for the E-STOP
+// over a red right column. The photo's camera was solved from its 30 mm
+// operators; with the perspective out, the desk is about 990 x 513 mm (39 x
+// 20 in) and every control sits on a grid 100 mm apart, the left and right
+// halves mirrored. Labels are the photographed legends; DROP START's and
+// E-STOP RESET's ends are hidden by their guards and are read from what
+// shows. The one control under the plastic, on the free grid place beside
+// CONTROL POWER, is a key switch, PANEL POWER (the player); its OFF and ON
+// follow the bypass switch's.
 //
 // What each lamp shows is not visible in the photo. The rules below follow
 // the convention used for the other rides (a lamp flashes when its control
 // can be used and is lit steadily while its function is active) and are a
 // reconstruction (see REALISM.md). The HMI's pages are a reconstruction too:
-// the photo shows the tablet at the Windows desktop before commissioning.
-export const W=900,H=470          // desk face, mm (estimated from the 30 mm operators)
+// the photo shows the panel PC at the Windows desktop before commissioning.
+export const W=990,H=513          // desk face, mm
+const c1=.0715,c2=.1755,c3=.822,c4=.923,r1=.2,r2=.48,r3=.683,r4=.882
 export const controls=[
  // id, kind, x, y (fractions of the desk), label, colour, key, hold
- {id:'power',kind:'pilot',x:.226,y:.139,label:'CONTROL POWER',color:'green'},
- {id:'mode',kind:'key',x:.113,y:.385,label:'OPERATION MODE',pos:['auto','manual','transfer'],key:'M'},
- {id:'platformExtend',kind:'pb',x:.203,y:.392,label:'PLATFORM\nEXTEND',color:'clear',key:'E'},
- {id:'bypass',kind:'key',x:.093,y:.6,label:'MAINTENANCE BYPASS',pos:[false,true],key:'B'},
- {id:'platformRetract',kind:'pb',x:.186,y:.6,label:'PLATFORM\nRETRACT',color:'clear',key:'R'},
- {id:'ack',kind:'pb',x:.064,y:.835,label:'ACKNOWLEDGE',color:'blue',key:'A'},
- {id:'lampL',kind:'pilot',x:.412,y:.606,label:'ADVANCE & DISPATCH',color:'green'},
- {id:'lampR',kind:'pilot',x:.587,y:.61,label:'ADVANCE & DISPATCH',color:'green'},
- {id:'dispatchL',kind:'guard',x:.275,y:.835,label:'ADVANCE & DISPATCH',key:'F',hold:true},
- {id:'lockAll',kind:'pb',x:.403,y:.842,label:'LOCK ALL RESTRAINTS',color:'amber',key:'L'},
- {id:'hmiEnable',kind:'flush',x:.499,y:.842,label:'HMI ENABLE',key:'H',hold:true},
- {id:'unlockAll',kind:'pb',x:.595,y:.842,label:'UNLOCK ALL RESTRAINTS',color:'amber',key:'U'},
- {id:'dispatchR',kind:'guard',x:.725,y:.835,label:'ADVANCE & DISPATCH',key:'Space',hold:true},
- {id:'estop',kind:'mush',x:.869,y:.128,label:'E-STOP',key:'Escape'},
- {id:'dropStart',kind:'pb',x:.8,y:.392,label:'DROP START',color:'green',key:'D'},
- {id:'estopReset',kind:'pb',x:.896,y:.392,label:'E-STOP RESET',color:'blue',key:'T'},
- {id:'liftStart',kind:'pb',x:.813,y:.606,label:'LIFT START',color:'green',key:'K'},
- {id:'liftStop',kind:'pb',x:.915,y:.606,label:'LIFT STOP',color:'red',key:'J'},
- {id:'rideStart',kind:'pb',x:.831,y:.846,label:'RIDE START',color:'green',key:'S'},
- {id:'rideStop',kind:'pb',x:.936,y:.85,label:'RIDE STOP',color:'red',key:'X'}
+ {id:'panelPower',kind:'key',x:c1,y:r1,label:'PANEL POWER',pos:[false,true]},
+ {id:'power',kind:'pilot',x:c2,y:r1,label:'CONTROL POWER',color:'green'},
+ {id:'mode',kind:'key',x:c1,y:r2,label:'OPERATION MODE',pos:['auto','manual','transfer'],key:'M'},
+ {id:'platformExtend',kind:'pb',x:c2,y:r2,label:'PLATFORM\nEXTEND',color:'clear',key:'E'},
+ {id:'bypass',kind:'key',x:c1,y:r3,label:'MAINTENANCE BYPASS',pos:[false,true],key:'B'},
+ {id:'platformRetract',kind:'pb',x:c2,y:r3,label:'PLATFORM\nRETRACT',color:'clear',key:'R'},
+ {id:'ack',kind:'pb',x:c1,y:r4,label:'ACKNOWLEDGE',color:'blue',key:'A'},
+ {id:'lampL',kind:'pilot',x:.405,y:r3,label:'ADVANCE & DISPATCH',color:'green'},
+ {id:'lampR',kind:'pilot',x:.595,y:r3,label:'ADVANCE & DISPATCH',color:'green'},
+ {id:'dispatchL',kind:'guard',x:.295,y:r4,label:'ADVANCE & DISPATCH',key:'F',hold:true},
+ {id:'lockAll',kind:'pb',x:.405,y:r4,label:'LOCK ALL RESTRAINTS',color:'amber',key:'L'},
+ {id:'hmiEnable',kind:'flush',x:.5,y:r4,label:'HMI ENABLE',key:'H',hold:true},
+ {id:'unlockAll',kind:'pb',x:.595,y:r4,label:'UNLOCK ALL RESTRAINTS',color:'amber',key:'U'},
+ {id:'dispatchR',kind:'guard',x:.705,y:r4,label:'ADVANCE & DISPATCH',key:'Space',hold:true},
+ {id:'estop',kind:'mush',x:c4,y:r1,label:'E-STOP',key:'Escape'},
+ {id:'dropStart',kind:'pb',x:c3,y:r2,label:'DROP START',color:'green',key:'D'},
+ {id:'estopReset',kind:'pb',x:c4,y:r2,label:'E-STOP RESET',color:'blue',key:'T'},
+ {id:'liftStart',kind:'pb',x:c3,y:r3,label:'LIFT START',color:'green',key:'K'},
+ {id:'liftStop',kind:'pb',x:c4,y:r3,label:'LIFT STOP',color:'red',key:'J'},
+ {id:'rideStart',kind:'pb',x:c3,y:r4,label:'RIDE START',color:'green',key:'S'},
+ {id:'rideStop',kind:'pb',x:c4,y:r4,label:'RIDE STOP',color:'red',key:'X'}
 ]
 // Painted plates: [colour, x0, y0, x1, y1] in desk fractions.
 export const plates=[
- ['green',0,0,.268,.246],['green',0,.246,.262,1],
- ['grey',.268,0,.71,.525],['green',.255,.525,.745,1],
- ['yellow',.71,0,.93,.246],['red',.722,.246,1,1]
+ ['green',0,0,.243,.299],['green',0,.299,.243,1],
+ ['grey',.243,0,.758,.601],['green',.243,.601,.758,1],
+ ['yellow',.758,0,1,.305],['red',.758,.305,1,1]
 ]
-// The tablet's screen and bezel (desk fractions; photo: about 330 mm wide).
-export const tablet={x0:.313,y0:.055,x1:.702,y1:.507}
-// Mode key angles (radians, negative to the right): AUTO left, MANUAL up,
-// TRANSFER right; the bypass key OFF left, ON right.
+// The panel PC's outline (desk fractions; photo: about 388 x 259 mm with the
+// grey strip under its glass).
+export const tablet={x0:.304,y0:.085,x1:.696,y1:.59}
+// Key angles (radians, negative to the right): AUTO left, MANUAL up,
+// TRANSFER right; OFF left, ON right on the other two.
 export const keyAngle={auto:.72,manual:0,transfer:-.72,false:.6,true:-.6}
 
 export function lamps(s,t){
@@ -81,7 +87,7 @@ export function deskHit(nx,ny){
  let best=null,bd=1e9
  for(const c of controls){
   const d=Math.hypot((c.x-nx)*W/H,c.y-ny)
-  const reach=c.kind==='guard'?.13:c.kind==='mush'?.1:.075
+  const reach=c.kind==='guard'?.11:.085
   if(d<reach&&d<bd){bd=d;best=c}
  }
  return best
@@ -121,7 +127,7 @@ export function drawHMI(g,w,h,s,page=0,ui={}){
  const top=h*tabH+4
  const box=(x,y,bw,bh,fill,text,color='#fff',size=f)=>{
   g.fillStyle=fill;g.fillRect(x,y,bw,bh)
-  if(text){g.fillStyle=color;g.font='bold '+size+'px Arial';g.fillText(text,x+bw/2,y+bh/2,bw-6)}
+  if(text){g.textAlign='center';g.fillStyle=color;g.font='bold '+size+'px Arial';g.fillText(text,x+bw/2,y+bh/2,bw-6)}
  }
  const ok='#1f8a4c',bad='#b3261e',warn='#c98a12',off='#38424c'
  g.textAlign='left'

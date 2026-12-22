@@ -754,9 +754,11 @@ export function view(canvas){
   const desk=new T.Group();desk.position.set(station.console.x,0,station.console.z-.58);g.add(desk)
   const cab=M(0xd0d2d1,.5,.35,null)
   B(desk,cab,0,P+.42,.06,1.0,.84,.5)
+  // Two doors with a latch on the operator's side (the photo).
+  B(desk,0x202224,0,P+.42,.311,.006,.8,.004);B(desk,0xb9bcbc,.03,P+.7,.315,.03,.05,.012)
   const top=new T.Group();top.position.set(0,P+.98,.02);desk.add(top)
   top.rotation.x=-(pi/2-.43)
-  top.add(panel.mount);panel.mount.scale.setScalar(.001)
+  top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
   B(desk,cab,0,P+.86,-.24,1.0,.06,.12)
   g.userData.consoleTop=top
   const lamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp)

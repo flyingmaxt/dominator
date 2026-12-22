@@ -220,7 +220,7 @@ export class IronMenace{
    d.mode=next;this.record('MODE '+next.toUpperCase());return true
   }
   if(id==='bypass'){d.bypass=value??!d.bypass;this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
-  if(id==='power'){d.power=value??!d.power;if(!d.power)this.halt('CONTROL POWER OFF',true);this.record('CONTROL POWER '+(d.power?'ON':'OFF'));return true}
+  if(id==='panelPower'){d.power=value??!d.power;if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
   return false
  }
  refuse(text){this.denied++;this.record(text);this.event('deny');return false}
@@ -401,6 +401,7 @@ export class IronMenace{
  // ---- Transfer (HMI, with HMI ENABLE held, in TRANSFER mode).
  hmi(action){
   const d=this.desk
+  if(!d.power)return false
   if(!d.hmiEnable)return this.refuse('HOLD HMI ENABLE')
   if(d.mode!=='transfer')return this.refuse('NOT IN TRANSFER')
   if(this.latched||this.estopIn)return this.refuse('E-STOP')

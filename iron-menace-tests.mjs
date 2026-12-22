@@ -483,6 +483,15 @@ function loadAndDispatchUntilReady(s){
  assert(r.gates.every(g=>g<.02),'no air gates without a train standing in the station')
 }
 
+// ---- PANEL POWER: off stops the ride and darkens the desk.
+{
+ const s=operatorShift();s.press('rideStart');run(s,1)
+ s.turn('panelPower');assert(!s.desk.power&&!s.run&&s.latched,'power off stops the ride')
+ assert.equal(s.press('rideStart'),false);assert.equal(s.hmi('tableRide'),false)
+ s.turn('panelPower');assert(s.desk.power&&!s.run,'back on, still stopped')
+ s.press('estopReset');s.press('ack');assert(s.press('rideStart')!==false&&s.run,'reset, then start')
+}
+
 // ---- A crew of two: both at the rear panels, and only those two are needed.
 {
  const s=operatorShift({attendants:2});s.press('rideStart')

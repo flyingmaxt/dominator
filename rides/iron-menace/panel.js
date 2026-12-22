@@ -1,16 +1,16 @@
 // Iron Menace's operator console in 3D: one assembly for the booth desk in
 // the scene and the enlarged side panel. Millimetres, face normal +Z, the
-// operator standing on -Y. Plates, legends and hardware follow the
-// photograph (see desk.js); the guards' and the tablet's dimensions are
-// estimated from the 30 mm operators beside them.
+// operator standing on -Y. Plates and legends follow the photograph (see
+// desk.js), the operators are in hardware.js.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
+import {hardwareSet,light,frame} from './hardware.js'
 import {controls,plates,tablet,keyAngle,lamps,deskHit,hmiHit,drawHMI,W,H} from './desk.js'
 
 const X=u=>(u-.5)*W,Y=v=>(.5-v)*H
 const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false})
-const plateColors={green:'#16684d',grey:'#c4c6c4',yellow:'#f2cf1d',red:'#d9232f'}
+const plateColors={green:'#044637',grey:'#bfc2c9',yellow:'#dcae00',red:'#b90519'}
+const plateAt=(x,y)=>{const p=plates.find(([,x0,y0,x1,y1])=>x>=x0&&x<=x1&&y>=y0&&y<=y1);return p[0]==='grey'?'green':p[0]}
 function texture(w,h,paint){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
  paint?.(canvas.getContext('2d'),w,h)
@@ -31,102 +31,80 @@ function face(g,w,h){
  for(const [k,c] of [[0,'#ffffff16'],[.4,'#ffffff05'],[.75,'#00000010'],[1,'#ffffff0c']])sheen.addColorStop(k,c)
  g.fillStyle=sheen;g.fillRect(0,0,w,h)
  for(let i=0;i<9000;i++){g.fillStyle=noise()<.5?'#00000008':'#ffffff0a';g.fillRect(noise()*w,noise()*h,noise()*5,noise()*2)}
- // Legends: white Arial capitals over each control.
+ // Soft contact shadows round the hardware.
  const k=w/W
- g.fillStyle='#f4f6f5';g.textAlign='center';g.textBaseline='alphabetic'
- // Legends are set small and condensed where long, as on the photographed desk.
- const text=(t,x,y,size=7.4,max)=>{g.font='bold '+size*k+'px Arial';g.fillText(t,x*w,y*h,max?max*w:undefined)}
  for(const c of controls){
-  const lines=c.label.split('\n'),gap=11/H
-  const above=c.kind==='guard'?.087:c.kind==='mush'?.06:c.kind==='key'?.085:.062
-  lines.forEach((l,i)=>text(l,c.x,c.y-above-(lines.length-1-i)*gap,7.4,c.kind==='guard'?.17:.088))
+  const wide=c.kind==='guard',x=c.x*w,y=c.y*h+(wide?4*k:0),r=(wide?74:33)*k
+  g.save();g.translate(x,y);if(wide)g.scale(1,.55)
+  const s=g.createRadialGradient(0,0,r*.45,0,0,r);s.addColorStop(0,'#0000007a');s.addColorStop(.5,'#00000030');s.addColorStop(1,'#00000000')
+  g.fillStyle=s;g.fillRect(-r,-r,2*r,2*r);g.restore()
  }
- // Key positions.
- const mode=controls.find(c=>c.id==='mode'),bypass=controls.find(c=>c.id==='bypass')
- text('MANUAL',mode.x+.004,mode.y-.06,7.4);text('AUTO',mode.x-.04,mode.y-.044,7.4);text('TRANSFER',mode.x+.055,mode.y-.044,7.4)
- text('OFF',bypass.x-.03,bypass.y-.055,7.4);text('ON',bypass.x+.035,bypass.y-.055,7.4)
+ // Legends: engraved Arial capitals, 5 mm high, white; black on the yellow.
+ // Offsets above each control are measured, mm.
+ g.textAlign='center';g.textBaseline='middle'
+ const text=(t,x,y,dx,up)=>{g.font='bold '+7.3*k+'px Arial';g.fillText(t,x*w+dx*k,y*h-up*k)}
+ for(const c of controls){
+  g.fillStyle=c.kind==='mush'?'#2a2408':'#eef3f0'
+  const lines=c.label.split('\n')
+  const up=c.kind==='guard'?49:c.id==='mode'?48.5:c.kind==='key'?46:c.kind==='pilot'&&c.id!=='power'?29.5:c.id==='power'?41:lines.length>1?33:c.color==='amber'||c.kind==='flush'||c.id==='ack'?38.5:c.y<.5&&c.kind==='pb'?28.5:37.5
+  lines.forEach((l,i)=>text(l,c.x,c.y,0,up+(lines.length-1-i)*10.7))
+  if(c.kind==='key'&&c.id!=='mode'){text('OFF',c.x,c.y,-35,34);text('ON',c.x,c.y,31,34)}
+  if(c.id==='mode'){text('MANUAL',c.x,c.y,0,39);text('AUTO',c.x,c.y,-34.5,29);text('TRANSFER',c.x,c.y,33,29)}
+ }
 }
 function mesh(parent,geometry,mat,x=0,y=0,z=0){
  const o=new T.Mesh(geometry,mat);o.position.set(x,y,z);parent.add(o);return o
 }
 const pad=(p,m,x,y,z,w,h,d,r=1)=>mesh(p,new RoundedBoxGeometry(w,h,d,3,r),m,x,y,z)
-// ADVANCE & DISPATCH: a wide black palm button in a yellow U guard that
-// opens toward the operator.
-function guarded(root,c){
- const g=new T.Group();g.position.set(X(c.x),Y(c.y),0);root.add(g)
- const yellow=new T.MeshStandardMaterial({color:0xf2c51a,roughness:.42,metalness:0})
- const shape=new T.Shape()
- const ow=158,oh=66,t=19,r=20
- shape.moveTo(-ow/2,-oh/2);shape.lineTo(-ow/2,oh/2-r);shape.quadraticCurveTo(-ow/2,oh/2,-ow/2+r,oh/2)
- shape.lineTo(ow/2-r,oh/2);shape.quadraticCurveTo(ow/2,oh/2,ow/2,oh/2-r);shape.lineTo(ow/2,-oh/2)
- shape.lineTo(ow/2-t,-oh/2);shape.lineTo(ow/2-t,oh/2-t-4);shape.quadraticCurveTo(ow/2-t,oh/2-t,ow/2-t-4,oh/2-t)
- shape.lineTo(-ow/2+t+4,oh/2-t);shape.quadraticCurveTo(-ow/2+t,oh/2-t,-ow/2+t,oh/2-t-4);shape.lineTo(-ow/2+t,-oh/2);shape.closePath()
- const u=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:44,bevelEnabled:true,bevelSize:2.5,bevelThickness:2.5,bevelSegments:3,curveSegments:10}),yellow)
- u.position.y=4;g.add(u)
- // Mounting feet.
- for(const sx of [-1,1])pad(g,yellow,sx*(ow/2-t/2),-oh/2+10,2,t+8,20,4,1.5)
- // The button: a chrome bezel ring and the black oblong cap.
- const chrome=new T.MeshStandardMaterial({color:0xd9dadc,roughness:.2,metalness:1})
- pad(g,chrome,0,-2,4,112,44,8,6)
- const head=new T.Group();g.add(head)
- const black=new T.MeshStandardMaterial({color:0x141518,roughness:.55,metalness:.05})
- pad(head,black,0,-2,15,104,38,22,12)
- pad(head,new T.MeshStandardMaterial({color:0x26282c,roughness:.35}),0,0,26.2,86,24,1.2,4)
- head.userData.control=c;u.userData.control=c
- g.userData.control=c
- return {head,base:g,travel:-6,sel:false,guard:true}
-}
-function hardware(root,c){
- if(c.kind==='guard')return guarded(root,c)
- const type=c.kind==='pb'?c.color:c.kind==='pilot'?'pilot':c.kind==='key'?'key':c.kind==='flush'?'black':'stop'
- const op=operator(root,{type,x:X(c.x),y:Y(c.y),color:c.color,keyIn:true})
- op.base.userData.control=c
- return op
-}
-// The rugged tablet: black rubber bumpers, the screen, a stylus on a
-// tether at its lower right (orange, as in the photo).
+// The panel PC: one sheet of black glass, a grey strip along its lower edge
+// with the orange service cover and its green light at the right (the photo).
 function makeTablet(root){
  const unit=new T.Group(),cx=X((tablet.x0+tablet.x1)/2),cy=Y((tablet.y0+tablet.y1)/2)
  unit.position.set(cx,cy,0);root.add(unit)
- const tw=(tablet.x1-tablet.x0)*W,th=(tablet.y1-tablet.y0)*H
- const rubber=new T.MeshStandardMaterial({color:0x1a1b1e,roughness:.85})
- const shell=new T.MeshStandardMaterial({color:0x2b2d31,roughness:.5,metalness:.2})
- // Cradle on the grey plate, the tablet in it.
- pad(unit,new T.MeshStandardMaterial({color:0x55585c,roughness:.6,metalness:.4}),0,0,3,tw+10,th+10,6,3)
- pad(unit,shell,0,0,14,tw,th,20,10)
- for(const sx of [-1,1])for(const sy of [-1,1])pad(unit,rubber,sx*(tw/2-14),sy*(th/2-14),15,34,34,24,9)
- const sw=tw-52,sh=th-48
- mesh(unit,new T.PlaneGeometry(sw+6,sh+6),flat(0x050607),0,2,24.4)
- const lcd=texture(1024,Math.round(1024*sh/sw))
- const screen=mesh(unit,new T.PlaneGeometry(sw,sh),flat(0xffffff,lcd),0,2,24.6)
- // Glass reflection.
- const glare=texture(256,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#ffffff1e');gr.addColorStop(.45,'#ffffff05');gr.addColorStop(.55,'#ffffff00');gr.addColorStop(1,'#ffffff0c');g.fillStyle=gr;g.fillRect(0,0,w,h)})
- const gl=new T.MeshBasicMaterial({map:glare,transparent:true,depthWrite:false,toneMapped:false})
- mesh(unit,new T.PlaneGeometry(sw,sh),gl,0,2,24.8)
- // Bezel buttons and the stylus.
- for(let i=0;i<3;i++)mesh(unit,new T.CylinderGeometry(3.2,3.2,2,16).rotateX(Math.PI/2),flat(0x3c3f44),-tw/2+16,30-i*16,25)
- const orange=new T.MeshStandardMaterial({color:0xf06a1a,roughness:.5})
- pad(unit,orange,tw/2-48,-th/2+9,25,46,8,6,3)
- pad(unit,orange,tw/2-14,-th/2+9,25,12,12,8,3)
+ const tw=(tablet.x1-tablet.x0)*W,th=(tablet.y1-tablet.y0)*H,strip=22
+ const alu=new T.MeshStandardMaterial({color:0xaeb1b4,roughness:.42,metalness:.6})
+ pad(unit,alu,0,0,7,tw,th,14,3)
+ pad(unit,new T.MeshStandardMaterial({color:0x3a3c3f,roughness:.6,metalness:.4}),0,-th/2-3,3,tw+8,5,6,1.5)
+ const gh=th-strip,gy=strip/2
+ pad(unit,new T.MeshStandardMaterial({color:0x08090b,roughness:.12,metalness:.1}),0,gy,15.4,tw,gh,3.2,1.4)
+ const sw=tw-32,sh=sw*9/16>gh-30?gh-30:sw*9/16
+ const lcd=texture(1280,Math.round(1280*sh/sw))
+ const screen=mesh(unit,new T.PlaneGeometry(sw,sh),flat(0xffffff,lcd),0,gy+2,17.1)
+ const glare=texture(256,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#ffffff26');gr.addColorStop(.38,'#ffffff0c');gr.addColorStop(.4,'#ffffff02');gr.addColorStop(1,'#ffffff08');g.fillStyle=gr;g.fillRect(0,0,w,h)})
+ mesh(unit,new T.PlaneGeometry(tw-3,gh-3),new T.MeshBasicMaterial({map:glare,transparent:true,depthWrite:false,toneMapped:false}),0,gy,17.3)
+ const orange=new T.MeshStandardMaterial({color:0xf0561e,roughness:.5}),dark=new T.MeshStandardMaterial({color:0x2a1a14,roughness:.7})
+ const oy=-th/2+strip/2+1
+ pad(unit,orange,tw/2-42,oy,14.2,54,12,3,1.4)
+ for(const x of [-18,-3])mesh(unit,new T.CylinderGeometry(3.6,3.6,1.4,24).rotateX(Math.PI/2),dark,tw/2-42+x,oy,15.6)
+ const led=mesh(unit,new T.CircleGeometry(1.5,16),flat(0x46ff5a),tw/2-42+10,oy,15.9)
  screen.userData.screen=true
- return {lcd,screen,sw,sh}
+ return {lcd,screen,led,sw,sh}
 }
 export function makePanel(){
  const mount=new T.Group(),root=new T.Group();mount.add(root)
  const map=texture(W*3,H*3,face)
- const plate=mesh(root,new T.PlaneGeometry(W,H),new T.MeshStandardMaterial({map,roughness:.48,metalness:.05}),0,0,0)
- // The cabinet's rim and the sloped top's edge, light grey sheet steel.
+ const plate=mesh(root,new T.PlaneGeometry(W,H),new T.MeshStandardMaterial({map,roughness:.62,metalness:0}),0,0,0)
+ // The cabinet's lid: light grey sheet steel, a thin lip showing round the plates.
  const steel=new T.MeshStandardMaterial({color:0xd3d5d4,roughness:.5,metalness:.35})
- pad(root,steel,0,0,-8,W+36,H+36,14,6)
- pad(root,steel,0,H/2+30,-2,W+60,40,20,6)
- const ops=controls.map(c=>hardware(root,c))
+ pad(root,steel,0,0,-8.4,W+10,H+10,16,3)
+ const set=hardwareSet(root),ops=controls.map(c=>set.add(c,X(c.x),Y(c.y),plateAt(c.x,c.y)))
+ set.finish()
  const tab=makeTablet(root)
- // The side panel's own studio: an orthographic view straight onto the face.
- const side=new T.Scene(),cam=new T.OrthographicCamera(-W/2-30,W/2+30,H/2+30,-H/2-30,1,3000)
- cam.position.set(0,-260,1000);cam.lookAt(0,0,0);cam.updateMatrixWorld()
+ // The side panel's own studio: the desk as the operator sees it, a little
+ // above the middle, with a lamp that throws the hardware's shadows.
+ const side=new T.Scene(),cam=new T.PerspectiveCamera(20,2,100,6000)
  side.add(new T.HemisphereLight(0xffffff,0xd8d0c4,2.1))
- const key=new T.DirectionalLight(0xffffff,2.2);key.position.set(-3,5,8);side.add(key)
- const rim=new T.DirectionalLight(0xfff2e0,.8);rim.position.set(5,-3,4);side.add(rim)
+ const key=new T.DirectionalLight(0xffffff,1.7);key.position.set(-420,620,900);side.add(key)
+ key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=9;key.shadow.bias=-.0004;key.shadow.normalBias=.6
+ Object.assign(key.shadow.camera,{left:-560,right:560,top:420,bottom:-420,near:100,far:2400})
+ const rim=new T.DirectionalLight(0xfff2e0,.6);rim.position.set(5,-3,4);side.add(rim)
+ let zoomed=false,aspect=2
+ function frameUp(){
+  const cx=zoomed?X((tablet.x0+tablet.x1)/2):0,cy=zoomed?Y((tablet.y0+tablet.y1)/2):0
+  const w=zoomed?(tablet.x1-tablet.x0)*W+30:W+56,h=zoomed?(tablet.y1-tablet.y0)*H+30:H+56
+  const half=Math.max(h/2,w/2/aspect),d=half/Math.tan(cam.fov/2*Math.PI/180)
+  cam.aspect=aspect;cam.position.set(cx,cy-(zoomed?0:d*.07),d);cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();painted=''
+ }
  let stamp='',painted='',renderer
  function update(s,ui={}){
   const L=lamps(s,s.time),d=s.desk,page=ui.page||0
@@ -136,31 +114,36 @@ export function makePanel(){
   stamp=next
   ops.forEach((op,i)=>{
    const c=controls[i],id=c.id,down=!!ui.pressed?.has(id)
-   if(op.guard){op.head.position.z=down?op.travel:0;return}
-   if(op.sel){setTurn(op,keyAngle[String(id==='mode'?d.mode:d.bypass)]);return}
-   setLamp(op,!!L[id])
-   setPressed(op,id==='estop'?d.estop:down)
+   if(op.sel){op.head.rotation.z=keyAngle[String(id==='mode'?d.mode:id==='bypass'?d.bypass:d.power)];op.hanging.rotation.z=-op.head.rotation.z;return}
+   light(op,!!L[id])
+   op.head.position.z=(id==='estop'?d.estop:down)?op.travel:0
   })
+  tab.led.visible=d.power
   drawHMI(tab.lcd.image.getContext('2d'),tab.lcd.image.width,tab.lcd.image.height,s,page,ui)
   tab.lcd.needsUpdate=true
  }
+ // Reflections follow the desk's own frame where it stands in the booth.
+ function tilt(){frame.value.setFromMatrix4(root.matrixWorld);const e=frame.value.elements,n=Math.hypot(e[0],e[1],e[2])||1;frame.value.multiplyScalar(1/n).transpose()}
+ function shadows(on){root.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=on&&o!==plate;o.receiveShadow=on}})}
  function inStudio(fn){
-  side.add(root);root.updateMatrixWorld(true)
-  try{return fn()}finally{mount.add(root);root.updateWorldMatrix(true,true)}
+  side.add(root);root.updateMatrixWorld(true);frame.value.identity()
+  try{return fn()}finally{mount.add(root);root.updateWorldMatrix(true,true);tilt()}
  }
- function render(canvas){
+ // The hardware's fine edges need two samples a pixel at least.
+ const density=()=>Math.max(2,devicePixelRatio)
+ function render(canvas,force=false){
   if(!renderer){
    renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true})
    renderer.setClearColor(0x1a2027);renderer.toneMapping=T.NoToneMapping
+   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   }
   const w=canvas.clientWidth,h=canvas.clientHeight
-  if(w&&h&&(canvas.width!==Math.round(w*devicePixelRatio)||canvas.height!==Math.round(h*devicePixelRatio))){
-   renderer.setPixelRatio(devicePixelRatio);renderer.setSize(w,h,false)
-   const aspect=w/h,half=(H/2+40),wide=Math.max(half*aspect,W/2+30)
-   cam.left=-wide;cam.right=wide;cam.top=wide/aspect;cam.bottom=-wide/aspect;cam.updateProjectionMatrix();painted=''
+  if(w&&h&&(canvas.width!==Math.floor(w*density())||canvas.height!==Math.floor(h*density()))){
+   renderer.setPixelRatio(density());renderer.setSize(w,h,false)
+   aspect=w/h;frameUp()
   }
-  if(painted===stamp)return
-  inStudio(()=>renderer.render(side,cam));painted=stamp
+  if(painted===stamp&&!force)return
+  shadows(true);inStudio(()=>renderer.render(side,cam));shadows(false);painted=stamp
  }
  const ray=new T.Raycaster()
  // The control (or HMI touch) under a point: x, y in normalised device
@@ -170,18 +153,15 @@ export function makePanel(){
    ray.setFromCamera(new T.Vector2(x,y),camera||cam)
    const h=ray.intersectObject(root,true)[0]
    if(!h)return null
-   if(h.object===plate)return deskHit(h.uv.x,1-h.uv.y)
    if(h.object===tab.screen)return hmiHit(h.uv.x,1-h.uv.y,page)
    for(let p=h.object;p;p=p.parent)if(p.userData.control)return p.userData.control
-   return null
+   if(h.object!==plate&&!h.object.userData.fixed)return null
+   // The plate and the fixed parts: the control standing nearest.
+   const q=root.worldToLocal(h.point.clone());return deskHit(q.x/W+.5,.5-q.y/H)
   }
   return camera?hit():inStudio(hit)
  }
- function focusTablet(on){
-  const cx=X((tablet.x0+tablet.x1)/2),cy=Y((tablet.y0+tablet.y1)/2)
-  cam.zoom=on?2.3:1
-  cam.position.set(on?cx:0,(on?cy:0)-260,1000);cam.lookAt(on?cx:0,on?cy:0,0)
-  cam.updateProjectionMatrix();cam.updateMatrixWorld();painted=''
- }
- return {mount,update,render,pick,focusTablet,root}
+ function focusTablet(on){zoomed=on;frameUp()}
+ frameUp()
+ return {mount,settle:tilt,update,render,pick,focusTablet,root,cam}
 }

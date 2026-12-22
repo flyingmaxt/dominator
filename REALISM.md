@@ -269,12 +269,12 @@ The player, who works the ride, described these; the stills and a search summary
 
 ### The operator console
 
-The player's photograph of the installed desk is the reference: plate colours and positions, every legend, the key switches, lamp lens colours, the guarded ADVANCE & DISPATCH buttons and the rugged tablet. Positions were measured from the photo with its perspective removed. The desk's size (900 × 470 mm) is estimated from the 30 mm operators.
+The player's photograph of the installed desk is the reference. The photo's camera was solved from its 30 mm operators, which gives a desk of about 990 × 513 mm with every control on a 100 mm grid and the two halves mirrored; rendered through that camera, the model's controls and legends land on the photo's to within a few pixels. `hardware.js` models what the photo shows: faceted nuts, mirror-chrome guards with finger ports, ridged lenses, tall pilot caps, a push-pull E-STOP with a silver head and a red centre, a second key on each key switch's ring, black buttons under tilted yellow hoods, and a widescreen panel PC with an orange service strip. The black buttons' make and their depth under the hood are not known; the simulator treats them as push buttons.
 
 - One legend is hidden by its button in the photo: "DROP ST…" with a green lens. The simulator calls it **DROP START**, from the lens and the START and STOP pairs beside it. This is an inference.
-- The photo shows the tablet at the Windows desktop before commissioning. **The HMI's pages are a reconstruction** that shows only what the PLC would sense: blocks, the chain, the holding brake, the floor, the front gate, restraint lock sensors, the side enables, the air gates, each E-stop, the table, wind and air pressure.
+- The photo shows the panel PC at the Windows desktop before commissioning. **The HMI's pages are a reconstruction** that shows only what the PLC would sense: blocks, the chain, the holding brake, the floor, the front gate, restraint lock sensors, the side enables, the air gates, each E-stop, the table, wind and air pressure.
 - **What each lamp shows is not visible in the photo.** The simulator uses the convention of the other rides: a lamp flashes when its control can be used and is lit steadily while its function is active.
-- There is no control power switch on the desk in the photo, so the simulator has none; CONTROL POWER is a pilot light.
+- The one control hidden under the plastic in the photo is a key switch labelled PANEL POWER (the player). Its place is the free grid position beside the CONTROL POWER light. Its OFF and ON marks, and what turning it off does here (the ride stops where it is, the desk and HMI go dark, and it needs E-STOP RESET, ACKNOWLEDGE and RIDE START), are estimates.
 
 ### Simulator assumptions
 
