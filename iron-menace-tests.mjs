@@ -947,7 +947,7 @@ console.log('iron menace ok')
  console.log('iron menace crossed hands ok')
 }
 // ---- Evacuations: a stop that maintenance cannot put right with riders on
-// the train. Lift: rear row first. Brake run: front row first.
+// the train. Front row first in both places (the player).
 {
  const {chargers}=await import('./rides/iron-menace/evac.js')
  const stop=(where,role,o={})=>newShift({role,hour:12,crowd:1.2,seed:5,practice:where,...o})
@@ -967,7 +967,7 @@ console.log('iron menace ok')
    }
    return !!e&&!s.evac
   }),where+': the evacuation ends')
-  assert.deepEqual(rows,where==='lift'?[2,1,0]:[0,1,2],where+': order of the rows')
+  assert.deepEqual(rows,[0,1,2],where+': front row first')
   assert.equal(max,1,where+': one row at a time')
   const l=s.evacLog[0];assert.equal(l.site,where);assert(l.n>0&&l.n<=21&&l.seconds>90)
   assert(!t.seats.some(x=>x.p),where+': nobody left on the train')

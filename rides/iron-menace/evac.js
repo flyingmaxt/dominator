@@ -13,7 +13,7 @@
 // in the battery pack, hold RELEASE, walk that row out and count, and take
 // everything back in the reverse order before two empty test cycles.
 //
-// Iron Menace's own plan is not public. The order of the rows, the exit side
+// Iron Menace's own plan is not public. Front row first is from the player; the exit side
 // as the only way out, the board in front of the front row, where the packs,
 // sockets and straps are and every time are game choices (REALISM.md).
 // The control system knows nothing of all this: its panel is switched off.
@@ -69,7 +69,8 @@ export const evacMethods={
   const exit=this.crews.map((c,i)=>i).filter(i=>this.crews[i].side&&!this.crews[i].player)
   const b=exit.find(i=>this.crews[i].panel==='backUnload')??exit[0],a=exit.find(i=>i!==b)??b
   return {train:t.id,site,from:last?.from??this.time,answerAt:this.time+(last?0:5),ok:!!last,n:t.seats.filter(x=>x.p).length,out:0,
-   order:(site==='lift'?[2,1,0]:[0,1,2]).filter(loaded),rows:[0,1,2].map(r=>loaded(r)?'on':'empty'),a,b,
+   order:[0,1,2].filter(loaded),     // front row first, on the lift too (the player)
+   rows:[0,1,2].map(r=>loaded(r)?'on':'empty'),a,b,
    lock:false,lockT:last?lockTime-3:0,strap:false,board:false,pack:null,plug:null,open:null,hold:0,sent:this.role==='staff'||!!last?.sent,
    file:[],counted:false,shut:[false,false,false],unlockT:0,before:last??null}
  },
