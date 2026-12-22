@@ -8,7 +8,7 @@ const T=await import('./rides/iron-menace/track.js')
 const {newShift}=await import('./rides/iron-menace/shift.js')
 const {supports}=await import('./rides/iron-menace/supports.js')
 const {inBuilding,railwayAt}=await import('./rides/iron-menace/surroundings.js')
-const {holdTime,windLimit,floorParts,gateShare}=await import('./rides/iron-menace/sim.js')
+const {holdTime,windLimit,floorParts,floorTime,slideGone}=await import('./rides/iron-menace/sim.js')
 const {crewSeats,panelIds,station}=await import('./rides/iron-menace/platform.js')
 const {codes}=await import('./engine/conduct.js')
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
@@ -460,6 +460,47 @@ function loadAndDispatchUntilReady(s){
  assert.equal(c.turn('mode','transfer'),false);assert.match(last(c),/TRAIN ON THE CIRCUIT/)
 }
 
+// ---- The lift panel at the top: dead until the booth hands it over with the
+// ride stopped in MANUAL; it creeps the chain either way, and the isolator
+// under it cuts the lift and crest drives.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.2,seed:3})
+ assert(run(s,400,s=>s.trains.some(t=>t.phase==='lift'&&t.s>T.zones.chain[0]+20)))
+ s.handover('operator');const t=s.trains.find(t=>t.phase==='lift')
+ // A running ride: refused both ways.
+ s.turn('mode','manual');s.press('hmiEnable',true);assert.equal(s.hmi('liftOn'),false);assert.match(last(s),/RIDE NOT STOPPED/)
+ s.press('estop');run(s,4);assert.equal(t.phase,'stopped');s.press('estop');s.press('estopReset');s.press('ack')
+ assert.equal(s.liftPress('forward',true),false);assert.match(last(s),/PANEL NOT ENABLED/);s.liftPress('forward',false)
+ s.press('hmiEnable',false);assert.equal(s.hmi('liftOn'),false);assert.match(last(s),/HOLD HMI ENABLE/)
+ s.press('hmiEnable',true);assert(s.hmi('liftOn'));s.press('hmiEnable',false)
+ assert.equal(s.press('rideStart'),false);assert.match(last(s),/LIFT PANEL HAS CONTROL/)
+ // Forward: chain and train creep on together, and stop with the button.
+ const a=t.s;assert(s.liftPress('forward',true));run(s,5);assert(t.s-a>1.5&&t.s-a<3.1&&s.chainV<=T.speeds.liftJog);s.liftPress('forward',false)
+ run(s,2);const b=t.s;run(s,2);assert.equal(t.s,b,'let go: it stops')
+ // Reverse: the chain runs back, the train stays on its anti-rollbacks.
+ assert(s.liftPress('reverse',true));run(s,3);assert(s.chainV<-.4&&s.tyreV.at(-1)<-.4);assert.equal(t.s,b)
+ s.liftPress('forward',true);assert.match(last(s),/BOTH DIRECTIONS/);run(s,2);assert.equal(s.chainV,0)
+ s.liftPress('forward',false);s.liftPress('reverse',false)
+ // The panel's E-stop latches like any other.
+ s.liftPress('estop',true);assert(s.estopIn&&s.latched);assert.match(s.estopWhere,/LIFT PANEL/);assert.equal(s.liftPress('forward',true),false);s.liftPress('forward',false)
+ s.liftPress('estop',true);s.press('estopReset');s.press('ack');assert(!s.latched&&s.crest.enabled)
+ // The isolator: nothing turns, and the ride does not start.
+ s.isolate();assert.equal(s.liftPress('forward',true),false);assert.match(last(s),/ISOLATED/);s.liftPress('forward',false)
+ s.isolate()
+ // As far as the holding brake, which closes on the train.
+ assert(s.liftPress('forward',true));assert(run(s,120,()=>t.phase==='hold'));assert(near(t.s,T.marks.hold,1e-6));run(s,2);assert.equal(t.phase,'hold');s.liftPress('forward',false)
+ assert.equal(s.liftPress('reverse',true),false);assert.match(last(s),/HOLDING BRAKE/);s.liftPress('reverse',false)
+ // Back to the booth: only then does the ride start, and the train drops.
+ s.press('hmiEnable',true);assert(s.hmi('liftOff'));s.press('hmiEnable',false)
+ s.isolate();assert.equal(s.press('rideStart'),false);assert.match(last(s),/ISOLATED/);s.isolate()
+ assert(s.press('rideStart'));assert(s.press('dropStart'));assert(run(s,5,()=>t.phase==='drop'))
+ // Turning the isolator off under a running ride stops it.
+ s.isolate();assert(!s.run&&s.alarms.length&&!s.chainOn)
+ // A change of mode takes control back too.
+ const m=quiet({role:'operator'});m.turn('mode','manual');m.press('hmiEnable',true);assert(m.hmi('liftOn'));m.turn('mode','auto');assert(!m.crest.enabled)
+ console.log('iron menace lift panel ok')
+}
+
 // ---- The equipment follows the trains: retractable fins, clamps, tyres and
 // proximity switches.
 {
@@ -494,7 +535,7 @@ function loadAndDispatchUntilReady(s){
  // Where the vest stops follows the chest; everyone ordinary gets past verify.
  const stops=[];for(let id=0;id<4000;id++)stops.push(G.bodyOf({id,heightIn:48+id%29}).stop)
  assert(Math.max(...stops)-Math.min(...stops)>.12,'vests close to many different heights')
- assert(Math.min(...stops)>G.verify+G.click*.5,'an ordinary guest reaches minimum verify: '+Math.min(...stops).toFixed(3))
+ assert(Math.min(...stops)>G.verify+.011,'an ordinary guest reaches minimum verify: '+Math.min(...stops).toFixed(3))
  for(let id=0;id<500;id++)assert(G.bodyOf({id,heightIn:70,issue:{kind:'big'}}).stop<G.verify,'too big stays short of it')
  // A loaded, locked train with one seat's guest given a problem.
  const loaded=(kind,role='staff')=>{
@@ -674,8 +715,10 @@ function loadAndDispatchUntilReady(s){
 {
  const s=quiet({role:'operator'});s.press('rideStart')
  assert.equal(s.frontGate,'open','gate open with the floor away')
- const p=floorParts(.15);assert(p.gate>0&&p.slide===0&&p.fold===0,'the gate moves first')
- const q=floorParts(.8);assert(q.gate===1&&q.slide===1&&q.fold>0&&q.fold<1,'the leaves come level last')
+ const p=floorParts(.4);assert(p.gate>0&&p.gate<1&&p.slide===0&&p.fold===0,'the gate moves first')
+ const q=floorParts(.95);assert(q.gate===1&&q.slide===1&&q.fold>0&&q.fold<1,'the leaves come level last')
+ // The gate swings while the leaves are still on their way, as in the videos.
+ const m=floorParts(.7);assert(m.gate>0&&m.gate<1&&m.slide>0&&m.slide<1&&m.fold===0)
  s.turn('mode','manual')
  assert(s.press('platformExtend'),'the operator has the floor in MANUAL')
  run(s,1);assert.equal(s.frontGate,'moving')
@@ -692,8 +735,8 @@ function loadAndDispatchUntilReady(s){
  assert(s.panel('frontLoad','enable'))
  assert(s.inhibits.includes('BACK UNLOAD NOT ENABLED')&&!s.inhibits.includes('FRONT LOAD NOT ENABLED'))
  s.panel('backUnload','enable')
- s.press('platformRetract');run(s,(1-gateShare)*6.6+.3)
- assert(s.floor<gateShare&&s.floor>.005)
+ s.press('platformRetract');run(s,(1-slideGone)*floorTime+.3)
+ assert(s.floor<slideGone&&s.floor>.005)
  assert.equal(s.inhibits.find(x=>/FRONT GATE|PLATFORM/.test(x)),'FRONT GATE NOT OPEN')
  assert(run(s,5,s=>s.floor<.005));assert.equal(s.frontGate,'open')
  const r=quiet({role:'operator'});r.trains[0].phase='br2Hold';r.trains[0].s=T.marks.br2

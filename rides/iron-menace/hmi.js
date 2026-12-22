@@ -13,6 +13,7 @@
 import {at,blocks,zones,marks,magnets,clamps,tyreSets,sensors,joints,CAR,CARS,SEATS,lipS,dropFoot,startX} from './track.js'
 import {station} from './platform.js'
 import {storeTravel} from './equipment.js'
+import {slideGone} from './sim.js'
 
 export const SW=1280,SH=720
 export const pages=['OVERVIEW','STATION','BRAKE RUN','LIFT','TRANSFER','ALARMS','EVENTS']
@@ -21,7 +22,9 @@ const col={ground:'#b8bec3',field:'#d5d9dc',white:'#f4f5f5',ink:'#14191d',dim:'#
 // The transfer page's touch buttons and the paging arrows on the lists.
 export const hmiButtons=[
  {page:4,action:'panelEnable',label:'ENABLE LOCAL PANEL',x:858,y:560,w:190,h:72},
- {page:4,action:'panelDisable',label:'DISABLE LOCAL PANEL',x:1062,y:560,w:192,h:72}
+ {page:4,action:'panelDisable',label:'DISABLE LOCAL PANEL',x:1062,y:560,w:192,h:72},
+ {page:3,action:'liftOn',label:'ENABLE LIFT PANEL',x:384,y:510,w:188,h:52},
+ {page:3,action:'liftOff',label:'DISABLE LIFT PANEL',x:384,y:570,w:188,h:52}
 ]
 // The station page's seat tiles and row headings: touching one marks it for
 // RELEASE and LOCK. B&M inverted coasters are described as opening a row or a
@@ -71,6 +74,8 @@ export function stateText(s){
  const d=s.desk
  if(s.estopIn)return ['E-STOP · '+s.estopWhere,'bad']
  if(s.latched)return ['E-STOP RESET REQUIRED','bad']
+ if(s.crest.enabled)return ['LIFT PANEL HAS CONTROL','warn']
+ if(s.crest.isolated)return ['LIFT DRIVES ISOLATED','warn']
  if(s.stopping)return ['RIDE STOPPING · TRAINS RUN TO NEXT BRAKE','warn']
  if(d.mode==='transfer')return [s.transfer.enabled?'TRANSFER · LOCAL PANEL HAS CONTROL':'TRANSFER · LOCAL PANEL NOT ENABLED','warn']
  if(!s.run)return ['RIDE STOPPED · READY FOR RIDE START','warn']
@@ -86,7 +91,7 @@ export function stateText(s){
 // Everything the screen shows, coarse enough to redraw only on a change.
 export function hmiStamp(s,page,ui){
  const S=s.sensed
- return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
+ return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.crest,s.crestJog,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
 }
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%24)+24)%24*3600);return [q/3600|0,(q/60|0)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}
@@ -246,7 +251,7 @@ function paint(g,s,page,ui){
   row(842,152,410,'LOCK COMMAND',s.reopened?'PART RELEASED':s.locked?'LOCK':'RELEASE',s.locked&&!s.reopened?'on':'warn')
   row(842,182,410,'LOCKED SENSED',locks?locks.filter(Boolean).length+' OF '+locks.length:'--',locks?open.length?'warn':'on':'off')
   row(842,212,410,'TWO-HAND CONTROL',d.dispatchL&&d.dispatchR?'BOTH':d.dispatchL?'LEFT':d.dispatchR?'RIGHT':'RELEASED',d.dispatchL||d.dispatchR?'on':'off')
-  row(842,242,410,'SEQUENCE',s.sequence?s.floor>.64?'FLOOR FOLDING':s.floor>.3?'FLOOR RETRACTING':'GATE OPENING':'NOT ACTIVE',s.sequence?'on':'off')
+  row(842,242,410,'SEQUENCE',s.sequence?s.floor>.9?'FLOOR FOLDING':s.floor>slideGone?'FLOOR RETRACTING':'GATE OPENING':'NOT ACTIVE',s.sequence?'on':'off')
   txt('NOT LOCKED',842,280,14,col.dim)
   if(!open.length)txt(locks?'NONE':'NO TRAIN IN STATION',842,306,15)
   open.slice(0,21).forEach((t,i)=>tag(842+i%6*69,294+Math.floor(i/6)*28,64,24,t,s.locked?'bad':'warn',13))
@@ -309,13 +314,18 @@ function paint(g,s,page,ui){
   txt('162 ft',lipX-60,Y(49.3)-34,13,col.dim,'center')
   field(728,72,538,258,'DRIVES AND BRAKE')
   const hold=s.holding
-  row(742,122,510,'LIFT DRIVE',S.chain?'RUNNING':'STOPPED',S.chain?'on':'off')
+  row(742,122,510,'LIFT DRIVE',s.crest.isolated?'ISOLATED':S.chain?'RUNNING':s.crestJog?'JOG '+(s.crestJog>0?'FORWARD':'REVERSE'):'STOPPED',s.crest.isolated?'bad':S.chain?'on':s.crestJog?'warn':'off')
   row(742,152,510,'CHAIN SPEED',S.chainV.toFixed(2)+' m/s','white')
   row(742,182,510,'CREST DRIVE DT7 · DT8',S.tyres.slice(6).map(v=>v.toFixed(1)).join('  ·  ')+' m/s',S.tyres.slice(6).some(v=>v>.03)?'on':'off')
   row(742,212,510,'HOLDING BRAKE',S.hold==='open'?'OPEN':'CLOSED',S.hold==='open'?'warn':'on')
   row(742,242,510,'HOLD TIME',hold?(s.time-hold.heldAt).toFixed(0)+' s':'--',hold?'warn':'off')
   row(742,272,510,'WIND AT CREST',Math.round(S.wind)+' mph',S.wind>35?'bad':S.wind>25?'warn':'on')
   row(742,302,510,'LAST LIFT TIME',s.liftTime?s.liftTime.toFixed(0)+' s':'--','white')
+  // The panel at the top of the lift is dead until it is enabled here.
+  const lp=s.crest,why=s.liftPanelBlock,live=!why&&d.hmiEnable
+  field(372,440,212,192,'LIFT PANEL')
+  tag(384,474,188,26,lp.estop?'E-STOP PRESSED':lp.enabled?'ENABLED':why||'DISABLED',lp.estop?'bad':lp.enabled?'on':'off',13)
+  for(const b of hmiButtons){if(b.page!==3)continue;const lit=live&&(b.action==='liftOn'?!lp.enabled:lp.enabled);bevel(b.x,b.y,b.w,b.h,lit?col.blue:'#c3c8cb',!lit);txt(b.label.split(' ')[0],b.x+b.w/2,b.y+17,16,lit?'#fff':'#7c868d','center');txt(live||why?'LIFT PANEL':'HOLD HMI ENABLE',b.x+b.w/2,b.y+37,13,lit?'#fff':'#7c868d','center')}
   field(728,340,250,308,'DROP CONDITIONS')
   const cond=[['TRAIN ON BRAKE',!!hold],['RIDE STARTED',s.run&&!s.stopping],['COURSE CLEAR',!S.blocks.course],['BRAKE RUN CLEAR',!S.blocks.br1],['NO HOLD FAULT',!s.fault('hold')],[d.mode==='auto'?'AUTO RELEASE':'DROP START',d.mode==='auto'?!!hold&&s.time-hold.heldAt>=3||S.hold==='open':S.hold==='open']]
   cond.forEach(([l,ok],i)=>{led(748,386+i*34,ok?'on':'off');txt(l,766,386+i*34,15)})

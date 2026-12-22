@@ -211,7 +211,7 @@ function tech(s){
    if(s.key==='maint'&&s.count===0&&!t.toldDown){t.toldDown=true;radio(s,'Maint','Car is empty, but I need it sitting on the station. Bring it down with Operator Down or MAINT DOWN.')}
    t.until=s.time+.5;return
   }
-  t.stage='working';t.until=s.time+(s.parkDay?({valve:175,brake:98,weigh:90,prox:74,pawl:85}[t.job.id]||55):22)+Math.random()*18
+  t.stage='working';t.until=s.time+(s.parkDay?({valve:48,brake:30,weigh:28,prox:22,pawl:26}[t.job.id]||18):14)+Math.random()*8
   if(r.needs==='empty')radio(s,'Maint','Car is clear. Starting now. Keep the ride in MAINT.')
   return
  }
@@ -231,7 +231,7 @@ function tech(s){
 }
 export function callTech(s){
  if(s.tech){radio(s,'Maint',s.tech.stage==='enroute'?'Already on the way.':s.tech.stage==='waiting'?'Still waiting on you. Car empty, key in MAINT.':'Working on it.');return}
- s.tech={stage:'enroute',started:s.time,until:s.time+17+Math.random()*14}
+ s.tech={stage:'enroute',started:s.time,until:s.time+7+Math.random()*6}
  radio(s,'Maint','Copy. Heading to Dominator now.')
 }
 // Continuous plant behaviour: compressors, wind, gate re-latch and pending releases.

@@ -38,12 +38,16 @@ export const holdTime=3          // shp.com: "Three-Second Hold"
 // each side meeting over the middle of the track. Retracting, each leaf's
 // outer edge drops below the concrete, the leaf slides out under it, then the
 // gate opens; extending is the reverse. floor runs 0 (gate open, leaves under
-// the concrete) to 1 (floor flat, gate shut). Times are estimates.
+// the concrete) to 1 (floor flat, gate shut). The order and the times come
+// from the two front-row videos: the edges drop in the first 0.7 s, the leaves
+// slide from 1.0 to 3.2 s, the gate swings (and creaks) from 1.4 to 5.6 s and
+// the train rolls about 7 s after the start.
 export const floorTime=6.6
-export const gateShare=.3,slideShare=.64
+const foldEnd=.9,slideEnd=.85,gateShut=.79,gateOpen=.15
+export const slideGone=.51      // the leaves are under the concrete below this
 export function floorParts(f){
  const k=(a,b)=>Math.max(0,Math.min(1,(f-a)/(b-a)))
- return {gate:k(0,gateShare),slide:k(gateShare,slideShare),fold:k(slideShare,1)}
+ return {gate:k(gateOpen,gateShut),slide:k(slideGone,slideEnd),fold:k(foldEnd,1)}
 }
 export const restraintTime=1.1   // vest travel when released (estimate)
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
@@ -131,12 +135,12 @@ export class IronMenace{
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
   }
  }
- get chainOn(){return this.run&&this.liftRun&&this.desk.power&&!this.latched&&!this.estopIn}
- // Any E-stop in: the desk's, the transfer panel's or one of the four on the
- // station walls.
- get estopIn(){return this.desk.estop||this.transfer.estop||panelIds.some(k=>this.panels[k].estop)}
- get estopWhere(){return this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
- get frontGate(){return this.floor<.005?'open':this.floor>=gateShare-.001?'closed':'moving'}
+ get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.desk.power&&!this.latched&&!this.estopIn}
+ // Any E-stop in: the desk's, the transfer panel's, the lift panel's or one of
+ // the four on the station walls.
+ get estopIn(){return this.desk.estop||this.transfer.estop||this.crest.estop||panelIds.some(k=>this.panels[k].estop)}
+ get estopWhere(){return this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':this.crest.estop?'LIFT PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
+ get frontGate(){return this.floor<.005?'open':this.floor>=gateShut-.001?'closed':'moving'}
  // An ENABLE counts only while the restraints are proven: a train standing in
  // the station, unlocked since it arrived, locked again and every seat's
  // lock sensed (MANUAL with the bypass passes the sensors).
@@ -159,8 +163,10 @@ export class IronMenace{
   else if(this.latched)out.push('E-STOP RESET NEEDED')
   if(this.activeFaults.length)out.push(this.activeFaults[0].text)
   if(!this.tableHome)out.push(this.table.pos<.0005?'TRANSFER TRACK NOT LOCKED':'TRANSFER TRACK NOT AT RIDE')
-  if(!this.run)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
+  if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
   if(d.mode==='transfer')out.push('TRANSFER MODE')
+  if(this.crest.enabled)out.push('LIFT PANEL HAS CONTROL')
+  if(this.crest.isolated)out.push('LIFT DRIVES ISOLATED')
   if(d.bypass&&d.mode==='auto')out.push('MAINT BYPASS ON')
   if(!st)out.push('NO TRAIN IN STATION')
   else{
@@ -168,7 +174,7 @@ export class IronMenace{
    if(n&&!this.reopened&&!(d.bypass&&d.mode==='manual'))out.push(n+' RESTRAINT'+(n>1?'S':'')+' NOT LOCKED')
    // In AUTO the sequence takes the floor away; in MANUAL the operator does.
    if(this.reopened)out.push('RESTRAINT RELEASED')
-   if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
+   if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>slideGone?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
    if(!(d.bypass&&d.mode==='manual')){
     const en=this.enables
     for(const k of this.enablePanels)if(!en[k])out.push(station.panels[k].name+' NOT ENABLED')
@@ -234,7 +240,7 @@ export class IronMenace{
     return this.refuse('TRANSFER REFUSED · TRAIN ON THE CIRCUIT')
    }
    if(d.mode==='transfer'&&!this.transferSecure)return this.refuse(this.tableHome?'MODE CHANGE REFUSED · TRAIN PART WAY':'MODE CHANGE REFUSED · TRANSFER TRACK NOT HOME')
-   this.transfer.enabled=false
+   this.transfer.enabled=this.crest.enabled=false
    this.stopSequence('MODE CHANGED')
    d.mode=next;this.record('MODE '+next.toUpperCase());return true
   }
@@ -260,6 +266,8 @@ export class IronMenace{
   if(this.estopIn||this.latched)return this.refuse('RIDE START REFUSED · E-STOP')
   if(this.activeFaults.length)return this.refuse('RIDE START REFUSED · '+this.activeFaults[0].text)
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE ALARMS')
+  if(this.crest.enabled)return this.refuse('RIDE START REFUSED · LIFT PANEL HAS CONTROL')
+  if(this.crest.isolated)return this.refuse('RIDE START REFUSED · LIFT DRIVES ISOLATED')
   if(this.run&&!this.stopping)return false
   this.run=true;this.stopping=null
   // The chain runs with the ride in auto; manual starts it with LIFT START.
@@ -422,6 +430,12 @@ export class IronMenace{
   const m=/^sel:(\d)(?::(\d))?$/.exec(action)
   if(m){const q={row:+m[1],seat:m[2]==null?null:+m[2]},was=this.sel;this.sel=was&&was.row===q.row&&was.seat===q.seat?null:q;return true}
   if(!d.hmiEnable)return this.refuse('HOLD HMI ENABLE')
+  if(action==='liftOn'){
+   if(this.crest.enabled)return false
+   const why=this.liftPanelBlock;if(why)return this.refuse('LIFT PANEL REFUSED · '+why)
+   this.crest.enabled=true;this.record('LIFT PANEL ENABLED');return true
+  }
+  if(action==='liftOff'){if(!this.crest.enabled)return false;this.crest.enabled=false;this.record('LIFT PANEL DISABLED');return true}
   if(d.mode!=='transfer'&&action!=='release'&&action!=='lock')return this.refuse('NOT IN TRANSFER')
   if(this.latched||this.estopIn)return this.refuse('E-STOP')
   if(action==='release')return this.releaseSelected()
@@ -541,7 +555,15 @@ export class IronMenace{
    }
    // The chain's motor brake stops a train on the lift within about half
    // a second; tyre drives and brakes stop it on the flat (rates estimated).
-   case 'stopped':{toward(0,['lift','depart','crest'].includes(t.resume)?7:3.5);break}
+   case 'stopped':{
+    // Crept up the hill from the lift panel, as far as the holding brake.
+    if(this.crestJog>0&&(t.resume==='lift'||t.resume==='crest')){
+     if(t.resume==='lift'&&t.s>=zones.chain[1])t.resume='crest'
+     if(stopAt(marks.hold,speeds.liftJog,.5,.5)){t.phase='hold';t.resume=null;t.heldAt=this.time;this.holdOpen=false;this.record('HOLDING BRAKE');this.event('hold')}
+     break
+    }
+    toward(0,['lift','depart','crest'].includes(t.resume)?7:3.5);break
+   }
    default:t.v=0
   }
   t.s=Math.min(L,t.s+t.v*dt)

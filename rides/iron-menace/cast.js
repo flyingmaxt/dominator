@@ -20,7 +20,7 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const turn=(a,b)=>((b-a+pi)%(2*pi)+2*pi)%(2*pi)-pi
 const noise=(a,b)=>{const q=Math.sin(a*91.7+b*47.3)*9871.37;return q-Math.floor(q)}
 
-export function makeCast({world,cam,post,panel,panelY,transfer}){
+export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
  // ---- Figures, pooled.
  const pool=new Map(),freeFigs=[],riderPool=new Map(),freeRiders=[]
  function fig(key,size){
@@ -185,13 +185,19 @@ export function makeCast({world,cam,post,panel,panelY,transfer}){
  }
 
  // ---- Maintenance at the transfer panel, and on a call.
- function transferTech(s,t,z0,hidden){
+ function panelTech(s,t,z0,hidden,hiddenTop){
   const near=Math.hypot(s.op.x-transfer.x,s.op.z-transfer.z-z0)<1.4
-  techFig.root.visible=s.transfer.enabled&&!hidden&&!near
-  if(!techFig.root.visible)return
+  const show=(on,x,y,z)=>{techFig.root.visible=on;if(on){dress(techFig,undefined,away(x,y,z));techFig.root.position.set(x,y,z);techFig.root.rotation.y=0};return on}
+  if(s.crest.enabled){
+   // At the top of the lift.
+   const x=crest.x-.1,z=crest.z-.68,on=s.crest.forward?'forward':s.crest.reverse?'reverse':null
+   if(!show(!hiddenTop&&Math.hypot(s.op.x-crest.x,s.op.z-crest.z)>=1.4,x,crest.deck,z))return
+   if(!on)return idlePose(techFig,t,1020)
+   const [bx,by]=crest.spot(on)
+   return crewPose(techFig,{pressAt:V(crest.x-bx/1000-x,crest.y+by/1000-crest.deck,crest.z-.05-z),reach:0,seat:-1},t)
+  }
   const x=transfer.x-.1,z=transfer.z-.62+z0,q=s.transfer
-  dress(techFig,undefined,away(x,transfer.deck,z))
-  techFig.root.position.set(x,transfer.deck,z);techFig.root.rotation.y=0
+  if(!show(s.transfer.enabled&&!hidden&&!near,x,transfer.deck,z))return
   const on=['move','forward','reverse'].find(k=>q[k])
   if(!on){idlePose(techFig,t,1020);return}
   const [bx,by]=transfer.spot(on)
@@ -236,7 +242,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer}){
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
    s.crews.forEach((c,i)=>attendant(s,c,i,t,trains,Math.max(0,s.playerCrew)===i&&mode==='platform'))
    operator(s,t,mode==='booth',ui)
-   transferTech(s,t,transfer.shift(s),mode==='transfer');onCall(s,t)
+   panelTech(s,t,transfer.shift(s),mode==='transfer',mode==='crest');onCall(s,t)
   }
  }
 }

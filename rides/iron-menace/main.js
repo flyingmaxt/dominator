@@ -6,12 +6,12 @@ import {clock} from '../../engine/park.js'
 import {careerScreens} from '../../engine/careerui.js'
 import {ironMenace} from './ride.js'
 import {newShift} from './shift.js'
-import {gateShare} from './sim.js'
+import {slideGone} from './sim.js'
 import {view,views,viewNames,storageZ,transferSpot} from './view.js'
 import {deckY} from './trackwork.js'
 import {controls} from './desk.js'
 import {pages} from './hmi.js'
-import {transferPanel} from './equipment.js'
+import {transferPanel,liftPanel} from './equipment.js'
 import {station,crewSeats,seatName} from './platform.js'
 import {at,carS,CARS,SEATS,RAIL,P,L,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
@@ -71,14 +71,21 @@ id('steady').onchange=e=>{v.steady=e.target.checked}
 // ---- Views.
 for(const m of views){const b=document.createElement('button');b.textContent=viewNames[m];b.dataset.mode=m;b.onclick=()=>showView(m);id('views').append(b)}
 // The operator's own eyes are the booth view; choosing it puts them back at
-// the desk, and Transfer panel puts them at that panel when it is in use.
+// the desk; Transfer panel and Lift panel put them at those panels when nobody
+// has to be off the ride.
 function showView(m){
  if(role==='operator'&&m==='booth')return goDesk()
- if(role==='operator'&&m==='transfer'&&sim.desk.mode==='transfer'){const q=panelSpot();letGo();Object.assign(sim.op,{x:q.x,z:q.z,y:deckY,heading:0})}
+ if(role==='operator'&&(m==='transfer'&&sim.desk.mode==='transfer'||m==='crest'&&!sim.run)){letGo();Object.assign(sim.op,{...walls[m].spot(),heading:0})}
  v.setMode(m);syncViews()
 }
-const panelSpot=()=>({x:transferSpot.x-.15,z:transferSpot.z-.72+storageZ*sim.table.pos})
-const atPanel=()=>role!=='operator'||Math.hypot(sim.op.x-panelSpot().x,sim.op.z-panelSpot().z)<1.15
+// The two maintenance panels: where their operator stands, what is on them.
+const walls={
+ transfer:{name:'Transfer panel',ops:transferPanel,spot:()=>({x:transferSpot.x-.15,y:deckY,z:transferSpot.z-.72+storageZ*sim.table.pos})},
+ crest:{name:'Lift panel',ops:liftPanel,spot:()=>({x:v.liftSpot.x-.12,y:v.walk.stairY(v.liftSpot.x),z:2.62})}
+}
+// The one in reach.
+const atPanel=()=>Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<1})
+const pickWall=e=>{const w=role==='operator'&&atPanel(),c=w&&v.pickWall(w,...ndc(e,canvas));return c?{...c,wall:w}:null}
 function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 
 // ---- Pointer: the console in the booth view, gates and seats on the platform.
@@ -90,7 +97,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(!blocked()){
   const c=role==='operator'&&atDesk()?v.pick(...ndc(e,canvas),page):null
   if(c){down(c);drag={control:c};return}
-  const q=role==='operator'&&atPanel()?v.pickTransfer(...ndc(e,canvas)):null
+  const q=pickWall(e)
   if(q){panelDown(q);drag={panel:q};return}
   const m=v.pickMonitor(...ndc(e,canvas))
   if(m){v.toggleMonitor(m.i);return}
@@ -104,7 +111,7 @@ canvas.addEventListener('pointermove',e=>{
  if(drag&&!drag.control&&!drag.panel){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const c=role==='operator'&&!drag&&atDesk()?v.pick(...ndc(e,canvas),page):null
  const hit=role==='attendant'&&!drag?v.pickPlatform(sim,...ndc(e,canvas)):null
- const q=role==='operator'&&!drag&&atPanel()?v.pickTransfer(...ndc(e,canvas)):null
+ const q=!drag?pickWall(e):null
  const m=!drag&&!c?v.pickMonitor(...ndc(e,canvas)):null
  const text=c?controlName(c):q?panelLabel(q):hit?hitName(hit):m?m.label:''
  canvas.classList.toggle('hot',!!text)
@@ -116,16 +123,21 @@ canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercan
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
 const controlName=c=>c.kind==='page'?'HMI · '+pages[c.page]:c.kind==='hmi'?'HMI · '+c.label:c.kind==='scroll'?'HMI · scroll':(c.label||'').replace(/\n/g,' ')+(c.key?' ('+c.key+')':'')
 
-// ---- The transfer panel on the section behind the station (the Transfer
-// panel view). Nobody is out there unless the key is in TRANSFER.
-const panelLabel=c=>'Transfer panel · '+c.label.replace(/\s+/g,' ').replace('RIDE STORAGE','RIDE / STORAGE')+(c.hold?' · hold':'')+(c.key?' ('+c.key+')':'')
+// ---- The transfer panel on the section behind the station, and the lift
+// panel at the top of the lift. Nobody is out at either while the ride can run.
+const panelLabel=c=>c.kind==='isolator'?'Lift panel · isolator for the lift and crest drives, '+(sim.crest.isolated?'OFF':'on'):walls[c.wall].name+' · '+c.label.replace(/\s+/g,' ').replace('RIDE STORAGE','RIDE / STORAGE')+(c.hold?' · hold':'')+(c.key?' ('+c.key+')':'')
 function panelDown(c){
  if(blocked())return
+ if(c.wall==='crest'){
+  if(c.id==='isolator')return sim.isolate()
+  if(!sim.liftPress(c.id,true)&&c.hold)note(sim.crest.enabled||sim.liftPanelBlock?sim.history[0]?.message:'The panel is dead until the booth enables it: in MANUAL with the ride stopped, hold HMI ENABLE (H) and touch ENABLE on the HMI\'s LIFT page (4).')
+  return
+ }
  if(sim.desk.mode!=='transfer'&&!(c.id==='estop'&&sim.transfer.estop))return note('Nobody goes out to the transfer track while the ride can run. Turn OPERATION MODE to TRANSFER (M) in the booth first.')
  if(c.kind==='sel')return sim.panelTurn()
  if(!sim.panelPress(c.id,true)&&c.hold)note(sim.transfer.enabled?sim.history[0]?.message:'The panel is dead until the booth enables it: hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL on the HMI\'s TRANSFER page (5).')
 }
-function panelUp(c){if(c.hold)sim.panelPress(c.id,false)}
+function panelUp(c){if(!c.hold)return;if(c.wall==='crest')sim.liftPress(c.id,false);else sim.panelPress(c.id,false)}
 
 // ---- The console.
 const deskEl=id('desk'),panelWrap=id('opPanel')
@@ -213,8 +225,8 @@ addEventListener('keydown',e=>{
  }
  if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
  if(role==='operator'&&/^[1-7]$/.test(k)){page=ui.page=Number(k)-1;return}
- const q=role==='operator'&&atPanel()&&transferPanel.find(c=>c.key===k)
- if(q){e.preventDefault();heldPanel.add(q);panelDown(q);return}
+ const w=role==='operator'&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k)
+ if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}
  const c=controls.find(c=>c.key===k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
 })
@@ -385,7 +397,7 @@ function status(s){
  const fault=s.activeFaults[0]
  if(!d.power){title='Control power off';hint='The desk is dark.'}
  else if(d.estop){title='Emergency stop';hint=op?'Every train holds where it is. Pull the E-STOP out (Esc or click it), then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':'The operator has the E-stop in.'}
- else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?'A wall E-stop is in on the platform. Whoever pressed it pulls it out; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels.backLoad.estop?'Pull your E-stop out once it is safe (click it on the panel).':'A wall E-stop is in.'}
+ else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.crest.estop||s.transfer.estop?'Pull it out at the panel (click it) once it is safe':'A wall E-stop is in on the platform. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels.backLoad.estop?'Pull your E-stop out once it is safe (click it on the panel).':'A wall E-stop is in.'}
  else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the alarm (N), then RIDE START (I).':'The booth is re-arming the ride.'}
  else if(fault){title='Fault · '+fault.text;hint='Maintenance has been called. '+(op?'Acknowledge the alarm (N); RIDE START (I) once they clear it.':'')}
  else if(s.alarms.length){title='Alarm';hint=op?'Read it on the ALARMS page and press ACKNOWLEDGE (N).':'The operator is acknowledging an alarm.'}
@@ -397,7 +409,7 @@ function status(s){
   const riders=st.seats.some(x=>x.p),lanes=s.lanes.some(l=>l.length)
   if(!st.unlocked&&(riders||lanes||s.testing||!s.closing)){title='Train in station';hint=op?(s.floor<.995?(d.mode==='auto'?'The front gate closes and the floor comes up by itself in AUTO. Then UNLOCK ALL RESTRAINTS (U).':'PLATFORM EXTEND (E), then UNLOCK ALL RESTRAINTS (U) once the floor is up.'):'UNLOCK ALL RESTRAINTS (U).'):'The floor comes up and the vests release.'}
   else if(!s.locked){title='Unloading and loading';hint=op?'Riders off to the cubbies, new riders in from the corrals. LOCK ALL RESTRAINTS (L) when everyone is seated and the air gates are closed.':'The load attendant opens the air gates once the riders are off and closes them behind the new ones.'}
-  else if(s.sequence){title='Dispatch sequence';hint=s.floor>gateShare?'The floor goes under the concrete, then the front gate opens. The ENABLEs stay held.':'The front gate is opening; the train goes when it is open.'}
+  else if(s.sequence){title='Dispatch sequence';hint=s.floor>slideGone?'The floor goes under the concrete and the front gate creaks open. The ENABLEs stay held.':'The front gate is opening; the train goes when it is open.'}
   else if(crews.some(c=>c.signal==='open')){const c=crews.find(c=>c.signal==='open');title='Attendant asks: open row '+(c.row+1);hint=op?'A hand opening and closing at row '+(c.row+1)+'. On the HMI\'s STATION page (2) touch ROW '+(c.row+1)+', hold HMI ENABLE (H) and touch RELEASE.':'The booth opens that row on the touchscreen.'}
   else if(s.reopened){const c=crews.find(c=>c.signal==='fist');title=c?'Closed fist: lock row '+(c.row+1):'Restraint open';hint=c?(op?'The guest is clear. LOCK ALL RESTRAINTS (L), or LOCK on the HMI.':'The booth locks it again; then the row is checked again.'):'Wait for the attendant\'s closed fist before locking it again.'}
   else if(crews.some(c=>c.signal==='stop')){title='Attendant signalling STOP';hint=crews.filter(c=>c.signal==='stop').map(c=>panelName(c.panel)).join(', ')+': hold the train until it is sorted out.'}
@@ -409,6 +421,8 @@ function status(s){
   const t=s.trains.find(x=>x.phase==='advance')||s.waiting||s.trains[0]
   title='Station empty';hint='Train '+(t.id+1)+' '+phaseText[t.phase]+'.'
  }
+ if(s.crest.enabled&&!s.estopIn){title='Lift panel has control';hint=op?(s.liftPanelBlock?s.liftPanelBlock.toLowerCase()+'.':'At the Lift panel, hold LIFT JOG FORWARD (C) to creep the chain and a stopped train up to the holding brake, LIFT JOG REVERSE (Z) to run the chain back. When you are done: HMI LIFT page (4), hold HMI ENABLE (H) and touch DISABLE. Then RIDE START (I).'):'Maintenance has the lift.'}
+ else if(s.crest.isolated){title='Lift drives isolated';hint='The isolator under the Lift panel at the top of the lift is off. Turn it back on before RIDE START.'}
  if(d.mode!=='auto'&&d.power)title+=' · '+d.mode.toUpperCase()
  if(role==='attendant'){
   const c=crews[s.playerCrew],halted=s.estopIn

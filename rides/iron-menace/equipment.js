@@ -23,21 +23,36 @@ export const tableSpeed=.5,pinTime=1.4
 // off the slope at walking pace, as in the video.
 const magnetic=.62
 // Transfer panel, from the video and the player's photograph: a green lamp
-// lit, a second lamp dark, a shrouded stop on a yellow square; a black button
-// and a black selector; two black buttons. The legends cannot be read, so
+// lit, a second lamp dark, a shrouded stop on a yellow square; a button and a
+// black selector; two more buttons, all guarded 800Ts with green lenses (the
+// player), so far down their guards that they photograph nearly black. The legends cannot be read, so
 // what each one says and does follows common practice (see REALISM.md).
 export const transferPanel=[
  {id:'power',kind:'pilot',col:0,row:0,color:'green',label:'CONTROL\nPOWER'},
  {id:'enabled',kind:'pilot',col:1,row:0,color:'green',label:'TRANSFER\nENABLED'},
  {id:'estop',kind:'mush',col:2,row:0,label:'E-STOP'},
- {id:'move',kind:'black',col:1,row:1,label:'TRACK\nMOVE',hold:true,key:'Y'},
+ {id:'move',kind:'pb',color:'green',col:1,row:1,label:'TRACK\nMOVE',hold:true,key:'Y'},
  {id:'select',kind:'sel',col:2,row:1,label:'RIDE  STORAGE',key:'Q'},
- {id:'reverse',kind:'black',col:1,row:2,label:'TRAIN\nREVERSE',hold:true,key:'Z'},
- {id:'forward',kind:'black',col:2,row:2,label:'TRAIN\nFORWARD',hold:true,key:'C'}
+ {id:'reverse',kind:'pb',color:'green',col:1,row:2,label:'TRAIN\nREVERSE',hold:true,key:'Z'},
+ {id:'forward',kind:'pb',color:'green',col:2,row:2,label:'TRAIN\nFORWARD',hold:true,key:'C'}
+]
+
+// The panel at the top of the lift, from the front-row video: a shrouded stop
+// on a yellow plate with two guarded green buttons under it on green, and a
+// second cabinet below with a red and yellow isolator. Its legends cannot be
+// read. A pair of alike buttons under a stop is taken for the lift's jog,
+// forward and reverse (the player; other coasters' maintenance buttons are
+// described as lift jog up and down). For a stopped ride, to creep the chain
+// past someone looking at it, or a stopped train up to the holding brake.
+export const liftPanel=[
+ {id:'estop',kind:'mush',col:0,row:0,label:'E-STOP'},
+ {id:'forward',kind:'pb',color:'green',col:0,row:1,label:'LIFT JOG\nFORWARD',hold:true,key:'C'},
+ {id:'reverse',kind:'pb',color:'green',col:0,row:2,label:'LIFT JOG\nREVERSE',hold:true,key:'Z'}
 ]
 
 export function installEquipment(s){
  Object.assign(s,{
+  crest:{enabled:false,estop:false,forward:false,reverse:false,isolated:false},
   // The transfer section: pos 0 in the ride, 1 at the bay; lock 1 pinned.
   table:{pos:0,cmd:0,lock:1,moving:false},
   transfer:{enabled:false,estop:false,select:'ride',move:false,forward:false,reverse:false},
@@ -83,7 +98,54 @@ export const equipmentMethods={
   const q=this.transfer;q.select=q.select==='ride'?'storage':'ride'
   this.event('panelButton');this.record('TRANSFER PANEL · '+q.select.toUpperCase()+' SELECTED');return true
  },
- releasePanel(){this.transfer.move=this.transfer.forward=this.transfer.reverse=false},
+ releasePanel(){this.transfer.move=this.transfer.forward=this.transfer.reverse=this.crest.forward=this.crest.reverse=false},
+ // ---- The lift panel. The booth hands it control with the ride stopped in
+ // MANUAL; the ride cannot start until the booth takes it back.
+ liftPress(id,on=true){
+  const q=this.crest
+  if(id==='estop'){
+   if(!on)return false
+   this.event('liftButton')
+   if(q.estop){q.estop=false;this.record('LIFT PANEL E-STOP PULLED OUT');return true}
+   q.estop=true;this.halt('E-STOP PRESSED · LIFT PANEL',true);return true
+  }
+  if(id!=='forward'&&id!=='reverse')return false
+  q[id]=on;if(!on)return true
+  this.event('liftButton')
+  const why=this.liftJogBlock(id==='forward'?1:-1)
+  if(why){this.refuse('LIFT JOG REFUSED · '+why);return false}
+  return true
+ },
+ // The isolator cuts the lift and crest drives' supply; its contact tells the
+ // control system.
+ isolate(value){
+  const q=this.crest;q.isolated=value??!q.isolated;this.event('isolator')
+  if(q.isolated&&this.run){this.alarm('LIFT DRIVES ISOLATED');this.halt('LIFT DRIVES ISOLATED',false)}
+  else this.record('LIFT DRIVES '+(q.isolated?'ISOLATED':'SUPPLY ON'),q.isolated)
+  return true
+ },
+ get liftPanelBlock(){
+  if(this.estopIn||this.latched)return 'E-STOP'
+  if(this.run)return 'RIDE NOT STOPPED'
+  if(this.desk.mode!=='manual')return 'NOT IN MANUAL'
+  return null
+ },
+ // Why the chain may not creep that way, or null. In reverse a train on the
+ // slope stays on its anti-rollbacks while the chain runs back from under it,
+ // but the crest tires would push one back into them.
+ liftJogBlock(dir){
+  const why=this.liftPanelBlock||(!this.desk.power?'CONTROL POWER OFF':!this.crest.enabled?'PANEL NOT ENABLED':null);if(why)return why
+  if(this.crest.isolated)return 'LIFT DRIVES ISOLATED'
+  const f=this.fault('lift')||this.fault('liftComm')||this.fault('chain');if(f)return f.text
+  if(this.crest.forward&&this.crest.reverse)return 'BOTH DIRECTIONS'
+  if(this.holding)return 'TRAIN ON HOLDING BRAKE'
+  return dir<0&&this.trains.some(t=>t.phase==='stopped'&&t.resume==='crest')?'TRAIN ON CREST DRIVE':null
+ },
+ // Which way it is creeping: 1, -1 or 0.
+ get crestJog(){
+  const q=this.crest,d=q.forward?1:q.reverse?-1:0
+  return d&&!this.liftJogBlock(d)?d:0
+ },
  // Why the transfer section may not move, or null.
  get moveBlock(){
   if(this.estopIn||this.latched)return 'E-STOP'
@@ -208,16 +270,17 @@ export const equipmentMethods={
     const lead=t.v<0?-1:1,s=this.localS(t)
     const reach=carS(s).some(c=>lead*(d.s-c)>-1.3&&lead*(d.s-c)<(t.phase==='br1'?this.wayOn(t)?7:-9:3.4))
     if(!reach)continue
-    if(!['br1','br2','advance','depart','crest','lift','shunt'].includes(t.phase))continue
+    if(!['br1','br2','advance','depart','crest','lift','shunt'].includes(t.phase)&&!(d.crest&&t.phase==='stopped'&&this.crestJog>0))continue
     on=true
     const target=t.phase==='br1'?speeds.tyre:t.phase==='lift'&&d.crest?(this.chainOn?speeds.crest:0):t.v
     if(Math.abs(target)>Math.abs(v))v=target
    }
+   if(d.crest&&!on&&this.crestJog){v=this.crestJog*speeds.liftJog;on=true}
    this.tyreV[i]=ease(this.tyreV[i],air||!on?v:0,dt*2.4)
   })
   // The chain slows with a train going over the top.
   const over=this.trains.find(t=>t.phase==='crest')
-  this.chainV=ease(this.chainV,this.chainOn?(over?Math.max(.4,over.v):speeds.chain):0,dt*(this.chainOn?1.6:6))
+  this.chainV=ease(this.chainV,this.chainOn?(over?Math.max(.4,over.v):speeds.chain):this.crestJog*speeds.liftJog,dt*(this.chainOn||this.crestJog?1.6:6))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
    this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(t.phase==='shunt'||t.phase==='br2Hold'&&!this.tableHome?p.table:true)&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.8))

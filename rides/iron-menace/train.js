@@ -342,7 +342,7 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  const flashes=[flash([[.2,.1],[.08,.135],[-.1,.15],[-.02,.06],[.1,.065]],tipM),flash([[-.105,.15],[-.27,.155],[-.33,.13],[-.22,.03],[-.028,.055]],wingM)]
  const tailG=merged([-1,1].map(side=>{
   // The last car's tail: z, top, bottom, how far back the belly stands.
-  const rows=[[.17,.19,-.2,.2],[.4,.19,-.21,.23],[.62,.19,-.19,.25],[.66,.19,-.15,.25],[.95,.19,-.11,.24],[1.3,.19,-.05,.21],[1.65,.19,.02,.17],[1.82,.2,.09,.13],[1.93,.225,.14,.1],[2.02,.28,.2,.07]],x=beamR-.005
+  const rows=[[.17,.19,-.2,.2],[.4,.19,-.21,.23],[.62,.19,-.19,.25],[.66,.19,-.15,.25],[.95,.19,-.11,.24],[1.15,.19,.012,.225],[1.3,.19,.014,.21],[1.65,.19,.02,.17],[1.82,.2,.09,.13],[1.93,.225,.14,.1],[2.02,.28,.2,.07]],x=beamR-.005
   return [crisp(loft(rows.map(([z,top,bot,d])=>{const h=top-bot;return chaikin([[x,top],[x-d*.55,top-.01],[x-d*.95,top-.24*h],[x-d,top-.42*h],[x-d*.72,top-.55*h],[x-d*.8,bot+.12*h],[x-d*.35,bot],[x,bot]],1).map(([a,b])=>[a,floorLocal+b,side*z])})),24)]
  }))
  // The floor the next row stands on to board, over the track channel only

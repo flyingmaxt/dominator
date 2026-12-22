@@ -20,7 +20,7 @@
 // dispatch"). Panel positions within each corner are estimates.
 import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {guestIssues,verify,clicksPast} from './guests.js'
+import {guestIssues,verify} from './guests.js'
 import {CARS,SEATS,seatZ,rowOffset,P} from './track.js'
 
 // Layout in metres, x along the track toward the lift, z across (load side
@@ -163,6 +163,8 @@ export const platformMethods={
  // only with a train standing in the station and no E-stop in.
  gateStep(dt){
   const st=this.stationTrain,open=this.panels.backLoad.airGates&&!!st&&!st.v&&!this.estopIn&&this.desk.power
+  // The recorded announcement plays as they open.
+  if(open&&!this.gateCmd.some(Boolean))this.event('gatesOpen')
   for(let r=0;r<CARS;r++){
    this.gateCmd[r]=open
    // A stuck cylinder: the load attendant swings that gate by hand.
@@ -271,7 +273,8 @@ export const platformMethods={
      else if(p.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack);else target=0}
      else if(!x.buckled)target=0
     }
-    // The lock is a ratchet: whoever sits down in a locked seat still pulls theirs down.
+    // Locked, the hydraulics still let a vest down: whoever sits down in a
+    // locked seat pulls theirs to the chest.
     else if(t.phase==='station'&&p?.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack)}
     // Pushed down by an attendant, or a rider still pulling: the lock only
     // lets it come down.
@@ -450,10 +453,10 @@ export const platformMethods={
    // Opened again under their hands: that was no check.
    if(!x.lock)return
    c.checked.add(a.k);x.checked=true;this.event('check')
-   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.clickText(x)+', belt fastened.':'empty, vest down.'))
+   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.vestText(x)+', belt fastened.':'empty, vest down.'))
   }
  },
- clickText(x){const n=clicksPast(x.h);return n<0?'vest short of the verify mark':n===0?'vest just past the verify mark':'vest down, '+n+' click'+(n>1?'s':'')+' past the verify mark'},
+ vestText(x){const d=x.h-verify;return d<-1e-6?'vest short of the verify mark':d<.04?'vest just past the verify mark':d<.14?'vest down, past the verify mark':'vest snug, well past the verify mark'},
  // ---- Player attendant.
  // k for a panel: {id, button} with button 'estop', 'enable' or 'airGates'.
  // Any E-stop is in reach of anyone; ENABLE only at the attendant's own
@@ -514,6 +517,7 @@ export const platformMethods={
   // pulling it out. A wall E-stop is pulled out on the platform by whoever
   // pressed it; the booth waits.
   if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>10&&!this.activeFaults.some(f=>f.needsTech||f.cause())){this.press('estop');ai.estopAt=null;ai.wait=2}return}
+  if(this.crest.estop){this.liftPress('estop');ai.wait=3;return}
   if(this.estopIn)return
   if(this.latched){this.press('estopReset');ai.wait=1.5;return}
   if(this.alarms.length&&!this.activeFaults.some(f=>f.needsTech)){this.press('ack');return}
@@ -521,6 +525,7 @@ export const platformMethods={
   // Its cause is gone: acknowledge once more to clear it.
   if(!this.alarms.length&&this.activeFaults.length){if(this.activeFaults.every(f=>!f.cause()))this.press('ack');return}
   if(this.alarms.length){this.press('ack');return}
+  if(this.crest.isolated&&!this.run){this.isolate(false);ai.wait=2;return}
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(d.bypass){this.turn('bypass',false);return}
   if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold'))this.press('rideStart');return}

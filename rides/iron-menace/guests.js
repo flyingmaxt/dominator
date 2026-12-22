@@ -3,10 +3,11 @@
 // hand signal. DOM-free; mixed into the ride like platform.js.
 //
 // The vest's travel h runs from 0 (up) to about 1 on an average chest. A
-// slim guest lets it come past 1, a broad one stops it short. It locks in
-// steps (clicks). The control system only knows whether the lock has gone
-// past minimum verify; clicks are for the attendant's hand. The verify
-// position, the step and the body measurements are estimates.
+// slim guest lets it come past 1, a broad one stops it short. The lock is
+// hydraulic (the player): it holds the vest wherever it is, without steps and
+// without a sound, and only lets it go further down. The control system only
+// knows whether it is past minimum verify. The verify position and the body
+// measurements are estimates.
 //
 // Signals (the player, for the Six Flags parks): a thumb up is all clear. A
 // hand opened and closed asks the booth to open a restraint. A closed fist
@@ -16,7 +17,7 @@ import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS,rowOffset,seatZ} from './track.js'
 
-export const verify=.84,click=.022,emptyStop=1.135
+export const verify=.84,emptyStop=1.135
 export const heightLimits={min:48,max:78}     // in; published minimum, posted maximum
 const inch=.0254
 // A repeatable number from 0 to 1 for guest id, trait k.
@@ -30,7 +31,6 @@ export function bodyOf(w){
  const depth=.165+Math.max(0,bmi-17)*.0072+(h-1.6)*.05
  return {h,kg:Math.round(bmi*h*h),bmi,depth,stop:Math.min(1.09,1-(depth-.225)*1.31)}
 }
-export const clicksPast=h=>Math.floor((h-verify)/click+1e-6)
 
 // What can go wrong with a guest. rate: share of guests at the normal
 // setting (game values). see: what the attendant finds; off: the guest has
@@ -72,8 +72,8 @@ export const guestMethods={
   if(kind==='big')w.heightIn=Math.max(64,w.heightIn??68)
   w.heightIn??=66
   const b=bodyOf(w);w.kg=b.kg;w.stop=b.stop;w.tall=b.h;w.oversize=kind==='big'
-  // How snugly they pull their own vest down: a click or three short.
-  w.slack=click*(1+3*this.random()*this.random()*1.4)
+  // How snugly they pull their own vest down: a little short of the chest.
+  w.slack=.022+.092*this.random()*this.random()
   if(this.random()<.07)w.slack=.16                    // hardly pulls it down at all
  },
  stopOf(x){return x.p?x.p.stop??1:emptyStop},

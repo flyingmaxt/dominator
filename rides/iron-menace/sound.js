@@ -2,15 +2,17 @@
 // front-row videos (the times are in REALISM.md), placed where each one
 // comes from, quieter with distance from the camera and panned to its side.
 //
-// Loops: the station with its guests, the lift heard from the train and from
-// the station, the crest, the train at speed and the drive tires creeping a
-// train along. One-shots: vests ratcheting down, the lock, the dispatch
-// sequence (the whistle, the floor and the gate), the train leaving, the
+// Loops: the station (no voices in it), the lift heard from the train and
+// from the station, the crest, the train at speed and the drive tires
+// creeping a train along. One-shots: the "Attention please" announcement as
+// the air gates open, the dispatch sequence in one piece (the noise as the
+// floor lets go, then the front gate creaking open), the train leaving, the
 // chain taking it, the drop, the brake run, the clamps, the next train
-// rolling in and the front gate shutting. What the videos do not have is
-// synthesised below: buttons, buzzer and alarm, the corral gates, an
-// attendant's tug and belt check, vests releasing and the transfer track.
-import {at,carS,marks,zones,joints,speeds,P} from './track.js'
+// rolling in and the front gate shutting. The restraints are hydraulic (the
+// player): locking, unlocking and lowering them make no sound. What the
+// videos do not have is synthesised below: buttons, buzzer and alarm, the air
+// gates, an attendant's hands on a vest and a belt, and the transfer track.
+import {lipS,at,carS,marks,zones,joints,speeds,P} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station} from './platform.js'
 import room from './audio/room.mp3'
@@ -23,20 +25,19 @@ import sequence from './audio/sequence.mp3'
 import depart from './audio/depart.mp3'
 import arrive from './audio/arrive.mp3'
 import gate from './audio/gate.mp3'
-import vests from './audio/vests.mp3'
-import lock from './audio/lock.mp3'
+import attention from './audio/attention.mp3'
 import set from './audio/set.mp3'
 import catching from './audio/catch.mp3'
 import drop from './audio/drop.mp3'
 import brakes from './audio/brakes.mp3'
 import clamp from './audio/clamp.mp3'
-const clips={room,lift,climb,roar,crest,creep,sequence,depart,arrive,gate,vests,lock,set,catch:catching,drop,brakes,clamp}
-const looped={room:.8,lift:.6,climb:.5,roar:.6,crest:.5,creep:.4}
+const clips={room,lift,climb,roar,crest,creep,sequence,depart,arrive,gate,attention,set,catch:catching,drop,brakes,clamp}
+const looped={room:.8,lift:.6,climb:.5,roar:.6,crest:.5,creep:.35}
 
 export function soundscape(){
  let ctx,master,noise,sim,cam,volume=.7
  const loops={},buffers={},playing=new Set()
- let hum=null,vestsAt=0,braked=null
+ let hum=null,braked=null
  function start(){
   if(ctx){ctx.resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext
@@ -116,20 +117,18 @@ export function soundscape(){
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
- const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},speaker={x:-1,y:P+2.6,z:-3},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const crestP=at(lipS),liftAt={x:crestP.x-7.3,y:crestP.y+1.6,z:3.5}
  const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})
  const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
  const follow=t=>()=>point(carS(t.s)[1])
  function oneShots(s,events){
   const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
   for(const e of events){
-   const trk=near(deck,9)
-   if(e==='lock')play('lock',1.5,deck,{ref:11})
-   if(e==='unlock'){play('set',1.1,deck,{ref:10});for(let i=0;i<7;i++)burst({freq:1500+i*90,q:1.4,dur:.05,vol:.12*trk,at:.12+i*.045+Math.random()*.03})}
-   if(e==='sequence')play('sequence',1.25,front,{ref:14,key:'floor'})
-   if(e==='floor'&&!events.includes('sequence')){
-    if(s.floorCmd)play('gate',1.15,front,{ref:11,key:'floor'});else play('sequence',1,front,{ref:11,key:'floor',offset:1.55})
-   }
+   // The floor and front gate: away at a dispatch (or on PLATFORM RETRACT),
+   // back up for the next train.
+   if(e==='floor')play(s.floorCmd?'gate':'sequence',s.floorCmd?1.15:1.35,front,{ref:14,key:'floor'})
+   if(e==='gatesOpen')play('attention',1.2,speaker,{ref:15})
    if(e==='dispatch'){const t=find('depart');if(t)play('depart',1.4,follow(t),{ref:14})}
    if(e==='catch'){const t=find('lift');if(t)play('catch',1.3,follow(t),{ref:13})}
    if(e==='advance'&&s.desk.mode!=='transfer'){const t=find('advance');if(t)play('arrive',1.35,follow(t),{ref:12})}
@@ -140,8 +139,8 @@ export function soundscape(){
    if(e==='brakeOpen')play('set',.8,point(marks.br1),{ref:11,rate:1.2})
    if(e==='halt'){for(const c of playing)if(['floor','depart','arrive'].includes(c.key))stop(c,.15);play('set',1.6,deck,{ref:24,rate:.8,key:'halt'})}
    if(e==='gate'){const v=near({x:0,y:P+1,z:station.gateZ},6);tone({freq:180,dur:.12,vol:.25*v,type:'triangle'});burst({freq:3000,q:4,dur:.08,vol:.14*v})}
-   // A tug on the vest: the lock takes it up; then the belt is pulled.
-   if(e==='tug'){const v=near(deck,5);burst({freq:520,q:1,dur:.09,vol:.4*v});burst({freq:1700,q:2,dur:.04,vol:.18*v,at:.05});burst({freq:460,q:1,dur:.08,vol:.3*v,at:.24})}
+   // Hands on the vest's padding; then the belt is pulled.
+   if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.22*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.16*v,at:.24})}
    if(e==='belt'){const v=near(deck,5);burst({freq:3400,q:3,dur:.035,vol:.3*v});burst({freq:900,q:.8,dur:.12,vol:.12*v,at:.06})}
    if(e==='deny')tone({freq:330,dur:.35,vol:.16*near(desk,4),type:'square'})
    if(e==='alarm')for(let i=0;i<3;i++)tone({freq:880,dur:.14,vol:.12*near(desk,4),type:'square',at:i*.25})
@@ -149,6 +148,8 @@ export function soundscape(){
    const tv=near(transferAt(s),9)
    if(e==='pin'){play('set',1,transferAt(s),{ref:9});tone({freq:140,dur:.12,vol:.3*tv,type:'triangle',at:1.2});burst({freq:700,q:1.2,dur:.1,vol:.4*tv,at:1.2})}
    if(e==='tableStop'){tone({freq:80,dur:.25,vol:.3*tv,type:'triangle'});burst({freq:420,q:1,dur:.2,vol:.4*tv})}
+   if(e==='liftButton'){const v=near(liftAt,3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
+   if(e==='isolator'){const v=near(liftAt,3);burst({freq:900,q:1.5,dur:.05,vol:.5*v});tone({freq:210,dur:.06,vol:.3*v,type:'triangle',at:.01})}
    if(e==='panelButton'){const v=near(transferAt(s),3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
   }
  }
@@ -162,7 +163,7 @@ export function soundscape(){
    sim=s
    if(quiet)return
    for(const c of playing){const q=c.where();ease(c.g.gain,c.vol*near(q,c.ref),.05);if(c.p)ease(c.p.pan,side(q),.05)}
-   // The station: fans, guests and the ride's drives idling.
+   // The station: its fans and the ride's drives idling.
    loop('room',.75*near({x:0,y:P+1.5,z:0},13)+.02,{x:0,y:P+2,z:-5})
    // The lift. On the train it is the train on the chain; away from it, the
    // chain in its guide, with or without a train on it.
@@ -186,9 +187,6 @@ export function soundscape(){
    const slow=s.trains.find(t=>(t.phase==='br2'||t.phase==='br1'&&t.s>marks.br1-6||t.phase==='shunt'||t.phase==='advance'&&s.desk.mode==='transfer')&&Math.abs(t.v)>.05)
    const sq=slow&&follow(slow)();if(slow?.phase==='shunt'){sq.x+=storeTravel*slow.st;sq.z=transferTravel}
    loop('creep',slow?1.3*near(sq,10)*Math.min(1,Math.abs(slow.v)/.8):0,sq,slow?.75+Math.min(.45,Math.abs(slow.v)*.3):1)
-   // Vests ratcheting as riders pull them down.
-   const st=s.stationTrain
-   if(st&&!s.locked&&ctx.currentTime>vestsAt&&st.seats.some(x=>x.p&&x.h>.08&&x.h<.8&&(x.p.state==='seated'||x.push>0))){vestsAt=ctx.currentTime+1.7;play('vests',1.25,deck,{ref:8})}
    const tq2=transferAt(s);ease(hum.g.gain,s.table.moving?.16*near(tq2,10):0,.06)
    oneShots(s,events)
   }

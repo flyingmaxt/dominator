@@ -621,7 +621,7 @@ export class Possessed{
   if(!this.tech){
    const sup=!!f.supervisor
    // An accessible gate keeper is a shorter job than a drive fault.
-   const duration=sup?60:f.leaf?90:120
+   const duration=sup?16:f.leaf?20:26
    const wait=this.manualService?0:duration*(1+this.random())
    this.tech={step:0,at:this.time,until:this.time+wait,fault:f,who:sup?'supervisor':'maintenance'}
    radio(this,'Booth',(sup?'Supervisor':'Maintenance')+' to Possessed: '+f.text.toLowerCase()+'.')

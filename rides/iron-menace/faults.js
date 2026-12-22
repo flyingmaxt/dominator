@@ -13,25 +13,26 @@ const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 
 // per: how many an hour at the occasional setting. stop: 'estop' halts
 // everything where it is, true runs a controlled ride stop, false only
-// inhibits a dispatch. fix: seconds for maintenance. self: seconds until the
+// inhibits a dispatch. fix: seconds from the call to the repair, kept short
+// so nobody waits long (the player). self: seconds until the
 // cause goes away by itself, leaving the operator to acknowledge. at: where
 // maintenance is seen working once the ride is stopped.
 export const faultKinds=[
- {id:'air',per:.3,quiet:true,start(s){s.airTarget=86},text:'BRAKE AIR COMPRESSOR TRIPPED',stop:false,warn:true,fix:[110,220],done(s){s.airTarget=118},work:'The compressor tripped on its thermal switch. It is running again.',at:'bay'},
- {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[120,260],work:'Overload reset, motor current is normal.',at:'lift'},
+ {id:'air',per:.3,quiet:true,start(s){s.airTarget=86},text:'BRAKE AIR COMPRESSOR TRIPPED',stop:false,warn:true,fix:[24,44],done(s){s.airTarget=118},work:'The compressor tripped on its thermal switch. It is running again.',at:'bay'},
+ {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[26,52],work:'Overload reset, motor current is normal.',at:'lift'},
  {id:'liftComm',per:.25,text:'LIFT DRIVE COMMUNICATION LOST',stop:'estop',self:9},
- {id:'chain',per:.12,text:'CHAIN TENSION SWITCH',stop:true,fix:[150,280],work:'The take-up is back in its range.',at:'lift'},
- {id:'hold',per:.2,text:'HOLD BRAKE NOT PROVEN OPEN',stop:true,fix:[100,220],work:'A switch on the holding brake was out of line.',at:'lift'},
- {id:'floor',per:.3,text:'PLATFORM PROX FAULT',stop:false,fix:[70,160],work:'Mud on the floor switch, cleaned off.',at:'floor'},
- {id:'frontGate',per:.2,text:'FRONT GATE CLOSED SWITCH',stop:false,fix:[60,140],work:'The gate switch bracket is tight again.',at:'floor'},
- {id:'block',per:.25,make(s){const q=s.choose(sensors.filter(p=>p.x<6&&!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[90,200],work:'Gap reset on the block switch.',at:'brakes'},
- {id:'clamp',per:.2,make(s){const q=s.choose(clamps);return {text:'CLAMP '+q.id+' NOT PROVEN CLOSED',part:q.id}},stop:true,fix:[100,220],work:'Valve swapped, the clamp proves closed.',at:'brakes'},
- {id:'tire',per:.25,make(s){const q=s.choose(tyreSets.filter(q=>!q.crest));return {text:'DRIVE TIRE '+q.id+' OVERLOAD',part:q.id}},stop:true,fix:[80,190],work:'Tire pressure was low; pumped up and the overload is reset.',at:'brakes'},
- {id:'pin',per:.12,text:'TRANSFER LOCK PIN PROX',stop:true,fix:[80,170],work:'The pins are home; the switch was loose.',at:'transfer'},
+ {id:'chain',per:.12,text:'CHAIN TENSION SWITCH',stop:true,fix:[32,56],work:'The take-up is back in its range.',at:'lift'},
+ {id:'hold',per:.2,text:'HOLD BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the holding brake was out of line.',at:'lift'},
+ {id:'floor',per:.3,text:'PLATFORM PROX FAULT',stop:false,fix:[16,32],work:'Mud on the floor switch, cleaned off.',at:'floor'},
+ {id:'frontGate',per:.2,text:'FRONT GATE CLOSED SWITCH',stop:false,fix:[14,28],work:'The gate switch bracket is tight again.',at:'floor'},
+ {id:'block',per:.25,make(s){const q=s.choose(sensors.filter(p=>p.x<6&&!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[20,40],work:'Gap reset on the block switch.',at:'brakes'},
+ {id:'clamp',per:.2,make(s){const q=s.choose(clamps);return {text:'CLAMP '+q.id+' NOT PROVEN CLOSED',part:q.id}},stop:true,fix:[22,44],work:'Valve swapped, the clamp proves closed.',at:'brakes'},
+ {id:'tire',per:.25,make(s){const q=s.choose(tyreSets.filter(q=>!q.crest));return {text:'DRIVE TIRE '+q.id+' OVERLOAD',part:q.id}},stop:true,fix:[18,38],work:'Tire pressure was low; pumped up and the overload is reset.',at:'brakes'},
+ {id:'pin',per:.12,text:'TRANSFER LOCK PIN PROX',stop:true,fix:[18,34],work:'The pins are home; the switch was loose.',at:'transfer'},
  {id:'estopChain',per:.2,text:'E-STOP CIRCUIT DROPPED OUT',stop:'estop',latch:true,self:6},
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
- {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[80,180],work:'The wind gauge plug had water in it.',at:'lift'},
- {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' LOCK PROX',seat:k,quiet:seatText(k)}},stop:false,fix:[70,150],work:'Seat switch adjusted.',at:'seat'},
+ {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug had water in it.',at:'lift'},
+ {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' LOCK PROX',seat:k,quiet:seatText(k)}},stop:false,fix:[16,30],work:'Seat switch adjusted.',at:'seat'},
  // The crew's own to notice; nothing on the screen.
  {id:'stuck',per:.45,seat:true,crew:true},
  {id:'lamp',per:.25,crew:true},
@@ -70,9 +71,9 @@ export const faultMethods={
    if(!ks.length)return false
    t.seats[this.choose(ks)].stuck=true;return true
   }
-  if(id==='lamp'){const free=panelIds.filter(k=>!g.lamps[k]);if(!free.length)return false;g.lamps[this.choose(free)]={until:this.time+300+this.random()*400};return true}
+  if(id==='lamp'){const free=panelIds.filter(k=>!g.lamps[k]);if(!free.length)return false;g.lamps[this.choose(free)]={until:this.time+90+this.random()*120};return true}
   if(id==='airGate'){if(g.gate!=null)return false;g.gate={r:Math.floor(this.random()*CARS)};return true}
-  if(id==='camera'){if(g.camera)return false;g.camera={n:Math.floor(this.random()*4),until:this.time+90+this.random()*240};return true}
+  if(id==='camera'){if(g.camera)return false;g.camera={n:Math.floor(this.random()*4),until:this.time+45+this.random()*75};return true}
   if(id==='screen'){if(this.screenBack>this.time)return false;this.screenBack=this.time+24;this.record('PANEL PC RESTART');radio(this,'Booth','The touchscreen has restarted itself. The desk buttons still work.');return true}
   return false
  },
@@ -87,8 +88,8 @@ export const faultMethods={
   for(const f of this.activeFaults){
    if(!f.needsTech)continue
    if(f.callAt==null){
-    const [a,b]=f.fix??[90,240]
-    f.callAt=this.time;f.fixAt=this.time+a+(b-a)*this.random();f.hereAt=this.time+Math.min(45,(f.fixAt-this.time)*.4)
+    const [a,b]=f.fix??[20,45]
+    f.callAt=this.time;f.fixAt=this.time+a+(b-a)*this.random();f.hereAt=this.time+Math.min(9,(f.fixAt-this.time)*.3)
     radio(this,'Booth','Maintenance to Iron Menace: '+f.text.toLowerCase()+'.')
    }
    if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
@@ -99,7 +100,7 @@ export const faultMethods={
    }
   }
   // Brake air bleeds away without the compressor; below 100 psi the ride stops.
-  this.airBase+=Math.max(-.22*this.stepDt,Math.min(1.1*this.stepDt,this.airTarget-this.airBase))
+  this.airBase+=Math.max(-.8*this.stepDt,Math.min(1.1*this.stepDt,this.airTarget-this.airBase))
   if(this.airBase<100&&this.run&&!this.stopping&&this.airTarget<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
   const g=this.gremlins
   for(const [k,l] of Object.entries(g.lamps)){
@@ -110,7 +111,7 @@ export const faultMethods={
   // Seats closed after a hand release: looked at between trains.
   for(const t of this.trains)t.seats.forEach((x,k)=>{
    if(!x.out)return
-   x.outUntil??=this.time+260+this.random()*300
+   x.outUntil??=this.time+90+this.random()*90
    if(this.time>=x.outUntil&&!x.p){x.out=false;x.outUntil=null;feed(this,'Train '+(t.id+1)+' '+seatText(k).toLowerCase()+' · checked by maintenance and back in use.',{who:'Maintenance'})}
   })
  }

@@ -223,13 +223,6 @@ export function hardwareSet(root){
    lamp(part(shell(k,c.color),shape('pilotCap',()=>lathe([[15.8,9.5],[15.7,25],[15.3,28.6],[14.1,30.9],[12,32],[0,32.4]]))),shell(k,c.color),shellLit(k,c.color))
    return op
   }
-  // The transfer panel's: a plain black extended button in its silver ring.
-  if(c.kind==='black'){
-   still(chrome(k),shape('collar',()=>collar()))
-   still(satin(k),shape('blackRing',()=>lathe([[17.2,9],[17.2,14.6],[16.6,15.6],[15.2,15.8],[14.4,15.2],[14.4,9]])))
-   part(black(k),shape('blackCap',()=>lathe([[13.9,8],[13.9,24.4],[13.2,26],[11.6,26.8],[7,26.2],[0,25.9]])))
-   op.travel=-6;return op
-  }
   // A black two-position selector: a knurled skirt, a lever knob, a white line.
   if(c.kind==='sel'){
    still(chrome(k),shape('collar',()=>collar()))

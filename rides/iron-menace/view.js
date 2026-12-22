@@ -42,14 +42,15 @@ import {coursework,onCourse} from './coursework.js'
 import {trackwork,deckY} from './trackwork.js'
 import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
+import {makeLiftPanel} from './liftpanel.js'
 import {makeTrains,vestTurn} from './train.js'
 import {makeCast} from './cast.js'
 import {boothDesk} from './cctv.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-export const views=['booth','platform','transfer','station','lift','hold','brakes','bay','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'Hold brake',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const views=['booth','platform','transfer','station','lift','hold','crest','brakes','bay','offride','pov','follow']
+export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'Hold brake',crest:'Lift panel',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 // Layout (metres), measured off the player's two front-row videos with the
 // lens fitted to the running rails, the seats and the platform's edge: a low
 // shed 9.5 m along the track, its track openings 5.9 m (brake-run face) and
@@ -262,6 +263,9 @@ export function view(canvas){
  // The transfer panel rides with the section; its operator on the deck.
  const tpanel=makeTransferPanel()
  tpanel.root.scale.setScalar(.001);tpanel.root.rotation.y=pi;tpanel.root.position.set(transferSpot.x,transferSpot.y,transferSpot.z);tw.section.add(tpanel.root);fuse(tpanel.root)
+ // The lift panel at the top, outside the exit-side rail.
+ const lpanel=makeLiftPanel(),liftSpot=tw.liftSpot
+ lpanel.root.scale.setScalar(.001);lpanel.root.rotation.y=pi;lpanel.root.position.set(liftSpot.x,liftSpot.y,liftSpot.z);world.add(lpanel.root);fuse(lpanel.root)
 
  // ---- Station: a low shed across the track. Its size is the OpenStreetMap
  // footprint; the stills give the rest: the ridge across the track with the
@@ -1026,7 +1030,7 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos}})
+ const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)}})
 
  // ---- Camera.
  const debugCam={free:null}
@@ -1082,6 +1086,9 @@ export function view(canvas){
   }else if(mode==='transfer'){
    // Standing on the section's deck at the panel; it rides across too.
    aim(V(transferSpot.x-.34,deckY+1.62,2.3+storageZ*s.table.pos),.02,-.24,66)
+  }else if(mode==='crest'){
+   // Standing on the crest deck at the lift panel.
+   aim(V(liftSpot.x-.12,tw.topY+1.62,2.62),.02,-.4,68)
   }else if(mode==='bay'){
    aim(V(bay.x1-.9,deckY+2.5,bay.z1-1.5),-pi/2-.62,-.3,74)
   }else if(mode==='offride'){
@@ -1132,7 +1139,7 @@ export function view(canvas){
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   for(const l of lanterns)l.emissiveIntensity=day<.6?2.4:.15
   // Moving machinery.
-  tw.update(s);tpanel.update(s);shop.update(s)
+  tw.update(s);tpanel.update(s);lpanel.update(s);shop.update(s)
   for(const f of fans)f.rotation.y+=ms/1000*3
   {
    wash+=((s.sequence||s.clearing?1:0)-wash)*(1-Math.exp(-ms/500))
@@ -1265,8 +1272,9 @@ export function view(canvas){
   get quality(){return post.mode},
   // The desk under the pointer (operator, booth view).
   pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
-  // The transfer panel's operator under the pointer.
-  pickTransfer(nx,ny){return mode==='transfer'||mode==='booth'?tpanel.pick(nx,ny,cam):null},
+  // The operator of a maintenance panel under the pointer.
+  pickWall(id,nx,ny){return mode===id||mode==='booth'?(id==='crest'?lpanel:tpanel).pick(nx,ny,cam):null},
+  liftSpot,
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny):null},
   toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,

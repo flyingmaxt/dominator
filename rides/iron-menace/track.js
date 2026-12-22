@@ -180,7 +180,7 @@ export const carS=s=>[0,1,2].map(r=>s+rowOffset(r))
 // in the first video. The chain's fits 20 s from the station to the top in the
 // video; the brake run's and the crest's are from how the frames advance; the
 // whole ride then takes the published 1:30.
-export const speeds={chain:3.2,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,jog:.5}
+export const speeds={chain:3.2,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,jog:.5,liftJog:.6}
 export const g=9.81
 // The drop's pull: the mean of the cars' slopes.
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS
