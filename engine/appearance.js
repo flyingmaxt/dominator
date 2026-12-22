@@ -16,7 +16,14 @@ function model(k){
  return models[k]={geometry,material}
 }
 
-const tints=[[1,1,1],[.73,.84,1.15],[1.1,.73,.62],[.63,1.04,.82],[.66,.61,.74]]
+// Shirt colors, commoner ones twice. None is close to the crew's blue or
+// maintenance's orange, so uniforms stand out in a crowd.
+const shirts=[[232,232,226],[232,232,226],[37,38,42],[37,38,42],[74,77,83],[146,149,155],[146,149,155],[40,49,82],[168,40,44],[104,30,42],
+ [44,92,64],[98,103,66],[34,122,126],[136,178,208],[206,162,56],[222,142,160],[98,70,136],[192,170,138],[60,84,108],[150,78,58]]
+// The color each body's own shirt was painted in (tools/people.py).
+const painted=[[214,60,52],[36,36,40],[240,240,236],[232,186,60],[38,64,120],[70,140,90],[226,120,150],[96,76,140],[60,150,190],[150,150,150],[232,186,60],[60,150,190],[38,64,120],[214,60,52]]
+const mixed=n=>{n=Math.imul(n^n>>>15,0x2c1b3c6d);n=Math.imul(n^n>>>12,0x297a2d39);return (n^n>>>15)>>>0}
+export const shirtOf=(id,variant)=>painted[variant]?1+mixed(id*2654435761+11|0)%shirts.length:0
 export function dress(f,id,distance=0){
  const prev=worn.get(f.mesh)
  // Hysteresis avoids flickering between resolutions while walking the platform.
@@ -24,22 +31,29 @@ export function dress(f,id,distance=0){
  // Keep the crowd surface until the WebP has decoded. The isolated
  // inspection arm is cut once during startup and needs its final mesh.
  const near=!!m&&(distance===0||!!m.material.map.image)
- const code=id==null?0:(id*13+(id>>1))%5
+ const code=id==null?0:shirtOf(id,f.variant)
  if(prev?.near===near&&prev.code===code)return
  if(near){
   f.surface(m.geometry,m.material)
  }else f.surface()
  if(code){
-  const key=(f.variant*5+code)*2+Number(near)
+  const key=(f.variant*32+code)*2+Number(near)
   if(!outfits.has(key)){
    const cloth=f.mesh.material.clone()
    cloth.onBeforeCompile=shader=>{
-    shader.uniforms.tint={value:new T.Vector3(...tints[code])}
+    // The folds, stripes and stitching were painted as lighter or darker
+    // versions of the shirt's color, so they carry over to another one.
+    const rgb=c=>new T.Vector3(...c.map(x=>x/255))
+    shader.uniforms.shirtWas={value:rgb(painted[f.variant])};shader.uniforms.shirtNow={value:rgb(shirts[code-1])}
     shader.vertexShader='attribute float cloth; varying float fabric;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n fabric=cloth;')
-    shader.fragmentShader='uniform vec3 tint; varying float fabric;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-     '#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),tint,fabric);')
+    shader.fragmentShader='uniform vec3 shirtWas,shirtNow; varying float fabric;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+     `#include <map_fragment>
+      if(fabric>.01){
+       vec3 luma=vec3(.299,.587,.114),was=shirtWas;float fold=(dot(pow(diffuseColor.rgb,vec3(1./2.2)),luma)-dot(was,luma))/dot(was*.75+.106,luma);
+       diffuseColor.rgb=mix(diffuseColor.rgb,pow(clamp(shirtNow+fold*(shirtNow*.75+.106),0.,1.),vec3(2.2)),fabric);
+      }`)
    }
-   cloth.customProgramCacheKey=()=>'shirt'
+   cloth.customProgramCacheKey=()=>'shirt2'
    outfits.set(key,cloth)
   }
   f.mesh.material=outfits.get(key)

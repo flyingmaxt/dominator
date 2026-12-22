@@ -637,7 +637,8 @@ const guestHeights=[...guestVariants,...bigVariants].map(k=>[k,info.variants[k].
 export function lookSized(id,p){
  if(!p?.tall)return {variant:lookFor(id,p),scale:[1,1,1]}
  const heavy=p.oversize||p.kg>=93,list=guestHeights.filter(([k])=>bigVariants.includes(k)===heavy).sort((a,b)=>Math.abs(a[1]-p.tall)-Math.abs(b[1]-p.tall)||a[0]-b[0])
- const [variant,h]=list[(id*7+(id>>2))%Math.min(list.length,heavy?2:4)],k=Math.max(.78,Math.min(1.2,p.tall/h))
+ // One of the five nearest; people who came in together never share one.
+ const [variant,h]=list[(id*3+Math.floor(id/5))%Math.min(list.length,5)],k=Math.max(.78,Math.min(1.2,p.tall/h))
  const bmi=p.kg/p.tall**2,w=Math.max(.95,Math.min(1.12,1+(bmi-(heavy?34:22.5))*.011))
  return {variant,scale:[k*w,k,k*(1+(w-1)*1.2)]}
 }
