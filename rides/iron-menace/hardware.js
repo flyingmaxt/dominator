@@ -2,7 +2,7 @@
 // photograph of the installed desk (z up from the plate, y toward the top of
 // the desk): Allen-Bradley 800T style 30 mm hardware with faceted nuts,
 // mirror-chrome pierced guards, ridged lenses, tall pilot caps, a push-pull
-// E-STOP with a silver head, keyed selectors with a second key on the ring,
+// E-STOP with a silver head, keyed selectors with one key each (the player),
 // and black palm buttons under tilted yellow hoods. The photo's camera was
 // solved from the 30 mm parts; heights and diameters were fitted to it.
 // Needs the DOM (canvas textures).
@@ -197,6 +197,15 @@ export function keyShape(){
  const hole=new T.Path();hole.absellipse(0,6.2,2.7,2.2,0,tau,true);s.holes.push(hole)
  return put(new T.ExtrudeGeometry(s,{depth:1.3,bevelEnabled:true,bevelSize:.45,bevelThickness:.35,bevelSegments:2,curveSegments:14}),0,0,-.65)
 }
+// The colored vinyl cover round its bow that tells one key from another: the
+// same key with the same cover lies on the desk or stands in its switch.
+export const keyTint={mode:0xc4222b,bypass:0xe3b41c,panelPower:0x2456a6}
+export function keyCover(){
+ const s=new T.Shape(),r=14
+ s.moveTo(4.6,-9.6);for(const [x,y] of [[11.6,-7.2],[r,0],[10.6,9.4],[5.2,r],[-5.2,r],[-10.6,9.4],[-r,0],[-11.6,-7.2],[-4.6,-9.6]])s.lineTo(x,y)
+ const hole=new T.Path();hole.absellipse(0,3.4,7.4,6.6,0,tau,true);s.holes.push(hole)
+ return put(new T.ExtrudeGeometry(s,{depth:2.2,bevelEnabled:true,bevelSize:.6,bevelThickness:.6,bevelOffset:-.3,bevelSegments:2,curveSegments:16}),0,0,-1.1)
+}
 // The hood: a flat strap bent up over the button, its feet at the front and
 // its crown set back, open toward the operator.
 export const hoodSize={foot:54,wide:74,height:66,front:-24,back:22,depth:30}
@@ -307,18 +316,15 @@ export function hardwareSet(root){
    if(c.shroud)still(once('shroud',()=>new T.MeshStandardMaterial({color:0xdcd9cf,roughness:.5,metalness:.1})),shape('shroud',()=>{const ring=(a,l)=>new T.LatheGeometry([[24,2],[24,33],[25,34.5],[27,34.5],[28,33],[28,2]].map(([r,h])=>new T.Vector2(r,h)),24,a,l).rotateX(pi/2).toNonIndexed();return mergeGeometries([ring(.45,pi-.9),ring(pi+.45,pi-.9),lathe([[28,0],[28,5],[24,5],[21,3]]).toNonIndexed()])}))
    op.travel=-7;return op
   }
-  // Keyed selector: a stepped cylinder, the key standing in it, and the
-  // second key on the split ring lying over them.
+  // Keyed selector: a stepped cylinder and its one key standing in it, which
+  // turns with it and comes out.
   still(chrome(k),shape('keyBody',()=>lathe([[17.4,6],[17.6,7],[17.4,9],[16,9.6],[16,12],[15.4,12.8],[14.4,13],[14.4,16.4],[13.6,17.4],[10.6,17.6],[10.4,16.8]])))
   part(satin(k),shape('plug',()=>lathe([[10.3,12],[10.3,17],[9.6,17.4],[0,17.4]])))
   part(dark(),shape('slot',()=>put(new T.BoxGeometry(2.4,13,.3),0,0,17.5)))
   part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('index',()=>put(box(1.8,4.6,.5,.2),0,12.2,17.7)))
   // Blade down in the plug: the bow stands up, edge-on from above.
-  op.key=[part(brass(k),shape('keyIn',()=>keyShape().rotateX(pi/2).rotateZ(pi/2).translate(0,0,30)))]
-  // The ring and the spare lie the same way whichever way the switch is turned.
-  const hanging=op.hanging=new T.Group();head.add(hanging);op.key.push(hanging)
-  for(const [m,g] of [[chrome(k),shape('ring',()=>new T.TorusGeometry(7.5,.8,8,36).rotateX(1.1).rotateZ(.5).translate(-6,1.5,37))],
-   [brass(k),shape('keySpare',()=>keyShape().scale(1.18,1.18,1.18).rotateX(.08).rotateZ(1.24).translate(9.5,-4,38.5))]])hanging.add(new T.Mesh(g,m))
+  const stand=g=>g.rotateX(pi/2).rotateZ(pi/2).translate(0,0,30)
+  op.key=[part(brass(k),shape('keyIn',()=>stand(keyShape()))),part(once('keyCover'+c.id,()=>new T.MeshStandardMaterial({color:keyTint[c.id]??0x222426,roughness:.5})),shape('keyCoverIn',()=>stand(keyCover())))]
   op.sel=true;return op
  }
  function finish(){

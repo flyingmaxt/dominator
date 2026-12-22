@@ -8,7 +8,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,at,zones} from './track.js'
 import {station} from './platform.js'
-import {keyShape} from './hardware.js'
+import {keyShape,keyCover,keyTint} from './hardware.js'
 
 const V=(...a)=>new T.Vector3(...a)
 export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
@@ -50,15 +50,12 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
    const cap=new T.Mesh(new T.CapsuleGeometry(.0135,.03,6,14),M(0x101112,.95,0,null));cap.position.set(.034,.332,.095);cap.quaternion.setFromUnitVectors(V(0,1,0),V(.1,.3,.95).normalize());cap.castShadow=true;m.add(cap)
    things.push({g:m,hit:{kind:'mic',label:'Microphone'},r:.2,up:.15});m.localToWorld(micTop.set(0,.05,.04))
   }
-  // The panel's three keys, each with its spare on a ring and a tag, lie
+  // The panel's three keys, one to a switch in its own colored cover, lie
   // beside the console while they are not in their switches.
-  const kg=keyShape().scale(.00118,.00118,.00118).rotateX(-Math.PI/2),brass=M(0xc9a64a,.3,.75,null),wire=M(0xc4c7c9,.25,.8,null)
-  for(const [id,name,tag,dx,dz,turned] of [['mode','OPERATION MODE key',0xc4222b,.062,.085,.35],['bypass','MAINTENANCE BYPASS key',0xe3b41c,.14,.073,.3],['panelPower','PANEL POWER key',0x2456a6,.22,.062,.7]]){
+  const kg=keyShape().scale(.00118,.00118,.00118).rotateX(-Math.PI/2),cg=keyCover().scale(.00118,.00118,.00118).rotateX(-Math.PI/2),brass=M(0xc9a64a,.3,.75,null)
+  for(const [id,name,dx,dz,turned] of [['mode','OPERATION MODE key',.062,.085,.35],['bypass','MAINTENANCE BYPASS key',.14,.073,.3],['panelPower','PANEL POWER key',.22,.062,.7]]){
    const k=new T.Group();k.userData.keep=true;k.position.set(sides[1][0]+dx,y,right.z1-dz);k.rotation.y=turned;g.add(k);keys[id]=k
-   const one=new T.Mesh(kg,brass);one.position.y=.0018;k.add(one)
-   const two=new T.Mesh(kg,brass);two.position.set(.004,.0036,-.001);two.rotation.y=.62;k.add(two)
-   const ring=new T.Mesh(new T.TorusGeometry(.0115,.001,6,24),wire);ring.rotation.x=Math.PI/2-.12;ring.position.set(0,.0034,-.017);k.add(ring)
-   const t=new T.Mesh(new RoundedBoxGeometry(.021,.003,.042,2,.0014),M(tag,.45,0,null));t.position.set(-.004,.0028,-.047);t.rotation.y=.2;k.add(t)
+   for(const [q,m] of [[kg,brass],[cg,M(keyTint[id],.5,0,null)]]){const o=new T.Mesh(q,m);o.position.y=.0021;k.add(o)}
    for(const o of k.children)o.castShadow=true
    things.push({g:k,hit:{kind:'key',id,label:name+' · put it in the panel'},r:.06,up:.005})
   }
