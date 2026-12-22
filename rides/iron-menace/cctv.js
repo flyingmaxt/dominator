@@ -45,7 +45,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  mon.rotation.y=Math.atan2(con.x-mon.position.x,con.z+.1-mon.position.z)*.8
  const Wm=.55,Hm=.315,my=.3
  B(mon,black,0,.006,-.02,.24,.012,.17);B(mon,black,0,.13,-.05,.06,.25,.03)
- const head=new T.Group();head.position.set(0,my,0);head.rotation.x=-.1;mon.add(head)
+ const head=new T.Group();head.position.set(0,my,0);head.rotation.x=-.1;head.userData.keep=true;mon.add(head)
  const shell=new T.Mesh(new RoundedBoxGeometry(Wm+.026,Hm+.034,.04,3,.008),black);shell.position.set(0,-.004,-.022);shell.castShadow=true;head.add(shell)
  {
   const kb=new T.Mesh(new RoundedBoxGeometry(.4,.018,.14,2,.006),grey);kb.position.set(-.06,.011,.21);mon.add(kb)
@@ -60,7 +60,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   {name:'STATION LOAD',eye:V(station.front-.7,P+2.35,-4.9),aim:V(-2.6,P+.6,-1.2),fov:74},
   {name:'STATION UNLOAD',eye:V(station.rear+.35,P+2.35,2.9),aim:V(1.4,P+.7,.2),fov:74}
  ]
- const FW=384,FH=216,lens=new T.PerspectiveCamera(50,FW/FH,.15,260)
+ const FW=384,FH=216,lens=new T.PerspectiveCamera(50,FW/FH,.15,260);lens.userData.far=3
  const feeds=cams.map((c,i)=>{
   const target=new T.WebGLRenderTarget(FW,FH,{samples:0});target.texture.colorSpace=T.SRGBColorSpace
   const mesh=new T.Mesh(new T.PlaneGeometry(Wm/2-.002,Hm/2-.002),new T.MeshBasicMaterial({map:target.texture,toneMapped:false}));head.add(mesh)

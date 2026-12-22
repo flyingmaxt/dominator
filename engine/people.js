@@ -4,12 +4,15 @@
 // and two-bone IK targets, so the existing walk, seat and check logic drives them.
 import * as T from 'three'
 import {info,bin,atlases} from '../people/data.js'
+import {addLevels,levelled,finest} from './lod.js'
 
 const raw=Uint8Array.from(atob(bin),c=>c.charCodeAt(0))
 const names=info.bones,parents=info.parents
 const index=Object.fromEntries(names.map((n,i)=>[n,i]))
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const geometries=[],materials=[],lidFrames=new WeakMap()
+// Grid sizes of the coarse bodies, and the distances from which they serve.
+const crowdCells=[.02,.045],crowdFar=[8,17]
 // Carry pronation down the radius instead of twisting the elbow along with
 // the wrist. Split the existing forearm weight between the elbow and a second
 // bone on the same axis, retaining four influences per vertex.
@@ -64,13 +67,105 @@ function eyelids(g,pos){
   const lid=new T.BufferGeometry()
   for(const [key,attr] of Object.entries(g.attributes))lid.setAttribute(key,attr)
   lid.setAttribute('position',new T.BufferAttribute(pos.map((x,i)=>x+step*delta[i]/5),3))
-  lid.setIndex(g.index)
+  lid.setIndex(g.index);lid.userData=g.userData;lid.setDrawRange(g.drawRange.start,g.drawRange.count)
   frames.push(lid)
  }
 }
 function variantGeometry(k){
  if(geometries[k])return geometries[k]
  return geometries[k]=unpackPerson(info.variants[k],raw)
+}
+// Raising an arm bends the shirt and the skin under it differently, and skin
+// showed through at the shoulder. Drop what lies well under the shirt; near
+// the hems, where one can see in, keep it but set it a little deeper and let
+// it bend exactly as the cloth over it does.
+function tuck(pos,normal,cloth,index,bi,bw){
+ const n=cloth.length,cell=.05,grid=new Map(),at=v=>Math.floor(v/cell),key=(x,y,z)=>(x+512)*1048576+(y+512)*1024+z+512
+ for(let i=0;i<index.length;i+=3){
+  const q=[index[i],index[i+1],index[i+2]]
+  if(!cloth[q[0]]||!cloth[q[1]]||!cloth[q[2]])continue
+  const [x,y,z]=[0,1,2].map(c=>[at(Math.min(...q.map(v=>pos[3*v+c]))),at(Math.max(...q.map(v=>pos[3*v+c])))])
+  for(let a=x[0];a<=x[1];a++)for(let b=y[0];b<=y[1];b++)for(let c=z[0];c<=z[1];c++){const k=key(a,b,c);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
+ }
+ // Covered: looking out from the skin, straight and slanted four ways, the
+ // shirt is in the way within 9 cm more often than not (straight out alone
+ // slips past it at the armpit), or the skin stands out through it a little.
+ const o=V(),d=V(),e=V(),f=V(),h=V(),s=V(),deep=new Float32Array(n)
+ let over=0,gap=0
+ const up=V(),t1=V(),t2=V()
+ const out=new Float32Array(n)
+ const hits=i=>{
+  const a=index[i]*3
+  s.fromArray(pos,a);e.fromArray(pos,index[i+1]*3).sub(s);f.fromArray(pos,index[i+2]*3).sub(s)
+  h.crossVectors(d,f);const det=e.dot(h);if(Math.abs(det)<1e-12)return false
+  s.subVectors(o,s);const u=s.dot(h)/det;if(u<0||u>1)return false
+  s.cross(e);const v=d.dot(s)/det,l=f.dot(s)/det
+  if(v<0||u+v>1||l<-.025||l>.09)return false
+  gap=l;over=index[u>v?u>1-u-v?i+1:i:v>1-u-v?i+2:i];return true
+ }
+ for(let i=0;i<n;i++){
+  if(cloth[i])continue
+  o.fromArray(pos,3*i);up.fromArray(normal,3*i).normalize()
+  t1.set(up.y,up.z,up.x).cross(up).normalize();t2.crossVectors(up,t1)
+  let seen=0,by=-1,straight=0
+  for(let way=0;way<5&&seen<3&&way-seen<3;way++){
+   d.copy(up);if(way)d.addScaledVector(way<3?t1:t2,way%2?.8:-.8).normalize()
+   let last=NaN,found=false
+   for(let l=-.02;l<=.09&&!found;l+=.02){
+    const k=key(at(o.x+d.x*l),at(o.y+d.y*l),at(o.z+d.z*l))
+    found=k!==last&&!!grid.get(last=k)?.some(hits)
+   }
+   if(found){seen++;if(by<0)by=over;if(!way)straight=Math.max(0,.006-gap)}
+  }
+  if(seen<3)continue
+  deep[i]=1;out[i]=straight;for(let c=0;c<4;c++){bi[4*i+c]=bi[4*by+c];bw[4*i+c]=bw[4*by+c]}
+ }
+ // In the fold of the armpit the look out misses the shirt. A patch smaller
+ // than a hand with covered skin all round it is covered too.
+ const one=new Map(),same=new Int32Array(n),up1=new Int32Array(n),find=i=>{while(up1[i]!==i)i=up1[i]=up1[up1[i]];return i}
+ for(let i=0;i<n;i++){const k=Math.round(pos[3*i]*1e4)+','+Math.round(pos[3*i+1]*1e4)+','+Math.round(pos[3*i+2]*1e4)+(cloth[i]?'c':'');if(!one.has(k))one.set(k,i);same[i]=up1[i]=one.get(k)}
+ const bare=i=>!cloth[i]&&!deep[i],rim=new Set()
+ for(let i=0;i<index.length;i+=3)for(let e=0;e<3;e++){
+  const p=index[i+e],q=index[i+(e+1)%3]
+  if(bare(p)&&bare(q))up1[find(same[p])]=find(same[q])
+ }
+ for(let i=0;i<index.length;i+=3)for(let e=0;e<6;e++){const p=index[i+e%3],q=index[i+(e+(e<3?1:2))%3];if(bare(p)&&deep[q])rim.add(find(same[p]))}
+ const box=new Map()
+ for(let i=0;i<n;i++)if(bare(i)){const r=find(same[i]);if(!rim.has(r))continue
+  const b=box.get(r)||[9,9,9,-9,-9,-9];for(let c=0;c<3;c++){b[c]=Math.min(b[c],pos[3*i+c]);b[c+3]=Math.max(b[c+3],pos[3*i+c])}box.set(r,b)}
+ const patch=[];for(let i=0;i<n;i++)if(bare(i)){const b=box.get(find(same[i]));if(b&&Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])<.14)patch.push(i)}
+ for(const i of patch)deep[i]=1
+ // Past the hem the skin takes up its own bend again over a few centimetres.
+ const past=new Float32Array(n).fill(1),from=new Int32Array(n).fill(-1)
+ for(let i=0;i<n;i++)if(deep[i]){past[i]=0;from[i]=i}
+ for(let pass=0,more=true;more&&pass<8;pass++){
+  more=false
+  for(let i=0;i<index.length;i+=3)for(let e=0;e<6;e++){
+   const p=index[i+e%3],q=index[i+(e+(e<3?1:2))%3];if(cloth[p]||cloth[q]||past[p]>.055)continue
+   const l=past[p]+Math.hypot(pos[3*p]-pos[3*q],pos[3*p+1]-pos[3*q+1],pos[3*p+2]-pos[3*q+2])
+   if(l<past[q]-1e-6){past[q]=l;from[q]=from[p];more=true}
+  }
+ }
+ const share=new Float32Array(names.length+2)
+ for(let i=0;i<n;i++)if(from[i]>=0&&from[i]!==i&&past[i]<.055){
+  const k=1-smooth(past[i]/.055),j=4*from[i],b=4*i;share.fill(0)
+  for(let c=0;c<4;c++){share[bi[b+c]]+=(1-k)*bw[b+c];share[bi[j+c]]+=k*bw[j+c]}
+  let sum=0;const top=[];for(let c=0;c<4;c++){let m=0;for(let x=1;x<share.length;x++)if(share[x]>share[m])m=x;top.push([m,share[m]]);sum+=share[m];share[m]=0}
+  let left=255;top.forEach(([m,w],c)=>{const v=c<3?Math.min(left,Math.round(w/sum*255)):0;bi[b+c]=m;bw[b+c]=v;left-=v});bw[b]+=left
+ }
+ // How far under: along the skin to the nearest place that is not covered.
+ for(let pass=0,more=true;more&&pass<24;pass++){
+  more=false
+  for(let i=0;i<index.length;i+=3)for(let e=0;e<3;e++){
+   const p=index[i+e],q=index[i+(e+1)%3],l=Math.hypot(pos[3*p]-pos[3*q],pos[3*p+1]-pos[3*q+1],pos[3*p+2]-pos[3*q+2])
+   if(deep[p]>deep[q]+l+1e-6){deep[p]=deep[q]+l;more=true}
+   if(deep[q]>deep[p]+l+1e-6){deep[q]=deep[p]+l;more=true}
+  }
+ }
+ const keep=[]
+ for(let i=0;i<index.length;i+=3)if(Math.min(deep[index[i]],deep[index[i+1]],deep[index[i+2]])<.008)keep.push(index[i],index[i+1],index[i+2])
+ for(let i=0;i<n;i++)if(deep[i]){const k=Math.max(out[i],.01*smooth(deep[i]/.02))/127;for(let c=0;c<3;c++)pos[3*i+c]-=k*normal[3*i+c]}
+ return keep
 }
 // A higher resolution shell may use the same bind rig and animated joints.
 export function unpackPerson(v,raw,rig=v){
@@ -86,7 +181,8 @@ export function unpackPerson(v,raw,rig=v){
  const ao=take(Uint8Array,n),rgb=new Uint8Array(n*3)
  for(let i=0;i<n;i++)rgb.fill(ao[i],3*i,3*i+3)
  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
- g.setAttribute('cloth',new T.BufferAttribute(take(Uint8Array,n).slice(),1))
+ const cloth=take(Uint8Array,n).slice()
+ g.setAttribute('cloth',new T.BufferAttribute(cloth,1))
  if(v.expressions){
   g.morphTargetsRelative=true
   g.morphAttributes.position=Array.from({length:v.expressions},()=>{
@@ -99,7 +195,7 @@ export function unpackPerson(v,raw,rig=v){
  g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
  g.setAttribute('skinIndex',new T.BufferAttribute(bi,4))
  g.setAttribute('skinWeight',new T.BufferAttribute(bw,4,true))
- g.setIndex(new T.BufferAttribute(idx,1))
+ g.setIndex(tuck(pos,nq,cloth,idx,bi,bw));addLevels(g,crowdCells)
  eyelids(g,pos)
  g.computeBoundingSphere();g.boundingSphere.radius*=1.35
  return g
@@ -212,7 +308,7 @@ export class Person{
   this.stance=-Math.atan2(ft.x-th.x-.03,th.y-ft.y)
   this.mesh=new T.SkinnedMesh(variantGeometry(k),variantMaterial(k))
   this.lids=lidFrames.get(this.mesh.geometry)
-  this.mesh.castShadow=this.mesh.receiveShadow=true
+  this.mesh.castShadow=this.mesh.receiveShadow=true;levelled(this.mesh,crowdFar)
   this.root.add(this.mesh)
   const rootPos=this.root.position.clone(),rootQ=this.root.quaternion.clone(),parent=this.root.parent
   parent?.remove(this.root)
@@ -242,7 +338,7 @@ export class Person{
  // First-person inspection uses the same uniform, skin, wrist and fingers.
  // Share vertex data but draw just the right arm, cutting inside the sleeve.
  armOnly(){
-  const src=this.mesh.geometry,g=new T.BufferGeometry(),ix=src.index.array
+  const src=this.mesh.geometry,g=new T.BufferGeometry(),ix=finest(src)
   for(const [key,value] of Object.entries(src.attributes))g.setAttribute(key,value)
   const keep=[],skin=src.attributes.skinIndex,x=src.attributes.position
   const arm=i=>{
@@ -667,7 +763,11 @@ export function crewPose(person,p,t){
  const legs={},arms={},shoulderY=person.rest[6].y
  for(const k of ['L','R']){
   const d=side[k],w=d*swing
-  legs[k]={thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
+  // Standing, both shoes stay flat on the floor whatever the hips do, one
+  // half a step ahead when leaning to a seat.
+  const r=person.at('foot.'+k)
+  legs[k]=!stride?{foot:V(d*(.1*s+.02+.025*reach),r.y,r.z+(atSeat?d*.075+.01:.02*d)*reach),knee:V(d*.14,0,1),sole:[0,d*.15]}:
+   {thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
   const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
   arms[k]={swing:-.16*d*swing*stride,out:.02}
   if(reach>0){
@@ -711,7 +811,7 @@ export function crewPose(person,p,t){
    elbow:V(d*(.45+.48*u),-.25,-.85+.66*u),fingers:blendHands('relaxed',shape,smooth((u-.1)*1.45))}
  }
  const breath=idle(t,person.variant)
- person.pose({...breath,hips,pitch,lean:(atSeat?.3:.45)*reach+.08*belt,twist:signal?0:-.12*swing*stride+breath.twist,
+ person.pose({...breath,hips,pitch,lean:(atSeat?.3:.45)*reach+.08*belt,twist:(p.twist||0)+(signal?0:-.12*swing*stride+breath.twist),
   look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:.25*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}

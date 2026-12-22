@@ -28,6 +28,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
+import {fuse} from '../../engine/lod.js'
 import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
@@ -128,6 +129,7 @@ export function view(canvas){
    list.forEach((o,i)=>{m.setMatrixAt(i,inverse.clone().multiply(o.matrixWorld));o.removeFromParent()})
    m.computeBoundingSphere();root.add(m)
   }
+  fuse(root)
  }
  let seed=19
  const rnd=()=>(seed=seed*16807%2147483647)/2147483647
@@ -252,14 +254,14 @@ export function view(canvas){
  }
  for(let i=0;i<120;i++){const t=i/120*pi*2;flora.crown(Math.cos(t)*260,-14,Math.sin(t)*220,34,30,30,260,14,[.62,.8,.52])}
  for(let i=0;i<12;i++)flora.bush(-50+i*2.2,.5,-19.5,1.4,.8,1)
- flora.build(world)
+ flora.build(world,{tile:50})
 
  // ---- The track, its equipment, the decks and the lift: trackwork.js.
  const tw=trackwork({world,M,B,beam,batch,canvasTex,weather})
  const lanterns=tw.lanterns
  // The transfer panel rides with the section; its operator on the deck.
  const tpanel=makeTransferPanel()
- tpanel.root.scale.setScalar(.001);tpanel.root.rotation.y=pi;tpanel.root.position.set(transferSpot.x,transferSpot.y,transferSpot.z);tw.section.add(tpanel.root)
+ tpanel.root.scale.setScalar(.001);tpanel.root.rotation.y=pi;tpanel.root.position.set(transferSpot.x,transferSpot.y,transferSpot.z);tw.section.add(tpanel.root);fuse(tpanel.root)
 
  // ---- Station: a low shed across the track. Its size is the OpenStreetMap
  // footprint; the stills give the rest: the ridge across the track with the
@@ -525,7 +527,7 @@ export function view(canvas){
    const hub=new T.Mesh(new T.CylinderGeometry(.12,.12,.16,12),cage);fan.add(hub)
    const blades=new T.Group();fan.add(blades)
    for(let k=0;k<3;k++){const b=new T.Mesh(box,M(0x1e1c1b,.6,.2,null));b.scale.set(.62,.012,.16);b.position.set(Math.cos(k/3*pi*2)*.37,-.04,Math.sin(k/3*pi*2)*.37);b.rotation.set(.16,-k/3*pi*2,0,'YXZ');blades.add(b)}
-   fans.push(blades)
+   blades.userData.keep=true;fans.push(blades)
   }
   for(const x of [sx0+2.4,sx1-2.2])for(const z of [-3.6,3.2]){const lamp=new T.PointLight(0xffc887,4.5,8,1.6);lamp.position.set(x,deckTop+2.1,z);g.add(lamp);washLights.push(lamp)}
  }
@@ -748,7 +750,7 @@ export function view(canvas){
   top.rotation.x=-(pi/2-.43)
   top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
   B(desk,cab,0,P+.86,-.24,1.0,.06,.12)
-  g.userData.consoleTop=top
+  g.userData.consoleTop=top;top.userData.keep=true
   cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam})
   const lamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp)
  }
@@ -865,7 +867,7 @@ export function view(canvas){
  // ab800t.js): a red mushroom E-stop on its round yellow legend over a green
  // illuminated jumbo mushroom ENABLE; the back load panel also has the AIR
  // GATES selector. Box size and legends are estimates.
- const panelParts={}
+ const panelParts={},small=[]
  {
   const g=new T.Group();stationGroup.add(g)
   const boxM=M(0x9a9da0,.42,.45,null),lidM=M(0xa9acaf,.4,.45,null),screwM=M(0xd4d6d8,.3,.8,null),conduit=M(0x8b8e90,.4,.7,null)
@@ -902,6 +904,7 @@ export function view(canvas){
     knob=operator(box,{type:'selector',y:-.228,scale:.001})
    }
    panelParts[id]={estop,enable,knob}
+   for(const q of [estop,enable,knob])if(q)small.push({g:q.base,within:18})
   }
  }
  // ---- The train check screen, high on the back wall of the exit side above
@@ -1009,6 +1012,13 @@ export function view(canvas){
   batch(g)
  }
 
+ // What stands still in the station, joined by material; each gate and door
+ // leaf by itself.
+ const door=stationGroup.children.find(c=>c.userData.door).userData.door
+ for(const g of [...gates,exitGate,door,...gateLeaves.map(q=>q.leaf),...leaves.map(q=>q.leaf)]){fuse(g,{all:true});g.userData.keep=true}
+ for(const g of [...stationGroup.children])if(g.isGroup&&!g.userData.keep)fuse(g)
+ fuse(stationGroup,{deep:false})
+
  // ---- The course beyond the drop: coursework.js.
  const cw=coursework({world,M,B,beam,batch,canvasTex,tw})
 
@@ -1099,7 +1109,7 @@ export function view(canvas){
  }
 
  // ---- Drawing.
- let exitOpen=0,doorOpen=0
+ let exitOpen=0,doorOpen=0,shadowDue=false,shadowMode=''
  const focus=V(),ridgeTop=building.ridge
  let adapt=1
  function draw(s,role,ui={}){
@@ -1149,7 +1159,6 @@ export function view(canvas){
   }
   // Gates.
   gates.forEach((g,i)=>g.rotation.y=-smooth(s.gates[i])*1.5)
-  const door=stationGroup.children.find(c=>c.userData.door)?.userData.door
   // Trains.
   const detail=[1,1.2,1.5,1.85][post.level]
   cast.begin()
@@ -1176,7 +1185,7 @@ export function view(canvas){
    const e=station.exitGate,by=[...s.walkers,s.op,...s.crews].some(p=>Math.abs(p.x-e.x)<.75&&p.z>station.fenceZ-1&&p.z<station.fenceZ+.7)
    exitOpen+=((by?1:0)-exitOpen)*(1-Math.exp(-ms/(by?160:420)));exitGate.rotation.y=-1.35*smooth(exitOpen)
    const at=booth.x0,through=Math.abs(s.op.x-at)<.85&&Math.abs(s.op.z-(booth.z0+.6))<.7
-   doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?170:500)));if(door)door.rotation.y=-1.5*smooth(doorOpen)
+   doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?170:500)));door.rotation.y=-1.5*smooth(doorOpen)
   }
   cast.draw(s,t,{mode,trains,ui})
   // Cubbies: guests' bags.
@@ -1188,6 +1197,12 @@ export function view(canvas){
   if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(p[0],Math.max(6,p[1]*.6),p[2]),62)}
   else followShadow(sun,wide?V(cam.position.x*.3,10,0):V(cam.position.x-2,cam.position.y,cam.position.z),wide?90:26)
   sun.position.copy(sun.target.position).addScaledVector(sunlight,160)
+  // The sun's shadows every second frame, unless the view itself is racing
+  // along or has just changed.
+  shadowDue=mode!==shadowMode||mode==='follow'||mode==='pov'||steady||!shadowDue;shadowMode=mode
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=shadowDue
+  // Buttons and engraving nobody could make out from here.
+  for(const q of small)q.g.visible=cam.position.distanceTo(q.g.getWorldPosition(focus))<q.within
   post.render(ms,now/1000)
  }
  // Bags in the cubbies, one per stored item.

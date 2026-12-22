@@ -83,7 +83,9 @@ export function foliage(){
   const size=Math.max(.3,Math.min(rx,ry,rz)*.95),area=4*Math.PI*(rx*ry+ry*rz+rx*rz)/3
   crown(x,y,z,rx,ry,rz,Math.max(14,Math.min(160,Math.round(area*3/(size*size)))),size,tint)
  }
- function build(parent){
+ // tile: split the leaves into squares this wide, so only the ones in view (or
+ // in the sun's shadow) are drawn.
+ function build(parent,{tile=0}={}){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
   geo.setAttribute('normal',new T.Float32BufferAttribute(N,3))
@@ -102,10 +104,22 @@ export function foliage(){
     .replace('#include <alphatest_fragment>','diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.);\nif(diffuseColor.a<.02)discard;')
   }
   mat.customProgramCacheKey=()=>'leaves'
-  const leaves=new T.Mesh(geo,mat)
-  leaves.castShadow=leaves.receiveShadow=true;leaves.userData.noAO=true
-  leaves.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide})
-  parent.add(leaves)
+  const shade=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.45,side:T.DoubleSide})
+  const add=g=>{const leaves=new T.Mesh(g,mat);leaves.castShadow=leaves.receiveShadow=true;leaves.userData.noAO=true;leaves.customDepthMaterial=shade;parent.add(leaves)}
+  if(!tile)add(geo)
+  else{
+   const squares=new Map()
+   for(let i=0;i<I.length;i+=6){
+    const p=I[i]*3,k=Math.floor(P[p]/tile)+','+Math.floor(P[p+2]/tile)
+    if(!squares.has(k))squares.set(k,[]);squares.get(k).push(...I.slice(i,i+6))
+   }
+   for(const ix of squares.values()){
+    const g=new T.BufferGeometry(),b=new T.Box3(),v=new T.Vector3()
+    for(const [k,a] of Object.entries(geo.attributes))g.setAttribute(k,a)
+    g.setIndex(ix);for(const i of ix)b.expandByPoint(v.set(P[i*3],P[i*3+1],P[i*3+2]))
+    g.boundingBox=b;g.boundingSphere=b.getBoundingSphere(new T.Sphere());add(g)
+   }
+  }
   const trunks=new T.Mesh(mergeGeometries(wood),weather(new T.MeshStandardMaterial({color:0x4f3d2f,roughness:.95}),{scale:2.5,amount:.18,streak:.2,rough:.05}))
   trunks.castShadow=trunks.receiveShadow=true
   parent.add(trunks)

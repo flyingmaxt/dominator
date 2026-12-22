@@ -148,7 +148,7 @@ const pad=(p,mat,x,y,z,w,h,d,r)=>{const k=[w,h,d,r].join();if(!rounds.has(k))rou
 export function operator(parent,{type,x=0,y=0,scale=1,keyIn=true,pullRing=false,color='green'}){
  const m=materials()
  const base=new T.Group();base.position.set(x,y,0);base.scale.setScalar(scale);parent.add(base)
- const head=new T.Group();base.add(head)
+ const head=new T.Group();head.userData.keep=true;base.add(head)
  const lathe=(p,mat,...points)=>add(p,turned(points),mat)
  const cap=(p,mat,r,z)=>add(p,disc,mat,0,0,z,r,r,1)
  let lensFace=null,mats=null,depth=27,travel=-3

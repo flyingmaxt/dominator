@@ -25,6 +25,12 @@ for(const [i,v] of variants.entries()){
   assert.ok(skinIndex.getW(j)<f.mesh.skeleton.bones.length)
  }
  if(v.role==='crew'){
+  // Leaning to a seat, pulling the belt or standing: shoes on the floor.
+  for(const p of [{reach:1,seat:2},{reach:1,seat:2,beltPull:1,barPull:1},{reach:.6,seat:0},{seat:-1}]){
+   const g=new Person(i),y=side=>{const q=new Vector3();g.mesh.skeleton.bones.find(b=>b.name==='foot.'+side).getWorldPosition(q);return q.y}
+   crewPose(g,p,3);crewPose(g,p,4);g.root.updateMatrixWorld(true)
+   for(const side of ['L','R'])assert.ok(Math.abs(y(side)-g.at('foot.'+side).y)<.012,'shoe off the floor: '+(y(side)-g.at('foot.'+side).y).toFixed(3))
+  }
   for(const signal of ['clear','lock','release','stop']){
    let last
    f.transition=null

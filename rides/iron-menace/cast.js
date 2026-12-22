@@ -121,7 +121,14 @@ export function makeCast({world,cam,post,panel,panelY,transfer}){
   f.root.visible=!hidden;dress(f,undefined,away(c.x,y,c.z))
   const booth=Math.atan2(station.console.x-c.x,station.console.z-c.z)
   const press=hold?{id:hold,button:'enable'}:a?.kind==='panel'?a:null
-  const facing=hold?station.panels[hold].watch:a?c.heading:c.signal&&!c.path.length?booth:c.heading
+  // Holding ENABLE they stand side-on, the button at arm's length beside them,
+  // and turn their head and shoulders to what they watch.
+  let turned=0,side=0
+  if(hold){
+   const q=station.panels[hold],to=Math.atan2(q.at.x-c.x,q.at.z-c.z),d=turn(to,q.watch)
+   side=to+Math.sign(d)*Math.min(Math.abs(d),1.62);turned=turn(side,q.watch)
+  }
+  const facing=hold?side:a?c.heading:c.signal&&!c.path.length?booth:c.heading
   const m=motion(f,c.x,c.z,t,facing,9)
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
@@ -131,7 +138,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer}){
    const at=station.panels[press.id].at,out=press.id.startsWith('front')?-.045:.045
    f.root.updateWorldMatrix(true,false)
    o.pressAt=local(f,V(at.x+out,P+panelY+(press.button==='estop'?.09:press.button==='enable'?-.06:-.228),at.z))
-   o.look=hold?e.look*.35:.2*Math.sign(o.pressAt.x)
+   if(hold){o.twist=Math.max(-.32,Math.min(.32,turned*.35));o.look=Math.max(-1.05,Math.min(1.05,turned-.8*o.twist))+e.look*.2}else o.look=.2*Math.sign(o.pressAt.x)
    crewPose(f,o,t);return
   }
   if(a?.kind==='check'){

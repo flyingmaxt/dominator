@@ -5,6 +5,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {Person,lookFor} from '../../engine/people.js'
+import {finest} from '../../engine/lod.js'
 import {guides} from './motion.js'
 import {logo} from './artwork.js'
 const pi=Math.PI,V=(...v)=>new T.Vector3(...v)
@@ -249,7 +250,7 @@ export function riderBody(fig){
  if(firstPerson.has(src))return firstPerson.get(src)
  const g=new T.BufferGeometry()
  for(const [key,a] of Object.entries(src.attributes))g.setAttribute(key,a)
- const ix=src.index.array,bones=src.attributes.skinIndex,weights=src.attributes.skinWeight
+ const ix=finest(src),bones=src.attributes.skinIndex,weights=src.attributes.skinWeight
  const remove=new Uint8Array(bones.count),keep=[]
  const neck=fig.mesh.skeleton.bones.findIndex(b=>b.name==='neck')
  const head=fig.mesh.skeleton.bones.findIndex(b=>b.name==='head')

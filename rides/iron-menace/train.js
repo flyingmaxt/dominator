@@ -17,6 +17,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
+import {indexed,addLevels,levelled,fuse} from '../../engine/lod.js'
 import {CARS,SEATS,seatZ,CAR} from './track.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
@@ -272,7 +273,9 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  // Grab bars between neighbouring seats, behind the backs.
  const barG=pipe([[.2,1.262,.05],[.212,1.245,-.012],[.25,1.236,-.03],[.31,1.234,-.032],[.37,1.236,-.03],[.408,1.245,-.012],[.42,1.262,.05]],.0125,26,8)
  row.set(barM,[]);for(let i=0;i<SEATS-1;i++)row.get(barM).push([barG,seatOf(i+1)])
- const rowGeo=[...row].map(([m,parts])=>[m,merged(parts)])
+ // Coarser versions serve from 11 and 28 m, and for shadows.
+ const cells=[.02,.055],far=[11,28],fine=parts=>addLevels(indexed(merged(parts)),cells)
+ const rowGeo=[...row].map(([m,parts])=>[m,fine(parts)])
 
  // ---- The restraint, merged by material.
  const {body:bibG,seam:seamG}=bib(),vest=new Map(),part=(m,g,matrix)=>{if(!vest.has(m))vest.set(m,[]);vest.get(m).push([g,matrix])}
@@ -287,19 +290,22 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  part(padM,new RoundedBoxGeometry(.066,.032,.074,3,.009),place(buckleAt.x,buckleAt.y,buckleAt.z,.3))
  part(padM,new RoundedBoxGeometry(.046,.01,.04,2,.004),place(buckleAt.x,buckleAt.y+.019,buckleAt.z-.006,.3))
  part(metalM,new T.CylinderGeometry(.006,.006,.056,10),place(buckleAt.x,buckleAt.y-.002,buckleAt.z+.04,0,0,pi/2))
- const vestGeo=[...vest].map(([m,parts])=>[m,merged(parts)])
+ const vestGeo=[...vest].map(([m,parts])=>[m,fine(parts)])
 
  // ---- The belt: webbing from the bracket to its tongue, redrawn when it
  // or the restraint moves. pose: q 0 lying on the seat, 1 in the buckle.
  const RIB=16,half=.0235,axis=V(1,0,0),curve=new T.CatmullRomCurve3([V(),V(),V(),V(),V()],false,'centripetal'),tmp=V(),tan=V()
- function makeBelt(){
-  const g=new T.BufferGeometry(),idx=[]
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array((RIB+1)*4*3),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array((RIB+1)*4*3),3))
-  for(let i=0;i<RIB;i++){const a=i*4;idx.push(a,a+1,a+4,a+1,a+5,a+4,a+2,a+6,a+3,a+3,a+6,a+7)}
-  g.setIndex(idx)
-  const web=new T.Mesh(g,seatM);web.frustumCulled=false;web.castShadow=true
-  const tongue=new T.Mesh(tongueG,metalM)
-  return {web,tongue,key:''}
+ // A car's seven belts are one shape, in the car's own axes (a seat faces
+ // +x: its z is the car's x, its x the car's -z).
+ function makeBelts(car,reach){
+  const g=new T.BufferGeometry(),idx=[],n=(RIB+1)*4
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(SEATS*n*3),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(SEATS*n*3),3))
+  for(let k=0;k<SEATS;k++)for(let i=0;i<RIB;i++){const a=k*n+i*4;idx.push(a,a+1,a+4,a+1,a+5,a+4,a+2,a+6,a+3,a+3,a+6,a+7)}
+  g.setIndex(idx);g.boundingSphere=reach
+  const web=new T.Mesh(g,seatM);web.castShadow=true
+  const tongues=new T.InstancedMesh(tongueG,metalM,SEATS);tongues.boundingSphere=reach
+  car.add(web,tongues)
+  return Array.from({length:SEATS},(_,k)=>({web,tongues,k,from:k*n,key:''}))
  }
  const tongueG=merged([[new T.BoxGeometry(.05,.012,.03),place(0,0,-.004)],[new T.BoxGeometry(.034,.004,.034),place(0,0,.026)]])
  function poseBelt(b,q,turn,tug){
@@ -312,14 +318,15 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
   p[1].z+=.012*e;for(const [k,f] of [[4,.12],[3,.12],[2,.08],[1,.03]])p[k].z+=f*arc
   p[4].y+=.05*arc;p[1].z+=tug*.03;p[2].z+=tug*.045;p[3].z+=tug*.03
   curve.updateArcLengths()
-  const P=b.web.geometry.attributes.position,Nn=b.web.geometry.attributes.normal
+  const P=b.web.geometry.attributes.position,Nn=b.web.geometry.attributes.normal,z0=seatZ(b.k)
   for(let i=0;i<=RIB;i++){
    curve.getPoint(i/RIB,tmp);curve.getTangent(i/RIB,tan)
-   const ny=-tan.z,nz=tan.y,l=Math.hypot(ny,nz)||1,s=q>.5||i<RIB*.35?1:1,oy=s*ny/l*.0022,oz=s*nz/l*.0022
-   for(let k=0;k<4;k++){const f=k<2?1:-1;P.setXYZ(i*4+k,k%2?half:-half,tmp.y+f*oy,tmp.z+f*oz);Nn.setXYZ(i*4+k,0,f*ny/l,f*nz/l)}
+   const ny=-tan.z,nz=tan.y,l=Math.hypot(ny,nz)||1,oy=ny/l*.0022,oz=nz/l*.0022
+   for(let k=0;k<4;k++){const f=k<2?1:-1,j=b.from+i*4+k;P.setXYZ(j,seatX+tmp.z+f*oz,seatY+tmp.y+f*oy,z0-(k%2?half:-half));Nn.setXYZ(j,f*nz/l,f*ny/l,0)}
   }
   P.needsUpdate=Nn.needsUpdate=true
-  curve.getPoint(1,b.tongue.position);curve.getTangent(1,tan);b.tongue.rotation.x=Math.atan2(-tan.y,tan.z)
+  curve.getPoint(1,tmp);curve.getTangent(1,tan)
+  b.tongues.setMatrixAt(b.k,seatOf(b.k).multiply(place(tmp.x,tmp.y,tmp.z,Math.atan2(-tan.y,tan.z))));b.tongues.instanceMatrix.needsUpdate=true
  }
 
  // ---- The yellow wing behind each side of a row: a sharp-edged sheet, low
@@ -426,14 +433,18 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
     B(car,chassisM,beamR-.1,floorLocal+.02,0,.16,.46,.24);B(car,chassisM,beamR-.12,floorLocal-.32,0,.2,.2,.5)
     for(const side of [-1,1]){const b=new T.Mesh(new T.CylinderGeometry(.06,.07,.14,18),chassisM);b.rotation.z=pi/2;b.position.set(beamR-.24,floorLocal-.32,side*.09);car.add(b)}
    }
-   for(const [m,g] of rowGeo){const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;car.add(o)}
+   fuse(car)
+   for(const [m,g] of rowGeo){const o=levelled(new T.Mesh(g,m),far);o.castShadow=o.receiveShadow=true;car.add(o)}
+   const reach=new T.Sphere(V(seatX,seatY+1.1,0),2.7),belts=makeBelts(car,reach)
+   const vests=vestGeo.map(([m,g])=>{const o=levelled(new T.InstancedMesh(g,m,SEATS),far);o.castShadow=o.receiveShadow=true;o.boundingSphere=reach;car.add(o);return o})
    const seats=[]
    for(let i=0;i<SEATS;i++){
     const seat=new T.Group();seat.position.set(seatX,seatY,seatZ(i));seat.rotation.y=pi/2;car.add(seat)
-    const v=new T.Group();v.position.copy(hinge);seat.add(v)
-    for(const [m,g] of vestGeo){const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;v.add(o)}
-    const belt=makeBelt();seat.add(belt.web,belt.tongue)
-    seats.push({seat,vest:v,belt,pose(turn,x){v.rotation.x=turn;poseBelt(belt,x.belt??(x.buckled?1:0),turn,x.tug||0)}})
+    let was=null
+    seats.push({seat,pose(turn,x){
+     if(turn!==was){was=turn;const m=seatOf(i).multiply(place(hinge.x,hinge.y,hinge.z,turn));for(const o of vests){o.setMatrixAt(i,m);o.instanceMatrix.needsUpdate=true}}
+     poseBelt(belts[i],x.belt??(x.buckled?1:0),turn,x.tug||0)
+    }})
    }
    cars.push({car,seats})
   }

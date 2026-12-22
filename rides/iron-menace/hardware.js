@@ -189,7 +189,7 @@ export function hardwareSet(root){
  const shapes=new Map(),shape=(k,make)=>{if(!shapes.has(k))shapes.set(k,make());return shapes.get(k)}
  function add(c,x,y,k){
   const still=(m,g)=>{if(!fixed.has(m))fixed.set(m,[]);fixed.get(m).push(plain(g.clone()).translate(x,y,0))}
-  const head=new T.Group();head.position.set(x,y,0);root.add(head);head.userData.control=c
+  const head=new T.Group();head.position.set(x,y,0);root.add(head);head.userData.control=c;head.userData.keep=true
   const part=(m,g)=>{const o=new T.Mesh(g,m);head.add(o);return o}
   const op={head,travel:0,lamps:[]}
   const lamp=(mesh,off,on)=>op.lamps.push({mesh,off,on})

@@ -70,10 +70,10 @@ export const station={
  // the rear pair toward the operator's panel so the booth can see them, the
  // front pair toward the back of the station.
  panels:{
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-2.97},spot:{x:3.2,z:-2.85},face:Math.PI/2,watch:-.9},
-  backLoad:{side:0,name:'BACK LOAD',at:{x:-5.385,z:-3.05},spot:{x:-4.95,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:3.06,z:2.83},face:Math.PI/2,watch:-2.24},
-  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-5.385,z:3.05},spot:{x:-4.95,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-2.97},spot:{x:3.05,z:-2.85},face:Math.PI/2,watch:-.9},
+  backLoad:{side:0,name:'BACK LOAD',at:{x:-5.385,z:-3.05},spot:{x:-4.8,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
+  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:2.91,z:2.83},face:Math.PI/2,watch:-2.24},
+  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-5.385,z:3.05},spot:{x:-4.8,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}
  },
 }
 export const panelIds=Object.keys(station.panels)

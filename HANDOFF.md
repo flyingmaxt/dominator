@@ -17,6 +17,11 @@ This supersedes the next section wherever they differ. Trains now run a closed c
 - **Checks.** `iron-menace-tests.mjs` covers the circuit (closure, smoothness, length, speed, forces, inversions, clearance of track, supports and buildings), the guest and fault handling, the hand signals and walking. In Chromium: the operator and attendant flows with real keys, every sound clip decoding and playing, and the front-row view beside the video at 22 moments.
 
 Open: heights of the course's elements (a few metres either way), real support positions, station interior dimensions, the real queue route, the exit passage and stairs, how the four attendants split the rows, a playable exit attendant, multiplayer.
+- **Drawing load.** `engine/lod.js` is new and shared. `addLevels(geometry, cells)` stores two coarser triangle lists behind the full one in the same index; `levelled(mesh, far)` picks one per drawing by the distance to the camera that draws it (a CCTV lens sets `userData.far`). `finest(geometry)` returns the full shape's own triangles: use it instead of `geometry.index` for anything that reads a body or a seat. `fuse(root)` joins still meshes that share a material.
+  - **Rule:** anything that moves, changes material or is hidden on its own must have `userData.keep=true` before `fuse` or `batch` runs, or it freezes in place.
+  - The Iron Menace shadow map refreshes every second frame, except in the moving views and on a change of view.
+  - Cost measured at quality high (draw calls / thousand triangles): booth 1439/1968 to 742/1332, lift 2385/2916 to 1140/1040, follow 2091/2446 to 982/1006, off-ride 2347/1881 to 1135/922; the shadow pass went from about 1100/2300 every frame to about 450–620/420–620 every second frame. Frame rate on a real graphics card has not been measured.
+- **People, later fixes (all rides).** `tuck` in `engine/people.js` drops skin well under the shirt and binds the skin near a hem to the cloth above it, so no skin shows through a sleeve on a raised or bent arm. `crewPose` keeps both feet flat when nobody is walking. `appearance.js` unpacks the close-up bodies one by one behind the start menu. At ENABLE an attendant stands side-on to the panel, thumb overhead, and turns the head to what they watch (`cast.js`).
 
 ## Earlier in this session — Iron Menace, the fourth ride (station, lift and brake run)
 

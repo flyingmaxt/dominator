@@ -5,11 +5,19 @@ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {unpackPerson,variants} from './people.js'
 import {portraits} from '../people/portraits-data.js'
 
-const models=[],outfits=new Map(),worn=new WeakMap()
+const models=[],shapes=[],outfits=new Map(),worn=new WeakMap()
+const shape=k=>shapes[k]??=unpackPerson(portraits[k],gunzipSync(Uint8Array.from(atob(portraits[k].bin),c=>c.charCodeAt(0))),variants[k])
+// Unpacking one close-up body takes a tenth of a second. Do them one by one
+// while the start menu is up, not when the player first walks up to someone.
+let warming=typeof document==='undefined'
+function warm(){
+ warming=true
+ const next=[14,15,...portraits.keys()].find(k=>portraits[k]&&!shapes[k])
+ if(next!=null){shape(next);setTimeout(warm,60)}
+}
 function model(k){
  if(models[k])return models[k]
- const v=portraits[k],bytes=Uint8Array.from(atob(v.bin),c=>c.charCodeAt(0))
- const geometry=unpackPerson(v,gunzipSync(bytes),variants[k])
+ const v=portraits[k],geometry=shape(k)
  const map=new T.TextureLoader().load(v.atlas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const material=new T.MeshStandardMaterial({map,roughness:.78,vertexColors:true,alphaTest:.41,side:T.DoubleSide})
@@ -25,6 +33,7 @@ const painted=[[214,60,52],[36,36,40],[240,240,236],[232,186,60],[38,64,120],[70
 const mixed=n=>{n=Math.imul(n^n>>>15,0x2c1b3c6d);n=Math.imul(n^n>>>12,0x297a2d39);return (n^n>>>15)>>>0}
 export const shirtOf=(id,variant)=>painted[variant]?1+mixed(id*2654435761+11|0)%shirts.length:0
 export function dress(f,id,distance=0){
+ if(!warming){warming=true;setTimeout(warm,300)}
  const prev=worn.get(f.mesh)
  // Hysteresis avoids flickering between resolutions while walking the platform.
  const m=distance<(prev?.near?8:6.5)?model(f.variant):null

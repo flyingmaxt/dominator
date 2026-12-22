@@ -550,6 +550,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   for(const x of [-8.75,-7.8])for(let i=0;i<5;i++)hang.push(cy(.01,.6,'y',x-.14+i*.07,deckY-.3,deckOut+.2,5))
   merged(hang,cable,section)
  }
+ for(const o of [...finGroups,sprocket,cups,...pads.flat().map(p=>p.pad),...pins.map(p=>p.pin),...hooks.map(h=>h.h)])o.userData.keep=true
  batch(root);batch(section)
 
  // ---- Moving it.
