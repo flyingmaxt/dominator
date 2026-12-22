@@ -667,7 +667,7 @@ export function view(canvas){
  {
   const g=new T.Group();stationGroup.add(g)
   const {x0,x1,z0,z1}=booth,h=2.55
-  const glass=new T.MeshStandardMaterial({color:0x9fb8c4,roughness:.08,metalness:.1,transparent:true,opacity:.22,depthWrite:false})
+  const glass=new T.MeshStandardMaterial({color:0x7f949a,roughness:.06,metalness:.1,transparent:true,opacity:.1,depthWrite:false})
   const pane=(x,z,w,d,y0,y1)=>{const o=new T.Mesh(new T.BoxGeometry(w,y1-y0,d),glass);o.position.set(x,(y0+y1)/2,z);g.add(o)}
   const dz0=z0+.12,dz1=z0+1.04               // the door's opening
   // Paler than the shed's walls: weathered mint, streaked with rust.
@@ -1056,7 +1056,7 @@ export function view(canvas){
   if(mode==='booth'){
    // The operator's own eyes, at the desk or out on foot.
    const o=s.op,off=Math.min(1,Math.hypot(o.x-station.console.x,o.z-station.console.z)/.9)
-   aim(V(o.x,o.y+1.66,o.z+.06*(1-off)),pi+.3,-.34+.26*off,76)
+   aim(V(o.x,o.y+1.66,o.z+.16*(1-off)),pi+.26,-.43+.35*off,76)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)]
    aim(V(me.x,(me.y??P)+1.64,me.z),me.side?pi:0,-.2,74)
