@@ -271,6 +271,8 @@ export const platformMethods={
      else if(p.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack);else target=0}
      else if(!x.buckled)target=0
     }
+    // The lock is a ratchet: whoever sits down in a locked seat still pulls theirs down.
+    else if(t.phase==='station'&&p?.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack)}
     // Pushed down by an attendant, or a rider still pulling: the lock only
     // lets it come down.
     if(x.push>0){x.push-=dt;target=Math.max(target,stop)}
@@ -390,7 +392,7 @@ export const platformMethods={
   if(this.reopened)return
   // After the lock: push each vest and check the belt, then back to the
   // ENABLE: once it flashes, hold it with a thumb up to the booth.
-  const next=crewSeats(c).find(k=>!c.checked.has(k))
+  const next=crewSeats(c).find(k=>!c.checked.has(k)||st.seats[k].h<verify)
   if(next!=null)return this.reach(c,'check',next)
   const id=c.panel,at=station.panels[id].spot
   if(dist(c,at)>.12){this.walk(c,at.x,at.z,station.panels[id].face);return}
@@ -445,6 +447,8 @@ export const platformMethods={
    }
    // Still short of the verify switch, whoever is in it: another push.
    if(x.h<verify&&x.lock&&!c.player&&(a.tries??0)<4){c.action={kind:'check',k:a.k,t:0,len:1,tries:(a.tries??0)+1};return}
+   // Opened again under their hands: that was no check.
+   if(!x.lock)return
    c.checked.add(a.k);x.checked=true;this.event('check')
    if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.clickText(x)+', belt fastened.':'empty, vest down.'))
   }
@@ -509,7 +513,7 @@ export const platformMethods={
   // Someone else's E-stop at the desk: the operator finds out why before
   // pulling it out. A wall E-stop is pulled out on the platform by whoever
   // pressed it; the booth waits.
-  if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>10&&!this.activeFaults.length){this.press('estop');ai.estopAt=null;ai.wait=2}return}
+  if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>10&&!this.activeFaults.some(f=>f.needsTech||f.cause())){this.press('estop');ai.estopAt=null;ai.wait=2}return}
   if(this.estopIn)return
   if(this.latched){this.press('estopReset');ai.wait=1.5;return}
   if(this.alarms.length&&!this.activeFaults.some(f=>f.needsTech)){this.press('ack');return}
@@ -549,6 +553,8 @@ export const platformMethods={
   }
   if(!st.unlocked||!this.crews.every(c=>c.signal==='clear'))return
   if(st.seats.some(x=>!x.sensed))return
+  // Buttons already down do nothing: let go, then press them afresh.
+  if(d.dispatchL||d.dispatchR){ai.release??=this.time;return}
   if(!this.sequence&&this.dispatchReady){d.dispatchL=d.dispatchR=true;ai.release=this.time+.5;this.ai.wait=.4}
  },
  aiRelease(){if(this.role!=='operator'&&this.ai.release&&this.time>this.ai.release){this.desk.dispatchL=this.desk.dispatchR=false;this.ai.release=null}}

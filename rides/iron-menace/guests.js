@@ -174,6 +174,8 @@ export const guestMethods={
     x.p.off=true                                  // the guest unbuckles and goes
     q.close=true;return
    }
+   // Locked in again before they could get out: ask for the row once more.
+   if(x.p?.id===q.id&&x.lock){q.close=false;return}
    // The guest is out and clear, the seat's vest is pulled down: fist.
    if(x.p||this.walkers.some(w=>w.id===q.id&&w.z<2.6))return
    if(!near(spot.x,spot.z,null))return

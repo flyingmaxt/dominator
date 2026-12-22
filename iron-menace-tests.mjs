@@ -807,6 +807,32 @@ console.log('iron menace ok')
  assert(!['depart','lift'].includes(st.phase)||!st.seats.some(x=>x.p),'no loaded dispatch in a hold')
  console.log('iron menace weather ok')
 }
+// ---- Hands crossing: the booth opens or locks a row while an attendant is
+// still busy there, and the train gets away all the same.
+{
+ const at=(kind,seed)=>{const s=newShift({role:'operator',hour:12,crowd:1.3,seed,issueRate:0});s.press('rideStart')
+  assert(run(s,300,s=>{if(s.floor>.995&&s.locked&&!s.stationTrain?.unlocked)s.press('unlockAll');return s.stationTrain?.seats.filter(x=>x.p?.state==='seated'&&x.p.sitT>4).length>14&&!s.boardingNow()}),'a loaded train')
+  s.press('lockAll');return s}
+ // A seat opened in the middle of its check, and locked at once.
+ {const s=at('check',4);assert(run(s,60,s=>s.crews.some(c=>c.action?.kind==='check'&&c.action.t>.6)))
+  const k=s.crews.find(c=>c.action?.kind==='check').action.k,x=s.stationTrain.seats[k]
+  s.sel={row:Math.floor(k/7),seat:k%7};s.press('hmiEnable',true);assert(s.hmi('release'));x.buckled=false
+  run(s,1.5);assert(!x.checked,'a seat opened under their hands is not checked');s.press('lockAll');s.press('hmiEnable',false)
+  assert(run(s,120,s=>s.allEnabled),'the vest is pushed down again and the crew clears')}
+ // A guest who wants off, locked in again before they are out.
+ {const s=at('off',5),k=s.stationTrain.seats.findIndex(x=>x.p);s.stationTrain.seats[k].p.issue={kind:'fear'}
+  const open=s=>s.crews.find(c=>c.signal==='open')
+  assert(run(s,60,open),'asks for the row');const c=open(s)
+  s.sel={row:c.row,seat:null};s.press('hmiEnable',true);assert(s.hmi('release'));run(s,.3);s.press('lockAll')
+  assert(run(s,30,s=>open(s)),'asks once more');assert(s.hmi('release'))
+  assert(run(s,60,s=>s.crews.some(c=>c.signal==='fist')),'then the fist');s.press('lockAll')
+  assert(run(s,120,s=>s.allEnabled)&&s.stationTrain.seats[k].p==null,'the guest is off and the crew clears')}
+ // The simulated operator pulls the desk E-stop out again though a repaired
+ // fault still waits for its acknowledge.
+ {const s=newShift({role:'attendant',hour:12,crowd:0,seed:6});run(s,30);s.breakdown('floor');s.press('estop')
+  assert(run(s,400,s=>s.run&&!s.desk.estop&&!s.activeFaults.length),'the ride comes back')}
+ console.log('iron menace crossed hands ok')
+}
 // ---- Career: the posts follow the other rides on the shared path, and a
 // post comes free between trains with the train home and empty.
 {
