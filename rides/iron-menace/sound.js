@@ -122,7 +122,7 @@ export function soundscape(){
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
- const deck={x:0,y:P+1,z:0},front={x:5.2,y:P+1,z:0},speaker={x:-1,y:P+2.6,z:-3},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},speaker={x:-1,y:P+2.6,z:-3},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
  const roomAt={x:(plant.x0+plant.x1)/2,y:1.2,z:(plant.front+plant.z1)/2}
  const crestP=at(lipS),liftAt={x:crestP.x-7.3,y:crestP.y+1.6,z:3.5}
  const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})

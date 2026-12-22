@@ -17,7 +17,7 @@
 // Car space: x forward, y up from the top of the rails, z to the right.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {CARS} from './track.js'
+import {CARS,CAR} from './track.js'
 import {indexed,addLevels,levelled} from '../../engine/lod.js'
 
 const pi=Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -92,16 +92,16 @@ export function makeChassis({world,M,dims,mats}){
  }
  // ---- The rest of a car, right side; the left is its mirror.
  const frame=[],bars=[],mags=[]
- const len=1.19                                     // how far the frame reaches from the car's middle to the couplings
+ const back=-.77,fore=.6,half=CAR/2                 // the frame's ends; the couplings stand half way to the next car
  frame.push(rod(.055,.62,'z',axle,.33,.31,16))                                                           // axle tube
- frame.push(side([[-len+.24,.3],[len-.26,.3],[len-.26,.4],[-len+.24,.4]],.05,.2))                          // side channel
+ frame.push(side([[back,.3],[fore,.3],[fore,.4],[back,.4]],.05,.2))                          // side channel
  for(const x of [axle-.17,axle+.17])frame.push(strut([x-.045,x+.045,.445,.3],[x-.035,x+.035,.34,.2],.03))
  for(const x of [axle-.17,axle+.17])frame.push(box(.07,.13,.035,x,.335,.42))
  // Friction plates: hung from the frame, their ends bent in and cut up to
  // lead into the tyres and the pads.
- bars.push(side([[-1.02,.05],[-.84,-.03],[.66,-.03],[.84,.05],[.84,.3],[-1.02,.3]],.012,plateZ,[-.7,-.42,-.14,.14,.42].map(x=>[[x-.07,.17],[x+.07,.17],[x+.07,.22],[x-.07,.22]])))
- for(let x=-.92;x<.8;x+=.14)for(const y of [.115,.27])bars.push(rod(.011,.01,'z',x,y,plateZ+.01,6))
- for(const x of [-.8,-.3,.2,.66])frame.push(box(.05,.09,.07,x,.33,plateZ+.045))
+ bars.push(side([[-.87,.05],[-.7,-.03],[.63,-.03],[.8,.05],[.8,.3],[-.87,.3]],.012,plateZ,[-.7,-.42,-.14,.14,.42].map(x=>[[x-.07,.17],[x+.07,.17],[x+.07,.22],[x-.07,.22]])))
+ for(let x=-.79;x<.75;x+=.14)for(const y of [.115,.27])bars.push(rod(.011,.01,'z',x,y,plateZ+.01,6))
+ for(const x of [-.7,-.26,.18,.55])frame.push(box(.05,.09,.07,x,.33,plateZ+.045))
  // Magnets: two silver back bars with a row of bolts, the magnets on their
  // inner faces, the fin passing between them.
  const m0=axle-.52,m1=axle+.52,mz=.4,gap=.026
@@ -115,21 +115,20 @@ export function makeChassis({world,M,dims,mats}){
  // The flag the switches along the right rail see.
  bars.push(side([[-.3,.03],[.1,.03],[.1,.12],[-.3,.12]],.006,gauge-.115))
  // Rock guard and the hydraulic line along the frame.
- frame.push(rod(.012,1.5,'x',-.05,.415,.245,8))
+ frame.push(rod(.012,1.34,'x',-.08,.415,.245,8))
  const both=l=>l.flatMap(g=>[g,mirrored(g)])
  const at=(l,x)=>l.map(g=>g.clone().translate(x,0,0))
  const pack=l=>mergeGeometries(l)
  const cross=[]
- for(const x of [-.86,-.05,.72])cross.push(box(.07,.09,.4,x,.35,0))
+ for(const x of [back+.05,-.05,fore-.05])cross.push(box(.07,.09,.4,x,.35,0))
  const allG=[[grayC,pack(both(at(grey,axle)))],[steelC,pack([...both(at(silver,axle)),...both(bars)])],[frameC,pack([...both(frame),...both(at(dark,axle)),...cross])],[magnetC,pack(both(mags))]]
  // The front car's frame ends behind its bumpers.
  const cutAt=beamF+.16,cut=g=>{const o=g.clone(),p=o.attributes.position;for(let i=0;i<p.count;i++)if(p.getX(i)>cutAt)p.setX(i,cutAt);return o}
  const frontG=allG.map(([m,g])=>[m,cut(g)])
  // ---- Couplings, half way between two cars, where both agree on a curve.
- const half=CAR=>CAR/2
- const tongue=(d,l)=>{const p=[box(.08,.07,l-.92,d*(l+.92)/2,.36,0)];for(const k of [-1,1]){const g=new T.BoxGeometry(.46,.06,.05).rotateY(d*k*.36).translate(d*.88,.35,k*.1);p.push(flat(g))}return p}
- const rearHalf=pack([...tongue(-1,half(2.55)-.06),flat(new T.SphereGeometry(.062,14,10).translate(-half(2.55),.36,0))]),boot=pack([rod(.075,.05,'x',-half(2.55)-.07,.36,0,16),rod(.075,.05,'x',-half(2.55)+.07,.36,0,16)])
- const frontHalf=pack([...tongue(1,half(2.55)-.05),box(.05,.17,.05,half(2.55)-.04,.36,0)])
+ const tongue=(a,b)=>{const d=Math.sign(b),p=[box(Math.abs(b-a),.07,.08,(a+b)/2,.36,0)];for(const k of [-1,1]){const g=new T.BoxGeometry(.24,.06,.05).rotateY(d*k*.5).translate(a+d*.07,.35,k*.09);p.push(flat(g))}return p}
+ const rearHalf=pack([...tongue(back,-half+.05),flat(new T.SphereGeometry(.062,14,10).translate(-half,.36,0))]),boot=pack([rod(.075,.05,'x',-half-.055,.36,0,16),rod(.075,.05,'x',-half+.055,.36,0,16)])
+ const frontHalf=pack([...tongue(fore,half-.05),box(.05,.17,.05,half-.04,.36,0)])
  // ---- The nose: the smoked apron from under the front beam down over the
  // first wheels, cut back at its corners, and the two bumpers below it.
  const apron=(()=>{

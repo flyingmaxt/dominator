@@ -2,7 +2,20 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: the front of the station, the booth and the way out
+## Latest session — Iron Menace: the station measured in the walk-round video, cycled restraints
+
+This supersedes the sections below wherever they differ, above all every x and z of the station, the train and the track beside it. From the player: the gates and the train belong further back, above all on the load side (with `f60X7NhdKTY` in 1440p); the metal contacts in the platform's edges feed the train the current that opens its restraints, so the cars stand over them; the booth's lights beside the door are part of the glass round the corners, and the door is as high as it; every restraint has to be cycled before it verifies.
+
+- **What was wrong.** The rows were 2.55 m apart. Six stills of the video, fitted together on the train's own parts with the seats 0.62 m apart, say 1.82 m (`CAR` in `track.js`), and the contact plates stand at the same spacing. The whole station follows from that: `front` 4.3, `rear` −3.35, the yellow line and the front gate at `line` 3.72 and `gateX` 3.27, every air gate right beside its own row (`gate`, `aisle`, `beforeRow`), the front row's gate about 2 m clear of the front wall.
+- **The track beside it.** The train's middle stays at x 0, so the course, supports, scenery, brake run and lift moved 1.6 m toward the lift (`mapX` in `course.js`), the sensors, tires, clamps and marks with them (`track.js`, `trackwork.js`). `RAIL` is 0.465 m under the platform; the cars' floor stays 0.55 m over the rails (`floorLocal`).
+- **Contact plates.** `station.contact(r)` and `contactZ`; drawn in `view.js`. A test holds the cars and gates to them.
+- **Roof.** The beam over the lift opening is 3.3 m up and the one over the brake-run opening 2.85 m (`building.head`, `headR`); lamps, fans and signs hang from there.
+- **Booth.** It stands further out (`booth` in `view.js`, z 4.15 to 5.95). On the station side the glass runs round both corners up to the door's frame; the door and its frame reach the top of the glass (`winTop`). The height of the glass is the player's, though the video would put it higher.
+- **On foot.** All areas in `walk.js` are new. Between two rows there is one 0.6 m aisle: seat spots stand on either side of its middle. `makeRoom` has an attendant step aside for a guest who comes close, and `guestPace` slows the guest.
+- **Cycling.** A seat carries `cycled`; `proven(x)` (`guests.js`) is past minimum verify and cycled. An attendant opens every empty seat of theirs after the unlock (`shutSeats`, `nextShut`, action `'open'` in `platform.js`), pushes it down and belts it at the check. The HMI counts RESTRAINTS VERIFIED n / 21 and names seats NOT CYCLED. Opening and closing the ride and evacuations keep to it as well.
+- **Checks.** `iron-menace-tests.mjs`, `iron-menace-crew-tests.mjs` and `iron-menace-day-tests.mjs` cover all of it; renders from the video's own fitted cameras were compared with six of its frames.
+
+## Earlier session — Iron Menace: the front of the station, the booth and the way out
 
 This supersedes the sections below wherever they differ. From the player, with pictures: gate 1 stands clear of the front wall; the exit wall is the maintenance bay's own; a fence from the booth's back corner comes in to the exit gates; the booth is glass all round.
 

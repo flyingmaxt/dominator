@@ -20,11 +20,11 @@ import {room} from './power.js'
 // stands for each, and which way they face.
 export const points={
  booth:{name:'BOOTH',
-  switch:{at:{x:station.desks.console.x1,y:P+.985,z:3},turn:Math.PI/2,spot:{x:6.85,z:3.64,y:P},face:Math.atan2(-.33,-.64)},
-  holder:{at:{x:7.19,y:P+.765,z:4.5},spot:{x:6.72,z:4.42,y:P},face:Math.PI/2}},
+  switch:{at:{x:station.desks.console.x1,y:P+.985,z:4.3},turn:Math.PI/2,spot:{x:6.85,z:4.94,y:P},face:Math.atan2(-.33,-.64)},
+  holder:{at:{x:7.19,y:P+.765,z:5.5},spot:{x:6.72,z:5.42,y:P},face:Math.PI/2}},
  room:{name:'ELECTRICAL ROOM',
-  switch:{at:{x:5.68,y:room.floor+1.32,z:room.z1-.09},turn:Math.PI,spot:{x:5.72,z:4.93,y:room.floor},face:0},
-  holder:{at:{x:6.09,y:room.floor+1.4,z:room.z1-.012},spot:{x:6.1,z:4.93,y:room.floor},face:0}}
+  switch:{at:{x:5.68,y:room.floor+1.32,z:room.z1-.09},turn:Math.PI,spot:{x:5.72,z:room.z1-.49,y:room.floor},face:0},
+  holder:{at:{x:6.09,y:room.floor+1.4,z:room.z1-.012},spot:{x:6.1,z:room.z1-.49,y:room.floor},face:0}}
 }
 export const hung=4              // padlocks on each holder
 // One hand's work after another. where: at the switch or the holder; len: how

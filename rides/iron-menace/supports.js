@@ -6,7 +6,8 @@
 // lift, the station and the paths. iron-menace-tests.mjs checks that again.
 //  s: place along the track; d: diameter; legs: [x,y,z of the top, x,z of the
 //  foot]; arms and ties: [x,y,z, x,y,z].
-export const supports=[
+import {mapX} from './course.js'
+const plan=[
  {s:201,d:.51,legs:[[78.37,8.83,.43,78.37,.43]]},
  {s:208,d:.41,legs:[[84.39,4.77,.63,84.39,.63]]},
  {s:216,d:.41,legs:[[91.75,2.34,.79,91.75,.79]]},
@@ -51,3 +52,5 @@ export const supports=[
  {s:639,d:.51,legs:[[-92.37,8.21,.05,-92.37,.05]]},
  {s:649,d:.51,legs:[[-82.3,7.56,.08,-82.3,.08]]}
 ]
+const leg=([x,y,z,fx,fz])=>[x+mapX,y,z,fx+mapX,fz],bar=([x,y,z,a,b,c])=>[x+mapX,y,z,a+mapX,b,c]
+export const supports=plan.map(q=>({...q,legs:q.legs.map(leg),...q.arms&&{arms:q.arms.map(bar)},...q.ties&&{ties:q.ties.map(bar)}}))

@@ -32,16 +32,16 @@ const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-
  assert.equal(s.frontGate,'closed')
  // Up against both leaves, from the platform.
  for(const z of [1.9,-1.9]){
-  const me={x:3.1,z,y:T.P};let why=null
+  const me={x:2.8,z,y:T.P};let why=null
   for(let i=0;i<60;i++){why=step(s,me,.05,0,{},[])??why;run(s,.05);assert.equal(s.frontGate,'closed','it stays shut')}
-  assert(me.x<3.75,'nobody through it: '+me.x.toFixed(2));assert(/OPERATION MODE to MANUAL/.test(why??''),'and the way to open it is said')
+  assert(me.x<3.1,'nobody through it: '+me.x.toFixed(2));assert(/OPERATION MODE to MANUAL/.test(why??''),'and the way to open it is said')
  }
  // From the panel in AUTO: nothing. In MANUAL, with every vest down: open.
  assert(!s.press('platformRetract')||s.floor>.995);run(s,3);assert.equal(s.frontGate,'closed','not from AUTO')
  key(s,'mode','manual');s.press('unlockAll');run(s,2);s.press('lockAll')
  assert(run(s,60,s=>s.stationTrain.seats.every(x=>x.sensed)),'the crew pushes the empty vests down')
  assert(s.press('platformRetract')!==false);assert(run(s,20,s=>s.frontGate==='open'),'MANUAL and PLATFORM RETRACT open it')
- const me={x:3.1,z:1.9,y:T.P};for(let i=0;i<40;i++)step(s,me,.05,0,{},[]);assert(me.x>4.2,'and now there is a way out: '+me.x.toFixed(2))
+ const me={x:2.8,z:1.9,y:T.P};for(let i=0;i<40;i++)step(s,me,.05,0,{},[]);assert(me.x>4.2,'and now there is a way out: '+me.x.toFixed(2))
  // It does not shut on somebody who is out there.
  s.op.x=me.x;s.op.z=me.z;s.op.y=me.y;s.press('platformExtend');run(s,1);assert.equal(s.frontGate,'open','not while somebody is out in front');assert(/out in front/.test(s.notice?.text??''))
  s.op.x=station.console.x;s.op.z=station.console.z;s.op.y=T.P;s.press('platformExtend');assert(run(s,20,s=>s.frontGate==='closed'),'then it shuts')
@@ -76,13 +76,13 @@ const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-
   s.sel={row:r,seat:k%7};s.press('hmiEnable',true);assert.equal(s.packNear('op'),null,'no job for the pack yet')
   for(let i=0;i<hmiTries;i++){assert(s.hmi('release'),'sent');hold(2);assert(t.seats[k].lock,'still shut');assert(s.history.some(h=>h.alarm&&/NOT RELEASED/.test(h.message)),'and the HMI says so')}
   s.press('hmiEnable',false);assert(s.rescue,'now the pack')
-  assert(go(s,s.op,[[6,4.4],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'take');assert.equal(s.packUse('op'),null);assert.equal(s.packWork.by,'op')
+  assert(go(s,s.op,[[6,5.5],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'take');assert.equal(s.packUse('op'),null);assert.equal(s.packWork.by,'op')
   assert.equal(s.rescue.by,'op','nobody else goes for it')
-  const q=s.socketSpot(r);assert(go(s,s.op,[[5.2,4.2],[4.4,3.95],[3.7,3.5],[2.4,2.9],[q.x,2.72]]),'out to the car')
+  const q=s.socketSpot(r);assert(go(s,s.op,[[5.2,5.4],[4.4,5.2],[3.2,5.2],[2.6,4.2],[2.4,2.9],[q.x,2.72]]),'out to the car')
   assert.equal(s.packNear('op').id,'plug');s.packUse('op');s.packUse('op');hold(.4);s.packUse('op',false);hold(.2);assert(t.seats[k].lock,'a tap on RELEASE does nothing')
   s.packUse('op');hold(2);s.packUse('op',false);assert(!t.seats[k].lock&&t.seats[k].out,'held: it lets go')
   hold(2);assert(t.seats[k].p,'nobody climbs over the lead');assert.equal(s.packNear('op').id,'unplug');s.packUse('op');assert(run(s,20,()=>!t.seats[k].p),'out')
-  assert(go(s,s.op,[[2.4,2.9],[3.7,3.5],[4.4,3.95],[5.2,4.2],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'hang');s.packUse('op');assert(!s.rescue&&!s.packWork,'hung up again')
+  assert(go(s,s.op,[[2.4,2.9],[2.6,4.2],[3.2,5.2],[4.4,5.2],[5.2,5.4],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'hang');s.packUse('op');assert(!s.rescue&&!s.packWork,'hung up again')
  }
  // The player on the platform: an open hand at the row, and no lever.
  {
@@ -153,7 +153,7 @@ for(const practice of ['lift','brakes']){
 // ---- Everybody's feet stay on something the whole way through an evacuation.
 for(const [practice,seed] of [['lift',1],['lift',7],['brakes',2],['brakes',3]]){
  const s=newShift({role:'operator',hour:12,crowd:1.2,seed,attendants:seed%2?4:2,practice});s.role='staff';const was=new Map();let seen=0
- const y=w=>w.y??levelAt(w.x,w.z),floor=w=>{const t=s.evacTrain;const r=!t?null:w.state==='evac'&&!w.walkway?w.row:w.action?.job==='shut'&&w.z<2.2?w.action.r:null;return r!=null&&(!r||Math.abs(w.z)<1.3||w.z>2.2)?null:(w.x>3.56||w.x<-4.5)&&Math.abs(w.z)<3.2?footY(w.x):levelAt(w.x,w.z)}
+ const y=w=>w.y??levelAt(w.x,w.z),floor=w=>{const t=s.evacTrain;const r=!t?null:w.state==='evac'&&!w.walkway?w.row:w.action?.job==='shut'&&w.z<2.2?w.action.r:null;return r!=null&&(!r||Math.abs(w.z)<1.3||w.z>2.2)?null:(w.x>2.96||w.x<-2.9)&&Math.abs(w.z)<3.2?footY(w.x):levelAt(w.x,w.z)}
  assert(run(s,500,s=>{for(const w of [...s.walkers,...s.crews,s.op]){const h=y(w),f=floor(w),q=was.get(w),at=`${practice} ${seed}: ${w.state??w.panel??'operator'} at ${w.x.toFixed(2)}, ${h.toFixed(2)}, ${w.z.toFixed(2)}`
    if(f!=null)assert(Math.abs(h-f)<.25,at+' over '+f.toFixed(2));if(w.state==='evac')seen++
    if(q)assert(Math.abs(h-q.y)<.3,at+' from '+q.y.toFixed(2));was.set(w,{y:h})}

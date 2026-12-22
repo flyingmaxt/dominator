@@ -23,8 +23,8 @@
 // The control system knows nothing of all this: its panel is switched off.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth} from './track.js'
-import {stairX,deckN,footY,tread} from './footway.js'
+import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth,beforeRow} from './track.js'
+import {stairX,deckN,footY,tread,ramp} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {proven} from './guests.js'
 import {route} from './walk.js'
@@ -32,7 +32,7 @@ import {points} from './lockout.js'
 
 // The ride has one battery pack, on its charger under the booth's back window (the
 // player). spot: where somebody stands to take it down.
-export const charger={at:{x:5.6,y:P+.42,z:5.235},spot:{x:5.56,z:4.82},face:0}
+export const charger={at:{x:5.6,y:P+.42,z:5.785},spot:{x:5.56,z:5.37},face:0}
 export const releaseHold=1.6       // seconds RELEASE is held on the pack
 export const ridersZ={lift:3.1,brakes:3.12}   // the file walks along the handrail
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
@@ -41,9 +41,9 @@ const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
 const shut={go:.7,step:.42,seat:1.45,back:3.2},shutTime=shut.go+shut.seat*SEATS+shut.back
 const rideName={lift:'on the lift',brakes:'on the brake run'}
 // Whereabouts: 0 the platform, 1 the lift, -1 the brake run, 2 the booth.
-const zone=q=>q.x>station.front?Math.abs(q.z)>3.2?2:1:q.x>3.56&&Math.abs(q.z)<2.6?1:q.x<-4.5?-1:0
-const far=x=>x>7.4||x<-6.65
-const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-4.2,2.5],[-4.65,2.3],[-5.75,2.3],[-6.4,2.95]],2:[[3.4,3.5],[4,3.95],[5.05,4.1]]}
+const zone=q=>q.x>4&&q.z>4.1?2:q.x>2.96&&Math.abs(q.z)<2.9||q.x>station.front?1:q.x<-2.9?-1:0
+const far=x=>x>stairX+.9||x<ramp.x0-1.1
+const ways={1:[[2.89,2.6],[2.9,1.9],[4.1,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-2.6,2.6],[-3.05,2.3],[-4.15,2.3],[-4.8,2.95]],2:[[2.7,4.3],[3.6,5.2],[4.75,5.35]]}
 
 export const evacMethods={
  // ---- Which trains could be evacuated where they stand.
@@ -111,17 +111,17 @@ export const evacMethods={
  },
  // Where a row's riders step out of it: closer to their own seats the steeper
  // the train stands.
- rowExit(t,r){const q=at(carS(t.s)[r]),d=1-.6*clamp01(q.a/(Math.PI/4)),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
+ rowExit(t,r){const q=at(carS(t.s)[r]),b=beforeRow(r),d=b-(b-.4)*clamp01(q.a/(Math.PI/4)),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
  // What they stand on along the row: the board in front of the front row; for
  // the others the train's own floor over the track and, beside it, the deck.
  rowFloor(t,r,z){const q=this.rowExit(t,r);return r?q.y+(footY(q.x)-q.y)*clamp01((Math.abs(z)-.85)/.45):q.y},
  // Out of the riders' way: above the row on the lift, behind it on the brakes.
- packSpot(t,r,side){return this.besideCar(t,r,this.evac?.site==='lift'?1.35:-.8,side)},
+ packSpot(t,r,side){return this.besideCar(t,r,this.evac?.site==='lift'?.95:-.6,side)},
  escortSpot(t,r){
-  const q=this.besideCar(t,r,this.evac?.site==='lift'?-.8:2.15)
+  const q=this.besideCar(t,r,this.evac?.site==='lift'?-.7:1.6)
   // The front row of a train right behind the station comes out by the ramp:
   // then they wait at the end of the platform.
-  return q.x>-6.6&&q.x<-4?{x:-4.62,y:P,z:2.8}:q
+  return q.x>-5&&q.x<-2.4?{x:-3.02,y:P,z:2.8}:q
  },
  // ---- The crew's ways on and off the platform.
  evacGo(c,to,face){
@@ -129,7 +129,7 @@ export const evacMethods={
   const past=(z,q)=>z===-1?q[0]>c.x+.05:q[0]<c.x-.05,ahead=(z,q)=>z===-1?q[0]<c.x-.05:q[0]>c.x+.05
   let from=c
   // In the booth the way to the LOCKOUT switch leads round behind the console.
-  const round=[6.35,4.25],deep=q=>q.x>6.15&&q.z<4.1
+  const round=[6.35,5.55],deep=q=>q.x>6.15&&q.z<5.4
   if(a===2&&deep(c)&&!(b===2&&to.x>6.15))out.push(round)
   if(a&&a!==b){
    const w=[...ways[a]].reverse().filter(q=>past(a,q));if(a!==2&&far(c.x))out.push([c.x,a>0?3.02:2.95])
@@ -269,7 +269,8 @@ export const evacMethods={
   if(e.pack.by!==by)return null
   if(e.plug==null){
    if(near(c.spot,.95)&&r==null)return {id:'hang',label:'Hang the battery pack back on its charger'}
-   const t=this.evacTrain,q=e.order.filter(r=>e.rows[r]==='on').find(r=>near(this.packSpot(t,r,k),1.25))
+   // The nearest of them: the cars are close together.
+   const t=this.evacTrain,off=r=>{const q=this.packSpot(t,r,k);return Math.hypot(me.x-q.x,me.z-q.z,(me.y??P)-(q.y??P))},q=e.order.filter(r=>e.rows[r]==='on'&&near(this.packSpot(t,r,k),1.25)).sort((a,b)=>off(a)-off(b))[0]
    return q==null?null:{id:'plug',r:q,label:'Plug the battery pack into the row '+(q+1)+' car'}
   }
   if(!near(this.packSpot(this.evacTrain,r,k),1.7))return null
@@ -340,7 +341,7 @@ export const evacMethods={
     p.standAt??=this.time+.3+this.random()*.6;ahead=true
     if(this.time<p.standAt)continue
     x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
-    const q=this.rowExit(t,r),z=ridersZ[e.site],way=e.site==='lift'?[[stairX+.4,z],[stairX-.5,2.2],[4.25,1.9],[3.5,1.9],[3.5,2.46]]:[[-6.3,z],[-5.75,2.3],[-4.5,2.24],[-4.15,2.52]]
+    const q=this.rowExit(t,r),z=ridersZ[e.site],way=e.site==='lift'?[[stairX+.4,z],[stairX-.5,2.2],[4.1,1.9],[2.9,1.9],[2.9,2.6]]:[[-4.7,z],[-4.15,2.3],[-2.95,2.3],[-2.55,2.62]]
     Object.assign(p,{state:'evac',row:r,x:q.x,y:this.rowFloor(t,r,seatZ(i)),z:seatZ(i),heading:0,path:[[q.x,z],...way].map(([x,z])=>({x,z})),done:false,going:true,unbeltAt:null,standAt:null,nerves:e.site==='lift'&&this.random()<.07?5+5*this.random():0})
     e.file.push(p);this.walkers.push(p)
    }
@@ -397,7 +398,7 @@ export const evacMethods={
  // ---- The simulated operator on foot: out to count heads and back.
  opWalk(dt){const o=this.op;if(this.role==='operator'||!o.path?.length)return;stepWalk(o,dt,1.3);o.stride=o.path.length?1:0;if(!o.path.length)o.heading=o.face??o.heading},
  opGo(out){
-  const c=station.console,way=[[c.x,4.15],[5.1,4.05],[4.1,3.95],[3.5,3.5],[3,3.05]].map(([x,z])=>({x,z}))
+  const c=station.console,way=[[c.x,5.35],[4.8,5.35],[3.6,5.2],[2.7,4.3],[2.5,3.1]].map(([x,z])=>({x,z}))
   this.op.path=out?way:[...way].reverse().slice(1).concat([{x:c.x,z:c.z}]);this.op.face=out?Math.PI:Math.PI;this.op.out=out
  },
  // The operator's part when the player has another post. True while there is

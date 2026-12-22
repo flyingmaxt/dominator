@@ -16,7 +16,7 @@ import {panelY,pressSpot} from './wallpanels.js'
 import {station,levelAt} from './platform.js'
 import {bodyOf} from './guests.js'
 import {path as queuePath} from './queue.js'
-import {P,CAR,CARS,SEATS,rowOffset,seatZ,at,carS,zones,lipS} from './track.js'
+import {P,CAR,CARS,SEATS,rowOffset,seatZ,at,carS,zones,lipS,beforeRow} from './track.js'
 import {stairX,plane} from './footway.js'
 import {charger} from './evac.js'
 import {W as deskW,H as deskH,controls} from './desk.js'
@@ -401,13 +401,13 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   crewPose(techFig,{pressAt:V(transfer.x-bx/1000-x,transfer.y+by/1000-transfer.deck,transfer.z-.05+z0-z),reach:0,seat:-1},t)
  }
  // On the brake run, clear of whichever trains stand there.
- const brakeSpot=s=>[-15,-13.2,-6,-21.5].find(x=>s.trains.every(t=>{const q=at(carS(t.s)[1]).x;return Math.abs(x-q)>CAR+1.35}))??-21.5
+ const brakeSpot=s=>[-13.4,-11.6,-4.4,-19.9].find(x=>s.trains.every(t=>{const q=at(carS(t.s)[1]).x;return Math.abs(x-q)>CAR+1.35}))??-19.9
  const calls={
-  lift:()=>({x:at(zones.chain[0]).x-1.2,y:P-.13,z:1.75,h:pi/2}),bay:()=>({x:2,y:.06,z:15.6,h:0}),
-  floor:()=>({x:3.1,y:P,z:-1.7,h:0}),brakes:(f,s)=>f.major?{x:brakeSpot(s),y:P-.13,z:1.75,h:pi}:{x:-18.2,y:P-.13,z:1.75,h:pi},transfer:()=>({x:-6.6,y:P-.13,z:1.75,h:pi}),
+  lift:()=>({x:at(zones.chain[0]).x-1.2,y:P-.13,z:1.75,h:pi/2}),bay:()=>({x:3.6,y:.06,z:15.9,h:0}),
+  floor:()=>({x:2.9,y:P,z:-1.7,h:0}),brakes:(f,s)=>f.major?{x:brakeSpot(s),y:P-.13,z:1.75,h:pi}:{x:-16.6,y:P-.13,z:1.75,h:pi},transfer:()=>({x:-5,y:P-.13,z:1.75,h:pi}),
   top:()=>({x:crest.x-.1,y:crest.deck,z:crest.z-.68,h:0,stand:true}),
   visit:(f,s)=>({...s.visitSpot(s.visit),y:P,h:s.visit.kind==='wheel'?pi:-pi/2,low:s.visit.kind==='wheel'}),
-  seat:f=>({x:rowOffset(Math.floor((f.seat??0)/SEATS))+.7,y:P,z:Math.max(-1.1,Math.min(1.1,seatZ((f.seat??0)%SEATS))),h:-pi/2})
+  seat:f=>({x:rowOffset(Math.floor((f.seat??0)/SEATS))+beforeRow(Math.floor((f.seat??0)/SEATS)),y:P,z:Math.max(-1.1,Math.min(1.1,seatZ((f.seat??0)%SEATS))),h:-pi/2})
  }
  let called=null
  function onCall(s,t,hiddenTop){

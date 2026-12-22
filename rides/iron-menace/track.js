@@ -14,6 +14,10 @@
 // station for about its last 20 m, the train comes down onto it on a slope of
 // about 8°; the second train stops with its front row about 3.5 m behind the
 // back row of the one in the station; the top is flat for about 7 m.
+// From the player's walk round the open station (f60X7NhdKTY): six stills
+// fitted together on the train's own parts, seats .62 m apart. They give the
+// spacing of the rows and where everything in the station stands.
+// (mapX, course.js: how much farther back than first assumed the train stops.)
 // The foot of the lift is fitted to the rails traced in one frame from the
 // front row (their spacing in the picture gives the distance): level to just
 // past the front of the station, then up to 45° in a tight curve. The fit
@@ -26,12 +30,16 @@
 // Coordinates: x along the ride (the train runs +x through the station and
 // up the lift), y up from grade, z to the right of a rider facing the lift
 // (+z is the exit side, -z the load side). s is metres along the track.
-import {layCourse,drag} from './course.js'
+import {layCourse,drag,mapX} from './course.js'
+export {mapX}
 export const FT=.3048
 export const P=2.2             // platform deck above grade (estimate)
-export const RAIL=P-.55        // top of the running rails in the station (estimate)
+// Top of the running rails in the station (estimate). A car's own floor stands
+// .55 over them, 8 cm clear of the platform: the seats' hinges are 1.43 m up
+// and the casters roll above the concrete (f60X7NhdKTY).
+export const RAIL=P-.465
 export const CARS=3,SEATS=7
-export const CAR=2.55          // car pitch (estimate from station photos)
+export const CAR=1.82          // car pitch: the rows and the contact plates in the platform edge, one a car, stand this far apart (f60X7NhdKTY)
 export const SEAT=.62          // seat pitch across a row (estimate)
 export const seatZ=i=>(i-3)*SEAT
 export const rowOffset=r=>(1-r)*CAR   // car r's centre ahead of the train centre; r=0 is the front car
@@ -50,15 +58,15 @@ function add(l,k=0,name=''){
 }
 const deg=Math.PI/180
 const dip=8.5*deg,dipR=60,liftR=8,liftA=45*deg,crestR=10,lipR=7,dropA=95*deg
-// The brake run's start: 64.0 m behind the station's rear wall (x -5.7).
-export const startX=-69.7,levelX=-26.4
+// The brake run's start: 64.0 m behind the station's rear wall (x -4.1).
+export const startX=-69.7+mapX,levelX=-26.4+mapX
 const slopeRun=levelX-startX-dipR*Math.sin(dip)
 export const brakeY=RAIL+dipR*(1-Math.cos(dip))+slopeRun*Math.tan(dip)   // rails at the start of the model
 start(startX,brakeY,-dip)
 add(slopeRun/Math.cos(dip),0,'brake slope')
 add(dipR*dip,1/dipR,'brake slope')
 cy=RAIL;ca=0
-export const stationEnd=4.7            // the lift's curve starts here
+export const stationEnd=4.7+mapX       // the lift's curve starts here
 add(stationEnd-cx,0,'station')         // brake run, transfer section and station, level
 add(liftR*liftA,1/liftR,'lift')
 const top=crestY-crestR*(1-Math.cos(liftA))
@@ -107,22 +115,22 @@ export function sAt(x,from=0,to=lipS){
 export const segments=segs
 // Marks and zones (s of the train centre unless noted).
 export const marks={
- br1:sAt(-17.6),     // held by the two clamp brakes, short of the transfer joint
- br2:sAt(-10),           // the next train waits here, on the transfer section's drive tyres
+ br1:sAt(-15.27),    // held by the two clamp brakes, short of the transfer joint
+ br2:sAt(-7.1),          // the next train waits here, on the transfer section's drive tyres
  station:sAt(0),      // load and unload position
- hold:lipS+3          // the chain stops here: the front car over the edge, 45° down
+ hold:lipS+3.73       // the chain stops here: the front car over the edge, 45° down
 }
 // One chain from the foot of the lift over the edge to the first bolted joint
 // of the drop (the player's second video, 36 to 45 s). The front car lets go
 // of it there: chainOut, s of the train's centre.
 export const chainEnd=lipS+7.3,chainOut=chainEnd-CAR
-export const joints=[-13.7,-5.6]      // the transfer section's ends (x)
+export const joints=[-13.7+mapX,-5.6+mapX]      // the transfer section's ends (x)
 export const zones={
- magnets:[sAt(-49.4),sAt(-20.6)],
- br1:[sAt(-49.4),sAt(joints[0])],
+ magnets:[sAt(-49.4+mapX),sAt(-20.6+mapX)],
+ br1:[sAt(-49.4+mapX),sAt(joints[0])],
  br2:[sAt(joints[0]),sAt(joints[1])],
  table:[sAt(joints[0]),sAt(joints[1])],
- station:[sAt(joints[1]),sAt(6.1)],
+ station:[sAt(joints[1]),sAt(6.1+mapX)],
  chain:[0,0],
  hold:[sAt(holdStartX-3),lipS+5.5]
 }
@@ -146,31 +154,31 @@ export const blocks=[
 // coming in from the course (x; the crest's from the lip).
 const lipX=at(lipS).x
 // Magnetic brakes: eight pairs of sections, each on its own lifting frame.
-export const magnets=Array.from({length:8},(_,i)=>({id:'MB'+(i+1),x0:-49.4+i*3.6,x1:-49.4+(i+1)*3.6-.12,trim:i>=6}))
+export const magnets=Array.from({length:8},(_,i)=>({id:'MB'+(i+1),x0:mapX-49.4+i*3.6,x1:mapX-49.4+(i+1)*3.6-.12,trim:i>=6}))
 // Clamp brakes: scalloped caliper plates carrying a pair of long pads.
-export const clamps=[{id:'FB1',x:-16.9},{id:'FB2',x:-15.35},{id:'FB3',x:-7.05,table:true}]
+export const clamps=[{id:'FB1',x:-15.3},{id:'FB2',x:-13.75},{id:'FB3',x:-5.45,table:true}]
 // Drive tyres: two tandem pairs a set, a gearmotor for each tyre. The two in
 // the station are under the train in every frame, so they are assumed.
 export const tyreSets=[
- {id:'DT1',x:-12,table:true},{id:'DT2',x:-9.05,table:true},{id:'DT3',x:-4.2},
- {id:'DT4',x:-1.27},{id:'DT5',x:1.9},{id:'DT6',x:4.4},
+ {id:'DT1',x:-10.4,table:true},{id:'DT2',x:-7.45,table:true},{id:'DT3',x:-2.6},
+ {id:'DT4',x:.2},{id:'DT5',x:3.1},{id:'DT6',x:6},
  {id:'DT7',x:lipX-4.4,crest:true},{id:'DT8',x:lipX-2.5,crest:true}
 ]
 // Proximity switches: on the centre bar (z 0), on a rail (side) or beside
 // the chain at the lift.
 export const sensors=[
- {id:'PX1',x:-50.4,z:.6,label:'BRAKE ENTRY'},{id:'PX2',x:-35.4,z:-.6,label:'BRAKE SPEED'},
- {id:'PX3',x:-20.15,z:0,label:'MAGNETS CLEAR A'},{id:'PX4',x:-19.8,z:0,label:'MAGNETS CLEAR B'},
- {id:'PX5',x:-17.1,z:0,label:'CLAMP 1 A'},{id:'PX6',x:-16.75,z:0,label:'CLAMP 1 B'},
- {id:'PX7',x:-16.9,z:-.6,label:'SLOW'},{id:'PX8',x:-15.9,z:.6,label:'STOP'},
- {id:'PX9',x:-14.55,z:.6,label:'BLOCK END'},
- {id:'PX10',x:-12.95,z:0,label:'TRANSFER ENTRY A',table:true},{id:'PX11',x:-12.65,z:0,label:'TRANSFER ENTRY B',table:true},
- {id:'PX12',x:-10.75,z:0,label:'TRAIN ON TRANSFER A',table:true},{id:'PX13',x:-10.45,z:0,label:'TRAIN ON TRANSFER B',table:true},
- {id:'PX14',x:-8.2,z:0,label:'WAIT SLOW',table:true},{id:'PX15',x:-7.9,z:0,label:'WAIT STOP',table:true},{id:'PX16',x:-6.25,z:0,label:'TRANSFER END',table:true},
- {id:'PX17',x:-3,z:0,label:'STATION ENTRY'},{id:'PX18',x:2.35,z:0,label:'STATION SLOW'},{id:'PX19',x:3.15,z:0,label:'STATION STOP'},
- {id:'PX20',x:3.35,z:0,label:'STATION EXIT A'},{id:'PX21',x:3.65,z:0,label:'STATION EXIT B'},
- {id:'PX22',x:5.6,z:.42,label:'CHAIN ENGAGE A'},{id:'PX23',x:5.83,z:.42,label:'CHAIN ENGAGE B'},
- {id:'PX24',x:7.63,z:-.6,label:'LIFT FOOT'},{id:'PX25',x:30,z:.6,label:'LIFT MIDDLE'},
+ {id:'PX1',x:-48.8,z:.6,label:'BRAKE ENTRY'},{id:'PX2',x:-33.8,z:-.6,label:'BRAKE SPEED'},
+ {id:'PX3',x:-18.55,z:0,label:'MAGNETS CLEAR A'},{id:'PX4',x:-18.2,z:0,label:'MAGNETS CLEAR B'},
+ {id:'PX5',x:-15.5,z:0,label:'CLAMP 1 A'},{id:'PX6',x:-15.15,z:0,label:'CLAMP 1 B'},
+ {id:'PX7',x:-15.3,z:-.6,label:'SLOW'},{id:'PX8',x:-14.3,z:.6,label:'STOP'},
+ {id:'PX9',x:-12.95,z:.6,label:'BLOCK END'},
+ {id:'PX10',x:-11.35,z:0,label:'TRANSFER ENTRY A',table:true},{id:'PX11',x:-11.05,z:0,label:'TRANSFER ENTRY B',table:true},
+ {id:'PX12',x:-9.15,z:0,label:'TRAIN ON TRANSFER A',table:true},{id:'PX13',x:-8.85,z:0,label:'TRAIN ON TRANSFER B',table:true},
+ {id:'PX14',x:-6.03,z:0,label:'WAIT SLOW',table:true},{id:'PX15',x:-5.73,z:0,label:'WAIT STOP',table:true},{id:'PX16',x:-4.4,z:0,label:'TRANSFER END',table:true},
+ {id:'PX17',x:-3.3,z:0,label:'STATION ENTRY'},{id:'PX18',x:1.62,z:0,label:'STATION SLOW'},{id:'PX19',x:2.42,z:0,label:'STATION STOP'},
+ {id:'PX20',x:2.65,z:0,label:'STATION EXIT A'},{id:'PX21',x:2.95,z:0,label:'STATION EXIT B'},
+ {id:'PX22',x:7.2,z:.42,label:'CHAIN ENGAGE A'},{id:'PX23',x:7.43,z:.42,label:'CHAIN ENGAGE B'},
+ {id:'PX24',x:9.23,z:-.6,label:'LIFT FOOT'},{id:'PX25',x:31.6,z:.6,label:'LIFT MIDDLE'},
  {id:'PX26',x:lipX-6.4,z:.6,label:'CREST'},{id:'PX27',x:lipX-2.5,z:-.6,label:'CREST SLOW L'},{id:'PX28',x:lipX-2.4,z:.6,label:'CREST SLOW R'},
  {id:'PX29',x:lipX-1.5,z:.42,label:'HOLD SLOW A'},{id:'PX30',x:lipX-1.2,z:.42,label:'HOLD SLOW B'},
  {id:'PX31',x:lipX-.6,z:.42,label:'HOLD STOP A'},{id:'PX32',x:lipX-.3,z:.42,label:'HOLD STOP B'},
@@ -182,9 +190,13 @@ for(const m of magnets)Object.assign(m,{s0:sAt(m.x0),s1:sAt(m.x1)})
 // Car centres of a train at s, front first.
 export const carS=s=>[0,1,2].map(r=>s+rowOffset(r))
 // What a car takes up for somebody on foot, from its row's middle: the trays
-// behind the seats, the riders' shins in front, the wing seats either side
-// (measured off the model). girth: half a person's width.
-export const carBox={back:-.95,front:.65,side:2.2},girth=.24
+// behind the seats, the seat pans in front, the wing seats either side
+// (measured off the model); shins: how far a rider's own legs reach. Between
+// two rows there is just room for somebody to go along sideways. girth: half
+// a person's width.
+export const carBox={back:-.9,front:.4,side:2.2,shins:.65},girth=.24
+// Where somebody stands in front of a row, from the row's middle.
+export const beforeRow=r=>r?.66:.92
 // Speeds (m/s). launch: the station's tyres pushing a train out to the chain;
 // it fits the 3.8 s from the train moving to the thump of the chain taking it
 // in the first video. The chain's fits 20 s from the station to the top in the

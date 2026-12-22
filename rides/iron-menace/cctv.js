@@ -82,9 +82,9 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  const lift=at(zones.chain[0]+10)
  const cams=[
   {name:'LIFT',eye:V(lift.x-13.5,P+4.4,-4.6),aim:V(lift.x+9,P+9.5,0),fov:52},
-  {name:'BRAKE RUN',eye:V(-21.6,P+4.6,3.9),aim:V(-43,P+2.6,-.4),fov:46},
-  {name:'STATION LOAD',eye:V(station.front-.7,P+2.35,-4.9),aim:V(-2.6,P+.6,-1.2),fov:74},
-  {name:'STATION UNLOAD',eye:V(station.rear+.35,P+2.35,2.9),aim:V(1.4,P+.7,.2),fov:74}
+  {name:'BRAKE RUN',eye:V(-20,P+4.6,3.9),aim:V(-41.4,P+2.6,-.4),fov:46},
+  {name:'STATION LOAD',eye:V(station.front-.7,P+2.35,-4.9),aim:V(-1.2,P+.6,-1.2),fov:74},
+  {name:'STATION UNLOAD',eye:V(station.rear+.35,P+2.35,2.9),aim:V(1.2,P+.7,.2),fov:74}
  ]
  const FW=384,FH=216,lens=new T.PerspectiveCamera(50,FW/FH,.15,260);lens.userData.far=3
  const feeds=cams.map((c,i)=>{

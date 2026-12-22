@@ -20,7 +20,7 @@ import {makeChassis} from './chassis.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import {indexed,addLevels,levelled,fuse} from '../../engine/lod.js'
-import {CARS,SEATS,seatZ,CAR} from './track.js'
+import {CARS,SEATS,seatZ,CAR,P,RAIL} from './track.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
@@ -426,7 +426,7 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  // ---- The yellow wing behind each side of a row: a sharp-edged sheet, low
  // by the caster and rising toward the middle, an upper and a lower
  // trailing edge with a notch between them.
- const wingRows=[[2.09,.085,.012,.1,.1,.05],[1.96,.12,.03,.17,.15,.045],[1.7,.18,.05,.24,.2,.045],[1.25,.265,.075,.33,.26,.05],[.8,.345,.09,.43,.33,.06],[.45,.39,.085,.47,.37,.065],[.26,.4,.07,.4,.33,.07],[.17,.4,.05,.28,.24,.08]]
+ const wingRows=[[1.88,.085,.012,.1,.1,.05],[1.76,.12,.03,.17,.15,.045],[1.55,.18,.05,.24,.2,.045],[1.17,.265,.075,.33,.26,.05],[.8,.345,.09,.43,.33,.06],[.45,.39,.085,.47,.37,.065],[.26,.4,.07,.4,.33,.07],[.17,.4,.05,.28,.24,.08]]
  const wingG=merged([-1,1].map(side=>[crisp(loft(wingRows.map(([z,top,drop,d,d2,low])=>{
   const mid=mix(low,top-drop,.45)
   return [[0,top],[-d,top-drop],[-d+.012,top-drop-.018],[-d2*.74,mid+.012],[-d2,low+.028],[-d2+.01,low],[-.02,low],[0,low]].map(([x,y])=>[x,y,side*z])
@@ -436,13 +436,13 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  const flashes=[flash([[.2,.1],[.08,.135],[-.1,.15],[-.02,.06],[.1,.065]],tipM),flash([[-.105,.15],[-.27,.155],[-.33,.13],[-.22,.03],[-.028,.055]],wingM)]
  const tailG=merged([-1,1].map(side=>{
   // The last car's tail: z, top, bottom, how far back the belly stands.
-  const rows=[[.17,.19,-.2,.2],[.4,.19,-.21,.23],[.62,.19,-.19,.25],[.66,.19,-.15,.25],[.95,.19,-.11,.24],[1.15,.19,.012,.225],[1.3,.19,.014,.21],[1.65,.19,.02,.17],[1.82,.2,.09,.13],[1.93,.225,.14,.1],[2.02,.28,.2,.07]],x=beamR-.005
+  const rows=[[.17,.19,-.2,.2],[.4,.19,-.21,.23],[.62,.19,-.19,.25],[.66,.19,-.15,.25],[.95,.19,-.11,.24],[1.15,.19,.012,.225],[1.25,.19,.014,.21],[1.5,.19,.02,.17],[1.65,.2,.09,.13],[1.75,.225,.14,.1],[1.83,.28,.2,.07]],x=beamR-.005
   return [crisp(loft(rows.map(([z,top,bot,d])=>{const h=top-bot;return chaikin([[x,top],[x-d*.55,top-.01],[x-d*.95,top-.24*h],[x-d,top-.42*h],[x-d*.72,top-.55*h],[x-d*.8,bot+.12*h],[x-d*.35,bot],[x,bot]],1).map(([a,b])=>[a,floorLocal+b,side*z])})),24)]
  }))
  // The floor the next row stands on to board, over the track channel only
  // (the wing seats stand over the platform): dark steel sheets.
  const aisleA=seatX-.1,aisleB=beamF-CAR+.03
- const aisleG=new T.BoxGeometry(aisleA-aisleB,.035,2*station.edge-.06)
+ const aisleY=P-RAIL,aisleG=new T.BoxGeometry(aisleA-aisleB,.035,2*station.edge-.06)
  const aisleM=new T.MeshStandardMaterial({map:diamondTex,color:0x4d4843,roughness:.6,metalness:.5})
  // Rider instruction decals on the wings; the wording cannot be read in the
  // footage, so only the layout is drawn.
@@ -454,13 +454,14 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  // down and back to the black chassis on the spine. The front car's beam
  // carries red stripes and the ride name.
  const rowBeamGeo=(()=>{
-  const sh=new T.Shape([[beamR,-beamEnd],[seatX+.3,-beamEnd],[beamF,-1.85],[beamF,1.85],[seatX+.3,beamEnd],[beamR,beamEnd]].map(([x,z])=>new T.Vector2(x,z)))
+  const sh=new T.Shape([[beamR,-beamEnd],[seatX+.3,-beamEnd],[beamF,-1.64],[beamF,1.64],[seatX+.3,beamEnd],[beamR,beamEnd]].map(([x,z])=>new T.Vector2(x,z)))
   const g=new T.ExtrudeGeometry(sh,{depth:beamY1-beamY0-.03,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2})
   g.rotateX(-pi/2);g.translate(0,beamY0+.015,0);return g
  })()
+ // The rows stand high: the casters roll clear of the platform (f60X7NhdKTY).
  // Below it the box goes on down between the platform edges.
  const keelGeo=(()=>{
-  const lo=.445,sh=new T.Shape([[-1.85,beamY0+.02],[-1.85,beamY0-.002],[-.812,floorLocal+.008],[-.8,lo+.05],[-.73,lo],[.73,lo],[.8,lo+.05],[.812,floorLocal+.008],[1.85,beamY0-.002],[1.85,beamY0+.02]].map(p=>new T.Vector2(...p)))
+  const lo=.445,sh=new T.Shape([[-1.64,beamY0+.02],[-1.64,beamY0-.002],[-.812,floorLocal+.008],[-.8,lo+.05],[-.73,lo],[.73,lo],[.8,lo+.05],[.812,floorLocal+.008],[1.64,beamY0-.002],[1.64,beamY0+.02]].map(p=>new T.Vector2(...p)))
   const g=new T.ExtrudeGeometry(sh,{depth:beamF-beamR-.06,bevelEnabled:false}).rotateY(pi/2).translate(beamR+.05,0,0),p=g.attributes.position
   for(let i=0;i<p.count;i++)if(p.getY(i)<floorLocal-.02)p.setX(i,p.getX(i)>seatX+.1?p.getX(i)-.05:p.getX(i)+.05)
   g.computeVertexNormals();return g
@@ -495,7 +496,7 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
    // The running gear under it: chassis.js.
    for(const o of chassis.car(k))car.add(o)
    {const rb=new T.Mesh(rowBeamGeo,rowBeamM),kl=new T.Mesh(keelGeo,rowBeamM);rb.castShadow=kl.castShadow=true;rb.receiveShadow=true;car.add(rb,kl)}
-   if(k===0){const n=new T.Mesh(new T.PlaneGeometry(3.7,beamY1-beamY0-.02),noseM);n.position.set(beamF+.016,(beamY0+beamY1)/2,0);n.rotation.y=pi/2;car.add(n)}
+   if(k===0){const n=new T.Mesh(new T.PlaneGeometry(3.28,beamY1-beamY0-.02),noseM);n.position.set(beamF+.016,(beamY0+beamY1)/2,0);n.rotation.y=pi/2;car.add(n)}
    // The beam ends: number plate, casters front and rear, the flash.
    const pm=plateM((ti+1)+'.'+(k+1))
    for(const side of [-1,1]){
@@ -517,9 +518,9 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
     const w=new T.Mesh(wingG,wingM);w.position.set(seatX-.1,floorLocal,0);w.castShadow=w.receiveShadow=true;car.add(w)
     for(const side of [-1,1]){
      const dc=new T.Mesh(decalG,decalM);dc.position.set(seatX-.1-.17,floorLocal+.276,side*1.02);dc.rotation.order='YXZ';dc.rotation.set(-(pi/2-.24),-pi/2,side*.17);car.add(dc)
-     B(car,chassisM,(aisleA+aisleB)/2,floorLocal-.03,side*(station.edge-.12),aisleA-aisleB,.07,.08)
+     B(car,chassisM,(aisleA+aisleB)/2,aisleY-.03,side*(station.edge-.12),aisleA-aisleB,.07,.08)
     }
-    const pl=new T.Mesh(aisleG,aisleM);pl.position.set((aisleA+aisleB)/2,floorLocal-.0185,0);pl.receiveShadow=true;car.add(pl)
+    const pl=new T.Mesh(aisleG,aisleM);pl.position.set((aisleA+aisleB)/2,aisleY-.0185,0);pl.receiveShadow=true;car.add(pl)
    }else{
     const o=new T.Mesh(tailG,wingM);o.castShadow=o.receiveShadow=true;car.add(o)
     B(car,chassisM,beamR-.1,floorLocal+.02,0,.16,.46,.24);B(car,chassisM,beamR-.12,floorLocal-.32,0,.2,.2,.5)

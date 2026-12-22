@@ -60,11 +60,11 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  for(const side of [-1,1]){const o=new T.Mesh(new T.CylinderGeometry(.085,.085,sl,14),railM);o.rotation.z=pi/2;o.position.set(s0+sl/2,RAIL-.085,storageZ+side*.6);o.castShadow=o.receiveShadow=true;g.add(o)}
  B(g,spineM,s0+sl/2,RAIL-.69,storageZ,sl,.66,.66)
  for(let x=s0+.05;x<s1;x+=1.3)for(const side of [-1,1])beam(g,spineM,[x,RAIL-.11,storageZ+side*.55],[x,RAIL-.32,storageZ+side*.24],.04,.14)
- for(const x of [s0+.4,-2.8,1,4.8,s1-.5]){B(g,steelRed,x,RAIL-1.17,storageZ,.22,.3,1.6);for(const side of [-1,1]){B(g,steelRed,x,(RAIL-1.3)/2+.03,storageZ+side*.6,.18,RAIL-1.36,.18)}}
+ for(const x of [s0+.4,-1.2,2.6,6.4,s1-.5]){B(g,steelRed,x,RAIL-1.17,storageZ,.22,.3,1.6);for(const side of [-1,1]){B(g,steelRed,x,(RAIL-1.3)/2+.03,storageZ+side*.6,.18,RAIL-1.36,.18)}}
  B(g,flat(0xe3b41e,.5),s1-.12,RAIL+.12,storageZ,.14,.42,1.5);for(const side of [-1,1])merged([cy(.09,.22,'x',s1-.3,RAIL+.12,storageZ+side*.45,16)],flat(0x17181a,.8,0),g)
  // Drive tyres that take the train in, the bay's own three sets.
  const spin=[]
- for(const x of [-4.6,-.6,3.4]){
+ for(const x of [-3,1,5]){
   const list=[]
   for(const side of [-1,1])for(const e of [-1,1]){
    const w=new T.Group();w.position.set(x+e*.185,RAIL-.015,storageZ+side*.3);w.userData.keep=true;g.add(w)

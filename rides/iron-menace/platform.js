@@ -22,39 +22,45 @@
 import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {guestIssues,verify,proven} from './guests.js'
-import {CARS,SEATS,seatZ,rowOffset,P,carBox,girth} from './track.js'
+import {CARS,SEATS,seatZ,rowOffset,P,carBox,girth,beforeRow} from './track.js'
 
 // Layout in metres, x along the track toward the lift, z across (load side
-// negative). Measured off the player's two front-row videos with the running
-// rails for scale: the platform's ends, its fences, the cubbies and the gate
-// behind them. Corral depth, lanes and the passage beyond the wall are
-// estimates.
+// negative). Measured in six stills of the player's walk round the open
+// station (f60X7NhdKTY), fitted together on the train's own parts with the
+// seats .62 m apart: the platform's ends, the fences and gates, the cubbies,
+// the front gate, the contact plates and the booth's corners. Good to about
+// 10 cm near the train, 30 cm at the far wall. Corral depth, lanes, the
+// booth's depth and the way out behind it are estimates.
 export const station={
- front:4.45,rear:-4.95,P,
- // The front gate's hinge posts stand on the platform, clear of the wall and
- // the booth behind them (the player's still, measured on the rails).
- gateX:3.87,
- // Where a row's guests step up to their seats (x), and their corral gate:
- // the front row's is close behind the front gate.
- aisle:r=>rowOffset(r)+(r?1.3:.88),
- gate:r=>rowOffset(r)+(r?1.2:.72),
- edge:.82,                              // platform edges: the wing seats stand over the concrete
- gateZ:-3.7,cornerZ:-6.25,walkZ:-6.7,   // load side: corral gates, corral back, walkway behind
+ front:4.3,rear:-3.35,P,
+ line:3.72,                             // the yellow line at the front, where the concrete ends
+ // The front gate's hinge posts stand on the platform just behind that line.
+ gateX:3.27,hingeZ:3.2,
+ // Where a row's guests step up to their seats (x), and their air gate: each
+ // one is right beside its own row, just ahead of the seats.
+ aisle:r=>rowOffset(r)+beforeRow(r),
+ gate:r=>rowOffset(r)+.35,gateW:.86,
+ edge:.9,                               // platform edges: the wing seats stand over the concrete
+ // The contact plates in the steel along both edges, one under the rear end
+ // of each car: they feed the train the current that opens its restraints
+ // (the player), so every car has to stop right over its own.
+ contact:r=>rowOffset(r)-.13,contactZ:1.15,
+ gateZ:-3.97,cornerZ:-6.4,walkZ:-6.8,   // load side: air gates, corral back, walkway behind
  // The last of the queue: two lanes inside the load side, up the stairs at
  // the rear corner, forward along the outer one and back along the inner.
- lanes:[-7.4,-8.3],laneX:[-4.15,3.5],
+ lanes:[-7.4,-8.3],laneX:[-2.55,3.35],
  // Exit side (the player's videos and pictures): low steel cubbies standing
  // on the platform with a picket fence behind them, a gate with an EXIT
  // placard either side of the middle one. One cubby to a row, front first.
- binSpots:[{x:2.75,z:3.62},{x:0,z:3.3},{x:-2.71,z:3.14}],
- cubbies:[{x0:2.35,x1:3.55,z:3.98,d:.5},{x0:-.7,x1:.7,z:3.64,d:.52},{x0:-3.35,x1:-2.07,z:3.48,d:.68}],
- fenceZ:4.17,exitZ:3.1,exitGates:[{x:1.55,w:1.05},{x:-1.42,w:1.05}],
+ binSpots:[{x:1.53,z:3.38},{x:-.21,z:3.38},{x:-1.87,z:3.38}],
+ cubbies:[{x0:1.21,x1:1.85,z:3.75,d:.36},{x0:-.58,x1:.16,z:3.75,d:.36},{x0:-2.24,x1:-1.5,z:3.75,d:.36}],
+ fenceZ:4.62,exitZ:3.2,exitGates:[{x:.85,w:.87},{x:-1.02,w:.75}],
  // Behind the fence the way out runs along the wall of the maintenance bay
  // toward the lift, round the corner where the fence comes in from the back
  // of the booth (jog), behind the booth and down steps (the player; where
  // the steps stand is an estimate).
- exitWalk:5.45,jog:{x:3.72,z:5.34},
- stairs:{load:{top:[-5.1,-8.3],foot:[-11.55,-8.3]},exit:{top:[7.55,6],foot:[11.15,6]}},
+ exitWalk:5.75,jog:{x:2.55,z:5.98},
+ stairs:{load:{top:[-3.5,-8.3],foot:[-9.95,-8.3]},exit:{top:[7.55,6.42],foot:[11.15,6.42]}},
  // The attendants, one at each corner panel. The back load attendant also
  // has the air gate switch; that is the playable post.
  // Four attendants (the player): the front two check row 1, the back two row
@@ -65,10 +71,10 @@ export const station={
  // Where the operator stands in the booth: at the console under the big
  // window facing the lift track (the player; the photo of the booth's
  // window from the front row).
- console:{x:6.02,z:3.76},
+ console:{x:6.02,z:5.06},
  // What stands along the booth's window: the left counter, the console and
  // the right counter, as rectangles in plan. Their backs clear the glass.
- desks:{left:{x0:5.25,x1:5.515,z0:2.94,z1:3.33},console:{x0:5.517,x1:6.523,z0:2.94,z1:3.45},right:{x0:6.525,x1:7.185,z0:2.94,z1:3.44}},
+ desks:{left:{x0:5.25,x1:5.515,z0:4.24,z1:4.63},console:{x0:5.517,x1:6.523,z0:4.24,z1:4.75},right:{x0:6.525,x1:7.185,z0:4.24,z1:4.74}},
  // The attendant panels, one on the wall in each corner of the station (the
  // player): an Allen-Bradley 800T red mushroom E-stop over a green
  // illuminated mushroom ENABLE; the back load panel also carries the AIR
@@ -84,10 +90,10 @@ export const station={
  // byDoor: where the front unload attendant steps when the operator comes
  // through the booth's door behind them.
  panels:{
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:4.275,z:-3.13},spot:{x:3.7,z:-3.01},post:{x:2.45,z:-2.85},face:Math.PI/2,watch:-.9},
-  backLoad:{side:0,name:'BACK LOAD',at:{x:-4.635,z:-3.05},spot:{x:-4.05,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:4.135,z:2.86},spot:{x:3.58,z:3.02},byDoor:{x:3.2,z:2.95},face:Math.PI/2,watch:-2.24},
-  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-4.635,z:3.5},spot:{x:-4.05,z:3.38},face:-Math.PI/2,watch:2.3,screen:true}
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:4.125,z:-3.98},spot:{x:3.55,z:-3.75},face:Math.PI/2,watch:-.9},
+  backLoad:{side:0,name:'BACK LOAD',at:{x:-3.035,z:-3.5},spot:{x:-2.46,z:-3.34},face:-Math.PI/2,watch:.72,airGates:true},
+  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.555,z:3.85},spot:{x:3,z:3.9},byDoor:{x:2.6,z:3.2},face:Math.PI/2,watch:-2.24},
+  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-3.035,z:4.06},spot:{x:-2.6,z:3.6},face:-Math.PI/2,watch:2.3,screen:true}
  },
 }
 export const panelIds=Object.keys(station.panels)
@@ -121,17 +127,17 @@ export function installPlatform(s){
 // the fence, forward behind it, behind the booth and down the steps.
 // The front row's guests go between the front car and the attendant at the
 // panel there.
-const past=[2.25,2.46]
+const past=[2.1,2.66]
 export function exitRoute(x){const e=station.stairs.exit,j=station.jog,g=station.exitGates.map(q=>q.x).sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))[0];return [...(x>past[0]?[[x,past[1]],past]:[[x,station.exitZ]]),[g,station.exitZ],[g,station.fenceZ+.6],[g+.5,station.exitWalk],[j.x-.6,station.exitWalk],[j.x+.5,e.top[1]],e.top,e.foot]}
 // From a row's aisle to its cubby.
-export const toCubby=r=>{const a=station.aisle(r),b=station.binSpots[r];return [...(r?[[a,2.6]]:[[a,past[1]],past,[2.3,3.3]]),[b.x,b.z]]}
+export const toCubby=r=>{const a=station.aisle(r),b=station.binSpots[r];return [...(r?[[a,2.75]]:[[a,past[1]],past,[1.8,3.3]]),[b.x,b.z]]}
 // Height of the floor under a walker: the deck, the stairs, or grade.
 export function levelAt(x,z){
  const {load,exit}=station.stairs
  const ramp=(x,a,b)=>P*Math.max(0,Math.min(1,(x-a)/(b-a)))
  if(Math.abs(z-load.top[1])<.6&&x<load.top[0])return ramp(x,load.foot[0],load.top[0])
  if(Math.abs(z-exit.top[1])<.7&&x>exit.top[0])return ramp(x,exit.foot[0],exit.top[0])
- return x>station.rear-.2&&x<exit.top[0]+.01&&z>-8.95&&z<6.6?P:0
+ return x>station.rear-.2&&x<exit.top[0]+.01&&z>-8.95&&z<6.95?P:0
 }
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
@@ -263,7 +269,7 @@ export const platformMethods={
      w.toBin=false
      const k=this.binItems.findIndex(b=>b.owner===w.id)
      if(k>=0)this.binItems.splice(k,1)
-     go(w,w.lane?exitRoute(w.x):[[2.3,3.3],...exitRoute(station.exitGates[0].x)]);continue
+     go(w,w.lane?exitRoute(w.x):[[1.7,3.3],...exitRoute(station.exitGates[0].x)]);continue
     }
     this.walkers.splice(this.walkers.indexOf(w),1)
    }
@@ -283,7 +289,7 @@ export const platformMethods={
     l.shift();w.state='board';w.seat=seat;w.lane=r;(st.opened??=Array(CARS).fill(false))[r]=true
     const a=station.aisle(r)
     w.toBin=!!w.item&&!w.keepsItem
-    go(w,[[station.gate(r),station.gateZ+.2],[a,station.gateZ+.7],...(w.toBin?toCubby(r):[[a,seatZ(seat)]])])
+    go(w,[[station.gate(r),station.gateZ+.2],[a,station.gateZ+1.05],...(w.toBin?toCubby(r):[[a,seatZ(seat)]])])
     this.walkers.push(w)
    }
   })
@@ -346,7 +352,7 @@ export const platformMethods={
    const off=p.off
    x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    const r=Math.floor(k/SEATS),a=station.aisle(r)
-   p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
+   p.state='leave';p.x=rowOffset(r)+.53;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
    // A seat that is no good stays empty until it has been looked at.
    if(off&&guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+(x.leak?1e9:360);x.latch=null}
    if(off){this.riderStats.removed++;feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:sideOf(k)?'Exit':'Load'})}
@@ -357,7 +363,7 @@ export const platformMethods={
   })}
  },
  // From seat k over to the cubbies; guestStep brings them back.
- backToBin(p,k){const r=Math.floor(k/SEATS),a=station.aisle(r);p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;p.seat=k%SEATS;go(p,[[a,p.z],...toCubby(r)])},
+ backToBin(p,k){const r=Math.floor(k/SEATS),a=station.aisle(r);p.x=rowOffset(r)+.53;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;p.seat=k%SEATS;go(p,[[a,p.z],...toCubby(r)])},
  // How fast a guest walks: everybody at their own pace, a few of them wobbly
  // for the first steps off the ride, nobody through the one ahead of them.
  guestPace(w){
@@ -371,6 +377,8 @@ export const platformMethods={
    const p=o.path[0],bx=p.x-o.x,bz=p.z-o.z,m=Math.hypot(bx,bz);if(m<.05||(bx*dx+bz*dz)<.3*m*n)continue     // coming the other way
    v=Math.min(v,Math.max(.35,1.6*(d-.32)))
   }
+  // Slower for an attendant who is walking just ahead, who then steps aside.
+  for(const c of this.crews){const ax=c.x-w.x,az=c.z-w.z,d=Math.hypot(ax,az);if(c.path.length&&d<.6&&d>.01&&(ax*dx+az*dz)>.5*d*n)v=Math.min(v,.4)}
   return v
  },
  // Back out of a corral, or over the fence and back again.
@@ -426,7 +434,7 @@ export const platformMethods={
  // ---- Crew.
  seatSpot(k,side){
   const r=Math.floor(k/SEATS),i=k%SEATS
-  return {x:rowOffset(r)+carBox.front+girth+.03,z:seatZ(i)+(side?.2:-.2)}
+  return {x:rowOffset(r)+beforeRow(r),z:seatZ(i)+(r?side?.31:-.31:side?.2:-.2)}
  },
  crewStep(dt){
   const st=this.stationTrain,clearing=this.clearing
@@ -439,6 +447,7 @@ export const platformMethods={
    // simulated crew, once the train has cleared the station or the restraints are released.
    if(c.holding&&(c.path.length||c.action||dist(c,station.panels[c.holding].spot)>1.1||!c.player&&(!this.enablePermit&&!clearing||!this.panels[c.holding].made)))this.releaseEnable(c)
    if(c.path.length&&!this.letsBy(c,dt)){stepWalk(c,dt,1.45);if(!c.path.length&&c.face!=null)c.heading=c.face}
+   if(c.path.length&&!c.player&&(c.y==null||c.y===P))this.makeRoom(c)
    if(c.action){
     const a=c.action,was=a.t
     a.t+=dt
@@ -462,14 +471,14 @@ export const platformMethods={
  // The row somebody stands in front of, if any; whether a guest is on their
  // way out of it; and where to let them by, at the end of the
  // row's wing seat (beside the panel for the front row's exit side).
- rowAt(c){const r=[...Array(CARS).keys()].find(r=>Math.abs(c.x-(rowOffset(r)+1.1))<.5);return r!=null&&Math.abs(c.z)<2.44?r:null},
+ rowAt(c){const r=[...Array(CARS).keys()].find(r=>Math.abs(c.x-station.aisle(r))<.4);return r!=null&&Math.abs(c.z)<2.44?r:null},
  comingOut(r){
   const st=this.stationTrain
   return this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.44&&Math.abs(w.x-station.aisle(r))<.6)||!!st&&st.seats.some((x,k)=>Math.floor(k/SEATS)===r&&x.p&&!x.lock&&!(x.p.issue?.kind==='jam'&&x.p.issue.seen&&!x.p.issue.done)&&(x.p.off||x.p.state==='riding'&&!(x.p.aidUntil>this.time)))
  },
- aside(r,side){return !r&&side?station.panels.frontUnload.spot:{x:rowOffset(r)-(r===CARS-1?1.35:.1),z:side?2.72:-2.7}},
+ aside(r,side){return !r&&side?station.panels.frontUnload.spot:{x:rowOffset(r)-(r===CARS-1?.95:.1),z:side?2.72:-2.75}},
  // The operator on foot by the booth's door, and no guest in the way.
- get operatorByDoor(){const o=this.op;return !!o&&Math.abs(o.y-P)<.5&&Math.hypot(o.x-3.35,o.z-3.4)<1.5&&!this.walkers.some(w=>w.z>1.6&&w.z<4&&w.x>1.2&&w.x<4)},
+ get operatorByDoor(){const o=this.op;return !!o&&Math.abs(o.y-P)<.5&&Math.hypot(o.x-3.5,o.z-4.8)<1.7&&!this.walkers.some(w=>w.z>1.6&&w.z<4&&w.x>1.2&&w.x<4)},
  crewAI(c,st){
   if(c.action||c.path.length||c.holding)return
   // A guest is coming out of the row they stand in front of: out of the way.
@@ -650,7 +659,7 @@ export const platformMethods={
   }
   // Asking for a restraint means standing at its row.
   if(kind==='open'||kind==='fist'){
-   const r=[...Array(CARS).keys()].find(r=>Math.abs(c.x-(rowOffset(r)+.89))<.75);if(r==null||Math.abs(c.z)>2.8){this.tell('Stand in front of the row first, so the booth can see which one you mean.');return}
+   const r=[...Array(CARS).keys()].find(r=>Math.abs(c.x-station.aisle(r))<.7);if(r==null||Math.abs(c.z)>2.8){this.tell('Stand in front of the row first, so the booth can see which one you mean.');return}
    c.row=r
    const st=this.stationTrain
    if(kind==='fist'&&!this.reopened&&this.locked){this.tell('No fist on a normal lock: it is for a restraint that was opened again.')}

@@ -6,7 +6,7 @@
 import {Line,route} from '../../engine/line.js'
 import {entry,station} from './platform.js'
 
-export const yard={near:-24.8,far:-40,top:-11.4,width:1.26,runs:5}
+export const yard={near:-23.2,far:-38.4,top:-11.4,width:1.26,runs:5}
 const {near,far,top,width,runs}=yard
 const {lanes,laneX:[rear,front],stairs:{load}}=station
 // Inside: from the head at the rear end forward along the inner lane, then

@@ -20,7 +20,7 @@ export const cabinets=[
 ]
 // The room in plan and height, and its door in the block wall by the foot of
 // the exit stairs. front: the cabinets' doors.
-export const room={x0:1.3,x1:7.43,z0:2.92,z1:5.42,floor:.06,ceil:2.1,front:3.42,wall:7.55,door:{z0:4.3,z1:5.25}}
+export const room={x0:1.3,x1:7.43,z0:3.42,z1:5.92,floor:.06,ceil:2.1,front:3.92,wall:7.55,door:{z0:4.8,z1:5.75}}
 export const cabinetSpot=id=>({x:cabinets.find(c=>c.id===id).x,y:room.floor,z:room.front+.62})
 // Seconds until each is up once it is fed: the PLC's start-up, the lift
 // drive's capacitors charging, the small drives' self test.

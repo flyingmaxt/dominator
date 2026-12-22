@@ -13,7 +13,7 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI,smooth=u=>u*u*(3-2*u),eye
 // bracket, facing out, in the car's own axes. No still shows where the real
 // one is, and the stills show the beam's front, its end and its back without
 // one; this is a place none of them can see into (REALISM.md).
-export const socketAt=side=>V(-.105,.865,side*1.935)
+export const socketAt=side=>V(-.105,.865,side*1.72)
 export function sockets(M){
  const box=M(0x4b5054,.45,.5,null),lid=M(0x16181a,.6,.05,null),out=[]
  for(const side of [-1,1]){

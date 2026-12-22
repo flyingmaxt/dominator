@@ -116,7 +116,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
  const needle=new T.Group();needle.position.set(gauge.x,gauge.y,front+.022);needle.userData.keep=true;inner.add(needle)
  {const o=new T.Mesh(new T.BoxGeometry(.066,.005,.002),black);o.position.x=.025;const h=new T.Mesh(new T.CylinderGeometry(.009,.009,.005,16).rotateX(pi/2),black);needle.add(o,h)}
  // ---- The compressor on its receiver, against the far wall.
- const pump=new T.Group(),wheel=new T.Group();pump.position.set(2.25,floor,4.98);pump.userData.keep=true;inner.add(pump)
+ const pump=new T.Group(),wheel=new T.Group();pump.position.set(2.25,floor,5.48);pump.userData.keep=true;inner.add(pump)
  {
   const tank=new T.Mesh(new T.CapsuleGeometry(.23,.95,8,28).rotateZ(pi/2),blue);tank.position.y=.36;tank.castShadow=tank.receiveShadow=true;pump.add(tank)
   for(const x of [-.4,.4])for(const z of [-.16,.16])B(pump,dark,x,.09,z,.05,.18,.05)
@@ -128,7 +128,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
   const hub=new T.Mesh(new T.CylinderGeometry(.03,.03,.05,16).rotateX(pi/2),steel);wheel.add(hub)
   fuse(wheel,{all:true});wheel.userData.keep=true
   fuse(pump,{deep:false});pump.add(wheel)
-  beam(flat,galv,[2.85,floor+.36,4.98],[2.85,floor+.36,z1-.06],.035,.035,{round:true});beam(flat,galv,[2.85,floor+.36,z1-.06],[2.85,ceil,z1-.06],.035,.035,{round:true})
+  beam(flat,galv,[2.85,floor+.36,5.48],[2.85,floor+.36,z1-.06],.035,.035,{round:true});beam(flat,galv,[2.85,floor+.36,z1-.06],[2.85,ceil,z1-.06],.035,.035,{round:true})
  }
  // ---- What hangs on the wall across from the cabinets.
  {
@@ -199,7 +199,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse}){
   update(s,cam,ms,ppl){
    const near=ppl.some(p=>p&&(p.y??9)<1&&Math.hypot(p.x-wall,p.z-(door.z0+door.z1)/2)<1.35)
    open+=((near?1:0)-open)*(1-Math.exp(-ms/300));leaf.rotation.y=1.6*open*open*(3-2*open)
-   const here=inside(cam.position);inner.visible=here||open>.02&&cam.position.y<4&&Math.hypot(cam.position.x-wall,cam.position.z-4.8)<14
+   const here=inside(cam.position);inner.visible=here||open>.02&&cam.position.y<4&&Math.hypot(cam.position.x-wall,cam.position.z-5.3)<14
    if(!inner.visible)return here
    const q=s.supply,r=q.ready,on=q.main,flash=Math.floor(s.time*2.5)%2===0
    for(const [id,h] of Object.entries(handles)){

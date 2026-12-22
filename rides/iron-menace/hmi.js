@@ -284,7 +284,7 @@ function paint(g,s,page,ui){
   clamps.forEach((c,i)=>{const v=S.grips[i];for(const z of [-1,1])bevel(X(c.x)-13,cy+z*(v==='closed'?8:14)-5,26,10,v==='closed'?col.bad:v==='open'?col.on:col.warn);txt(c.id,X(c.x),cy-52,12,col.ink,'center')})
   tyreSets.forEach((q,i)=>{if(q.crest)return;const v=S.tyres[i],on=Math.abs(v)>.03;for(const z of [-1,1]){g.beginPath();g.arc(X(q.x),cy+z*16,9,0,7);g.fillStyle=on?col.on:'#4c555b';g.fill();g.strokeStyle='#14191d';g.lineWidth=2;g.stroke()};txt(q.id,X(q.x),cy-52,12,col.ink,'center');if(on)txt(v>0?'►':'◄',X(q.x),cy,13,col.ink,'center')})
   // Switch labels spread along two lines with leaders.
-  const near=sensors.map((p,i)=>({p,i,x:X(p.x)})).filter(q=>q.p.x<8)
+  const near=sensors.map((p,i)=>({p,i,x:X(p.x)})).filter(q=>q.p.x<9.6)
   let last=-99;for(const q of near){q.lx=Math.max(q.x,last+27);last=q.lx}
   const push=near.at(-1).lx-1244;if(push>0)for(let i=near.length-1,m=1244;i>=0;i--){near[i].lx=Math.min(near[i].lx,m);m=near[i].lx-27}
   for(const {p,i,x,lx} of near){line([[x,cy+38+4],[x,cy+66],[lx,cy+84]],'#7d868d',1);g.fillStyle=S.made[i]?'#12c441':'#4a545b';g.fillRect(x-4,cy+p.z*56-4,8,8);g.strokeStyle='#14191d';g.lineWidth=1;g.strokeRect(x-4,cy+p.z*56-4,8,8);bevel(lx-13,cy+84,26,17,S.made[i]?'#19d24a':'#e2e5e7',true);txt(p.id.slice(2),lx,cy+93,11,col.ink,'center')}
@@ -354,9 +354,9 @@ function paint(g,s,page,ui){
   const pos=S.table==='ride'?0:S.table==='storage'?1:.5,ty=yr+(ys-yr)*pos
   const rails=(a,b,y,c)=>{for(const z of [-13,13])line([[X(a),y+z],[X(b),y+z]],c,6)}
   g.fillStyle='#c4cacd';g.fillRect(X(joints[0])-6,yr-34,X(joints[1])-X(joints[0])+12,ys-yr+68)
-  rails(-19.5,joints[0]-.25,yr,'#a34a1c');rails(joints[1]+.25,6.8,yr,'#a34a1c');rails(joints[1]+.25,6.8,ys,'#a34a1c')
+  rails(-17.9,joints[0]-.25,yr,'#a34a1c');rails(joints[1]+.25,8.4,yr,'#a34a1c');rails(joints[1]+.25,8.4,ys,'#a34a1c')
   bevel(X(joints[0]),ty-26,X(joints[1])-X(joints[0]),52,S.tableLocked?'#aeb6bb':col.warn);rails(joints[0]+.1,joints[1]-.1,ty,'#c65a22')
-  txt('BRAKE RUN',X(-18),yr-34,13,col.dim);txt('STATION',X(1),yr-34,13,col.dim);txt('STORAGE · MAINTENANCE BAY',X(-2.5),ys+40,13,col.dim)
+  txt('BRAKE RUN',X(-16.4),yr-34,13,col.dim);txt('STATION',X(1),yr-34,13,col.dim);txt('STORAGE · MAINTENANCE BAY',X(-.9),ys+40,13,col.dim)
   for(const j of joints)for(const y of [yr,ys]){const here=Math.abs(y-ty)<2&&S.tableLocked;g.beginPath();g.arc(X(j),y,9,0,7);g.fillStyle=here?col.on:col.off;g.fill();g.strokeStyle='#14191d';g.lineWidth=2;g.stroke()}
   const home=at(marks.br2).x,box=(x,y,id)=>{for(let k=0;k<CARS;k++){g.fillStyle='#e8712a';g.strokeStyle='#5c2203';g.lineWidth=2;g.fillRect(X(x+(1-k)*CAR)-31,y-20,62,40);g.strokeRect(X(x+(1-k)*CAR)-31,y-20,62,40)};txt('TRAIN '+(id+1),X(x),y,14,'#fff','center')}
   for(const t of s.trains){

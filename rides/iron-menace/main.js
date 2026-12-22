@@ -309,7 +309,7 @@ function hitName(hit){
  return 'AIR GATES · turn to '+(p.airGates?'CLOSE':'OPEN')
 }
 function spotFor(hit){
- return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='measure'?{x:station.gate(hit.k.r),z:-3.28}:sim.seatSpot(hit.k,me().side)
+ return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='measure'?{x:station.gate(hit.k.r),z:station.gateZ+.45}:sim.seatSpot(hit.k,me().side)
 }
 const me=()=>sim.crews[sim.playerCrew]
 function request(hit){

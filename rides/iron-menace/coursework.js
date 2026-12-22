@@ -4,12 +4,12 @@
 // Everything here was placed from the player's front-row video, 42 to 70 s,
 // and the map; colors are sampled from the same frames.
 import * as T from 'three'
-import {courseS,L,course,startX} from './track.js'
+import {courseS,L,course,startX,mapX} from './track.js'
 import {supports} from './supports.js'
 
 const pi=Math.PI,V=(...a)=>new T.Vector3(...a)
 // The pit: a paved disc of cracked lava under the bottom of the drop.
-export const pit={x:98,z:.9,r:5}
+export const pit={x:98+mapX,z:.9,r:5}
 // True where a tree of that width would stand in the course's way.
 export function onCourse(x,z,r=4){
  for(let d=0;d<course.length;d+=2){const {p}=course.frame(d);if(Math.hypot(p[0]-x,p[2]-z)<r+3)return true}
@@ -106,7 +106,7 @@ export function coursework({world,M,B,beam,batch,canvasTex,tw}){
  // and along both sides of the run-out.
  {
   const g=new T.Group(),black=M(0x17191b,.55,.4,null);world.add(g)
-  const run=pts=>{for(let i=1;i<pts.length;i++){
+  const run=plan=>{const pts=plan.map(([x,z])=>[x+mapX,z]);for(let i=1;i<pts.length;i++){
    const [a,b]=[pts[i-1],pts[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/2.4)),at=k=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]
    for(let k=0;k<n+(i===pts.length-1?1:0);k++){const [x,z]=at(k);beam(g,black,[x,0,z],[x,1.4,z],.06,.06)}
    for(const y of [.12,.45,.78,1.11,1.36])beam(g,black,[a[0],y,a[1]],[b[0],y,b[1]],.018,.018,{shadow:false})
@@ -121,7 +121,7 @@ export function coursework({world,M,B,beam,batch,canvasTex,tw}){
    g.fillStyle='#141212';g.fillRect(0,0,w,h);g.fillStyle='#e9e4da';g.textAlign='center';g.textBaseline='middle'
    g.font='bold 120px Georgia';g.fillText('IRON',w/2,h*.27,w*.6);g.font='bold 215px Georgia';g.fillText('MENACE',w/2,h*.68,w*.92)
   })
-  const g=new T.Group();g.position.set(94,0,-16.7);world.add(g)
+  const g=new T.Group();g.position.set(94+mapX,0,-16.7);world.add(g)
   const face=new T.Mesh(new T.PlaneGeometry(5.6,2.3),new T.MeshStandardMaterial({map:tex,roughness:.6}));face.position.set(0,1.62,-.14);face.rotation.y=pi;g.add(face)
   B(g,M(0x1b1918,.7,.2),0,1.62,0,5.8,2.5,.26);for(const x of [-2.3,2.3])B(g,steel,x,.6,.05,.24,1.2,.24)
  }

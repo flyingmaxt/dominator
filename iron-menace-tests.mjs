@@ -40,12 +40,15 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  // starts close in front of the station.
  assert(near(station.rear-T.startX,64.75,1),'brake run length')
  // The back row nearly reaches the end of the platform (the player; measured
- // on their front-row videos): about 1.45 m behind the rear car.
- assert(near(T.rowOffset(2)+T.carBox.back-station.rear,1.45,.1),'platform behind the rear car')
+ // in their walk round the open station): about .6 m behind the rear car.
+ assert(near(T.rowOffset(2)+T.carBox.back-station.rear,.63,.1),'platform behind the rear car')
+ // Every car stands with its rear end over its own contact plate, and the air
+ // gates are beside the rows they belong to.
+ for(let r=0;r<T.CARS;r++)assert(near(station.contact(r)-T.rowOffset(r),-.13,1e-9)&&near(station.gate(r)-T.rowOffset(r),.35,1e-9),'plate and gate of row '+(r+1))
  const lift=T.segments.find(g=>g.name==='lift'&&g.a0>.1)
  assert(near(lift.a0*180/Math.PI,45,1e-6),'45° lift')
  const foot=lift.x0-(lift.y0-T.RAIL)/Math.tan(lift.a0),head=lift.x0+(T.crestY-lift.y0)/Math.tan(lift.a0)
- assert(foot>station.front+3&&foot<station.front+8&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
+ assert(foot>station.front+4&&foot<station.front+8&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
  // The next train waits right behind the station, wholly on the transfer
  // section, clear of the train being loaded.
  assert(T.carS(T.marks.br2).every(c=>c-1.1>T.zones.table[0]&&c+1.1<T.zones.table[1]),'waiting train on the transfer section')
@@ -860,20 +863,20 @@ function loadAndDispatchUntilReady(s){
 console.log('iron menace ok')
 // ---- Walking: the operator's way round, and what is closed to them.
 {
- const {step,footing,areas,carry}=await import('./rides/iron-menace/walk.js')
+ const {step,footing,areas,carry}=await import('./rides/iron-menace/walk.js'),{transferTravel}=await import('./rides/iron-menace/equipment.js')
  const {joints,startX}=T,o={stairX:6.5,stairY:x=>T.P+Math.max(0,(x-6.5)*.9)},s=quiet();s.press('rideStart')
  run(s,20)
  // Walk toward each corner in turn; true once within 10 cm of the last.
  const go=(me,...way)=>{let why=null;for(const [x,z] of way){for(let n=0;n<4000&&Math.hypot(x-me.x,z-me.z)>.1;n++){const d=Math.hypot(x-me.x,z-me.z),k=Math.min(.06,d)/d,p=[me.x,me.z];why=step(s,me,(x-me.x)*k,(z-me.z)*k,o)??why;if(p[0]===me.x&&p[1]===me.z)return {me,why}}if(Math.hypot(x-me.x,z-me.z)>.1)return {me,why}}return {me,why:null}}
- const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[4.4,3.95],exit=[3.7,3.55]
+ const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[3.9,5.2],exit=[2.8,4.4]
  assert(s.run&&s.desk.mode==='auto')
  assert.equal(go(desk(),door,exit,[2.6,2.5]).why,null,'out of the booth to the exit platform')
  // Behind the back gate is the ride's side: closed while it can run.
- const back=[door,exit,[2.6,2.5],[-4.15,2.5],[-5.7,2.4],[-6.9,2.5]]
+ const back=[door,exit,[2.6,2.5],[-2.7,2.54],[-4.1,2.5],[-5.3,2.5]]
  assert(/Restricted area/.test(go(desk(),...back).why),'closed while the ride can run')
  assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
  // Every closed area is, and only with the ride able to run.
- assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-4.35||a.x0>=3.45||a.z0>=9),'nothing on the platform is')
+ assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-2.9||a.x0>=2.8||a.z0>=9),'nothing on the platform is')
  // Stopped is not enough. Locked out, the same walk ends on the transfer
  // section's deck, which then carries whoever stands on it across to the
  // storage track.
@@ -882,7 +885,7 @@ console.log('iron menace ok')
  const r=go(desk(),...back);assert.equal(r.why,null,'open behind a lock of their own')
  assert(/Restricted area/.test(go(Object.assign(s.crews[2],desk()),...back).why),'and to nobody else')
  assert(near(r.me.y,T.P-.13,.02)&&r.me.x>joints[0]&&r.me.x<joints[1],'down the ramp to the decks')
- carry(s,r.me);const z=r.me.z;s.table.pos=.5;carry(s,r.me);assert(near(r.me.z-z,4.8,1e-9),'rides across on the section');s.table.pos=0;carry(s,r.me)
+ carry(s,r.me);const z=r.me.z;s.table.pos=.5;carry(s,r.me);assert(near(r.me.z-z,transferTravel/2,1e-9),'rides across on the section');s.table.pos=0;carry(s,r.me)
  assert.equal(go({x:20,z:20,y:.06},[15.3,20],[14,20]).why,null,'back from under the course')
  // Nobody walks over the track without a train and the floor up, and the
  // booth's glass and the air stop everyone.
@@ -915,7 +918,7 @@ console.log('iron menace ok')
  const s=quiet({role:'staff'}),up={stationTrain:{v:0},floor:1},spots=Object.values(station.panels).flatMap(p=>[p.spot,p.post].filter(Boolean))
  for(let k=0;k<21;k+=2)spots.push(s.seatSpot(k,k%7<4?0:1))
  for(const r of [0,1,2])spots.push(s.socketSpot(r))
- for(let r=0;r<CARS;r++)spots.push({x:station.gate(r),z:-3.28})
+ for(let r=0;r<CARS;r++)spots.push({x:station.gate(r),z:station.gateZ+.45})
  let ways=0
  for(const a of spots)for(const b of spots){
   if(a===b)continue
@@ -944,8 +947,8 @@ console.log('iron menace ok')
  // From the desk out of the booth and back in, straight at the doorway.
  {
   const s=quiet({role:'staff'}),me={x:station.console.x,z:station.console.z,y:T.P},walk=(x,z)=>{for(let i=0;i<400&&Math.hypot(x-me.x,z-me.z)>.12;i++){const d=Math.hypot(x-me.x,z-me.z);step(s,me,(x-me.x)/d*.05,(z-me.z)/d*.05)}return Math.hypot(x-me.x,z-me.z)<=.12}
-  for(const z of [3.3,3.45,3.6]){assert(walk(3.6,z),'out by '+z);assert(walk(station.console.x,station.console.z),'and back in to the desk from '+z)}
-  assert(walk(6,5),'round behind the operator');assert(walk(4.9,4)&&walk(3.6,3.4),'and out again')
+  for(const z of [4.75,5.2,5.6]){assert(walk(3.6,z),'out by '+z);assert(walk(station.console.x,station.console.z),'and back in to the desk from '+z)}
+  assert(walk(6,5.6),'round behind the operator');assert(walk(4.7,5.2)&&walk(3.3,5.1)&&walk(2.6,4.1),'and out again')
   // The way the guests leave, on foot: through either gate in the fence,
   // round behind the booth and down the steps to the ground.
   const {exitRoute}=await import('./rides/iron-menace/platform.js')
