@@ -50,7 +50,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  function locking(){
   const s=getSim(),k=by();if(getRole()==='staff'||k==null||k===-1)return null
   const q=s.lockOffer(k)
-  return !q||q.at==='room'&&nextCabinet()||op()&&atDesk()&&s.op.x<5.75&&s.lockWanted(q.at,k)==null&&!s.lockBusy(q.at,k)?null:q
+  return !q||q.at==='room'&&nextCabinet()||op()&&atDesk()&&s.op.x<6.4&&s.lockWanted(q.at,k)==null&&!s.lockBusy(q.at,k)?null:q
  }
  // It goes before the battery pack when it is time to lock out.
  const lockFirst=()=>!near()||getSim().lockWanted('booth',by())===true
@@ -112,7 +112,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(mine&&e.plug!=null)return say('Row '+(e.plug+1)+' is empty. Unplug (F) and go to the next car.')
   if(mine&&r!=null)return say(next==='strap'?'Wait for the strap on the rear car and the board at the front row.':near()?.id==='plug'?'Plug the pack in under the end seat (F).':'Take the pack to the '+row(r)+' car: '+(e.site==='lift'?'out through the front gate and up the stairs beside the train.':'out along the deck behind the station.'))
   if(!e.pack&&r!=null&&!e.sent){
-   return say((o&&zone(s.op)===2||!o?'Take the battery pack off its charger ('+(o?'on the wall behind you':'on the back wall of the booth')+', F)':'The battery pack is on its charger in the booth (F to take it)')+', or send the exit attendant for it.')
+   return say((o&&zone(s.op)===2||!o?'Take the battery pack off its charger ('+(o?'under the window behind you':'under the back window of the booth')+', F)':'The battery pack is on its charger in the booth (F to take it)')+', or send the exit attendant for it.')
   }
   if(r!=null)return say(next==='strap'?'The exit attendant straps the rear car to the track and sets the board in front of the front row.':'The exit attendant is releasing the rows with the battery pack.')
   if(next==='count')return say(e.out<e.n?'The last riders are on their way down. '+e.out+' of '+e.n+' out.':o?'Everybody is out: '+e.out+' of '+e.n+'. Phone Park Ops the head count (Y).':'Everybody is out. The booth reports the head count.')
@@ -123,7 +123,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  }
  // The morning, one step after another (openclose.js). Null while the ride's
  // own state says it better.
- const mapText=s=>s.inCabinets(s.op)?'':'The cabinets are in the room under the booth: out past the cubbies, down the exit stairs and back beside them, or the Cabinets view. '
+ const mapText=s=>s.inCabinets(s.op)?'':'The cabinets are in the room under the booth: out through the exit gate, round behind the booth, down the stairs and back beside them, or the Cabinets view. '
  const switches=s=>cabinets.filter(c=>s.supply[c.id]).length
  const needMode=(s,m)=>s.desk.mode===m?'':'OPERATION MODE to '+m.toUpperCase()+' (M: key in, then turn). '
  function rearm(s){
@@ -207,7 +207,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   const q=s.rescue,mine=q.pack?.by===by(),row=q.r+1,here=near()?.id,say=x=>[q.name+' will not open',x]
   if(!q.pack){
    if(q.by!=null)return say('RELEASE on the HMI did not do it. The exit attendant is on the way to the booth for the battery pack.')
-   return say('RELEASE on the HMI did not do it. Take the battery pack off its charger '+(o?'on the wall behind you':'in the booth')+' (F) and open it with that, or send the exit attendant.')
+   return say('RELEASE on the HMI did not do it. Take the battery pack off its charger '+(o?'under the window behind you':'in the booth')+' (F) and open it with that, or send the exit attendant.')
   }
   if(!mine)return say(q.open?'The vest is open. The attendant takes the pack back to its charger.':'The attendant opens it with the battery pack at the row '+row+' car.')
   if(!q.plug&&!q.open)return say(here==='plug'?'Plug the pack in under the end seat (F).':'Take the pack to the row '+row+' car. The socket is under the end seat, inside its bracket.')

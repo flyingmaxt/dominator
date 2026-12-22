@@ -97,7 +97,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
  const lift=x=>x>stairX+.35
  function railArm(f,d,x,y,z,ahead){
   const side=z<0?-1:1,up=lift(x),rail=up?3.53:3.37,dir=-side*d,sc=f.root.scale,fx=x+dir*ahead            // d*side: which way along x they face
-  const top=up?plane(fx)+1.075+.03:plane(Math.max(3.9,fx))+1.08+.025,off=rail-Math.abs(z);if(off>.62)return null
+  const top=up?plane(fx)+1.075+.03:plane(Math.max(4.6,fx))+1.08+.025,off=rail-Math.abs(z);if(off>.62)return null
   const slope=up?-Math.sign(-dir)*1:0,c=slope?Math.SQRT1_2:1,axis=V(0,slope*c,c)                              // the rail, forward in the walker's own axes
   return {hand:V(d*off/sc.x,(top-.025-y)/sc.y,ahead/sc.z),bar:{r:.026,slant:.1,free:.7,scale:(sc.x+sc.y+sc.z)/3},pinky:axis.clone().negate(),palm:V(0,-axis.z,axis.y),
    elbow:V(d*.7,-.7,-.5),fingers:'grip'}
@@ -296,7 +296,8 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
    const at=charger.at;f.root.updateWorldMatrix(true,false);const h=local(f,V(at.x,at.y+.175,at.z)),k=job==='take'?smooth(u/.6):1-smooth((u-.4)/.6),arms={}
    arms.R={hand:h.clone(),bar:{r:.013,slant:.1,free:.7},pinky:V(-1,0,0),palm:V(0,-.86,.5),from:V(-.22*size,Y-.5*size,.1),mix:k,elbow:V(-.6,-.7,-.4),fingers:'grip',close:smooth(k*2-1)}
    arms.L={hand:h.clone().add(V(.2,-.3,-.1)),fdir:V(-.35,.1,.93),palm:V(-.9,.35,0),from:V(.22*size,Y-.5*size,.1),mix:k,elbow:V(.7,-.7,-.3),fingers:'open'}
-   idlePose(f,t,id,{arms,nod:.22*k,lean:.12*k});if(carrying)hangPack(f,i,false,'R');return
+   // It hangs low, under the window: down to it with bent knees.
+   crouch(f,t,id,.62*in01,arms,{nod:.22*k});if(carrying)hangPack(f,i,false,'R');return
   }
   if(job==='plug'||job==='unplug'){
    // Down to the socket at the end of the row, the pack beside them.

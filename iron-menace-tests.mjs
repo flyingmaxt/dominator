@@ -865,11 +865,11 @@ console.log('iron menace ok')
  run(s,20)
  // Walk toward each corner in turn; true once within 10 cm of the last.
  const go=(me,...way)=>{let why=null;for(const [x,z] of way){for(let n=0;n<4000&&Math.hypot(x-me.x,z-me.z)>.1;n++){const d=Math.hypot(x-me.x,z-me.z),k=Math.min(.06,d)/d,p=[me.x,me.z];why=step(s,me,(x-me.x)*k,(z-me.z)*k,o)??why;if(p[0]===me.x&&p[1]===me.z)return {me,why}}if(Math.hypot(x-me.x,z-me.z)>.1)return {me,why}}return {me,why:null}}
- const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[3.75,3.55],exit=[3.3,3.45]
+ const desk=()=>({x:station.console.x,z:station.console.z,y:T.P}),door=[4.4,3.95],exit=[3.7,3.55]
  assert(s.run&&s.desk.mode==='auto')
  assert.equal(go(desk(),door,exit,[2.6,2.5]).why,null,'out of the booth to the exit platform')
  // Behind the back gate is the ride's side: closed while it can run.
- const back=[[3.75,3.55],[3.3,3.45],[2.6,2.5],[-4.15,2.5],[-5.7,2.4],[-6.9,2.5]]
+ const back=[door,exit,[2.6,2.5],[-4.15,2.5],[-5.7,2.4],[-6.9,2.5]]
  assert(/Restricted area/.test(go(desk(),...back).why),'closed while the ride can run')
  assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
  // Every closed area is, and only with the ride able to run.
@@ -944,8 +944,12 @@ console.log('iron menace ok')
  // From the desk out of the booth and back in, straight at the doorway.
  {
   const s=quiet({role:'staff'}),me={x:station.console.x,z:station.console.z,y:T.P},walk=(x,z)=>{for(let i=0;i<400&&Math.hypot(x-me.x,z-me.z)>.12;i++){const d=Math.hypot(x-me.x,z-me.z);step(s,me,(x-me.x)/d*.05,(z-me.z)/d*.05)}return Math.hypot(x-me.x,z-me.z)<=.12}
-  for(const z of [3.3,3.45,3.6]){assert(walk(3.2,z),'out by '+z);assert(walk(station.console.x,station.console.z),'and back in to the desk from '+z)}
-  assert(walk(5.4,5),'round behind the operator');assert(walk(4.3,3.7)&&walk(3.2,3.4),'and out again')
+  for(const z of [3.3,3.45,3.6]){assert(walk(3.6,z),'out by '+z);assert(walk(station.console.x,station.console.z),'and back in to the desk from '+z)}
+  assert(walk(6,5),'round behind the operator');assert(walk(4.9,4)&&walk(3.6,3.4),'and out again')
+  // The way the guests leave, on foot: through either gate in the fence,
+  // round behind the booth and down the steps to the ground.
+  const {exitRoute}=await import('./rides/iron-menace/platform.js')
+  for(const x of [2.2,1.3,-1.25]){me.x=x;me.z=2.8;me.y=T.P;for(const [a,b] of exitRoute(x))assert(walk(a,b),`the way out from ${x}: stuck at ${me.x.toFixed(2)}, ${me.z.toFixed(2)} on the way to ${a}, ${b}`);assert(me.y<.1,'and down')}
  }
  console.log('iron menace crew ways ok')
 }
@@ -1042,7 +1046,7 @@ console.log('iron menace ok')
   for(const r of [0,1]){go(r);assert.equal(s.evacUse('op'),null,'row '+(r+1)+' plugged in');assert(s.evacBlock(r)==null);s.evacUse('op');run(s,2);s.evacUse('op',false);off(r)}
   assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
   s.op.x=charger.spot.x;s.op.y=T.P;s.op.z=charger.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
-  assert(run(s,150,s=>!s.evac),'every other lock off again');s.op.x=5.4;s.op.z=3.76
+  assert(run(s,150,s=>!s.evac),'every other lock off again');s.op.x=station.console.x;s.op.z=station.console.z
   assert(s.lockedOut('op','booth')&&s.lockout.room.on);locking(s,'booth','op',false)
   key(s,'panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');key(s,'mode','auto')
   assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')

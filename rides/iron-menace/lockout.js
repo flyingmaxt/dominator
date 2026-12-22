@@ -20,8 +20,8 @@ import {room} from './power.js'
 // stands for each, and which way they face.
 export const points={
  booth:{name:'BOOTH',
-  switch:{at:{x:station.desks.console.x1,y:P+.985,z:3},turn:Math.PI/2,spot:{x:6.2,z:3.64,y:P},face:Math.atan2(-.33,-.64)},
-  holder:{at:{x:6.54,y:P+1.42,z:4.98},spot:{x:6.08,z:4.8,y:P},face:Math.PI/2}},
+  switch:{at:{x:station.desks.console.x1,y:P+.985,z:3},turn:Math.PI/2,spot:{x:6.85,z:3.64,y:P},face:Math.atan2(-.33,-.64)},
+  holder:{at:{x:7.19,y:P+.765,z:4.5},spot:{x:6.72,z:4.42,y:P},face:Math.PI/2}},
  room:{name:'ELECTRICAL ROOM',
   switch:{at:{x:5.68,y:room.floor+1.32,z:room.z1-.09},turn:Math.PI,spot:{x:5.72,z:4.93,y:room.floor},face:0},
   holder:{at:{x:6.09,y:room.floor+1.4,z:room.z1-.012},spot:{x:6.1,z:4.93,y:room.floor},face:0}}
@@ -154,7 +154,7 @@ export const lockMethods={
   if(at==='room')return this.shutdown&&!this.supply.main&&!this.lockout.room.locks.length?true:null
   return !e?.ok||!this.keyOut?null:e.clear?false:who==='op'||this.lockedOut('op','booth')?true:null
  },
- inBooth(o){return Math.abs((o.y??P)-P)<.4&&o.x>4&&o.x<6.6&&o.z>3&&o.z<5.4},
+ inBooth(o){return Math.abs((o.y??P)-P)<.4&&o.x>4.6&&o.x<7.25&&o.z>3&&o.z<5.4},
  // ---- The switch's contact, in the same circuit as the E-stops.
  lockSensed(at){
   const q=this.lockout[at],text='LOCKOUT SWITCH '+(q.on?'ON':'OFF')+' · '+points[at].name

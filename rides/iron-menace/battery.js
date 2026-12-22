@@ -185,7 +185,7 @@ export function makeBattery({M,canvasTex}){
   put(chrome,along(cyl(.0085,.004,18)),-.08,cy-.035,cz+.049);put(dark,box(.018,.013,.004),-.08,cy-.035,cz+.052,.18)
   put(dark,cyl(.009,.02,12),-.1,cy-.083,cz+.01)
   // Conduit and outlet above.
-  put(zinc,cyl(.0105,.5,14),.09,cy+.32,back+.022);put(zinc,cyl(.0145,.022,14),.09,cy+.085,back+.022);for(const y of [cy+.2,cy+.46])put(zinc,rbox(.05,.012,.026,.003),.09,y,back+.014)
+  put(zinc,cyl(.0105,.16,14),.09,cy+.15,back+.022);put(zinc,cyl(.0145,.022,14),.09,cy+.085,back+.022);for(const y of [cy+.19])put(zinc,rbox(.05,.012,.026,.003),.09,y,back+.014)
   put.done()
   const add=(q,m,x,y,z)=>{const o=new T.Mesh(q,m);o.position.set(x,y,z);g.add(o);return o}
   const label=canvasTex(444,264,(c,w,h)=>{c.fillStyle='#23272a';c.fillRect(0,0,w,h);c.fillStyle='#eef1ee';c.font='bold 30px Arial';c.textAlign='left';c.fillText('BATTERY CHARGER',28,48);c.font='bold 21px Arial';c.fillText('120 V AC IN · 24 V DC OUT · 5 A',28,82);c.strokeStyle='#5d6569';c.lineWidth=2;c.beginPath();c.moveTo(28,100);c.lineTo(w-28,100);c.stroke();c.font='bold 24px Arial';c.fillText('CHARGED',300,150);c.fillText('CHARGING',300,205);c.textAlign='center';c.fillText('POWER',62,236)})
@@ -194,7 +194,7 @@ export function makeBattery({M,canvasTex}){
   const green=lamp(0x14502a,0x2cff80,-.006),amber=lamp(0x6b3a08,0xffa020,-.0335)
   const sign=canvasTex(720,250,(c,w,h)=>{c.fillStyle='#b3151d';c.fillRect(0,0,w,h);c.strokeStyle='#fff';c.lineWidth=7;c.strokeRect(12,12,w-24,h-24);c.fillStyle='#fff';c.textAlign='center';c.font='bold 62px Arial';c.fillText('RESTRAINT RELEASE',w/2,92);c.font='bold 46px Arial';c.fillText('BATTERY PACK',w/2,150);c.font='bold 28px Arial';c.fillText('Only pack on this ride. Return it to the charger.',w/2,206)})
   add(new T.PlaneGeometry(.31,.108),new T.MeshStandardMaterial({map:sign,roughness:.55}),-.082,.484,back+.0035)
-  // The log on its clipboard, hung from the shelf.
+  // The log on its clipboard, on the wall beside it.
   const log=canvasTex(440,600,(c,w,h)=>{
    c.fillStyle='#f6f4ec';c.fillRect(0,0,w,h);c.fillStyle='#222';c.textAlign='center';c.font='bold 27px Arial';c.fillText('BATTERY PACK · DAILY CHECK',w/2,52);c.strokeStyle='#9aa0a4';c.lineWidth=2
    const xs=[24,130,226,322,416];['Date','Volts','Lead','By'].forEach((t,i)=>{c.font='bold 20px Arial';c.fillText(t,(xs[i]+xs[i+1])/2,92)})
@@ -202,7 +202,7 @@ export function makeBattery({M,canvasTex}){
    c.font='italic 23px Georgia';c.fillStyle='#26407c';for(let r=0;r<9;r++){const y=131+r*38;['9/'+(4+r),(25.8+.1*Math.floor(rnd()*4)).toFixed(1),'ok',['JT','MR','KL'][Math.floor(rnd()*3)]].forEach((t,i)=>c.fillText(t,(xs[i]+xs[i+1])/2+3*rnd(),y+3*rnd()))}
   })
   const clip=new T.Group(),pc=joiner(clip);pc(M(0x7a5230,.75,0,null),rbox(.2,.27,.004,.002),0,0,0);pc(chrome,rbox(.07,.022,.008,.002),0,.12,.005);pc(chrome,across(cyl(.005,.07,12)),0,.131,.006);pc.done()
-  const sheet=new T.Mesh(new T.PlaneGeometry(.184,.25),new T.MeshStandardMaterial({map:log,roughness:.85}));sheet.position.set(0,-.012,.0025);clip.add(sheet);clip.position.set(.03,-.35,back+.03);clip.rotation.set(-.06,0,.025);g.add(clip)
+  const sheet=new T.Mesh(new T.PlaneGeometry(.184,.25),new T.MeshStandardMaterial({map:log,roughness:.85}));sheet.position.set(0,-.012,.0025);clip.add(sheet);clip.position.set(-.39,.16,back+.012);clip.rotation.set(-.03,0,.025);g.add(clip)
   // The charging lead: into the pack's socket, or hanging down without it.
   const cordM=rubber,plugged=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(-.1,cy-.09,cz+.01),V(-.12,cy-.15,cz+.02),V(-.215,.1,-.01),V(-.232,-.02,.0),V(-.212,-.055,0)]),30,.0042,8),cordM),loose=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(-.1,cy-.09,cz+.01),V(-.115,cy-.16,cz+.02),V(-.15,.02,back+.03),V(-.155,-.05,back+.03)]),24,.0042,8),cordM)
   const tip=(p,horizontal)=>{const q=new T.Group(),t=joiner(q);t(dark,rbox(.03,.026,.03,.005),0,0,0);t(rubber,horizontal?across(cyl(.007,.02,10)):cyl(.007,.02,10),horizontal?-.022:0,horizontal?0:.022,0);t.done();q.position.copy(p);g.add(q);return q}

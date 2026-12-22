@@ -76,13 +76,13 @@ const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-
   s.sel={row:r,seat:k%7};s.press('hmiEnable',true);assert.equal(s.packNear('op'),null,'no job for the pack yet')
   for(let i=0;i<hmiTries;i++){assert(s.hmi('release'),'sent');hold(2);assert(t.seats[k].lock,'still shut');assert(s.history.some(h=>h.alarm&&/NOT RELEASED/.test(h.message)),'and the HMI says so')}
   s.press('hmiEnable',false);assert(s.rescue,'now the pack')
-  assert(go(s,s.op,[[5.6,4.4],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'take');assert.equal(s.packUse('op'),null);assert.equal(s.packWork.by,'op')
+  assert(go(s,s.op,[[6,4.4],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'take');assert.equal(s.packUse('op'),null);assert.equal(s.packWork.by,'op')
   assert.equal(s.rescue.by,'op','nobody else goes for it')
-  const q=s.socketSpot(r);assert(go(s,s.op,[[5.2,4.3],[4.3,3.45],[3.35,3.45],[2.4,2.9],[q.x,2.72]]),'out to the car')
+  const q=s.socketSpot(r);assert(go(s,s.op,[[5.2,4.2],[4.4,3.95],[3.7,3.5],[2.4,2.9],[q.x,2.72]]),'out to the car')
   assert.equal(s.packNear('op').id,'plug');s.packUse('op');s.packUse('op');hold(.4);s.packUse('op',false);hold(.2);assert(t.seats[k].lock,'a tap on RELEASE does nothing')
   s.packUse('op');hold(2);s.packUse('op',false);assert(!t.seats[k].lock&&t.seats[k].out,'held: it lets go')
   hold(2);assert(t.seats[k].p,'nobody climbs over the lead');assert.equal(s.packNear('op').id,'unplug');s.packUse('op');assert(run(s,20,()=>!t.seats[k].p),'out')
-  assert(go(s,s.op,[[2.4,2.9],[3.35,3.45],[4.3,3.45],[5.2,4.3],[5.6,4.4],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'hang');s.packUse('op');assert(!s.rescue&&!s.packWork,'hung up again')
+  assert(go(s,s.op,[[2.4,2.9],[3.7,3.5],[4.4,3.95],[5.2,4.2],[charger.spot.x,charger.spot.z]]));assert.equal(s.packNear('op').id,'hang');s.packUse('op');assert(!s.rescue&&!s.packWork,'hung up again')
  }
  // The player on the platform: an open hand at the row, and no lever.
  {

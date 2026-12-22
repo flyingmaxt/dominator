@@ -28,25 +28,26 @@ export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
  const t=s.stationTrain,parked=!!t&&!t.v&&s.floor>.995&&!s.sequence,off=!s.run||s.desk.mode==='transfer'
  const open=parked?null:'The floor is away or a train is moving. Cross only with a train parked and the floor up.'
  const near=parked||off?null:away,between=t&&!t.v&&!s.sequence&&off?null:open
- const no=s.mayEnter?.(who)?null:closed,e=station.stairs.exit,g=station.exitGate,z=transferTravel*s.table.pos
+ const no=s.mayEnter?.(who)?null:closed,e=station.stairs.exit,z=transferTravel*s.table.pos
  const list=[
   // The booth, up to what stands along its window (desks), and its door.
-  box(4.1,6.34,3.1,5.14),box(3.1,4.2,3.22,3.68),
-  // The exit platform up to the cubbies, round the panel by the booth, and
-  // the bays between the cubbies.
-  box(-4.25,3.05,2.44,3.1),box(-4.45,-4.15,2.44,2.58),box(3,3.54,2.44,2.58),box(1.05,3.05,3,3.68),box(3,3.48,3.24,3.68),box(.94,2.12,3,3.92),box(-1.83,-.94,3,3.92),box(-1,1.2,3,3.36),
-  // Through the gate in the fence, out along the wall, down the stairs.
-  box(g.x-.32,g.x+.32,3,4.75),box(-3.7,2.12,4.45,4.92),box(2.05,3.35,4.72,4.98),box(e.door[0]-.3,e.door[0]+.3,4.72,6.2),
-  box(2.4,e.top[0]+.1,5.7,6.35),box(e.top[0],e.foot[0]+.3,5.7,6.35),
+  box(4.72,6.99,3.1,5.14),box(3.8,4.85,3.7,4.2),
+  // The exit platform up to the cubbies, round the panel by the booth, the
+  // corner by the back panel, and the bays between the cubbies.
+  box(-4.25,3.36,2.44,3.1),box(-4.45,-4.15,2.44,2.58),box(-4.3,-3.55,3,3.92),box(3,3.54,2.44,2.58),box(1.05,3.9,3,3.68),box(3.8,4.27,3.2,4.2),box(.94,2.12,3,3.92),box(-1.83,-.94,3,3.92),box(-1,1.2,3,3.36),
+  // Through the gates in the fence, out along the wall, round behind the
+  // booth and down the stairs.
+  ...station.exitGates.map(g=>box(g.x-.32,g.x+.32,3,4.75)),box(-4.65,2.12,4.42,5.75),box(2,station.jog.x-.24,4.74,5.75),
+  box(2.9,e.top[0]+.1,station.jog.z+.24,6.3),box(e.top[0],e.foot[0]+.3,5.7,6.35),
   // Load side: the platform up to the corral fence.
-  box(-3.8,3.24,-3.28,-2.44),box(-4.25,-3.75,-3.04,-2.44),box(-4.45,-4.15,-2.62,-2.44),box(3.2,3.54,-2.6,-2.44),
+  box(-3.8,3.3,-3.28,-2.44),box(3.2,3.98,-3.28,-2.94),box(-4.25,-3.75,-3.04,-2.44),box(-4.45,-4.15,-2.62,-2.44),box(3.2,3.54,-2.6,-2.44),
   // Along the train, between its cars, and across on the floor in front of
   // the front row and the rows' own floors.
   ...[1,-1].map(k=>box(-4.45,3.54,k>0?1.05:-2.5,k>0?2.5:-1.05,{no:near})),
   box(front,3.54,-1.2,1.2,{no:open}),
   ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+carBox.front+girth,rowOffset(i)+carBox.back-girth,-1.2,1.2,{no:between})),
   // Out through the front gate, onto the landing and up beside the lift.
-  ...[1,-1].flatMap(k=>[box(3.45,4.2,k>0?1.65:-2.15,k>0?2.15:-1.65,{no,wall:s.floor>.02?gateShut:null}),box(3.9,stairX+.2,k>0?1.6:-2.15,k>0?2.15:-1.6,{no,y:x=>x>3.95?deckY:P})]),
+  ...[1,-1].flatMap(k=>[box(3.45,4.2,k>0?1.65:-2.15,k>0?2.15:-1.65,{no,wall:s.floor>.02?gateShut:null}),box(3.9,stairX+.2,k>0?1.6:-2.15,k>0?2.15:-1.6,{no,y:x=>x>station.front?deckY:P})]),
   ...[1,-1].map(k=>box(stairX,lipX-.1,k>0?1.6:-3.08,k>0?3.08:-1.6,{no,y:stairY})),
   // Off the back: the ramp and the decks either side of the brakes.
   ...[1,-1].flatMap(k=>{const r=(a,b)=>k>0?[1.5,3.08]:[-3.08,-1.5]
@@ -59,7 +60,7 @@ export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
   box(e.foot[0]-.1,15.2,5.2,26),
   // Back beside the stairs to the electrical room under the booth, and in
   // front of its cabinets (the compressor stands at the far end).
-  box(7.15,e.foot[0]+.5,room.door.z0+.2,5.2,{y:()=>0}),box(room.x1-.3,7.4,room.door.z0+.2,room.door.z1-.2,{y:x=>x>room.wall?0:room.floor}),
+  box(room.wall+.25,e.foot[0]+.5,room.door.z0+.2,5.2,{y:()=>0}),box(room.x1-.3,room.wall+.5,room.door.z0+.2,room.door.z1-.2,{y:x=>x>room.wall?0:room.floor}),
   box(room.x0+.25,room.x1-.22,room.front+.3,4.5,{y:()=>room.floor}),box(3.2,room.x1-.22,4.4,room.z1-.42,{y:()=>room.floor}),
   box(15,60,9.6,30,{no}),box(-60,34,18.6,30,{no}),box(-34,-6.4,13.9,30,{no}),box(-34,-16,4.2,30,{no}),box(39.5,118,-9,8.3,{no}),box(39.5,60,8,10,{no}),
   // The bay: in from the back, its floor, its steps and work platform.
@@ -82,7 +83,7 @@ export function cars(s){
 // into one leads round it.
 const body=.19
 function clearOfDesks(x,z,y){
- if(x<3.9||x>6.8||z>4||z<2.7||Math.abs(y-P)>.5)return [x,z]
+ if(x<4.6||x>7.5||z>4||z<2.7||Math.abs(y-P)>.5)return [x,z]
  for(let n=0;n<2;n++)for(const d of Object.values(station.desks)){
   const nx=Math.max(d.x0,Math.min(d.x1,x)),nz=Math.max(d.z0,Math.min(d.z1,z)),a=x-nx,b=z-nz,l=Math.hypot(a,b)
   if(l>=body)continue

@@ -26,5 +26,5 @@ export function tread(x){
  return {x:stairX+n*.2+.1,y:deckY+n*.2}
 }
 // Someone walking: halfway between the nosings and the treads on the slope.
-export const footY=x=>x>3.82?plane(x)-(x>stairX+.1&&x<bend[0][0]?.1:0):rampY(x)
+export const footY=x=>x>station.front?plane(x)-(x>stairX+.1&&x<bend[0][0]?.1:0):rampY(x)
 export {deckN}

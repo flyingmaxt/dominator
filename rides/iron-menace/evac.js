@@ -29,9 +29,9 @@ import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {route} from './walk.js'
 import {points} from './lockout.js'
 
-// The ride has one battery pack, on its charger on the booth's back wall (the
+// The ride has one battery pack, on its charger under the booth's back window (the
 // player). spot: where somebody stands to take it down.
-export const charger={at:{x:5.85,y:P+1.12,z:5.235},spot:{x:5.75,z:4.93},face:0}
+export const charger={at:{x:5.6,y:P+.42,z:5.235},spot:{x:5.56,z:4.82},face:0}
 export const releaseHold=1.6       // seconds RELEASE is held on the pack
 export const ridersZ={lift:3.1,brakes:3.12}   // the file walks along the handrail
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
@@ -40,9 +40,9 @@ const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
 const shut={go:.7,step:.42,seat:1.45,back:3.2},shutTime=shut.go+shut.seat*SEATS+shut.back
 const rideName={lift:'on the lift',brakes:'on the brake run'}
 // Whereabouts: 0 the platform, 1 the lift, -1 the brake run, 2 the booth.
-const zone=q=>Math.abs(q.z)>3.2&&q.x>3.56?2:q.x>3.56?1:q.x<-4.5?-1:0
+const zone=q=>q.x>station.front?Math.abs(q.z)>3.2?2:1:q.x>3.56&&Math.abs(q.z)<2.6?1:q.x<-4.5?-1:0
 const far=x=>x>7.4||x<-6.65
-const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-4.2,2.5],[-4.65,2.3],[-5.75,2.3],[-6.4,2.95]],2:[[3.2,3.45],[3.95,3.45],[4.7,4.3]]}
+const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-4.2,2.5],[-4.65,2.3],[-5.75,2.3],[-6.4,2.95]],2:[[3.4,3.5],[4,3.95],[5.05,4.1]]}
 
 export const evacMethods={
  // ---- Which trains could be evacuated where they stand.
@@ -128,8 +128,8 @@ export const evacMethods={
   const past=(z,q)=>z===-1?q[0]>c.x+.05:q[0]<c.x-.05,ahead=(z,q)=>z===-1?q[0]<c.x-.05:q[0]>c.x+.05
   let from=c
   // In the booth the way to the LOCKOUT switch leads round behind the console.
-  const round=[5.7,4.25],deep=q=>q.x>5.5&&q.z<4.1
-  if(a===2&&deep(c)&&!(b===2&&to.x>5.5))out.push(round)
+  const round=[6.35,4.25],deep=q=>q.x>6.15&&q.z<4.1
+  if(a===2&&deep(c)&&!(b===2&&to.x>6.15))out.push(round)
   if(a&&a!==b){
    const w=[...ways[a]].reverse().filter(q=>past(a,q));if(a!==2&&far(c.x))out.push([c.x,a>0?3.02:2.95])
    out.push(...w);const q=ways[a][0];from={x:q[0],z:q[1]*k}
@@ -140,7 +140,7 @@ export const evacMethods={
   else{
    // A few steps go straight; farther they pass on the outside.
    if(b!==2&&!(a===b&&Math.abs(to.x-c.x)<3)){if(a===b&&far(c.x))out.unshift([c.x,wide]);out.push([to.x,wide])}
-   if(b===2&&deep(to)&&!(a===2&&c.x>5.5))out.push(round)
+   if(b===2&&deep(to)&&!(a===2&&c.x>6.15))out.push(round)
    out.push([to.x,to.z*k])
   }
   c.path=out.map(([x,z])=>({x,z:z*k}));c.face=face??null
@@ -396,7 +396,7 @@ export const evacMethods={
  // ---- The simulated operator on foot: out to count heads and back.
  opWalk(dt){const o=this.op;if(this.role==='operator'||!o.path?.length)return;stepWalk(o,dt,1.3);o.stride=o.path.length?1:0;if(!o.path.length)o.heading=o.face??o.heading},
  opGo(out){
-  const c=station.console,way=[[c.x,4.15],[4.5,3.95],[3.95,3.45],[3.1,3.42],[2.93,3.02]].map(([x,z])=>({x,z}))
+  const c=station.console,way=[[c.x,4.15],[5.1,4.05],[4.1,3.95],[3.5,3.5],[3,3.05]].map(([x,z])=>({x,z}))
   this.op.path=out?way:[...way].reverse().slice(1).concat([{x:c.x,z:c.z}]);this.op.face=out?Math.PI:Math.PI;this.op.out=out
  },
  // The operator's part when the player has another post. True while there is
