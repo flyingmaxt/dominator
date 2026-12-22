@@ -17,7 +17,9 @@ export function tongue(q,side=0){
 // either side) and the knees' outward pole (splay). hip and foot, [y, z],
 // place its hip joints and hanging ankles. bar gives the grips' thickness (r,
 // radius), how far they lie askew in the palm (slant), the way the palm faces
-// before the wrist eases (palm), and the elbow's side.
+// before the wrist eases (palm), and the elbow's side. rake: how far the seat
+// leans back, slouch: how much further the rider does; the head stays up all
+// the same.
 const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
@@ -74,6 +76,13 @@ export function poseRider(fig,o){
   if(want==='up'&&hold>.5){
    const wave=.05*Math.sin(o.t*5.3+o.ticket+d)
    arms[k]={hand:V(d*(.25+.03*Math.sin(o.ticket*3+d))*s+wave*.4,shoulderY+(.43+wave*.5)*s,(.1+.05*Math.sin(o.ticket+d))*s),fdir:V(-d*.08,1,.1),palm:V(-d*.35,0,1),elbow:V(d*.9,-.3,-.2),lift:.24,forward:.08,fingers:'open'}
+   // Beside a restraint over the shoulders: the upper arm out from under it,
+   // the forearm up through the gap to the next seat's (lane, from the middle).
+   if(harness.lane){
+    const from=fig.joint('upperarm.'+k,V()),up=fig.len['upperarm.'+k],fore=fig.len['forearm.'+k],dx=Math.min(.8*up,harness.lane/size.x-Math.abs(from.x)),dy=-.34*up
+    const bend=V(from.x+d*dx,from.y+dy,from.z+Math.sqrt(up*up-dx*dx-dy*dy)),a=arms[k]
+    a.hand=V(bend.x+wave*.12,bend.y+fore*.955,bend.z+fore*(.24+wave));a.elbow=bend.clone().sub(from.clone().add(a.hand).multiplyScalar(.5));a.fdir=V(0,1,.18);a.lift=.04;a.forward=.12
+   }
    continue
   }
   const on=want==='lap'?0:hold*(1-attach*(buckleHand?1:0))
@@ -85,6 +94,9 @@ export function poseRider(fig,o){
     handle.lerp(own(b.target.clone()),attach)
    }else lap.lerp(own(harness.tongue(b.belt).add(V(.066,.788,.648))),attach)
   }
+  // A ride may say where hands rest once its restraint is down.
+  const perch=harness.rest?.(d,turn),settle=perch?.w||0
+  if(settle)lap.lerp(own(perch.at),settle)
   hangHand.set(d*.21*s,shoulderY-.5*s,.065)
   const rest=lap.lerp(hangHand,w)
   // Let each wrist approach around the outside of the pad. The fingers
@@ -95,8 +107,8 @@ export function poseRider(fig,o){
   const bar=harness.bar??defaultHarness.bar,thin=buckleHand&&b?.target?attach:0
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,lap:down*(1-approach),rest:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
-   bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.3,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
+  arms[k]={hand:handle,from:rest,lap:down*(1-approach)*(1-settle),rest:settle?{fdir:perch.fdir.clone(),palm:perch.palm.clone()}:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
+   bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.12,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
    palm:V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
@@ -106,8 +118,9 @@ export function poseRider(fig,o){
   arms.R={hand:o.raise?V(-.135*s,shoulderY+.04*s,.47*s):V(-.19*s,1.07,.425),
    elbow:V(-.58,-.8,-.18),fdir:V(.37,.84,.38),palm:V(.6,.22,-1),fingers:phone?'phone':'grip'}
  }
+ const back=((harness.rake||0)+(harness.slouch||0))*(1-w)
  const life=idle(o.t,o.ticket),brace=Math.min(1,Math.abs(o.g-1)||0)
- fig.pose({...life,hips,blink:Math.max(life.blink,o.squint||0),pitch:-.06*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
-  nod:o.raise?-.08:.04+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
+ fig.pose({...life,hips,blink:Math.max(life.blink,o.squint||0),pitch:-(.06+(harness.slouch||0))*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
+  neck:.4*back,nod:.42*back+(o.raise?-.08:.04)+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
   shrug:life.shrug+brace*.055,twist:life.twist*(1-brace),legs,arms})
 }

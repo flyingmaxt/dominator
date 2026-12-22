@@ -118,20 +118,32 @@ function shellGeometry(){
 // a pan with raised sides, and the wide lip under the knees whose ends
 // sweep up and forward.
 function seatBack(){
- // y, half width, front z, thickness, how far the bolsters stand forward
- const rows=[[.84,.225,.21,.11,.1],[.95,.232,.2,.11,.13],[1.08,.23,.19,.105,.1],[1.2,.226,.182,.1,.07],[1.32,.22,.177,.1,.055],[1.42,.206,.174,.1,.04],[1.47,.19,.172,.1,.022],[1.505,.158,.17,.1,.008],[1.54,.113,.168,.108,0],[1.62,.105,.168,.112,0],[1.7,.099,.166,.112,0],[1.76,.09,.163,.108,0],[1.79,.08,.159,.1,0],[1.808,.06,.153,.086,0],[1.815,.034,.146,.066,0]]
- return loft(rows.map(([y,w,f,t,b])=>chaikin([[-w,f-t],[w,f-t],[w,f+b],[w*.84,f+b*.95],[w*.6,f-.004+(y>1.52?.003:0)],[-w*.6,f-.004+(y>1.52?.003:0)],[-w*.84,f+b*.95],[-w,f+b]]).map(([x,z])=>[x,y,z])))
+ // y, half width, front z, thickness, how far the bolsters stand forward:
+ // deep beside the ribs, a waist, then flaring out into the pan's sides.
+ const rows=[[.84,.252,.21,.11,.15],[.95,.25,.2,.11,.135],[1.04,.242,.193,.11,.085],[1.12,.234,.188,.11,.045],[1.2,.228,.182,.115,.04],[1.32,.222,.177,.12,.05],[1.42,.208,.174,.12,.045],[1.47,.19,.172,.11,.024],[1.505,.158,.17,.1,.008],[1.54,.113,.168,.108,0],[1.62,.105,.168,.112,0],[1.7,.099,.166,.112,0],[1.76,.09,.163,.108,0],[1.79,.08,.159,.1,0],[1.808,.06,.153,.086,0],[1.815,.034,.146,.066,0]]
+ return loft(rows.map(([y,w,f,t,b])=>chaikin([[-w,f-t],[w,f-t],[w,f+b],[w*.86,f+b*.95],[w*.66,f-.004+(y>1.52?.003:0)],[-w*.66,f-.004+(y>1.52?.003:0)],[-w*.86,f+b*.95],[-w,f+b]]).map(([x,z])=>[x,y,z])))
 }
+// The pan: a deep bucket whose sides stand as high as the lap piece and end
+// in blunt noses either side of it (the factory photograph; the end seats
+// from the side in J1QJ0syxH4E).
+export const RAKE=.24
+export const pan={top:.885,back:.196,pivot:[.885,.3],lip:{y:.852,z:.592,r:.045},beam:.7}
 function seatPan(){
  // z, half width, top of the pan, top of the sides, underside
- const rows=[[.1,.2,.892,.97,.79],[.19,.236,.888,1.0,.775],[.3,.252,.884,.99,.77],[.42,.256,.882,.955,.77],[.52,.25,.878,.92,.775],[.58,.236,.868,.895,.785],[.62,.2,.852,.87,.795]]
- return loft(rows.map(([z,w,top,side,bot])=>chaikin([[-w*.86,bot],[w*.86,bot],[w,mix(bot,side,.5)],[w,side],[w*.86,side],[w*.62,top+.01],[0,top],[-w*.62,top+.01],[-w*.86,side],[-w,side],[-w,mix(bot,side,.5)]]).map(([x,y])=>[x,y,z])))
+ const rows=[[.1,.2,.892,1.03,.79],[.19,.252,.888,1.062,.775],[.3,.266,.884,1.052,.77],[.42,.268,.881,1.04,.772],[.52,.266,.876,1.03,.78],[.575,.262,.868,1.018,.79],[.61,.252,.855,.99,.806],[.628,.238,.842,.95,.822]]
+ return loft(rows.map(([z,w,top,side,bot])=>chaikin([[-w*.86,bot],[w*.86,bot],[w,mix(bot,side,.4)],[w,side],[w*.84,side],[w*.74,top+.02],[w*.4,top],[0,top],[-w*.4,top],[-w*.74,top+.02],[-w*.84,side],[-w,side],[-w,mix(bot,side,.4)]]).map(([x,y])=>[x,y,z])))
 }
+// The guard under the knees: a wide curved panel, its rounded front edge low
+// in the middle and its ends swept up and forward, running back and down
+// under the pan.
 function seatLip(){
  const us=[];for(let k=0;k<=30;k++)us.push(-1+k/15)
  return loft(us.map(u=>{
-  const a=Math.abs(u),r=a>.55?mix(1,.3,((a-.55)/.45)**1.5):1,y=.828+.128*a**2,z=.612+.085*a**2.2,ry=.04*r,rz=.05*r,ring=[]
-  for(let k=0;k<12;k++){const t=k/12*2*pi;ring.push([.272*u,y+ry*Math.sin(t)+.012*Math.cos(t)*r,z+rz*Math.cos(t)])}
+  const a=Math.abs(u),r=a>.55?mix(1,.34,((a-.55)/.45)**1.5):1,y=.82+.135*a**2,z=.588+.115*a**2.2,x=.278*u,long=mix(.36,.42,a),dy=-.2,ring=[]
+  // Round the nose, then the two faces back to a thin edge.
+  for(let k=0;k<=8;k++){const t=-pi/2+pi*k/8;ring.push([x*1,y+.04*r*Math.sin(t),z+.045*r*Math.cos(t)])}
+  for(const [q,h] of [[.3,.032],[.65,.02],[1,.009]])ring.push([x*(1-.12*q),y+dy*long*q+h*r-.045*q*(1-a),z-long*q])
+  for(const [q,h] of [[1,-.009],[.65,-.022],[.3,-.034]])ring.push([x*(1-.12*q),y+dy*long*q+h*r-.045*q*(1-a),z-long*q])
   return ring
  }))
 }
@@ -146,36 +158,86 @@ function seatLip(){
 // horns and over the shoulders.
 export const hinge=V(0,1.655,.03)
 const hl=([x,y,z])=>[x,y-hinge.y,z-hinge.z]
-const hornPts=d=>[[.242,1.64,.215],[.246,1.63,.29],[.249,1.61,.375],[.249,1.574,.443],[.243,1.515,.477],[.229,1.435,.488],[.206,1.345,.485],[.183,1.268,.477]].map(([x,y,z])=>hl([d*x,y,z]))
+// The way of the tube from the axle: straight forward and down to an elbow in
+// front of the chest, then down and a little back into the lap piece. Lengths
+// and slopes off the end seats from the side (J1QJ0syxH4E, two rows at two
+// angles), widths off the factory photograph.
+const hornPts=[[.246,1.572,.25],[.249,1.53,.365],[.25,1.488,.48],[.249,1.456,.55],[.243,1.41,.589],[.231,1.35,.597],[.214,1.285,.586],[.196,1.222,.57]].map(hl)
+export const hornCurve=new T.CatmullRomCurve3(hornPts.map(p=>V(...p)),false,'centripetal')
 const uTop=1.38,uLow=1.24,neck=.1
 const neckHalf=y=>y<=uLow?0:y>=uTop?neck:neck*Math.sqrt(1-((uTop-y)/(uTop-uLow))**2)
-// Its path up the chest and over the shoulder: y, z, outer half width.
+// Its path up the chest and over the shoulder: y, z, outer half width. Each
+// seat's own path comes from fit.js; this one is where its shape is cut.
 const bibPath=[[1.075,.45,.13],[1.12,.457,.146],[1.18,.464,.164],[1.24,.467,.18],[1.3,.466,.193],[1.36,.459,.203],[1.42,.445,.209],[1.465,.422,.209],[1.502,.385,.206],[1.526,.335,.2],[1.537,.28,.194],[1.54,.225,.188],[1.537,.175,.183]]
+export const bibRest={foot:[1.075-hinge.y,.45-hinge.z]}
+// Where its two ends are bolted to the seat, either side of the headrest just
+// under the axle (the player; the factory photograph): [y, z], fixed.
+export const bibTop=[1.556,.142],bibOut=[.34,.94]
+// A bib as its place along the path (f, 0 to 1), across (x) and off it: attributes
+// for the shader below, which lays it along a seat's own path.
 function bib(){
  // Rows along it, closer together round the bottom of the neck.
  const curve=new T.CatmullRomCurve3(bibPath.map(([y,z,w])=>V(w,y,z))),rows=[],at0=y=>{let a=0,b=.6;for(let k=0;k<30;k++){const m=(a+b)/2;if(curve.getPointAt(m).y<y)a=m;else b=m}return a}
  const fs=[...Array(47).keys()].map(i=>i/46).filter(f=>f<at0(uLow-.004)||f>at0(uLow+.024)).concat([-.003,0,.0008,.003,.007,.0125,.02].map(d=>at0(uLow+d))).sort((a,b)=>a-b),N=fs.length-1
- fs.forEach((f,i)=>{const p=curve.getPointAt(f),t=curve.getTangentAt(f);rows.push({y:p.y,z:p.z,xo:p.x,ny:-t.z/Math.hypot(t.y,t.z),nz:t.y/Math.hypot(t.y,t.z),i,f})})
+ fs.forEach(f=>{const p=curve.getPointAt(f);rows.push({y:p.y,xo:p.x,f})})
  let past=false;for(const r of rows){if(r.y>=uTop)past=true;r.xi=past?neck:neckHalf(r.y)}
  const len=curve.getLength(),S=[0,.025,.08,.18,.32,.5,.68,.82,.92,.975,1],K=S.length,pos=[],idx=[]
+ // x across, f along, o off the path.
  const point=(r,x,front)=>{
   const a=Math.abs(x),end=Math.min(r.f,1-r.f)*len
   const edge=Math.min(r.xo-a,end,r.xi>0?a-r.xi:r.f<.5&&a<.05?Math.hypot(uLow-r.y,a*.35):1),t=.029*Math.sqrt(1-(1-clamp(edge/.02))**2)
-  const o=front?.0145+t/2:.0145-t/2,flat=r.nz>.5?1:r.nz*2
-  return hl([x,r.y+r.ny*o-(1-flat)*.22*Math.max(0,a-.1),r.z+r.nz*o-.85*x*x*flat])
+  return [x,front?.0145+t/2:.0145-t/2,r.f]
  }
- for(const front of [true,false])for(const r of rows)for(const s of [-1,1])for(const q of s<0?[...S].reverse():S)pos.push(...point(r,s*mix(r.xi,r.xo,q),front))
+ for(const front of [true,false])for(const r of rows)for(const s of [-1,1])for(const q of s<0?[...S].reverse():S)pos.push(point(r,s*mix(r.xi,r.xo,q),front))
  const W=2*K,at=(f,i,j)=>(f?0:(N+1)*W)+i*W+j
  for(let i=0;i<N;i++)for(let j=0;j<W-1;j++){
   if(j===K-1&&(rows[i].xi>0||rows[i+1].xi>0))continue
   idx.push(at(1,i,j),at(1,i,j+1),at(1,i+1,j),at(1,i,j+1),at(1,i+1,j+1),at(1,i+1,j));idx.push(at(0,i,j),at(0,i+1,j),at(0,i,j+1),at(0,i,j+1),at(0,i+1,j),at(0,i+1,j+1))
  }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals()
  // A pressed seam inside the edge of the neck.
  const seam=[]
- for(const d of [-1,1]){const half=rows.filter(r=>r.xi>.03&&r.y<1.53&&r.f<.75).map(r=>{const p=point(r,d*(r.xi+.024),true);return [p[0],p[1]+r.ny*.0005,p[2]+r.nz*.0005]});seam.push(d<0?half.reverse():half)}
- const low=rows.filter(r=>r.y<uLow).pop(),pl=point({...low,y:low.y-.018},0,true)
- return {body:g,seam:pipe([...seam[0],pl,...seam[1]],.0022,60,5)}
+ for(const d of [-1,1]){const half=rows.filter(r=>r.xi>.03&&r.y<1.53&&r.f<.75).map(r=>{const p=point(r,d*(r.xi+.024),true);return [p[0],p[1]+.0005,p[2]*len]});seam.push(d<0?half.reverse():half)}
+ const low=rows.filter(r=>r.y<uLow).pop(),pl=point({...low,y:low.y-.018,f:low.f-.018/len},0,true);pl[2]*=len
+ const flat=(P,I)=>{
+  // Flat: x, off, along in metres, for its normals and its coarser levels.
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P.flatMap(p=>[p[0],p[1],p[2]*len]),3));g.setIndex(I);g.computeVertexNormals();return g
+ }
+ return {body:flat(pos,idx),seam:pipe([...seam[0],pl,...seam[1]],.0022,60,5),len}
+}
+const bibCut=bib()
+// Lays the cut along a seat's path: a small table, a line a seat, of the
+// path's knots. Shared by the picture and the shadow.
+export const KNOTS=48
+const bibShader=`
+uniform sampler2D bibWay;
+void bibAt(vec3 q,vec3 n,out vec3 p,out vec3 m){
+ float u=clamp(q.z/${bibCut.len.toFixed(4)},0.,1.)*${KNOTS-1}.;int i=int(min(floor(u),${KNOTS-2}.));float t=u-float(i),e=1.-smoothstep(.84,1.,q.z/${bibCut.len.toFixed(4)});
+ vec4 a=texelFetch(bibWay,ivec2(max(i-1,0),gl_InstanceID),0),b=texelFetch(bibWay,ivec2(i,gl_InstanceID),0),c=texelFetch(bibWay,ivec2(i+1,gl_InstanceID),0),d=texelFetch(bibWay,ivec2(min(i+2,${KNOTS-1}),gl_InstanceID),0);
+ vec2 g=normalize(mix(normalize(c.xy-a.xy+1e-6),normalize(d.xy-b.xy+1e-6),t)),o=vec2(-g.y,g.x),w=mix(b.xy,c.xy,t);
+ float x=q.x*mix(b.z,c.z,t),k=clamp(o.y*2.,0.,1.);
+ p=vec3(x,w.x+o.x*q.y-(1.-k)*.22*max(0.,abs(x)-.1)*e,w.y+o.y*q.y-.85*x*x*k*e);
+ m=normalize(vec3(n.x+1.7*x*k*n.y,o.x*n.y+g.x*n.z,o.y*n.y+g.y*n.z));
+}
+`
+// The same on the paper side of things: a point of the cut laid along knots
+// [y,z,...], for the tests.
+export function bibPoint(q,knots,wideAt){
+ const u=clamp(q[2]/bibCut.len)*(KNOTS-1),i=Math.min(Math.floor(u),KNOTS-2),t=u-i,K=k=>{k=clamp(k,0,KNOTS-1);return [knots[2*k],knots[2*k+1]]},dir=(a,b)=>{const y=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(y,z)||1;return [y/l,z/l]}
+ const e=dir(K(i-1),K(i+1)),f=dir(K(i),K(i+2));let gy=mix(e[0],f[0],t),gz=mix(e[1],f[1],t);const l=Math.hypot(gy,gz);gy/=l;gz/=l
+ const b=K(i),c=K(i+1),x=q[0]*wideAt(q[2]/bibCut.len),k=clamp(gy*2),loose=1-smooth((q[2]/bibCut.len-.84)/.16)
+ return [x,mix(b[0],c[0],t)-gz*q[1]-(1-k)*.22*Math.max(0,Math.abs(x)-.1)*loose,mix(b[1],c[1],t)+gy*q[1]-.85*x*x*k*loose]
+}
+// As wide as the rider on the way, never at its ends.
+export const bibWide=(f,wide)=>mix(1,wide,smooth((f-.12)/.4)*(1-smooth((f-.78)/.2)))
+export const bibMesh=bibCut.body
+function bibbed(mat,way){
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.bibWay={value:way}
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+bibShader)
+   .replace('#include <beginnormal_vertex>','vec3 bibP,bibN;bibAt(position,normal,bibP,bibN);vec3 objectNormal=bibN;')
+   .replace('#include <begin_vertex>',(sh.vertexShader.includes('#include <beginnormal_vertex>')&&!mat.isMeshDepthMaterial?'':'vec3 bibP,bibN;bibAt(position,vec3(0.,1.,0.),bibP,bibN);')+'vec3 transformed=bibP;')
+ }
+ mat.customProgramCacheKey=()=>'bib'+mat.type;return mat
 }
 const bump=(u,c,w)=>Math.exp(-(((u-c)/w)**2))
 function lapPiece(){
@@ -191,10 +253,12 @@ function lapPiece(){
   return ring.map(([z,y])=>hl([x,mix(c[1],y,s),mix(c[0],z,s)]))
  })),36)
 }
+// Its room, for fitting a body under it (the restraint at turn 0).
+export const lap={half:.2,back:.44,front:.55,top:1.112,under:x=>1.03+.016*bump(x,.12,.05)-.03*bump(x,0,.05)}
 // The belt's way over the lap piece, in vest space: the buckle's mouth, the
 // lobe's front edge and its foot.
 const beltOver=[[0,1.11,.552],[0,1.074,.606],[0,1.03,.618]].map(p=>V(...hl(p)))
-const bracket=V(0,.868,.668),beltRest=[V(0,.888,.64),V(0,.893,.57),V(0,.892,.5)]
+const bracket=V(0,.834,.648),beltRest=[V(0,.876,.622),V(0,.893,.56),V(0,.892,.5)]
 const buckleAt=V(...hl([0,1.114,.512]))
 
 // Fully open the restraint stands about 97 degrees up from closed (measured
@@ -203,10 +267,12 @@ const axisX=V(1,0,0)
 export const vestOpen=1.7
 // The horns down the chest, where hands go round them: u 0 at the elbow, 1 at
 // the lower end.
-const hornAt=(d,u)=>{const p=[[.246,1.545,.462],[.229,1.435,.488],[.206,1.345,.485],[.183,1.268,.477]],k=clamp(u)*2.999,i=Math.floor(k);return V(...hl(p[i].map((v,j)=>mix(v,p[i+1][j],k-i)))).multiply(V(d,1,1))}
-export const horn={r:.034,at:hornAt,axis:(d,u=.5)=>hornAt(d,Math.min(1,u+.14)).sub(hornAt(d,Math.max(0,u-.14))).normalize()}
-export const harness={hinge,hip:[.966,.305],foot:[.53,.775],feet:.125,splay:.1,
- bar:{r:horn.r,slant:.4,palm:.72},gripCentre:(d,u=.55)=>hornAt(d,u),gripAxis:(d,u=.55)=>horn.axis(d||1,u)}
+const hornAt=(d,u)=>hornCurve.getPointAt(mix(.56,.93,clamp(u))).multiply(V(d,1,1))
+export const horn={r:.034,at:hornAt,axis:(d,u=.5)=>hornAt(d,Math.min(1,u+.1)).sub(hornAt(d,Math.max(0,u-.1))).normalize()}
+// hip and foot, [y, z], are those of a body of average size; fit.js has
+// each rider's own.
+export const harness={hinge,hip:[.966,.29],foot:[.55,.83],feet:.125,splay:.1,rake:RAKE,lane:.31,
+ bar:{r:horn.r,slant:.12,palm:.72},gripCentre:(d,u=.55)=>hornAt(d,u),gripAxis:(d,u=.55)=>horn.axis(d||1,u)}
 // Where an attendant takes hold, in seat space: a horn (side d) low down, and
 // the belt in the clear between the seat's lip and the lap piece. at: a point
 // on it, axis: down along it.
@@ -230,10 +296,10 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
 
  // ---- A row of seats: everything that does not move, merged by material.
  const seatFoot=beamY1-seatY
- const row=new Map(),seatOf=i=>new T.Matrix4().makeRotationY(pi/2).setPosition(seatX,seatY,seatZ(i))
- const fixed=(m,g,matrix)=>{
+ const row=new Map(),levelOf=i=>new T.Matrix4().makeRotationY(pi/2).setPosition(seatX,seatY,seatZ(i)),leanBack=place(0,pan.pivot[0],pan.pivot[1],-RAKE).multiply(place(0,-pan.pivot[0],-pan.pivot[1])),seatOf=i=>levelOf(i).multiply(leanBack)
+ const fixed=(m,g,matrix,of=seatOf)=>{
   if(!row.has(m))row.set(m,[])
-  for(let i=0;i<SEATS;i++)row.get(m).push([g,matrix?seatOf(i).multiply(matrix):seatOf(i)])
+  for(let i=0;i<SEATS;i++)row.get(m).push([g,matrix?of(i).multiply(matrix):of(i)])
  }
  {
   fixed(seatM,merged([[seatBack()],[seatPan()]]));fixed(padM,seatLip())
@@ -248,34 +314,44 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
    fixed(padM,new RoundedBoxGeometry(.052,.058,.07,2,.01),place(d*.1,hinge.y,hinge.z))
    fixed(metalM,new T.CylinderGeometry(.013,.013,.01,12),place(d*.1,hinge.y,hinge.z-.036,pi/2))
    fixed(black,new T.CylinderGeometry(.0165,.0165,.02,16),place(d*.025,1.366,F-.166,pi/2-.25))
-   // The pedestal: a deep side plate each side from the beam up under the
-   // shell, a line of bolts down its outside, on a foot plate.
-   const up=new T.Shape([[-.1,seatFoot],[.075,seatFoot],[.15,1.2],[-.012,1.2]].map(([z,y])=>new T.Vector2(-z,y)))
-   fixed(frameM,new T.ExtrudeGeometry(up,{depth:.036,bevelEnabled:false}).rotateY(pi/2),place(d*.122-.018,0,0))
-   for(const y of [.6,.68,.95,1.03])fixed(metalM,new T.CylinderGeometry(.007,.007,.006,8),place(d*.146,y,-.03+(y-seatFoot)*.1,0,0,pi/2))
-   fixed(frameM,new T.BoxGeometry(.085,.014,.2),place(d*.12,seatFoot+.007,-.02))
-   for(const z of [-.1,.055])fixed(metalM,new T.CylinderGeometry(.009,.009,.012,8),place(d*.145,seatFoot+.02,z))
-   // The braced plate under the pan, with its cut-outs.
-   const pl=new T.Shape([[.02,seatFoot],[.22,seatFoot],[.255,seatFoot+.05],[.5,.79],[.5,.82],[.1,.82],[.05,.7]].map(([z,y])=>new T.Vector2(-z,y)))
-   pl.holes.push(new T.Path([[.06,seatFoot+.045],[.17,seatFoot+.045],[.17,.71],[.1,.71]].map(([z,y])=>new T.Vector2(-z,y))),new T.Path([[.215,seatFoot+.09],[.4,.77],[.215,.77]].map(([z,y])=>new T.Vector2(-z,y))))
-   fixed(frameM,new T.ExtrudeGeometry(pl,{depth:.016,bevelEnabled:false}).rotateY(pi/2),place(d*.13-.008,0,0))
+   // The upright: a deep plate each side from the beam to the axle, leaning
+   // back with the seat, a line of bolts down its outside, on a foot plate;
+   // a short arm carries the pan.
+   const foot=seatFoot-.06,up=new T.Shape([[-.045,foot],[.085,foot],[.082,1.3],[.06,1.6],[0,1.6],[-.045,1.3]].map(([z,y])=>new T.Vector2(-z,y)))
+   fixed(frameM,new T.ExtrudeGeometry(up,{depth:.03,bevelEnabled:false}).rotateY(pi/2),place(d*.137-.015,0,0))
+   for(const y of [.58,.66,.8,.94,1.08,1.2])fixed(metalM,new T.CylinderGeometry(.007,.007,.006,8),place(d*.154,y,.045,0,0,pi/2))
+   fixed(frameM,new T.BoxGeometry(.095,.016,.26),place(d*.135,seatFoot+.008,.1),levelOf)
+   for(const z of [0,.2])fixed(metalM,new T.CylinderGeometry(.009,.009,.012,8),place(d*.165,seatFoot+.022,z),levelOf)
+   const arm=new T.Shape([[.07,.78],[.07,.66],[.3,.735],[.34,.78]].map(([z,y])=>new T.Vector2(-z,y)))
+   fixed(frameM,new T.ExtrudeGeometry(arm,{depth:.02,bevelEnabled:false}).rotateY(pi/2),place(d*.15-.01,0,0))
+   // The braced plate from the beam up to the guard, with its cut-outs.
+   const pl=new T.Shape([[.12,seatFoot],[.4,seatFoot],[.47,seatFoot+.05],[.69,.86],[.62,.86],[.5,.79],[.14,.74]].map(([z,y])=>new T.Vector2(-z,y)))
+   pl.holes.push(new T.Path([[.19,seatFoot+.05],[.33,seatFoot+.05],[.35,.69],[.2,.665]].map(([z,y])=>new T.Vector2(-z,y))),new T.Path([[.41,seatFoot+.075],[.455,seatFoot+.095],[.585,.785],[.545,.77],[.43,.7]].map(([z,y])=>new T.Vector2(-z,y))))
+   fixed(frameM,new T.ExtrudeGeometry(pl,{depth:.016,bevelEnabled:false}).rotateY(pi/2),place(d*.13-.008,0,0),levelOf)
   }
   fixed(metalM,new T.CylinderGeometry(.008,.008,.006,10),place(0,1.265,F-.148,pi/2-.2))
   // Its recessed back plate: a long rounded slot low down, two bolted
   // covers above (video a, square from behind).
   {
-   const h=1.16-seatFoot,web=new T.Shape([[-.106,0],[.106,0],[.106,h],[-.106,h]].map(([x,y])=>new T.Vector2(x,y))),slot=new T.Path()
+   const foot=seatFoot-.06,h=1.2-foot,web=new T.Shape([[-.106,0],[.106,0],[.106,h],[-.106,h]].map(([x,y])=>new T.Vector2(x,y))),slot=new T.Path()
    slot.absarc(0,.17,.03,pi,0);slot.absarc(0,.07,.03,0,pi,true);web.holes.push(slot)
-   const lean=-Math.atan2(.088,1.2-seatFoot)
-   fixed(webM,new T.ExtrudeGeometry(web,{depth:.012,bevelEnabled:false}),place(0,seatFoot,-.075,-lean))
-   for(const [y,hh] of [[.31,.1],[.46,.13]]){fixed(frameM,new T.BoxGeometry(.15,hh,.014),place(0,seatFoot+y,-.082+y*.118,-lean));for(const sx of [-.06,.06])fixed(metalM,new T.CylinderGeometry(.007,.007,.008,8),place(sx,seatFoot+y+hh/2-.02,-.092+(y+hh/2-.02)*.118,pi/2-lean))}
+   fixed(webM,new T.ExtrudeGeometry(web,{depth:.012,bevelEnabled:false}),place(0,foot,-.022))
+   for(const [y,hh] of [[.31,.1],[.46,.13]]){fixed(frameM,new T.BoxGeometry(.15,hh,.014),place(0,foot+y,-.029));for(const sx of [-.06,.06])fixed(metalM,new T.CylinderGeometry(.007,.007,.008,8),place(sx,foot+y+hh/2-.02,-.038,pi/2))}
   }
-  for(const [y,z] of [[.76,.42],[.7,.04]])fixed(frameM,new T.CylinderGeometry(.018,.018,.25,10),place(0,y,z,0,0,pi/2))
+  // Where the vest is bolted on, either side of the headrest: a bracket off
+  // the back, a clamping bar over the end of the vest and its two bolts.
+  for(const d of [-1,1]){
+   const [oy,oz]=bibOut,off=(a,n)=>[d*.142,bibTop[0]+oy*a+oz*n,bibTop[1]+oz*a-oy*n],tilt=-Math.atan2(oy,oz),bolt=off(.017,.0385)
+   fixed(frameM,new T.BoxGeometry(.09,.006,.04),place(...off(.01,-.003),tilt));fixed(frameM,new T.BoxGeometry(.05,.02,.09),place(d*.142,bibTop[0]-.02,bibTop[1]-.045,.12))
+   fixed(frameM,new RoundedBoxGeometry(.092,.008,.024,2,.003),place(...off(.017,.031),tilt))
+   for(const e of [-.03,.03])fixed(metalM,new T.CylinderGeometry(.0065,.0065,.007,8),place(bolt[0]+e,bolt[1],bolt[2],tilt))
+  }
+  for(const [y,z] of [[.755,.3],[.7,.04]])fixed(frameM,new T.CylinderGeometry(.018,.018,.25,10),place(0,y,z,0,0,pi/2))
   // The belt's anchor on the lip: a silver bracket and its clamp plate.
   const br=new T.Shape([[-.028,.014],[.028,.014],[.012,-.03],[-.012,-.03]].map(([x,y])=>new T.Vector2(x,y)))
   br.holes.push(new T.Path([[-.02,.008],[.02,.008],[.018,0],[-.018,0]].map(([x,y])=>new T.Vector2(x,y))))
-  fixed(metalM,new T.ExtrudeGeometry(br,{depth:.004,bevelEnabled:false}),place(0,bracket.y-.004,bracket.z-.002,-.35))
-  fixed(padM,new RoundedBoxGeometry(.058,.03,.075,2,.008),place(0,.866,.625,.1))
+  fixed(metalM,new T.ExtrudeGeometry(br,{depth:.004,bevelEnabled:false}),place(0,bracket.y-.004,bracket.z-.002,-.2))
+  fixed(padM,new RoundedBoxGeometry(.058,.03,.075,2,.008),place(0,.853,.6,.35))
  }
  // Grab bars between neighbouring seats, behind the backs.
  const barG=pipe([[.2,1.262,.05],[.212,1.245,-.012],[.25,1.236,-.03],[.31,1.234,-.032],[.37,1.236,-.03],[.408,1.245,-.012],[.42,1.262,.05]],.0125,26,8)
@@ -285,23 +361,32 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  const rowGeo=[...row].map(([m,parts])=>[m,fine(parts)])
 
  // ---- The restraint, merged by material.
- const {body:bibG,seam:seamG}=bib(),vest=new Map(),part=(m,g,matrix)=>{if(!vest.has(m))vest.set(m,[]);vest.get(m).push([g,matrix])}
+ const vest=new Map(),part=(m,g,matrix)=>{if(!vest.has(m))vest.set(m,[]);vest.get(m).push([g,matrix])}
  for(const d of [-1,1]){
-  part(orangeM,pipe([[.085,1.655,.03],[.13,1.657,.032],[.178,1.659,.048],[.217,1.657,.092],[.236,1.65,.155],[.243,1.64,.225]].map(([x,y,z])=>hl([d*x,y,z])),.0225,26,12))
-  part(orangeM,pipe([[.188,1.285,.479],[.16,1.198,.479],[.133,1.1,.487]].map(([x,y,z])=>hl([d*x,y,z])),.0235,8,12))
-  part(padM,pipe(hornPts(d),t=>.034-.004*(1-smooth(t/.012))-.004*(1-smooth((1-t)/.012)),44,14))
-  // The black pads outside the lap piece, over the hips.
-  part(padM,new RoundedBoxGeometry(.05,.075,.135,3,.014),place(...hl([d*.236,1.058,.482]),.12,0,-d*.12))
+  part(orangeM,pipe([[.085,1.655,.03],[.13,1.656,.032],[.178,1.65,.048],[.217,1.634,.092],[.236,1.612,.155],[.244,1.585,.22],[.247,1.565,.27]].map(([x,y,z])=>hl([d*x,y,z])),.0225,26,12))
+  part(orangeM,pipe([[.201,1.24,.575],[.165,1.15,.545],[.133,1.085,.515]].map(([x,y,z])=>hl([d*x,y,z])),.0235,8,12))
+  part(padM,pipe(hornPts.map(([x,y,z])=>[d*x,y,z]),t=>.034-.004*(1-smooth(t/.012))-.004*(1-smooth((1-t)/.012)),44,14))
  }
- part(vestM,bibG);part(seamM,seamG);part(lapM,lapPiece())
+ part(lapM,lapPiece())
  part(padM,new RoundedBoxGeometry(.066,.032,.074,3,.009),place(buckleAt.x,buckleAt.y,buckleAt.z,.3))
  part(padM,new RoundedBoxGeometry(.046,.01,.04,2,.004),place(buckleAt.x,buckleAt.y+.019,buckleAt.z-.006,.3))
  part(metalM,new T.CylinderGeometry(.006,.006,.056,10),place(buckleAt.x,buckleAt.y-.002,buckleAt.z+.04,0,0,pi/2))
  const vestGeo=[...vest].map(([m,parts])=>[m,fine(parts)])
+ // The bib and its seam, cut flat; each car lays them along its seven paths.
+ const bibGeo=[[vestM,bibCut.body],[seamM,bibCut.seam]].map(([m,g])=>[m,fine([[g]])])
+ function makeBibs(car,reach){
+  const data=new Float32Array(KNOTS*SEATS*4),way=new T.DataTexture(data,KNOTS,SEATS,T.RGBAFormat,T.FloatType)
+  const depth=bibbed(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),way)
+  const all=bibGeo.map(([m,g])=>{const o=levelled(new T.InstancedMesh(g,bibbed(m.clone(),way),SEATS),far);o.castShadow=o.receiveShadow=true;o.customDepthMaterial=depth;o.boundingSphere=reach;car.add(o);return o})
+  return {all,lay(i,knots,wide){
+   for(let k=0;k<KNOTS;k++){const a=4*(i*KNOTS+k);data[a]=knots[2*k];data[a+1]=knots[2*k+1];data[a+2]=bibWide(k/(KNOTS-1),wide)}
+   way.needsUpdate=true
+  }}
+ }
 
  // ---- The belt: webbing from the bracket to its tongue, redrawn when it
  // or the restraint moves. pose: q 0 lying on the seat, 1 in the buckle.
- const RIB=16,half=.0235,axis=V(1,0,0),curve=new T.CatmullRomCurve3([V(),V(),V(),V(),V()],false,'centripetal'),tmp=V(),tan=V()
+ const RIB=16,half=.0235,cosR=Math.cos(RAKE),sinR=Math.sin(RAKE),axis=V(1,0,0),curve=new T.CatmullRomCurve3([V(),V(),V(),V(),V()],false,'centripetal'),tmp=V(),tan=V()
  // A car's seven belts are one shape, in the car's own axes (a seat faces
  // +x: its z is the car's x, its x the car's -z).
  function makeBelts(car,reach){
@@ -329,7 +414,7 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
   for(let i=0;i<=RIB;i++){
    curve.getPoint(i/RIB,tmp);curve.getTangent(i/RIB,tan)
    const ny=-tan.z,nz=tan.y,l=Math.hypot(ny,nz)||1,oy=ny/l*.0022,oz=nz/l*.0022
-   for(let k=0;k<4;k++){const f=k<2?1:-1,j=b.from+i*4+k;P.setXYZ(j,seatX+tmp.z+f*oz,seatY+tmp.y+f*oy,z0-(k%2?half:-half));Nn.setXYZ(j,f*nz/l,f*ny/l,0)}
+   for(let k=0;k<4;k++){const f=k<2?1:-1,j=b.from+i*4+k;const y=tmp.y+f*oy-pan.pivot[0],z=tmp.z+f*oz-pan.pivot[1];P.setXYZ(j,seatX+pan.pivot[1]+z*cosR-y*sinR,seatY+pan.pivot[0]+y*cosR+z*sinR,z0-(k%2?half:-half));Nn.setXYZ(j,f*(nz*cosR-ny*sinR)/l,f*(ny*cosR+nz*sinR)/l,0)}
   }
   P.needsUpdate=Nn.needsUpdate=true
   curve.getPoint(1,tmp);curve.getTangent(1,tan)
@@ -443,12 +528,14 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
    fuse(car)
    for(const [m,g] of rowGeo){const o=levelled(new T.Mesh(g,m),far);o.castShadow=o.receiveShadow=true;car.add(o)}
    const reach=new T.Sphere(V(seatX,seatY+1.1,0),2.7),belts=makeBelts(car,reach)
-   const vests=vestGeo.map(([m,g])=>{const o=levelled(new T.InstancedMesh(g,m,SEATS),far);o.castShadow=o.receiveShadow=true;o.boundingSphere=reach;car.add(o);return o})
+   const vests=vestGeo.map(([m,g])=>{const o=levelled(new T.InstancedMesh(g,m,SEATS),far);o.castShadow=o.receiveShadow=true;o.boundingSphere=reach;car.add(o);return o}),bibs=makeBibs(car,reach)
+   vests.push(...bibs.all)
    const seats=[]
    for(let i=0;i<SEATS;i++){
-    const seat=new T.Group();seat.position.set(seatX,seatY,seatZ(i));seat.rotation.y=pi/2;car.add(seat)
-    let was=null
-    seats.push({seat,pose(turn,x){
+    const seat=new T.Group();seatOf(i).decompose(seat.position,seat.quaternion,seat.scale);car.add(seat)
+    let was=null,laid=null
+    // body: how the rider's own body shapes it (fit.js), or nothing.
+    seats.push({seat,bib(knots,wide){if(laid!==knots){laid=knots;bibs.lay(i,knots,wide)}},pose(turn,x){
      if(turn!==was){was=turn;const m=seatOf(i).multiply(place(hinge.x,hinge.y,hinge.z,turn));for(const o of vests){o.setMatrixAt(i,m);o.instanceMatrix.needsUpdate=true}}
      poseBelt(belts[i],x.belt??(x.buckled?1:0),turn,x.tug||0)
     }})

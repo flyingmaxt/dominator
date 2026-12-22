@@ -174,3 +174,30 @@ console.log('All character variants passed skin weights, signal motion and rider
  }
 }
 console.log('Dominator and Demon Drop detailed rider grips and car distance passed.')
+
+// Iron Menace's seats: every size of guest sits on the pan with their legs
+// over its lip, and the vest hangs from the same place on the seat whoever
+// is under it and wherever the restraint is.
+{
+ const {fitOf,bibAt,closedOn}=await import('./rides/iron-menace/fit.js'),{bibMesh,bibPoint,bibWide,hinge,pan,KNOTS,vestOpen}=await import('./rides/iron-menace/train.js')
+ const P=bibMesh.attributes.position;let len=0;for(let i=0;i<P.count;i++)len=Math.max(len,P.getZ(i))
+ const top=[];for(let i=0;i<P.count;i++)if(P.getZ(i)>len-1e-4)top.push([P.getX(i),P.getY(i),P.getZ(i)])
+ assert(top.length>3)
+ // Where the ends of the vest are on the seat.
+ const ends=(fit,turn)=>{const b=bibAt(fit,turn),c=Math.cos(turn),s=Math.sin(turn);assert.equal(b.knots.length,2*KNOTS);assert([...b.knots].every(Number.isFinite))
+  return top.map(q=>{const [x,y,z]=bibPoint(q,b.knots,u=>bibWide(u,b.wide));return [x,hinge.y+y*c-z*s,hinge.z+z*c+y*s]})}
+ const f=new Person(0),still=ends(null,0);let worst=0,least=9,most=-9
+ const fits=[null]
+ for(const [i,v] of variants.entries())if(v.role==='guest')for(const tall of [1.22,1.4,1.6,1.8,1.98]){
+  f.setVariant(i);const k=tall/f.height,size={variant:i,scale:[k,k,k]},p={id:i}
+  const fit=fitOf(f,size,harness=>poseRider(f,{p,ticket:-1,size,t:1,bar:1,turn:0,harness,hands:{L:'lap',R:'lap'},walk:0,g:1,look:0,floorOffset:0,standTravel:0,lean:0,moving:false,phase:0}))
+  const {hip,knee}=fit.legs
+  assert(hip[0]>pan.top&&knee[0]>pan.top-.02,'legs above the seat, body '+i+' '+tall)
+  assert(knee[1]>pan.lip.z-.1,'knees at the lip, body '+i+' '+tall+' '+knee[1].toFixed(2))
+  least=Math.min(least,fit.turn);most=Math.max(most,fit.turn);fits.push(fit)
+ }
+ for(const fit of fits)for(const turn of [-vestOpen,-1.2,-.7,-.3,fit?.turn??0])for(const [j,q] of ends(fit,turn).entries())worst=Math.max(worst,Math.hypot(...q.map((v,c)=>v-still[j][c])))
+ assert(worst<.002,'the top of the vest moved '+(worst*1000).toFixed(1)+' mm')
+ assert(most-least>.1,'the restraint comes down on each body')
+ console.log('Iron Menace seat fit, '+(fits.length-1)+' bodies: vest top fixed within '+(worst*1000).toFixed(2)+' mm, lap piece '+least.toFixed(2)+' to '+most.toFixed(2)+' rad passed.')
+}

@@ -95,10 +95,14 @@ export const faultMethods={
    if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
    if(this.time>=f.fixAt){
     f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
-    radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+': '+(f.work?f.work[0].toLowerCase()+f.work.slice(1):'fixed.')+' Acknowledge and restart when ready.')
+    radio(this,'Maintenance','Iron Menace, '+f.text.toLowerCase()+': '+(f.work?f.work[0].toLowerCase()+f.work.slice(1):'fixed.')+(this.alarms.includes(f.text)?' Acknowledge it':' It is reset')+(this.run?'.':' and restart when ready.'))
     this.record('MAINTENANCE CLEAR · '+f.text)
    }
   }
+  // One that was acknowledged while it stood goes away with its cause; one
+  // that was not waits for the ACKNOWLEDGE.
+  for(const f of this.activeFaults)if(!f.needsTech&&!f.cause()&&!this.alarms.includes(f.text)){f.active=false;this.record('FAULT RESET · '+f.text)}
+  if(this.faults.some(f=>!f.active))this.faults=this.faults.filter(f=>f.active)
   // Brake air bleeds away without the compressor; below 100 psi the ride stops.
   this.airBase+=Math.max(-.8*this.stepDt,Math.min(1.1*this.stepDt,this.airTarget-this.airBase))
   if(this.airBase<100&&this.run&&!this.stopping&&this.airTarget<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}

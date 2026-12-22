@@ -29,7 +29,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {fuse} from '../../engine/lod.js'
-import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
+import {makeWallPanel,wallSpots} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
@@ -44,7 +44,8 @@ import {trackwork,deckY} from './trackwork.js'
 import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
 import {makeLiftPanel} from './liftpanel.js'
-import {makeTrains,vestTurn} from './train.js'
+import {makeTrains} from './train.js'
+import {closedOn,bibAt} from './fit.js'
 import {makeCast} from './cast.js'
 import {boothDesk} from './cctv.js'
 import {drawCheck} from './checkscreen.js'
@@ -443,7 +444,7 @@ export function view(canvas){
   // the queue lanes open behind posts and rails, the booth and the exit
   // passage on the exit side.
   wall(g,false,sx1,sz0,-openZ,deckTop,eave,[
-   {a0:-4.28,a1:-3.1,y0:deckTop+.98,y1:deckTop+2.36,win:true,stain:true},
+   {a0:-4.28,a1:-3.36,y0:deckTop+.98,y1:deckTop+2.36,win:true,stain:true},
    {a0:sz0+.15,a1:loadWall,y0:deckTop+.1,y1:head}],greenBoard)
   for(const z of [loadWall-.02,-6.7])B(g,fascia,sx1,deckTop+1.36,z,.14,2.56,.14)
   {const rl=M(0x6b4a30,.8,.05,null);for(const h of [.5,1.02])beam(g,rl,[sx1,deckTop+h,sz0+.1],[sx1,deckTop+h,loadWall],.06,.08)}
@@ -895,50 +896,12 @@ export function view(canvas){
   for(const x of [gateX+.1,gateX+1.4,gateX+2.7])beam(g,tube,[x,P,-(hingeZ+.9)],[x,P+1.08,-(hingeZ+.9)],.05,.05,{round:true})
  }
 
- // ---- The attendant panels, one on the wall in each corner (the player):
- // a grey enclosure with real-size Allen-Bradley 800T operators (engine/
- // ab800t.js): a red mushroom E-stop on its round yellow legend over a green
- // illuminated jumbo mushroom ENABLE; the back load panel also has the AIR
- // GATES selector. Box size and legends are estimates.
+ // ---- The attendant panels, one on the wall in each corner (wallpanels.js).
  const panelParts={},small=[]
- {
-  const g=new T.Group();stationGroup.add(g)
-  const boxM=M(0x9a9da0,.42,.45,null),lidM=M(0xa9acaf,.4,.45,null),screwM=M(0xd4d6d8,.3,.8,null),conduit=M(0x8b8e90,.4,.7,null)
-  const label=(w,h,draw)=>new T.MeshStandardMaterial({map:canvasTex(w,h,draw),roughness:.5})
-  const text=(c,t,x,y,size,color='#f2f2ee',font='Arial')=>{c.fillStyle=color;c.font='bold '+size+'px '+font;c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y)}
-  // 800T legend plates: engraved square plates standing behind the ring.
-  const legend=(words,bg='#17181a',fg='#f2f2ee')=>label(256,300,(c,w,h)=>{c.fillStyle=bg;c.fillRect(0,0,w,h);c.strokeStyle=fg;c.lineWidth=3;c.strokeRect(6,6,w-12,h-12);text(c,words,w/2,34,words.length>8?33:44,fg)})
-  const stopRing=label(256,256,(c,w,h)=>{
-   c.fillStyle='#f5c518';c.fillRect(0,0,w,h);c.fillStyle='#161616';c.font='bold 27px Arial';c.textAlign='center';c.textBaseline='middle'
-   const arc=(t,a0,step,r,flip)=>[...t].forEach((ch,i)=>{const a=a0+i*step;c.save();c.translate(w/2+Math.cos(a)*r,h/2+Math.sin(a)*r);c.rotate(a+(flip?-pi/2:pi/2));c.fillText(ch,0,0);c.restore()})
-   arc('EMERGENCY',-pi/2-4*.24,.24,108,false);arc('STOP',pi/2+1.5*.24,-.24,108,true)
-  })
-  const enableM=legend('ENABLE'),airM=legend('AIR GATES')
-  const lid=new RoundedBoxGeometry(1,1,1,2,.03),discG=new T.CircleGeometry(.046,40)
-  for(const id of Object.keys(station.panels)){
-   const P0=station.panels[id],front=id.startsWith('front'),air=!!P0.airGates
-   const box=new T.Group();box.position.set(P0.at.x,P+panelY,P0.at.z);box.rotation.y=front?-pi/2:pi/2;g.add(box)
-   const hgt=air?.5:.36,cy=air?-.07:0
-   B(box,boxM,0,cy,-.06,.166,hgt-.01,.1)
-   const face=new T.Mesh(lid,lidM);face.position.set(0,cy,-.0075);face.scale.set(.178,hgt,.015);face.castShadow=true;box.add(face)
-   for(const x of [-.077,.077])for(const y of [cy-hgt/2+.014,cy+hgt/2-.014]){const s=new T.Mesh(new T.CylinderGeometry(.0055,.0055,.004,12),screwM);s.rotation.x=pi/2;s.position.set(x,y,.0015);box.add(s)}
-   // Conduit up the wall to the roof steel.
-   beam(box,conduit,[0,cy+hgt/2,-.06],[0,1.5,-.06],.027,.027,{round:true})
-   const hub=new T.Mesh(new T.CylinderGeometry(.024,.024,.03,8),conduit);hub.position.set(0,cy+hgt/2+.012,-.06);box.add(hub)
-   const name=new T.Mesh(new T.PlaneGeometry(.12,.019),label(320,50,(c,w,h)=>{c.fillStyle='#17181a';c.fillRect(0,0,w,h);text(c,P0.name,w/2,h/2+2,32)}));name.position.set(0,.163,.001);box.add(name)
-   const disc=new T.Mesh(discG,stopRing);disc.position.set(0,.09,.0015);box.add(disc)
-   const plate=(m,y)=>{const o=new T.Mesh(new T.PlaneGeometry(.062,.073),m);o.position.set(0,y+.0085,.0012);box.add(o)}
-   plate(enableM,-.06)
-   const estop=operator(box,{type:'stop',y:.09,scale:.001}),enable=operator(box,{type:'dome',y:-.06,scale:.001})
-   let knob=null
-   if(air){
-    plate(airM,-.228)
-    const pos=new T.Mesh(new T.PlaneGeometry(.13,.017),label(300,40,(c,w,h)=>{c.fillStyle='#17181a';c.fillRect(0,0,w,h);text(c,'CLOSE',w*.24,h/2+1,27);text(c,'OPEN',w*.76,h/2+1,27)}));pos.position.set(0,-.287,.001);box.add(pos)
-    knob=operator(box,{type:'selector',y:-.228,scale:.001})
-   }
-   panelParts[id]={estop,enable,knob}
-   for(const q of [estop,enable,knob])if(q)small.push({g:q.base,within:18})
-  }
+ for(const [id,P0] of Object.entries(station.panels)){
+  const q=panelParts[id]=makeWallPanel(P0)
+  q.g.position.set(P0.at.x,P+panelY,P0.at.z);q.g.rotation.y=id.startsWith('front')?-pi/2:pi/2
+  stationGroup.add(q.g);small.push({g:q.near,within:18})
  }
  // ---- The train check screen, high at the back of the exit side above its
  // panel (the player; WCkLjKc522o sd3 shows it from the platform): a flat
@@ -1112,7 +1075,7 @@ export function view(canvas){
    const t=s.trains[followTrain]
    const m=carMatrix(t,0).clone(),off=trainOffset(s,t)
    m.elements[12]+=off.x;m.elements[14]+=off.z
-   const eye=V(seatX+.26,seatY+1.7,seatZ(seatPick)).applyMatrix4(m)
+   const eye=V(seatX+.15,seatY+1.69,seatZ(seatPick)).applyMatrix4(m)
    const fwd=X.clone(),upv=Y.clone()
    const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(Z,look.pitch+.08)
    cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=84*look.dist**.3
@@ -1169,10 +1132,7 @@ export function view(canvas){
    const blink=Math.floor(t*2.5)%2===0,lit=s.enables
    for(const [id,pp] of Object.entries(panelParts)){
     // ENABLE flashes once every restraint is verified, steady while held.
-    const q=s.panels[id],mix=1-Math.exp(-ms/45)
-    setPressed(pp.estop,q.estop,mix);setPressed(pp.enable,q.enable,mix)
-    setLamp(pp.enable,!s.gremlins.lamps[id]&&(lit[id]||s.enableWanted(id)&&blink))
-    if(pp.knob)setTurn(pp.knob,q.airGates?-pi/4:pi/4,mix)
+    pp.set(s.panels[id],!s.gremlins.lamps[id]&&(lit[id]||s.enableWanted(id)&&blink),1-Math.exp(-ms/45))
    }
    if(now>checkScreen.next){checkScreen.next=now+250;paintCheck(s)}
   }
@@ -1190,11 +1150,13 @@ export function view(canvas){
     c.seats.forEach((sc,i)=>{
      const x=tr.seats[k*SEATS+i],p=x.p
      // The restraint (h 0 up, 1 down) and the belt.
-     const turn=vestTurn(x)
-     sc.turned=turn;sc.pose(turn,x)
+     // It comes down on the rider's own body, and the bib lies on it.
      const far=cam.position.distanceTo(focus.set(m.elements[12],m.elements[13],m.elements[14]))*detail
-     if(!p||far>110||p.state==='leave'||p.state==='board')return
-     cast.rider(p,x,k*SEATS+i,sc.seat,turn,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick),busy)
+     const on=p&&far<=110&&p.state!=='leave'&&p.state!=='board',fit=p&&far<=110?cast.fit(p,t,!on):null
+     const turn=closedOn(x,fit),b=bibAt(fit,turn)
+     sc.turned=turn;sc.pose(turn,x);sc.bib(b.knots,b.wide)
+     if(!on)return
+     cast.rider(p,x,k*SEATS+i,sc.seat,turn,fit,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick),busy)
     })
    })
   })
@@ -1248,9 +1210,9 @@ export function view(canvas){
   }
   for(const [id,P0] of Object.entries(station.panels)){
    const out=id.startsWith('front')?-.03:.03
-   tryAt(P0.at.x+out,P+panelY+.09,P0.at.z,{kind:'panel',k:{id,button:'estop'}})
-   if(id===me.panel)tryAt(P0.at.x+out,P+panelY-.06,P0.at.z,{kind:'panel',k:{id,button:'enable'}})
-   if(P0.airGates&&id===me.panel)tryAt(P0.at.x+out,P+panelY-.228,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
+   tryAt(P0.at.x+out,P+panelY+wallSpots.estop/1e3,P0.at.z,{kind:'panel',k:{id,button:'estop'}})
+   if(id===me.panel)tryAt(P0.at.x+out,P+panelY+wallSpots.enable/1e3,P0.at.z,{kind:'panel',k:{id,button:'enable'}})
+   if(P0.airGates&&id===me.panel)tryAt(P0.at.x+out,P+panelY+wallSpots.airGates/1e3,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
   }
   const st=s.stationTrain
   if(st)for(let k=0;k<CARS*SEATS;k++){

@@ -8,7 +8,9 @@ import * as T from 'three'
 import {Person,crewPose,crewVariant,gaitPose,idlePose,gaze,lookSized} from '../../engine/people.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {dress,react} from '../../engine/appearance.js'
-import {harness,holdPoints} from './train.js'
+import {holdPoints} from './train.js'
+import {fitOf,fitted} from './fit.js'
+import {wallSpots} from './wallpanels.js'
 import {station,levelAt} from './platform.js'
 import {bodyOf} from './guests.js'
 import {path as queuePath} from './queue.js'
@@ -88,15 +90,25 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
   const n=Math.floor(t/(6+5*noise(p.id,9))+noise(p.id,10)*3),u=noise(p.id,n+40)
   return u<.4?{L:'horn',R:'horn'}:u<.58?{L:'lap',R:'horn'}:u<.76?{L:'horn',R:'lap'}:u<.95||x.h<.8?{L:'lap',R:'lap'}:{L:'horn',R:'up'}
  }
- function rider(p,x,k,seat,turned,tr,t,distance,visible,busy){
-  const size=sizeOf(p),f=riderFig(p.id,seat,size)
+ // How a rider's body sits and how the restraint lies on it, measured once on
+// a spare figure (a few milliseconds each: `ahead` does one a frame, for
+// guests on their way to a seat).
+ const spare=new Person(0);let measured=0
+ function fit(p,t,ahead){
+  const size=sizeOf(p),q=fitted(size);if(q||ahead&&measured)return q
+  measured++
+  return fitOf(spare,size,harness=>poseRider(spare,{p,ticket:-1,size,t,bar:1,turn:0,harness,hands:{L:'lap',R:'lap'},walk:0,g:1,look:0,floorOffset:0,standTravel:0,lean:0,moving:false,phase:0}))
+ }
+ function rider(p,x,k,seat,turned,own,tr,t,distance,visible,busy){
+  const size=sizeOf(p),f=riderFig(p.id,seat,size),harness=own.harness
   dress(f,p.id,distance)
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const e=gaze(t,p.id,{range:riding?.3:.62})
   const drop=riding&&(tr.phase==='drop'||tr.phase==='course'),fast=drop?Math.min(1,tr.v/22):0
-  poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:Math.max(.2,Math.min(.85,.52+.34*(noise(p.id,31)-.5)+(size.tall?(1.72-size.tall)*.9:0))),walk:0,g,
+  poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:Math.max(.46,Math.min(.85,.64+.34*(noise(p.id,31)-.5)+(size.tall?(1.72-size.tall)*.9:0))),walk:0,g,
    look:drop?0:e.look,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
-   swing:riding?.035*Math.sin(t*2.6+k):noise(p.id,20)<.35?.05*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.03})
+   // Feet swing out from the guard under the knees, never back into it.
+   swing:harness.bend>1?0:riding?.03+.03*Math.sin(t*2.6+k):noise(p.id,20)<.35?.04+.04*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.02})
   react(f,p,t,!riding&&Math.abs(e.look)>.3?.6:0,fast,0)
   f.root.visible=visible
  }
@@ -113,7 +125,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
   const u=a.t/a.len,k=smooth((u-.5)/.09)*(1-smooth((u-.955)/.045)),belt=hold(1,'belt'),off=Math.sin(pi*k)
   const at=R.at.clone().lerp(belt.at,k);at.z-=.11*off;at.x-=.03*off
   const near=k>.5?belt:R,open=Math.min(1,Math.abs(k-.5)*2)
-  return {hands:{L:L.at,R:at},bars:{L:{r:L.r,axis:L.axis,slant:.35,palm:V(-.55,0,.83)},R:{r:near.r,axis:R.axis.clone().lerp(belt.axis,k).normalize(),slant:.35-.2*k,palm:V(.55+.25*k,0,.83-.25*k).normalize(),close:smooth((open-.45)/.5)}}}
+  return {hands:{L:L.at,R:at},bars:{L:{r:L.r,axis:L.axis,slant:.12,palm:V(-.55,0,.83)},R:{r:near.r,axis:R.axis.clone().lerp(belt.axis,k).normalize(),slant:.12,palm:V(.55+.25*k,0,.83-.25*k).normalize(),close:smooth((open-.45)/.5)}}}
  }
 
  // ---- The platform crew.
@@ -138,7 +150,8 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
   if(press){
    const at=station.panels[press.id].at,out=press.id.startsWith('front')?-.045:.045
    f.root.updateWorldMatrix(true,false)
-   o.pressAt=local(f,V(at.x+out,P+panelY+(press.button==='estop'?.09:press.button==='enable'?-.06:-.228),at.z))
+   o.pressAt=local(f,V(at.x+out,P+panelY+wallSpots[press.button]/1e3,at.z))
+   if(press.button!=='airGates')o.pressInto=V(-Math.sign(out),0,0).applyAxisAngle(V(0,1,0),-f.root.rotation.y)
    if(hold){o.twist=Math.max(-.32,Math.min(.32,turned*.35));o.look=Math.max(-1.05,Math.min(1.05,turned-.8*o.twist))+e.look*.2}else o.look=.2*Math.sign(o.pressAt.x)
    crewPose(f,o,t);return
   }
@@ -221,10 +234,10 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
 
  return {
   opFig,crewFigs,
-  begin(){for(const f of riderPool.values())f.used=false},
+  begin(){measured=0;for(const f of riderPool.values())f.used=false},
   // Seats someone's hands are on, by the train in the station.
   busy(s,tr){const b=new Set();if(tr===s.stationTrain)for(const c of s.crews)if(c.action?.kind==='check')b.add(c.action.k);return b},
-  rider,
+  rider,fit,
   endRiders(){for(const [k,f] of riderPool)if(!f.used){f.root.visible=false;f.root.removeFromParent();riderPool.delete(k);freeRiders.push(f)}},
   draw(s,t,{mode,trains,ui}){
    for(const f of pool.values())f.used=false

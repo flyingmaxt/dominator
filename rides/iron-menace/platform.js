@@ -76,7 +76,7 @@ export const station={
  // byDoor: where the front unload attendant steps when the operator comes
  // through the booth's door behind them.
  panels:{
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-2.97},spot:{x:3.05,z:-2.85},post:{x:2.45,z:-2.85},face:Math.PI/2,watch:-.9},
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-3.13},spot:{x:3.05,z:-3.01},post:{x:2.45,z:-2.85},face:Math.PI/2,watch:-.9},
   backLoad:{side:0,name:'BACK LOAD',at:{x:-5.385,z:-3.05},spot:{x:-4.8,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
   frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:2.93,z:3},byDoor:{x:2.62,z:2.72},face:Math.PI/2,watch:-2.24},
   backUnload:{side:1,name:'BACK UNLOAD',at:{x:-5.385,z:3.05},spot:{x:-4.8,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}

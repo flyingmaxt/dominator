@@ -370,7 +370,7 @@ function paint(g,s,page,ui){
   // Lists: alarms (state, coming and going) and the event log.
   const alarms=page===5
   field(14,72,1172,576,alarms?'ALARMS':'EVENTS')
-  const un=s.alarms.map(t=>({text:t,state:'NOT ACKNOWLEDGED',at:s.history.find(e=>e.message===t)?.at,tone:'bad'}))
+  const un=s.alarms.map(t=>({text:t,state:s.activeFaults.some(f=>f.text===t&&!f.needsTech&&!f.cause())?'CLEARED · ACKNOWLEDGE':'NOT ACKNOWLEDGED',at:s.history.find(e=>e.message===t)?.at,tone:'bad'}))
   const live=s.activeFaults.filter(f=>!s.alarms.includes(f.text)).map(f=>({text:f.text,state:'ACTIVE · ACKNOWLEDGED',at:f.at,tone:'warn'}))
   const past=s.history.filter(e=>!alarms||e.alarm).map(e=>({text:e.message,at:e.at,state:alarms?'LOGGED':'',tone:e.alarm&&!alarms?'bad':null}))
   const list=alarms?[...un,...live,...past]:past,n=alarms?17:18,o=Math.min((alarms?ui.alarmOffset:ui.eventOffset)||0,Math.max(0,list.length-1))

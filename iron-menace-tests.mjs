@@ -334,7 +334,7 @@ function loadAndDispatchUntilReady(s){
  assert(s.radio.some(m=>/Maintenance to Iron Menace/.test(m.text)))
  assert(run(s,300,s=>!s.fault('lift')?.needsTech),'maintenance clears it')
  s.press('estopReset')
- assert(s.press('ack'));assert(!s.fault('lift'))
+ run(s,.2);assert(!s.fault('lift'),'a fault acknowledged while it stood is gone once it is repaired');s.press('ack')
  assert(s.press('rideStart'))
  assert(run(s,60,s=>s.trains.some(t=>t.phase==='hold')))
 }

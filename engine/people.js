@@ -5,7 +5,7 @@
 import * as T from 'three'
 import {info,bin,atlases} from '../people/data.js'
 import {addLevels,levelled,finest} from './lod.js'
-import {solveGrip} from './grip.js'
+import {solveGrip,solveFist,palmPad} from './grip.js'
 
 const raw=Uint8Array.from(atob(bin),c=>c.charCodeAt(0))
 const names=info.bones,parents=info.parents
@@ -82,7 +82,7 @@ function variantGeometry(k){
 // showed through at the shoulder. Drop what lies well under the shirt; near
 // the hems, where one can see in, keep it but set it a little deeper and let
 // it bend exactly as the cloth over it does.
-function tuck(pos,normal,cloth,index,bi,bw,loose){
+function tuck(pos,normal,cloth,index,bi,bw,loose,heads){
  const n=cloth.length,cell=.05,grid=new Map(),at=v=>Math.floor(v/cell),key=(x,y,z)=>(x+512)*1048576+(y+512)*1024+z+512
  for(let i=0;i<index.length;i+=3){
   const q=[index[i],index[i+1],index[i+2]]
@@ -122,6 +122,18 @@ function tuck(pos,normal,cloth,index,bi,bw,loose){
   }
   if(seen<3)continue
   deep[i]=1;out[i]=straight;for(let c=0;c<4;c++){bi[4*i+c]=bi[4*by+c];bw[4*i+c]=bw[4*by+c]}
+ }
+ // An arm is covered as far as its sleeve goes, however the folds lie. The
+ // skin's faces are long there: what is left of them ends a little inside the
+ // sleeve and moves with the arm alone, clear of the cloth however it folds.
+ const stubs=[]
+ for(const s of ['L','R']){
+  const arm=names.indexOf('upperarm.'+s),a=V(...heads[arm]),dir=V(...heads[names.indexOf('forearm.'+s)]).sub(a).normalize(),along=i=>o.fromArray(pos,3*i).sub(a).dot(dir)
+  const on=i=>{let w=0;for(let c=0;c<4;c++)if(bi[4*i+c]===arm)w+=bw[4*i+c];return w},ends=[]
+  for(let i=0;i<n;i++)if(cloth[i]&&on(i)>127)ends.push(along(i))
+  if(ends.length<40)continue
+  const hem=ends.sort((p,q)=>q-p)[Math.floor(ends.length*.1)]-.03
+  for(let i=0;i<n;i++)if(!cloth[i]&&!loose(i)&&on(i)>75&&along(i)<hem){deep[i]=1;stubs.push([i,arm,a,dir,hem])}
  }
  // In the fold of the armpit the look out misses the shirt. A patch smaller
  // than a hand with covered skin all round it is covered too.
@@ -167,6 +179,10 @@ function tuck(pos,normal,cloth,index,bi,bw,loose){
  }
  const keep=[]
  for(let i=0;i<index.length;i+=3)if(Math.min(deep[index[i]],deep[index[i+1]],deep[index[i+2]])<.008)keep.push(index[i],index[i+1],index[i+2])
+ for(const [i,arm,a,dir,hem] of stubs){
+  deep[i]=0;o.fromArray(pos,3*i).sub(a);o.addScaledVector(dir,-o.dot(dir)).clampLength(0,.038).addScaledVector(dir,hem).add(a).toArray(pos,3*i)
+  for(let c=0;c<4;c++){bi[4*i+c]=arm;bw[4*i+c]=c?0:255}
+ }
  for(let i=0;i<n;i++)if(deep[i]){const k=Math.max(out[i],.01*smooth(deep[i]/.02))/127;for(let c=0;c<3;c++)pos[3*i+c]-=k*normal[3*i+c]}
  return keep
 }
@@ -200,7 +216,7 @@ export function unpackPerson(v,raw,rig=v){
  g.setAttribute('skinWeight',new T.BufferAttribute(bw,4,true))
  // Hair, eyes, brows and lashes are not under the shirt, however near it they are.
  const loose=i=>uv[2*i]>32767&&uv[2*i+1]>29700&&!(uv[2*i]>53200&&uv[2*i+1]<44600)
- g.setIndex(tuck(pos,nq,cloth,idx,bi,bw,loose));addLevels(g,crowdCells)
+ g.setIndex(tuck(pos,nq,cloth,idx,bi,bw,loose,rig.heads));addLevels(g,crowdCells)
  eyelids(g,pos)
  g.computeBoundingSphere();g.boundingSphere.radius*=1.35
  return g
@@ -292,7 +308,7 @@ function prop(kind){
  return g
 }
 const tmpQ=new T.Quaternion(),tmpQ2=new T.Quaternion(),tmpQ3=new T.Quaternion(),tmpE=new T.Euler(),tmpW=V()
-const grips=new Map(),thighs=[]
+const grips=new Map(),fists=new Map(),pads=new Map(),thighs=[]
 // The rotation that takes direction a to c, and b as near d as that allows.
 const frame=(a,b)=>{const x=a.clone().normalize(),y=b.clone().addScaledVector(x,-b.dot(x)).normalize();return new T.Matrix4().makeBasis(x,y,x.clone().cross(y))}
 const turnBasis=(a,b,c,d)=>new T.Quaternion().setFromRotationMatrix(frame(c,d).multiply(frame(a,b).transpose()))
@@ -496,12 +512,16 @@ export class Person{
  // The little finger closes a touch further than the index, as real hands do.
  fingers(s,c,held,close=1){
   const P=this.palm[s],h=this.q[index['hand.'+s]],ad=c.ad??Math.min(1,Math.max(0,c.f/1.3))
+  // Closing into a fist ends on this very hand's own (grip.js).
+  const shut=c.shut>0?this.fistOf(s):null
   const chain=(names,qs)=>{
    let parent=h
    names.forEach((n,j)=>{
     const i=index[n+'.'+s]
     this.bones[i].quaternion.copy(qs[j])
+    if(shut?.[n])this.bones[i].quaternion.slerp(shut[n],c.shut)
     if(held)this.bones[i].quaternion.slerp(held.joints[n],close)
+    qs[j].copy(this.bones[i].quaternion)
     this.q[i].copy(parent).multiply(qs[j]);parent=this.q[i]
    })
   }
@@ -522,6 +542,16 @@ export class Person{
   q2.setFromAxisAngle(P.thumb,(c.tt??0)*(1-(c.up||0)))
   q3.setFromAxisAngle(P.thumb,(c.td??(c.tt??0)*.8)*(1-(c.up||0)))
   chain(['thumb','thumbtip','thumbd'],[q1,q2,q3])
+ }
+ padOf(s){
+  const key=this.variant+s
+  if(!pads.has(key))pads.set(key,palmPad(variantGeometry(this.variant),names,this.rest,this.palm[s],s))
+  return pads.get(key)
+ }
+ fistOf(s){
+  const key=this.variant+s
+  if(!fists.has(key))fists.set(key,solveFist(variantGeometry(this.variant),names,this.rest,this.palm[s],s))
+  return fists.get(key)
  }
  // The solved grip of one hand round a bar of radius r (this body's metres).
  // slant: how far the bar lies askew in the palm.
@@ -745,16 +775,16 @@ export class Person{
  }
 }
 // Finger curls: knuckles, middle joints, thumb base, thumb tip (radians).
-export const hands={
+const hands={
  relaxed:{f:.3,t:.38,d:.22,th:.12,tt:.15,td:.12,ad:.2},
  lap:{f:.067,t:.11,d:.088,th:.255,tt:.1,td:.05,ad:.4},
  open:{f:-.06,t:0,d:0,th:-.15,tt:0,td:0,ad:0},
  grip:{f:.58,t:1.02,d:.72,th:0,tt:.12,td:.06,ad:.88,handle:1},
- fist:{f:1.28,t:1.44,d:.83,th:.36,tt:.43,td:.26,ad:1,oppose:.87},
- thumbsup:{f:1.28,t:1.44,d:.83,th:0,tt:0,td:0,ad:1,up:1},
+ fist:{f:1.28,t:1.44,d:.83,th:.32,tt:.68,td:.64,ad:1,oppose:1,shut:1},
+ thumbsup:{f:1.28,t:1.44,d:.83,th:0,tt:0,td:0,ad:1,up:1,shut:1},
  phone:{f:.43,t:.62,d:.35,th:.21,tt:.16,td:.14,ad:.54},
 }
-const fingerKeys=['f','t','d','th','tt','td','ad','up','oppose','handle']
+const fingerKeys=['f','t','d','th','tt','td','ad','up','oppose','handle','shut']
 export function blendHands(a,b,k){
  a=typeof a==='string'?hands[a]:a;b=typeof b==='string'?hands[b]:b
  const val=(h,key)=>h[key]??(key==='d'?(h.t||0)*.6:key==='td'?(h.tt||0)*.8:key==='ad'?Math.min(1,Math.max(0,(h.f||0)/1.3)):0)
@@ -890,7 +920,13 @@ export function crewPose(person,p,t){
   const from=person.rest[k==='L'?6:13],h=p.hands[k],arm=person.len['upperarm.'+k]+person.len['forearm.'+k]
   bend=Math.max(bend,Math.min(.75,(Math.hypot(h.x-from.x,h.y-from.y,h.z-.06)-arm*.93-.03)/.4))
  }
- const pitch=((atSeat?.12:.23)+.45*bend)*reach
+ // A short arm leans in to a button.
+ let into=0
+ if(p.pressInto){
+  const pad=person.padOf(press),from=person.rest[press==='L'?6:13],arm=person.len['upperarm.'+press]+person.len['forearm.'+press]
+  into=Math.max(0,Math.min(.3,(Math.hypot(p.pressAt.x-from.x-side[press]*pad.along*.8,p.pressAt.y-from.y,p.pressAt.z-from.z-.05)-pad.out-arm*.93)/.42))
+ }
+ const pitch=((atSeat?.12:.23)+.45*bend)*reach+into
  const hips=person.rest[0].clone()
  hips.y-=.012*Math.abs(swing)+(.05+.06*belt+.03*bend)*reach;hips.z-=(.065+.1*bend)*reach
  const legs={},arms={},shoulderY=person.rest[6].y
@@ -911,13 +947,19 @@ export function crewPose(person,p,t){
    const contact=p.hands?.[k]?.clone()??(atSeat?V(d*(.12-.105*low),1.067+.022*bar-.196*low,.575-.031*bar-.05*belt*low):V(d*.17*s,shoulderY-.48*s,.47*s))
    const weight=smooth(reach*1.42),held=p.bars?.[k]
    arms[k]={hand:contact,from:hang,mix:weight,grip:true,pinky:held?.axis??V(0,-1,0),palm:held?.palm??V(-d*.68,0,.73),
-    bar:held&&{r:held.r,slant:held.slant??.3,free:held.free??.5},close:smooth((weight-.6)*2.5)*(held?.close??1),
+    bar:held&&{r:held.r,slant:held.slant??.12,free:held.free??.5},close:smooth((weight-.6)*2.5)*(held?.close??1),
     elbow:V(d*.6,-.8,-.4),forward:.16*weight,fingers:blendHands('relaxed',atSeat?'grip':'phone',smooth((weight-.48)*2))}
   }
   if(k===press&&signal!=='stop'){
    const target=p.pressAt.clone(),inward=target.clone().sub(V(d*.16*s,shoulderY,.02)).normalize()
    arms[k]={hand:target.addScaledVector(inward,-.095),fdir:inward,palm:V(-d*.4,-.8,-.5),
     elbow:V(d*.65,-.8,-.35),forward:.19,fingers:blendHands('relaxed','fist',.42)}
+   // A mushroom head goes in under the palm, the fingers up across the panel.
+   if(p.pressInto){
+    const n=p.pressInto,pad=person.padOf(k),fdir=V(-d*.8*n.z,.52,d*.8*n.x).addScaledVector(n,.28).normalize(),palm=n.clone().addScaledVector(fdir,-n.dot(fdir)).normalize()
+    arms[k]={hand:p.pressAt.clone().addScaledVector(fdir,-pad.along).addScaledVector(palm,-pad.out-.013).addScaledVector(fdir.clone().cross(palm),-d*pad.side),fdir,palm,
+     elbow:V(d*.45,-1,-.3),forward:.16,fingers:blendHands('open','relaxed',.3)}
+   }
   }
   if(!signal||signal!=='stop'&&k!==(press==='R'?'L':'R'))continue
   // Sweep forward and out from the shoulder. A straight line from hip to
@@ -929,18 +971,30 @@ export function crewPose(person,p,t){
    arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(-d*.06,.06,1),palm:V(-d*.3,-1,0),forward:.2*u,lift:.05*u,elbow:V(d*.8,-.7,-.2),fingers:blendHands('relaxed','fist',smooth(u*1.5))}
    continue
   }
-  const high=signal==='clear',cross=signal==='stop'
+  // The thumb: the arm out long over the head and a little forward, the
+  // forearm straight behind the fist, which is cocked down from it just as
+  // far as a wrist goes, so that the thumb stands up (a rider's in
+  // J1QJ0syxH4E). Palm in, knuckles away from the body.
+  if(signal==='clear'){
+   const u=smooth(signalT/.5),arc=Math.sin(u*Math.PI),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k],rise=1.13
+   const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x+d*len*.2,shoulderY+.075*s+len*.945*Math.sin(rise),len*.945*Math.cos(rise)*.96),u)
+   hand.x+=d*.05*s*arc;hand.z+=.3*s*arc
+   const tip=rise-.7
+   arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(-d*.12,Math.sin(tip),Math.cos(tip)),palm:V(-d,-.05,-.12),lift:.3*u,forward:.12*u,
+    elbow:V(d*(.6+.4*u),-.55,-.5+.3*u),fingers:blendHands('relaxed','thumbsup',smooth((u-.1)*1.6))}
+   continue
+  }
+  const cross=signal==='stop'
   const u=smooth(signalT/(cross?.41:.48)),arc=Math.sin(u*Math.PI)
   const length=person.len['upperarm.'+k]+person.len['forearm.'+k]
-  const lift=(high?.36:cross?.28:.14)*u
-  const top=high?length*1.16:cross?.37*s:.235*s
+  const lift=(cross?.28:.14)*u
+  const top=cross?.37*s:.235*s
   const hand=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-length*.95,.07)
-  hand.lerp(V(d*(high?.222:cross?-.092:.325)*s,shoulderY+top+.13*lift,(cross?(d>0?.235:.145):.09)*s),u)
+  hand.lerp(V(d*(cross?-.092:.325)*s,shoulderY+top+.13*lift,(cross?(d>0?.235:.145):.09)*s),u)
   hand.x+=d*.135*s*arc;hand.z+=.375*s*arc
   const open=signal==='release'?smooth(.5-.5*Math.cos(Math.max(0,signalT-.48)*Math.PI*2.2)):0
-  const shape=high?'thumbsup':cross?'open':blendHands('fist','open',open)
-  const orient=high?{pinky:V(d*.14,-1,0),palm:V(-d*.55,0,-.84)}:
-   {fdir:cross?V(-d*.55,.84,0):V(-d*.08,1,.06),palm:V(-d*.28,0,1)}
+  const shape=cross?'open':blendHands('fist','open',open)
+  const orient={fdir:cross?V(-d*.55,.84,0):V(-d*.08,1,.06),palm:V(-d*.28,0,1)}
   arms[k]={...orient,hand,follow:true,mix:smooth((u-.37)/.57),lift,forward:.18*arc,
    elbow:V(d*(.45+.48*u),-.25,-.85+.66*u),fingers:blendHands('relaxed',shape,smooth((u-.1)*1.45))}
  }

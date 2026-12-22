@@ -40,7 +40,7 @@ function surroundings(rgb){
  const t=new T.CanvasTexture(canvas);t.mapping=T.EquirectangularReflectionMapping;t.colorSpace=T.SRGBColorSpace
  return t
 }
-const plate={green:[12,98,78],red:[222,20,40],yellow:[238,196,24]}
+const plate={green:[12,98,78],red:[222,20,40],yellow:[238,196,24],grey:[150,154,156]}
 const worlds={}
 const world=k=>worlds[k]??=surroundings(plate[k])
 // A standard material that reflects the surroundings of one plate.
@@ -89,6 +89,12 @@ function lensPair(k,color,filament){
   return [shiny(k,props,.32),shiny(k,{...props,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1.05},.25)]
  })
 }
+const capPair=(k,color)=>once('cap'+k+color,()=>{
+ const c=tint[color],props={metalness:0,roughness:.27}
+ const map=radial([[0,'#1b9a4c'],[.7,'#138441'],[.93,'#0c6a33'],[1,'#07451f']])
+ const glow=radial([[0,c.hot],[.3,'#7dff8e'],[.72,c.lit],[.94,'#0f9a35'],[1,c.edge]])
+ return [shiny(k,{...props,map},.4),shiny(k,{...props,map,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:.95},.3)]
+})
 // The flush cap's face and the coloured shine inside a guard.
 const inner=(k,color)=>once('inner'+k+color,()=>shiny(k,{color:new T.Color(tint[color].body).lerp(new T.Color(0x8d9296),.45),metalness:.85,roughness:.3},.8))
 const shell=(k,color)=>once('shell'+k+color,()=>shiny(k,{color:tint[color].body,metalness:0,roughness:.05,transparent:true,opacity:.42,depthWrite:false},.9))
@@ -230,6 +236,14 @@ export function hardwareSet(root){
    part(black(k),shape('knobLever',()=>put(box(11.5,31,17,2.6),0,1.5,23)))
    part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
    op.sel=true;return op
+  }
+  // A mushroom head in translucent plastic with its lamp behind it.
+  if(c.kind==='cap'){
+   still(chrome(k),shape('collar',()=>collar()))
+   part(black(k),shape('capStem',()=>lathe([[13.4,8],[13.2,18],[11.6,20],[11.6,27.4]])))
+   const [off,on]=capPair(k,c.color),R=25.4
+   lamp(part(off,shape('capHead',()=>planar(lathe([[11,26.6],[21.6,26.6],[24,27.2],[25.2,28.8],[R,31],[25,33.6],[23.8,36],[21.4,38.4],[17.6,40.5],[12.4,42],[6.4,42.8],[0,43]],72),R))),off,on)
+   op.travel=-6;return op
   }
   if(c.kind==='mush'){
    still(chrome(k),shape('collar',()=>collar()))

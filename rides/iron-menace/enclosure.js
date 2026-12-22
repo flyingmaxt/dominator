@@ -8,17 +8,17 @@ import {hardwareSet} from './hardware.js'
 const green='#05604c',yellow='#e6b800'
 export const grey=new T.MeshStandardMaterial({color:0xdadddd,roughness:.42,metalness:.25})
 const darkM=new T.MeshStandardMaterial({color:0x303336,roughness:.5,metalness:.3})
-export function enclosure(root,box,x0=0,y0=0,z0=0){
+export function enclosure(root,box,x0=0,y0=0,z0=0,steel=grey){
  const add=(g,m,x,y,z)=>{const o=new T.Mesh(g,m);o.position.set(x0+x,y0+y,z0+z);o.castShadow=o.receiveShadow=true;root.add(o);return o}
- add(new RoundedBoxGeometry(box.w,box.h,box.d-24,3,6),grey,0,0,-box.d/2-8)
- add(new RoundedBoxGeometry(box.w-6,box.h-6,20,3,5),grey,0,0,-10)
+ add(new RoundedBoxGeometry(box.w,box.h,box.d-24,3,6),steel,0,0,-box.d/2-8)
+ add(new RoundedBoxGeometry(box.w-6,box.h-6,20,3,5),steel,0,0,-10)
  // The rain lip over the door and the wall lugs.
- add(new RoundedBoxGeometry(box.w+14,8,box.d+18,2,3),grey,0,box.h/2+3,-box.d/2+4)
+ add(new RoundedBoxGeometry(box.w+14,8,box.d+18,2,3),steel,0,box.h/2+3,-box.d/2+4)
  const label=(w,h,draw,x,y)=>{const c=document.createElement('canvas');c.width=w*6;c.height=h*6;const q=c.getContext('2d');q.scale(6,6);draw(q,w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const o=add(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.5}),x,y,.9);o.castShadow=false}
  // A white nameplate, one line or two.
  const plate=(w,h,lines,x,y,size=8)=>label(w,h,(q,w,h)=>{q.fillStyle='#f3f3ef';q.fillRect(0,0,w,h);q.strokeStyle='#9a9a94';q.lineWidth=.6;q.strokeRect(.6,.6,w-1.2,h-1.2);q.fillStyle='#20201e';q.font='bold '+size+'px Arial';q.textAlign='center';q.textBaseline='middle';lines.forEach((t,i)=>q.fillText(t,w/2,h/2+(i-(lines.length-1)/2)*size*1.25+.5))},x,y)
  // Quarter-turn lock.
- const lock=(x,y)=>{add(new T.CylinderGeometry(12,13,8,24).rotateX(Math.PI/2),darkM,x,y,3);add(new T.BoxGeometry(3,13,3),grey,x,y,7)}
+ const lock=(x,y)=>{add(new T.CylinderGeometry(12,13,8,24).rotateX(Math.PI/2),darkM,x,y,3);add(new T.BoxGeometry(3,13,3),steel,x,y,7)}
  return {add,label,plate,lock}
 }
 // The operators on their coloured squares: ops as in equipment.js, `cells`
