@@ -1094,16 +1094,16 @@ export function view(canvas){
  })()
  const keelGeo=skewBox((sx,sy,sz)=>sy>0?[sx>0?beamF-.04:beamR+.04,beamY0+.02,sz*.86]:[sx>0?seatX+.36:seatX-.02,.44,sz*.4])
  const spineGeo=skewBox((sx,sy,sz)=>[sx>0?.58:-1.32,sy>0?.5:.3,sz*(sy>0?.32:.26)])
- const rowBeamM=new T.MeshPhysicalMaterial({color:0x2c1519,roughness:.42,metalness:.15,clearcoat:.6,clearcoatRoughness:.25})
+ const rowBeamM=new T.MeshPhysicalMaterial({color:0x4a171c,roughness:.45,metalness:.1,clearcoat:.35,clearcoatRoughness:.4,envMapIntensity:.6})
  const chassisM=M(0x1b1c1f,.5,.5,null),wHubM=M(0x8d9196,.35,.8,null),polyM=M(0x8f8b80,.6,.02,null)
  const roadGeo=new T.CylinderGeometry(.12,.12,.085,18),stopGeo=new T.CylinderGeometry(.08,.08,.07,16),guideGeo=new T.CylinderGeometry(.08,.08,.065,16),wHubGeo=new T.CylinderGeometry(.05,.05,.1,10)
  const noseTex=canvasTex(1024,64,(c,w,h)=>{
-  c.fillStyle='#2c1519';c.fillRect(0,0,w,h)
+  c.fillStyle='#4a171c';c.fillRect(0,0,w,h)
   c.fillStyle='#b3151d'
   for(const x0 of [70,300,w-300-150,w-70-150])for(let i=0;i<6;i++){const x=x0+i*26;c.beginPath();c.moveTo(x,h);c.lineTo(x+12,h);c.lineTo(x+40,0);c.lineTo(x+28,0);c.fill()}
-  c.font='bold 40px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#6d1d1f';c.fillText('IRON  MENACE',w/2,h/2+2)
+  c.font='bold 40px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#7d2326';c.fillText('IRON  MENACE',w/2,h/2+2)
  })
- const noseM=new T.MeshPhysicalMaterial({map:noseTex,roughness:.42,metalness:.15,clearcoat:.6,clearcoatRoughness:.25})
+ const noseM=new T.MeshPhysicalMaterial({map:noseTex,roughness:.45,metalness:.1,clearcoat:.35,clearcoatRoughness:.4,envMapIntensity:.6})
  const trains=[0,1].map(()=>{
   const cars=[]
   for(let k=0;k<CARS;k++){
