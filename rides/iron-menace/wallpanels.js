@@ -3,11 +3,13 @@
 // plain grey box, the E-STOP on its top a mushroom red all over with a silver
 // rim; half way down the front the STATION STOP, the operator panel's silver
 // mushroom with the red center on a red plate; under it a large green
-// illuminated 800T mushroom, the ENABLE. The back load panel also has the AIR
+// illuminated 800T mushroom, the ENABLE, after the player's own photograph of
+// one, on a green plate that reads DISPATCH AND ADVANCE in the lettering of
+// the operator panel (the player). The back load panel also has the AIR
 // GATES selector. Millimetres, x right, y up, z out
 // of the door, the middle of the box at panelY over the platform.
 //
-// Measured in the photos against the mushroom (a 57 mm jumbo head is
+// Measured in the photos against the mushroom (a 57 mm head is
 // assumed): the box about 98 wide, 180 high and 104 deep, the red plate 58
 // wide, its button .46 and the mushroom .8 of the way down, a thin conduit
 // out of the bottom. The back load panel is in neither photo; its box is the
@@ -15,16 +17,17 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hardwareSet,light} from './hardware.js'
+import {plateColors} from './panel.js'
 
 export const panelY=1.3
 const W=98,D=104,topZ=-50
-const layout=airGates=>airGates?{h:250,stop:-29,enable:-88,gates:52}:{h:180,stop:6,enable:-53}
+const layout=airGates=>airGates?{h:250,stop:-23,enable:-91,gates:55}:{h:180,stop:14,enable:-54}
 // Where a button is on a panel, in metres from the middle of its door: how
 // far up, how far out its face stands; down: it is pressed from above.
 export function pressSpot(info,button){
  const l=layout(info.airGates)
  if(button==='estop')return {y:l.h/2e3+.04,z:topZ/1e3,down:true}
- return button==='enable'?{y:l.enable/1e3,z:.045}:button==='stationStop'?{y:l.stop/1e3,z:.041}:{y:l.gates/1e3,z:.04}
+ return button==='enable'?{y:l.enable/1e3,z:.0375}:button==='stationStop'?{y:l.stop/1e3,z:.041}:{y:l.gates/1e3,z:.04}
 }
 const canvasTex=(w,h,draw)=>{const k=8,c=document.createElement('canvas');c.width=w*k;c.height=h*k;const q=c.getContext('2d');q.scale(k,k);q.textAlign='center';q.textBaseline='middle';draw(q,w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 const words=(q,t,x,y,size,color)=>{q.fillStyle=color;q.font='bold '+size+'px Arial';q.fillText(t,x,y)}
@@ -38,6 +41,7 @@ function materials(){
   // Engraved legends: red over the STATION STOP, black over the selector,
   // the yellow ring under the E-STOP.
   stop:new T.MeshStandardMaterial({roughness:.45,metalness:.1,map:canvasTex(58,56,(q,w,h)=>{q.fillStyle='#b3141c';q.fillRect(0,0,w,h);q.strokeStyle='#ffffff90';q.lineWidth=.7;q.strokeRect(1.6,1.6,w-3.2,h-3.2);words(q,'STATION STOP',w/2,7.4,6.4,'#fff8f4')})}),
+  enable:new T.MeshStandardMaterial({roughness:.45,metalness:.1,map:canvasTex(72,75,(q,w,h)=>{q.fillStyle=plateColors.green;q.fillRect(0,0,w,h);q.strokeStyle='#ffffff70';q.lineWidth=.7;q.strokeRect(1.6,1.6,w-3.2,h-3.2);words(q,'DISPATCH AND',w/2,6.2,6.4,'#eef3f0');words(q,'ADVANCE',w/2,12.9,6.4,'#eef3f0')})}),
   gates:new T.MeshStandardMaterial({roughness:.45,metalness:.1,map:canvasTex(64,68,(q,w,h)=>{q.fillStyle='#17181a';q.fillRect(0,0,w,h);q.strokeStyle='#ffffff70';q.lineWidth=.7;q.strokeRect(1.6,1.6,w-3.2,h-3.2);words(q,'AIR GATES',w/2,7.6,7,'#f2f2ee');words(q,'CLOSE',12.5,17.5,5.4,'#f2f2ee');words(q,'OPEN',w-12.5,17.5,5.4,'#f2f2ee')})}),
   estop:new T.MeshStandardMaterial({roughness:.5,map:canvasTex(68,68,(q,w)=>{
    q.fillStyle='#e6b800';q.fillRect(0,0,w,w);q.font='bold 6.6px Arial';q.fillStyle='#241f05'
@@ -63,11 +67,12 @@ export function makeWallPanel({airGates}){
  const top=new T.Group();top.position.set(0,l.h/2,topZ);top.rotation.x=-Math.PI/2;near.add(top)
  add(new T.CircleGeometry(34,40),M.estop,0,0,.7,top)
  add(new T.PlaneGeometry(58,56),M.stop,0,l.stop+5,.7,near)
+ add(new T.PlaneGeometry(72,75),M.enable,0,l.enable+7,.7,near)
  if(airGates)add(new T.PlaneGeometry(64,68),M.gates,0,l.gates+8,.7,near)
  const lid=hardwareSet(top),set=hardwareSet(near)
  const estop=lid.add({id:'estop',kind:'redMush'},0,0,'yellow')
  const stop=set.add({id:'stationStop',kind:'mush'},0,l.stop,'grey')
- const enable=set.add({id:'enable',kind:'cap',color:'green',jumbo:true},0,l.enable,'grey')
+ const enable=set.add({id:'enable',kind:'wide'},0,l.enable,'grey')
  const knob=airGates?set.add({id:'airGates',kind:'sel'},0,l.gates,'grey'):null
  set.finish();lid.finish()
  near.traverse(o=>{if(o.isMesh)o.castShadow=!o.material.transparent})

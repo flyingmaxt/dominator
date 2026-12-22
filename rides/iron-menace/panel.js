@@ -10,7 +10,7 @@ import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
 
 const X=u=>(u-.5)*W,Y=v=>(.5-v)*H
 const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false})
-const plateColors={green:'#044637',grey:'#bfc2c9',yellow:'#dcae00',red:'#b90519'}
+export const plateColors={green:'#044637',grey:'#bfc2c9',yellow:'#dcae00',red:'#b90519'}
 const plateAt=(x,y)=>{const p=plates.find(([,x0,y0,x1,y1])=>x>=x0&&x<=x1&&y>=y0&&y<=y1);return p[0]==='grey'?'green':p[0]}
 function texture(w,h,paint){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h

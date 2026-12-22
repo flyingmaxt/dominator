@@ -89,12 +89,38 @@ function lensPair(k,color,filament){
   return [shiny(k,props,.32),shiny(k,{...props,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1.05},.25)]
  })
 }
-const capPair=(k,color)=>once('cap'+k+color,()=>{
- const c=tint[color],props={metalness:0,roughness:.27}
- const map=radial([[0,'#178544'],[.7,'#107039'],[.93,'#0a562a'],[1,'#063719']])
- const glow=radial([[0,c.hot],[.3,'#7dff8e'],[.72,c.lit],[.94,'#0f9a35'],[1,c.edge]])
- return [shiny(k,{...props,map},.4),shiny(k,{...props,map,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:.95},.3)]
+// The wide clear mushroom of the attendants' ENABLE (the player's photograph
+// of an 800T one): behind its plastic the dark ribs and boss of the head, with
+// light caught between them; lit, the lamp fills it from the middle.
+const headR=28.5
+const mushPair=k=>once('mush57'+k,()=>{
+ // The boss reaches three quarters of the way out; four broad ribs cross it,
+ // and light gathers in the panes beside them.
+ const inside=(g,n,lit)=>{
+  const c=n/2;g.translate(c,c);g.filter='blur('+n/130+'px)'
+  const ring=(r0,r1,a0,a1,style)=>{g.fillStyle=style;g.beginPath();g.arc(0,0,c*r1,a0,a1);g.arc(0,0,c*r0,a1,a0,true);g.fill()}
+  for(let i=0;i<4;i++){
+   const a=.35+i*tau/4+(i%2)*.16,m=tau/4
+   ring(.5,.76,a+.16,a+m*.55,lit?'#a6ffb0a0':i%2?'#1c8f5a80':'#2bb87698')
+   ring(.5,.77,a-.15,a+.15,lit?'#0b7a2cc0':'#041d13e0')
+   ring(.66,.75,a+.17,a+.34,lit?'#f2fff0c0':'#7dffc4c0');ring(.8,.84,a+.1,a+.42,lit?'#c8ffd0a0':'#3fd08e90')
+  }
+  g.lineWidth=n*.012;g.strokeStyle=lit?'#0b7a2c90':'#042417c0';g.beginPath();g.arc(0,0,c*.77,0,tau);g.stroke()
+ }
+ const map=radial([[0,'#0a3a22'],[.5,'#07301e'],[.56,'#0a4a2e'],[.76,'#0b5133'],[.8,'#0d6340'],[.94,'#0b5535'],[1,'#063322']],384,(g,n)=>inside(g,n,false))
+ const glow=radial([[0,'#eaffdf'],[.3,'#8dff9c'],[.5,'#46ee62'],[.78,'#1cc443'],[1,'#0a7a28']],384,(g,n)=>inside(g,n,true))
+ const p={metalness:0,roughness:.3,map}
+ return [shiny(k,p,.22),shiny(k,{...p,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:.95},.2)]
 })
+// Its middle lens: fine rings moulded into the inner part.
+const eyePair=k=>once('eye57'+k,()=>{
+ const rings=lit=>(g,n)=>{const c=n/2;g.lineWidth=n*.008;for(let r=.06;r<.6;r+=.055){g.strokeStyle=lit?'#f4fff0a0':'#3f9a6cb0';g.beginPath();g.arc(c,c,c*r,0,tau);g.stroke();g.strokeStyle=lit?'#1fae3c80':'#03150cc0';g.beginPath();g.arc(c,c,c*(r+.027),0,tau);g.stroke()}}
+ const map=radial([[0,'#155c3a'],[.58,'#0f4a2d'],[.66,'#0a3320'],[.94,'#0a3320'],[1,'#041a10']],256,rings(false))
+ const glow=radial([[0,'#ffffff'],[.3,'#c9ffc4'],[.62,'#4dff66'],[.9,'#22c846'],[1,'#0a6a24']],256,rings(true))
+ const p={metalness:0,roughness:.16,map}
+ return [shiny(k,p,.55),shiny(k,{...p,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1.05},.35)]
+})
+const clearHead=(k,lit)=>once('clear57'+k+lit,()=>shiny(k,{color:lit?0x2fd45a:0x07593a,...lit?{emissive:0x1fd048,emissiveIntensity:.3}:{},metalness:0,roughness:.07,transparent:true,opacity:lit?.34:.42,depthWrite:false},1.05))
 // The flush cap's face and the coloured shine inside a guard.
 const inner=(k,color)=>once('inner'+k+color,()=>shiny(k,{color:new T.Color(tint[color].body).lerp(new T.Color(0x8d9296),.45),metalness:.85,roughness:.3},.8))
 const shell=(k,color)=>once('shell'+k+color,()=>shiny(k,{color:tint[color].body,metalness:0,roughness:.05,transparent:true,opacity:.42,depthWrite:false},.9))
@@ -111,6 +137,12 @@ function nut(){
  s.closePath()
  const hole=new T.Path();hole.absarc(0,0,15.2,0,tau,true);s.holes.push(hole)
  return put(new T.ExtrudeGeometry(s,{depth:3.6,bevelEnabled:true,bevelThickness:.9,bevelSize:.9,bevelOffset:-.9,bevelSegments:3,curveSegments:40}),0,0,1.7)
+}
+// The round satin bushing under the wide mushroom, a hexagon at its foot.
+function hexFoot(){
+ const flats=18.4,s=new T.Shape();for(let i=0;i<6;i++){const a=(i+.2)*pi/3,r=flats/Math.cos(pi/6);s[i?'lineTo':'moveTo'](r*Math.cos(a),r*Math.sin(a))}
+ s.closePath()
+ return put(new T.ExtrudeGeometry(s,{depth:5.4,bevelEnabled:true,bevelThickness:1,bevelSize:1.3,bevelOffset:-1.3,bevelSegments:2}),0,0,5.2)
 }
 // The rounded bezel above the nut.
 const collar=(top=9.6)=>lathe([[17.4,6],[17.6,6.8],[17.6,top-1.4],[17,top-.4],[16,top],[13,top]])
@@ -205,6 +237,18 @@ export function hardwareSet(root){
    part(once('palm',()=>shiny('green',{color:0x141416,metalness:0,roughness:.42},.75)),shape('palm',palm))
    op.travel=-2;return op
   }
+  // The attendants' ENABLE, part by part from the panel up as in the photograph.
+  if(c.kind==='wide'){
+   still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('wideGasket',()=>lathe([[23.6,0],[23.8,1.4],[23.2,2.9],[21.6,3.3],[16,3.3]])))
+   still(satin(k),shape('wideWasher',()=>lathe([[21.4,3.2],[21.4,4.2],[16,4.2]])));still(satin(k),shape('hexFoot',hexFoot))
+   still(satin(k),shape('wideBush',()=>lathe([[17.6,11],[17.6,19.6],[17.1,20.8],[16.2,21.4],[14.6,21.5],[14.4,18]])))
+   part(black(k),shape('wideStem',()=>lathe([[14,9],[14,24.6],[15.6,25.6],[15.6,27.2]])))
+   const [off,on]=mushPair(k),[eyeOff,eyeOn]=eyePair(k),plain=clearHead(k,false),lit=clearHead(k,true)
+   lamp(part(off,shape('wideInside',()=>planar(mergeGeometries([lathe([[12,26.6],[24.6,26.8],[27.2,28],[27.6,28.8]]),lathe([[27.6,28.8],[22,30.2],[13,31.8],[0,31.8]])]),headR))),off,on)
+   lamp(part(eyeOff,shape('wideEye',()=>planar(lathe([[14.7,31],[14.7,36.2],[14.4,36.8],[13.6,37.1],[8.6,37.2],[0,37.4]],72),14.7))),eyeOff,eyeOn)
+   lamp(part(plain,shape('wideHead',()=>lathe([[13,26],[25.6,26.1],[27.6,26.7],[28.4,28],[headR,29.2],[28.2,30.3],[27.2,31],[24,31.9],[20,32.9],[16.6,33.7],[14.8,34]],88))),plain,lit)
+   op.travel=-6;return op
+  }
   still(dark(),shape('gasket',()=>lathe([[19.6,0],[19.6,1.2],[15,1.6]])))
   still(chrome(k),shape('nut',nut))
   if(c.kind==='pb'){
@@ -246,15 +290,6 @@ export function hardwareSet(root){
    part(black(k),shape('knobLever',()=>put(box(11.5,31,17,2.6),0,1.5,23)))
    part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
    op.sel=true;return op
-  }
-  // A mushroom head in translucent plastic with its lamp behind it; the
-  // jumbo one is 57 mm across.
-  if(c.kind==='cap'){
-   still(chrome(k),shape('collar',()=>collar()))
-   part(black(k),shape('capStem',()=>lathe([[13.4,8],[13.2,18],[11.6,20],[11.6,27.4]])))
-   const [off,on]=capPair(k,c.color),R=25.4,big=c.jumbo?1.125:1
-   lamp(part(off,shape('capHead'+big,()=>planar(lathe([[11,26.6],[21.6,26.6],[24,27.2],[25.2,28.8],[R,31],[25,33.6],[23.8,36],[21.4,38.4],[17.6,40.5],[12.4,42],[6.4,42.8],[0,43]].map(([r,z])=>[r*big,26.6+(z-26.6)*big]),72),R*big))),off,on)
-   op.travel=-6;return op
   }
   if(c.kind==='mush'){
    still(chrome(k),shape('collar',()=>collar()))
