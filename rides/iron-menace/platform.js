@@ -12,18 +12,27 @@ import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS,seatZ,rowOffset,P} from './track.js'
 
+// Layout in metres, x along the track toward the lift, z across (load side
+// negative). The building's size is OpenStreetMap's footprint; the platform
+// edges, corral depth, aisles and routes are estimates fitted to the stills.
 export const station={
  aisle:r=>rowOffset(r)+1.25,           // the aisle in front of row r (x)
- gateZ:-2.95,cornerZ:-6.75,walkZ:-7.45, // load side: corral gate, corral back, walkway
- binZ:5.45,exitZ:4.75,                 // exit side: cubbies against the wall, the walk in front
- // Entry stairs up the rear of the load side; the exit is a door in the
- // exit wall ahead of the front car with stairs down outside it (estimates).
- stairs:{load:{top:[-8.6,-7.45],foot:[-15,-7.45]},exit:{door:[3,6.2],top:[3,7.25],foot:[-3.4,7.25]}},
- posts:[{x:5.9,z:-3.6},{x:4.9,z:3.4}],  // load and exit attendant posts (front of the train)
- console:{x:7.45,z:4.78},              // where the operator stands at the desk, facing the train
- front:4.6,rear:-8.6,P
+ edge:.92,                              // platform edges: the wing seats stand over the concrete
+ gateZ:-2.95,cornerZ:-6.75,walkZ:-7.3,  // load side: corral gate, corral back, walkway behind
+ // The last of the queue: three lanes inside the load side, the head at
+ // the front end of the first, the entry stairs up the rear corner.
+ lanes:[-8.27,-9.2,-10.13],laneX:[-3.6,4.3],
+ binZ:4.95,exitZ:4.45,                  // exit side: cubbies against the green wall, the walk in front
+ // The exit is the pipe gate in the green wall (photographed with an EXIT
+ // placard); behind it a passage runs to the lift end and stairs go down
+ // (passage and stairs are estimates: not seen in the references).
+ stairs:{load:{top:[-4.45,-10.13],foot:[-10.9,-10.13]},exit:{door:[2.3,5.4],top:[8.1,6],foot:[11.7,6]}},
+ posts:[{x:4.3,z:-2.55},{x:4.3,z:2.7}], // load and exit attendant posts (front of the train)
+ console:{x:6,z:4.35},                 // where the operator stands in the booth, facing the train
+ front:4.9,rear:-4.3,P
 }
-export const entry=station.stairs.load.foot
+// The head of the queue, where guests leave it for a corral.
+export const entry=[station.laneX[1],station.lanes[0]]
 const spacing=.55
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // Seats each side checks: the load attendant 1–4, the exit attendant 5–7.
@@ -39,9 +48,17 @@ export function installPlatform(s){
   playerSide:-1,ai:{wait:0}
  })
 }
-// Off the platform: along the front of the cubbies, out of the exit door
-// and down the stairs.
-function exitRoute(x){const e=station.stairs.exit;return [[x,station.exitZ],[e.door[0],station.exitZ],e.door,e.top,e.foot]}
+// Off the platform: along the front of the cubbies, through the exit gate,
+// along the passage and down the stairs.
+function exitRoute(x){const e=station.stairs.exit;return [[x,station.exitZ],[e.door[0],station.exitZ],e.door,[e.door[0],e.top[1]],e.top,e.foot]}
+// Height of the floor under a walker: the deck, the stairs, or grade.
+export function levelAt(x,z){
+ const {load,exit}=station.stairs
+ const ramp=(x,a,b)=>P*Math.max(0,Math.min(1,(x-a)/(b-a)))
+ if(Math.abs(z-load.top[1])<.6&&x<load.top[0])return ramp(x,load.foot[0],load.top[0])
+ if(Math.abs(z-exit.top[1])<.7&&x>exit.top[0])return ramp(x,exit.foot[0],exit.top[0])
+ return x>station.rear-.2&&x<exit.top[0]+.01&&z>-10.6&&z<6.6?P:0
+}
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
 function stepWalk(p,dt,pace=1.15){
@@ -81,8 +98,8 @@ export const platformMethods={
    const r=lane[1],w={...p,x:entry[0],z:entry[1],heading:Math.PI/2,state:'toLane',lane:r,joinedAt:this.time}
    w.noBelt=this.random()<.08;w.short=this.random()<.12;w.item=p.bag?(this.random()<.5?'phone':'bag'):this.random()<.05?'phone':null
    w.keepsItem=!!w.item&&this.random()<.3
-   const a=station.aisle(r),top=station.stairs.load.top
-   go(w,[top,[top[0],station.walkZ],[a,station.walkZ],[a,station.cornerZ-.1]])
+   const a=station.aisle(r)
+   go(w,[[entry[0],station.walkZ],[a,station.walkZ],[a,station.cornerZ-.1]])
    this.walkers.push(w)
    this.stats.wait+=Math.max(0,this.line.clock-(p.joined??this.line.clock));this.stats.served++
   }
