@@ -1074,3 +1074,15 @@ console.log('Possessed detailed people, expressions and distance transitions pas
  assert(!s.controlled(1))
 }
 console.log('Possessed online crew, staff gate interlocks and load panel passed')
+// Handed a train standing out of the station with the operator gates open:
+// the simulated operator locks them before running it home.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.2,seed:31}),run=(sec,f)=>{for(let t=0;t<sec;t+=.05){s.tick(.05);s.events.length=0;if(f?.())return true}return false}
+ assert(run(400,()=>s.inFlight&&s.train.phase==='launch'))
+ run(6);s.press('rideStop');s.parkAfter=false
+ assert(run(200,()=>s.train.phase==='stopped')&&!s.parked,'stopped out of the station');s.turn('operatorGates',true);s.turn('entrance',true)
+ let moved=false;const n=s.riders
+ assert(run(600,()=>{if(Math.abs(s.train.v)>.05&&s.train.phase==='drive'){moved=true;assert(!s.desk.operatorGates&&!s.desk.entrance,'gates locked while it creeps')}return s.riders>n&&s.home}),'the train comes home and the ride goes on')
+ assert(moved)
+ console.log('Possessed gates locked before the run home passed')
+}

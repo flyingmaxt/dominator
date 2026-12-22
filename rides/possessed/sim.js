@@ -1083,6 +1083,9 @@ export class Possessed{
   // station too fast it would miss park, so let go, let the stators stop
   // it, then hold again to creep onto the mark.
   if(this.recovering){
+   // Nobody walks in on a moving train: every gate locked before it creeps home.
+   if(d.operatorGates){this.turn('operatorGates',false);ai.t=0;return}
+   if(d.entrance){this.turn('entrance',false);ai.t=0;return}
    if(Math.abs(t.v)>creep+.1&&Math.abs(t.s)<H)ai.letGo=true
    if(ai.letGo&&t.v===0)ai.letGo=false
    d.dispatchHeld=!ai.letGo&&ai.t>1.5
