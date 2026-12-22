@@ -247,7 +247,7 @@ function loadAndDispatch(s){
  // Maintenance bypass blocks auto dispatch.
  // The two loose keys: without one its switch does not turn, and the bypass
  // holds its key while it is on.
- assert.deepEqual(s.desk.keys,{mode:false,bypass:false},'both keys out at first')
+ assert.deepEqual(s.desk.keys,{mode:false,bypass:false,panelPower:true},'both loose keys out at first, PANEL POWER in')
  assert(!s.turn('bypass',true)&&!s.desk.bypass&&/no key/.test(s.notice.text),'nothing turns without its key')
  assert(!s.turn('mode','manual')&&s.desk.mode==='auto')
  key(s,'bypass',true);assert(s.inhibits.includes('MAINT BYPASS ON'));assert(!s.takeKey('bypass')&&s.desk.keys.bypass,'trapped while it is on')
@@ -789,7 +789,10 @@ function loadAndDispatchUntilReady(s){
 // ---- PANEL POWER: off stops the ride and darkens the desk.
 {
  const s=operatorShift();s.press('rideStart');run(s,1)
+ assert(!s.takeKey('panelPower')&&s.desk.keys.panelPower&&/holds its key/.test(s.notice.text),'held while it is ON')
  s.turn('panelPower');assert(!s.desk.power&&!s.run&&s.latched,'power off stops the ride')
+ assert(s.takeKey('panelPower')&&!s.desk.keys.panelPower,'comes out at OFF')
+ assert(!s.turn('panelPower')&&!s.desk.power&&/no key/.test(s.notice.text),'no key, no power');assert(s.putKey('panelPower')&&!s.desk.power)
  assert.equal(s.press('rideStart'),false);assert.equal(s.hmi('panelEnable'),false)
  s.turn('panelPower');assert(s.desk.power&&!s.run,'back on, still stopped')
  s.press('estopReset');s.press('ack');assert(s.press('rideStart')!==false&&s.run,'reset, then start')
@@ -1017,11 +1020,11 @@ console.log('iron menace ok')
   assert(s.phone('evac'));assert(!s.phone('evac'),'asked once');assert(run(s,20,s=>s.evac?.ok),'approved')
   assert(s.evacBlock(2),'no row opens with the panel powered')
   if(!s.stationEmpty){s.press('ack');key(s,'mode','manual');s.press('platformExtend');run(s,8);s.press('unlockAll');assert(run(s,60,s=>s.stationEmpty))}
-  s.press('estop');s.turn('panelPower',false);assert(s.keyOut)
+  s.press('estop');s.turn('panelPower',false);assert(!s.keyOut,'off, but still in the switch');assert(s.takeKey('panelPower')&&s.keyOut)
   assert(!s.phone('count'),'nobody counted yet')
   assert.equal(s.evacUse('op'),null,'pack off its charger')
   assert(run(s,60,s=>s.evac.strap&&s.evac.board&&s.evac.lock))
-  assert(!s.turn('panelPower',true)||!s.desk.power,'the key stays out while people are on the track')
+  assert(!key(s,'panelPower',true)&&!s.desk.keys.panelPower&&!s.desk.power&&/pocket/.test(s.notice.text),'the key stays out while people are on the track')
   const go=r=>{const q=s.packSpot(s.evacTrain,r,1);s.op.x=q.x;s.op.y=q.y;s.op.z=q.z}
   go(2);assert.equal(s.evacUse('op'),null,'plugged in')
   s.evacUse('op');run(s,.4);s.evacUse('op',false);run(s,.2);assert.equal(s.evac.rows[2],'on','a tap on RELEASE opens nothing')
@@ -1034,7 +1037,7 @@ console.log('iron menace ok')
   assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
   s.op.x=charger.spot.x;s.op.y=T.P;s.op.z=charger.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
   assert(run(s,150,s=>!s.evac),'lock and tag off again');s.op.x=5.4;s.op.z=3.76
-  s.turn('panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');key(s,'mode','auto')
+  key(s,'panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');key(s,'mode','auto')
   assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')
  }
  // A short fault is no evacuation.

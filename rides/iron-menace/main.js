@@ -134,7 +134,7 @@ canvas.addEventListener('pointermove',e=>{
 const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.panel)panelUp(drag.panel);if(drag?.enable&&holdKey==='pointer')holdKey=null;drag=null}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
-const keyHint=c=>c.kind!=='key'||c.id==='panelPower'?'':sim.desk.keys[c.id]?' · click to turn it, hold to take the key out':' · no key in it: click to put it in'
+const keyHint=c=>c.kind!=='key'?'':!sim.desk.keys[c.id]?' · no key in it: click to put it in':(c.id==='panelPower'?sim.desk.panelKey:c.id==='bypass'&&sim.desk.bypass)?' · click to turn it OFF, then the key comes out':' · click to turn it, hold to take the key out'
 const controlName=c=>c.kind==='page'?'HMI · '+pages[c.page]:c.kind==='hmi'?'HMI · '+c.label:c.kind==='scroll'?'HMI · scroll':(c.label||'').replace(/\n/g,' ')+(c.key?' ('+c.key+')':'')+keyHint(c)
 
 // ---- The transfer panel on the section behind the station, and the lift
@@ -169,8 +169,8 @@ const screen=screenTools({stage:id('stage'),side:document.querySelector('aside')
 const atDesk=()=>role!=='operator'||Math.abs(sim.op.x-station.console.x)<.95&&Math.abs(sim.op.z-station.console.z)<.75&&Math.abs(sim.op.y-P)<.3
 function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0});v.setMode('booth');syncViews()}
 id('toDesk').onclick=goDesk
-// OPERATION MODE and MAINTENANCE BYPASS: a click puts the key in, the next
-// ones turn it, and holding it takes it out again. PANEL POWER keeps its key.
+// The three key switches: a click puts the key in, the next ones turn it, and
+// holding it takes it out again (the bypass and PANEL POWER only at OFF).
 let keyPress=null
 const holdOut=480
 function keyHold(){if(keyPress&&!keyPress.done&&performance.now()-keyPress.at>holdOut){keyPress.done=true;sim.takeKey(keyPress.id)}}
@@ -188,8 +188,7 @@ function down(c){
  if(c.kind==='hmi'){s.hmi(c.action);return}
  ui.pressed.add(c.id)
  if(c.kind==='key'){
-  if(c.id==='panelPower')s.turn(c.id)
-  else if(!s.putKey(c.id))keyPress={id:c.id,at:performance.now()}
+  if(!s.putKey(c.id))keyPress={id:c.id,at:performance.now()}
   return
  }
  if(c.kind==='mush'){s.press('estop');return}
@@ -446,7 +445,7 @@ function status(s){
  const sig=c=>({clear:'thumbs up',stop:'STOP',open:'opening and closing a hand',fist:'closed fist'})[c.signal]||(c.action?'checking':'—')
  let title='Iron Menace',hint=''
  const fault=s.activeFaults[0]
- if(!d.power){title='Control power off';hint='The desk is dark.'}
+ if(!d.power){title='Control power off';hint=d.panelKey?'The desk is dark.':d.keys.panelPower?'The PANEL POWER key is at OFF: click it to turn it on.':'The PANEL POWER key is out: click its switch to put it in, again to turn it on.'}
  else if(d.estop){title='Emergency stop';hint=op?'Every train holds where it is. Pull the E-STOP out (Esc or click it), then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':'The operator has the E-stop in.'}
  else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.crest.estop||s.transfer.estop?'Pull it out at the panel (click it) once it is safe':'A wall E-stop is in on the platform. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels.backLoad.estop?'Pull your E-stop out once it is safe (click it on the panel).':'A wall E-stop is in.'}
  else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the alarm (N), then RIDE START (I).':'The booth is re-arming the ride.'}

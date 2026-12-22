@@ -50,6 +50,7 @@ export const holdTime=3          // shp.com: "Three-Second Hold"
 // slide from 1.0 to 3.2 s, the gate swings (and creaks) from 1.4 to 5.6 s and
 // the train rolls about 7 s after the start.
 export const floorTime=6.6
+const keyNames={mode:'OPERATION MODE',bypass:'MAINTENANCE BYPASS',panelPower:'PANEL POWER'}
 const foldEnd=.9,slideEnd=.85,gateShut=.79,gateOpen=.15
 export const slideGone=.51      // the leaves are under the concrete below this
 export function floorParts(f){
@@ -75,7 +76,7 @@ export class IronMenace{
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
   this.desk={power:true,panelKey:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
-   keys:{mode:false,bypass:false}}   // which keys stand in their switches; PANEL POWER's always does
+   keys:{mode:false,bypass:false,panelPower:true}}   // which keys stand in their switches
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
   // A shift starts with the floor up in front of the train in the station and
   // every restraint on the waiting train closed (the player).
@@ -265,21 +266,28 @@ export class IronMenace{
   return false
  }
  // The keys of OPERATION MODE and MAINTENANCE BYPASS are only in the panel
- // while they are needed (the player). The bypass key comes out in OFF only.
+ // while they are needed; PANEL POWER's comes out as well (the player). It
+ // and the bypass key are held while they are ON.
  putKey(id){
-  const k=this.desk.keys;if(!(id in k)||k[id])return false
+  const k=this.desk.keys;if(!(id in k)||k[id]||this.pocketed(id))return false
   this.touched={id,at:this.time};k[id]=true;this.keyAt=this.time;this.event('keyIn');return true
  }
  takeKey(id){
   const k=this.desk.keys;if(!k[id])return false
-  if(id==='bypass'&&this.desk.bypass){this.tell('MAINTENANCE BYPASS holds its key while it is ON. Turn it OFF, then take the key out.');return false}
+  if(id==='bypass'&&this.desk.bypass||id==='panelPower'&&this.desk.panelKey){this.tell(keyNames[id]+' holds its key while it is ON. Turn it OFF, then take the key out.');return false}
   this.touched={id,at:this.time};k[id]=false;this.event('keyOut');return true
+ }
+ // The PANEL POWER key is in the operator's pocket while anybody is out on the
+ // track, but for the moment the front gate still has to be opened.
+ pocketed(id){
+  if(id!=='panelPower'||this.desk.keys[id]||!this.evac||this.gateNeeded&&!this.evac.lock)return false
+  this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return true
  }
  // The simulated operator's hand: the key in, then the turn.
  turnKey(id,value){return this.putKey(id)?false:this.turn(id,value)}
  turn(id,value){
   const d=this.desk
-  if(d.keys[id]===false){this.tell((id==='mode'?'OPERATION MODE':'MAINTENANCE BYPASS')+' has no key in it. Put the key in first.');return false}
+  if(d.keys[id]===false){if(!this.pocketed(id))this.tell(keyNames[id]+' has no key in it. Put the key in first.');return false}
   this.touched={id,at:this.time}
   if(id==='mode'){
    const next=value??{auto:'manual',manual:'transfer',transfer:'auto'}[d.mode]
@@ -295,8 +303,6 @@ export class IronMenace{
   }
   if(id==='bypass'){d.bypass=value??!d.bypass;this.event('keyTurn');this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
   if(id==='panelPower'){
-   // The key is in the operator's pocket while anybody is out on the track.
-   if(!d.power&&this.evac&&!(this.gateNeeded&&!this.evac.lock)){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
    d.panelKey=value??!d.panelKey;this.event('keyTurn')
    if(d.panelKey){if(this.supply.ready.plc===1)this.powerOn();else this.tell('The desk stays dark: the PLC cabinet under the station is off or still starting.')}
    else if(d.power){d.power=false;this.halt('PANEL POWER OFF',true)}

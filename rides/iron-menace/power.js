@@ -36,7 +36,7 @@ export function installPower(s){
 // bay (the player), the receiver bled down.
 export function lieDark(s,storedAt){
  Object.assign(s.supply,{main:false,plc:false,lift:false,tires:false,air:false,lock:'maintenance',ready:{plc:0,lift:0,tires:0}})
- s.airBase=s.air=0;s.latched=true;s.desk.power=s.desk.panelKey=false;s.screenCold=true
+ s.airBase=s.air=0;s.latched=true;s.desk.power=s.desk.panelKey=s.desk.keys.panelPower=false;s.screenCold=true
  Object.assign(s.trains[1],{phase:'storage',st:1,s:storedAt})
  for(const x of s.trains[0].seats)Object.assign(x,{h:emptyStop,lock:true,past:true,sensed:true,buckled:true,belt:1})
  s.locked=true

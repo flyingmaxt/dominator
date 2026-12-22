@@ -44,7 +44,7 @@ export const dayMethods={
    ...o.full?[
     ['lock','Track walk done, maintenance takes its lock off'],
     ['power','Cabinets under the station on, brake air up'],
-    ['desk','PANEL POWER on, E-stop reset, alarms acknowledged'],
+    ['desk','PANEL POWER key in and on, E-stop reset, alarms acknowledged'],
     ['brakes','Brake test: every fin and clamp'],
     ['lift','Lift panel: chain forward and back'],
     ['train','Train 2 out of the maintenance bay, transfer track locked']]:[],
@@ -101,7 +101,7 @@ export const dayMethods={
    ['store','One train into the maintenance bay, transfer track back and locked',store],
    ['train','Station train: floor up, every vest down, every belt fastened',!!st&&this.floor>.995&&this.closedUp],
    ['stop','Ride stopped, MODE in AUTO, both loose keys out',!this.run&&d.mode==='auto'&&!d.bypass&&!d.keys.mode&&!d.keys.bypass],
-   ['panel','PANEL POWER off',!d.panelKey],
+   ['panel','PANEL POWER off, key out',!d.keys.panelPower],
    ['cabinets','Cabinets off: air, tires, lift, PLC, then the main',off],
    ['lock','Lock and tag on the main disconnect',!!p.lock],
    ['ops','Park Ops: ride closed, '+this.riders+' riders',!!q.done]
@@ -177,9 +177,10 @@ export const dayMethods={
    if(this.run){if(!this.stopping)this.press('rideStop');return true}
    if(d.mode!=='auto'){this.turnKey('mode','auto');return true}
    if(d.bypass){this.turnKey('bypass',false);return true}
-   for(const k in d.keys)if(d.keys[k]){this.takeKey(k);return true}
+   for(const k of ['mode','bypass'])if(d.keys[k]){this.takeKey(k);return true}
    this.turn('panelPower',false);return true
   }
+  if(d.keys.panelPower){if(d.panelKey)this.turn('panelPower',false);else this.takeKey('panelPower');return true}
   if(this.readyToClose){this.closeRide();return true}
   this.sendField('cabinetsOff');return true
  },
@@ -188,7 +189,7 @@ export const dayMethods={
   if(this.closingAI())return
   if(this.supply.ready.plc<1){if(!this.field&&(!this.opening||this.opening.lock))this.sendField('cabinetsOn');return}
   if(this.opening?.full&&!this.opening.done&&!this.opening.power)return
-  if(!this.desk.panelKey)this.turn('panelPower',true)
+  if(!this.desk.panelKey)this.turnKey('panelPower',true)
   this.ai.wait=1.4
  }
 }

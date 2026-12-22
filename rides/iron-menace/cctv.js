@@ -50,11 +50,11 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
    const cap=new T.Mesh(new T.CapsuleGeometry(.0135,.03,6,14),M(0x101112,.95,0,null));cap.position.set(.034,.332,.095);cap.quaternion.setFromUnitVectors(V(0,1,0),V(.1,.3,.95).normalize());cap.castShadow=true;m.add(cap)
    things.push({g:m,hit:{kind:'mic',label:'Microphone'},r:.2,up:.15});m.localToWorld(micTop.set(0,.05,.04))
   }
-  // The panel's two loose keys, each with its spare on a ring and a tag, lie
+  // The panel's three keys, each with its spare on a ring and a tag, lie
   // beside the console while they are not in their switches.
   const kg=keyShape().scale(.00118,.00118,.00118).rotateX(-Math.PI/2),brass=M(0xc9a64a,.3,.75,null),wire=M(0xc4c7c9,.25,.8,null)
-  for(const [id,name,tag,n] of [['mode','OPERATION MODE key',0xc4222b,0],['bypass','MAINTENANCE BYPASS key',0xe3b41c,1]]){
-   const k=new T.Group();k.userData.keep=true;k.position.set(sides[1][0]+.062+n*.078,y,right.z1-.085+n*.012);k.rotation.y=.35-n*.7;g.add(k);keys[id]=k
+  for(const [id,name,tag,dx,dz,turned] of [['mode','OPERATION MODE key',0xc4222b,.062,.085,.35],['bypass','MAINTENANCE BYPASS key',0xe3b41c,.14,.073,.3],['panelPower','PANEL POWER key',0x2456a6,.22,.062,.7]]){
+   const k=new T.Group();k.userData.keep=true;k.position.set(sides[1][0]+dx,y,right.z1-dz);k.rotation.y=turned;g.add(k);keys[id]=k
    const one=new T.Mesh(kg,brass);one.position.y=.0018;k.add(one)
    const two=new T.Mesh(kg,brass);two.position.set(.004,.0036,-.001);two.rotation.y=.62;k.add(two)
    const ring=new T.Mesh(new T.TorusGeometry(.0115,.001,6,24),wire);ring.rotation.x=Math.PI/2-.12;ring.position.set(0,.0034,-.017);k.add(ring)
@@ -74,9 +74,11 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  const head=new T.Group();head.position.set(0,my,0);head.rotation.x=-.1;head.userData.keep=true;mon.add(head)
  const shell=new T.Mesh(new RoundedBoxGeometry(Wm+.026,Hm+.034,.04,3,.008),black);shell.position.set(0,-.004,-.022);shell.castShadow=true;head.add(shell)
  {
-  const kb=new T.Mesh(new RoundedBoxGeometry(.4,.018,.14,2,.006),grey);kb.position.set(-.06,.011,.21);mon.add(kb)
-  for(let r=0;r<5;r++)B(mon,0x222426,-.06,.022,.16+r*.024,.38,.005,.018,{shadow:false})
-  const mouse=new T.Mesh(new T.SphereGeometry(.03,14,8),black);mouse.scale.set(1,.55,1.7);mouse.position.set(.2,.012,.2);mon.add(mouse)
+  // A little to the right of the monitor, for the keys' sake.
+  const desk=new T.Group(),q=mon.rotation.y;desk.position.set(.05*Math.cos(q),0,.05*Math.sin(q));mon.add(desk)
+  const kb=new T.Mesh(new RoundedBoxGeometry(.4,.018,.14,2,.006),grey);kb.position.set(-.06,.011,.21);desk.add(kb)
+  for(let r=0;r<5;r++)B(desk,0x222426,-.06,.022,.16+r*.024,.38,.005,.018,{shadow:false})
+  const mouse=new T.Mesh(new T.SphereGeometry(.03,14,8),black);mouse.scale.set(1,.55,1.7);mouse.position.set(.2,.012,.2);desk.add(mouse)
  }
  // ---- The feeds.
  const lift=at(zones.chain[0]+10)
@@ -119,7 +121,8 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  }
  const seen=V(),from=V()
  function update(s,mode){
-  for(const id in keys)keys[id].visible=!s.desk.keys[id]
+  // In an evacuation the PANEL POWER key goes along in the operator's pocket.
+  for(const id in keys)keys[id].visible=!s.desk.keys[id]&&!(id==='panelPower'&&s.evac)
   // Only while someone is close enough to read it and looking its way.
   over.getWorldPosition(seen);from.copy(seen).sub(cam.position);const d=from.length()
   const live=d<4.5&&from.dot(cam.getWorldDirection(V()))>d*.45     // the cameras are not on the panel's key

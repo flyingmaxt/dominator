@@ -30,7 +30,7 @@ function send(s){
 // ---- Overnight, and the power coming up in order.
 {
  const s=newShift({role:'operator',hour:9.5,crowd:1,seed:8,...calm}),q=s.supply
- assert(!q.main&&!q.plc&&!q.lift&&!q.tires&&!q.air&&s.airBase===0&&!s.desk.power&&!s.desk.panelKey,'everything is off')
+ assert(!q.main&&!q.plc&&!q.lift&&!q.tires&&!q.air&&s.airBase===0&&!s.desk.power&&!s.desk.panelKey&&!s.desk.keys.panelPower,'everything is off and the key is out')
  assert.equal(q.lock,'maintenance','maintenance\'s lock is on the main')
  assert(s.stationTrain===s.trains[0]&&s.closedUp&&s.floor===1,'one train closed in the station, platform up')
  assert(s.stored===s.trains[1]&&s.trains[1].phase==='storage'&&s.tableHome,'the other in the bay')
@@ -40,7 +40,7 @@ function send(s){
  assert(run(s,40,s=>!q.lock),'maintenance takes its lock off after the track walk')
  // Switches below a main that is off feed nothing.
  assert(s.throwSwitch('plc'));run(s,20);assert.equal(q.ready.plc,0)
- assert(s.turn('panelPower',true));run(s,1);assert(!s.desk.power,'the desk stays dark without its PLC')
+ assert(!s.turn('panelPower',true)&&key(s,'panelPower',true));run(s,1);assert(!s.desk.power,'the desk stays dark without its PLC')
  assert(s.throwSwitch('main'));run(s,upTime.plc-1);assert(!s.desk.power);run(s,2);assert(s.desk.power&&s.latched,'the desk lights with the PLC, E-stop circuit to be reset')
  assert(s.time<s.screenBack,'the HMI starts up')
  run(s,20)
@@ -85,7 +85,7 @@ function send(s){
  run(s,40,s=>!s.supply.lock&&!s.field)
  assert(s.phoneList.some(c=>c.id==='do:cabinetsOn')&&s.phone('do:cabinetsOn'));assert(!s.sendField('lift'),'one job at a time')
  assert(run(s,90,s=>done(s,'power')&&!s.field));assert(!s.desk.power,'the key is the operator\'s')
- s.turn('panelPower',true);run(s,20);s.press('estopReset');s.press('ack');run(s,1);assert(done(s,'desk'))
+ key(s,'panelPower',true);run(s,20);s.press('estopReset');s.press('ack');run(s,1);assert(done(s,'desk'))
  assert(s.phone('do:lift'));run(s,12);assert(!done(s,'lift'),'they wait for the panel')
  key(s,'mode','manual');hmi(s,'liftOn');assert(run(s,40,s=>!s.field));assert(done(s,'lift')&&s.opening.seen.lift);hmi(s,'liftOff')
  s.press('estopReset');s.press('ack')
@@ -124,7 +124,7 @@ function send(s){
  assert(holdTo(s,'forward',s=>!!s.stored),last(s));assert(!done(s,'store'),'the transfer track still has to come home')
  s.panelTurn();assert(holdTo(s,'move',s=>s.table.pos===0));run(s,5,s=>s.tableHome);assert(done(s,'store'))
  key(s,'mode','auto');assert(!done(s,'stop'),'the key is still in');s.takeKey('mode');assert(done(s,'stop'))
- s.turn('panelPower',false);assert(done(s,'panel'))
+ s.turn('panelPower',false);assert(!done(s,'panel')&&s.takeKey('panelPower')&&done(s,'panel'))
  assert.equal(s.throwSwitch('lock'),false,'no lock through a main that is on')
  for(const {id} of [...cabinets].reverse())assert(s.throwSwitch(id,false));assert(done(s,'cabinets'));assert(s.throwSwitch('lock')&&done(s,'lock'))
  assert(!s.dayDone&&s.phone('closed')&&s.shut&&s.dayDone)
@@ -136,7 +136,7 @@ function send(s){
  const s=newShift({role:'operator',hour:12,crowd:0,seed:9,...calm});s.press('rideStart');run(s,5);s.closing=true;run(s,60,s=>!!s.shutdown)
  s.press('rideStop');run(s,60,s=>!s.run);s.press('lockAll');run(s,90,s=>done(s,'train'))
  assert(s.phone('do:store'));key(s,'mode','transfer');hmi(s,'panelEnable');assert(run(s,150,s=>!s.field));assert(done(s,'store'))
- key(s,'mode','auto');s.takeKey('mode');s.turn('panelPower',false);assert(s.phone('do:cabinetsOff'));assert(run(s,60,s=>!s.field))
+ key(s,'mode','auto');s.takeKey('mode');s.turn('panelPower',false);s.takeKey('panelPower');assert(s.phone('do:cabinetsOff'));assert(run(s,60,s=>!s.field))
  assert.equal(s.supply.lock,'maintenance');assert(s.phone('closed')&&s.dayDone)
  console.log('iron menace closing with maintenance ok')
 }

@@ -78,7 +78,7 @@ export const evacMethods={
    file:[],counted:false,shut:[false,false,false],unlockT:0,before:last??null}
  },
  get evacTrain(){return this.evac?this.trains[this.evac.train]:null},
- get keyOut(){return !this.desk.power&&this.desk.estop},
+ get keyOut(){return !this.desk.keys.panelPower&&this.desk.estop},
  // The lift is out through the front gate: it has to stand open before the
  // key comes out, for it only moves from the panel.
  get gateNeeded(){return this.evac?.site==='lift'&&!this.evac.counted&&this.frontGate!=='open'},
@@ -388,7 +388,8 @@ export const evacMethods={
    if(!e.ok||this.rescue)return true
    if(this.gateNeeded&&!e.lock)return this.openFrontGate()
    if(!d.estop){this.press('estop');ai.wait=1.2;return true}
-   if(d.power){this.turn('panelPower',false);ai.wait=1.5;return true}
+   if(d.panelKey){this.turn('panelPower',false);ai.wait=1.1;return true}
+   if(d.keys.panelPower){this.takeKey('panelPower');ai.wait=1.1;return true}
    this.opGo(true);return true
   }
   if(this.time-this.paAt>90&&e.order.some(r=>e.rows[r]==='on'))this.announce('evac')
@@ -401,7 +402,7 @@ export const evacMethods={
   const e=this.evac,d=this.desk,ai=this.ai,st=this.stationTrain
   ai.wait=1.2
   if(d.estop){this.press('estop');return true}
-  if(!d.power){this.turn('panelPower',true);return true}
+  if(!d.power){this.turnKey('panelPower',true);return true}
   if(st&&!this.locked){if(!st.seats.some(x=>x.p)&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6))this.press('lockAll');return true}
   if(d.mode!=='manual'){this.turnKey('mode','manual');return true}
   e.gateAt??=this.time

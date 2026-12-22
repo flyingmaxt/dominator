@@ -85,9 +85,9 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    if(next==='station')return say(s.locked||s.floor<.995?'First the train in the station: '+(s.floor<.995?'PLATFORM EXTEND (E) in MANUAL (M), then ':'')+'UNLOCK ALL RESTRAINTS (U) and let everybody off.':'The riders in the station are stepping off.')
    if(next==='gate'){
     const st=s.stationTrain,d=s.desk
-    return say('The way up the lift is out through the front gate. '+(d.estop?'E-STOP out again (Esc) for a moment.':!d.power?'PANEL POWER back on for a moment (click the key).':st&&!s.locked?'LOCK ALL RESTRAINTS (L); the attendants push the empty vests down.':d.mode!=='manual'?'OPERATION MODE to MANUAL (M).':st?.seats.some(x=>!x.sensed)&&!d.bypass?'Wait until every vest is down (or MAINTENANCE BYPASS, B).':s.floorCmd===0?'The floor goes away and the gate opens.':'PLATFORM RETRACT (R): the floor goes away and the gate opens.'))
+    return say('The way up the lift is out through the front gate. '+(d.estop?'E-STOP out again (Esc) for a moment.':!d.power?'PANEL POWER back on for a moment (click '+(d.keys.panelPower?'the key':'to put the key in, again to turn it')+').':st&&!s.locked?'LOCK ALL RESTRAINTS (L); the attendants push the empty vests down.':d.mode!=='manual'?'OPERATION MODE to MANUAL (M).':st?.seats.some(x=>!x.sensed)&&!d.bypass?'Wait until every vest is down (or MAINTENANCE BYPASS, B).':s.floorCmd===0?'The floor goes away and the gate opens.':'PLATFORM RETRACT (R): the floor goes away and the gate opens.'))
    }
-   if(next==='key')return say((s.desk.estop?'':'E-STOP in (Esc). ')+(s.desk.power?'Turn the PANEL POWER key off (click it) and take it with you.':'')+' Nothing may move while people are on the track.')
+   if(next==='key')return say((s.desk.estop?'':'E-STOP in (Esc). ')+(s.desk.keys.panelPower?(s.desk.panelKey?'Turn the PANEL POWER key off (click it), then hold':'Hold')+' the click on it to take it out, and keep it with you.':'')+' Nothing may move while people are on the track.')
   }
   if(['tell','ok','station','gate','key'].includes(next))return say('The booth clears it with Park Ops, empties the station'+(e.site==='lift'?', opens the front gate from the panel':'')+' and takes the panel key out.')
   if(next==='lock')return say('Maintenance is switching the drives off and hanging a lock and a tag on them.')
@@ -125,7 +125,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(!o.power&&switches(s)<cabinets.length)return [t+'power',fk==='cabinetsOn'?'Maintenance is switching the cabinets on, from the main down.':mapText(s)+(s.nextSwitch&&s.inCabinets(s.op)?'Next: '+s.nextSwitch.label.replace('Switch on: ','')+' (F, or click its handle). ':'Main disconnect first, then PLC, lift drive, tire and floor drives and the air. ')+(s.inCabinets(s.op)?'':'Or have maintenance do it: phone (Y).')]
   if(!o.power||!o.desk){
    const wait=[q.ready.plc<1?'PLC starting '+Math.round(q.ready.plc*100)+'%':null,q.ready.lift<1?'lift drive charging':null,s.airBase<lowAir?'brake air '+Math.round(s.airBase)+' of '+lowAir+' psi':null].filter(Boolean).join(', ')
-   if(!d.panelKey)return [t+'the desk',(wait?'Coming up: '+wait+'. ':'')+'Turn the PANEL POWER key on at the desk (click it'+(atDesk()?'':'; G goes there')+').']
+   if(!d.panelKey)return [t+'the desk',(wait?'Coming up: '+wait+'. ':'')+(d.keys.panelPower?'Turn the PANEL POWER key on at the desk (click it':'Put the PANEL POWER key in at the desk and turn it on (click it twice')+(atDesk()?'':'; G goes there')+').']
    if(!d.power)return [t+'the desk','The desk lights up with the PLC: '+wait+'.']
    if(s.time<s.screenBack)return [t+'the desk','The touchscreen is starting. '+(rearm(s)??'')]
    const r=rearm(s);if(r)return [t+'the desk',r+(wait?' Still coming up: '+wait+'.':'')]
@@ -166,7 +166,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(s.shutdown.done)return null
   if(s.readyToClose)return [t+'last call','Everything is off and locked. Phone Park Ops (Y): Ride closed for the night.']
   if(!c.panel){
-   if(!d.power)return null
+   if(!d.power)return d.panelKey?null:[t+'the desk','Take the PANEL POWER key out: hold the click on it.']
    const r=rearm(s);if(r)return [t+'E-stop',r]
    if(!c.train)return [t+'station train',s.locked?'The attendants push every vest down and fasten every belt, all 21 seats.':'LOCK ALL RESTRAINTS (L). The attendants push every vest down and fasten every belt on the empty train.']
    if(s.run)return [t+'ride stop','RIDE STOP (X).']

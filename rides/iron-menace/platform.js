@@ -646,7 +646,7 @@ export const platformMethods={
   if(this.openingAI()||this.closingAI())return
   if(d.mode!=='auto'){this.turnKey('mode','auto');return}
   if(d.bypass){this.turnKey('bypass',false);return}
-  for(const k in d.keys)if(d.keys[k]){this.takeKey(k);return}
+  for(const k of ['mode','bypass'])if(d.keys[k]){this.takeKey(k);return}
   if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold')){if(!this.supplyBlock)this.press('rideStart')}return}
   if(this.run&&!this.liftRun){this.press('liftStart');return}
   const st=this.stationTrain
