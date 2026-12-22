@@ -16,6 +16,7 @@
 // Depths that no picture shows square on are estimates.
 import * as T from 'three'
 import {sockets} from './evacgear.js'
+import {makeChassis} from './chassis.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import {indexed,addLevels,levelled,fuse} from '../../engine/lod.js'
@@ -452,67 +453,65 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
  // carries the seats, its front corners cut back; below it a keel narrows
  // down and back to the black chassis on the spine. The front car's beam
  // carries red stripes and the ride name.
- function skewBox(f){
-  const g=new T.BoxGeometry(1,1,1),p=g.attributes.position
-  for(let i=0;i<p.count;i++)p.setXYZ(i,...f(Math.sign(p.getX(i)),Math.sign(p.getY(i)),Math.sign(p.getZ(i))))
-  g.computeVertexNormals();return g
- }
  const rowBeamGeo=(()=>{
   const sh=new T.Shape([[beamR,-beamEnd],[seatX+.3,-beamEnd],[beamF,-1.85],[beamF,1.85],[seatX+.3,beamEnd],[beamR,beamEnd]].map(([x,z])=>new T.Vector2(x,z)))
   const g=new T.ExtrudeGeometry(sh,{depth:beamY1-beamY0-.03,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2})
   g.rotateX(-pi/2);g.translate(0,beamY0+.015,0);return g
  })()
- const keelGeo=skewBox((sx,sy,sz)=>sy>0?[sx>0?beamF-.04:beamR+.04,beamY0+.02,sz*.86]:[sx>0?seatX+.36:seatX-.02,.44,sz*.4])
- const spineGeo=skewBox((sx,sy,sz)=>[sx>0?.58:-1.32,sy>0?.5:.3,sz*(sy>0?.32:.26)])
+ // Below it the box goes on down between the platform edges.
+ const keelGeo=(()=>{
+  const lo=.445,sh=new T.Shape([[-1.85,beamY0+.02],[-1.85,beamY0-.002],[-.812,floorLocal+.008],[-.8,lo+.05],[-.73,lo],[.73,lo],[.8,lo+.05],[.812,floorLocal+.008],[1.85,beamY0-.002],[1.85,beamY0+.02]].map(p=>new T.Vector2(...p)))
+  const g=new T.ExtrudeGeometry(sh,{depth:beamF-beamR-.06,bevelEnabled:false}).rotateY(pi/2).translate(beamR+.05,0,0),p=g.attributes.position
+  for(let i=0;i<p.count;i++)if(p.getY(i)<floorLocal-.02)p.setX(i,p.getX(i)>seatX+.1?p.getX(i)-.05:p.getX(i)+.05)
+  g.computeVertexNormals();return g
+ })()
  const rowBeamM=new T.MeshPhysicalMaterial({color:0x33161a,roughness:.38,metalness:.1,clearcoat:.5,clearcoatRoughness:.3,envMapIntensity:.7})
- const chassisM=M(0x1b1c1f,.5,.5,null),wHubM=M(0x8d9196,.35,.8,null),polyM=M(0x8f8b80,.6,.02,null)
- const roadGeo=new T.CylinderGeometry(.12,.12,.085,18),stopGeo=new T.CylinderGeometry(.08,.08,.07,16),guideGeo=new T.CylinderGeometry(.08,.08,.065,16),wHubGeo=new T.CylinderGeometry(.05,.05,.1,10)
+ const chassisM=M(0x1b1c1f,.5,.5,null),wHubM=M(0x8d9196,.35,.8,null)
+ const chassis=makeChassis({world,M,dims,mats:{chassisM,bodyM:new T.MeshPhysicalMaterial({color:0x23282b,roughness:.34,metalness:.15,clearcoat:.5,clearcoatRoughness:.25,envMapIntensity:.8})}})
+ const wHubGeo=new T.CylinderGeometry(.05,.05,.1,10)
  const casterM=M(0xd8d2c4,.45,.1,null),casterG=new T.CylinderGeometry(.052,.052,.036,20)
  const noseTex=canvasTex(1024,64,(c,w,h)=>{
   c.fillStyle='#33161a';c.fillRect(0,0,w,h)
-  c.fillStyle='#b3151d'
-  for(const x0 of [70,300,w-300-150,w-70-150])for(let i=0;i<6;i++){const x=x0+i*26;c.beginPath();c.moveTo(x,h);c.lineTo(x+12,h);c.lineTo(x+40,0);c.lineTo(x+28,0);c.fill()}
-  c.font='bold 40px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#8a2629';c.fillText('IRON  MENACE',w/2,h/2+2)
+  // Five red bars and two dots either side of the name, all within the
+  // middle third (_WIUT2pdZ40, f60X7NhdKTY).
+  c.fillStyle='#c4252a'
+  for(const k of [-1,1]){
+   for(let i=0;i<5;i++){const x=w/2+k*(124+i*20);c.beginPath();c.roundRect(x-5,7,10,h-14,5);c.fill()}
+   for(let i=0;i<2;i++){c.beginPath();c.arc(w/2+k*(84+i*18),14,5,0,2*pi);c.fill()}
+  }
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle='#8f3034';c.font='bold 15px Georgia';c.fillText('IRON',w/2,13);c.font='bold 34px Georgia';c.fillText('MENACE',w/2,41)
  })
  const noseM=new T.MeshPhysicalMaterial({map:noseTex,roughness:.4,metalness:.1,clearcoat:.4,clearcoatRoughness:.35,envMapIntensity:.6})
- // The beam's end: a black plate with the car's number in white (2.1 is
- // train 2, car 1).
- const plateM=n=>new T.MeshStandardMaterial({map:canvasTex(512,128,(c,w,h)=>{c.fillStyle='#17181a';c.fillRect(0,0,w,h);c.fillStyle='#e9e9e4';c.font='bold 62px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(n,w*.78,h/2);c.fillStyle='#060607';for(const x of [.2,.34,.5]){c.beginPath();c.arc(w*x,h*.74,9,0,2*pi);c.fill()}}),roughness:.5,metalness:.2})
+ // The beam's end (f60X7NhdKTY sd3): a black plate with the car's number in
+ // white at its front (2.1 is train 2, car 1), two holes, and along its foot
+ // three flat black guide rollers in slots between the casters.
+ const plateM=n=>new T.MeshStandardMaterial({map:canvasTex(128,64,(c,w,h)=>{c.fillStyle='#17181a';c.fillRect(0,0,w,h);c.fillStyle='#e9e9e4';c.font='bold 54px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(n,w/2,h/2+3)}),roughness:.5,metalness:.2})
+ const rollerM=M(0x101112,.75,.02,null),slotM=M(0x050606,.95,0,null)
  return [0,1].map(ti=>{
   const cars=[]
   for(let k=0;k<CARS;k++){
    const car=new T.Group();world.add(car)
    car.matrixAutoUpdate=false
-   // Chassis: a black frame on the spine with a wheel carrier at each
-   // corner (road wheel on the rail, a guide wheel outside it and an
-   // up-stop under it), the drive fin under it, and the coupling back to
-   // the next car.
-   {const sp=new T.Mesh(spineGeo,chassisM);sp.castShadow=true;car.add(sp)}
-   for(const x of [-1.05,.35])for(const side of [-1,1]){
-    const z=side*gauge
-    B(car,chassisM,x,.37,side*.56,.34,.1,.52)
-    B(car,chassisM,x,.05,side*(gauge+.27),.3,.64,.05)
-    B(car,chassisM,x,-.27,side*(gauge+.1),.26,.06,.38)
-    const rw=new T.Mesh(roadGeo,polyM);rw.rotation.x=pi/2;rw.position.set(x,.12,z);car.add(rw)
-    const us=new T.Mesh(stopGeo,polyM);us.rotation.x=pi/2;us.position.set(x,-2*railR-.08,z);car.add(us)
-    const gw=new T.Mesh(guideGeo,polyM);gw.position.set(x,-railR,side*(gauge+railR+.08));car.add(gw)
-    for(const y of [.12,-2*railR-.08]){const h=new T.Mesh(wHubGeo,wHubM);h.rotation.x=pi/2;h.position.set(x,y,z);car.add(h)}
-   }
-   B(car,M(0xb9bcbf,.35,.8,null),-.4,-.24,0,1.8,.36,.035)   // drive fin
-   if(k<CARS-1)beam(car,chassisM,[-1.32,.4,0],[-1.9,.4,0],.12,.12,{round:true})
+   // The running gear under it: chassis.js.
+   for(const o of chassis.car(k))car.add(o)
    {const rb=new T.Mesh(rowBeamGeo,rowBeamM),kl=new T.Mesh(keelGeo,rowBeamM);rb.castShadow=kl.castShadow=true;rb.receiveShadow=true;car.add(rb,kl)}
    if(k===0){const n=new T.Mesh(new T.PlaneGeometry(3.7,beamY1-beamY0-.02),noseM);n.position.set(beamF+.016,(beamY0+beamY1)/2,0);n.rotation.y=pi/2;car.add(n)}
    // The beam ends: number plate, casters front and rear, the flash.
    const pm=plateM((ti+1)+'.'+(k+1))
    for(const side of [-1,1]){
     B(car,chassisM,seatX+.1,(beamY0+beamY1)/2-.005,side*(beamEnd+.02),.4,.17,.03)
-    const n=new T.Mesh(new T.PlaneGeometry(.4,.1),pm);n.position.set(seatX+.1,(beamY0+beamY1)/2-.03,side*(beamEnd+.0365));n.rotation.y=side<0?pi:0;car.add(n)
+    const n=new T.Mesh(new T.PlaneGeometry(.08,.04),pm);n.position.set(seatX+.215,beamY1-.045,side*(beamEnd+.0365));n.rotation.y=side<0?pi:0;car.add(n)
+    for(const [x,y] of [[.235,.072],[-.02,.07]]){const o=new T.Mesh(new T.CircleGeometry(.009,12),slotM);o.position.set(seatX+x,beamY0+y,side*(beamEnd+.0362));o.rotation.y=side<0?pi:0;car.add(o)}
+    for(const [x,r] of [[.24,.034],[.13,.043],[.015,.034]]){
+     B(car,slotM,seatX+x,beamY0+.03,side*(beamEnd+.0355),r*2.15,.042,.002)
+     const o=new T.Mesh(new T.CylinderGeometry(r,r,.026,18),rollerM);o.position.set(seatX+x,beamY0+.029,side*(beamEnd+.042-r*.62));car.add(o)
+    }
     for(const x of [seatX-.1,seatX+.3]){
      B(car,chassisM,x,floorLocal+.085,side*(beamEnd-.05),.05,.07,.055)
      const c=new T.Mesh(casterG,casterM);c.rotation.x=pi/2;c.position.set(x,floorLocal+.054,side*(beamEnd-.05));car.add(c)
      const h=new T.Mesh(wHubGeo,metalM);h.rotation.x=pi/2;h.scale.set(.32,.46,.32);h.position.copy(c.position);car.add(h)
     }
-    for(const [m,g] of flashes){const o=new T.Mesh(g,m);o.position.set(seatX+.05,floorLocal+.09,side>0?beamEnd-.01:-beamEnd-.04);o.castShadow=true;car.add(o)}
+    for(const [m,g] of flashes){const o=new T.Mesh(g,m);o.position.set(seatX-.045,floorLocal+.09,side>0?beamEnd-.01:-beamEnd-.04);o.castShadow=true;car.add(o)}
    }
    if(k<CARS-1){
     const w=new T.Mesh(wingG,wingM);w.position.set(seatX-.1,floorLocal,0);w.castShadow=w.receiveShadow=true;car.add(w)
@@ -544,6 +543,8 @@ export function makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,di
    }
    cars.push({car,seats})
   }
+  // Its wheels, and the dogs over the chain and the rack.
+  cars.gear=chassis.gear()
   return cars
  })
 }

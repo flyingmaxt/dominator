@@ -160,7 +160,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   })
  }
  // ---- Clamp brakes: scalloped yoke plates in pairs, a long pad either side
- // hung from pivot bolts, closing on the fin under each car.
+ // hung from pivot bolts, closing on the friction plates under each car.
  const pads=[]
  {
   const s=new T.Shape()
@@ -189,7 +189,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   })
  }
  // ---- Drive tyres: two tandem pairs a set lying flat either side of the
- // fin, each on its own gearmotor along the track.
+ // cars' friction plates, each on its own gearmotor along the track.
  const tyreR=.165,tyres=[]
  {
   const body=[],ribs=[],labels=[]
@@ -204,7 +204,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
    const f=frameAt(d.s),p=d.table?section:root,g=new T.Group();g.position.copy(f.p);g.rotation.z=f.a;p.add(g)
    const mm=d.table?spineS:machine
    for(const end of [-1,1])for(const side of [-1,1]){
-    const h=new T.Group();h.position.set(end*.185,0,side*.3);h.rotation.y=end<0?pi:0;g.add(h)
+    const h=new T.Group();h.position.set(end*.185,0,side*.293);h.rotation.y=end<0?pi:0;g.add(h)
     const o=new T.Mesh(motorG,mm);o.castShadow=o.receiveShadow=true;h.add(o);h.add(new T.Mesh(labelG,cabinet),new T.Mesh(cowlG,cable))
     tyres.push({i,side,s:d.s+end*.185,table:d.table,a:0})
    }
@@ -242,6 +242,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // green wear strip until the chain comes up into it, 1.9 m up the hill.
  // It runs a little left of the middle; close on its right the anti-rollback
  // rack, in an orange cover to begin with.
+ const rack0=curveS+3.06,rack1=sAt(holdStartX-1)
  const guideA=curveS-.28,chainA=zones.chain[0],chainB=chainEnd-.12,pitch=.16,chainZ=-.055,rackZ=.075,chainS=[]
  let chainMesh,sprocket
  {
@@ -285,7 +286,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
    const a=new T.Mesh(mergeGeometries(steel),spineM),b=new T.Mesh(mergeGeometries(heads),zinc);a.castShadow=a.receiveShadow=b.castShadow=true;j.add(a,b)
   }
   // The rack: steps up the hill, covered below.
-  const coverEnd=curveS+3.06,rackEnd=sAt(holdStartX-1)
+  const coverEnd=rack0,rackEnd=rack1
   root.add(sweep(curveS-.5,coverEnd,rect(-.36,.005,rackZ-.026,rackZ+.026),spineM,{flat:true,step:.4}))
   root.add(sweep(coverEnd,rackEnd,rect(-.36,-.075,rackZ-.026,rackZ+.026),zinc,{flat:true,step:1}))
   const rack=new T.Shape([[-.13,0],[.13,0],[.1,.055]].map(p=>new T.Vector2(...p))),rg=new T.ExtrudeGeometry(rack,{depth:.044,bevelEnabled:false}).translate(0,0,-.022)
@@ -634,8 +635,8 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   section.position.z=z
   // Fins on their cranks: down and back.
   finGroups.forEach((g,i)=>{const d=1-s.fins[i];g.position.set(-.07*Math.sin(d*pi/2),-.2*d,0);g.visible=true})
-  pads.forEach((pair,i)=>{for(const p of pair)p.pad.position.z=p.side*.05*(1-s.grips[i])})
-  // Tyres on either side turn against each other to push the fin along.
+  pads.forEach((pair,i)=>{for(const p of pair)p.pad.position.z=p.side*(.0085+.05*(1-s.grips[i]))})
+  // Tyres on either side turn against each other to push the train along.
   tyres.forEach((t,i)=>{
    const v=s.tyreV[t.i];if(v)turned=true
    t.a+=t.side*v*dt/tyreR
@@ -674,5 +675,5 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // Feet on the lift's stairs or the crest platform at x.
  const treads=[];for(let u=0;u<stairsB;u+=.25){const q=flight(u).p;treads.push([q.x,q.y])}
  const stairY=x=>{if(x<=stairX)return deckY;let i=treads.findIndex(q=>q[0]>x);if(i<0)return topY;i=Math.max(1,i);const [a,b]=treads[i-1],[c,d]=treads[i];return b+(d-b)*(x-a)/(c-a)}
- return {stairX,stairY,section,update,lanterns,sweep,ring,offs,frameAt,facing,tie,spineShape,gauge,railR,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY,liftSpot:{x:lipX-7.3,y:topY+1.42,z:stairOut+.1}}
+ return {rack:[rack0,rack1],stairX,stairY,section,update,lanterns,sweep,ring,offs,frameAt,facing,tie,spineShape,gauge,railR,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY,liftSpot:{x:lipX-7.3,y:topY+1.42,z:stairOut+.1}}
 }

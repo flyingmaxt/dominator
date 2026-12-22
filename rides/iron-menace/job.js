@@ -86,7 +86,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(e.open!=null)return say('Row '+(e.open+1)+' is getting out one by one and '+(e.site==='lift'?'coming down the stairs on the handrail.':'walking back along the deck.')+' The other rows stay locked.')
   if(mine&&e.plug!=null&&e.rows[e.plug]==='on')return say(near()?.id==='release'?'Hold RELEASE on the pack (F) until the row lets go.':'Go back beside the '+row(e.plug)+' car: the pack is plugged in there.')
   if(mine&&e.plug!=null)return say('Row '+(e.plug+1)+' is empty. Unplug (F) and go to the next car.')
-  if(mine&&r!=null)return say(next==='strap'?'Wait for the strap on the rear car and the board at the front row.':near()?.id==='plug'?'Plug the pack into the car (F).':'Take the pack to the '+row(r)+' car: '+(e.site==='lift'?'out through the front gate and up the stairs beside the train.':'out along the deck behind the station.'))
+  if(mine&&r!=null)return say(next==='strap'?'Wait for the strap on the rear car and the board at the front row.':near()?.id==='plug'?'Plug the pack in under the end seat (F).':'Take the pack to the '+row(r)+' car: '+(e.site==='lift'?'out through the front gate and up the stairs beside the train.':'out along the deck behind the station.'))
   if(!e.pack&&r!=null&&!e.sent){
    return say((o&&zone(s.op)===2||!o?'Take the battery pack off its charger ('+(o?'on the wall behind you':'on the back wall of the booth')+', F)':'The battery pack is on its charger in the booth (F to take it)')+', or send the exit attendant for it.')
   }
@@ -105,7 +105,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    return say('RELEASE on the HMI did not do it. Take the battery pack off its charger '+(o?'on the wall behind you':'in the booth')+' (F) and open it with that, or send the exit attendant.')
   }
   if(!mine)return say(q.open?'The vest is open. The attendant takes the pack back to its charger.':'The attendant opens it with the battery pack at the row '+row+' car.')
-  if(!q.plug&&!q.open)return say(here==='plug'?'Plug the pack into the end of the car (F).':'Take the pack to the row '+row+' car. The socket is in the end of the car, beside the platform.')
+  if(!q.plug&&!q.open)return say(here==='plug'?'Plug the pack in under the end seat (F).':'Take the pack to the row '+row+' car. The socket is under the end seat, inside its bracket.')
   if(q.plug&&!q.open)return say(here==='release'?'Hold RELEASE on the pack (F) until the vest lets go.':'Go back to the end of the row '+row+' car: the pack is plugged in there.')
   if(q.plug)return say('The vest is open. Unplug (F) so the row can get out past you.')
   return say('Hang the battery pack back on its charger in the booth'+(here==='hang'?' (F).':'.'))

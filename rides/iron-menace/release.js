@@ -4,7 +4,7 @@
 // There is no release at the seat for the crew (the player). First the booth
 // sends the release again for that seat or row from the HMI. If the vest still
 // holds, the ride's one battery pack comes from its charger in the booth: it
-// is plugged into the end of that car, the same socket as in an evacuation,
+// is plugged in under the end seat of that row, the same socket as in an evacuation,
 // and RELEASE is held until the row lets go. Either way the seat stays empty
 // until maintenance has looked at it. How often the HMI is enough, how many
 // tries the crew gives it and every time are game values.
@@ -81,8 +81,8 @@ export const releaseMethods={
   if(!q.pack&&!this.stuckSeats.some(k=>rowOf(k)===q.r)){this.rescue=null;return}
   if(q.holding){if(this.packNear(q.pack?.by)?.id==='release'){q.hold+=this.stepDt;if(q.hold>=releaseHold)this.packDid('release')}else{q.holding=false;q.hold=0}}
  },
- // Beside the end of a car's beam in the station, where the socket is.
- socketSpot(r,side=1){return {x:rowOffset(r)+.3,y:P,z:side*2.64}},
+ // Beside the end seat of a row in the station, where the socket is.
+ socketSpot(r,side=1){return {x:rowOffset(r)+.05,y:P,z:side*2.64}},
  // ---- A finished piece of work with the pack in the station.
  packDid(job,by){
   const q=this.rescue;if(!q)return

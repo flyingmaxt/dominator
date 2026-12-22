@@ -10,17 +10,19 @@ import {charger} from './evac.js'
 import {makeBattery,leadAt,clipAt} from './battery.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI,smooth=u=>u*u*(3-2*u),eye=V()
-// The socket in the slanted end of a car's beam, either side, in the car's
-// own axes; its cover faces out and forward.
-export const socketAt=side=>V(.15,.7,side*1.995)
+// The socket on top of a car's beam, inside the cut-out of its last seat's
+// bracket, facing out, in the car's own axes. No still shows where the real
+// one is, and the stills show the beam's front, its end and its back without
+// one; this is a place none of them can see into (REALISM.md).
+export const socketAt=side=>V(-.105,.865,side*1.935)
 export function sockets(M){
- const box=M(0x4b5054,.45,.5,null),lid=M(0xd8a012,.45,.2,null),out=[]
+ const box=M(0x4b5054,.45,.5,null),lid=M(0x16181a,.6,.05,null),out=[]
  for(const side of [-1,1]){
-  const g=new T.Group();g.position.copy(socketAt(side));g.rotation.y=side>0?.6:pi-.6
+  const g=new T.Group();g.position.copy(socketAt(side));g.rotation.y=side>0?0:pi
   const add=(q,m,x,y,z)=>{const o=new T.Mesh(q,m);o.position.set(x,y,z);g.add(o);return o}
-  add(new RoundedBoxGeometry(.12,.1,.05,2,.008),box,0,0,.018)
-  add(new RoundedBoxGeometry(.075,.075,.014,2,.005),lid,0,.004,.05).rotation.x=-.12
-  add(new T.CylinderGeometry(.008,.008,.08,10).rotateZ(pi/2),box,0,.045,.05)
+  add(new RoundedBoxGeometry(.11,.085,.05,2,.008),box,0,0,.012)
+  add(new RoundedBoxGeometry(.07,.062,.014,2,.005),lid,0,.002,.043).rotation.x=-.12
+  add(new T.CylinderGeometry(.008,.008,.08,10).rotateZ(pi/2),box,0,.036,.043)
   out.push(g)
  }
  return out
@@ -54,7 +56,7 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
   // Grated aluminium with yellow edges, feet over both rails.
   const plate=canvasTex(256,256,(c,w,h)=>{c.fillStyle='#a9aeb0';c.fillRect(0,0,w,h);c.fillStyle='#8b9194';for(let y=8;y<h;y+=16)for(let x=(y/16&1)*10+6;x<w;x+=20)c.fillRect(x,y,10,4);c.fillStyle='#e6b800';c.fillRect(0,0,w,9);c.fillRect(0,h-9,w,9)})
   const b=new T.Mesh(new T.BoxGeometry(1.05,.045,4.3),new T.MeshStandardMaterial({map:plate,roughness:.5,metalness:.45}));b.position.set(.98,.525,.13);b.castShadow=b.receiveShadow=true;board.add(b)
-  for(const z of [-.6,.6]){const f=new T.Mesh(new T.BoxGeometry(.9,.44,.06),steel);f.position.set(.98,.27,z);board.add(f)}
+  for(const z of [-.6,.6]){const f=new T.Mesh(new T.BoxGeometry(.8,.44,.06),steel);f.position.set(1.06,.27,z);board.add(f)}
  }
  // ---- Lock and tag: a red padlock through the switch and a danger tag.
  const lock=new T.Group();lock.visible=false;world.add(lock)
@@ -89,7 +91,7 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
   end.visible=cord.visible=held.visible;if(!held.visible)return
   if(k.plug!=null&&cars){
    const c=cars[k.plug].car;c.updateMatrixWorld()
-   const at=socketAt(k.side?1:-1),out=V(.57,0,(k.side?1:-1)*.82);end.position.copy(at.clone().addScaledVector(out,.085)).applyMatrix4(c.matrixWorld)
+   const at=socketAt(k.side?1:-1),out=V(0,0,k.side?1:-1);end.position.copy(at.clone().addScaledVector(out,.085)).applyMatrix4(c.matrixWorld)
    end.quaternion.setFromUnitVectors(V(1,0,0),out.clone().negate().transformDirection(c.matrixWorld));lead(from,end.position.clone().add(out.clone().transformDirection(c.matrixWorld).multiplyScalar(.078)))
   }else{
    // Hanging in the clip on the case, the lead wound up under it.

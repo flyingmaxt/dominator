@@ -31,7 +31,7 @@ import {foliage} from '../../engine/foliage.js'
 import {fuse} from '../../engine/lod.js'
 import {makeWallPanel,panelY,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
+import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
@@ -75,6 +75,7 @@ const seatX=-.36                   // seat back in car space
 const beamF=seatX+.7,beamR=seatX-.08,beamEnd=2.13,beamY0=floorLocal+.07,beamY1=floorLocal+.23
 // Middle of the attendant panels over the deck, clear of the corral rails.
 const pit=station.edge             // the platform edges either side of the train
+const pitLow=1.03                  // under the slab the walls stand back for the wheel carriers
 
 export function view(canvas){
  preloadPeopleTextures()
@@ -335,6 +336,7 @@ export function view(canvas){
   // side stand over the concrete and the middle three over the channel.
   const slabAt=(x0,x1,z0,z1)=>{
    const o=new T.Mesh(new T.BoxGeometry(x1-x0,.3,z1-z0),painted);o.position.set((x0+x1)/2,deckTop-.15,(z0+z1)/2);o.receiveShadow=true;g.add(o)
+   if(z1===-pit)z1=-pitLow;if(z0===pit)z0=pitLow
    B(g,plinth,(x0+x1)/2,(deckTop-.3)/2,(z0+z1)/2,x1-x0,deckTop-.3,z1-z0)
   }
   slabAt(sx0,sx1,sz0,-pit);slabAt(sx0,sx1,pit,sz1)
@@ -354,7 +356,7 @@ export function view(canvas){
    // Round covers and patched anchor holes in the slab.
    for(const [x,z] of [[-4.3,2.6],[-.3,2.9],[2.4,2.1]]){const o=new T.Mesh(new T.CylinderGeometry(.13,.13,.006,24),bareSteel);o.position.set(x,deckTop+.002,side*z);o.receiveShadow=true;g.add(o)}
   }
-  B(g,0x4a4844,mx,.05,0,slen,.1,pit*2)
+  B(g,0x4a4844,mx,.05,0,slen,.1,pitLow*2)
   // The pit goes on under the front decks to the foot of the lift: stained
   // concrete with a trench drain, pipes along its walls (the front-row videos).
   {
@@ -370,7 +372,7 @@ export function view(canvas){
   // Red LED bars under both platform edges light the channel (both videos).
   {
    const led=new T.MeshStandardMaterial({color:0xff2a14,emissive:0xff1c0a,emissiveIntensity:2.6})
-   for(const side of [-1,1])for(const x of [-4.1,-1.6,.9]){const o=B(g,led,x,deckTop-.4,side*(pit-.03),1,.022,.02,{shadow:false});o.userData.keep=true}
+   for(const side of [-1,1])for(const x of [-4.1,-1.6,.9]){const o=B(g,led,x,deckTop-.314,side*(pit+.03),1,.022,.02,{shadow:false});o.userData.keep=true}
    const l=new T.PointLight(0xff2a16,2,5,1.6);l.position.set(-.4,deckTop-.75,0);g.add(l)
   }
   // Steel: dark red I-section columns at the openings and along the walls,
@@ -453,7 +455,7 @@ export function view(canvas){
    {a0:wz,a1:sz1-.06,y0:deckTop,y1:deckTop+2.4}])
   wall(g,false,sx1,-openZ,openZ,head,eave)
   // Under the deck, boards to the ground either side of the channel.
-  for(const x of [sx0,sx1])for(const [a,b] of [[sz0,-pit],[pit,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
+  for(const x of [sx0,sx1])for(const [a,b] of [[sz0,-pitLow],[pitLow,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
   for(const [a,b] of [[sz0,-pit],[pit,sz1]])B(g,steelRed,sx0-.02,deckTop-.24,(a+b)/2,.2,.3,b-a)
   // The load side's outer wall: boards to rail height, open above to the
   // header, the gable over it.
@@ -830,8 +832,8 @@ export function view(canvas){
    for(const x of [-w/2+.05,0,w/2-.05])B(leaf,chassisGrey,x,-.045,side*d/2,.04,.05,d-.06)
    leaves.push({leaf,side,x:(x0+x1)/2})
    // The slot it slides into under the slab, and the arms' grey brackets.
-   B(g,recess,(x0+x1)/2,P-.415,side*(pit-.004),w+.06,.2,.02,{shadow:false})
-   for(const x of [x0+.12,x1-.12]){B(g,chassisGrey,x,P-.62,side*(pit-.03),.09,.2,.06);B(g,chassisGrey,x,P-.545,side*(pit-.05),.05,.05,.1)}
+   B(g,recess,(x0+x1)/2,P-.52,side*(pitLow-.004),w+.06,.2,.02,{shadow:false})
+   for(const x of [x0+.12,x1-.12]){B(g,chassisGrey,x,P-.62,side*(pitLow-.03),.09,.2,.06);B(g,chassisGrey,x,P-.7,side*(pitLow-.05),.05,.05,.1)}
   }
  }
  {
@@ -1161,6 +1163,10 @@ export function view(canvas){
      cast.rider(p,x,k*SEATS+i,sc.seat,turn,fit,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick),busy)
     })
    })
+   // Wheels turn with the track run over; the dogs lie folded except where
+   // the chain or the anti-rollback rack is under them.
+   const cs=carS(tr.s),flat=off.x||off.z
+   cars.gear.update(cars,tr.s,g=>{const x=cs[g.k]+g.x;return !flat&&(g.chain?x>zones.chain[0]&&x<chainEnd-.1:x>tw.rack[0]&&x<tw.rack[1])},ms/1000)
   })
   cast.endRiders()
   // The exit gate in the fence swings away from people walking out.

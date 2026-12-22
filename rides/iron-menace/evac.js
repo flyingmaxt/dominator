@@ -153,8 +153,8 @@ export const evacMethods={
     if(this.evacBlock(r)&&e.rows[r]==='on')return e.lock?{id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}:{id:'wait',spot:{...station.panels.frontUnload.spot,zone:0}}
     const id=e.plug==null?'plug':e.rows[r]==='on'?'release':e.rows[r]==='off'?'unplug':'wait'
     // The last of the row passes the socket first.
-    if(id==='unplug'&&e.file.some(w=>!w.done&&Math.abs(w.x-this.besideCar(t,r,.3).x)<1.1))return {id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}
-    return {id,r,spot:id.endsWith('plug')?this.besideCar(t,r,.3):this.packSpot(t,r,1),face:Math.PI,len:e.plug==null?1.8:e.rows[r]==='on'?releaseHold:1.1}
+    if(id==='unplug'&&e.file.some(w=>!w.done&&Math.abs(w.x-this.besideCar(t,r,.05).x)<1.1))return {id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}
+    return {id,r,spot:id.endsWith('plug')?this.besideCar(t,r,.05):this.packSpot(t,r,1),face:Math.PI,len:e.plug==null?1.8:e.rows[r]==='on'?releaseHold:1.1}
    }
   }
   if(i===e.b){

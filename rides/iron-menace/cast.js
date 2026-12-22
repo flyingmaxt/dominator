@@ -293,9 +293,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
    idlePose(f,t,id,{arms,nod:.22*k,lean:.12*k});if(carrying)hangPack(f,i,false,'R');return
   }
   if(job==='plug'||job==='unplug'){
-   // Down to the socket in the end of the car's beam, the pack beside them.
+   // Down to the socket at the end of the row, the pack beside them.
    const car=trains[w0?.train??e?.train]?.[a.r]?.car,arms={}
-   if(car){f.root.updateWorldMatrix(true,false);car.updateWorldMatrix(true,false);local(f,car.localToWorld(sock.set(.3,.7,c.z<0?-2.18:2.18)));const dir=sock.clone().sub(V(-.12,Y*.62,.2)).normalize();arms.R={hand:sock.clone().addScaledVector(dir,-.1),fdir:dir,palm:V(.8,-.4,0),elbow:V(-.8,-.3,-.4),fingers:'grip',from:V(-.22*size,Y-.45*size,.1),mix:in01}}
+   if(car){f.root.updateWorldMatrix(true,false);car.updateWorldMatrix(true,false);local(f,car.localToWorld(sock.set(-.105,.865,c.z<0?-2.06:2.06)));const dir=sock.clone().sub(V(-.12,Y*.62,.2)).normalize();arms.R={hand:sock.clone().addScaledVector(dir,-.1),fdir:dir,palm:V(.8,-.4,0),elbow:V(-.8,-.3,-.4),fingers:'grip',from:V(-.22*size,Y-.45*size,.1),mix:in01}}
    arms.L={hand:V(.26*size,.62*size+.12*(1-in01),.22),bar:{r:.013,slant:.1,free:.5},pinky:V(0,0,-1),palm:V(-1,0,0),elbow:V(.6,0,-1),fingers:'grip'}
    crouch(f,t,id,in01*.95,arms);hangPack(f,i,false,'L');return
   }
