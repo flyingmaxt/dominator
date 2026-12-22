@@ -10,7 +10,7 @@
 // A train is drawn where its first car last made a proximity switch, so it
 // steps from switch to switch rather than gliding. DOM-free apart from the
 // canvas context handed in.
-import {at,blocks,zones,marks,magnets,clamps,tyreSets,sensors,joints,CAR,CARS,SEATS,lipS,dropFoot,startX} from './track.js'
+import {at,blocks,zones,marks,magnets,clamps,tyreSets,sensors,joints,CAR,CARS,SEATS,lipS,dropFoot,startX,speeds} from './track.js'
 import {station} from './platform.js'
 import {storeTravel} from './equipment.js'
 import {slideGone} from './sim.js'
@@ -182,7 +182,7 @@ function paint(g,s,page,ui){
   const y0=116,dy=27.4,st=S.locks
   const list=[
    ['RIDE',s.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',s.run&&!s.stopping?'on':s.run?'warn':'bad'],
-   ['LIFT CHAIN',S.chain?S.chainV.toFixed(1)+' m/s':'STOPPED',S.chain?'on':'off'],
+   ['LIFT CHAIN',S.chain?(S.chainIdle?'IDLE ':'')+S.chainV.toFixed(1)+' m/s':'STOPPED',S.chain?'on':'off'],
    ['HOLDING BRAKE',S.hold==='open'?'OPEN':'CLOSED',S.hold==='open'?'warn':'on'],
    ['PLATFORM',S.floorUp?'EXTENDED':S.floorDown?'RETRACTED':'MOVING',S.floorUp||S.floorDown?'on':'warn'],
    ['FRONT GATE',S.frontGate.toUpperCase(),S.frontGate==='moving'?'warn':'on'],
@@ -306,7 +306,7 @@ function paint(g,s,page,ui){
    line(pts,'#30383e',14);line(pts,S.blocks[b.id]?col.warn:'#e6e9eb',8)
   }
   const down=[];for(let q=lipS+8;q<dropFoot-9;q+=1)down.push(pt(q));line(down,'#30383e',14);line(down,S.blocks.course?col.warn:'#e6e9eb',8)
-  if(S.chain){const n=Math.floor(s.time*2)%4;for(let q=zones.chain[0]+n*1.4;q<zones.chain[1];q+=5.6){const [x,y]=pt(q),a=at(q).a;g.save();g.translate(x,y);g.rotate(-a);g.fillStyle='#127a2b';g.beginPath();g.moveTo(5,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore()}}
+  if(S.chain){const n=Math.floor(s.time*(S.chainIdle?.5:2))%4;for(let q=zones.chain[0]+n*1.4;q<zones.chain[1];q+=5.6){const [x,y]=pt(q),a=at(q).a;g.save();g.translate(x,y);g.rotate(-a);g.fillStyle='#127a2b';g.beginPath();g.moveTo(5,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore()}}
   const lipX=pt(lipS)[0]
   sensors.forEach((p,i)=>{if(p.x<6)return;const [x,y]=pt(p.s),a=at(p.s).a,sx=x+Math.sin(a)*15,sy=y+Math.cos(a)*15;g.fillStyle=S.made[i]?'#12c441':'#4a545b';g.fillRect(sx-4,sy-4,8,8);if(i===21)txt('PX22 · 23',sx-2,sy+17,12,col.dim,'center');else if(i>22&&i<25)txt(p.id,sx+9,sy+7,12,col.dim)})
   txt('PX26 – PX32',lipX-100,Y(47)+22,12,col.dim)
@@ -314,8 +314,8 @@ function paint(g,s,page,ui){
   txt('162 ft',lipX-60,Y(49.3)-34,13,col.dim,'center')
   field(728,72,538,258,'DRIVES AND BRAKE')
   const hold=s.holding
-  row(742,122,510,'LIFT DRIVE',s.crest.isolated?'ISOLATED':S.chain?'RUNNING':s.crestJog?'JOG '+(s.crestJog>0?'FORWARD':'REVERSE'):'STOPPED',s.crest.isolated?'bad':S.chain?'on':s.crestJog?'warn':'off')
-  row(742,152,510,'CHAIN SPEED',S.chainV.toFixed(2)+' m/s','white')
+  row(742,122,510,'LIFT DRIVE',s.crest.isolated?'ISOLATED':S.chain?S.chainIdle?'IDLE SPEED · LIFT CLEAR':S.chainV>speeds.chain*.97?'FULL SPEED':S.chainV<S.chainTo?'SPEEDING UP':'SLOWING DOWN':s.crestJog?'JOG '+(s.crestJog>0?'FORWARD':'REVERSE'):'STOPPED',s.crest.isolated?'bad':S.chain?'on':s.crestJog?'warn':'off')
+  row(742,152,510,'CHAIN SPEED',S.chainV.toFixed(2)+' m/s'+(S.chain?'  SET '+S.chainTo.toFixed(2):''),'white')
   row(742,182,510,'CREST DRIVE DT7 · DT8',S.tyres.slice(6).map(v=>v.toFixed(1)).join('  ·  ')+' m/s',S.tyres.slice(6).some(v=>v>.03)?'on':'off')
   row(742,212,510,'HOLDING BRAKE',S.hold==='open'?'OPEN':'CLOSED',S.hold==='open'?'warn':'on')
   row(742,242,510,'HOLD TIME',hold?(s.time-hold.heldAt).toFixed(0)+' s':'--',hold?'warn':'off')

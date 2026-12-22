@@ -182,6 +182,17 @@ function loadAndDispatch(s){
  assert(['depart','lift'].includes(st.phase),'dispatched: '+st.phase)
  return st
 }
+// The lift's variable speed drive (the player): a creep while it is empty, up
+// to speed for a train that is on its way or on it, and back down behind it.
+{
+ const s=operatorShift();s.press('rideStart');run(s,8);assert(near(s.chainV,T.speeds.idle,1e-6),'empty lift: the chain creeps')
+ const t=loadAndDispatch(s);let caught=0,top=0
+ run(s,30,()=>{if(t.phase==='lift'){caught=s.chainV;return true}});assert(caught>=t.v-.01&&caught>1.7,'at the train\'s speed when it catches: '+caught)
+ run(s,90,()=>{if(t.phase==='lift')top=Math.max(top,s.chainV);return t.phase==='hold'});assert(near(top,T.speeds.chain,1e-6)&&t.phase==='hold','full speed under a train')
+ run(s,6);assert(near(s.chainV,T.speeds.idle,1e-6),'and back to the creep')
+ // Stopped with a train on it, it starts again at full speed.
+ console.log('iron menace lift drive ok')
+}
 {
  const s=operatorShift()
  assert.equal(s.press('dispatchL',true)&&s.press('dispatchR',true),true);run(s,.5);s.press('dispatchL',false);s.press('dispatchR',false)

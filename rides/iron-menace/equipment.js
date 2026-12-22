@@ -278,9 +278,7 @@ export const equipmentMethods={
    if(d.crest&&!on&&this.crestJog){v=this.crestJog*speeds.liftJog;on=true}
    this.tyreV[i]=ease(this.tyreV[i],air||!on?v:0,dt*2.4)
   })
-  // The chain slows with a train going over the top.
-  const over=this.trains.find(t=>t.phase==='crest')
-  this.chainV=ease(this.chainV,this.chainOn?(over?Math.max(.4,over.v):speeds.chain):this.crestJog*speeds.liftJog,dt*(this.chainOn||this.crestJog?1.6:6))
+  this.chainV=ease(this.chainV,this.chainTarget,dt*(this.chainOn||this.crestJog?1.2:6))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
    this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(t.phase==='shunt'||t.phase==='br2Hold'&&!this.tableHome?p.table:true)&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.8))

@@ -130,11 +130,20 @@ export class IronMenace{
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
    table:this.table.pos<.0005?'ride':this.table.pos>.9995?'storage':'between',tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
    made:this.made,fins:this.fins.map(f=>f>.98?'up':f<.02?'down':'moving'),grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyreV,chainV:this.chainV,
-   chain:this.chainOn,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
+   chain:this.chainOn,chainTo:Math.abs(this.chainTarget),chainIdle:this.chainOn&&this.chainTarget<=speeds.idle&&this.chainV<=speeds.idle*1.2,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
    speed:Math.max(...this.trains.filter(t=>t.phase!=='storage').map(t=>Math.abs(t.v)),0),
    parked:st&&!st.v?this.time-this.parkedAt:null,
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
   }
+ }
+ // The lift's drive has a variable speed (the player): the chain only creeps
+ // while the lift is empty, comes up to speed for a train that has left the
+ // station and slows again as the train goes over the top.
+ get liftCalled(){return this.trains.some(t=>['depart','lift'].includes(t.phase)||t.phase==='stopped'&&['depart','lift'].includes(t.resume))}
+ get chainTarget(){
+  if(!this.chainOn)return this.crestJog*speeds.liftJog
+  const over=this.trains.find(t=>t.phase==='crest')
+  return this.liftCalled?speeds.chain:over?Math.max(speeds.idle,over.v):speeds.idle
  }
  get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.desk.power&&!this.latched&&!this.estopIn}
  // Any E-stop in: the desk's, the transfer panel's, the lift panel's or one of

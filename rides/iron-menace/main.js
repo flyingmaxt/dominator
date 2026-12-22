@@ -4,6 +4,7 @@
 import '../index.js'
 import {clock} from '../../engine/park.js'
 import {careerScreens} from '../../engine/careerui.js'
+import {screenTools} from '../../engine/screen.js'
 import {ironMenace} from './ride.js'
 import {newShift} from './shift.js'
 import {slideGone} from './sim.js'
@@ -149,9 +150,10 @@ function focusTablet(on){
 id('tabletZoom').onclick=()=>focusTablet(id('tabletZoom').getAttribute('aria-pressed')!=='true')
 function expandDesk(on){panelWrap.classList.toggle('large',on);id('expand').textContent=on?'Shrink':'Enlarge'}
 id('expand').onclick=()=>expandDesk(!panelWrap.classList.contains('large'))
-id('deskShow').onclick=()=>{const d=deskEl;d.hidden=!d.hidden;id('keys').hidden=d.hidden;id('expand').hidden=id('tabletZoom').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
+const logParts=[id('log').previousElementSibling,id('log')]
+const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[panelWrap,id('att')],log:logParts,float:[id('status')],before(){releaseInputs();expandDesk(false)},blocked:()=>careerMode.blocked()})
 // Away from the console only the platform is in reach.
-const atDesk=()=>role!=='operator'||Math.hypot(sim.op.x-station.console.x,sim.op.z-station.console.z)<.75
+const atDesk=()=>role!=='operator'||Math.abs(sim.op.x-station.console.x)<.95&&Math.abs(sim.op.z-station.console.z)<.75&&Math.abs(sim.op.y-P)<.3
 function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0});v.setMode('booth');syncViews()}
 id('toDesk').onclick=goDesk
 function down(c){
@@ -192,7 +194,8 @@ deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercanc
 // ---- Keyboard.
 const held=new Set(),moves=new Set(),heldPanel=new Set()
 const arrows={ArrowUp:'W',ArrowDown:'S',ArrowLeft:'A',ArrowRight:'D'}
-const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key
+// Backspace is the E-STOP too: Escape leaves full screen.
+const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function releaseInputs(){
  endDrag();deskUp();moves.clear();holdKey=null
  for(const c of held)up(c)
@@ -227,6 +230,7 @@ addEventListener('keydown',e=>{
  if(role==='operator'&&/^[1-7]$/.test(k)){page=ui.page=Number(k)-1;return}
  const w=role==='operator'&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k)
  if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}
+ if(e.key==='Escape'&&screen.ownsEscape())return
  const c=controls.find(c=>c.key===k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
 })
@@ -485,7 +489,7 @@ function frame(now){
  const events=sim.events.splice(0)
  sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
  v.draw(sim,role,ui)
- if(!deskEl.hidden&&!panelWrap.hidden)v.panel.render(deskEl)
+ if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
  status(sim)
  requestAnimationFrame(frame)

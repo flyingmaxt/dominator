@@ -37,6 +37,7 @@ import {station,crewSeats,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
 import {yard} from './queue.js'
 import {makePanel} from './panel.js'
+import {H as panelH} from './desk.js'
 import {surroundings,railwayAt,inBuilding} from './surroundings.js'
 import {coursework,onCourse} from './coursework.js'
 import {trackwork,deckY} from './trackwork.js'
@@ -751,17 +752,37 @@ export function view(canvas){
   for(const [y,h2] of [[.565,.82],[1.545,1.04]]){const dg=new T.Mesh(new T.BoxGeometry(.012,h2,wide-.1),glass);dg.position.set(0,y,-wide/2);door.add(dg)}
   const status=new T.Mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x33ff66,emissive:0x22ff55,emissiveIntensity:2}));status.position.set(x0-.07,P+2.3,(dz0+dz1)/2);g.add(status)
   g.userData.door=door
-  // The console: a light grey sloped cabinet under the track window, built
-  // facing local -z, the operator standing on its +z side.
+  // The console: one closed light grey enclosure under the track window, its
+  // sides cut to the panel's own slope and the panel set flush into its top
+  // inside a folded rim. Built facing local -z, the operator standing on its
+  // +z side; its back stands clear of the glass.
   const desk=new T.Group();desk.position.set(station.console.x,0,station.console.z-.58);g.add(desk)
-  const cab=M(0xd0d2d1,.5,.35,null)
-  B(desk,cab,0,P+.42,.06,1.0,.84,.5)
-  // Two doors with a latch on the operator's side (the photo).
-  B(desk,0x202224,0,P+.42,.311,.006,.8,.004);B(desk,0xb9bcbc,.03,P+.7,.315,.03,.05,.012)
-  const top=new T.Group();top.position.set(0,P+.98,.02);desk.add(top)
-  top.rotation.x=-(pi/2-.43)
+  const cab=M(0xd0d2d1,.5,.35,null),shade=M(0x202224,.7,.2,null),wideC=1.006,pitchC=.43,metal=M(0xa9adb0,.35,.8,null)
+  const top=new T.Group();top.position.set(0,P+.98,.02);desk.add(top);top.rotation.x=-(pi/2-pitchC)
+  {
+   // A point on the slope: v metres up it from the panel's middle, w off it.
+   const on=(v,w)=>[.02-v*Math.cos(pitchC)+w*Math.sin(pitchC),.98+v*Math.sin(pitchC)+w*Math.cos(pitchC)]
+   const half=(panelH+10)/2000+.008,low=on(-half,-.017),high=on(half,-.017)
+   const side=new T.Shape([[high[0],0],[low[0]-.06,0],[low[0]-.06,.075],[low[0],.075],low,high].map(([z,y])=>new T.Vector2(-z,y)))
+   const body=new T.Mesh(new T.ExtrudeGeometry(side,{depth:wideC-.006,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelOffset:-.003,bevelSegments:2}).rotateY(pi/2),cab)
+   body.position.set(-(wideC-.006)/2,P,0);body.castShadow=body.receiveShadow=true;desk.add(body)
+   // The rim: a folded edge standing round the panel, square to the slope.
+   const rimD=.022,mid=-.017+rimD/2
+   for(const v of [-half+.003,half-.003]){const [z,y]=on(v,mid);const o=B(desk,cab,0,P+y,z,wideC,rimD,.006);o.rotation.x=pitchC}
+   for(const x of [-1,1]){const [z,y]=on(0,mid);const o=B(desk,cab,x*(wideC/2-.0015),P+y,z,.003,rimD,2*half);o.rotation.x=pitchC}
+   // Two doors on the operator's side: seams, hinges, a latch, louvers; the
+   // kick space below in shadow.
+   const f=low[0]+.0012,h0=.095,h1=low[1]-.03
+   for(const x of [-.485,0,.485])B(desk,shade,x,P+(h0+h1)/2,f,.004,h1-h0,.002)
+   for(const y of [h0,h1])B(desk,shade,0,P+y,f,.974,.004,.002)
+   B(desk,shade,0,P+.037,low[0]-.057,wideC-.01,.072,.004)
+   for(const x of [-.47,.47])for(const y of [.2,.68]){const o=new T.Mesh(new T.CylinderGeometry(.007,.007,.07,10),metal);o.position.set(x,P+y,f+.004);desk.add(o)}
+   for(const x of [-.035,.035])B(desk,0xb9bcbc,x,P+.52,f+.006,.022,.075,.012)
+   for(const x of [-.25,.25])for(let k=0;k<6;k++)B(desk,shade,x,P+.17+k*.02,f,.2,.006,.003)
+   // Conduit from the back of the enclosure down to the floor.
+   for(const x of [-.3,-.24])beam(desk,metal,[x,P+.02,high[0]-.012],[x,P+.5,high[0]-.012],.02,.02,{round:true})
+  }
   top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
-  B(desk,cab,0,P+.86,-.24,1.0,.06,.12)
   g.userData.consoleTop=top;top.userData.keep=true
   cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam})
   const lamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp)
@@ -1059,8 +1080,9 @@ export function view(canvas){
   }
   if(mode==='booth'){
    // The operator's own eyes, at the desk or out on foot.
-   const o=s.op,off=Math.min(1,Math.hypot(o.x-station.console.x,o.z-station.console.z)/.9)
-   aim(V(o.x,o.y+1.66,o.z+.16*(1-off)),pi+.26,-.43+.35*off,76)
+   const o=s.op,d=station.console,off=smooth((Math.hypot(Math.max(0,Math.abs(o.x-d.x)-.3),o.z-d.z)-.15)/1.5)
+   // Eyes a hand's breadth back at the desk; they drift there on the way in.
+   aim(V(o.x,o.y+1.66,o.z+.13*(1-off)),pi+.26,-.43+.35*off,76)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)]
    aim(V(me.x,(me.y??P)+1.64,me.z),me.side?pi:0,-.2,74)
@@ -1272,6 +1294,6 @@ export function view(canvas){
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny):null},
   toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,
-  debug:{trains,scene,world,cam:debugCam}
+  debug:{trains,scene,world,cam:debugCam,look}
  }
 }

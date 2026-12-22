@@ -7,6 +7,7 @@ import {soundscape} from './sound.js'
 // attendant's platform panel, the career clock and the render loop.
 import '../index.js'
 import {careerScreens} from '../../engine/careerui.js'
+import {screenTools} from '../../engine/screen.js'
 import {clock} from '../../engine/park.js'
 import {newShift} from './shift.js'
 import {view} from './view.js'
@@ -103,6 +104,7 @@ id('deskShow').onclick=()=>{
  try{localStorage.setItem('ddDeskPanel',deskMode)}catch{}
  syncDesk()
 }
+screenTools({stage:document.querySelector('main'),side:document.querySelector('aside'),consoles:[],low:true,before(){releaseDesk();releaseEnable()}})
 // Track contacts independently, so lifting one finger never releases another.
 // Keep short taps visible even if both events arrive in the same render frame.
 const contacts=new Map(),pulses=new Map(),drags=new Map()

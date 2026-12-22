@@ -11,7 +11,7 @@ import {station} from './platform.js'
 
 const V=(...a)=>new T.Vector3(...a)
 export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
- const {x0,x1}=booth,con=station.console,z=con.z-.52
+ const {x0,x1}=booth,con=station.console,{left,right}=station.desks
  // ---- Wood: planks with a clear coat gone dull, two-by-four legs.
  const grain=canvasTex(512,128,(c,w,h)=>{
   c.fillStyle='#a97c4c';c.fillRect(0,0,w,h)
@@ -21,23 +21,25 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
    c.fillStyle='rgba(50,28,10,.75)';c.fillRect(0,k*32+31,w,1)}
  },true)
  const wood=new T.MeshStandardMaterial({map:grain,roughness:.58}),post=M(0xb58a58,.75,0,null),black=M(0x17181a,.5,.2,null),grey=M(0x3a3d40,.5,.3,null)
- const slab=(a,b,y,d=.5,t=.034)=>{const o=new T.Mesh(new T.BoxGeometry(b-a,t,d),wood);o.position.set((a+b)/2,y,z);o.castShadow=o.receiveShadow=true;const uv=o.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(b-a)/1.1,uv.getY(i)*(i>=8&&i<16?1:.1));g.add(o);return o}
- const top=P+.86,sides=[[con.x-.51-.43,con.x-.505],[con.x+.505,x1-.065]]
- for(const [a,b] of sides){
-  slab(a,b,top);slab(a+.03,b-.03,P+.3,.4,.02)
-  B(g,post,(a+b)/2,top-.055,z+.215,b-a-.02,.075,.036);B(g,post,(a+b)/2,top-.055,z-.215,b-a-.02,.075,.036)
-  for(const x of [a+.035,b-.035])for(const k of [-.2,.2])B(g,post,x,(P+top-.017)/2,z+k,.042,top-P-.034,.085)
+ const slab=(a,b,y,z,d,t=.034)=>{const o=new T.Mesh(new T.BoxGeometry(b-a,t,d),wood);o.position.set((a+b)/2,y,z);o.castShadow=o.receiveShadow=true;const uv=o.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(b-a)/1.1,uv.getY(i)*(i>=8&&i<16?1:.1));g.add(o);return o}
+ const top=P+.86,sides=[left,right].map(q=>[q.x0,q.x1])
+ for(const {x0:a,x1:b,z0,z1} of [left,right]){
+  const z=(z0+z1)/2,d=z1-z0,k=d/2-.035
+  slab(a,b,top,z,d);slab(a+.03,b-.03,P+.3,z,d-.1,.02)
+  for(const s of [k,-k])B(g,post,(a+b)/2,top-.055,z+s,b-a-.02,.075,.036)
+  for(const x of [a+.03,b-.03])for(const s of [k-.012,.012-k])B(g,post,x,(P+top-.017)/2,z+s,.042,top-P-.034,.07)
  }
+ const z=(right.z0+right.z1)/2
  // ---- Left: the maintenance phone, the log on a clipboard, a radio-free
  // desk otherwise; a cup.
  {
   const [a]=sides[0],y=top+.017
-  const phone=new T.Group();phone.position.set(a+.115,y,z-.125);phone.rotation.y=.25;g.add(phone)
+  const phone=new T.Group();phone.position.set(a+.128,y,left.z0+.115);phone.rotation.y=.12;g.add(phone)
   const body=new T.Mesh(new RoundedBoxGeometry(.17,.045,.2,3,.012),black);body.position.y=.028;body.rotation.x=.16;phone.add(body)
   const ear=new T.Mesh(new RoundedBoxGeometry(.05,.04,.2,3,.014),black);ear.position.set(-.055,.066,0);ear.rotation.x=.16;phone.add(ear)
   for(let r=0;r<4;r++)for(let k=0;k<3;k++)B(phone,0xc9cbc8,.012+k*.022,.056-.0036*(r*2-3),-.03+r*.022,.014,.006,.012,{shadow:false})
   const log=canvasTex(180,240,(c,w,h)=>{c.fillStyle='#f3f1e9';c.fillRect(0,0,w,h);c.fillStyle='#222';c.font='bold 13px Arial';c.textAlign='center';c.fillText('IRON MENACE',w/2,20);c.font='10px Arial';c.fillText('OPERATOR LOG',w/2,34);c.strokeStyle='#9aa';for(let y=48;y<h-8;y+=14){c.beginPath();c.moveTo(10,y);c.lineTo(w-10,y);c.stroke()}for(const x of [48,120]){c.beginPath();c.moveTo(x,42);c.lineTo(x,h-10);c.stroke()}c.strokeStyle='#26418f';for(let y=58;y<150;y+=14){c.beginPath();for(let x=14;x<w-20;x+=5)c.lineTo(x,y-3+Math.random()*5-2);c.stroke()}})
-  const board=new T.Group();board.position.set(a+.305,y,z+.075);board.rotation.y=-.12;g.add(board)
+  const board=new T.Group();board.position.set(a+.13,y,left.z1-.09);board.rotation.y=Math.PI/2-.06;board.scale.setScalar(.72);g.add(board)
   B(board,0x6b4a2c,0,.004,0,.23,.006,.32);const sheet=new T.Mesh(new T.PlaneGeometry(.21,.28),new T.MeshStandardMaterial({map:log,roughness:.9}));sheet.rotation.x=-Math.PI/2;sheet.position.set(0,.0085,.012);board.add(sheet);B(board,0xb9bcbe,0,.014,-.15,.1,.016,.03)
  }
  // ---- Right: the monitor, keyboard and mouse.

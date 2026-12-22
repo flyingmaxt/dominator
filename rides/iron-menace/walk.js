@@ -25,8 +25,8 @@ export function areas(s,{stairX=6.5,stairY=()=>P}={}){
  const near=parked||off?null:away
  const no=off?null:closed,e=station.stairs.exit,g=station.exitGate,z=transferTravel*s.table.pos
  const list=[
-  // The booth, round the end of its left counter and out through the door.
-  box(4.12,6.32,3.56,5.1),box(3.1,4.24,3.24,3.68),
+  // The booth, up to what stands along its window (desks), and its door.
+  box(4.1,6.34,3.1,5.14),box(3.1,4.2,3.22,3.68),
   // The exit platform up to the cubbies, round the panel by the booth, and
   // the bays between the cubbies.
   box(-5,3.05,2.44,3.1),box(-5.2,-4.9,2.44,2.58),box(3,3.54,2.44,2.58),box(1.05,3.05,3,3.68),box(3,3.48,3.24,3.68),box(.94,2.12,3,3.92),box(-2.3,-.94,3,3.92),box(-1,1.2,3,3.36),
@@ -69,6 +69,19 @@ export function cars(s){
  }
  return out
 }
+// The nearest place to x,z where a person's body, r in radius, is clear of
+// the furniture in the booth. Its corners are rounded off, so that walking
+// into one leads round it.
+const body=.19
+function clearOfDesks(x,z,y){
+ if(x<3.9||x>6.8||z>4||z<2.7||Math.abs(y-P)>.5)return [x,z]
+ for(let n=0;n<2;n++)for(const d of Object.values(station.desks)){
+  const nx=Math.max(d.x0,Math.min(d.x1,x)),nz=Math.max(d.z0,Math.min(d.z1,z)),a=x-nx,b=z-nz,l=Math.hypot(a,b)
+  if(l>=body)continue
+  if(l>1e-6){x=nx+a/l*body;z=nz+b/l*body}else z=d.z1+body
+ }
+ return [x,z]
+}
 // How far x,z is inside a car with room for the walker's body; 0 when clear.
 const inCar=(list,x,z,y,room=girth)=>{
  let d=0
@@ -100,7 +113,7 @@ export function step(s,me,dx,dz,o,others=[]){
   if(!ok.length){why??=hits.find(a=>a.no)?.no??null;return null}
   return ok.map(a=>heightIn(a,x,z)).reduce((p,q)=>Math.abs(q-from)<Math.abs(p-from)?q:p)
  }
- const to=(x,z)=>{const h=floor(x,z);if(h==null)return false;me.x=x;me.z=z;me.y=h;return true}
+ const to=(x,z)=>{[x,z]=clearOfDesks(x,z,y);const h=floor(x,z);if(h==null)return false;me.x=x;me.z=z;me.y=h;return true}
  const len=Math.hypot(dx,dz);if(!len)return null
  // Somebody in the way: along their side, never through them.
  for(const p of others){

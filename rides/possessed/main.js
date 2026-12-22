@@ -4,6 +4,7 @@
 import '../index.js'
 import {clock} from '../../engine/park.js'
 import {careerScreens} from '../../engine/careerui.js'
+import {screenTools} from '../../engine/screen.js'
 import {possessed} from './ride.js'
 import {newShift} from './shift.js'
 import {view,views} from './view.js'
@@ -66,7 +67,7 @@ id('help').onclick=()=>{releaseInputs();id('guide').showModal()}
 id('closeGuide').onclick=()=>id('guide').close()
 id('pause').onclick=()=>{if(replay){stopReplay();return}releaseInputs();paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
 id('speed').onclick=()=>{if(net.active)return;speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
-id('deskShow').onclick=()=>{expandDesk(false);const d=id('desk'),k=id('keys');d.hidden=!d.hidden;k.hidden=d.hidden;id('expand').hidden=id('terminal').hidden=d.hidden;id('deskShow').textContent=d.hidden?'Show desk':'Hide desk'}
+const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[id('opPanel'),id('att')],log:[id('log').previousElementSibling,id('log')],float:['status','call','choices','work'].map(id),before(){releaseInputs();expandDesk(false)},blocked:()=>!!replay||!!joined?.blocked()||careerMode.blocked()})
 
 // A crew radio belongs to the platform, separate from the simulated PLC.
 const radioDesk=id('radioDesk')
@@ -230,7 +231,7 @@ deskEl.addEventListener('pointerdown',e=>{
 const deskUp=()=>{if(deskDrag)up(deskDrag);deskDrag=null}
 deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercancel',deskUp)
 function paintDesk(){
- if(!deskEl.hidden&&!panelWrap.hidden)v.panel.render(deskEl)
+ if(deskEl.clientWidth)v.panel.render(deskEl)
 }
 // ---- Keyboard.
 const held=new Set(),moves=new Set()
@@ -240,7 +241,8 @@ for(const name of ['att','opPanel','work','choices']){
   if(blockedInput()||['work','choices'].includes(name)&&joined){e.stopImmediatePropagation();e.preventDefault()}
  },true)
 }
-const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key
+// Backspace is the E-STOP too: Escape leaves full screen.
+const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function move(dt){
  const axis=(a,b)=>Number(moves.has(a))-Number(moves.has(b))
  const forward=axis('W','S'),right=axis('D','A'),turn=axis('ArrowRight','ArrowLeft'),tilt=axis('ArrowDown','ArrowUp')
@@ -275,6 +277,7 @@ addEventListener('keydown',e=>{
  if(sim.player&&['W','A','S','D','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Shift'].includes(k)){
   e.preventDefault();moves.add(k);return
  }
+ if(e.key==='Escape'&&screen.ownsEscape())return
  if(k==='Q'){toggleRadio();return}
  if(k==='B'){back();return}
  if(k==='F'&&sim.playerSide>=0){

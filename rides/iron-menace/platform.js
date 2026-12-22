@@ -58,7 +58,10 @@ export const station={
  // Where the operator stands in the booth: at the console under the big
  // window facing the lift track (the player; the photo of the booth's
  // window from the front row).
- console:{x:5.37,z:3.6},
+ console:{x:5.37,z:3.76},
+ // What stands along the booth's window: the left counter, the console and
+ // the right counter, as rectangles in plan. Their backs clear the glass.
+ desks:{left:{x0:4.6,x1:4.865,z0:2.94,z1:3.33},console:{x0:4.867,x1:5.873,z0:2.94,z1:3.45},right:{x0:5.875,x1:6.535,z0:2.94,z1:3.44}},
  // The attendant panels, one on the wall in each corner of the station (the
  // player): an Allen-Bradley 800T red mushroom E-stop over a green
  // illuminated mushroom ENABLE; the back load panel also carries the AIR
@@ -70,10 +73,12 @@ export const station={
  // the rear pair toward the operator's panel so the booth can see them, the
  // front pair toward the back of the station. post: where the front load
  // attendant waits meanwhile, out of the way from the front row's gate.
+ // byDoor: where the front unload attendant steps when the operator comes
+ // through the booth's door behind them.
  panels:{
   frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-2.97},spot:{x:3.05,z:-2.85},post:{x:2.45,z:-2.85},face:Math.PI/2,watch:-.9},
   backLoad:{side:0,name:'BACK LOAD',at:{x:-5.385,z:-3.05},spot:{x:-4.8,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:2.93,z:3},face:Math.PI/2,watch:-2.24},
+  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:2.93,z:3},byDoor:{x:2.62,z:2.72},face:Math.PI/2,watch:-2.24},
   backUnload:{side:1,name:'BACK UNLOAD',at:{x:-5.385,z:3.05},spot:{x:-4.8,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}
  },
 }
@@ -395,6 +400,8 @@ export const platformMethods={
   return this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.44&&Math.abs(w.x-station.aisle(r))<.6)||!!st&&st.seats.some((x,k)=>Math.floor(k/SEATS)===r&&x.p&&!x.lock&&(x.p.off||x.p.state==='riding'&&!(x.p.aidUntil>this.time)))
  },
  aside(r,side){return !r&&side?station.panels.frontUnload.spot:{x:rowOffset(r)-(r===CARS-1?1.35:.1),z:side?2.72:-2.7}},
+ // The operator on foot by the booth's door, and no guest in the way.
+ get operatorByDoor(){const o=this.op;return !!o&&Math.hypot(o.x-3.35,o.z-3.4)<1.5&&!this.walkers.some(w=>w.z>1.6&&w.z<4&&w.x>1.2&&w.x<4)},
  crewAI(c,st){
   if(c.action||c.path.length||c.holding)return
   // A guest is coming out of the row they stand in front of: out of the way.
@@ -402,7 +409,7 @@ export const platformMethods={
   if(row!=null&&this.comingOut(row)&&c.signal!=='open'){const q=this.aside(row,c.side);this.walk(c,q.x,q.z,null);return}
   this.findTask(c,st)
   if(c.task){this.taskStep(c,st);return}
-  const home=station.panels[c.panel].post??station.panels[c.panel].spot,gates=!!station.panels[c.panel].airGates
+  const at0=station.panels[c.panel],home=at0.byDoor&&this.operatorByDoor?at0.byDoor:at0.post??at0.spot,gates=!!station.panels[c.panel].airGates
   const atPost=dist(c,home)<.3
   if(!st||st.v){if(!atPost)this.walk(c,home.x,home.z,station.panels[c.panel].watch);return}
   // Load side: once every rider is off and clear of the train, open the air

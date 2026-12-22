@@ -143,8 +143,8 @@ body.immersive{min-height:0}
  </div>
  <aside>
   <div id="status"><h2 id="title">Possessed</h2><p id="hint"></p></div>
-  <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button> <button id="deskShow">Hide desk</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
-   <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for LIM test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
+  <div id="opPanel"><h3>Operator desk <span><button id="terminal" aria-pressed="false">PanelView</button> <button id="expand">Enlarge</button></span></h3><canvas id="desk" width="1620" height="876" aria-label="Possessed control panel"></canvas>
+   <div id="keys"><kbd>WASD</kbd> walk · <kbd>B</kbd> back to desk · <kbd>Space</kbd> dispatch · <kbd>R</kbd> harness release · <kbd>G</kbd> entrance gates · <kbd>X</kbd> exit gate · <kbd>P</kbd> hold for LIM test · <kbd>M</kbd> man/auto · <kbd>H</kbd> home position · <kbd>K</kbd> ride reset · <kbd>T</kbd> trouble reset · <kbd>O</kbd> ride on · <kbd>Esc</kbd> or <kbd>Backspace</kbd> E-stop · <kbd>C</kbd> pull out E-stop · <kbd>1</kbd>–<kbd>5</kbd> screen pages · F1–F5 on the terminal · <kbd>V</kbd> next view</div></div>
   <div id="att" hidden><div id="walkHelp">WASD walk · Shift hurry · Drag or arrows to look · F pull a gate · Hold F at a seat (or drag the harness down, up, then pull the belt) · I take a loose article · H thumbs up · X stop · B walk to post</div>
    <h3 id="gateTitle"></h3><div class="rows" id="attGates"></div>
    <h3 id="seatTitle"></h3><div class="rows" id="attRows"></div>
@@ -236,6 +236,7 @@ body.immersive{min-height:0}
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Possessed</h2>
+ <p><b>8</b> hides or shows the console, <b>9</b> the event log, <b>0</b> goes full screen with nothing but the ride; the same buttons are in the corner of the scene. Everything still works by key and on the 3D panel. <b>Esc</b> leaves full screen, so the E-STOP key there is <b>Backspace</b>.</p>
  <p><b>Q</b> opens the crew radio. Check either platform, request relief or hold boarding. The caller lifts the hold. Use <b>J</b> to hide or restore all overlays, or double-tap the view to restore them.</p>
  <p>Open <b>Shift</b> for service calls, the shift log, performance traces, seat selection, local co-op and sound settings. For Opening inspection, finish the four checks with power off before switching on. With Work the calls selected, follow the work order below the desk. All scenarios are gameplay estimates.</p>
  <p>An Intamin Impulse: linear induction motors in the station push the train out and back, five passes, between a twisted spike and a straight spike, 185 ft tall. The train crosses the station five times and creeps back to its mark.</p>

@@ -581,7 +581,7 @@ id('close').onclick=()=>help.close();help.onclose=suspend
 id('sound').onclick=()=>{enabled=!enabled;if(!enabled)book.stop();if(enabled)initSound();if(master)master.gain.value=enabled?.4:0;updateButton('sound',enabled?'speaker':'mute',enabled?'Mute sound':'Enable sound');sound('tick')}
 if(!document.fullscreenEnabled)id('full').hidden=true
 id('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
-document.onfullscreenchange=()=>updateButton('full','full',document.fullscreenElement?'Exit full screen':'Full screen')
+document.onfullscreenchange=()=>{document.body.classList.toggle('fill',!!document.fullscreenElement);updateButton('full','full',document.fullscreenElement?'Exit full screen':'Full screen')}
 window.addEventListener('blur',()=>{sim.plc.keys={};book.stop();clearPress()})
 document.addEventListener('visibilitychange',()=>{foot.reset();clearPress();previous=0})
 window.addEventListener('keydown',e=>{
@@ -600,6 +600,7 @@ window.addEventListener('keydown',e=>{
  }
  if(k==='T'&&sim.role==='operator'&&!watching){callMaint();return}
  if(k==='P')pause()
+ else if(k==='0')id('full').click()
  else if(watching&&['ESCAPE','B'].includes(k))observe(false)
  else if(foot.get()&&sim.runningDesk&&'1234567'.includes(k)&&k.length===1){id('cameraToggle').click();cams[Number(k)-1].click()}
  else if(foot.get())foot.key(e)

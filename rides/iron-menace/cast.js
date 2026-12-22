@@ -163,7 +163,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest}){
  // ---- The operator: hands on the desk, reaching for whatever is pressed.
  const press=V()
  function operator(s,t,hidden,ui){
-  const o=s.op,f=opFig,atDesk=Math.hypot(o.x-station.console.x,o.z-station.console.z)<.4,id=1010
+  const o=s.op,f=opFig,atDesk=Math.abs(o.x-station.console.x)<.5&&Math.abs(o.z-station.console.z)<.3,id=1010
   f.root.visible=!hidden;if(hidden){f.mv=null;return}
   dress(f,undefined,away(o.x,o.y,o.z))
   const m=motion(f,o.x,o.z,t,atDesk?pi:o.heading,8)
