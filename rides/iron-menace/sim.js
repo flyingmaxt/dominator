@@ -25,7 +25,7 @@
 // interval and each seat's lock.
 import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {P,L,marks,zones,blocks,carS,carHalf,speeds,g,slope,courseTime,CARS,SEATS} from './track.js'
+import {P,L,marks,zones,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
 import {guestMethods} from './guests.js'
@@ -49,6 +49,10 @@ export const restraintTime=1.1   // vest travel when released (estimate)
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 // Phases a train can be in. 'stopped' remembers where it stopped.
+const coast=t=>-g*slope(t.s)-drag.roll-drag.air*t.v*t.v
+// The circuit is closed: a car behind the start of the brake run is still on
+// the course.
+const onBlock=(t,b)=>carS(t.s).some(c=>{c=wrap(c);return c>=b.from-carHalf&&c<b.to+carHalf||b.from===0&&c>=L-carHalf})
 const moving=new Set(['depart','lift','crest','drop','course','br1','br2','advance'])
 
 export class IronMenace{
@@ -70,7 +74,7 @@ export class IronMenace{
   this.gremlins={lamps:{},gate:null,camera:null};this.screenBack=0
   this.dropped=[];this.over=null;this.notice=null
   this.sequence=null                  // AUTO's dispatch sequence, once started
-  this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',courseT:0,courseDur:0,heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
+  this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
   // One train waits on the transfer section, right behind the station.
   Object.assign(this.trains[1],{s:marks.br2,phase:'br2Hold'})
   installEquipment(this)
@@ -87,13 +91,12 @@ export class IronMenace{
   return this.trains.some(t=>{
    if(t.phase==='storage')return false
    if(t.phase==='shunt')return id==='br2'
-   if(t.phase==='course')return id==='course'
-   return carS(t.s).some(c=>c>=b.from-carHalf&&c<b.to+carHalf)
+   return onBlock(t,b)
   })
  }
  trainIn(id){
   const b=blocks.find(k=>k.id===id)
-  return this.trains.find(t=>t.phase!=='storage'&&(t.phase==='course'?id==='course':carS(t.s).some(c=>c>=b.from-carHalf&&c<b.to+carHalf)))||null
+  return this.trains.find(t=>t.phase!=='storage'&&onBlock(t,b))||null
  }
  get testing(){return this.testCycles>0}
  // Rotations: the post changes hands with an empty train home and the
@@ -123,7 +126,7 @@ export class IronMenace{
    table:this.table.pos<.0005?'ride':this.table.pos>.9995?'storage':'between',tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
    made:this.made,fins:this.fins.map(f=>f>.98?'up':f<.02?'down':'moving'),grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyreV,chainV:this.chainV,
    chain:this.chainOn,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
-   speed:Math.max(...this.trains.filter(t=>t.phase!=='course'&&t.phase!=='storage').map(t=>Math.abs(t.v)),0),
+   speed:Math.max(...this.trains.filter(t=>t.phase!=='storage').map(t=>Math.abs(t.v)),0),
    parked:st&&!st.v?this.time-this.parkedAt:null,
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
   }
@@ -491,17 +494,16 @@ export class IronMenace{
     break
    }
    case 'drop':{
-    const a=-g*slope(t.s)-.018*g-.0011*t.v*t.v
-    t.v=Math.max(t.s<marks.hold+2?.35:0,t.v+a*dt)
-    if(t.s>=L){t.phase='course';t.courseT=0;t.courseV0=t.v;t.courseDur=courseTime(t.v);this.holdOpen=false;this.event('course')}
+    t.v=Math.max(t.s<marks.hold+2?.35:0,t.v+coast(t)*dt)
+    // Clear of the holding brake, which closes behind it.
+    if(t.s>=dropFoot){t.phase='course';this.holdOpen=false;this.event('course')}
     break
    }
    case 'course':{
-    t.courseT+=dt
-    const k=Math.min(1,t.courseT/t.courseDur)
-    t.v=t.courseV0+(speeds.brakeEntry-t.courseV0)*k
-    if(k>=1){t.phase='br1';t.s=0;t.v=speeds.brakeEntry;this.event('return')}
-    return
+    // Nothing but its own weight and drag, all the way round to the brakes.
+    t.v=Math.max(2,t.v+coast(t)*dt)
+    if(t.s+t.v*dt>=L){t.s+=t.v*dt-L;t.phase='br1';this.event('return');return}
+    break
    }
    case 'br1':{
     // The brakes are fail-safe: with the ride stopped the fins stay up and

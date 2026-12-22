@@ -13,7 +13,7 @@ import {controls} from './desk.js'
 import {pages} from './hmi.js'
 import {transferPanel} from './equipment.js'
 import {station,crewSeats,seatName} from './platform.js'
-import {at,carS,CARS,SEATS,RAIL,P,courseLength} from './track.js'
+import {at,carS,CARS,SEATS,RAIL,P,L,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
 import {step as walkStep,carry} from './walk.js'
 import {guestIssues} from './guests.js'
@@ -24,6 +24,8 @@ let sim=newShift({role:'staff',hour:12,crowd:1}),role='staff',paused=false,speed
 const ui={pressed:new Set(),page:0,alarmOffset:0,eventOffset:0}
 const sound=soundscape()
 const debug=new URLSearchParams(location.search).has('debug')
+// What the course is doing at each place along it.
+const elements=[[222,'the drop'],[322,'Immelmann'],[352,'under the lift'],[430,'zero-g roll'],[512,'inclined loop'],[590,'corkscrew'],[1e9,'last turn']]
 const jobName={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}
 let pending=null   // the attendant's walk-then-act request
 let holdKey=null   // what is holding ENABLE down: a key, 'pointer' or null
@@ -353,7 +355,7 @@ let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
 const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
 const waitingOn=s=>s.enablePanels.filter(k=>!s.enables[k]).map(panelName).join(', ')
-const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the crest',hold:'on the holding brake',drop:'on the drop',course:'on the course (not modelled)',
+const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the crest',hold:'on the holding brake',drop:'on the drop',course:'on the course',
  br1:'on the brake run',br1Hold:'held at the end of the brake run',br2:'rolling onto the transfer track',br2Hold:'waiting on the transfer track',advance:'moving between the transfer track and the station',
  storage:'in the maintenance bay',shunt:'moving in or out of the maintenance bay',stopped:'stopped',station:'in the station'}
 // What to do next in TRANSFER.
@@ -371,7 +373,7 @@ function transferHint(s,op){
 function status(s){
  id('clock').textContent=clock(s)
  id('cycles').textContent=s.cycles;id('riders').textContent=s.riders
- const live=s.trains.filter(t=>t.phase!=='course'&&t.phase!=='storage')
+ const live=s.trains.filter(t=>t.phase!=='storage')
  id('speedo').textContent=Math.round(Math.max(0,...live.map(t=>Math.abs(t.v)))*2.237)
  const lift=s.trains.find(t=>['depart','lift','crest','hold'].includes(t.phase))
  id('height').textContent=lift?Math.round((at(carS(lift.s)[0]).y-RAIL)*3.281):0
@@ -438,10 +440,12 @@ function status(s){
  if(performance.now()<noteUntil)hint=noteText
  if(s.dayDone){title='Shift complete';hint='The last riders are off. Open New shift for another.'}
  id('title').textContent=title;id('hint').textContent=hint
- // The omitted course.
  const away=s.trains.find(t=>t.phase==='course')
  id('caption').hidden=!away
- if(away)id('caption').textContent='Train '+(away.id+1)+' is on the course, which is not modelled ('+Math.round(courseLength*3.281)+' ft, about '+Math.max(0,Math.ceil(away.courseDur-away.courseT))+' s) · it returns on the brake run'
+ if(away){
+  const part=elements.find(e=>away.s<e[0])[1],b=trackAt(away.s)
+  id('caption').textContent='Train '+(away.id+1)+' · '+part+' · '+Math.round((b.p[1]+b.u[1])*3.281)+' ft up, '+Math.round(away.v*2.237)+' mph'
+ }
  const log=id('log'),top=s.history[0]
  if(top&&log.dataset.top!==top.at+top.message){log.dataset.top=top.at+top.message
   log.replaceChildren(...s.history.slice(0,40).map(e=>{const row=document.createElement('div');row.className=e.alarm?'alarm':'';row.textContent=clockAt(s,e.at)+' '+e.message;return row}))}

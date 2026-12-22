@@ -118,7 +118,7 @@ export function soundscape(){
  }
  const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
  const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})
- const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:0}}
+ const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
  const follow=t=>()=>point(carS(t.s)[1])
  function oneShots(s,events){
   const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
@@ -174,8 +174,9 @@ export function soundscape(){
    loop('climb',chain*(lifting?1.1:.55)*Math.min(1,k*1.3)*(1-.7*aboard),q&&near(q,13)>near(foot,11)?q:foot,Math.max(.4,k))
    const top=s.trains.find(t=>t.phase==='crest'||t.phase==='hold'),tq=top&&follow(top)()
    loop('crest',top?1.1*near(tq,11):0,tq)
-   // The train at speed: down the drop, and in from the course.
-   const fast=s.trains.find(t=>(t.phase==='drop'||t.phase==='br1')&&t.v>2.5),fq=fast&&follow(fast)()
+   // The train at speed: down the drop and all round the course, louder the
+   // faster it goes.
+   const fast=s.trains.find(t=>['drop','course','br1'].includes(t.phase)&&t.v>2.5),fq=fast&&follow(fast)()
    loop('roar',fast?1.9*near(fq,26)*Math.min(1,fast.v/22):0,fq,fast?.8+Math.min(.4,fast.v/60):1)
    // The brakes take hold as the first car reaches the fins.
    const braking=s.trains.find(t=>t.phase==='br1'&&carS(t.s)[0]>zones.magnets[0]&&t.v>4)

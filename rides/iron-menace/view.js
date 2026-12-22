@@ -1,9 +1,9 @@
 // Iron Menace in three.js: the station, the chain lift with its holding
-// brake and the start of the 95° drop, the final brake run, the transfer
-// track behind the station with its panel, the maintenance bay and the two
-// trains (trackwork.js, transferpanel.js, bay.js). The rest of the course is
-// not modelled: trains leave through a marked transition at the foot of
-// the drop and return through another at the start of the brake run.
+// brake, the final brake run, the transfer track behind the station with its
+// panel, the maintenance bay and the two trains (trackwork.js,
+// transferpanel.js, bay.js); the 95° drop and the whole course back to the
+// brakes with its supports (coursework.js); and what stands around it
+// (surroundings.js).
 //
 // From photographs and video stills (sources in REALISM.md): rust-orange
 // B&M box-spine track on dark charcoal tubular supports; galvanised catwalk
@@ -30,12 +30,14 @@ import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,p
 import {foliage} from '../../engine/foliage.js'
 import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {at,sAt,L,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
+import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station,crewSeats,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
 import {yard} from './queue.js'
 import {makePanel} from './panel.js'
+import {surroundings,railwayAt,inBuilding} from './surroundings.js'
+import {coursework,onCourse} from './coursework.js'
 import {trackwork,deckY} from './trackwork.js'
 import {maintenanceBay} from './bay.js'
 import {makeTransferPanel} from './transferpanel.js'
@@ -220,37 +222,34 @@ export function view(canvas){
  const under=(m,k)=>{m.polygonOffset=true;m.polygonOffsetFactor=k;m.polygonOffsetUnits=k*24;return m}
  under(lawn,4)
  const ground=new T.Mesh(new T.PlaneGeometry(1600,1600),lawn);ground.rotation.x=-pi/2;ground.receiveShadow=true;world.add(ground)
- const paving=weather(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#c9c2b4'),roughness:.9}),2.4),{scale:.22,amount:.1,macro:.14,rough:.08,grime:[.5,.46,.4],seed:5})
+ const paving=weather(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#c9c2b4'),color:0xc9c5bd,roughness:.9}),2.4),{scale:.22,amount:.1,macro:.14,rough:.08,grime:[.5,.46,.4],seed:5})
  const gravelTex=canvasTex(256,256,(g)=>{g.fillStyle='#6a6964';g.fillRect(0,0,256,256);for(let i=0;i<11000;i++){const v=55+rnd()*115|0;g.fillStyle=`rgb(${v},${v-3},${v-8})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*2.5,1+rnd()*2.5)}},true)
+ const redGravel=worldMapped(new T.MeshStandardMaterial({map:gravelTex,color:0xc7a08c,roughness:1}),1.6)
  const gravel=worldMapped(new T.MeshStandardMaterial({map:gravelTex,roughness:1}),1.4)
  const slab=(x0,x1,z0,z1,y=.012,mat=paving)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,.04,z1-z0),mat);o.position.set((x0+x1)/2,y,(z0+z1)/2);o.receiveShadow=true;world.add(o);return o}
  {const mulchTex=canvasTex(256,256,(g)=>{g.fillStyle='#4a3b2f';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=44+rnd()*66|0;g.fillStyle=`rgb(${v+10|0},${v*.86|0},${v*.68|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
   const mulch=worldMapped(new T.MeshStandardMaterial({map:mulchTex,roughness:1}),2)
-  slab(-78,62,-20,22,.008,under(mulch,3))
-  // Pale wood chips under the crest and the drop (the view over the edge).
+  slab(-24,16,-19.6,18.4,.008,under(mulch,3));slab(-34,-24,-19.6,-4.4,.008,mulch)
+  // Pale wood chips past the pit (the view over the edge).
   const chipTex=canvasTex(256,256,(g)=>{g.fillStyle='#b0905c';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=120+rnd()*110|0;g.fillStyle=`rgb(${v+14|0},${v*.86|0},${v*.58|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
-  slab(61,112,-14,12,.012,under(worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2),2.5))}
+  slab(104.5,118,-5.4,5.2,.012,under(worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2),2.5))}
  under(paving,2);under(gravel,1)
- slab(startX-8,-14,-4,4,.02,gravel);slab(11,92,-6,6,.02,gravel)
+ slab(startX-8,-14,-4,4,.02,gravel);slab(11,44,-3.4,3.4,.02,gravel)
  slab(yard.far-8,building.x0,-18,-9.4)              // queue yard and the entry stairs
  slab(11.3,14.4,5.2,24)                             // exit path from the exit stairs
- slab(-60,-34,-18,13)                               // plaza in front of the entrance
- // The lava mosaic disc under the drop.
- {
-  const tex=canvasTex(512,512,(g,w,h)=>{
-   g.fillStyle='#2a1c18';g.fillRect(0,0,w,h)
-   for(let i=0;i<5200;i++){
-    const a=rnd()*pi*2,r=Math.sqrt(rnd())*250,x=256+Math.cos(a)*r,y=256+Math.sin(a)*r
-    const heat=Math.max(0,1-r/250)*.7+.3*Math.sin(a*3+r*.05)
-    g.fillStyle=`hsl(${12+heat*30},${80+rnd()*15}%,${28+heat*30+rnd()*10}%)`;g.fillRect(x-4,y-4,7,7)
-   }
-  })
-  const disc=new T.Mesh(new T.CircleGeometry(7,64),new T.MeshStandardMaterial({map:tex,roughness:.6}))
-  disc.rotation.x=-pi/2;disc.position.set(at(L).x-3,.03,0);disc.receiveShadow=true;world.add(disc)
+ slab(-60,-34,-18,-4.4)                             // plaza in front of the entrance
+ slab(60,127,8.4,11.6,.014,redGravel)               // the service road beside the run-out
+ slab(58,114,-24,-18.4,.012,under(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#8f8b84'),color:0xb4b0aa,roughness:.92}),2.4),2))                             // the park's path past the sign
+ const flora=foliage(),clear=(x,z,r)=>!onCourse(x,z,r)&&railwayAt(x,z)>r+1&&!inBuilding(x,z,r)
+ surroundings({world,M,B,beam,batch,ballast:gravel})
+ for(let i=0;i<60;i++){const a=i*2.39,r=95+(i*37)%80;const x=Math.cos(a)*r-10,z=Math.sin(a)*r*.8;if(clear(x,z,5))flora.tree(x,0,z,8+(i*13)%7,i%5)}
+ for(const [x,z] of [[-50,22],[-44,-26],[-8,-24],[18,-16],[24,18],[40,-14],[52,16],[-70,18],[-86,-14],[-100,12]])if(clear(x,z,4))flora.tree(x,0,z,7+Math.abs(x)%5,(x+90)%5)
+ // The woods the video shows: left of the park's path, along the road, and
+ // round the outside of the last turn.
+ for(const [n,x0,z0,x1,z1,deep] of [[34,36,-31,116,-34,16],[26,-112,29,56,36,3],[22,-114,4,-112,-40,14],[14,-108,-40,-84,-46,12],[10,-20,27,40,30,3]])for(let i=0;i<n;i++){
+  const f=(i+.5)/n,j=((i*37)%23)/23,x=x0+(x1-x0)*f+((i*13)%7-3),z=z0+(z1-z0)*f+Math.sign(z0)*deep*j
+  if(clear(x,z,3.4))flora.tree(x,0,z,7.5+((i*29)%11)/11*5,i%5)
  }
- const flora=foliage()
- for(let i=0;i<60;i++){const a=i*2.39,r=95+(i*37)%80;flora.tree(Math.cos(a)*r-10,0,Math.sin(a)*r*.8,8+(i*13)%7,i%5)}
- for(const [x,z] of [[-50,22],[-44,-26],[-8,-24],[18,-16],[24,18],[40,-14],[52,16],[-70,18],[-86,-14],[-100,12]])flora.tree(x,0,z,7+Math.abs(x)%5,(x+90)%5)
  for(let i=0;i<120;i++){const t=i/120*pi*2;flora.crown(Math.cos(t)*260,-14,Math.sin(t)*220,34,30,30,260,14,[.62,.8,.52])}
  for(let i=0;i<12;i++)flora.bush(-50+i*2.2,.5,-19.5,1.4,.8,1)
  flora.build(world)
@@ -1010,27 +1009,8 @@ export function view(canvas){
   batch(g)
  }
 
- // ---- Transition markers for the omitted course.
- const ghostM=new T.MeshBasicMaterial({color:0xff7a3a,transparent:true,opacity:.28,depthWrite:false})
- {
-  // A short dashed continuation past each end, fading, and a plain sign.
-  const g=new T.Group();world.add(g)
-  const end=at(L)
-  for(let i=0;i<10;i++){
-   const a=end.a-i*.16,r=7,f=(1-i/10)
-   const x=end.x+Math.sin(-a)*0-Math.cos(a)*0+(-Math.sin(end.a)+Math.sin(a))*r*0
-   const p=V(end.x,end.y,0).add(V(Math.cos(a),Math.sin(a),0).multiplyScalar(i*.9))
-   const m=new T.Mesh(new T.BoxGeometry(.75,.2,1.4),ghostM.clone());m.material.opacity=.32*f;m.position.copy(p);m.rotation.z=a;g.add(m)
-  }
-  const start=at(0)
-  for(let i=1;i<10;i++){const m=new T.Mesh(new T.BoxGeometry(.75,.2,1.4),ghostM.clone());m.material.opacity=.32*(1-i/10);m.position.set(start.x-i*.9,start.y,0);g.add(m)}
-  const sign=(text,x,y,z,rot)=>{
-   const tex=canvasTex(1024,256,(c,w,h)=>{c.fillStyle='#101418e6';c.fillRect(0,0,w,h);c.strokeStyle='#ff7a3a';c.lineWidth=10;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#fff';c.font='bold 64px Arial';c.textAlign='center';c.textBaseline='middle';const [a,b]=text.split('\n');c.fillText(a,w/2,h*.36);c.font='44px Arial';c.fillStyle='#ffc9a8';c.fillText(b,w/2,h*.7)})
-   const m=new T.Mesh(new T.PlaneGeometry(5,1.25),new T.MeshBasicMaterial({map:tex,transparent:true,side:T.DoubleSide,toneMapped:false}));m.position.set(x,y,z);m.rotation.y=rot;g.add(m)
-  }
-  sign('COURSE NOT MODELLED\nthe train continues off the model here',end.x-3,6,4.6,-pi/2)
-  sign('COURSE NOT MODELLED\ntrains return onto the brake run here',start.x-2,brakeY+2.6,0,pi/2)
- }
+ // ---- The course beyond the drop: coursework.js.
+ const cw=coursework({world,M,B,beam,batch,canvasTex,tw})
 
  // ---- The trains: train.js.
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
@@ -1051,10 +1031,9 @@ export function view(canvas){
  }
  const tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
  function carMatrix(t,k){
-  const s=carS(t.s)[k],a=at(s-1),b=at(s+1)
-  X.set(b.x-a.x,b.y-a.y,0).normalize();Y.set(-X.y,X.x,0)
-  const p=at(s)
-  return tmpM.makeBasis(X,Y,Z).setPosition(p.x,p.y,0)
+  const s=carS(t.s)[k],a=frame(s-1).p,b=frame(s+1).p,{p,u}=frame(s)
+  X.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();Y.set(...u);Z.crossVectors(X,Y).normalize();Y.crossVectors(Z,X)
+  return tmpM.makeBasis(X,Y,Z).setPosition(...p)
  }
  // Where a train is drawn: with the transfer section it moves sideways off
  // the ride, then forward onto the storage track.
@@ -1106,14 +1085,13 @@ export function view(canvas){
    m.elements[12]+=off.x;m.elements[14]+=off.z
    const eye=V(seatX+.26,seatY+1.7,seatZ(seatPick)).applyMatrix4(m)
    const fwd=X.clone(),upv=Y.clone()
-   const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(Z,look.pitch)
+   const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(Z,look.pitch+.08)
    cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=84*look.dist**.3
    cam.updateProjectionMatrix();return
   }else{
-   const t=s.trains[followTrain],course=t.phase==='course'
-   const q=course?at(L):at(carS(t.s)[1]),off=trainOffset(s,t)
+   const t=s.trains[followTrain],{p}=frame(carS(t.s)[1]),off=trainOffset(s,t)
    const back=V(-Math.cos(look.yaw)*22*look.dist,6+look.pitch*25,Math.sin(look.yaw)*22*look.dist+14*look.dist)
-   const c=V(q.x+off.x,q.y,off.z)
+   const c=V(p[0]+off.x,p[1],p[2]+off.z)
    cam.position.copy(c).add(back);cam.lookAt(c)
   }
   cam.up.set(0,1,0)
@@ -1176,10 +1154,8 @@ export function view(canvas){
   const detail=[1,1.2,1.5,1.85][post.level]
   cast.begin()
   s.trains.forEach((tr,ti)=>{
-   const cars=trains[ti],off=trainOffset(s,tr),hidden=tr.phase==='course',busy=cast.busy(s,tr)
+   const cars=trains[ti],off=trainOffset(s,tr),busy=cast.busy(s,tr)
    cars.forEach((c,k)=>{
-    c.car.visible=!hidden
-    if(hidden)return
     const m=carMatrix(tr,k)
     m.elements[12]+=off.x;m.elements[14]+=off.z
     c.car.matrix.copy(m);c.car.matrixWorldNeedsUpdate=true
@@ -1209,7 +1185,8 @@ export function view(canvas){
   panel.update(s,ui);cctv.update(s,mode)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='follow'||mode==='hold'||mode==='lift'
-  followShadow(sun,wide?V(cam.position.x*.3,10,0):V(cam.position.x-2,cam.position.y,cam.position.z),wide?90:26)
+  if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(p[0],Math.max(6,p[1]*.6),p[2]),62)}
+  else followShadow(sun,wide?V(cam.position.x*.3,10,0):V(cam.position.x-2,cam.position.y,cam.position.z),wide?90:26)
   sun.position.copy(sun.target.position).addScaledVector(sunlight,160)
   post.render(ms,now/1000)
  }

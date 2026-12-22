@@ -93,11 +93,11 @@ export function makeCast({world,cam,post,panel,panelY,transfer}){
   dress(f,p.id,distance)
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const e=gaze(t,p.id,{range:riding?.3:.62})
-  const drop=riding&&tr.phase==='drop'
+  const drop=riding&&(tr.phase==='drop'||tr.phase==='course'),fast=drop?Math.min(1,tr.v/22):0
   poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),walk:0,g,
-   look:drop?0:e.look,floorOffset:0,standTravel:0,lean:0,squint:drop?.8:0,moving:false,phase:0,
+   look:drop?0:e.look,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    swing:riding?.035*Math.sin(t*2.6+k):noise(p.id,20)<.35?.05*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.03})
-  react(f,p,t,!riding&&Math.abs(e.look)>.3?.6:0,drop?1:0,0)
+  react(f,p,t,!riding&&Math.abs(e.look)>.3?.6:0,fast,0)
   f.root.visible=visible
  }
 

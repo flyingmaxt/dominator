@@ -1,7 +1,7 @@
 // Iron Menace's modelled track: the slope down onto the final brake run, the
 // brake run, the transfer section where the next train waits, the station,
-// the chain lift, the crest with its holding brake and the 95° drop down to
-// the start of the omitted course. DOM-free.
+// the chain lift, the crest with its holding brake, the 95° drop and the
+// whole course back to the brakes (course.js). DOM-free.
 //
 // Published: 2,169 ft of track, 160 ft lift (161.67 ft maximum), a 152 ft
 // drop at 95°, 64 mph, a chain lift, a holding brake right at the top of the
@@ -26,6 +26,7 @@
 // Coordinates: x along the ride (the train runs +x through the station and
 // up the lift), y up from grade, z to the right of a rider facing the lift
 // (+z is the exit side, -z the load side). s is metres along the track.
+import {layCourse,drag} from './course.js'
 export const FT=.3048
 export const P=2.2             // platform deck above grade (estimate)
 export const RAIL=P-.55        // top of the running rails in the station (estimate)
@@ -68,14 +69,21 @@ export const liftFoot=stationEnd+liftR*Math.tan(liftA/2)   // where the lift's s
 add(7,0,'hold')
 export const lipS=len
 add(lipR*dropA,-1/lipR,'drop')
-export const dropEndY=4
-add((cy-dropEndY)/Math.sin(dropA),0,'drop')
-export const L=len                     // modelled track length
-export const courseLength=totalLength-L // the omitted course, drop to brake run
+// From where the drop stands at 95° the course takes over, and closes the
+// circuit at the start of the brake slope: s runs from 0 to L and round again.
+export const courseS=len
+export const L=totalLength
+export const courseLength=L-courseS
+const flat=(x,y,a)=>({p:[x,y,0],t:[Math.cos(a),Math.sin(a),0],u:[-Math.sin(a),Math.cos(a),0]})
+export const course=layCourse(flat(cx,cy,ca),flat(startX,brakeY,-dip),courseLength)
 const near=(a,b)=>Math.abs(a-b)<1e-6
-// Position and pitch at s (clamped to the modelled track).
+// The foot of the drop: past here a train belongs to the course.
+export const dropFoot=lipS+49
+export const wrap=s=>((s%L)+L)%L
+// Position and pitch at s; on the course also z. Clamped to one lap.
 export function at(s){
  s=Math.max(0,Math.min(L,s))
+ if(s>courseS){const {p,t}=course.frame(s-courseS);return {x:p[0],y:p[1],z:p[2],a:Math.atan2(t[1],t[0]),seg:'course'}}
  let i=0
  while(i<segs.length-1&&segs[i+1].s0<=s)i++
  const g=segs[i],d=s-g.s0
@@ -83,6 +91,13 @@ export function at(s){
  const a=g.a0+g.k*d
  return {x:g.x0+(Math.sin(a)-Math.sin(g.a0))/g.k,y:g.y0-(Math.cos(a)-Math.cos(g.a0))/g.k,a,seg:g.name}
 }
+// The track's frame anywhere on the circuit: rails' centre, direction, up.
+export function frame(s){s=wrap(s);if(s>courseS)return course.frame(s-courseS);const q=at(s);return flat(q.x,q.y,q.a)}
+// Climb per metre of track for whatever is at s.
+// The mass sits a meter over the rails, so it falls further than they do as a
+// car tips over the crest.
+const mass=s=>{const q=at(s);return q.y+Math.cos(q.a)}
+export const rise=s=>{s=wrap(s);return s>courseS?course.rise(s-courseS):s<.3||s>courseS-.3?Math.sin(at(s).a):(mass(s+.3)-mass(s-.3))/.6}
 // s of a point on a level or rising stretch by its x (bisection).
 export function sAt(x,from=0,to=lipS){
  let a=from,b=to
@@ -121,7 +136,7 @@ export const blocks=[
  {id:'station',name:'Station',from:zones.station[0],to:zones.station[1]},
  {id:'lift',name:'Lift',from:zones.station[1],to:zones.hold[0]},
  {id:'hold',name:'Holding brake',from:zones.hold[0],to:lipS+8},
- {id:'course',name:'Course (not modelled)',from:lipS+8,to:L}
+ {id:'course',name:'Course',from:lipS+8,to:L}
 ]
 // ---- The equipment between the rails, in the order the videos show it
 // coming in from the course (x; the crest's from the lip).
@@ -165,12 +180,9 @@ export const carS=s=>[0,1,2].map(r=>s+rowOffset(r))
 // in the first video. The chain's fits 20 s from the station to the top in the
 // video; the brake run's and the crest's are from how the frames advance; the
 // whole ride then takes the published 1:30.
-export const speeds={chain:3.2,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,brakeEntry:14.5,jog:.5}
+export const speeds={chain:3.2,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,jog:.5}
 export const g=9.81
 // The drop's pull: the mean of the cars' slopes.
-export const slope=s=>carS(s).reduce((a,c)=>a+Math.sin(at(c).a),0)/CARS
-// Trains leave the model at the bottom of the drop and come back into it at
-// the start of the brake run. Expected time on the omitted course (s): from
-// the drop's speed down to the brake run entry.
-export function courseTime(v0){return 2*courseLength/(v0+speeds.brakeEntry)}
+export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS
+export {drag}
 export function check(){return near(at(marks.station).x,0)}

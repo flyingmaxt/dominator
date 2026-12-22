@@ -11,7 +11,7 @@
 // the number and spacing of the supports.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {at,sAt,L,P,RAIL,zones,joints,magnets,clamps,tyreSets,sensors,curveS,liftFoot,lipS,holdStartX,crestY} from './track.js'
+import {at,frame,sAt,L,courseS,P,RAIL,zones,joints,magnets,clamps,tyreSets,sensors,curveS,liftFoot,lipS,holdStartX,crestY} from './track.js'
 import {transferTravel} from './equipment.js'
 
 const pi=Math.PI,V=(...a)=>new T.Vector3(...a)
@@ -51,14 +51,21 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  },true)
  const meshM=new T.MeshStandardMaterial({map:meshTex,transparent:true,alphaTest:.2,side:T.DoubleSide,roughness:.5,metalness:.6})
  // ---- Frames along the track and swept shapes.
- const frameAt=s=>{const p=at(s);return {p:V(p.x,p.y,0),t:V(Math.cos(p.a),Math.sin(p.a),0),n:V(-Math.sin(p.a),Math.cos(p.a),0),a:p.a}}
- const offs=(s,dn,dz=0)=>{const f=frameAt(s);return f.p.addScaledVector(f.n,dn).setZ(dz)}
+ // p on the rails' centre, t forward, n up from the rails, b to the right; a
+ // is the pitch where the track runs straight.
+ const zed=V(0,0,1)
+ const frameAt=s=>{
+  if(s>courseS){const f=frame(s),t=V(...f.t),n=V(...f.u);return {p:V(...f.p),t,n,b:t.clone().cross(n),a:0}}
+  const p=at(s);return {p:V(p.x,p.y,0),t:V(Math.cos(p.a),Math.sin(p.a),0),n:V(-Math.sin(p.a),Math.cos(p.a),0),b:zed,a:p.a}
+ }
+ const offs=(s,dn,dz=0)=>{const f=frameAt(s);return f.p.addScaledVector(f.n,dn).addScaledVector(f.b,dz)}
+ const turnTo=new T.Matrix4(),facing=(o,f)=>o.quaternion.setFromRotationMatrix(turnTo.makeBasis(f.t,f.n,f.b))
  // Extrude a closed cross-section (points as [normal, across]) along the
  // track; flat gives each side its own normals.
  function sweep(a,b,shape,mat,{step=.5,flat=false,path=frameAt}={}){
   if(flat)shape=shape.flatMap((p,i)=>[p,shape[(i+1)%shape.length]])
   const n=Math.max(1,Math.ceil((b-a)/step)),pos=[],uv=[],idx=[],k=shape.length
-  for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=path(s);shape.forEach(([dn,dz],j)=>{const q=f.p.clone().addScaledVector(f.n,dn);pos.push(q.x,q.y,dz);uv.push(j/(k-1),s-a)})}
+  for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=path(s);shape.forEach(([dn,dz],j)=>{const q=f.p.clone().addScaledVector(f.n,dn).addScaledVector(f.b||zed,dz);pos.push(q.x,q.y,q.z);uv.push(j/(k-1),s-a)})}
   for(let i=0;i<n;i++)for(let j=0;j<k;j+=flat?2:1){const a0=i*k+j,a1=i*k+(j+1)%k,b0=a0+k,b1=a1+k;idx.push(a0,b0,a1,a1,b0,b1)}
   if(flat)for(const i of [0,n]){const o=pos.length/3;for(let j=0;j<k;j+=2){const q=3*(i*k+j);pos.push(pos[q],pos[q+1],pos[q+2]);uv.push(0,0)}for(let j=1;j<k/2-1;j++)idx.push(...(i?[o,o+j+1,o+j]:[o,o+j,o+j+1]))}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
@@ -94,27 +101,29 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  const bx=(w,h,d,x=0,y=0,z=0,rz=0)=>{const g=new T.BoxGeometry(w,h,d);if(rz)g.rotateZ(rz);return g.translate(x,y,z)}
  const cy=(r,l,axis='y',x=0,y=0,z=0,seg=16,r2=r)=>{const g=new T.CylinderGeometry(r,r2,l,seg);if(axis==='x')g.rotateZ(pi/2);if(axis==='z')g.rotateX(pi/2);return g.translate(x,y,z)}
 
- // ---- Rails and spine, broken either side of the transfer section.
+ // ---- Rails and spine, broken either side of the transfer section; the course
+ // beyond the drop is coursework.js.
  const [sA,sB]=zones.table,gap=.012
  const spineShape=[[-.36,-.37],[-.36,.37],[-1.02,.3],[-1.02,-.3]]
- for(const [a,b,p,m] of [[0,sA-gap,root,spineM],[sA+gap,sB-gap,section,spineS],[sB+gap,L,root,spineM]]){
+ for(const [a,b,p,m] of [[0,sA-gap,root,spineM],[sA+gap,sB-gap,section,spineS],[sB+gap,courseS,root,spineM]]){
   const step=p===section?4:.5
   for(const side of [-1,1])p.add(sweep(a,b,ring(railR,side*gauge,-railR),railM,{step}))
   p.add(sweep(a,b,spineShape,m,{step,flat:true}))
  }
  // Gull-wing crossties: one plate across the spine up to both rails.
+ let tie
  {
   const s=new T.Shape([[-.56,-.05],[-.45,-.085],[-.21,-.225],[.21,-.225],[.45,-.085],[.56,-.05],[.56,-.17],[.37,-.38],[-.37,-.38],[-.56,-.17]].map(p=>new T.Vector2(...p)))
   const g=new T.ExtrudeGeometry(s,{depth:.03,bevelEnabled:false}).rotateY(pi/2).translate(-.015,0,0)
-  const tie=(st)=>{const x=at(st).x,p=home(x),f=frameAt(st),o=new T.Mesh(g,p===section?spineS:spineM);o.position.copy(f.p);o.rotation.z=f.a;o.castShadow=o.receiveShadow=true;p.add(o)}
+  tie=(st,p=home(at(st).x))=>{const f=frameAt(st),o=new T.Mesh(g,p===section?spineS:spineM);o.position.copy(f.p);facing(o,f);o.castShadow=o.receiveShadow=true;p.add(o)}
   const spots=[]
   // Clear of the motors and calipers, which have their own.
-  for(let st=.5;st<L;st+=1.25)if(!tyreSets.some(d=>Math.abs(d.s-st)<1.35)&&!clamps.some(c=>Math.abs(c.s-st)<1)&&Math.abs(st-sA)>.5&&Math.abs(st-sB)>.35)spots.push(st)
+  for(let st=.5;st<courseS;st+=1.25)if(!tyreSets.some(d=>Math.abs(d.s-st)<1.35)&&!clamps.some(c=>Math.abs(c.s-st)<1)&&Math.abs(st-sA)>.5&&Math.abs(st-sB)>.35)spots.push(st)
   for(const d of tyreSets)spots.push(d.s-1.13,d.s+1.13)
   for(const c of clamps)if(!c.table)spots.push(c.s-.82,c.s+.82)
   // A pair of plates face to face at each joint, bolted through.
   for(const j of [sA,sB])spots.push(j-.03,j+.03)
-  spots.forEach(tie)
+  spots.forEach(st=>tie(st))
  }
  // The centre bar that carries most of the switches.
  for(const [x0,x1] of [[-18.3,-13.2],[-12.45,-9.9],[-9.95,-5.6],[-4.9,-2.9],[.6,1.6],[1.95,5.12]]){
@@ -445,8 +454,9 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // ---- Supports: dark tubes on concrete footings.
  const footing=(x,z,r=.32,m=frameM)=>{B(root,concrete,x,.14,z,r*3.4,.28,r*3.4);const o=new T.Mesh(baseG,m);o.scale.set(r*2.7,.06,r*2.7);o.position.set(x,.31,z);root.add(o)}
  const baseG=new T.CylinderGeometry(.5,.5,1,18)
- // Up the slope a single column; an arm carries the catwalk.
- for(const x of [-67.6,-61.8,-56,-50.2,-44.6,-39,-33.6,-28.4]){
+ // Up the slope a single column; an arm carries the catwalk. The railway
+ // passes between two of them.
+ for(const x of [-67.6,-62.9,-58.4,-50.2,-44.6,-39,-33.6,-28.4]){
   const s=sAt(x),q=offs(s,-1.02);beam(root,frameM,[q.x,.2,0],[q.x,q.y+.02,0],.56,.56,{round:true});footing(q.x,0,.34);B(root,frameM,q.x,q.y-.05,0,.8,.1,.66)
  }
  // Level: portals under the decks, wide enough for both.
@@ -456,6 +466,9 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  }
  for(const x of [-3.4,-.2,2.8,5.2])B(root,frameM,x,(RAIL-1.02)/2,0,.32,RAIL-1.02,.4)
  // The lift on pairs of splayed tubes, the taller ones tied across.
+ // Their feet stand clear of the course, which passes under the crest and
+ // climbs away beside the lift: one frame narrow, the next astride it; two
+ // span the hut below.
  const legs=(s,splay,r,x1=0)=>{
   const q=offs(s,-1.02),h=q.y
   for(const side of [-1,1]){beam(root,liftM,[q.x+x1,.2,side*(.7+splay)],[q.x,h-.25,side*.5],r*2,r*2,{round:true});footing(q.x+x1,side*(.7+splay),r,liftM)}
@@ -464,19 +477,20 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  }
  const sx=x=>sAt(x)
  const c0=holdStartX-6.2
- legs(sx(11.4),.9,.2);legs(sx(17.2),1.5,.27);legs(sx(25.2),2.9,.33);legs(sx(34),4.3,.38);legs(sx(43.2),5.6,.42)
+ legs(sx(11.4),.9,.2);legs(sx(17.2),1.5,.27);legs(sx(27.6),3.1,.35);legs(sx(40),2.3,.38);legs(sx(47.6),9.9,.42)
  // Crest and drop: two heavier frames joined along the top, a long raking
  // leg behind.
- legs(sx(c0),7,.46);legs(sx(lipX-1.6),7.4,.5)
+ legs(sx(c0),7.4,.46);legs(sx(lipX-1.6),7.4,.5)
  {
   const y=crestY-1.35
   beam(root,liftM,[c0+.7,y-1.4,0],[lipX-1.6,y,0],.5,.5,{round:true})
-  for(const h of [17,32])for(const side of [-1,1]){const z=k=>(.7+k)*(1-h/crestY)+.5*h/crestY;beam(root,liftM,[c0+.1,h,side*z(7)],[lipX-1.6,h,side*z(7.4)],.34,.34,{round:true})}
+  for(const h of [17,32])for(const side of [-1,1]){const z=k=>(.7+k)*(1-h/crestY)+.5*h/crestY;beam(root,liftM,[c0+.1,h,side*z(7.4)],[lipX-1.6,h,side*z(7.4)],.34,.34,{round:true})}
   // Struts out to the top of the drop.
   const q=sx(lipX)+7.5,e=offs(q,-1.02);beam(root,liftM,[lipX-1.6,e.y-5,0],e.toArray(),.42,.42,{round:true})
   const q2=lipS+18,e2=offs(q2,-1.02);beam(root,liftM,[lipX-1.6,e2.y-7,0],e2.toArray(),.42,.42,{round:true})
-  const q3=lipS+33,e3=offs(q3,-1.02);beam(root,liftM,[lipX-1.6,Math.max(6,e3.y-6),0],e3.toArray(),.42,.42,{round:true})
-  beam(root,liftM,[lipX-1.6,.2,0],[lipX-1.6,crestY-1.4,0],.5,.5,{round:true});footing(lipX-1.6,0,.4,liftM)
+  const q3=lipS+33,e3=offs(q3,-1.02);beam(root,liftM,[lipX-1.6,17.6,0],e3.toArray(),.42,.42,{round:true})
+  // Between the two legs, from their tie up: the course runs below.
+  beam(root,liftM,[lipX-1.6,17.2,0],[lipX-1.6,crestY-1.4,0],.5,.5,{round:true})
  }
  // ---- Beside the decks: air receivers in pairs, a stack of cabinets.
  {
@@ -589,5 +603,5 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // Feet on the lift's stairs or the crest platform at x.
  const treads=[];for(let u=0;u<stairsB;u+=.25){const q=flight(u).p;treads.push([q.x,q.y])}
  const stairY=x=>{if(x<=stairX)return deckY;let i=treads.findIndex(q=>q[0]>x);if(i<0)return topY;i=Math.max(1,i);const [a,b]=treads[i-1],[c,d]=treads[i];return b+(d-b)*(x-a)/(c-a)}
- return {stairX,stairY,section,update,lanterns,sweep,ring,offs,frameAt,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY}
+ return {stairX,stairY,section,update,lanterns,sweep,ring,offs,frameAt,facing,tie,spineShape,gauge,railR,railM,spineM,cable,zinc,dark,railing,handrail,plate,plateM,cabinet,machine,merged,bx,cy,topY}
 }

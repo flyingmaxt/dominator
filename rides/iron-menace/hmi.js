@@ -10,7 +10,7 @@
 // A train is drawn where its first car last made a proximity switch, so it
 // steps from switch to switch rather than gliding. DOM-free apart from the
 // canvas context handed in.
-import {at,blocks,zones,marks,magnets,clamps,tyreSets,sensors,joints,CAR,CARS,SEATS,lipS,L,startX} from './track.js'
+import {at,blocks,zones,marks,magnets,clamps,tyreSets,sensors,joints,CAR,CARS,SEATS,lipS,dropFoot,startX} from './track.js'
 import {station} from './platform.js'
 
 export const SW=1280,SH=720
@@ -150,9 +150,9 @@ function paint(g,s,page,ui){
  if(page===0){
   const X=x=>24+(x-startX)*8.05,Y=y=>606-y*9.35
   const pt=q=>{const p=at(q);return [X(p.x),Y(p.y)]}
-  // The course, not to scale, closes the circuit under the elevation.
-  const end=pt(L),begin=pt(0),occ=S.blocks.course
-  const loop=[end,[end[0]+6,622],[end[0]-14,636],[12,636],[8,626],[begin[0],begin[1]]]
+  // The rest of the course, not to scale, closes the circuit under the elevation.
+  const end=pt(dropFoot),begin=pt(0),occ=S.blocks.course
+  const loop=[end,[end[0]+16,end[1]+26],[end[0]-6,636],[12,636],[8,626],[begin[0],begin[1]]]
   line(loop,'#30383e',9);line(loop,occ?col.warn:'#e6e9eb',5)
   line([[X(startX),Y(0)+4],[X(88),Y(0)+4]],'#7d878e',2,[2,5])
   for(const b of blocks){
@@ -160,7 +160,7 @@ function paint(g,s,page,ui){
    const pts=[];for(let q=b.from;q<b.to;q+=1.2)pts.push(pt(q));pts.push(pt(b.to))
    line(pts,'#30383e',12);line(pts,S.blocks[b.id]?col.warn:'#e6e9eb',7)
   }
-  const tail=[pt(lipS+8),pt(L)];line(tail,'#30383e',12);line(tail,occ?col.warn:'#e6e9eb',7)
+  const tail=[];for(let q=lipS+8;q<dropFoot+1.2;q+=1.2)tail.push(pt(Math.min(q,dropFoot)));line(tail,'#30383e',12);line(tail,occ?col.warn:'#e6e9eb',7)
   for(const b of blocks.slice(0,5)){const [x,y]=pt(b.from),a=at(b.from).a;if(b.from)line([[x-Math.sin(a)*11,y-Math.cos(a)*11],[x+Math.sin(a)*11,y+Math.cos(a)*11]],'#14191d',2)}
   sensors.forEach((p,i)=>{const [x,y]=pt(p.s),a=at(p.s).a;g.fillStyle=S.made[i]?'#19d24a':'#4a545b';g.fillRect(x+Math.sin(a)*13-2.5,y+Math.cos(a)*13-2.5,5,5)})
   for(const t of s.trains){
@@ -299,7 +299,7 @@ function paint(g,s,page,ui){
    const pts=[];for(let q=Math.max(b.from,marks.station-1);q<b.to;q+=.8)pts.push(pt(q));pts.push(pt(b.to))
    line(pts,'#30383e',14);line(pts,S.blocks[b.id]?col.warn:'#e6e9eb',8)
   }
-  const down=[pt(lipS+8),pt(L)];line(down,'#30383e',14);line(down,S.blocks.course?col.warn:'#e6e9eb',8)
+  const down=[];for(let q=lipS+8;q<dropFoot-9;q+=1)down.push(pt(q));line(down,'#30383e',14);line(down,S.blocks.course?col.warn:'#e6e9eb',8)
   if(S.chain){const n=Math.floor(s.time*2)%4;for(let q=zones.chain[0]+n*1.4;q<zones.chain[1];q+=5.6){const [x,y]=pt(q),a=at(q).a;g.save();g.translate(x,y);g.rotate(-a);g.fillStyle='#127a2b';g.beginPath();g.moveTo(5,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore()}}
   const lipX=pt(lipS)[0]
   sensors.forEach((p,i)=>{if(p.x<6)return;const [x,y]=pt(p.s),a=at(p.s).a,sx=x+Math.sin(a)*15,sy=y+Math.cos(a)*15;g.fillStyle=S.made[i]?'#12c441':'#4a545b';g.fillRect(sx-4,sy-4,8,8);if(i===21)txt('PX22 · 23',sx-2,sy+17,12,col.dim,'center');else if(i>22&&i<25)txt(p.id,sx+9,sy+7,12,col.dim)})

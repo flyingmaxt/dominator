@@ -6,6 +6,8 @@ let seed=29
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const T=await import('./rides/iron-menace/track.js')
 const {newShift}=await import('./rides/iron-menace/shift.js')
+const {supports}=await import('./rides/iron-menace/supports.js')
+const {inBuilding,railwayAt}=await import('./rides/iron-menace/surroundings.js')
 const {holdTime,windLimit,floorParts,gateShare}=await import('./rides/iron-menace/sim.js')
 const {crewSeats,panelIds,station}=await import('./rides/iron-menace/platform.js')
 const {codes}=await import('./engine/conduct.js')
@@ -22,11 +24,10 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(T.check(),'station at x 0')
  let top=0;for(let s=0;s<=T.L;s+=.05)top=Math.max(top,T.at(s).y)
  assert(near(top,161.67*T.FT-.3,.05),'crest just under the published 161.67 ft maximum: '+top.toFixed(2))
- assert(T.at(T.L).y<T.dropEndY+.01&&near(T.at(T.L-1).a,-95*Math.PI/180,1e-9),'the drop leaves the model at 95°')
- assert(near(T.L+T.courseLength,2169*T.FT,1e-6),'modelled plus omitted course is 2,169 ft')
- assert(T.L>200&&T.L<216,'about 209 m modelled: '+T.L.toFixed(1))
- // Continuous position and pitch.
- for(let s=.01;s<T.L;s+=.25){const a=T.at(s-.01),b=T.at(s+.01);assert(Math.hypot(b.x-a.x,b.y-a.y)<.0201&&Math.abs(b.a-a.a)<.01,'continuous at '+s)}
+ assert(near(T.at(T.courseS-1e-6).a,-95*Math.PI/180,1e-6),'the drop stands at 95° where the course takes over')
+ assert(near(T.L,2169*T.FT,1e-6)&&near(T.L-T.courseS,T.courseLength,1e-9),'the whole circuit is 2,169 ft')
+ // Continuous position and pitch up to there.
+ for(let s=.01;s<T.courseS;s+=.25){const a=T.at(s-.01),b=T.at(s+.01);assert(Math.hypot(b.x-a.x,b.y-a.y)<.0201&&Math.abs(b.a-a.a)<.01,'continuous at '+s)}
  // The station is level; the hold brake is level and right at the crest.
  for(const z of ['table','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
  assert(near(T.at(T.marks.hold-6).a,0,1e-9)&&T.at(T.marks.hold-6).y>48.5,'hold brake level at the top')
@@ -51,9 +52,57 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  // Blocks tile the modelled track with no gaps.
  for(let i=1;i<T.blocks.length;i++)assert(near(T.blocks[i].from,T.blocks[i-1].to,1e-9),'blocks adjoin')
  assert(T.blocks[0].from===0&&T.blocks.at(-1).to===T.L)
- // The omitted course runs about as long as the published ride allows.
- const ct=T.courseTime(22)
- assert(ct>15&&ct<35,'course time '+ct.toFixed(1))
+}
+
+// ---- The course: one closed, smooth curve that the train can ride, and
+// supports that stand clear of it.
+{
+ const V=(a,b,k=1)=>a.map((x,i)=>x+b[i]*k),len=a=>Math.hypot(...a),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+ // Closed, and joined without a kink at both ends.
+ for(const s of [T.courseS,T.L]){const a=T.frame(s-.02),b=T.frame(s+.02);assert(len(V(b.p,a.p,-1))<.0401&&len(V(b.t,a.t,-1))<.006&&len(V(b.u,a.u,-1))<.006,'joined at '+s)}
+ // Unit frames; the rails' length is true; curvature and twist change gently.
+ const d=.5;let last=null,run=0,curve=0,twist=0,jerk=0,was=null
+ for(let s=0;s<T.L+d;s+=d){
+  const f=T.frame(s);assert(near(len(f.t),1,1e-6)&&near(len(f.u),1,1e-6)&&Math.abs(dot(f.t,f.u))<1e-6)
+  if(last&&s>T.courseS+1){
+   run+=len(V(f.p,last.p,-1));const k=V(f.t,last.t,-1).map(x=>x/d);curve=Math.max(curve,len(k))
+   const w=Math.abs(dot(V(f.u,last.u,-1),cross(f.t,f.u)))/d;twist=Math.max(twist,w)
+   if(was)jerk=Math.max(jerk,len(V(k,was,-1)));was=k
+  }
+  last=f
+ }
+ assert(near(run,T.courseLength,1.6),'length along the rails '+run.toFixed(2))
+ assert(curve<1/6.3&&twist<.16&&jerk<.012,'smooth: '+[curve,twist,jerk].map(x=>x.toFixed(4)))
+ // Ride it: published 64 mph, forces a rider would know, home to the brakes.
+ let s=T.marks.hold,v=.35,t=0,top=0,at0=0,lo=9,hi=-9,side=0;const dt=.005,g=T.g
+ while(s<T.L){
+  v=Math.max(s<T.marks.hold+2?.35:0,v+(-g*T.slope(s)-T.drag.roll-T.drag.air*v*v)*dt);s+=v*dt;t+=dt;top=Math.max(top,v)
+  if(s>T.courseS+1&&s<T.L-3){
+   at0||=t;const f=T.frame(s),a=T.frame(s-1),b=T.frame(s+1),h=1.3,k=[0,1,2].map(i=>((b.p[i]+b.u[i]*h)-2*(f.p[i]+f.u[i]*h)+(a.p[i]+a.u[i]*h))*v*v/g+(i===1?1:0))
+   const n=dot(k,f.u),l=dot(k,cross(f.t,f.u));lo=Math.min(lo,n);hi=Math.max(hi,n);side=Math.max(side,Math.abs(l))
+  }
+ }
+ assert(top>62/2.237&&top<65.5/2.237,'top speed '+(top*2.237).toFixed(1)+' mph')
+ assert(lo>-.8&&hi<4.4&&side<.5,'forces '+[lo,hi,side].map(x=>x.toFixed(2)))
+ assert(t-at0>23&&t-at0<28,'26 s in the video: '+(t-at0).toFixed(1));assert(v>13&&v<18,'speed at the brakes '+v.toFixed(1))
+ // Four inversions, and the first valley under the 152 ft drop.
+ let over=0,up=1,low=99;for(let s=T.courseS;s<T.L;s+=.5){const f=T.frame(s),k=f.u[1]<-.4?-1:f.u[1]>.4?1:up;if(k<up)over++;up=k;low=Math.min(low,f.p[1])}
+ assert(over===4,'inversions '+over);assert(near(T.at(T.marks.hold).y-T.frame(221).p[1],152*T.FT,1.2),'drop height')
+ // Room for the train and the arms of its riders everywhere: no other piece
+ // of track, no support and no building inside it.
+ const frames=[];for(let s=0;s<T.L;s+=.5){const f=T.frame(s);frames.push({s,...f,b:cross(f.t,f.u)})}
+ const inside=(p,f,w,up)=>{const q=V(p,f.p,-1);return Math.abs(dot(q,f.t))<.4&&Math.abs(dot(q,f.b))<w&&dot(q,f.u)>-.4&&dot(q,f.u)<up}
+ for(const a of frames)if(a.s>T.courseS)for(const b of frames){
+  const gap=Math.min(Math.abs(a.s-b.s),T.L-Math.abs(a.s-b.s));if(gap<14||len(V(a.p,b.p,-1))>6)continue
+  for(const n of [-1.02,-.5,0])for(const z of [-.65,0,.65])assert(!inside(V(V(b.p,b.u,n),b.b,z),a,2.55,2.9),`track at ${b.s} inside the train's room at ${a.s}`)
+ }
+ assert(supports.length>38)
+ for(const q of supports){
+  const tubes=[...q.legs.map(l=>[l.slice(0,3),[l[3],.2,l[4]]]),...(q.arms||[]).map(r=>[r.slice(0,3),r.slice(3)]),...(q.ties||[]).map(r=>[r.slice(0,3),r.slice(3)])]
+  for(const l of q.legs)assert(len(V(l.slice(0,3),V(T.frame(q.s).p,T.frame(q.s).u,-1.02),-1))<4.2,'the leg reaches the spine at '+q.s)
+  for(const l of q.legs)assert(!inBuilding(l[3],l[4],.6)&&railwayAt(l[3],l[4])>1.7,'foot in the clear at '+q.s)
+  for(const [a,b] of tubes){const n=Math.ceil(len(V(b,a,-1))/.5);for(let i=0;i<=n;i++){const p=a.map((x,k)=>x+(b[k]-x)*i/n);for(const f of frames)if(Math.abs(f.p[0]-p[0])<4&&Math.abs(f.p[2]-p[2])<4)assert(!inside(p,f,2.7,3),`support ${q.s} inside the train's room at ${f.s}`)}}
+ }
 }
 
 // ---- A full shift with the simulated crew: two trains, never two in a block.

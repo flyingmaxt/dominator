@@ -11,7 +11,7 @@
 // lock and a hook at the transfer joint, and the transfer panel in a grey
 // cabinet over the handrail of the transfer section, exit side. When each
 // one works, and how fast, is a reconstruction (see REALISM.md).
-import {marks,zones,speeds,carS,carHalf,magnets,clamps,tyreSets,sensors,blocks,g,at,CAR,CARS} from './track.js'
+import {marks,zones,speeds,carS,carHalf,magnets,clamps,tyreSets,sensors,blocks,g,at,rise,CAR,CARS} from './track.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const ease=(x,to,rate)=>x<to?Math.min(to,x+rate):Math.max(to,x-rate)
@@ -164,7 +164,7 @@ export const equipmentMethods={
  // brakes stop it when there is nowhere to go.
  brakeRun(t,dt){
   const clear=this.wayOn(t),cars=carS(t.s)
-  let a=-g*cars.reduce((n,c)=>n+Math.sin(at(c).a),0)/CARS-.012*g
+  let a=-g*cars.reduce((n,c)=>n+rise(c),0)/CARS-.012*g
   let fin=0
   magnets.forEach((m,i)=>{for(const c of cars)if(c>m.s0-.3&&c<m.s1+.3)fin+=this.fins[i]/CARS})
   a-=magnetic*Math.min(1,fin)*t.v
@@ -220,12 +220,13 @@ export const equipmentMethods={
   this.chainV=ease(this.chainV,this.chainOn?(over?Math.max(.4,over.v):speeds.chain):0,dt*(this.chainOn?1.6:6))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
-   this.made[i]=this.trains.some(t=>t.phase!=='storage'&&t.phase!=='course'&&(t.phase==='shunt'||t.phase==='br2Hold'&&!this.tableHome?p.table:true)&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.8))
+   this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(t.phase==='shunt'||t.phase==='br2Hold'&&!this.tableHome?p.table:true)&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.8))
   })
   const made=id=>{const i=sensors.findIndex(p=>p.id===id);return this.made[i]&&!was[i]}
-  if(made('PX1'))this.pxIn=this.time
+  // Timed from the first car's edge; the other two make the switch again.
+  if(made('PX1'))this.pxIn??=this.time
   if(made('PX2')&&this.pxIn!=null){this.entrySpeed=15/Math.max(.05,this.time-this.pxIn);this.pxIn=null}
-  if(made('PX24'))this.pxLift=this.time
+  if(made('PX24'))this.pxLift??=this.time
   if(made('PX26')&&this.pxLift!=null){this.liftTime=this.time-this.pxLift;this.pxLift=null}
   for(const t of this.trains){
    if(t.phase==='course'){this.plcAt[t.id]=null;continue}
