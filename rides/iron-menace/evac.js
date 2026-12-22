@@ -380,7 +380,7 @@ export const evacMethods={
    if(this.time-this.paAt>75&&e.order.some(r=>e.rows[r]==='on')||!e.told){this.announce('evac');ai.wait=3;return true}
    const st=this.stationTrain
    if(!this.stationEmpty&&d.power){
-    if(this.floor<.995){if(d.mode==='auto')this.turn('mode','manual');else if(this.floorCmd!==1)this.press('platformExtend')}
+    if(this.floor<.995){if(d.mode==='auto')this.turnKey('mode','manual');else if(this.floorCmd!==1)this.press('platformExtend')}
     else if(this.locked||st.seats.some(x=>x.lock&&!x.stuck))this.press('unlockAll')
     else this.openStuck()
     ai.wait=Math.max(ai.wait,1.5);return true
@@ -403,10 +403,10 @@ export const evacMethods={
   if(d.estop){this.press('estop');return true}
   if(!d.power){this.turn('panelPower',true);return true}
   if(st&&!this.locked){if(!st.seats.some(x=>x.p)&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6))this.press('lockAll');return true}
-  if(d.mode!=='manual'){this.turn('mode','manual');return true}
+  if(d.mode!=='manual'){this.turnKey('mode','manual');return true}
   e.gateAt??=this.time
   // Somebody's seats are never pushed down: the bypass then.
-  if(st?.seats.some(x=>!x.sensed)&&!d.bypass){if(this.time-e.gateAt>28)this.turn('bypass',true);return true}
+  if(st?.seats.some(x=>!x.sensed)&&!d.bypass){if(this.time-e.gateAt>28)this.turnKey('bypass',true);return true}
   if(this.floorCmd!==0)this.press('platformRetract')
   return true
  },

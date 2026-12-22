@@ -639,8 +639,9 @@ export const platformMethods={
   // A STATION STOP: once it is safe there, RIDE START lets it go.
   if(this.stationHold){if(!this.stationStopIn&&!this.leaning){this.press('rideStart');ai.wait=1}return}
   if(this.crest.isolated&&!this.run){this.isolate(false);ai.wait=2;return}
-  if(d.mode!=='auto'){this.turn('mode','auto');return}
-  if(d.bypass){this.turn('bypass',false);return}
+  if(d.mode!=='auto'){this.turnKey('mode','auto');return}
+  if(d.bypass){this.turnKey('bypass',false);return}
+  for(const k in d.keys)if(d.keys[k]){this.takeKey(k);return}
   if(!this.run){if(!this.stopping&&!this.closed||this.trains.some(t=>t.phase==='br1Hold'||t.phase==='hold'))this.press('rideStart');return}
   if(this.run&&!this.liftRun){this.press('liftStart');return}
   const st=this.stationTrain

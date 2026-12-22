@@ -17,6 +17,8 @@ const dt=.05
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);s.events.length=0;if(each&&each(s))return true}return false}
 const count=(s,sec,name,until)=>{let n=0;for(let t=0;t<sec;t+=dt){s.tick(dt);n+=s.events.filter(e=>e===name).length;s.events.length=0;if(until?.(s))break}return n}
 const last=s=>s.history[0]?.message
+// A turn of a switch whose key may have to go in first.
+const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
 const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
 
 // ---- Track.
@@ -233,7 +235,13 @@ function loadAndDispatch(s){
  assert(s.inhibits.includes('ALARM NOT ACKNOWLEDGED'))
  assert(s.press('ack'));assert(!s.inhibits.includes('ALARM NOT ACKNOWLEDGED'))
  // Maintenance bypass blocks auto dispatch.
- s.turn('bypass',true);assert(s.inhibits.includes('MAINT BYPASS ON'));s.turn('bypass',false)
+ // The two loose keys: without one its switch does not turn, and the bypass
+ // holds its key while it is on.
+ assert.deepEqual(s.desk.keys,{mode:false,bypass:false},'both keys out at first')
+ assert(!s.turn('bypass',true)&&!s.desk.bypass&&/no key/.test(s.notice.text),'nothing turns without its key')
+ assert(!s.turn('mode','manual')&&s.desk.mode==='auto')
+ key(s,'bypass',true);assert(s.inhibits.includes('MAINT BYPASS ON'));assert(!s.takeKey('bypass')&&s.desk.keys.bypass,'trapped while it is on')
+ key(s,'bypass',false);assert(s.takeKey('bypass')&&!s.desk.keys.bypass&&!s.takeKey('bypass'))
  assert(s.dispatchReady,'ready: '+s.inhibits.join())
  s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
  run(s,10,s=>!s.sequence)
@@ -245,7 +253,7 @@ function loadAndDispatch(s){
  // No train in the station: lock and extend are refused.
  const q=quiet({role:'operator'});q.press('rideStart')
  q.trains[0].phase='br2Hold';q.trains[0].s=T.marks.br2;q.trains[1].phase='br1Hold';q.trains[1].s=T.marks.br1
- q.turn('mode','manual');assert.equal(q.press('platformExtend'),false);assert.match(last(q),/NO TRAIN IN STATION/);q.turn('mode','auto')
+ key(q,'mode','manual');assert.equal(q.press('platformExtend'),false);assert.match(last(q),/NO TRAIN IN STATION/);key(q,'mode','auto')
  assert.equal(q.press('lockAll'),false)
  assert(q.inhibits.includes('NO TRAIN IN STATION'))
 }
@@ -360,7 +368,7 @@ function loadAndDispatchUntilReady(s){
 // ---- Manual: RIDE START leaves the chain off; the hold waits for DROP START.
 {
  const s=quiet({role:'operator'})
- assert(s.turn('mode','manual'))
+ assert(key(s,'mode','manual'))
  assert(s.press('rideStart'));assert(!s.liftRun,'manual: chain waits for LIFT START')
  const st=s.stationTrain
  // An empty test train, restraints closed by the crew's checks.
@@ -397,11 +405,11 @@ function loadAndDispatchUntilReady(s){
 // ---- Bypass in manual: an empty train goes with restraints open; riders are a conduct event.
 {
  const s=quiet({role:'operator'})
- s.turn('mode','manual');s.press('rideStart');s.press('liftStart')
+ key(s,'mode','manual');s.press('rideStart');s.press('liftStart')
  const st=s.stationTrain
  s.press('platformExtend');run(s,10,s=>s.floor>.995);s.press('unlockAll');run(s,3)
  assert.equal(s.press('platformRetract'),false)
- s.turn('bypass',true)
+ key(s,'bypass',true)
  assert(s.press('platformRetract'),'bypass: retract with restraints open')
  run(s,10,s=>s.floor<.005)
  s.crews.forEach(c=>c.signal='clear')
@@ -416,7 +424,7 @@ function loadAndDispatchUntilReady(s){
 {
  const s=quiet({role:'operator'})
  s.press('rideStart')
- assert(s.turn('mode','manual'));assert(s.turn('mode','transfer'),'transfer with both trains home')
+ assert(key(s,'mode','manual'));assert(key(s,'mode','transfer'),'transfer with both trains home')
  assert(s.inhibits.includes('TRANSFER MODE'))
  const w=s.waiting,b=s.table
  assert.equal(w.phase,'br2Hold');assert(s.tableHome)
@@ -434,7 +442,7 @@ function loadAndDispatchUntilReady(s){
  s.panelPress('move',false);run(s,.2);const at=b.pos;run(s,3);assert.equal(b.pos,at,'let go: it stops')
  // Nothing else may move with the section part way.
  assert.equal(s.panelPress('forward',true),false);assert.match(last(s),/NOT LOCKED/);s.panelPress('forward',false);assert.equal(w.phase,'br2Hold')
- assert.equal(s.turn('mode','manual'),false);assert.match(last(s),/TRANSFER TRACK NOT HOME/)
+ assert.equal(key(s,'mode','manual'),false);assert.match(last(s),/TRANSFER TRACK NOT HOME/)
  // The panel's own E-stop stops the section and latches.
  s.panelPress('move',true);run(s,.5);assert(b.pos>at)
  s.panelPress('estop',true);const p1=b.pos;run(s,1);assert.equal(b.pos,p1);assert(s.latched&&s.estopIn);assert.match(s.estopWhere,/TRANSFER PANEL/)
@@ -457,10 +465,10 @@ function loadAndDispatchUntilReady(s){
  assert(s.panelPress('reverse',true),last(s));assert(run(s,60,()=>e.phase==='br2Hold'));s.panelPress('reverse',false)
  assert(near(e.s,T.marks.br2,1e-6))
  s.panelPress('forward',true);assert(run(s,60,()=>e.phase==='station'));s.panelPress('forward',false)
- assert(s.turn('mode','auto'));assert(!s.transfer.enabled,'leaving TRANSFER takes the panel back')
+ assert(key(s,'mode','auto'));assert(!s.transfer.enabled,'leaving TRANSFER takes the panel back')
  assert(!s.inhibits.includes('TRANSFER MODE'))
  // And the stored train out again.
- s.turn('mode','manual');s.turn('mode','transfer');s.press('hmiEnable',true);s.hmi('panelEnable');s.press('hmiEnable',false)
+ key(s,'mode','manual');key(s,'mode','transfer');s.press('hmiEnable',true);s.hmi('panelEnable');s.press('hmiEnable',false)
  s.panelTurn();s.panelPress('move',true);run(s,40,()=>b.pos===1);s.panelPress('move',false);run(s,5,s=>s.tableStored)
  assert(s.panelPress('reverse',true));assert(run(s,60,()=>w.phase==='br2Hold'));s.panelPress('reverse',false)
  s.panelTurn();s.panelPress('move',true);run(s,40,()=>b.pos===0);s.panelPress('move',false);assert(run(s,5,s=>s.tableHome))
@@ -470,8 +478,8 @@ function loadAndDispatchUntilReady(s){
  const c=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
  run(c,400,s=>s.trains.some(t=>t.phase==='lift'))
  c.handover('operator')
- assert(c.turn('mode','manual'))
- assert.equal(c.turn('mode','transfer'),false);assert.match(last(c),/TRAIN ON THE CIRCUIT/)
+ assert(key(c,'mode','manual'))
+ assert.equal(key(c,'mode','transfer'),false);assert.match(last(c),/TRAIN ON THE CIRCUIT/)
 }
 
 // ---- The lift panel at the top: dead until the booth hands it over with the
@@ -482,7 +490,7 @@ function loadAndDispatchUntilReady(s){
  assert(run(s,400,s=>s.trains.some(t=>t.phase==='lift'&&t.s>T.zones.chain[0]+20)))
  s.handover('operator');const t=s.trains.find(t=>t.phase==='lift')
  // A running ride: refused both ways.
- s.turn('mode','manual');s.press('hmiEnable',true);assert.equal(s.hmi('liftOn'),false);assert.match(last(s),/RIDE NOT STOPPED/)
+ key(s,'mode','manual');s.press('hmiEnable',true);assert.equal(s.hmi('liftOn'),false);assert.match(last(s),/RIDE NOT STOPPED/)
  s.press('estop');run(s,4);assert.equal(t.phase,'stopped');s.press('estop');s.press('estopReset');s.press('ack')
  assert.equal(s.liftPress('forward',true),false);assert.match(last(s),/PANEL NOT ENABLED/);s.liftPress('forward',false)
  s.press('hmiEnable',false);assert.equal(s.hmi('liftOn'),false);assert.match(last(s),/HOLD HMI ENABLE/)
@@ -511,7 +519,7 @@ function loadAndDispatchUntilReady(s){
  // Turning the isolator off under a running ride stops it.
  s.isolate();assert(!s.run&&s.alarms.length&&!s.chainOn)
  // A change of mode takes control back too.
- const m=quiet({role:'operator'});m.turn('mode','manual');m.press('hmiEnable',true);assert(m.hmi('liftOn'));m.turn('mode','auto');assert(!m.crest.enabled)
+ const m=quiet({role:'operator'});key(m,'mode','manual');m.press('hmiEnable',true);assert(m.hmi('liftOn'));key(m,'mode','auto');assert(!m.crest.enabled)
  console.log('iron menace lift panel ok')
 }
 
@@ -734,7 +742,7 @@ function loadAndDispatchUntilReady(s){
  const q=floorParts(.95);assert(q.gate===1&&q.slide===1&&q.fold>0&&q.fold<1,'the leaves come level last')
  // The gate swings while the leaves are still on their way, as in the videos.
  const m=floorParts(.7);assert(m.gate>0&&m.gate<1&&m.slide>0&&m.slide<1&&m.fold===0)
- s.turn('mode','manual')
+ key(s,'mode','manual')
  assert(s.press('platformExtend'),'the operator has the floor in MANUAL')
  run(s,1);assert.equal(s.frontGate,'moving')
  assert(run(s,10,s=>s.floor>.995));assert.equal(s.frontGate,'closed')
@@ -820,7 +828,7 @@ function loadAndDispatchUntilReady(s){
  // Nothing the control system cannot sense.
  assert(!words.some(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)),words.find(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)))
  const o=newShift({role:'operator',hour:12,seed:4})
- for(const f of [()=>o.press('rideStart'),()=>o.turn('mode','manual'),()=>o.turn('bypass',true),()=>o.press('estop'),()=>o.press('estop'),()=>o.press('estopReset'),()=>o.turn('bypass',false),()=>o.turn('panelPower',false),()=>o.turn('panelPower',true)]){f();o.tick(.1);same(o);for(let p=0;p<pages.length;p++)drawHMI(g,1280,720,o,p,{})}
+ for(const f of [()=>o.press('rideStart'),()=>key(o,'mode','manual'),()=>key(o,'bypass',true),()=>o.press('estop'),()=>o.press('estop'),()=>o.press('estopReset'),()=>key(o,'bypass',false),()=>o.turn('panelPower',false),()=>o.turn('panelPower',true)]){f();o.tick(.1);same(o);for(let p=0;p<pages.length;p++)drawHMI(g,1280,720,o,p,{})}
  for(let p=0;p<pages.length;p++)assert.equal(hmiHit((p+.5)/pages.length,.97,0).page,p)
  for(const b of hmiButtons){assert.equal(hmiHit((b.x+b.w/2)/1280,(b.y+b.h/2)/720,b.page).action,b.action);assert.equal(hmiHit((b.x+b.w/2)/1280,(b.y+b.h/2)/720,0),null)}
  console.log('iron menace hmi ok')
@@ -989,7 +997,7 @@ console.log('iron menace ok')
   assert(run(s,60,s=>s.activeFaults.some(f=>f.verdict)),'the verdict')
   assert(s.phone('evac'));assert(!s.phone('evac'),'asked once');assert(run(s,20,s=>s.evac?.ok),'approved')
   assert(s.evacBlock(2),'no row opens with the panel powered')
-  if(!s.stationEmpty){s.press('ack');s.turn('mode','manual');s.press('platformExtend');run(s,8);s.press('unlockAll');assert(run(s,60,s=>s.stationEmpty))}
+  if(!s.stationEmpty){s.press('ack');key(s,'mode','manual');s.press('platformExtend');run(s,8);s.press('unlockAll');assert(run(s,60,s=>s.stationEmpty))}
   s.press('estop');s.turn('panelPower',false);assert(s.keyOut)
   assert(!s.phone('count'),'nobody counted yet')
   assert.equal(s.evacUse('op'),null,'pack off its charger')
@@ -1007,7 +1015,7 @@ console.log('iron menace ok')
   assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
   s.op.x=charger.spot.x;s.op.y=T.P;s.op.z=charger.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
   assert(run(s,150,s=>!s.evac),'lock and tag off again');s.op.x=5.4;s.op.z=3.76
-  s.turn('panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');s.turn('mode','auto')
+  s.turn('panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');key(s,'mode','auto')
   assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')
  }
  // A short fault is no evacuation.

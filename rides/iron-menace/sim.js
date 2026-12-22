@@ -72,7 +72,8 @@ export class IronMenace{
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
-  this.desk={power:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0}
+  this.desk={power:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
+   keys:{mode:false,bypass:false}}   // which keys stand in their switches; PANEL POWER's always does
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
   this.floor=0;this.floorCmd=0        // front floor: 0 retracted, 1 extended
   this.faults=[];this.alarms=[]       // alarms: unacknowledged messages
@@ -247,8 +248,22 @@ export class IronMenace{
   }
   return false
  }
+ // The keys of OPERATION MODE and MAINTENANCE BYPASS are only in the panel
+ // while they are needed (the player). The bypass key comes out in OFF only.
+ putKey(id){
+  const k=this.desk.keys;if(!(id in k)||k[id])return false
+  this.touched={id,at:this.time};k[id]=true;this.keyAt=this.time;this.event('keyIn');return true
+ }
+ takeKey(id){
+  const k=this.desk.keys;if(!k[id])return false
+  if(id==='bypass'&&this.desk.bypass){this.tell('MAINTENANCE BYPASS holds its key while it is ON. Turn it OFF, then take the key out.');return false}
+  this.touched={id,at:this.time};k[id]=false;this.event('keyOut');return true
+ }
+ // The simulated operator's hand: the key in, then the turn.
+ turnKey(id,value){return this.putKey(id)?false:this.turn(id,value)}
  turn(id,value){
   const d=this.desk
+  if(d.keys[id]===false){this.tell((id==='mode'?'OPERATION MODE':'MAINTENANCE BYPASS')+' has no key in it. Put the key in first.');return false}
   this.touched={id,at:this.time}
   if(id==='mode'){
    const next=value??{auto:'manual',manual:'transfer',transfer:'auto'}[d.mode]
@@ -260,13 +275,13 @@ export class IronMenace{
    if(d.mode==='transfer'&&!this.transferSecure)return this.refuse(this.tableHome?'MODE CHANGE REFUSED · TRAIN PART WAY':'MODE CHANGE REFUSED · TRANSFER TRACK NOT HOME')
    this.transfer.enabled=this.crest.enabled=false
    this.stopSequence('MODE CHANGED')
-   d.mode=next;this.record('MODE '+next.toUpperCase());return true
+   d.mode=next;this.event('keyTurn');this.record('MODE '+next.toUpperCase());return true
   }
-  if(id==='bypass'){d.bypass=value??!d.bypass;this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
+  if(id==='bypass'){d.bypass=value??!d.bypass;this.event('keyTurn');this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
   if(id==='panelPower'){
    // The key is in the operator's pocket while anybody is out on the track.
    if(!d.power&&this.evac&&!(this.gateNeeded&&!this.evac.lock)){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
-   d.power=value??!d.power;if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
+   d.power=value??!d.power;this.event('keyTurn');if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
   return false
  }
  refuse(text){this.denied++;this.record(text);this.event('deny');return false}

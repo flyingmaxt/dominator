@@ -148,7 +148,7 @@ function planar(g,r){
  return g
 }
 // A flat steel key: rounded six-sided bow with its hole, shoulder and cut blade.
-function keyShape(){
+export function keyShape(){
  const s=new T.Shape(),r=12.5
  s.moveTo(3.6,-10.5)
  for(const [x,y] of [[10.4,-6.5],[r,0],[9.4,8.4],[4.6,r],[-4.6,r],[-9.4,8.4],[-r,0],[-10.4,-6.5],[-3.6,-10.5]])s.lineTo(x,y)
@@ -274,9 +274,9 @@ export function hardwareSet(root){
   part(dark(),shape('slot',()=>put(new T.BoxGeometry(2.4,13,.3),0,0,17.5)))
   part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('index',()=>put(box(1.8,4.6,.5,.2),0,12.2,17.7)))
   // Blade down in the plug: the bow stands up, edge-on from above.
-  part(brass(k),shape('keyIn',()=>keyShape().rotateX(pi/2).rotateZ(pi/2).translate(0,0,30)))
+  op.key=[part(brass(k),shape('keyIn',()=>keyShape().rotateX(pi/2).rotateZ(pi/2).translate(0,0,30)))]
   // The ring and the spare lie the same way whichever way the switch is turned.
-  const hanging=op.hanging=new T.Group();head.add(hanging)
+  const hanging=op.hanging=new T.Group();head.add(hanging);op.key.push(hanging)
   for(const [m,g] of [[chrome(k),shape('ring',()=>new T.TorusGeometry(7.5,.8,8,36).rotateX(1.1).rotateZ(.5).translate(-6,1.5,37))],
    [brass(k),shape('keySpare',()=>keyShape().scale(1.18,1.18,1.18).rotateX(.08).rotateZ(1.24).translate(9.5,-4,38.5))]])hanging.add(new T.Mesh(g,m))
   op.sel=true;return op

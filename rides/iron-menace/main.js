@@ -103,7 +103,7 @@ canvas.addEventListener('pointerdown',e=>{
   const q=pickWall(e)
   if(q){panelDown(q);drag={panel:q};return}
   const m=v.pickMonitor(...ndc(e,canvas))
-  if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator')job.open(m.kind==='mic'?'pa':'phone');return}
+  if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return}
   const hit=role==='attendant'?v.pickPlatform(sim,...ndc(e,canvas)):null
   if(hit){if(isEnable(hit)){holdKey='pointer';drag={enable:true}}request(hit);return}
  }
@@ -124,7 +124,8 @@ canvas.addEventListener('pointermove',e=>{
 const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.panel)panelUp(drag.panel);if(drag?.enable&&holdKey==='pointer')holdKey=null;drag=null}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
-const controlName=c=>c.kind==='page'?'HMI · '+pages[c.page]:c.kind==='hmi'?'HMI · '+c.label:c.kind==='scroll'?'HMI · scroll':(c.label||'').replace(/\n/g,' ')+(c.key?' ('+c.key+')':'')
+const keyHint=c=>c.kind!=='key'||c.id==='panelPower'?'':sim.desk.keys[c.id]?' · click to turn it, hold to take the key out':' · no key in it: click to put it in'
+const controlName=c=>c.kind==='page'?'HMI · '+pages[c.page]:c.kind==='hmi'?'HMI · '+c.label:c.kind==='scroll'?'HMI · scroll':(c.label||'').replace(/\n/g,' ')+(c.key?' ('+c.key+')':'')+keyHint(c)
 
 // ---- The transfer panel on the section behind the station, and the lift
 // panel at the top of the lift. Nobody is out at either while the ride can run.
@@ -136,7 +137,7 @@ function panelDown(c){
   if(!sim.liftPress(c.id,true)&&c.hold)note(sim.crest.enabled||sim.liftPanelBlock?sim.history[0]?.message:'The panel is dead until the booth enables it: in MANUAL with the ride stopped, hold HMI ENABLE (H) and touch ENABLE on the HMI\'s LIFT page (4).')
   return
  }
- if(sim.desk.mode!=='transfer'&&!(c.id==='estop'&&sim.transfer.estop))return note('Nobody goes out to the transfer track while the ride can run. Turn OPERATION MODE to TRANSFER (M) in the booth first.')
+ if(sim.desk.mode!=='transfer'&&!(c.id==='estop'&&sim.transfer.estop))return note('Nobody goes out to the transfer track while the ride can run. Turn OPERATION MODE to TRANSFER (M: key in, then turn) in the booth first.')
  if(c.kind==='sel')return sim.panelTurn()
  if(!sim.panelPress(c.id,true)&&c.hold)note(sim.transfer.enabled?sim.history[0]?.message:'The panel is dead until the booth enables it: hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL on the HMI\'s TRANSFER page (5).')
 }
@@ -158,6 +159,11 @@ const screen=screenTools({stage:id('stage'),side:document.querySelector('aside')
 const atDesk=()=>role!=='operator'||Math.abs(sim.op.x-station.console.x)<.95&&Math.abs(sim.op.z-station.console.z)<.75&&Math.abs(sim.op.y-P)<.3
 function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0});v.setMode('booth');syncViews()}
 id('toDesk').onclick=goDesk
+// OPERATION MODE and MAINTENANCE BYPASS: a click puts the key in, the next
+// ones turn it, and holding it takes it out again. PANEL POWER keeps its key.
+let keyPress=null
+const holdOut=480
+function keyHold(){if(keyPress&&!keyPress.done&&performance.now()-keyPress.at>holdOut){keyPress.done=true;sim.takeKey(keyPress.id)}}
 function down(c){
  if(blocked())return
  if(!atDesk())return note('You are away from the desk. Walk back, or press G.')
@@ -171,7 +177,11 @@ function down(c){
  if(role!=='operator')return
  if(c.kind==='hmi'){s.hmi(c.action);return}
  ui.pressed.add(c.id)
- if(c.kind==='key'){s.turn(c.id);return}
+ if(c.kind==='key'){
+  if(c.id==='panelPower')s.turn(c.id)
+  else if(!s.putKey(c.id))keyPress={id:c.id,at:performance.now()}
+  return
+ }
  if(c.kind==='mush'){s.press('estop');return}
  if(c.kind==='pilot')return
  s.press(c.id,true)
@@ -179,6 +189,7 @@ function down(c){
 function up(c){
  if(!c?.id)return
  ui.pressed.delete(c.id)
+ if(keyPress?.id===c.id){keyHold();if(!keyPress.done)sim.turn(c.id);keyPress=null}
  if(c.hold)sim.press(c.id,false)
 }
 let deskDrag=null
@@ -199,7 +210,7 @@ const arrows={ArrowUp:'W',ArrowDown:'S',ArrowLeft:'A',ArrowRight:'D'}
 // Backspace is the E-STOP too: Escape leaves full screen.
 const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function releaseInputs(){
- endDrag();deskUp();moves.clear();holdKey=null;job.use(false)
+ keyPress=null;endDrag();deskUp();moves.clear();holdKey=null;job.use(false)
  for(const c of held)up(c)
  held.clear();ui.pressed.clear();for(const c of heldPanel)panelUp(c);heldPanel.clear();sim.releasePanel()
  sim.press('dispatchL',false);sim.press('dispatchR',false);sim.press('hmiEnable',false)
@@ -506,6 +517,7 @@ let last=performance.now()
 function frame(now){
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  const stop=blocked()
+ keyHold()
  if(!stop){
   if(role!=='staff')move(dt)
   const steps=Math.max(1,Math.ceil(dt*speed*30))

@@ -12,6 +12,8 @@ const {charger}=await import('./rides/iron-menace/evac.js')
 const {step}=await import('./rides/iron-menace/walk.js')
 const {hmiTries}=await import('./rides/iron-menace/release.js')
 const {verify,guestIssues}=await import('./rides/iron-menace/guests.js')
+// A turn of a switch whose key may have to go in first.
+const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
 const dt=.05,run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);s.events.length=0;if(each&&each(s))return true}return false}
 const busy=o=>newShift({hour:12,crowd:1.3,seed:6,issueRate:0,...o}),quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
 const riding=s=>s.trains.find(t=>t.phase==='course'&&t.seats.some(x=>x.p))
@@ -36,7 +38,7 @@ const go=(s,me,way)=>{for(const [x,z] of way){let n=0;while(Math.hypot(x-me.x,z-
  }
  // From the panel in AUTO: nothing. In MANUAL, with every vest down: open.
  assert(!s.press('platformRetract')||s.floor>.995);run(s,3);assert.equal(s.frontGate,'closed','not from AUTO')
- s.turn('mode','manual');s.press('unlockAll');run(s,2);s.press('lockAll')
+ key(s,'mode','manual');s.press('unlockAll');run(s,2);s.press('lockAll')
  assert(run(s,60,s=>s.stationTrain.seats.every(x=>x.sensed)),'the crew pushes the empty vests down')
  assert(s.press('platformRetract')!==false);assert(run(s,20,s=>s.frontGate==='open'),'MANUAL and PLATFORM RETRACT open it')
  const me={x:3.1,z:1.9,y:T.P};for(let i=0;i<40;i++)step(s,me,.05,0,{},[]);assert(me.x>4.2,'and now there is a way out: '+me.x.toFixed(2))

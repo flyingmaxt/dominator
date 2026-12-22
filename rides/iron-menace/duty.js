@@ -99,6 +99,10 @@ export const dutyMethods={
  // ---- The opening checks tick themselves off from what the ride sees. Before
  // the first guests, the attendants try their wall E-stops one after another.
  openingStep(){
+  // A loose key forgotten in the panel while the ride runs in AUTO.
+  const d=this.desk,left=this.run&&d.mode==='auto'&&!d.bypass&&(d.keys.mode?'OPERATION MODE':d.keys.bypass?'MAINTENANCE BYPASS':null)
+  if(!left)this.keyAt=null
+  else if(this.role==='operator'&&this.keyAt!=='told'){this.keyAt??=this.time;if(this.time-Math.max(this.keyAt,this.touched?.at??0)>25){this.keyAt='told';this.tell('The '+left+' key is still in the panel. Hold the switch down to take the key out.')}}
   const o=this.opening;if(!o||o.done)return
   const st=this.stationTrain
   o.seen??={}

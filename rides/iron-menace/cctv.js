@@ -8,6 +8,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,at,zones} from './track.js'
 import {station} from './platform.js'
+import {keyShape} from './hardware.js'
 
 const V=(...a)=>new T.Vector3(...a)
 export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
@@ -33,7 +34,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  // ---- Left: the phone, the log on a clipboard and, beside the console, the
  // microphone for announcements: a gooseneck on a weighted base (its place and
  // make are estimates).
- const things=[],micTop=V()
+ const things=[],keys={},micTop=V()
  {
   const [a]=sides[0],y=top+.017
   const phone=new T.Group();phone.position.set(a+.128,y,left.z0+.115);phone.rotation.y=.12;g.add(phone)
@@ -48,6 +49,18 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
    const neck=new T.CatmullRomCurve3([V(0,.03,-.045),V(0,.16,-.06),V(.012,.27,-.015),V(.03,.325,.075)]),n=new T.Mesh(new T.TubeGeometry(neck,24,.0055,8),black);n.castShadow=true;m.add(n)
    const cap=new T.Mesh(new T.CapsuleGeometry(.0135,.03,6,14),M(0x101112,.95,0,null));cap.position.set(.034,.332,.095);cap.quaternion.setFromUnitVectors(V(0,1,0),V(.1,.3,.95).normalize());cap.castShadow=true;m.add(cap)
    things.push({g:m,hit:{kind:'mic',label:'Microphone'},r:.2,up:.15});m.localToWorld(micTop.set(0,.05,.04))
+  }
+  // The panel's two loose keys, each with its spare on a ring and a tag, lie
+  // beside the console while they are not in their switches.
+  const kg=keyShape().scale(.00118,.00118,.00118).rotateX(-Math.PI/2),brass=M(0xc9a64a,.3,.75,null),wire=M(0xc4c7c9,.25,.8,null)
+  for(const [id,name,tag,n] of [['mode','OPERATION MODE key',0xc4222b,0],['bypass','MAINTENANCE BYPASS key',0xe3b41c,1]]){
+   const k=new T.Group();k.userData.keep=true;k.position.set(sides[1][0]+.062+n*.078,y,right.z1-.085+n*.012);k.rotation.y=.35-n*.7;g.add(k);keys[id]=k
+   const one=new T.Mesh(kg,brass);one.position.y=.0018;k.add(one)
+   const two=new T.Mesh(kg,brass);two.position.set(.004,.0036,-.001);two.rotation.y=.62;k.add(two)
+   const ring=new T.Mesh(new T.TorusGeometry(.0115,.001,6,24),wire);ring.rotation.x=Math.PI/2-.12;ring.position.set(0,.0034,-.017);k.add(ring)
+   const t=new T.Mesh(new RoundedBoxGeometry(.021,.003,.042,2,.0014),M(tag,.45,0,null));t.position.set(-.004,.0028,-.047);t.rotation.y=.2;k.add(t)
+   for(const o of k.children)o.castShadow=true
+   things.push({g:k,hit:{kind:'key',id,label:name+' · put it in the panel'},r:.06,up:.005})
   }
   const log=canvasTex(180,240,(c,w,h)=>{c.fillStyle='#f3f1e9';c.fillRect(0,0,w,h);c.fillStyle='#222';c.font='bold 13px Arial';c.textAlign='center';c.fillText('IRON MENACE',w/2,20);c.font='10px Arial';c.fillText('OPERATOR LOG',w/2,34);c.strokeStyle='#9aa';for(let y=48;y<h-8;y+=14){c.beginPath();c.moveTo(10,y);c.lineTo(w-10,y);c.stroke()}for(const x of [48,120]){c.beginPath();c.moveTo(x,42);c.lineTo(x,h-10);c.stroke()}c.strokeStyle='#26418f';for(let y=58;y<150;y+=14){c.beginPath();for(let x=14;x<w-20;x+=5)c.lineTo(x,y-3+Math.random()*5-2);c.stroke()}})
   const board=new T.Group();board.position.set(a+.13,y,left.z1-.09);board.rotation.y=Math.PI/2-.06;board.scale.setScalar(.72);g.add(board)
@@ -106,6 +119,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  }
  const seen=V(),from=V()
  function update(s,mode){
+  for(const id in keys)keys[id].visible=!s.desk.keys[id]
   // Only while someone is close enough to read it and looking its way.
   over.getWorldPosition(seen);from.copy(seen).sub(cam.position);const d=from.length()
   const live=d<4.5&&from.dot(cam.getWorldDirection(V()))>d*.45     // the cameras are not on the panel's key
@@ -131,7 +145,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  const spot=V()
  function pickThing(nx,ny){
   let best=null,bd=1
-  for(const q of things){q.g.getWorldPosition(spot);spot.y+=q.up??.03;const d=spot.distanceTo(cam.position);if(d>2.6)continue;spot.project(cam);if(spot.z>1)continue
+  for(const q of things){if(!q.g.visible)continue;q.g.getWorldPosition(spot);spot.y+=q.up??.03;const d=spot.distanceTo(cam.position);if(d>2.6)continue;spot.project(cam);if(spot.z>1)continue
    const k=Math.hypot((spot.x-nx)*cam.aspect,spot.y-ny)*d*Math.tan(cam.fov*Math.PI/360)/q.r*1.6;if(k<bd){bd=k;best=q.hit}}
   return best
  }
