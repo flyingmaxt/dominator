@@ -57,7 +57,7 @@ export function lamps(s,t){
  const allLocked=locks.length&&locks.every(Boolean)
  const latched=d.estop||s.latched
  const faults=s.activeFaults.length>0
- // Flashes when a hold would dispatch: in AUTO once both ENABLEs are held
+ // Flashes when a hold would dispatch: in AUTO once every ENABLE is held
  // (the player); lit steadily through the sequence and while a train moves.
  const dispatch=on&&(moving||!!s.sequence||ready&&flash)
  return {
@@ -150,7 +150,8 @@ export function drawHMI(g,w,h,s,page=0,ui={}){
   row(6,'WIND',Math.round(S.wind)+' MPH',S.wind>35?bad:ok)
   row(7,'AIR',Math.round(S.air)+' PSI',S.air<100?bad:ok)
   row(8,'FRONT GATE',S.frontGate.toUpperCase(),S.frontGate==='open'?ok:warn)
-  row(9,'ENABLES',S.enables[0]&&S.enables[1]?'BOTH':S.enables[0]?'LOAD ONLY':S.enables[1]?'UNLOAD ONLY':'NONE',S.enables[0]&&S.enables[1]?ok:off)
+  const need=S.enablesNeeded,held=need.filter(k=>S.enables[k]).length
+  row(9,'ENABLES',held+' OF '+need.length+' HELD',held===need.length?ok:off)
   row(10,'AIR GATES',S.airGates.toUpperCase(),S.airGates==='closed'?ok:warn)
   // Dispatch permissives on the right.
   const x0=w*.66,inh=s.inhibits

@@ -2,8 +2,8 @@
 import {IronMenace} from './sim.js'
 import {makeLine} from './queue.js'
 import {startDay,updateDay} from './day.js'
-export function newShift({role='operator',hour=11,testCycles=hour<10?2:0,crowd=1,weather='fair',faultRate=0,day={},seed}={}){
- const s=new IronMenace({role,faultRate,testCycles,seed})
+export function newShift({role='operator',hour=11,testCycles=hour<10?2:0,crowd=1,weather='fair',faultRate=0,day={},attendants=4,seed}={}){
+ const s=new IronMenace({role,faultRate,testCycles,attendants,seed})
  s.line=makeLine()
  s.line.random=()=>s.random()
  startDay([s],hour,crowd,weather,{...day,random:()=>s.random()})

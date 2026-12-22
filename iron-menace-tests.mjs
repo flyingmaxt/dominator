@@ -7,7 +7,7 @@ Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const T=await import('./rides/iron-menace/track.js')
 const {newShift}=await import('./rides/iron-menace/shift.js')
 const {holdTime,windLimit,floorParts,gateShare}=await import('./rides/iron-menace/sim.js')
-const {sideSeats,station}=await import('./rides/iron-menace/platform.js')
+const {crewSeats,panelIds,station}=await import('./rides/iron-menace/platform.js')
 const {codes}=await import('./engine/conduct.js')
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<e
 const dt=.05
@@ -99,9 +99,11 @@ function loadAndDispatch(s){
  assert(run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r))&&st.seats.some(x=>x.p)),'boarded')
  assert(s.press('lockAll'))
  // The ENABLEs flash only once every restraint is proven, and are held.
- assert(run(s,60,s=>{if(!st.seats.every(x=>x.sensed))assert(!s.enablePermit&&!s.enableWanted(0)&&!s.enableWanted(1)&&!s.enables.some(Boolean),'no ENABLE before every restraint is verified');return s.enables[0]&&s.enables[1]}),'both ENABLEs held')
- assert(s.crews.every(c=>c.signal==='clear'),'both thumbs up')
- assert(s.panels.backLoad.enable&&s.panels.frontUnload.enable)
+ assert(run(s,60,s=>{if(!st.seats.every(x=>x.sensed))assert(!s.enablePermit&&!panelIds.some(k=>s.enableWanted(k)||s.enables[k]),'no ENABLE before every restraint is verified');return s.allEnabled}),'all four ENABLEs held')
+ assert(s.crews.every(c=>c.signal==='clear'),'four thumbs up')
+ assert(s.crews.length===4&&s.crews.every(c=>c.holding===c.panel)&&panelIds.every(k=>s.panels[k].enable),'an attendant on each ENABLE')
+ // Any one let go is enough to take the dispatch away.
+ for(const k of panelIds){s.panels[k].made=false;assert(!s.dispatchReady&&s.inhibits.includes(station.panels[k].name+' NOT ENABLED'),k);s.panels[k].made=true}
  assert(st.seats.every(x=>x.sensed),'every restraint proven locked')
  assert(s.dispatchReady&&s.floor===1,'ready with the floor still up: '+s.inhibits.join())
  // One hand is not enough.
@@ -110,7 +112,9 @@ function loadAndDispatch(s){
  two(s)
  assert(s.sequence&&st.phase==='station'&&s.floorCmd===0,'the sequence takes the floor away first')
  assert(run(s,10,s=>{if(st.phase!=='station')assert(s.floor<.005&&s.frontGate==='open','the train waits for the floor and the gate');return st.phase!=='station'}))
- run(s,.2);assert(!s.crews.some(c=>c.holding)&&!s.panels.backLoad.enable,'the crew let go once the train is away')
+ // Buttons and thumbs stay until the train is out of the station block.
+ assert(run(s,30,s=>{if(s.occupied('station'))assert(s.crews.every(c=>c.holding===c.panel&&c.signal==='clear')&&s.allEnabled,'held with a thumb up while the train clears');return !s.occupied('station')}),'station cleared')
+ run(s,.2);assert(s.crews.every(c=>!c.holding&&!c.signal)&&!panelIds.some(k=>s.panels[k].enable),'the crew let go once the station is clear')
  assert(['depart','lift'].includes(st.phase),'dispatched: '+st.phase)
  return st
 }
@@ -171,7 +175,7 @@ function loadAndDispatchUntilReady(s){
  const st=s.stationTrain
  run(s,10,s=>s.floor>.995);s.press('unlockAll')
  run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&st.seats.some(x=>x.p)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r)))
- s.press('lockAll');run(s,60,s=>s.enables[0]&&s.enables[1])
+ s.press('lockAll');run(s,60,s=>s.allEnabled)
 }
 
 // ---- Conduct: dispatching without both thumbs up.
@@ -182,7 +186,7 @@ function loadAndDispatchUntilReady(s){
  run(s,90,s=>!s.boardingNow()&&!s.gateCmd.some(Boolean)&&st.seats.some(x=>x.p)&&st.seats.every(x=>!x.p||x.p.state==='seated'&&x.p.sitT>3)&&!s.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&s.seatsFree(st,r)))
  s.press('lockAll')
  // Both ENABLEs held, but the load side never put a thumb up.
- run(s,60,s=>s.enables[0]&&s.enables[1])
+ run(s,60,s=>s.allEnabled)
  s.crews[0].signal=null
  two(s);run(s,10,()=>st.phase!=='station')
  assert(['depart','lift'].includes(st.phase))
@@ -269,7 +273,7 @@ function loadAndDispatchUntilReady(s){
  s.press('lockAll')
  s.addFault({id:'prox',text:'ROW 2 SEAT 4 LOCK PROX',stop:false,needsTech:true,seat:10})
  run(s,60)
- assert(s.crews.every(c=>c.checked.size&&c.signal!=='clear')&&!s.enableWanted(0)&&!s.enables.some(Boolean),'no ENABLE and no thumb with a restraint unproven')
+ assert(s.crews.every(c=>c.checked.size&&c.signal!=='clear')&&!panelIds.some(k=>s.enableWanted(k)||s.enables[k]),'no ENABLE and no thumb with a restraint unproven')
  assert(!st.seats[10].sensed&&st.seats.filter(x=>x.sensed).length===20)
  assert(s.inhibits.includes('1 RESTRAINT NOT LOCKED'))
  assert.equal(s.press('platformRetract'),false)
@@ -283,7 +287,7 @@ function loadAndDispatchUntilReady(s){
  const st=s.stationTrain
  // An empty test train, restraints closed by the crew's checks.
  s.press('platformExtend');run(s,10,s=>s.floor>.995);s.press('unlockAll');run(s,3);s.press('lockAll')
- assert(run(s,60,s=>s.enables[0]&&s.enables[1]),'both sides hold their ENABLE')
+ assert(run(s,60,s=>s.allEnabled),'all four hold their ENABLE')
  run(s,5);assert.equal(s.floor,1,'in MANUAL the floor waits for the operator')
  assert(s.inhibits.includes('PLATFORM NOT RETRACTED'))
  assert(s.press('platformRetract'));run(s,10,s=>s.floor<.005)
@@ -374,7 +378,7 @@ function loadAndDispatchUntilReady(s){
 // ---- The attendant's post: the air gates, checks, ENABLE and the thumbs up.
 {
  const s=newShift({role:'attendant',hour:12,crowd:1.3,seed:13})
- assert.equal(s.playerSide,0);assert(s.crews[0].player)
+ assert.equal(s.playerCrew,0);assert(s.crews[0].player)
  // The simulated operator extends and unlocks; nobody boards until the player opens the air gates.
  assert(run(s,40,s=>s.floor>.995&&!s.locked))
  run(s,15)
@@ -396,37 +400,42 @@ function loadAndDispatchUntilReady(s){
  assert(!s.panels.backLoad.airGates&&s.gates.every(g=>g<.02),'air gates closed')
  // A thumbs up before the checks is a conduct event.
  assert(run(s,30,s=>s.locked))
- assert(!s.enableWanted(0),'a locked train is not a verified one: the ENABLE stays dark')
+ assert(!s.enableWanted('backLoad'),'a locked train is not a verified one: the ENABLE stays dark')
  s.signal('clear')
  assert(s.conduct.some(c=>c.code==='prematureClear'))
  s.crews[0].signal=null
  // Check each of the player's seats.
  const st=s.stationTrain
- for(let r=0;r<3;r++)for(const i of sideSeats[0]){
-  const k=r*7+i,p=s.seatSpot(k,0);go(p)
+ assert.deepEqual(s.crews.flatMap(crewSeats).sort((a,b)=>a-b),[...Array(21).keys()],'every seat has one attendant')
+ for(const k of crewSeats(c)){
+  const p=s.seatSpot(k,0);go(p)
   assert(s.attendantAction('check',k),'check '+k)
   run(s,.7)
  }
- assert(sideSeats[0].every(i=>[0,1,2].every(r=>c.checked.has(r*7+i))))
+ assert(crewSeats(c).every(k=>c.checked.has(k)))
  // ENABLE only on the player's own side.
  go(station.panels.frontUnload.spot)
- assert.equal(s.attendantAction('panel',{id:'frontUnload',button:'enable'}),false,"not the exit side's ENABLE")
+ assert.equal(s.attendantAction('panel',{id:'frontUnload',button:'enable'}),false,"not another attendant's ENABLE")
+ go(station.panels.frontLoad.spot)
+ assert.equal(s.attendantAction('panel',{id:'frontLoad',button:'enable'}),false)
  go(station.panels.backLoad.spot)
- assert(run(s,40,s=>s.enableWanted(0)),'it flashes once every restraint is verified')
+ assert(run(s,40,s=>s.enableWanted('backLoad')),'it flashes once every restraint is verified')
  const hold=()=>{assert(s.attendantAction('panel',{id:'backLoad',button:'enable'}));run(s,.8)}
- hold();assert(s.enables[0]&&s.panels.backLoad.enable,'load side held')
- s.releaseEnable(c);run(s,.1);assert(!s.enables[0]&&s.enableWanted(0),'let go: it flashes again')
- hold();s.signal('clear');assert(s.enables[0],'a thumb up does not let go of the button')
+ hold();assert(s.enables.backLoad&&s.panels.backLoad.enable,'back load held')
+ s.releaseEnable(c);run(s,.1);assert(!s.enables.backLoad&&s.enableWanted('backLoad'),'let go: it flashes again')
+ hold();s.signal('clear');assert(s.enables.backLoad,'a thumb up does not let go of the button')
  // Letting go during the sequence stops it and the floor comes back.
  assert(run(s,40,s=>s.sequence&&s.floor<.5),'the operator starts the sequence')
  s.releaseEnable(c);run(s,.2)
  assert(!s.sequence&&s.floorCmd===1&&st.phase==='station','stopped, the floor on its way back')
- assert(s.history.some(h=>/DISPATCH STOPPED · LOAD SIDE NOT ENABLED/.test(h.message)))
+ assert(s.history.some(h=>/DISPATCH STOPPED · BACK LOAD NOT ENABLED/.test(h.message)))
  // Walking off the button lets go of it too.
- hold();c.path=[{x:c.x+1,z:c.z}];run(s,.2);assert(!s.panels.backLoad.enable&&!s.enables[0])
+ hold();c.path=[{x:c.x+1,z:c.z}];run(s,.2);assert(!s.panels.backLoad.enable&&!s.enables.backLoad)
  go(station.panels.backLoad.spot);c.path=[];hold()
- assert(run(s,60,()=>['depart','lift'].includes(st.phase)),'the operator dispatches on the enables and both signals')
- assert(!s.enables[0]&&!s.enables[1],'enables drop with the dispatch')
+ assert(run(s,60,()=>['depart','lift'].includes(st.phase)),'the operator dispatches on four enables and four signals')
+ assert(s.enables.backLoad&&c.holding,'still held as the train leaves')
+ assert(run(s,30,s=>!s.occupied('station')));run(s,.2)
+ assert(!panelIds.some(k=>s.enables[k])&&!c.signal,'done once the station is clear');s.releaseEnable(c)
  assert.equal(s.conduct.filter(c=>c.code==='prematureClear').length,1,'one early all clear')
  assert(!s.conduct.some(c=>c.code==='missedLoose'),'checked seats leave no open belt')
  // A wall E-stop: everything stops; the booth cannot reset until it is pulled out.
@@ -460,10 +469,10 @@ function loadAndDispatchUntilReady(s){
  s.press('unlockAll');run(s,3);s.press('lockAll')
  for(const x of s.stationTrain.seats)x.h=1
  run(s,.2)
- assert(s.enableWanted(0)&&!s.enables[0],'a button held down from before the lock does not count')
+ assert(s.enableWanted('backLoad')&&!s.enables.backLoad,'a button held down from before the lock does not count')
  s.panel('backLoad','enable',false)
- assert(s.panel('frontLoad','enable'),'either panel on a side')
- assert(s.inhibits.includes('UNLOAD SIDE NOT ENABLED')&&!s.inhibits.includes('LOAD SIDE NOT ENABLED'))
+ assert(s.panel('frontLoad','enable'))
+ assert(s.inhibits.includes('BACK UNLOAD NOT ENABLED')&&!s.inhibits.includes('FRONT LOAD NOT ENABLED'))
  s.panel('backUnload','enable')
  s.press('platformRetract');run(s,(1-gateShare)*6.6+.3)
  assert(s.floor<gateShare&&s.floor>.005)
@@ -472,6 +481,21 @@ function loadAndDispatchUntilReady(s){
  const r=quiet({role:'operator'});r.trains[0].phase='br2Hold';r.trains[0].s=T.marks.br2
  r.panel('backLoad','airGates',true);run(r,2)
  assert(r.gates.every(g=>g<.02),'no air gates without a train standing in the station')
+}
+
+// ---- A crew of two: both at the rear panels, and only those two are needed.
+{
+ const s=operatorShift({attendants:2});s.press('rideStart')
+ assert.deepEqual(s.crews.map(c=>c.panel),['backLoad','backUnload'])
+ assert.deepEqual(s.crews.flatMap(crewSeats).sort((a,b)=>a-b),[...Array(21).keys()],'two attendants cover every seat')
+ loadAndDispatchUntilReady(s)
+ assert(s.dispatchReady,'ready: '+s.inhibits.join())
+ assert(s.panels.backLoad.enable&&s.panels.backUnload.enable&&!s.panels.frontLoad.enable&&!s.enableWanted('frontLoad'))
+ s.panels.backUnload.made=false;assert(s.inhibits.includes('BACK UNLOAD NOT ENABLED'));s.panels.backUnload.made=true
+ const st=s.stationTrain;two(s);assert(run(s,10,()=>st.phase!=='station'))
+ assert(s.crews.every(c=>c.holding&&c.signal==='clear'))
+ const w=newShift({role:'staff',hour:12,crowd:1.3,seed:7,attendants:2});run(w,900)
+ assert(w.cycles>=6&&!w.conduct.length,'the simulated crew of two runs the ride: '+w.cycles)
 }
 
 // ---- Determinism: the same seed gives the same shift.
@@ -509,7 +533,7 @@ console.log('iron menace ok')
  assert.equal(C.rideOf('im.op').page,'IronMenace.html')
  const s=newShift({role:'staff',hour:13,crowd:1.4,seed:3})
  assert(run(s,900,s=>s.cycles>=3&&s.postFree),'the post comes free with the train home and empty')
- s.handover('attendant');assert(s.crews[0].player&&s.playerSide===0)
- s.handover('operator');assert(!s.crews[0].player&&s.playerSide===-1)
+ s.handover('attendant');assert(s.crews[0].player&&s.playerCrew===0)
+ s.handover('operator');assert(!s.crews[0].player&&s.playerCrew===-1)
  console.log('iron menace career ok')
 }

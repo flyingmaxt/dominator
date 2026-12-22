@@ -32,7 +32,7 @@ import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,loo
 import {dress,react} from '../../engine/appearance.js'
 import {poseRider} from '../../engine/rider-pose.js'
 import {at,sAt,L,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,stationEnd,lipS,dropEndY} from './track.js'
-import {station,sideSeats,levelAt} from './platform.js'
+import {station,crewSeats,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
 import {path as queuePath,yard} from './queue.js'
 import {makePanel} from './panel.js'
@@ -1430,7 +1430,7 @@ export function view(canvas){
   f.root.visible=true;f.used=true
   return f
  }
- const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+i);world.add(f.root);return f})
+ const crewFigs=station.crew.map((_,i)=>{const f=new Person(crewVariant('crew')+i%2);world.add(f.root);return f})
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
 
  // ---- Camera.
@@ -1472,8 +1472,8 @@ export function view(canvas){
    const c=station.console
    aim(V(c.x,P+1.66,c.z+.06),pi+.3,-.34,76)
   }else if(mode==='platform'){
-   const me=s.crews[Math.max(0,s.playerSide)]
-   aim(V(me.x,P+1.64,me.z),(me.side?pi:0)+(s.playerSide>=0?0:0),-.2,74)
+   const me=s.crews[Math.max(0,s.playerCrew)]
+   aim(V(me.x,P+1.64,me.z),me.side?pi:0,-.2,74)
   }else if(mode==='station'){
    aim(V(station.rear+.5,P+2.35,-7.3),pi/2-.62,-.16,70)
   }else if(mode==='lift'){
@@ -1543,12 +1543,12 @@ export function view(canvas){
   }
   // The attendant panels: E-stops in or out, ENABLE lamps, the air gate switch.
   {
-   const blink=Math.floor(t*2.5)%2===0
+   const blink=Math.floor(t*2.5)%2===0,lit=s.enables
    for(const [id,pp] of Object.entries(panelParts)){
     // ENABLE flashes once every restraint is verified, steady while held.
-    const side=station.panels[id].side,q=s.panels[id],mix=1-Math.exp(-ms/45)
+    const q=s.panels[id],mix=1-Math.exp(-ms/45)
     setPressed(pp.estop,q.estop,mix);setPressed(pp.enable,q.enable,mix)
-    setLamp(pp.enable,s.enables[side]||s.enableWanted(side)&&blink)
+    setLamp(pp.enable,lit[id]||s.enableWanted(id)&&blink)
     if(pp.knob)setTurn(pp.knob,q.airGates?-pi/4:pi/4,mix)
    }
    if(now>checkScreen.next){checkScreen.next=now+250;paintCheck(s)}
@@ -1609,9 +1609,10 @@ export function view(canvas){
   for(const p of s.walkers)place(p,p.x,yAt(p.x,p.z),p.z,p.heading??0,!!p.path?.length,(t*4.4+p.id)%(2*pi))
   for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
   // Crew: the attendants and the operator at the console.
+  crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
   s.crews.forEach((c,i)=>{
    const f=crewFigs[i]
-   f.root.visible=!(Math.max(0,s.playerSide)===i&&mode==='platform')
+   f.root.visible=!(Math.max(0,s.playerCrew)===i&&mode==='platform')
    dress(f,undefined,cam.position.distanceTo(focus.set(c.x,P+1.3,c.z))*detail)
    f.root.position.set(c.x,P,c.z)
    const signalling=!!c.signal,acting=!!c.action
@@ -1626,7 +1627,7 @@ export function view(canvas){
     pressAt=V(dx*cs-dz*sn,on.button==='estop'?panelY+.09:on.button==='enable'?panelY-.06:panelY-.228,dx*sn+dz*cs)
    }
    crewPose(f,{pressAt,reach:acting&&!on?smooth(c.action.t/.25):0,seat:acting&&c.action.kind==='check'?0:-1,swing:c.path.length?Math.sin(t*7):0,stride:c.path.length?1:0,
-    signal:signalling?(c.signal==='clear'?'clear':'stop'):'',signalT:1},t)
+    signal:signalling?(c.signal==='clear'?'clear':'stop'):'',signalT:t-(c.signalAt??0)},t)
   })
   const op=station.console
   opFig.root.visible=mode!=='booth'
@@ -1650,8 +1651,8 @@ export function view(canvas){
  // Pointer picking for the attendant: the nearest gate or seat on screen.
  const proj=V()
  function pickPlatform(s,nx,ny){
-  const side=s.playerSide
-  if(side<0||mode!=='platform')return null
+  const me=s.crews[s.playerCrew]
+  if(!me||mode!=='platform')return null
   let best=null,bd=.07
   const tryAt=(x,y,z,hit)=>{
    proj.set(x,y,z)
@@ -1663,11 +1664,11 @@ export function view(canvas){
   for(const [id,P0] of Object.entries(station.panels)){
    const out=id.startsWith('front')?-.03:.03
    tryAt(P0.at.x+out,P+panelY+.09,P0.at.z,{kind:'panel',k:{id,button:'estop'}})
-   if(P0.side===side)tryAt(P0.at.x+out,P+panelY-.06,P0.at.z,{kind:'panel',k:{id,button:'enable'}})
-   if(P0.airGates&&side===0)tryAt(P0.at.x+out,P+panelY-.228,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
+   if(id===me.panel)tryAt(P0.at.x+out,P+panelY-.06,P0.at.z,{kind:'panel',k:{id,button:'enable'}})
+   if(P0.airGates&&id===me.panel)tryAt(P0.at.x+out,P+panelY-.228,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
   }
   const st=s.stationTrain
-  if(st)for(let r=0;r<CARS;r++)for(const i of sideSeats[side])tryAt(rowOffset(r)+seatX+.25,P+1.17,seatZ(i),{kind:'check',k:r*SEATS+i})
+  if(st)for(const k of crewSeats(me))tryAt(rowOffset(Math.floor(k/SEATS))+seatX+.25,P+1.17,seatZ(k%SEATS),{kind:'check',k})
   return best
  }
 

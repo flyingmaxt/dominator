@@ -134,11 +134,12 @@ body.immersive{min-height:0}
  <div class="eyebrow">DORNEY PARK · IRON MENACE</div><h2>Choose a post</h2>
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the console in the booth: restraint locks, two-hand dispatch, the front floor in MANUAL, the lift, the holding brake and the transfer table.</small></button>
- <button data-job="attendant">Load attendant<small>Open and close the air gates from the back load panel, push every vest and pull every belt on seats 1–4, then back to your ENABLE: thumbs up, and hold it down.</small></button>
+ <button data-job="attendant">Load attendant<small>Open and close the air gates from the back load panel, push every vest and pull every belt on your seats, then back to your ENABLE: hold it with a thumb up until the train clears the station.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the station; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="9.5">9:30 opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option></select></label>
   <label>Crowd<select id="crowd"><option value=".6">Light</option><option value="1" selected>Normal</option><option value="1.4">Packed</option></select></label>
+  <label>Attendants<select id="attendants"><option value="4" selected>4 · one at each panel</option><option value="2">2 · both at the rear panels</option></select></label>
   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Gusty</option><option value="storm">Thunderstorms</option></select></label>
   <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
   <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
@@ -163,8 +164,8 @@ body.immersive{min-height:0}
  <ol>
   <li><b>Arrival.</b> The train stops in the station. In AUTO the front gate closes and the floor in front of the first row comes up by itself (the rows behind stand on the car ahead's floor); in MANUAL you work it with PLATFORM EXTEND and RETRACT. With the floor up, UNLOCK ALL RESTRAINTS releases the vests.</li>
   <li><b>Unload and load.</b> Riders leave to the exit side, past the cubbies. The load attendant opens the air gates from the back load panel once the riders are clear and closes them behind the new ones. Loose articles go in the cubbies.</li>
-  <li><b>Lock and check.</b> LOCK ALL RESTRAINTS. The attendants push each vest down and pull each belt (load side seats 1–4, exit side 5–7), then go back to their ENABLE panel. The green ENABLE flashes only once every restraint on the train is verified: thumbs up to the booth, and hold it down.</li>
-  <li><b>Dispatch.</b> With an ENABLE held on each side the ADVANCE &amp; DISPATCH lamps flash: hold both guarded buttons together (F and Space). That starts the dispatch sequence: the floor folds and slides under the concrete, the front gate opens and the train leaves. Letting go of an ENABLE before then stops it. In MANUAL, PLATFORM RETRACT comes first.</li>
+  <li><b>Lock and check.</b> LOCK ALL RESTRAINTS. The attendants push each vest down and pull each belt (load side seats 1–4, exit side 5–7; the back pair take rows 2 and 3, the front pair row 1, or a crew of two takes every row), then go back to the ENABLE panel in their corner. The green ENABLE flashes only once every restraint on the train is verified: hold it down with a thumb up to the booth, and keep both there until the train has cleared the station.</li>
+  <li><b>Dispatch.</b> With all four ENABLEs held (the two rear ones with a crew of two) the ADVANCE &amp; DISPATCH lamps flash: hold both guarded buttons together (F and Space). That starts the dispatch sequence: the floor folds and slides under the concrete, the front gate opens and the train leaves. Letting go of an ENABLE before then stops it. In MANUAL, PLATFORM RETRACT comes first.</li>
   <li><b>Lift and hold.</b> The chain takes the train up. At the crest it stops on the holding brake with the front row over the edge, holds for three seconds and drops. In MANUAL, DROP START releases it.</li>
   <li><b>Return.</b> Back from the course, the train stops on the block brake, then on the final brake, and advances into the station once it is empty with the floor down.</li>
  </ol>

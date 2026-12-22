@@ -13,7 +13,9 @@
 // E-stop over a green illuminated mushroom ENABLE (Allen-Bradley 800T); the
 // back load panel's AIR GATES switch opens and closes every corral gate. Once
 // an attendant's seats are checked they go back to their ENABLE, put a thumb
-// up to the booth and hold the button down until the train leaves (Lehigh
+// up to the booth and hold the button down, both until the train has cleared
+// the station. All four ENABLEs must be held, so each corner has an attendant;
+// a crew of two works the two rear ones (the player; Lehigh
 // Valley News: "systematic cueing... thumbs up, before we actually physically
 // dispatch"). Panel positions within each corner are estimates.
 import {feed,record} from '../../engine/messages.js'
@@ -35,9 +37,12 @@ export const station={
  // placard); behind it a passage runs to the lift end and stairs go down
  // (passage and stairs are estimates: not seen in the references).
  stairs:{load:{top:[-4.45,-10.13],foot:[-10.9,-10.13]},exit:{door:[2.3,5.4],top:[8.1,6],foot:[11.7,6]}},
- // The attendants' posts: load at the back of the load side by the panel with
- // the air gate switch, exit at the front of the exit side by the booth.
- posts:[{x:-3.75,z:-2.62},{x:4.3,z:2.7}],
+ // The attendants, one at each corner panel. The back ones check rows 2 and
+ // 3, the front ones row 1 (an estimate). The back load attendant also has
+ // the air gate switch; that is the playable post.
+ crew:[{panel:'backLoad',rows:[1,2]},{panel:'frontLoad',rows:[0]},{panel:'backUnload',rows:[1,2]},{panel:'frontUnload',rows:[0]}],
+ // A crew of two: both at the rear panels, each checking their whole side.
+ crewOfTwo:[{panel:'backLoad',rows:[0,1,2]},{panel:'backUnload',rows:[0,1,2]}],
  // Where the operator stands in the booth: at the console under the big
  // window facing the lift track (the player; the photo of the booth's
  // window from the front row).
@@ -62,8 +67,10 @@ export const panelIds=Object.keys(station.panels)
 export const entry=[station.laneX[1],station.lanes[0]]
 const spacing=.55
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-// Seats each side checks: the load attendant 1–4, the exit attendant 5–7.
+// Seats checked from each side: 1–4 from the load side, 5–7 from the exit.
 export const sideSeats=[[0,1,2,3],[4,5,6]]
+// Every seat an attendant checks, as train seat numbers.
+export const crewSeats=c=>c.rows.flatMap(r=>sideSeats[c.side].map(i=>r*SEATS+i))
 export const seatName=k=>'Row '+(Math.floor(k/SEATS)+1)+' seat '+(k%SEATS+1)
 
 export function installPlatform(s){
@@ -71,9 +78,9 @@ export function installPlatform(s){
   lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
-  crews:[0,1].map(i=>({side:i,x:station.posts[i].x,z:station.posts[i].z,heading:i?Math.PI:0,path:[],action:null,holding:null,signal:null,checked:new Set(),player:false,t:0})),
+  crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({panel,rows})=>{const {side,spot}=station.panels[panel];return {panel,rows,side,x:spot.x,z:spot.z,heading:side?Math.PI:0,path:[],action:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
   op:{x:station.console.x,z:station.console.z,reach:null},
-  playerSide:-1,ai:{wait:0}
+  playerCrew:-1,ai:{wait:0}
  })
 }
 // Off the platform: along the front of the cubbies, through the exit gate,
@@ -143,8 +150,8 @@ export const platformMethods={
   }
  },
  // ---- The attendant panels.
- // The green mushroom flashes: every restraint verified, this side not held.
- enableWanted(side){return this.enablePermit&&!this.enables[side]},
+ // The green mushroom flashes: every restraint verified, this one not held.
+ enableWanted(id){return this.enablePermit&&this.enablePanels.includes(id)&&!this.panels[id].made},
  // Buttons pressed before the restraints were proven do not count: they must
  // be let go and pressed again.
  dropEnables(){for(const k of panelIds)this.panels[k].made=false},
@@ -162,7 +169,7 @@ export const platformMethods={
    if(down===p.enable)return false
    p.enable=down;p.made=down&&this.enablePermit
    if(!down)return true
-   if(p.made){this.record((info.side?'UNLOAD':'LOAD')+' SIDE ENABLE · '+info.name);this.event('enable')}
+   if(p.made){this.record('ENABLE · '+info.name);this.event('enable')}
    return p.made
   }
   if(button==='airGates'&&info.airGates){
@@ -259,7 +266,6 @@ export const platformMethods={
   })
  },
  afterDispatch(t){
-  this.dropEnables()
   for(const x of t.seats)if(x.p){x.p.state='riding'}
   if(!t.seats.some(x=>x.p)&&this.testCycles>0)this.testCycles--
   if(this.busySince!=null)this.stats.busyIntervals.push(this.time-this.busySince)
@@ -274,8 +280,8 @@ export const platformMethods={
   const clear=this.crews.every(c=>c.signal==='clear')
   if(this.crews.some(c=>c.signal==='stop'))noteConduct(this,'stopIgnored','','operator')
   else if(!clear)noteConduct(this,'noAllClear','','operator')
-  if(this.playerSide>=0){
-   const mine=t.seats.filter((x,k)=>sideSeats[this.playerSide].includes(k%SEATS))
+  if(this.playerCrew>=0){
+   const mine=crewSeats(this.crews[this.playerCrew]).map(k=>t.seats[k])
    if(mine.some(x=>x.p&&(!x.buckled||x.p.item&&x.p.keepsItem)))noteConduct(this,'missedLoose','','attendant')
   }else if(open)noteConduct(this,'missedLoose','','operator')
   if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
@@ -287,12 +293,15 @@ export const platformMethods={
   return {x:station.aisle(r)+.05,z:seatZ(i)+(side?.32:-.32)}
  },
  crewStep(dt){
-  const st=this.stationTrain
+  const st=this.stationTrain,clearing=this.clearing
+  // The train is out of the station: thumbs down, ENABLEs done.
+  if(this.wasClearing&&!clearing)this.signalsReset()
+  this.wasClearing=clearing
   for(const c of this.crews){
    c.t+=dt
    // A held ENABLE comes up when the attendant leaves it, or, for the
-   // simulated crew, once the train has gone or the restraints are released.
-   if(c.holding&&(c.path.length||c.action||dist(c,station.panels[c.holding].spot)>1.1||!c.player&&(!this.enablePermit||!this.panels[c.holding].made)))this.releaseEnable(c)
+   // simulated crew, once the train has cleared the station or the restraints are released.
+   if(c.holding&&(c.path.length||c.action||dist(c,station.panels[c.holding].spot)>1.1||!c.player&&(!this.enablePermit&&!clearing||!this.panels[c.holding].made)))this.releaseEnable(c)
    if(c.path.length){stepWalk(c,dt,1.45);if(!c.path.length&&c.face!=null)c.heading=c.face}
    if(c.action){
     c.action.t+=dt
@@ -304,33 +313,28 @@ export const platformMethods={
  },
  crewAI(c,st){
   if(c.action||c.path.length||c.holding)return
-  const home=station.posts[c.side]
+  const home=station.panels[c.panel].spot,gates=!!station.panels[c.panel].airGates
   const atPost=dist(c,home)<.3
   if(!st||st.v){if(!atPost)this.walk(c,home.x,home.z,c.side?Math.PI:0);return}
   // Load side: once every rider is off and clear of the train, open the air
   // gates from the back load panel; close them behind the last new rider.
   const sw=this.panels.backLoad.airGates
-  if(c.side===0&&this.floor>.995&&!this.locked){
+  if(gates&&this.floor>.995&&!this.locked){
    const unloaded=st.seats.every(x=>!x.p||x.p.state!=='riding')&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
    const toBoard=this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
    if(!sw&&toBoard&&unloaded)return this.reachPanel(c,'backLoad','airGates')
    if(sw&&!toBoard&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
   }
-  if(c.side===0&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
+  if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
   if(!this.locked){if(!atPost)this.walk(c,home.x,home.z,c.side?Math.PI:0);return}
   if(this.boardingNow()||!st.unlocked)return
-  // After the lock: push each vest and check the belt (load side front to
-  // back, exit side back to front, so each ends by their panel), then back
-  // to the ENABLE: once it flashes, a thumb up to the booth, and hold it.
-  for(const r of c.side?[2,1,0]:[0,1,2])for(const i of sideSeats[c.side]){
-   const k=r*SEATS+i
-   if(c.checked.has(k))continue
-   return this.reach(c,'check',k)
-  }
-  const id=c.side?'frontUnload':'backLoad',at=station.panels[id].spot
+  // After the lock: push each vest and check the belt, then back to the
+  // ENABLE: once it flashes, hold it with a thumb up to the booth.
+  const next=crewSeats(c).find(k=>!c.checked.has(k))
+  if(next!=null)return this.reach(c,'check',next)
+  const id=c.panel,at=station.panels[id].spot
   if(dist(c,at)>.12){this.walk(c,at.x,at.z,station.panels[id].face);return}
-  if(!this.enableWanted(c.side)||this.gateCmd.some(Boolean))return
-  if(c.signal!=='clear'){c.signal='clear';this.event('thumb')}
+  if(!this.enableWanted(id)||this.gateCmd.some(Boolean))return
   this.reachPanel(c,id,'enable')
  },
  reachPanel(c,id,button){
@@ -339,6 +343,7 @@ export const platformMethods={
   c.heading=P.face
   c.action={kind:'panel',id,button,t:0,len:button==='estop'?.25:.6}
  },
+ thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
  // Press an ENABLE and keep it down.
  holdEnable(c,id){if(this.panels[id].enable)return false;c.holding=id;return this.panel(id,'enable',true)},
  seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++)if(!t.seats[r*SEATS+i].p)n++;return n},
@@ -354,11 +359,11 @@ export const platformMethods={
   const a=c.action,st=this.stationTrain
   if(a.kind==='panel'){
    // An ENABLE before every one of the attendant's seats is checked.
-   if(c.player&&a.button==='enable'&&this.enableWanted(c.side)&&!c.early){
-    const mine=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[c.side])mine.push(r*SEATS+i)
-    if(mine.some(k=>!c.checked.has(k))){c.early=true;noteConduct(this,'prematureClear','','attendant')}
+   if(c.player&&a.button==='enable'&&this.enableWanted(c.panel)&&!c.early){
+    if(crewSeats(c).some(k=>!c.checked.has(k))){c.early=true;noteConduct(this,'prematureClear','','attendant')}
    }
-   if(a.button==='enable')this.holdEnable(c,a.id);else this.panel(a.id,a.button)
+   if(a.button==='enable'){if(this.holdEnable(c,a.id)&&!c.player)this.thumb(c,'clear')}
+   else this.panel(a.id,a.button)
    return
   }
   if(a.kind==='check'&&st){
@@ -371,15 +376,15 @@ export const platformMethods={
  },
  // ---- Player attendant.
  // k for a panel: {id, button} with button 'estop', 'enable' or 'airGates'.
- // Any E-stop is in reach of anyone; ENABLE only on the attendant's own
- // side, held until releaseEnable; the air gates only from the back load
+ // Any E-stop is in reach of anyone; ENABLE only at the attendant's own
+ // panel, held until releaseEnable; the air gates only from the back load
  // panel.
  attendantAction(kind,k){
-  const c=this.crews[this.playerSide];if(!c||c.action)return false
+  const c=this.crews[this.playerCrew];if(!c||c.action)return false
   if(c.holding){if(kind==='panel'&&k.button==='enable')return true;this.releaseEnable(c)}
   if(kind==='panel'){
    const P=station.panels[k.id];if(!P||dist(c,P.spot)>1.1)return false
-   if(k.button==='enable'&&P.side!==c.side||k.button==='airGates'&&!P.airGates)return false
+   if(k.button==='enable'&&k.id!==c.panel||k.button==='airGates'&&!P.airGates)return false
    if(k.button==='airGates'&&!this.panels[k.id].airGates&&this.trains.some(t=>t.phase==='advance'))noteConduct(this,'gateMoving','','attendant')
    c.action={kind,id:k.id,button:k.button,t:0,len:k.button==='estop'?.2:.5};return true
   }
@@ -392,12 +397,11 @@ export const platformMethods={
   return false
  },
  signal(kind){
-  const c=this.crews[this.playerSide];if(!c)return
+  const c=this.crews[this.playerCrew];if(!c)return
   if(kind==='clear'&&!c.early){
-   const mine=[];for(let r=0;r<CARS;r++)for(const i of sideSeats[c.side])mine.push(r*SEATS+i)
-   if(mine.some(k=>!c.checked.has(k))){c.early=true;noteConduct(this,'prematureClear','','attendant')}
+   if(crewSeats(c).some(k=>!c.checked.has(k))){c.early=true;noteConduct(this,'prematureClear','','attendant')}
   }
-  c.signal=kind;this.event('thumb')
+  this.thumb(c,kind)
  },
  // ---- Simulated operator.
  operatorAI(dt){

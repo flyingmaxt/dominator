@@ -16,7 +16,7 @@
 // the back load panel's third operator is the AIR GATES selector for the row
 // corrals. Any E-stop holds the ride like the desk's. The ENABLEs flash only
 // once every restraint is sensed locked and are held down, not latched; with
-// one held on each side ADVANCE & DISPATCH flashes, and holding both starts
+// all four held (the rear two with a crew of two) ADVANCE & DISPATCH flashes, and holding both starts
 // the dispatch sequence. In AUTO the floor and front gate work by
 // themselves: up when a train parks, away as the first part of the dispatch
 // sequence. In MANUAL the operator works them with PLATFORM EXTEND and
@@ -49,8 +49,9 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const moving=new Set(['depart','lift','crest','drop','course','br1','br2','advance','toTable','storageIn','storageOut'])
 
 export class IronMenace{
- constructor({role='operator',faultRate=0,testCycles=0,seed}={}){
+ constructor({role='operator',faultRate=0,testCycles=0,attendants=4,seed}={}){
   this.role=role;this.faultRate=faultRate;this.testCycles=testCycles
+  this.attendants=attendants          // four, one a corner, or two at the rear panels
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
   this.cycles=0;this.riders=0;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
@@ -92,8 +93,8 @@ export class IronMenace{
  // desk quiet.
  handover(role){
   this.role=role
-  this.playerSide=role==='attendant'?0:-1
-  this.crews.forEach((c,i)=>{c.player=i===this.playerSide;c.action=null;this.releaseEnable(c)})
+  this.playerCrew=role==='attendant'?0:-1
+  this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;this.releaseEnable(c)})
   this.desk.dispatchL=this.desk.dispatchR=this.desk.hmiEnable=false;this.ai.release=null
  }
  get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()}
@@ -109,7 +110,7 @@ export class IronMenace{
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    locks:st?st.seats.map(x=>x.sensed):null,
    floorUp:this.floor>.995,floorDown:this.floor<.005,frontGate:this.frontGate,
-   estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:[...this.enables],
+   estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
    table:this.table.pos<.005?'ride':this.table.pos>.995?'storage':'moving',
    chain:this.chainOn,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
@@ -129,8 +130,14 @@ export class IronMenace{
   const st=this.stationTrain,d=this.desk
   return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&(st.seats.every(x=>x.sensed)||d.bypass&&d.mode==='manual')
  }
- // Held on each side: load, unload.
- get enables(){const ok=this.enablePermit;return [0,1].map(side=>ok&&panelIds.some(k=>station.panels[k].side===side&&this.panels[k].made))}
+ // The dispatched train until it is out of the station block: the ENABLEs and
+ // thumbs stay up until then (the player).
+ get clearing(){const t=this.trainIn('station');return !!t&&(t.phase==='depart'||t.phase==='lift')&&!this.estopIn&&!this.latched}
+ // Held at each panel. A dispatch needs all four, or with two attendants
+ // the two rear ones (the player).
+ get enablePanels(){return panelIds.filter(k=>this.crews.some(c=>c.panel===k))}
+ get enables(){const ok=this.enablePermit||this.clearing;return Object.fromEntries(panelIds.map(k=>[k,ok&&this.panels[k].made]))}
+ get allEnabled(){const en=this.enables;return this.enablePanels.every(k=>en[k])}
  get inhibits(){
   const d=this.desk,st=this.stationTrain,out=[]
   if(!d.power)out.push('CONTROL POWER OFF')
@@ -148,8 +155,7 @@ export class IronMenace{
    if(d.mode!=='auto'&&this.floor>.005)out.push(this.floor>gateShare?'PLATFORM NOT RETRACTED':'FRONT GATE NOT OPEN')
    if(!(d.bypass&&d.mode==='manual')){
     const en=this.enables
-    if(!en[0])out.push('LOAD SIDE NOT ENABLED')
-    if(!en[1])out.push('UNLOAD SIDE NOT ENABLED')
+    for(const k of this.enablePanels)if(!en[k])out.push(station.panels[k].name+' NOT ENABLED')
    }
    if(this.panels.backLoad.airGates||this.gates.some(g=>g>.02))out.push('AIR GATES OPEN')
   }
