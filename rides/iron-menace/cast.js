@@ -279,9 +279,11 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
    const h=job==='board'?1-smooth(u*1.3):smooth((u-.3)*1.5);crouch(f,t,id,(1-h)*in01,{R:low(-1,.26,.24+.62*h,.52),L:low(1,.26,.24+.62*h,.52)});return
   }
   if(job==='shut'){
-   // Along the row and back, pushing each vest down on the way in.
-   const m=f.mv,in1=a.in&&c.z<2.2,h=Math.abs(Math.sin((c.z-.31)/.62*pi)),arms=in1?{L:{hand:V(.4*size,(1.36-.3*h)/f.root.scale.y,.12),fdir:V(.75,-.35,.4),palm:V(.1,-1,0),elbow:V(.6,.1,-.7),fingers:'grip',lift:.05}}:{}
-   if(m.v>.12)gaitPose(f,m.v/30,m.v,{lean:in1?.24:.05,look:in1?.5:0,nod:in1?.25:.1,arms});else idlePose(f,t,id,{lean:.1});return
+   // At each seat the same two hands as in a check in the station: the vest
+   // down, then the belt.
+   const q=a.seat!=null&&trains[e.train]?.[a.r]?.seats[a.seat]
+   if(q){const u=a.u;crewPose(f,{seat:a.r*SEATS+a.seat,...seatHands(f,q.seat,q.turned??0,{t:u,len:1},s.evacTrain.seats[a.r*SEATS+a.seat].tug||0),reach:smooth(u/.15)*(1-smooth((u-.93)/.07)*.5),beltPull:.6*Math.max(0,Math.sin((u-.58)/.37*pi)),look:0},t);return}
+   const m=f.mv;if(m.v>.12)gaitPose(f,m.d??m.v/30,m.v,{lean:a.in?.12:.05,nod:.1,arms:{}});else idlePose(f,t,id,{lean:.1});return
   }
   if(job==='take'||job==='hang'){
    // One hand on its handle, the other under its corner.

@@ -21,7 +21,7 @@
 // The control system knows nothing of all this: its panel is switched off.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,SEATS,P,at,carS,lipS,seatZ,carBox,girth} from './track.js'
+import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth} from './track.js'
 import {stairX,deckN,footY,tread} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {route} from './walk.js'
@@ -32,6 +32,9 @@ export const charger={at:{x:5.85,y:P+1.12,z:5.235},spot:{x:5.75,z:4.93},face:0}
 export const releaseHold=1.6       // seconds RELEASE is held on the pack
 export const ridersZ={lift:3.1,brakes:3.12}   // the file walks along the handrail
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
+// Closing an emptied row, in seconds: up to seat 7, each seat (the step to it
+// included) and the way back out.
+const shut={go:.7,step:.42,seat:1.45,back:3.2},shutTime=shut.go+shut.seat*SEATS+shut.back
 const lockTime=9,rideName={lift:'on the lift',brakes:'on the brake run'}
 // Whereabouts: 0 the platform, 1 the lift, -1 the brake run, 2 the booth.
 const zone=q=>Math.abs(q.z)>3.2&&q.x>3.56?2:q.x>3.56?1:q.x<-4.5?-1:0
@@ -101,6 +104,9 @@ export const evacMethods={
  // Where a row's riders step out of it: closer to their own seats the steeper
  // the train stands.
  rowExit(t,r){const q=at(carS(t.s)[r]),d=1-.6*clamp01(q.a/(Math.PI/4)),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
+ // What they stand on along the row: the board in front of the front row; for
+ // the others the train's own floor over the track and, beside it, the deck.
+ rowFloor(t,r,z){const q=this.rowExit(t,r);return r?q.y+(footY(q.x)-q.y)*clamp01((Math.abs(z)-.85)/.45):q.y},
  // Out of the riders' way: above the row on the lift, behind it on the brakes.
  packSpot(t,r,side){return this.besideCar(t,r,this.evac?.site==='lift'?1.35:-.8,side)},
  escortSpot(t,r){
@@ -158,7 +164,7 @@ export const evacMethods={
    if(e.strap&&r!=null)return {id:'escort',spot:this.escortSpot(t,r),face:e.open!=null?Math.PI:down}
    if(e.counted){
     const q=(e.site==='lift'?[0,1,2]:[2,1,0]).find(r=>!e.shut[r])
-    if(q!=null)return {id:'shut',r:q,spot:this.besideCar(t,q,e.site==='lift'?0:.6,1,2.7),face:Math.PI,len:7.5}
+    if(q!=null)return {id:'shut',r:q,spot:this.besideCar(t,q,e.site==='lift'?0:.6,1,2.7),face:Math.PI,len:shutTime}
     if(e.board)return {id:'boardOff',spot:this.besideCar(t,0,1.25),face:Math.PI,len:2.5}
     if(e.strap)return {id:'strapOff',spot:this.besideCar(t,CARS-1,-1.3),face:Math.PI,len:3}
    }else if(r==null&&e.strap)return {id:'escort',spot:this.escortSpot(t,e.order.at(-1)),face:down}
@@ -195,16 +201,29 @@ export const evacMethods={
    for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];x.lock=false;x.checked=false;if(x.p){x.p.state='riding';x.p.unbeltAt=x.p.standAt=null}}
    this.event('packRelease');feed(this,'Row '+(r+1)+' released on the battery pack: belts open, vests up, out to the exit side one at a time.',who)
   }
-  if(job==='shut'){e.shut[r]=true;for(let i=0;i<SEATS;i++)t.seats[r*SEATS+i].lock=true}
+  if(job==='shut'){e.shut[r]=true;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];x.lock=x.buckled=true;x.tug=0}}
   if(job==='boardOff'){e.board=false;this.event('strap')}
   if(job==='strapOff'){e.strap=false;this.event('strap');feed(this,'Vests down, board and strap off. The train is clear.',who)}
  },
- // Down the emptied row and back out, pushing every vest down on the way in.
+ // Down the emptied row and back out. On the way in they stop at every seat,
+ // seat 7 to seat 1: the vest pushed down, then its belt fastened, for an
+ // empty seat that is closed gets its belt too (the player). a.seat and a.u:
+ // the seat they are at and how far they are with it.
  shutRow(c){
-  const a=c.action,t=this.evacTrain,u=clamp01(a.t/a.len),q=this.rowExit(t,a.r),from=a.from??={x:c.x,z:c.z}
-  a.in=u<.56;const k=a.in?clamp01(u/.54):1-clamp01((u-.56)/.44),z=from.z-k*(from.z+1.5),row=clamp01((2.6-z)/.35)
-  c.z=z;c.x=from.x+(q.x-from.x)*row;c.y=footY(from.x)+(q.y-footY(from.x))*row;c.heading=a.in?Math.PI:0
-  if(a.in)for(let i=0;i<SEATS;i++){const x=t.seats[a.r*SEATS+i];if(!x.lock&&z<seatZ(i)+.1){x.lock=true;x.push=1.2;this.event('tug')}}
+  const a=c.action,t=this.evacTrain,q=this.rowExit(t,a.r),from=a.from??={x:c.x,z:c.z},stand=i=>seatZ(i)+.02
+  const n=Math.floor((a.t-shut.go)/shut.seat),i=SEATS-1-n,p=(a.t-shut.go)/shut.seat-n,far=stand(0),ease=u=>u*u*(3-2*u)
+  let z;a.seat=null;a.in=i>=0
+  if(a.t<shut.go)z=from.z+(stand(SEATS-1)-from.z)*a.t/shut.go
+  else if(i>=0){
+   const u=p*shut.seat,m=n?clamp01(u/shut.step):1;z=stand(i)+(1-ease(m))*SEAT
+   if(m>=1){a.seat=i;a.u=clamp01((u-(n?shut.step:0))/(shut.seat-(n?shut.step:0)))}
+   const x=t.seats[a.r*SEATS+i]
+   if(m>=1&&!x.lock){x.lock=true;x.push=1.2;this.event('tug')}
+   if(a.u>=.62&&m>=1&&!x.buckled&&x.h>.7){x.buckled=true;this.event('belt')}
+   x.tug=m>=1&&x.buckled?Math.max(0,Math.sin((a.u-.7)/.28*Math.PI)):0
+  }else z=far+(from.z-far)*clamp01((a.t-shut.go-shut.seat*SEATS)/shut.back)
+  const row=clamp01((2.6-z)/.35)
+  c.z=z;c.x=from.x+(q.x-from.x)*row;c.y=footY(from.x)+(this.rowFloor(t,a.r,z)-footY(from.x))*row;c.heading=a.seat!=null?-Math.PI/2:a.in?Math.PI:0
  },
  // ---- The player: what is in reach of them now. by: 'op' or a crew number.
  evacNear(by){
@@ -284,7 +303,7 @@ export const evacMethods={
     if(this.time<p.standAt)continue
     x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
     const q=this.rowExit(t,r),z=ridersZ[e.site],way=e.site==='lift'?[[stairX+.4,z],[stairX-.5,2.2],[4.25,1.9],[3.5,1.9],[3.5,2.46]]:[[-6.3,z],[-5.75,2.3],[-4.5,2.24],[-4.15,2.52]]
-    Object.assign(p,{state:'evac',row:r,x:q.x,y:q.y,rowY:q.y,z:seatZ(i),heading:0,path:[[q.x,z],...way].map(([x,z])=>({x,z})),done:false,going:true,unbeltAt:null,standAt:null,nerves:e.site==='lift'&&this.random()<.07?5+5*this.random():0})
+    Object.assign(p,{state:'evac',row:r,x:q.x,y:this.rowFloor(t,r,seatZ(i)),z:seatZ(i),heading:0,path:[[q.x,z],...way].map(([x,z])=>({x,z})),done:false,going:true,unbeltAt:null,standAt:null,nerves:e.site==='lift'&&this.random()<.07?5+5*this.random():0})
     e.file.push(p);this.walkers.push(p)
    }
    if(!ahead&&!e.file.some(w=>w.row===r&&!w.done&&w.z<2.4)){e.rows[r]='off';e.open=null;feed(this,'Row '+(r+1)+' is empty.',{who:'Exit'})}
@@ -300,7 +319,9 @@ export const evacMethods={
     w.nerves-=dt;pace=0
    }
    const d=Math.min(pace*dt,Math.max(0,free));w.going=d>.2*pace*dt&&pace>0
-   stepWalk(w,1,d);w.y=w.z<2.25?w.rowY:w.rowY+(footY(w.x)-w.rowY)*clamp01((w.z-2.25)/.35)
+   // Off the row's floor onto the walkway, and on that all the way: they come
+   // back in toward the track at its end.
+   stepWalk(w,1,d);w.walkway||=w.z>=2.6;const row=w.walkway?0:this.rowFloor(t,w.row,w.z);w.y=w.walkway?footY(w.x):row+(footY(w.x)-row)*clamp01((w.z-2.25)/.35)
    if(!w.path.length){
     w.done=true;e.out++;this.evacuated++;w.state='leave';w.y=null
     const bin=this.binItems.some(b=>b.owner===w.id);w.toBin=bin

@@ -5,7 +5,9 @@ let seed=29
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const T=await import('./rides/iron-menace/track.js')
 const {newShift}=await import('./rides/iron-menace/shift.js')
-const {crewSeats,station}=await import('./rides/iron-menace/platform.js')
+const {crewSeats,station,levelAt,seatName}=await import('./rides/iron-menace/platform.js')
+const {seatZ}=await import('./rides/iron-menace/track.js')
+const {footY}=await import('./rides/iron-menace/footway.js')
 const {charger}=await import('./rides/iron-menace/evac.js')
 const {step}=await import('./rides/iron-menace/walk.js')
 const {hmiTries}=await import('./rides/iron-menace/release.js')
@@ -146,6 +148,21 @@ for(const practice of ['lift','brakes']){
   empty++;assert(run(s,400,s=>s.evac?.counted),practice+': everybody out')}
  if(practice==='lift')assert(empty)
 }
+// ---- Everybody's feet stay on something the whole way through an evacuation.
+for(const [practice,seed] of [['lift',1],['lift',7],['brakes',2],['brakes',3]]){
+ const s=newShift({role:'operator',hour:12,crowd:1.2,seed,attendants:seed%2?4:2,practice});s.role='staff';const was=new Map();let seen=0
+ const y=w=>w.y??levelAt(w.x,w.z),floor=w=>{const t=s.evacTrain;const r=!t?null:w.state==='evac'&&!w.walkway?w.row:w.action?.job==='shut'&&w.z<2.2?w.action.r:null;return r!=null&&(!r||Math.abs(w.z)<1.3||w.z>2.2)?null:(w.x>3.56||w.x<-4.5)&&Math.abs(w.z)<3.2?footY(w.x):levelAt(w.x,w.z)}
+ assert(run(s,500,s=>{for(const w of [...s.walkers,...s.crews,s.op]){const h=y(w),f=floor(w),q=was.get(w),at=`${practice} ${seed}: ${w.state??w.panel??'operator'} at ${w.x.toFixed(2)}, ${h.toFixed(2)}, ${w.z.toFixed(2)}`
+   if(f!=null)assert(Math.abs(h-f)<.25,at+' over '+f.toFixed(2));if(w.state==='evac')seen++
+   if(q)assert(Math.abs(h-q.y)<.3,at+' from '+q.y.toFixed(2));was.set(w,{y:h})}
+  return s.evac?.counted}),'counted');assert(seen>1000)
+ // Then every vest goes down under somebody's hands, seat 1 too, and its belt
+ // is fastened.
+ const t=s.evacTrain,down=new Set();assert(t.seats.every(x=>!x.p))
+ assert(run(s,120,s=>{t.seats.forEach((x,k)=>{if(x.push>0&&!down.has(k)){down.add(k);const c=s.crews.find(c=>c.action?.job==='shut'&&c.action.r===Math.floor(k/7)&&c.action.seat===k%7);assert(c&&Math.abs(c.z-seatZ(k%7))<.1,'somebody at '+seatName(k));const f=floor(c);if(f!=null)assert(Math.abs(c.y-f)<.25,'their feet on the deck at '+seatName(k)+': '+c.y.toFixed(2)+' over '+f.toFixed(2))}});return !s.evac||s.evac.shut.every(Boolean)}),'rows closed')
+ assert.equal(down.size,21,practice+' '+seed+': pushed '+[...down]);assert(t.seats.every(x=>x.lock&&x.buckled&&x.past),'down, locked and belted: '+t.seats.map(x=>x.h.toFixed(2)))
+}
+console.log('iron menace evacuations on foot ok')
 // ---- STATION STOP on an attendant panel: what moves in the station holds,
 // the rest of the ride goes on. ACKNOWLEDGE and RIDE START let it go again.
 {

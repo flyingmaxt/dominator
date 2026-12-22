@@ -319,7 +319,7 @@ Between the drop and the brake run the simulator fits one smooth curve to everyt
 - **Booth.** The wood counters and the monitor with four cameras (lift, brake run, two in the station) are the player's description. Where the cameras hang is an estimate. The panel is set into the slope of one closed enclosure (the player); its doors, latch and louvers are an estimate.
 - **Walking.** Where the operator may go, and that everything past the station's ends is closed while the ride can run, follows the player's rule that nobody is in the restricted area while the ride operates.
 
-- **Belts on empty seats.** Whenever a restraint without a rider is closed, the attendant fastens its belt too (the player). That the next guest opens it before sitting down is an assumption.
+- **Belts on empty seats.** Whenever a restraint without a rider is closed, the attendant fastens its belt too (the player), also on a train that has just been evacuated. That the next guest opens it before sitting down is an assumption.
 - **Trouble found at the train.** A knocking wheel, a vest that creeps up on a leaking cylinder, a worn or jammed buckle, a guest filming on the lift, one who goes back for a phone and one who leans over the air gate are game scenarios. So are their rates, and maintenance working on them in the station within half a minute.
 
 ### Evacuations, the battery pack and the operator's day
