@@ -8,7 +8,7 @@
 // one, on a green plate that reads DISPATCH AND ADVANCE in the lettering of
 // the operator panel (the player). The back load panel also has the AIR
 // GATES selector. Millimetres, x right, y up, z out
-// of the door, the middle of the box at panelY over the platform.
+// of the door, the middle of the box at panelAt(info) over the platform.
 //
 // From the photos: the front about twice as high as it is wide, the top
 // quarter or more of it bare, the two plates touching and equally wide, the
@@ -23,6 +23,7 @@ import {hardwareSet,light} from './hardware.js'
 import {plateColors} from './panel.js'
 
 export const panelY=1.3
+export const panelAt=info=>info.y??panelY
 const W=84,D=92,topZ=-46,plateW=62
 const layout=airGates=>airGates?{h:204,stop:-4,enable:-69,gates:47}:{h:160,stop:18,enable:-47}
 // Where a button is on a panel, in metres from the middle of its door: how
@@ -50,7 +51,7 @@ function materials(){
   gates:new T.MeshStandardMaterial({roughness:.45,metalness:.1,map:canvasTex(plateW,56,(q,w,h)=>{q.fillStyle='#17181a';q.fillRect(0,0,w,h);q.strokeStyle='#ffffff70';q.lineWidth=.7;q.strokeRect(1.6,1.6,w-3.2,h-3.2);words(q,'AIR GATES',w/2,6.6,6.4,'#f2f2ee');words(q,'CLOSE',11,15.5,5.2,'#f2f2ee');words(q,'OPEN',w-11,15.5,5.2,'#f2f2ee')})})
  }
 }
-export function makeWallPanel({airGates}){
+export function makeWallPanel({airGates,y=panelY}){
  const M=materials(),l=layout(airGates),g=new T.Group(),root=new T.Group(),near=new T.Group();g.add(root);root.scale.setScalar(.001);root.add(near)
  const add=(geo,m,x,y,z,to=root)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;to.add(o);return o}
  // The cast box, its gasket and the cover with four slotted screws.
@@ -62,7 +63,7 @@ export function makeWallPanel({airGates}){
   add(new T.CylinderGeometry(3.6,3.9,2,14).rotateX(Math.PI/2),M.steel,...at,.8,near);add(new T.BoxGeometry(5.6,.9,.5).rotateZ(x*y*.6+.3),M.seam,...at,1.8,near)
  }
  // Conduit from the bottom down the wall to the floor.
- const long=panelY*1e3-l.h/2
+ const long=y*1e3-l.h/2
  add(new T.CylinderGeometry(9,9,long,14),M.pipe,6,-l.h/2-long/2,20-D);add(new T.CylinderGeometry(14.5,14.5,15,8),M.steel,6,-l.h/2-7,20-D);add(new T.CylinderGeometry(12.4,12.4,22,16),M.pipe,6,-l.h/2-24,20-D)
  for(const y of [.35,.8])add(new RoundedBoxGeometry(52,16,22,2,3),M.pipe,6,-l.h/2-long*y,10-D)
  // The silver sticker on its right side.

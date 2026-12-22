@@ -31,7 +31,9 @@ import {foliage} from '../../engine/foliage.js'
 import {switchRoom} from './cabinets.js'
 import {room} from './power.js'
 import {fuse} from '../../engine/lod.js'
-import {makeWallPanel,panelY,pressSpot} from './wallpanels.js'
+import {everybody} from '../../engine/appearance.js'
+import {headset,headsetContext} from '../../engine/headset.js'
+import {makeWallPanel,panelAt,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
@@ -83,7 +85,7 @@ const pitLow=1.03                  // under the slab the walls stand back for th
 
 export function view(canvas){
  preloadPeopleTextures()
- const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false})
+ const renderer=new T.WebGLRenderer({canvas,context:headsetContext(canvas,{powerPreference:'high-performance'}),antialias:false,powerPreference:'high-performance',stencil:false})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0
  let quality=new URLSearchParams(location.search).get('quality')
@@ -97,6 +99,9 @@ export function view(canvas){
  const sky=new T.Mesh(new T.SphereGeometry(700,48,24),skyMaterial());sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky)
  const post=pipeline(renderer,scene,cam,{quality})
  const world=new T.Group();scene.add(world)
+ // The headset, when there is one: engine/headset.js. lod.level is how much
+ // detail there is time for on whichever picture is being drawn.
+ const vr=headset(renderer,scene),lod={get level(){return vr.on?Math.min(3,1+vr.level):post.level}}
 
  let boothLamp=null
  // ---- Materials and primitives.
@@ -295,13 +300,38 @@ export function view(canvas){
  const pitWall=2.42                    // the pit's walls under the front decks
  const openA=-3.75,openB=3.75          // the opening on the lift face
  const rearA=-3.3,rearB=3.3            // the one on the brake-run face
- const loadWall=-6.5                   // the lift face's wall ends here on the load side; the queue is open beyond
+ const loadWall=-5.9                   // the lift face's wall ends here on the load side; the queue is open beyond
  const rearWall=-5.9                   // and the brake-run face's
  const ceilM=M(0x141414,.9,.1,null),fascia=M(0x3a2418,.8,.2,null),sash=M(0xd2cfc4,.6,.1,null),plinth=M(0x8b8579,.9,0,null)
  const greenBoard=worldMapped(new T.MeshStandardMaterial({map:woodTex,color:0x9cc29c,roughness:.9}),3)
  worldMapped(wood,3)
  const winM=new T.MeshStandardMaterial({map:windowTex,roughness:.25,metalness:.2,emissive:0x405058,emissiveIntensity:.15})
  const stainM=new T.MeshStandardMaterial({map:stainedTex,roughness:.3,metalness:.1,emissive:0xffffff,emissiveMap:stainedTex,emissiveIntensity:.08}),stainSash=M(0x57463a,.7,.2,null)
+ // The panes of the alcove windows, top row first, seen from inside with the
+ // track to the right: what is left of the paint, and how bright the daylight
+ // stands in the middle (the player's photograph).
+ const panePaint=canvasTex(640,672,(c,w,h)=>{
+  const [grey,blue,amber,lilac,pale]=['150,146,142','44,88,186','206,136,16','162,146,146','186,192,166']
+  const panes=[[[grey,.5,blue],[lilac,.35],[blue,.6,'96,140,214'],[grey,.9,amber],[pale,1]],
+   [[grey,.4],[lilac,.4,amber],[grey,.75],[pale,.95],[pale,1]],
+   [[grey,.4],[lilac,.35],[pale,.7,blue],[pale,.75],[pale,1]],
+   [[grey,.4,amber],[lilac,.4],[pale,.55],[pale,.6],[pale,.6,blue]]]
+  panes.forEach((row,j)=>row.forEach(([base,lit,edge],i)=>{
+   const x=i*w/5,y=j*h/4,pw=w/5,ph=h/4
+   c.save();c.beginPath();c.rect(x,y,pw,ph);c.clip()
+   c.fillStyle=`rgb(${base})`;c.fillRect(x,y,pw,ph)
+   // Runs down the old paint.
+   for(let k=0;k<16;k++){const v=rnd()<.5?'255,252,244':'96,88,84';c.fillStyle=`rgba(${v},${.04+rnd()*.12})`;c.fillRect(x+rnd()*pw,y,1+rnd()*5,ph)}
+   if(edge)for(let k=0;k<90;k++){const a=rnd()*pi*2,f=.82+rnd()*.34,q=3+rnd()*12;c.fillStyle=`rgba(${edge},${.35+rnd()*.5})`;c.beginPath();c.ellipse(x+pw/2+Math.cos(a)*pw/2*f*1.12,y+ph/2+Math.sin(a)*ph/2*f*1.12,q,q*1.3,rnd()*3,0,pi*2);c.fill()}
+   // Daylight where it has come away.
+   const n=lit*lit*46|0;for(let k=0;k<n;k++){const a=rnd()*pi*2,f=Math.sqrt(rnd())*(.35+.55*lit),q=6+rnd()*17;c.fillStyle=`rgba(255,255,252,${.05+lit*.17})`;c.beginPath();c.ellipse(x+pw/2+Math.cos(a)*pw/2*f,y+ph/2+Math.sin(a)*ph/2*f,q,q*(1+rnd()*.7),rnd()*3,0,pi*2);c.fill()}
+   for(let k=0;k<14;k++){c.fillStyle=`rgba(70,62,56,${.06+rnd()*.16})`;const e=rnd()*4|0,r=rnd();c.beginPath();c.ellipse(x+(e<2?r*pw:e===2?0:pw),y+(e>1?r*ph:e?0:ph),3+rnd()*12,2+rnd()*8,rnd()*3,0,pi*2);c.fill()}
+   c.restore()
+  }))
+ })
+ const paneIn=new T.MeshStandardMaterial({map:panePaint,roughness:.35,metalness:.05,emissive:0xffffff,emissiveMap:panePaint,emissiveIntensity:.4})
+ const paneOut=new T.MeshStandardMaterial({map:panePaint,color:0xb9bcc0,roughness:.3,metalness:.1,emissive:0xffffff,emissiveMap:panePaint,emissiveIntensity:.06})
+ const sashM=M(0x3b1f1b,.6,.25,null),boardM=M(0x5c5540,.85,.05,null)
  const corrM=worldMapped(new T.MeshStandardMaterial({map:rustWhite,roughness:.72,metalness:.2}),2.1)
  const greenM=worldMapped(new T.MeshStandardMaterial({map:greenCorr,roughness:.6,metalness:.3}),1.5)
  const rustM=worldMapped(new T.MeshStandardMaterial({map:rustRoof,roughness:.8,metalness:.2}),2.1)
@@ -321,6 +351,23 @@ export function view(canvas){
   bar((a0+a1)/2,y0,a1-a0+.08);bar((a0+a1)/2,y1,a1-a0+.08)
   for(let i=0;i<=n;i++)bar(a0+i*w,(y0+y1)/2,y1-y0,true)
  }
+ // The window in each alcove of the load side, after the player's photograph:
+ // five panes by four in brown steel, the outer columns set off by heavier
+ // bars, the old glass painted over and flaking from the middle of the panes.
+ function sashWindow(g,c,a0,a1,y0,y1,inside){
+  const w=a1-a0,h=y1-y0,m=(a0+a1)/2,my=(y0+y1)/2
+  for(const s of [-1,1]){
+   const geo=new T.PlaneGeometry(w,h),own=s===inside
+   // Both faces show the same panes.
+   if(!own){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i))}
+   const p=new T.Mesh(geo,own?paneIn:paneOut);p.position.set(c+s*.02,my,m);p.rotation.y=s*pi/2;g.add(p)
+  }
+  const up=(z,t,d)=>B(g,sashM,c,my,z,d,h,t),over=(y,t,d)=>B(g,sashM,c,y,m,d,t,w)
+  for(let i=0;i<=5;i++)up(a0+w*i/5,i%5===0?.055:i===1||i===4?.05:.02,i%5===0?.17:i===1||i===4?.09:.07)
+  for(let j=0;j<=4;j++)over(y0+h*j/4,j%4===0?.055:.02,j%4===0?.17:.065)
+  // The boards round it on the inside.
+  const x=c+inside*.095,b=.1;for(const z of [a0-b/2-.02,a1+b/2+.02])B(g,boardM,x,my,z,.03,h+2*b+.04,b);for(const y of [y0-b/2-.02,y1+b/2+.02])B(g,boardM,x,y,m,.03,b,w+.04)
+ }
  function wall(g,alongX,c,a0,a1,y0,y1,holes=[],m=wood,t=.12){
   const part=(p,q,u,v)=>alongX?wallPart(g,m,(p+q)/2,(u+v)/2,c,q-p,v-u,t):wallPart(g,m,c,(u+v)/2,(p+q)/2,t,v-u,q-p)
   let a=a0
@@ -328,7 +375,8 @@ export function view(canvas){
    if(h.a0>a+.01)part(a,h.a0,y0,y1)
    if(h.y0>y0+.01)part(h.a0,h.a1,y0,h.y0)
    if(h.y1<y1-.01)part(h.a0,h.a1,h.y1,y1)
-   if(h.win)windowPanes(g,alongX,c,h.a0,h.a1,h.y0,h.y1,h.stain?stainM:winM,h.stain?stainSash:sash)
+   if(h.inside)sashWindow(g,c,h.a0,h.a1,h.y0,h.y1,h.inside)
+   else if(h.win)windowPanes(g,alongX,c,h.a0,h.a1,h.y0,h.y1,h.stain?stainM:winM,h.stain?stainSash:sash)
    a=h.a1
   }
   if(a1>a+.01)part(a,a1,y0,y1)
@@ -400,7 +448,7 @@ export function view(canvas){
   const frame=new T.Group();g.add(frame)
   const tieY=head+.12
   // The column in front of the booth carries the front unload panel.
-  for(const [x,z,h] of [[sx0+.19,rearA-.17,headR],[sx0+.19,rearB+.17,headR],[sx0+.1,sz0+.1,headR],[sx0+.1,rearWall,headR],[sx0+.1,sz1-.1,headR],[sx1-.1,openA-.1,head],[line,openB+.1,head],[sx1-.1,sz0+.1,head],[sx1-.1,loadWall,head],[3.4,sz1-.14,head]])B(frame,steelRed,x,(deckTop+h)/2+.08,z,.2,h-deckTop+.16,.2)
+  for(const [x,z,h] of [[sx0+.19,rearA-.17,headR],[sx0+.19,rearB+.17,headR],[sx0+.1,sz0+.1,headR],[sx0+.1,rearWall,headR],[sx0+.1,sz1-.1,headR],[line,openB+.1,head],[sx1-.1,sz0+.1,head],[sx1-.1,loadWall,head],[3.4,sz1-.14,head]])B(frame,steelRed,x,(deckTop+h)/2+.08,z,.2,h-deckTop+.16,.2)
   B(frame,steelRed,mx,(deckTop+tieY)/2,sz0+.1,.2,tieY-deckTop,.2)
   B(frame,steelRed,sx0+.1,headR+.18,(sz0+sz1)/2,.16,.36,sz1-sz0);B(frame,steelRed,line,head+.13,(sz0+sz1)/2,.2,.26,sz1-sz0)
   B(frame,steelRed,mx,tieY,(sz0+sz1)/2,.14,.18,sz1-sz0)
@@ -447,13 +495,14 @@ export function view(canvas){
   // (HEYCHtg8K3o), the queue's way in at the load corner.
   // The load corner is open under the eave, posts and rails round the top
   // of the queue's stairs (HEYCHtg8K3o sd3, J1QJ0syxH4E sd3).
+  const win=station.window,winAt=a1=>({a0:a1-win.w,a1,y0:deckTop+win.y0,y1:deckTop+win.y1}),rearWin=winAt(station.panels.backLoad.at.z+.11),frontWin=winAt(station.panels.frontLoad.at.z+.11)
   wall(g,false,sx0,sz0,sz1,deckTop,eave,[
    {a0:rearA,a1:rearB,y0:deckTop,y1:headR},
    {a0:sz0+.1,a1:rearWall,y0:deckTop,y1:headR},
-   {a0:-5.6,a1:-3.85,y0:deckTop+1.1,y1:deckTop+2.45,win:true,stain:true},
+   {...rearWin,inside:1},
    {a0:3.95,a1:5.95,y0:deckTop+1.33,y1:deckTop+2.55,win:true,stain:true}],corrM)
   // Inside, the same green sheet as the exit wall.
-  for(const [a,b,hole] of [[rearWall,rearA,{a0:-5.6,a1:-3.85,y0:deckTop+1.1,y1:deckTop+2.45}],[rearB,wz,{a0:3.95,a1:5.95,y0:deckTop+1.33,y1:deckTop+2.55}]])wall(g,false,sx0+.075,a,b,deckTop,headR,[hole],greenM,.03)
+  for(const [a,b,hole] of [[rearWall,rearA,rearWin],[rearB,wz,{a0:3.95,a1:5.95,y0:deckTop+1.33,y1:deckTop+2.55}]])wall(g,false,sx0+.075,a,b,deckTop,headR,[hole],greenM,.03)
   // The red lintel beam right across under the eave, and the short panels of
   // rusty red rail either side where the deck meets the platform.
   B(g,steelRed,sx0-.12,headR+.17,(sz0+sz1)/2,.2,.36,sz1-sz0+.1)
@@ -467,9 +516,15 @@ export function view(canvas){
   // inside (J1QJ0syxH4E, f60X7NhdKTY), the queue lanes open behind posts and
   // rails, the booth and the exit passage on the exit side.
   wall(g,false,sx1,sz0,openA,deckTop,eave,[
-   {a0:-5.1,a1:-4.25,y0:deckTop+1.2,y1:deckTop+2.6,win:true,stain:true},
+   {...frontWin,inside:-1},
    {a0:sz0+.15,a1:loadWall,y0:deckTop+.1,y1:head}],corrM)
-  wall(g,false,sx1-.075,loadWall,openA,deckTop,head,[{a0:-5.1,a1:-4.25,y0:deckTop+1.2,y1:deckTop+2.6}],greenM,.03)
+  wall(g,false,sx1-.075,loadWall,openA,deckTop,head,[frontWin],greenM,.03)
+  // A pale trim closes the wall at the opening; a red brace comes down on it
+  // from the roof (the player's photograph).
+  B(g,M(0xb9cdb4,.6,.1,null),sx1-.03,(deckTop+head)/2,openA-.02,.2,head-deckTop,.07)
+  beam(g,steelRed,[sx1-.12,deckTop+2.46,-3.95],[sx1-1.05,head+.06,-3.95],.09,.06)
+  // The small plate on the wall under the window; it cannot be read.
+  {const o=new T.Mesh(new T.PlaneGeometry(.11,.075),new T.MeshStandardMaterial({roughness:.6,map:canvasTex(88,60,(c,w,h)=>{c.fillStyle='#e6e1d8';c.fillRect(0,0,w,h);c.fillStyle='#b3201c';c.fillRect(20,12,48,12);c.fillRect(14,34,60,12)})}));o.position.set(sx1-.092,deckTop+.94,-4.7);o.rotation.y=-pi/2;g.add(o)}
   for(const z of [loadWall-.02,-7.85])B(g,fascia,sx1,(deckTop+head)/2,z,.14,head-deckTop,.14)
   {const rl=M(0x6b4a30,.8,.05,null);for(const h of [.5,1.02])beam(g,rl,[sx1,deckTop+h,sz0+.1],[sx1,deckTop+h,loadWall],.06,.08)}
   wall(g,false,line,openA,sz1,head+.2,eave)
@@ -615,13 +670,20 @@ export function view(canvas){
   }
   // The fence along the platform between corrals.
   const xs=[...Array(CARS).keys()].map(r=>station.gate(r)).sort((a,b)=>a-b)
-  // At the rear it comes back at an angle to the opening's post; ahead of
-  // the front row's gate it runs on past the front gate's drum and then back
-  // to the front wall, which leaves room for the attendant at the panel.
-  const hw=station.gateW/2,bend=[3.17,station.gateZ]
-  fence(xs[0]-hw,station.gateZ,sx0+.2,rearA-.25,.95)
-  xs.forEach((x,i)=>{const b=i<xs.length-1?xs[i+1]-hw:bend[0];fence(x+hw,station.gateZ,b,station.gateZ,1)})
-  fence(...bend,sx1-.12,-4.8,1.4)
+  // Past the front row's gate its queue's fence runs straight back (the
+  // player's photograph), as the divider behind the rear row's gate does.
+  // That leaves the attendants an alcove at either end, open across a red
+  // line, a rubber mat in it.
+  const hw=station.gateW/2,endX=xs[CARS-1]+hw
+  xs.slice(0,-1).forEach((x,i)=>fence(x+hw,station.gateZ,xs[i+1]-hw,station.gateZ,1))
+  fence(endX,station.gateZ,endX,station.cornerZ,1.25)
+  {
+   const lineM=M(0xb8262a,.75,0,null),yellow=M(0xd9a520,.75,0,null),mat=M(0x1c1d1e,.95,0,null)
+   const line=(m,xa,za,xb,zb,w)=>{B(g,m,(xa+xb)/2,P+.004,(za+zb)/2,Math.hypot(xb-xa,zb-za),.004,w,{shadow:false}).rotation.y=-Math.atan2(zb-za,xb-xa)}
+   line(lineM,endX+.05,station.gateZ+.02,sx1-.1,openA-.03,.05);line(lineM,xs[0]-hw-.05,station.gateZ+.02,sx0+.3,rearA-.2,.05)
+   line(yellow,xs[0]-hw+.05,station.waitZ,endX-.05,station.waitZ,.06)
+   for(const [x,z,a] of [[3.53,-4.42,.1],[-2.58,-4.12,-.06]])B(g,mat,x,P+.007,z,.74,.012,.78,{shadow:false}).rotation.y=a
+  }
   // The walkway behind the corrals and the two queue lanes: the head is at
   // the rear end of the inner lane.
   const [l0,l1]=station.lanes,[qr,qf]=station.laneX
@@ -1028,7 +1090,7 @@ export function view(canvas){
  const panelParts={},small=[]
  for(const [id,P0] of Object.entries(station.panels)){
   const q=panelParts[id]=makeWallPanel(P0)
-  q.g.position.set(P0.at.x,P+panelY,P0.at.z);q.g.rotation.y=id.startsWith('front')?-pi/2:pi/2
+  q.g.position.set(P0.at.x,P+panelAt(P0),P0.at.z);q.g.rotation.y=id.startsWith('front')?-pi/2:pi/2
   stationGroup.add(q.g);small.push({g:q.near,within:18})
  }
  // ---- The train check screen, high at the back of the exit side above its
@@ -1135,7 +1197,7 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const cast=makeCast({world,cam,post,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
+ const cast=makeCast({world,cam,post:lod,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  // ---- What an evacuation needs: evacgear.js.
  const gear=makeEvacGear({world,M,cam,canvasTex})
  // ---- The LOCKOUT switches and what hangs on them: lockgear.js.
@@ -1146,13 +1208,14 @@ export function view(canvas){
  const look={yaw:0,pitch:0,dist:1}
  let mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=3,steady=false,followTrain=0
  function resize(){
+  if(vr.on){width=0;return}
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w===width&&h===height&&lastScale===post.scale())return
   lastScale=post.scale();width=w;height=h
   const ratio=post.scale()*Math.min(1.75,devicePixelRatio,Math.sqrt(1700000/(w*h)))
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h;cam.updateProjectionMatrix()
  }
- const tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
+ const tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1),seatQ=new T.Quaternion(),tilted=new T.Quaternion()
  function carMatrix(t,k){
   const s=carS(t.s)[k],a=frame(s-1).p,b=frame(s+1).p,{p,u}=frame(s)
   X.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();Y.set(...u);Z.crossVectors(X,Y).normalize();Y.crossVectors(Z,X)
@@ -1217,6 +1280,7 @@ export function view(canvas){
    const eye=V(seatX+.15,seatY+1.69,seatZ(seatPick)).applyMatrix4(m)
    const fwd=X.clone(),upv=Y.clone()
    const dir=fwd.clone().applyAxisAngle(upv,look.yaw).applyAxisAngle(Z,look.pitch+.08)
+   seatQ.setFromAxisAngle(up,look.yaw).premultiply(tilted.setFromRotationMatrix(tmpM.makeBasis(Z,Y,X.clone().negate())))
    cam.position.copy(eye);cam.up.copy(upv);cam.lookAt(eye.clone().add(dir));cam.fov=84*look.dist**.3
    cam.updateProjectionMatrix();return
   }else{
@@ -1230,7 +1294,7 @@ export function view(canvas){
  }
 
  // ---- Drawing.
- let doorOpen=0,shadowDue=false,shadowMode=''
+ let snapAt=0,doorOpen=0,shadowDue=false,shadowMode=''
  const focus=V(),ridgeTop=building.ridge
  let adapt=1
  function draw(s,role,ui={}){
@@ -1238,6 +1302,7 @@ export function view(canvas){
   const now=performance.now(),ms=now-last;last=now
   const t=s.time
   camera(s,role)
+  if(vr.on)vr.follow(cam,mode==='pov'&&!debugCam.free?seatQ:null)
   // The eye opens up under the station roof, as the cameras do.
   {
    const c=cam.position,d=Math.max(building.x0-3.5-c.x,c.x-building.x1-3,building.z0-c.z,c.z-building.z1,c.y-ridgeTop,0),want=1+(mode==='booth'?.35:.8)*Math.max(0,1-d/3)
@@ -1278,7 +1343,7 @@ export function view(canvas){
   // Gates.
   gates.forEach((g,i)=>g.rotation.y=-smooth(s.gates[i])*1.5)
   // Trains.
-  const detail=[1,1.2,1.5,1.85][post.level]
+  const detail=[1,1.2,1.5,1.85][lod.level]
   cast.begin()
   s.trains.forEach((tr,ti)=>{
    const cars=trains[ti],off=trainOffset(s,tr),busy=cast.busy(s,tr)
@@ -1328,7 +1393,7 @@ export function view(canvas){
   // Cubbies: guests' bags.
   bags.forEach(m=>{m.visible=false})
   {const n=[0,0,0];for(const b of s.binItems){const r=b.row??0,k=n[r]++;if(k<8)bags[cubbySlots.findIndex((q,i)=>q.row===r&&i%8===k)].visible=true}}
-  panel.update(s,ui);cctv.update(s,mode);locks.update(s,cam,ms)
+  panel.update(s,ui);if(!vr.on||vr.turn===1)cctv.update(s,vr.on?150+100*vr.level:0);locks.update(s,cam,ms)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='follow'||mode==='hold'||mode==='lift'
   if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(p[0],Math.max(6,p[1]*.6),p[2]),62)}
@@ -1336,17 +1401,25 @@ export function view(canvas){
   sun.position.copy(sun.target.position).addScaledVector(sunlight,160)
   // The sun's shadows every second frame, unless the view itself is racing
   // along or has just changed.
-  shadowDue=mode!==shadowMode||mode==='follow'||mode==='pov'||steady||!shadowDue;shadowMode=mode
+  shadowDue=mode!==shadowMode||(vr.on?vr.turn===0:mode==='follow'||mode==='pov'||steady||!shadowDue);shadowMode=mode
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=shadowDue
   // Buttons and engraving nobody could make out from here.
   for(const q of small)q.g.visible=cam.position.distanceTo(q.g.getWorldPosition(focus))<q.within
-  post.render(ms,now/1000)
+  if(vr.on){vr.aim(cam,ui.aim?.text??'',sight(ui.aim?.kind));vr.render()}else post.render(ms,now/1000)
  }
  // Bags in the cubbies, one per stored item.
  const bags=cubbySlots.map((q,i)=>{
   const m=new T.Mesh(new RoundedBoxGeometry(.26,.18,.22,2,.04),M([0x283a5a,0x5a2830,0x2f4a2a,0x4a3a28,0x222222][i%5],.8,.05,null))
   m.position.set(q.x,q.y+.1,q.z);m.visible=false;stationGroup.add(m);return m
  })
+ // Metres along the view to the plane of a flat thing.
+ const gaze=V(),flatN=V()
+ function planeAt(o){
+  o.getWorldPosition(focus);flatN.set(0,0,1).transformDirection(o.matrixWorld);cam.getWorldDirection(gaze)
+  const k=gaze.dot(flatN),d=k?focus.sub(cam.position).dot(flatN)/k:1;return d>.15&&d<4?d:1
+ }
+ // How far away what stands in the middle of the view is.
+ const sight=kind=>kind==='desk'?planeAt(panel.root):kind==='cctv'?planeAt(cctv.head):['wall','cabinet','lock'].includes(kind)?.62:1.6
  // Pointer picking for the attendant: the nearest gate or seat on screen.
  const proj=V()
  function pickPlatform(s,nx,ny){
@@ -1361,7 +1434,7 @@ export function view(canvas){
    if(d<bd){bd=d;best=hit}
   }
   for(const [id,P0] of Object.entries(station.panels)){
-   const out=id.startsWith('front')?-1:1,b=k=>{const q=pressSpot(P0,k);return [P0.at.x+out*q.z,P+panelY+q.y,P0.at.z]}
+   const out=id.startsWith('front')?-1:1,b=k=>{const q=pressSpot(P0,k);return [P0.at.x+out*q.z,P+panelAt(P0)+q.y,P0.at.z]}
    for(const button of ['estop','stationStop'])tryAt(...b(button),{kind:'panel',k:{id,button}})
    if(id===me.panel)tryAt(...b('enable'),{kind:'panel',k:{id,button:'enable'}})
    if(P0.airGates&&id===me.panel)tryAt(...b('airGates'),{kind:'panel',k:{id,button:'airGates'}})
@@ -1380,7 +1453,12 @@ export function view(canvas){
   draw,cam,renderer,panel,
   setMode(m){mode=m;look.yaw=look.pitch=0;look.dist=1},
   get mode(){return mode},
-  get heading(){return look.heading??0},
+  get heading(){return vr.on?vr.heading:look.heading??0},
+  vr,
+  // The body turned by so much (left is positive), for a headset.
+  turn(a){look.yaw+=a},
+  // Its shaders, before the first frame.
+  warm:async()=>{await everybody();await vr.warm(cam)},
   walk:{stairX:tw.stairX,stairY:tw.stairY},
   setSeat(i){seatPick=i},
   setTrain(i){followTrain=i},
@@ -1389,6 +1467,7 @@ export function view(canvas){
   drag(dx,dy){const k=look.fov?cam.fov/look.fov:1;look.yaw-=dx*.004*k;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-dy*.003*k))},
   // Toward the pointer (nx, ny from -1 to 1): what is under it stays there.
   zoom(k,nx=0,ny=0){
+   if(vr.on&&look.fov)return
    const was=look.dist;look.dist=Math.max(look.fov?.01:.07,Math.min(2.5,was*k))
    if(!look.fov)return
    // The pointer's ray at the old zoom, then the heading and tilt that put it
@@ -1400,16 +1479,24 @@ export function view(canvas){
    const turn=Math.atan2(Math.sin(y1-y),Math.cos(y1-y));look.yaw+=turn;look.heading+=turn
   },
   // The eyes toward a point, a share k of the way there; returns what is left.
+  // In a headset the head does that: only the body turns, at once, and only
+  // for something well to the side.
   face(p,k){
+   const dx=p.x-cam.position.x,dz=p.z-cam.position.z
+   if(vr.on){
+    const a=Math.atan2(dx,dz)-vr.heading,d=Math.atan2(Math.sin(a),Math.cos(a)),now=performance.now()
+    if(Math.abs(d)>.8&&now-snapAt>900){snapAt=now;look.yaw+=Math.round(d/(pi/6))*pi/6}
+    return 0
+   }
    if(!look.fov)return 0
-   const dx=p.x-cam.position.x,dz=p.z-cam.position.z,y=Math.atan2(dx,dz)-look.heading,d=Math.atan2(Math.sin(y),Math.cos(y)),h=Math.atan2(p.y-cam.position.y,Math.hypot(dx,dz))-look.tilt
+   const y=Math.atan2(dx,dz)-look.heading,d=Math.atan2(Math.sin(y),Math.cos(y)),h=Math.atan2(p.y-cam.position.y,Math.hypot(dx,dz))-look.tilt
    look.yaw+=d*k;look.heading+=d*k;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch+h*k));look.tilt+=h*k
    return Math.abs(d)*(1-k)
   },
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
   // The desk under the pointer (operator, booth view).
-  pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
+  pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page,vr.on)},
   // The operator of a maintenance panel under the pointer.
   pickCabinet(nx,ny){return mode==='power'||mode==='booth'?cabs.pick(nx,ny,cam):null},
   // The LOCKOUT switches and their holders.

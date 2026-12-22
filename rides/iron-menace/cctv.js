@@ -118,7 +118,8 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   osdTex.needsUpdate=true
  }
  const seen=V(),from=V()
- function update(s,mode){
+ // slow: milliseconds between pictures in a headset, 0 on the flat screen.
+ function update(s,slow=0){
   // In an evacuation the PANEL POWER key goes along in the operator's pocket.
   for(const id in keys)keys[id].visible=!s.desk.keys[id]&&!(id==='panelPower'&&s.evac)
   // Only while someone is close enough to read it and looking its way.
@@ -129,14 +130,15 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   const lost=s.gremlins?.camera?s.gremlins.camera.n:-1
   captions(s,lost)
   const now=performance.now();if(now<next)return
-  next=now+(full<0?55:90)
+  next=now+(slow||(full<0?55:90))
   let f=full<0?feeds[turn++%4]:feeds[full];if(f.i===lost)return
   lens.position.copy(f.eye);lens.lookAt(f.aim);lens.fov=f.fov;lens.updateProjectionMatrix()
   sky.position.copy(lens.position)
+  const xr=renderer.xr.enabled;renderer.xr.enabled=false
   const auto=renderer.shadowMap.autoUpdate,due=renderer.shadowMap.needsUpdate,was=renderer.getRenderTarget(),hide=[head,g.userData.consoleTop].filter(o=>o?.visible)
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false
   for(const o of hide)o.visible=false
-  renderer.setRenderTarget(f.target);renderer.render(scene,lens);renderer.setRenderTarget(was)
+  renderer.setRenderTarget(f.target);renderer.render(scene,lens);renderer.setRenderTarget(was);renderer.xr.enabled=xr
   for(const o of hide)o.visible=true
   renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=due
   sky.position.copy(cam.position)
@@ -163,5 +165,5 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
   const o=new T.Group();o.position.copy(c.eye);o.lookAt(c.aim);world.add(o)
   const b=new T.Mesh(new T.CylinderGeometry(.045,.045,.2,14),M(0xe4e5e2,.45,.1,null));b.rotation.x=Math.PI/2;b.position.z=-.16;o.add(b);B(o,0xe4e5e2,0,.055,-.12,.11,.012,.26)
  }
- return {update,pick,pickThing,toggle,cams,micTop}
+ return {head,update,pick,pickThing,toggle,cams,micTop}
 }

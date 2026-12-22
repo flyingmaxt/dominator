@@ -149,12 +149,18 @@ export function makePanel(){
  const ray=new T.Raycaster()
  // The control (or HMI touch) under a point: x, y in normalised device
  // coordinates of the given camera (the studio camera by default).
- function pick(x,y,camera,page=0){
+ // near: also the button closest to that point of the screen, for a mark
+ // steered with the head.
+ function pick(x,y,camera,page=0,near=false){
   const hit=()=>{
    ray.setFromCamera(new T.Vector2(x,y),camera||cam)
    const h=ray.intersectObject(root,true)[0]
    if(!h)return null
-   if(h.object===tab.screen)return hmiHit(h.uv.x,1-h.uv.y,page)
+   if(h.object===tab.screen){
+    const u=h.uv.x,w=1-h.uv.y;let q=hmiHit(u,w,page)
+    if(near)for(let r=.012;!q&&r<.05;r+=.012)for(let k=0;!q&&k<12;k++)q=hmiHit(u+r*Math.sin(k*Math.PI/6),w+r*1.5*Math.cos(k*Math.PI/6),page)
+    return q
+   }
    for(let p=h.object;p;p=p.parent)if(p.userData.control)return p.userData.control
    if(h.object!==plate&&!h.object.userData.fixed)return null
    // The plate and the fixed parts: the control standing nearest.

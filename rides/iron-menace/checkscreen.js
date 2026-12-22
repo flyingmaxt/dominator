@@ -4,7 +4,8 @@
 // numbers. A seat is filled green as soon as its restraint is down past
 // minimum verify, whether or not the booth has locked it yet (the lock only
 // holds it there), and has been open since the train was released (cycled);
-// otherwise it is a white outline. Straightened out, the
+// otherwise it is a white outline. All seats go blank the moment the train is
+// dispatched, not when it is out of the station (the player). Straightened out, the
 // photograph gives the positions below as shares of the screen, and its
 // lettering a screen about 4:3; the lines inside an open seat's outline are
 // only a blur in it, so those, and what the screen shows with no train in,
@@ -36,12 +37,12 @@ function seat(c,x,y,w,h,down){
  c.beginPath();c.moveTo(x-w*.27,y+h*.55);c.lineTo(x+w*.27,y+h*.55);c.moveTo(x-w*.33,y+h*.7);c.lineTo(x+w*.33,y+h*.7);c.moveTo(l+w*.05,y+h*.84);c.lineTo(r-w*.05,y+h*.84);c.moveTo(x,y+h*.7);c.lineTo(x,y+h*.84);c.stroke()
 }
 export function drawCheck(c,W,H,s){
- const st=s.stationTrain
+ const st=s.stationTrain,gone=!st||!!s.sequence||st.phase!=='station'
  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3a3d68');g.addColorStop(1,'#3a4e6c');c.fillStyle=g;c.fillRect(0,0,W,H)
  c.fillStyle='#ffffff';c.textBaseline='middle'
  const text=(t,x,y,size,align='center',max)=>{c.font='bold '+size*H+'px Arial';c.textAlign=align;c.fillText(t,x*W,y*H,max*W||undefined)}
  text('Train ID: '+(st?st.id+1:''),.34,.105,.058,'left')
  text(clock(st&&s.parkedAt!=null?Math.max(0,s.time-s.parkedAt):0),.306,.372,.18,'right',.27)
  for(let i=0;i<SEATS;i++)text(String(i+1),cell.x+i*cell.dx,.222,.05)
- for(let r=0;r<CARS;r++)for(let i=0;i<SEATS;i++)seat(c,(cell.x+i*cell.dx)*W,cell.y[r]*H,cell.w*W,cell.h*H,!!st&&st.seats[r*SEATS+i].past&&st.seats[r*SEATS+i].cycled)
+ for(let r=0;r<CARS;r++)for(let i=0;i<SEATS;i++)seat(c,(cell.x+i*cell.dx)*W,cell.y[r]*H,cell.w*W,cell.h*H,!gone&&st.seats[r*SEATS+i].past&&st.seats[r*SEATS+i].cycled)
 }

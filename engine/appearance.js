@@ -15,6 +15,10 @@ function warm(){
  const next=[14,15,...portraits.keys()].find(k=>portraits[k]&&!shapes[k])
  if(next!=null){shape(next);setTimeout(warm,60)}
 }
+// The rest of them now, for a view that cannot do with a pause later on (a headset).
+export async function everybody(){
+ for(const k of portraits.keys())if(portraits[k]&&!shapes[k]){shape(k);await new Promise(r=>setTimeout(r))}
+}
 function model(k){
  if(models[k])return models[k]
  const v=portraits[k],geometry=shape(k)

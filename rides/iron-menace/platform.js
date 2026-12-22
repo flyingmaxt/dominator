@@ -46,6 +46,13 @@ export const station={
  // (the player), so every car has to stop right over its own.
  contact:r=>rowOffset(r)-.13,contactZ:1.15,
  gateZ:-3.97,cornerZ:-6.4,walkZ:-6.8,   // load side: air gates, corral back, walkway behind
+ // The two corners of the load side (the player's photograph of the front
+ // one): the fence of the end row's queue runs straight back from its gate,
+ // and between it and the end wall is a little alcove, open to the platform
+ // across a red line, with a rubber mat and the panel under the window. The
+ // window ends .11 m past the middle of the panel, track side. Guests keep
+ // behind a yellow line in their queue.
+ window:{w:1.46,y0:1.25,y1:2.77},waitZ:-4.42,
  // The last of the queue: two lanes inside the load side, up the stairs at
  // the rear corner, forward along the outer one and back along the inner.
  lanes:[-7.4,-8.3],laneX:[-2.55,3.35],
@@ -78,11 +85,11 @@ export const station={
  // The attendant panels, one on the wall in each corner of the station (the
  // player): an Allen-Bradley 800T red mushroom E-stop over a green
  // illuminated mushroom ENABLE; the back load panel also carries the AIR
- // GATES switch. Two show in the stills: on the front wall of the load side
- // beside the green door (J1QJ0syxH4E sd1) and on the red column in front of
- // the booth's corner (WCkLjKc522o). The back unload one is between the last
+ // GATES switch. The two on the load side hang under the track-side end of
+ // the window in their alcove (the player's photograph), the front unload
+ // one on the red column in front of the booth's corner (WCkLjKc522o). The back unload one is between the last
  // cubby and the opening (the player's picture). at: the box on the
- // wall; spot: where an attendant stands to reach it; face: their heading
+ // wall and y its height, if not the usual one; spot: where an attendant stands to reach it; face: their heading
  // at the buttons; watch: how they stand the rest of the time (the player):
  // the rear pair toward the operator's panel so the booth can see them, the
  // front pair toward the back of the station. post: where the front load
@@ -90,8 +97,8 @@ export const station={
  // byDoor: where the front unload attendant steps when the operator comes
  // through the booth's door behind them.
  panels:{
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:4.125,z:-3.98},spot:{x:3.55,z:-3.75},face:Math.PI/2,watch:-.9},
-  backLoad:{side:0,name:'BACK LOAD',at:{x:-3.035,z:-3.5},spot:{x:-2.46,z:-3.34},face:-Math.PI/2,watch:.72,airGates:true},
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:4.118,z:-4.12},y:1,spot:{x:3.55,z:-4.2},face:Math.PI/2,watch:-.9},
+  backLoad:{side:0,name:'BACK LOAD',at:{x:-3.168,z:-3.82},y:1,spot:{x:-2.6,z:-3.9},face:-Math.PI/2,watch:.72,airGates:true},
   frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.555,z:3.85},spot:{x:3,z:3.9},byDoor:{x:2.6,z:3.2},face:Math.PI/2,watch:-2.24},
   backUnload:{side:1,name:'BACK UNLOAD',at:{x:-3.035,z:4.06},spot:{x:-2.6,z:3.6},face:-Math.PI/2,watch:2.3,screen:true}
  },
@@ -188,7 +195,7 @@ export const platformMethods={
   }
  },
  // Guests wait two abreast.
- laneSpot(r,i){return {x:station.gate(r)+(i%2?.2:-.2),z:station.gateZ-.42-(i>>1)*spacing}},
+ laneSpot(r,i){return {x:station.gate(r)+(i%2?.2:-.2),z:station.waitZ-.2-(i>>1)*spacing}},
  // The air gates: every corral gate opens together on the AIR GATES switch,
  // only with a train standing in the station and no E-stop in.
  gateStep(dt){
@@ -378,7 +385,7 @@ export const platformMethods={
    v=Math.min(v,Math.max(.35,1.6*(d-.32)))
   }
   // Slower for an attendant who is walking just ahead, who then steps aside.
-  for(const c of this.crews){const ax=c.x-w.x,az=c.z-w.z,d=Math.hypot(ax,az);if(c.path.length&&d<.6&&d>.01&&(ax*dx+az*dz)>.5*d*n)v=Math.min(v,.4)}
+  for(const c of this.crews){const ax=c.x-w.x,az=c.z-w.z,d=Math.hypot(ax,az);if(c.path.length&&!(c.held>.5)&&d<.6&&d>.01&&(ax*dx+az*dz)>.5*d*n)v=Math.min(v,.4)}
   return v
  },
  // Back out of a corral, or over the fence and back again.
@@ -389,7 +396,7 @@ export const platformMethods={
   feed(this,'A guest has climbed the row '+(r+1)+' fence after a dropped hat, with a train moving. STOP.',{who:'Load'})
   this.event('deny')
  },
- returnGuest(w,r){const a=station.gate(r);w.state='return';go(w,[[a+.35,station.gateZ+.35],[a,station.gateZ-.4]])},
+ returnGuest(w,r){const a=station.gate(r);w.state='return';go(w,[[a+.35,station.gateZ+.35],[a,station.waitZ-.2]])},
  sideOf,
  afterDispatch(t){
   for(const x of t.seats)if(x.p){x.p.state='riding'}
@@ -464,9 +471,15 @@ export const platformMethods={
  // On their way, they stop for a guest crossing just ahead of them.
  letsBy(c,dt){
   const q=c.path[0],ux=q.x-c.x,uz=q.z-c.z,l=Math.hypot(ux,uz)||1
-  const near=!c.player&&this.walkers.some(w=>{const dx=w.x-c.x,dz=w.z-c.z,d=Math.hypot(dx,dz);return d<.75&&d>.3&&(dx*ux+dz*uz)/l>.25*d})
+  // One coming straight at them goes first, however long it takes them.
+  let near=false,meets=false
+  if(!c.player)for(const w of this.walkers){
+   const dx=w.x-c.x,dz=w.z-c.z,d=Math.hypot(dx,dz);if(d>=.75||(dx*ux+dz*uz)/l<=.25*d)continue
+   const p=w.path?.[0],on=!!p&&-((p.x-w.x)*dx+(p.z-w.z)*dz)>.7*d*Math.hypot(p.x-w.x,p.z-w.z)
+   if(on)meets=true;if(on||d>.3)near=true
+  }
   c.held=near?(c.held??0)+dt:0
-  return near&&c.held<4
+  return near&&c.held<(meets?9:4)
  },
  // The row somebody stands in front of, if any; whether a guest is on their
  // way out of it; and where to let them by, at the end of the

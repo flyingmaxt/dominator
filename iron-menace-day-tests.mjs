@@ -183,6 +183,16 @@ console.log('iron menace day by the crew ok')
  key(s,'mode','transfer');assert(s.mayEnter('op'));key(s,'mode','auto');s.takeKey('mode')
  // Only as many people as there are locks.
  for(const who of ['a','b','c','d'])ok('take',who);no('take')
+ // The work key offers each next step from where the last one left them.
+ {
+  const {points,lockSteps}=await import('./rides/iron-menace/lockout.js')
+  const s=newShift({role:'operator',hour:12,crowd:0,seed:9,...calm});run(s,20)
+  let from='switch'
+  for(const step of ['off','take','hasp','lock','key']){
+   Object.assign(s.op,points.booth[from].spot);const q=s.lockOffer('op');assert.equal(q?.step,step,'beside the '+from);assert.equal(s.lockDo('booth',step,'op'),null);from=lockSteps[step].where
+  }
+  assert(s.mayEnter('op'))
+ }
  console.log('iron menace lockout ok')
 }
 // Maintenance locks out for a repair out by the track, and only for that.

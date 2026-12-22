@@ -61,6 +61,9 @@ export function skyMaterial(forEnvironment=false){
     c+=vec3(1.,.95,.86)*smoothstep(.9985,.9995,mu)*6.;
    #endif
    gl_FragColor=vec4(c,1.);
+   // Nothing in the composer; the headset is drawn to directly.
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
   }`
  })
 }

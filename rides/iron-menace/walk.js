@@ -22,6 +22,7 @@ export function carry(s,me){
  const z=transferTravel*s.table.pos,was=me.table??z;me.table=z
  if(z!==was&&me.x>joints[0]&&me.x<joints[1]&&Math.abs(Math.abs(me.z-was)-2.35)<1.1)me.z+=z-was
 }
+const cornerIn=station.cornerZ+.3
 const front=rowOffset(0)+carBox.shins+girth,away='Stay clear of the track while a train is moving.'
 // who: 'op' or an attendant's number; left out, the closed areas are closed.
 export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
@@ -41,9 +42,9 @@ export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
   // booth and down the stairs.
   ...station.exitGates.map(g=>box(g.x-g.w/2+.2,g.x+g.w/2-.2,3.4,5)),box(-3.1,station.jog.x-.24,4.86,6.1),
   box(1.9,station.jog.x-.24,6,6.64),box(2,e.top[0]+.1,station.jog.z+.24,6.64),box(e.top[0],e.foot[0]+.3,6.1,6.74),
-  // Load side: the platform up to the corral fence, the corner behind the
-  // front gate's post with the front panel, the one by the back panel.
-  box(-2,3,-3.73,-2.44),box(2.9,3.9,-3.76,-3.56),box(3.4,3.9,-4.1,-3.56),box(-2.72,-1.9,-3.42,-2.44),box(-3.02,-2.6,-3,-2.44),
+  // Load side: the platform up to the corral fence, the alcoves with the
+  // panels between the end rows' fences and the end walls.
+  box(-2.14,3,-3.73,-2.44),box(2.84,3.92,cornerIn,-3.56),box(-2.98,-2.14,cornerIn,-3.7),box(-2.72,-1.9,-3.8,-2.44),box(-3.02,-2.6,-3,-2.44),
   // Along the train, between its cars, and across on the floor in front of
   // the front row and the rows' own floors.
   ...[1,-1].map(k=>box(-3.02,2.94,k>0?1.05:-2.5,k>0?2.5:-1.05,{no:near})),
@@ -156,7 +157,7 @@ export function step(s,me,dx,dz,o,others=[]){
 // ---- The platform crew's way from one spot to another, round the train and
 // everything standing on the platform: a search over a 10 cm grid of the same
 // areas, pulled straight. Each layout of the platform is worked out once.
-const G={x0:-3.05,z0:-4.2,n:72,m:87,d:.1},grids={}
+const G={x0:-3.05,z0:-6.2,n:72,m:107,d:.1},grids={}
 const parkedCars=Array.from({length:CARS},(_,r)=>({x:rowOffset(r),y:P,z:0,front:r?carBox.front:carBox.shins}))
 function platformGrid(s){
  const t=s.stationTrain,up=!!t&&!t.v&&s.floor>.995,key=(up?1:0)+(t?2:0)
@@ -202,10 +203,10 @@ export const walkMethods={
  walk(c,x,z,face){c.path=route(this,c,{x,z});c.face=face??null},
  // Half a step to the side for a guest who comes close.
  makeRoom(c){
-  const {free}=platformGrid(this)
+  const {free}=platformGrid(this),room=.5
   for(const w of this.walkers){
-   const dx=c.x-w.x,dz=c.z-w.z,d=Math.hypot(dx,dz);if(d>=.42||d<.01)continue
-   const k=Math.min(.06,.42-d)/d
+   const dx=c.x-w.x,dz=c.z-w.z,d=Math.hypot(dx,dz);if(d>=room||d<.01)continue
+   const k=Math.min(.08,room-d)/d
    // Straight back, or along whatever stands behind them.
    for(const [ax,az] of [[dx*k,dz*k],[dx*k-dz*k,dz*k+dx*k],[dx*k+dz*k,dz*k-dx*k]])if(free(c.x+ax,c.z+az)){c.x+=ax;c.z+=az;break}
   }

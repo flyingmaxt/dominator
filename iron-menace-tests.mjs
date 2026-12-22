@@ -908,6 +908,10 @@ console.log('iron menace ok')
  assert.deepEqual(a.words,['Train ID: '+(st.id+1),Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'),'1','2','3','4','5','6','7'])
  s.press('lockAll');run(s,.1);assert.equal(read(s).green,st.seats.filter(x=>x.h>=verify).length,'the lock only holds them')
  st.seats[4].h=.5;st.seats[4].lock=true;run(s,.05);assert(!st.seats[4].past,'locked short of the mark stays an outline')
+ // Every seat goes blank the moment dispatch is accepted, with the train
+ // still standing there, and they are back if the sequence stops.
+ s.sequence={at:s.time};assert.equal(read(s).green,0,'blank once dispatched');s.sequence=null;assert(read(s).green>10)
+ st.phase='depart';assert.equal(read(s).green,0,'and while it rolls out');st.phase='station'
  console.log('iron menace check screen ok')
 }
 // ---- The crew on foot: every way between their panels, the seats, the

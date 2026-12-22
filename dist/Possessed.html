@@ -4762,6 +4762,9 @@ float wFbm(vec3 p){float n=0.,a=.5;for(int i=0;i<4;i++){n+=wNoise(p)*a;p=p*2.03+
     c+=vec3(1.,.95,.86)*smoothstep(.9985,.9995,mu)*6.;
    #endif
    gl_FragColor=vec4(c,1.);
+   // Nothing in the composer; the headset is drawn to directly.
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
   }`})}function $a(E){let A=new sw(E),B=new Re;B.add(new WA(new Eg(10,48,24),uf(!0)));let Q=A.fromScene(B,.02,.1,100).texture;return A.dispose(),Q}var zQ=E=>Number(E).toFixed(4);function PC(E,{scale:A=.6,amount:B=.08,streak:Q=0,rough:g=.1,macro:e=0,grime:C=[.42,.38,.31],seed:w=0}={}){if(!E||E.userData.weathered)return E;E.userData.weathered=!0;let D=[A,B,Q,g,e,C,w].join(),t=E.onBeforeCompile,n=E.customProgramCacheKey?.call(E)||"";return E.onBeforeCompile=(s,I)=>{t?.call(E,s,I),s.vertexShader=s.vertexShader.replace("#include <common>",`#include <common>
 varying vec3 vWP;`).replace("#include <project_vertex>",`#include <project_vertex>
   {vec4 w=vec4(transformed,1.);

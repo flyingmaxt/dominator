@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: the station measured in the walk-round video, cycled restraints
+## Latest session — Iron Menace: a VR headset, the load side's corners
+
+From the player: the same game in their HP Reverb G2 (Windows, SteamVR, the Oasis driver), the headset only for looking and the keyboard for everything, nothing rebuilt; a photograph of the front corner of the load side; the check screen's seats go blank when dispatch is pressed.
+
+- **`engine/headset.js`** (new) is the whole WebXR part and knows nothing of a ride: the session, the head on top of whatever camera the ride has set (`begin(frame)`, `follow(cam,q)`), setting straight ahead (`recentre`), the card and the mark in the view (`card.write(rows)`, `aim`), and a governor that cuts the picture back when frames are late (`level`, `requestViewportScale`). `headsetContext` makes the WebGL context, because three.js only smooths edges in a headset if it believes the canvas was asked for that.
+- **`view.js`** calls it in `draw`: no EffectComposer in a headset, the scene is rendered directly (the sky includes the tone mapping for that, `engine/look.js`). Three headset frames share the slow jobs (`vr.turn`): shadows and people far away, the monitors, the page. `face()` turns the body once by whole steps instead of moving the view.
+- **`main.js`**: `enterVR`, the keys in the capture phase (Enter works `touch(0,0)`, the same path as a click; arrows, Home, End, 8), `vrCard()` writes the title, hint, menus and lists from the page on the card. While a session runs, frames come from the headset, not from `requestAnimationFrame`.
+- **Not tried on a real headset.** It was tested with a simulated WebXR device in Chromium with a software renderer: both eyes, late put-on, lost tracking, every kind of control, leaving. With the Oasis driver and a Reverb G2 there is an open report that Chrome and Edge never get past their loading card, with any page ([issue 107](https://github.com/mbucchia/Oasis-Driver-for-Windows-Mixed-Reality/issues/107)); the help dialog says how to tell, and comes up by itself when no frame has arrived after 15 seconds.
+- **Load side corners.** A camera fitted to the player's photograph (gate 1's posts, the front gate's drum, the wall's end and the window's even panes; residual about 2 px) gives the window (`station.window`, 1.46 by 1.52 m, sill 1.25 m), the panel's place under its track-side end (`panels.*.at`, `y` 1 m), the end of the wall (`loadWall`), the yellow line in the queue (`waitZ`), the red line and the mat. The row 1 queue's fence runs straight back; behind it is the attendant's alcove. The player says the rear corner is the same; its window matches in their photograph of the brake-run face. How deep the alcoves are is an estimate.
+- **Check screen.** `drawCheck` shows no seat green from the moment the dispatch sequence starts.
+- **Fixed on the way.** At the lockout holder **F** did nothing: its spot was outside `inBooth`. An attendant who meets a guest head-on now backs up until they are past (`letsBy`, `makeRoom`).
+
+## Earlier session — Iron Menace: the station measured in the walk-round video, cycled restraints
 
 This supersedes the sections below wherever they differ, above all every x and z of the station, the train and the track beside it. From the player: the gates and the train belong further back, above all on the load side (with `f60X7NhdKTY` in 1440p); the metal contacts in the platform's edges feed the train the current that opens its restraints, so the cars stand over them; the booth's lights beside the door are part of the glass round the corners, and the door is as high as it; every restraint has to be cycled before it verifies.
 

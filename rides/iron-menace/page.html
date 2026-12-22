@@ -114,18 +114,20 @@ body.immersive{min-height:0}
 #att .rows button.open{background:#6a2a22}#att .rows button[data-empty="1"]{color:#8fa0ad}
 #openSig.lit,#fistSig.lit{box-shadow:0 0 0 3px #ffd995 inset}#att .sig{flex-wrap:wrap}#toDesk{font:inherit;background:#26313b;color:#e6eef3;border:1px solid #ffffff30;border-radius:5px;padding:2px 8px}#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
 #prefs .prefs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#vrNote{position:absolute;inset:0;z-index:7;display:grid;place-content:center;justify-items:center;gap:12px;background:#0b0f13;color:#dbe4ea;text-align:center;padding:20px}#vrNote[hidden]{display:none}#vrNote b{font-size:22px}#vrNote button{background:#26313b;padding:9px 16px;border-radius:6px}
+#vr.ready{background:#ffca68;color:#141a21}
 #prefsClose{float:right;font-size:14px;color:#ffd377;padding:8px 0}
 </style></head><body>
 <header>
  <div class="brand">IRON MENACE<small>B&amp;M DIVE COASTER · RIDE CREW</small></div>
  <span id="clock">--:--</span><span id="job">Watching the crew</span><div id="careerHud" hidden></div>
  <div class="views" id="views"></div>
- <div class="tools"><button id="settings">Settings</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="reportOpen">Shift report</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
+ <div class="tools"><button id="settings">Settings</button><button id="vr">VR headset</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="reportOpen">Shift report</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
 </header>
 <main>
  <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
   <div class="hud"><div>Cycles<b id="cycles">0</b></div><div>Riders<b id="riders">0</b></div><div>Speed mph<b id="speedo">0</b></div><div>Lift ft<b id="height">0</b></div></div>
-  <div id="caption" hidden></div><div id="overlay" hidden>Paused</div>
+  <div id="caption" hidden></div><div id="overlay" hidden>Paused</div><div id="vrNote" hidden><b>In the headset</b><span>The keyboard works while this window is in front: click here if keys do nothing.</span><button id="vrLeave">Leave VR</button></div>
  </div>
  <aside>
   <div id="status"><h2 id="title">Iron Menace</h2><p id="hint"></p></div>
@@ -165,6 +167,7 @@ body.immersive{min-height:0}
  <div class="prefs">
   <label>Graphics<select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
   <label>Sound<input type="range" id="volume" value="70"></label>
+  <label>Headset picture<select id="vrPicture"><option value="auto" selected>Adaptive</option><option value="1">Full resolution</option><option value=".8">80%</option><option value=".6">60%</option></select></label>
   <label>Seat camera<select id="seatChoice"></select></label>
   <label>Follow and seat train<select id="trainChoice"><option value="0">Train 1</option><option value="1">Train 2</option></select></label>
   <label><input type="checkbox" id="steady"> Reduced movement</label>
@@ -175,6 +178,19 @@ body.immersive{min-height:0}
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
 <dialog id="report"><div id="reportBody"></div><button class="go" id="closeReport">Back to the ride</button></dialog>
+<dialog id="vrHelp">
+ <div class="eyebrow">IRON MENACE · VR</div><h2>Playing in a headset</h2>
+ <p id="vrWhy"></p>
+ <ol>
+  <li>Use Chrome or Edge on the PC the headset is plugged into.</li>
+  <li>Start <b>SteamVR</b> first and wait until the headset shows its home.</li>
+  <li>SteamVR's menu, <b>Settings</b>, <b>OpenXR</b>: the current runtime has to be SteamVR.</li>
+  <li>Come back here, choose a post and press <b>VR headset</b> again.</li>
+  <li>Still nothing? Try the browsers' own <a href="https://immersive-web.github.io/webxr-samples/immersive-vr-session.html" target="_blank" rel="noopener">VR test page</a>. If that does not show up in the headset either, it is the browser, SteamVR or the headset's driver, not this game: update them, or try the other browser.</li>
+ </ol>
+ <p>The headset is for looking; every key works as it always does. In VR also: <b>Enter</b> (or a mouse button) presses whatever the mark in the middle of your view is on, and holds it as long as you hold the key; <b>←</b> <b>→</b> turn you, <b>↑</b> <b>↓</b> walk; <b>Home</b> sets straight ahead again; <b>8</b> hides or shows the card with the hints; <b>V</b> changes the view; <b>End</b> leaves VR.</p>
+ <button class="go" id="vrHelpClose">Back to the ride</button>
+</dialog>
 <dialog id="guide">
  <div class="eyebrow">HOW THE RIDE WORKS</div><h2>Iron Menace</h2>
  <p><b>8</b> hides or shows the console, <b>9</b> the event log, <b>0</b> goes full screen with nothing but the ride; the same buttons are in the corner of the scene. Everything still works by key and on the 3D panel. <b>Esc</b> leaves full screen, so the E-STOP key there is <b>Backspace</b>.</p>
@@ -200,6 +216,7 @@ body.immersive{min-height:0}
  <p><b>Microphone, phone and report.</b> <b>P</b> opens the microphone and <b>Y</b> the phone; pick with the number keys or press the same key again for the first line. You can also click either one on the desk. <b>Shift report</b> has riders and trains by the hour, downtime with its cause, evacuations and notes.</p>
  <p><b>RIDE STOP</b> stops at the next safe point: a train on the lift continues to the edge and is held there. <b>E-STOP</b> stops everything where it is; pull it out, press E-STOP RESET, ACKNOWLEDGE and RIDE START. The keys of OPERATION MODE and MAINTENANCE BYPASS lie beside the console and go in only when you need them: click the switch to put its key in, click to turn it, hold it down to take the key out (the bypass gives its key back in OFF only). PANEL POWER works the same way: its key is held while it is ON and comes out at OFF. OPERATION MODE selects AUTO, MANUAL and TRANSFER; TRANSFER takes a train off the ride: hold HMI ENABLE (H) and touch ENABLE LOCAL PANEL on the HMI's TRANSFER page (5), then go to the <b>Transfer panel</b> view. Select STORAGE (Q), hold TRACK MOVE (Y) until the track reaches the maintenance bay and let go so the pins lock, then hold TRAIN FORWARD (C) to roll the train in. TRAIN REVERSE (Z) brings it back out. Every move stops when you let go, and the key leaves TRANSFER only with the track home and locked. MAINTENANCE BYPASS lets an empty train run in MANUAL without its locks.</p>
  <p><b>Lift panel.</b> At the top of the lift, for working on the chain. Stop the ride and turn the key to MANUAL, then on the HMI's LIFT page (4) hold HMI ENABLE (H) and touch ENABLE LIFT PANEL. In the <b>Lift panel</b> view, hold LIFT JOG FORWARD (C) to creep the chain, and any stopped train, up to the edge, or LIFT JOG REVERSE (Z) to run the chain back; a train on the hill stays on its anti-rollbacks. The red handle below isolates the lift and crest drives. The ride will not start until you touch DISABLE on the HMI.</p>
+ <p><b>VR headset.</b> With SteamVR running, the <b>VR headset</b> button above the scene (Chrome or Edge on the PC) puts you on the ride. The headset is only for looking and the keyboard keeps every control. <b>Enter</b> presses what the mark in the middle of your view is on, <b>←</b> <b>→</b> turn you, <b>↑</b> <b>↓</b> or W A S D walk, <b>Home</b> sets straight ahead again, <b>8</b> hides the card, <b>End</b> leaves.</p>
  <p>The console is reconstructed from a photograph of the installed desk. What each lamp shows, the HMI's pages, timings, the transfer and lift panels' legends, the storage track, the booth and many dimensions are estimates; see REALISM.md for sources and the full list.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>

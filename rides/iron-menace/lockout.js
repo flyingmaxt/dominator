@@ -154,7 +154,7 @@ export const lockMethods={
   if(at==='room')return this.shutdown&&!this.supply.main&&!this.lockout.room.locks.length?true:null
   return !e?.ok||!this.keyOut?null:e.clear?false:who==='op'||this.lockedOut('op','booth')?true:null
  },
- inBooth(o){return Math.abs((o.y??P)-P)<.4&&o.x>4.6&&o.x<7.25&&o.z>3&&o.z<5.4},
+ inBooth(o){return Math.abs((o.y??P)-P)<.4&&o.x>4.6&&o.x<7.25&&o.z>3&&o.z<5.75},
  // ---- The switch's contact, in the same circuit as the E-stops.
  lockSensed(at){
   const q=this.lockout[at],text='LOCKOUT SWITCH '+(q.on?'ON':'OFF')+' · '+points[at].name

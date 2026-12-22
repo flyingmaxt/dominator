@@ -300,6 +300,22 @@ Choose **Normal service** or one of 15 practice scenarios. **Opening inspection*
 
 Open `dist/IronMenace.html` offline or use the ride selector. Iron Menace is a Bolliger & Mabillard Dive Coaster at Dorney Park (2024): 160 ft, a 95° drop, two trains of three cars seating seven across. The whole 2,169 ft circuit is modeled and the trains run it under their own weight: the station and lift, the hold at the edge, the drop, the Immelmann, the zero-g roll beside the lift, the inclined loop, the corkscrew, the last left turn and the brake run. **Seat POV** and **Follow** ride along.
 
+### In a VR headset
+
+Iron Menace also runs in a PC headset (SteamVR, Chrome or Edge). Start SteamVR, open the page, choose a post and press **VR headset** above the scene; if the button then says **Ready · enter VR**, press it once more. The headset is only for looking: every key works as on the screen, controllers are not used, and the game's window has to stay in front to get the keys.
+
+| Key | In the headset |
+| --- | --- |
+| Enter, or a mouse button | press or hold whatever the mark in the middle of the view is on |
+| ← → | turn by 30° |
+| ↑ ↓, W A S D | walk |
+| Home | set straight ahead and the height again |
+| 8 | hide or show the card with the hints |
+| V | change the view |
+| End | leave VR |
+
+If it is not sharp or not smooth enough, Settings has **Headset picture**. If nothing shows up, try the browsers' own [test page](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) first: when that does not work either, the browser, SteamVR or the headset's driver is the cause.
+
 ### Posts
 
 - **Operator.** Work the console in the booth on the exit side at the lift end. It follows the photographed desk: CONTROL POWER, the PANEL POWER key (comes out at OFF only), OPERATION MODE (AUTO, MANUAL, TRANSFER; its key, like the bypass's, goes in only when needed: click to put it in, click to turn, hold to take it out), PLATFORM EXTEND and RETRACT, the MAINTENANCE BYPASS key, ACKNOWLEDGE, two guarded ADVANCE & DISPATCH buttons, LOCK ALL and UNLOCK ALL RESTRAINTS, HMI ENABLE, E-STOP, DROP START, E-STOP RESET, LIFT START and STOP, RIDE START and STOP, and the touch HMI (keys **1** to **7** for its pages). Click the controls in the booth view or in the side panel (**Enlarge**, **Tablet**), or use the keys listed under the desk. The monitor on the right shows four cameras. **WASD** or the arrows walk you out of the booth (**Shift** is faster, **G** returns to the desk): to the transfer panel, up the lift to the lift panel or into the maintenance bay. The ride's side of the gates is closed while the ride can run.

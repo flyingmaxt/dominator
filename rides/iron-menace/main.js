@@ -94,15 +94,15 @@ const walls={
 }
 // The one in reach.
 const atPanel=()=>Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<1})
-const pickWall=e=>{const w=role==='operator'&&atPanel(),c=w&&v.pickWall(w,...ndc(e,canvas));return c?{...c,wall:w}:null}
+const pickWall=(x,y)=>{const w=role==='operator'&&atPanel(),c=w&&v.pickWall(w,x,y);return c?{...c,wall:w}:null}
 // The switches in the electrical room.
-const pickCabinet=e=>role==='operator'&&sim.inCabinets(sim.op)?v.pickCabinet(...ndc(e,canvas)):null
+const pickCabinet=(x,y)=>role==='operator'&&sim.inCabinets(sim.op)?v.pickCabinet(x,y):null
 const cabinetName=k=>cabinets.find(c=>c.id===k).name+' · '+(sim.supply[k]?'ON, switch off':'OFF, switch on')
 // ---- The LOCKOUT switches with their hasps and padlocks (lockout.js): a few
 // steps to the switch or the holder, then the next thing a hand does there.
 const who=()=>role==='operator'?'op':sim.playerCrew
 const lockPlace=()=>{const q=role==='operator'?sim.op:role==='attendant'?sim.crews[sim.playerCrew]:null;return q?sim.inCabinets(q)?'room':sim.inBooth(q)?'booth':null:null}
-const pickLock=e=>{const at=lockPlace(),q=at&&v.pickLock(...ndc(e,canvas));return q?.at===at?q:null}
+const pickLock=(x,y)=>{const at=lockPlace(),q=at&&v.pickLock(x,y);return q?.at===at?q:null}
 function lockGo(at,step){
  const q=lockPoints[at][lockSteps[step].where]
  stroll={to:q.spot,face:q.face,eye:q.at,then(){const why=sim.lockDo(at,step,who());if(why)note(why,4200)}}
@@ -122,32 +122,41 @@ function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b
 let drag=null
 const ndc=(e,el)=>{const r=el.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1]}
 const blocked=()=>paused||!!document.querySelector('dialog[open]')
+// Works whatever is at x, y of the picture (-1 to 1). False when there is
+// nothing to press.
+function touch(x,y){
+ const c=role==='operator'&&atDesk()?v.pick(x,y,page):null
+ if(c){down(c);drag={control:c};return true}
+ const q=pickWall(x,y)
+ if(q){panelDown(q);drag={panel:q};return true}
+ const b=pickCabinet(x,y)
+ if(b){stroll={to:cabinetSpot(b.id),then:()=>sim.throwSwitch(b.id)};return true}
+ const l=pickLock(x,y)
+ if(l){lockGo(l.at,sim.lockTouch(l.at,l.what,who()));return true}
+ const m=v.pickMonitor(x,y)
+ if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return true}
+ const hit=role==='attendant'?v.pickPlatform(sim,x,y):null
+ if(hit){if(isEnable(hit)){holdKey='pointer';drag={enable:true}}request(hit);return true}
+ return false
+}
+// What it is called, and what sort of thing.
+function under(x,y){
+ const c=role==='operator'&&atDesk()?v.pick(x,y,page):null;if(c)return {text:controlName(c),kind:'desk'}
+ const q=pickWall(x,y);if(q)return {text:panelLabel(q),kind:'wall'}
+ const b=pickCabinet(x,y);if(b)return {text:cabinetName(b.id),kind:'cabinet'}
+ const l=pickLock(x,y);if(l)return {text:lockName(l),kind:'lock'}
+ const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;if(hit)return {text:hitName(hit),kind:'platform'}
+ const m=v.pickMonitor(x,y);return m?{text:m.label,kind:m.kind==='cctv'?'cctv':'thing'}:{text:''}
+}
 canvas.addEventListener('pointerdown',e=>{
  canvas.setPointerCapture(e.pointerId)
- if(!blocked()){
-  const c=role==='operator'&&atDesk()?v.pick(...ndc(e,canvas),page):null
-  if(c){down(c);drag={control:c};return}
-  const q=pickWall(e)
-  if(q){panelDown(q);drag={panel:q};return}
-  const b=pickCabinet(e)
-  if(b){stroll={to:cabinetSpot(b.id),then:()=>sim.throwSwitch(b.id)};return}
-  const l=pickLock(e)
-  if(l){lockGo(l.at,sim.lockTouch(l.at,l.what,who()));return}
-  const m=v.pickMonitor(...ndc(e,canvas))
-  if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return}
-  const hit=role==='attendant'?v.pickPlatform(sim,...ndc(e,canvas)):null
-  if(hit){if(isEnable(hit)){holdKey='pointer';drag={enable:true}}request(hit);return}
- }
+ if(!blocked()&&touch(...ndc(e,canvas)))return
  drag={x:e.clientX,y:e.clientY}
 })
 canvas.addEventListener('pointermove',e=>{
  if(drag?.enable)return
  if(drag&&!drag.control&&!drag.panel){if(stroll)stroll.eye=null;v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
- const c=role==='operator'&&!drag&&atDesk()?v.pick(...ndc(e,canvas),page):null
- const hit=role==='attendant'&&!drag?v.pickPlatform(sim,...ndc(e,canvas)):null
- const q=!drag?pickWall(e):null,b=!drag&&!q?pickCabinet(e):null,l=!drag&&!c&&!q&&!b?pickLock(e):null
- const m=!drag&&!c?v.pickMonitor(...ndc(e,canvas)):null
- const text=c?controlName(c):q?panelLabel(q):b?cabinetName(b.id):l?lockName(l):hit?hitName(hit):m?m.label:''
+ const text=drag?'':under(...ndc(e,canvas)).text
  canvas.classList.toggle('hot',!!text)
  const tip=id('tip');tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
@@ -185,7 +194,7 @@ id('tabletZoom').onclick=()=>focusTablet(id('tabletZoom').getAttribute('aria-pre
 function expandDesk(on){panelWrap.classList.toggle('large',on);id('expand').textContent=on?'Shrink':'Enlarge'}
 id('expand').onclick=()=>expandDesk(!panelWrap.classList.contains('large'))
 const logParts=[id('log').previousElementSibling,id('log')]
-const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[panelWrap,id('att')],log:logParts,float:[id('status')],before(){releaseInputs();expandDesk(false)},blocked:()=>careerMode.blocked()})
+const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[panelWrap,id('att')],log:logParts,float:[id('status')],before(){releaseInputs();expandDesk(false)},blocked:()=>careerMode.blocked()||v.vr.on})
 // Away from the console only the platform is in reach.
 const atDesk=()=>role!=='operator'||Math.abs(sim.op.x-station.console.x)<.95&&Math.abs(sim.op.z-station.console.z)<.75&&Math.abs(sim.op.y-P)<.3
 function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0});v.setMode('booth');syncViews()}
@@ -278,7 +287,7 @@ addEventListener('keydown',e=>{
   if(k==='T'){turnAway();return}
   if(k==='B'){goPost();return}
  }
- if(k==='V'){const i=views.indexOf(v.mode);v.setMode(views[(i+1)%views.length]);syncViews();return}
+ if(k==='V'){const m=views[(views.indexOf(v.mode)+(e.shiftKey?views.length-1:1))%views.length];if(v.vr.on)showView(m);else{v.setMode(m);syncViews()}return}
  if(role==='operator'&&/^[1-7]$/.test(k)){page=ui.page=Number(k)-1;return}
  const w=role==='operator'&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k)
  if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}
@@ -552,7 +561,7 @@ function status(s){
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
  if(op&&!lead&&!atDesk()&&performance.now()>=noteUntil&&s.run&&!s.shutdown)hint='Away from the desk (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
- if(s.dayDone){title='Shift complete';hint=op?'The ride is locked out for the night. Open New shift for another.':'The last riders are off and the train is closed up. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;job.report()}}
+ if(s.dayDone){title='Shift complete';hint=op?'The ride is locked out for the night. Open New shift for another.':'The last riders are off and the train is closed up. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!v.vr.on&&!blocked()){reported=true;job.report()}}
  id('title').textContent=title;id('hint').textContent=hint
  const away=s.trains.find(t=>t.phase==='course')
  id('caption').hidden=!away
@@ -565,9 +574,78 @@ function status(s){
   log.replaceChildren(...s.history.slice(0,40).map(e=>{const row=document.createElement('div');row.className=e.alarm?'alarm':'';row.textContent=clockAt(s,e.at)+' '+e.message;return row}))}
 }
 
+// ---- The headset (engine/headset.js): only for looking. Every key works as
+// on the flat screen; Enter presses what the middle of the view is on.
+let vrWarm=false,vrSeen=false
+const vrButton=id('vr')
+async function enterVR(){
+ if(v.vr.on)return v.vr.leave()
+ releaseInputs();vrButton.blur()
+ const help=why=>{id('vrWhy').textContent=why;if(!id('vrHelp').open)id('vrHelp').showModal()}
+ if(!navigator.xr)return help('This browser cannot reach a headset. Chrome and Edge on Windows can, on the online page or the downloaded file.')
+ vrButton.disabled=true
+ try{
+  if(!await navigator.xr.isSessionSupported('immersive-vr'))return help('The browser does not see a headset yet.')
+  if(!vrWarm){vrButton.textContent='Preparing…';await v.warm();vrWarm=true}
+  // Browsers only start a headset straight after a click.
+  if(navigator.userActivation&&!navigator.userActivation.isActive){vrButton.classList.add('ready');return}
+  vrSeen=false;await v.vr.enter()
+  // Some browsers stay on their own loading card in the headset.
+  setTimeout(()=>{if(v.vr.on&&!vrSeen)help('The headset has not shown a single picture of the game yet. If it is stuck on the browser\'s loading card, leave VR (End) and try the last step below.')},15000)
+ }catch(e){if(e.name==='SecurityError'||e.name==='NotAllowedError')vrButton.classList.add('ready');else help('The headset did not start: '+e.message)}
+ finally{vrButton.disabled=false;vrButton.textContent=v.vr.on?'Leave VR':vrButton.classList.contains('ready')?'Ready · enter VR':'VR headset'}
+}
+vrButton.onclick=enterVR
+id('vrLeave').onclick=()=>v.vr.leave()
+id('vrHelpClose').onclick=()=>id('vrHelp').close()
+id('vrPicture').onchange=e=>v.vr.setPicture(e.target.value)
+v.vr.use({frame,
+ start(){vrButton.classList.remove('ready');vrButton.textContent='Leave VR';id('vrNote').hidden=false;id('tip').hidden=true;document.activeElement?.blur?.()},
+ end(){releaseInputs();vrButton.textContent='VR headset';id('vrNote').hidden=true;ui.aim=null;last=performance.now();requestAnimationFrame(frame)}})
+const waiting=()=>document.querySelector('dialog[open]')
+addEventListener('keydown',e=>{
+ if(!v.vr.on)return
+ const k=e.key
+ if(k==='Home')v.vr.recentre()
+ else if(k==='End')v.vr.leave()
+ else if(waiting())return
+ else if(k==='Enter'){if(!e.repeat&&!blocked()&&!touch(0,0))note('Nothing to press there. Put the mark in the middle of your view on a button, a switch or the screen.')}
+ else if(k==='ArrowLeft'||k==='ArrowRight'){if(!e.repeat)v.turn((k==='ArrowLeft'?1:-1)*Math.PI/6)}
+ else if(k==='8'&&!job.menu){if(!e.repeat)v.vr.card.shown=!v.vr.card.shown}
+ else return
+ e.preventDefault();e.stopImmediatePropagation()
+},true)
+addEventListener('keyup',e=>{if(v.vr.on&&e.key==='Enter')endDrag()},true)
+id('vrNote').addEventListener('pointerdown',e=>{if(v.vr.on&&!blocked()&&!e.target.closest('button')){id('vrNote').setPointerCapture(e.pointerId);touch(0,0)}})
+id('vrNote').addEventListener('pointerup',endDrag)
+// The side panel's words on the card in the headset.
+function vrCard(){
+ const text=k=>id(k).hidden?'':id(k).textContent,rows=[],box=waiting()
+ if(!document.hasFocus())rows.push({text:'The keyboard is in another window. Click the game\'s window on the PC.',size:36,bold:true,color:'#ff9a86'})
+ if(box)rows.push({text:box.querySelector('h2')?.textContent||'Iron Menace',size:44,bold:true,color:'#ffcb6d'},{text:'This is waiting for you on the PC screen.'})
+ else if(paused)rows.push({text:'Paused',size:44,bold:true,color:'#ffcb6d'})
+ else{
+  rows.push({text:text('title'),size:42,bold:true,color:'#ffcb6d'},{text:text('hint'),size:34})
+  if(job.menu)for(const [i,q] of [...id('choices').children].entries())rows.push({text:q.textContent,size:34,bold:true,color:i?'#fff':'#9fb0bd',gap:i?4:18})
+  if(!id('work').hidden)rows.push({text:text('work'),bold:true,color:'#7fd1a0',gap:14})
+  if(!id('call').hidden&&id('call').firstChild)rows.push({text:id('call').firstChild.textContent,size:29,color:'#a9c9e2',gap:14})
+  if(!id('tasks').hidden){
+   // From the last one done on.
+   const all=[...id('taskList').children],from=Math.max(0,Math.min(all.length-7,all.findIndex(q=>!q.classList.contains('done'))-1))
+   rows.push({text:text('taskTitle'),size:27,bold:true,color:'#ffcb6d',gap:18},...all.slice(from,from+7).map(q=>({text:q.textContent,size:28,mark:q.className||'open',color:q.className==='done'?'#7f929f':'#dbe4ea',gap:3})))
+  }
+ }
+ rows.push({text:id('clock').textContent+' · Enter presses what you look at · ← → turn · Home straight ahead · 8 card · End leaves VR',size:26,color:'#8fa0ad',gap:18})
+ v.vr.card.write(rows)
+}
+let painted=0
+
 // ---- Loop.
 let last=performance.now()
-function frame(now){
+// f: the headset's own frame, when it is on.
+function frame(now,f){
+ const vr=v.vr.on;if(vr&&!f?.getViewerPose)return
+ if(vr)vrSeen=true
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  const stop=blocked()
  keyHold()
@@ -578,8 +656,13 @@ function frame(now){
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
- sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
- v.draw(sim,role,ui)
+ sound.update(sim,{quiet:stop||document.hidden&&!vr||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
+ if(!vr||v.vr.begin(f))v.draw(sim,role,ui)
+ // The page itself is not in the headset: only what the card needs, less often.
+ if(vr){
+  if(v.vr.turn!==2||now-painted<110)return
+  painted=now;ui.aim=stop?null:under(0,0);job.paint();status(sim);vrCard();return
+ }
  if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
  job.paint();status(sim)

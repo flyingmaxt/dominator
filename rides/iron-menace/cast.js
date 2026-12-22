@@ -12,7 +12,7 @@ import {poseRider} from '../../engine/rider-pose.js'
 import {dress,react} from '../../engine/appearance.js'
 import {holdPoints} from './train.js'
 import {fitOf,fitted} from './fit.js'
-import {panelY,pressSpot} from './wallpanels.js'
+import {panelAt,pressSpot} from './wallpanels.js'
 import {station,levelAt} from './platform.js'
 import {bodyOf} from './guests.js'
 import {path as queuePath} from './queue.js'
@@ -244,7 +244,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   if(press){
    const at=station.panels[press.id].at,out=press.id.startsWith('front')?-1:1,q=pressSpot(station.panels[press.id],press.button)
    f.root.updateWorldMatrix(true,false)
-   o.pressAt=local(f,V(at.x+out*q.z,P+panelY+q.y,at.z))
+   o.pressAt=local(f,V(at.x+out*q.z,P+panelAt(station.panels[press.id])+q.y,at.z))
    if(q.down)o.pressInto=V(0,-1,0)
    else if(press.button!=='airGates')o.pressInto=V(-out,0,0).applyAxisAngle(V(0,1,0),-f.root.rotation.y)
    if(hold){o.twist=Math.max(-.32,Math.min(.32,turned*.35));o.look=Math.max(-1.05,Math.min(1.05,turned-.8*o.twist))+e.look*.2}else o.look=.2*Math.sign(o.pressAt.x)
