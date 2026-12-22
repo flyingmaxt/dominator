@@ -231,6 +231,7 @@ addEventListener('keydown',e=>{
   if(k==='G'){request({kind:'panel',k:{id:'backLoad',button:'airGates'}});return}
   if(k==='N'){holdKey=k;request({kind:'panel',k:{id:myPanel(),button:'enable'}});return}
   if(k==='X'){sim.signal('stop');return}
+  if(k==='Z'){request({kind:'panel',k:{id:myPanel(),button:'stationStop'}});return}
   if(k==='O'){sim.signal('open');return}
   if(k==='C'){sim.signal('fist');return}
   if(k==='T'){turnAway();return}
@@ -256,16 +257,17 @@ const isEnable=hit=>hit.kind==='panel'&&hit.k.button==='enable'
 const panelName=id=>station.panels[id].name.toLowerCase()
 function hitName(hit){
  if(hit.kind==='check')return seatName(hit.k)+' · pull the vest down, check the belt'
- if(hit.kind==='lever')return seatName(hit.k)+' · release lever behind the seat'
+ if(hit.kind==='belt')return seatName(hit.k)+' · open the jammed buckle'
  if(hit.kind==='clean')return seatName(hit.k)+' · clean the seat'
  if(hit.kind==='measure')return 'Guest in the row '+(hit.k.r+1)+' corral · height stick'
  const {id,button}=hit.k,p=sim.panels[id]
  if(button==='estop')return (p.estop?'Pull out':'Press')+' the '+panelName(id)+' E-stop'
+ if(button==='stationStop')return (p.stop?'Pull out':'Press')+' the '+panelName(id)+' STATION STOP'
  if(button==='enable')return 'ENABLE · '+panelName(id)+' panel · hold it down'
  return 'AIR GATES · turn to '+(p.airGates?'CLOSE':'OPEN')
 }
 function spotFor(hit){
- return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='lever'?sim.leverSpot(hit.k):hit.kind==='measure'?{x:station.gate(hit.k.r),z:-3.28}:sim.seatSpot(hit.k,me().side)
+ return hit.kind==='panel'?station.panels[hit.k.id].spot:hit.kind==='measure'?{x:station.gate(hit.k.r),z:-3.28}:sim.seatSpot(hit.k,me().side)
 }
 const me=()=>sim.crews[sim.playerCrew]
 function request(hit){
@@ -274,7 +276,7 @@ function request(hit){
  if(Math.hypot(c.x-spot.x,c.z-spot.z)<.3){act(hit);return}
  // Into the train's aisles only with a train standing in the station.
  if(hit.kind==='check'&&!(sim.stationTrain&&!sim.stationTrain.v))return note('No train standing in the station.')
- sim.walk(c,spot.x,spot.z,hit.kind==='panel'?station.panels[hit.k.id].face:hit.kind==='lever'?Math.PI/2:hit.kind==='measure'?Math.PI:-Math.PI/2);pending=hit
+ sim.walk(c,spot.x,spot.z,hit.kind==='panel'?station.panels[hit.k.id].face:hit.kind==='measure'?Math.PI:-Math.PI/2);pending=hit
 }
 function act(hit){
  if(isEnable(hit)&&!holdKey){note('Hold ENABLE down: keep N (or the button) pressed.');return}
@@ -301,10 +303,10 @@ function nearest(){
   if(button){bd=d;best={kind:'panel',k:{id,button}}}
  }
  if(sim.stationTrain)for(let k=0;k<CARS*SEATS;k++){
-  const x=sim.stationTrain.seats[k],kind=x.stuck&&!sim.locked?'lever':x.dirty&&!x.p&&crewSeats(c).includes(k)?'clean':null;if(!kind)continue
+  const x=sim.stationTrain.seats[k],mine=crewSeats(c).includes(k),kind=mine&&sim.jammed(x)?'belt':mine&&x.dirty&&!x.p?'clean':null;if(!kind)continue
   const q=spotFor({kind,k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind,k}}
  }
- if(sim.stationTrain&&best?.kind!=='lever'&&best?.kind!=='clean')for(const k of crewSeats(c)){const q=spotFor({kind:'check',k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind:'check',k}}}
+ if(sim.stationTrain&&best?.kind!=='belt'&&best?.kind!=='clean')for(const k of crewSeats(c)){const q=spotFor({kind:'check',k}),d=Math.hypot(c.x-q.x,c.z-q.z);if(d<Math.min(bd,1)){bd=d;best={kind:'check',k}}}
  return best
 }
 // WASD or the arrows walk the player's own person: the attendant on the
@@ -342,14 +344,14 @@ function configureRole(){
  id('opPanel').hidden=role!=='operator';id('att').hidden=!att
  if(!att)return
  const gates=id('attGates');gates.replaceChildren()
- for(const [label,button] of [['Air gates','airGates'],['ENABLE','enable'],['E-stop','estop']]){
+ for(const [label,button] of [['Air gates','airGates'],['ENABLE','enable'],['Station stop','stationStop'],['E-stop','estop']]){
   const b=document.createElement('button');b.textContent=label;b.dataset.button=button
   if(button==='enable'){
    // Held like the real button: down while the pointer is down.
    b.style.touchAction='none'
    b.onpointerdown=e=>{if(blocked())return;b.setPointerCapture(e.pointerId);holdKey='pointer';request({kind:'panel',k:{id:myPanel(),button}})}
    b.onpointerup=b.onpointercancel=()=>{if(holdKey==='pointer')holdKey=null}
-  }else b.onclick=()=>request({kind:'panel',k:{id:'backLoad',button}})
+  }else b.onclick=()=>request({kind:'panel',k:{id:button==='airGates'?'backLoad':myPanel(),button}})
   gates.append(b)
  }
  const seats=id('attSeats');seats.replaceChildren()
@@ -369,7 +371,8 @@ function paintAttendant(){
   const k=b.dataset.button
   if(k==='airGates'){b.className=sw.airGates?'open':'';b.textContent='Air gates · '+(sw.airGates?'OPEN':'CLOSE')+' (G)'}
   if(k==='enable'){b.className=s.enables[c.panel]?'done':s.enableWanted(c.panel)?'current':'';b.textContent='ENABLE · '+(s.enables[c.panel]?'HELD':s.enableWanted(c.panel)?'hold down':'dark')+' (N)'}
-  if(k==='estop'){b.className=sw.estop?'open':'';b.textContent=sw.estop?'Pull out E-stop':'E-stop'}
+  if(k==='stationStop'){const on=s.panels[myPanel()].stop;b.className=on?'open':'';b.textContent=(on?'Pull out station stop':'Station stop')+' (Z)'}
+  if(k==='estop'){const on=s.panels[myPanel()].estop;b.className=on?'open':'';b.textContent=on?'Pull out E-stop':'E-stop'}
  })
  const mine=crewSeats(c)
  ;[...id('attSeats').children].forEach((b,n)=>{const k=mine[n],x=st?.seats[k];b.className=c.checked.has(k)?'done':pending?.k===k&&pending.kind==='check'?'current':'';b.disabled=!st||!s.locked;b.dataset.empty=x&&!x.p?'1':''})
@@ -417,6 +420,8 @@ function status(s){
  else if(d.estop){title='Emergency stop';hint=op?'Every train holds where it is. Pull the E-STOP out (Esc or click it), then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':'The operator has the E-stop in.'}
  else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.crest.estop||s.transfer.estop?'Pull it out at the panel (click it) once it is safe':'A wall E-stop is in on the platform. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels.backLoad.estop?'Pull your E-stop out once it is safe (click it on the panel).':'A wall E-stop is in.'}
  else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the alarm (N), then RIDE START (I).':'The booth is re-arming the ride.'}
+ else if(s.stationHold){title='Station stop · '+s.stationHold.name.toLowerCase();hint=op?'Whatever moves in the station holds; trains out on the course run on to their brakes. '+(s.stationStopIn?'Once the platform is clear, the attendant pulls it out; then ACKNOWLEDGE (N) and RIDE START (I).':(s.alarms.length?'It is out again. ACKNOWLEDGE (N), then ':'It is out again: ')+'RIDE START (I).'):s.stationStopIn&&s.stationStopIn===s.crews[s.playerCrew]?.panel?'The train in the station holds. Once everybody is clear of it, pull your STATION STOP out (Z).':'The train in the station holds. The booth starts it again once the platform is clear.'}
+ else if(s.leaning&&!s.leaning.back&&role==='attendant'){title='Guest over the air gate';hint='Row '+(s.leaning.r+1)+' corral, and the train is rolling in. STATION STOP on your panel (Z).'}
  else if(fault&&!fault.major){title='Fault · '+fault.text;const left=fault.needsTech?Math.max(1,Math.ceil((fault.fixAt??s.time+30)-s.time)):0,seen=!s.alarms.includes(fault.text)
   hint=(fault.needsTech?(fault.here?'Maintenance is working on it':'Maintenance is on the way')+', about '+left+' s to go. ':fault.cause()?'It clears by itself in a moment. ':'Repaired. ')+(op?(seen?'':'Press ACKNOWLEDGE (N). ')+(s.run&&!s.stopping?'':'RIDE START (I) once it is clear.'):'')}
  else if(s.alarms.length){title='Alarm';hint=op?'Read it on the ALARMS page and press ACKNOWLEDGE (N).':'The operator is acknowledging an alarm.'}
@@ -428,6 +433,7 @@ function status(s){
   const riders=st.seats.some(x=>x.p),lanes=s.lanes.some(l=>l.length)
   if(!st.unlocked&&(riders||lanes||s.testing||!s.closing)){title='Train in station';hint=op?(s.floor<.995?(d.mode==='auto'?'The front gate closes and the floor comes up by itself in AUTO. Then UNLOCK ALL RESTRAINTS (U).':'PLATFORM EXTEND (E), then UNLOCK ALL RESTRAINTS (U) once the floor is up.'):'UNLOCK ALL RESTRAINTS (U).'):'The floor comes up and the vests release.'}
   else if(!s.locked&&s.testing&&!riders){title='Empty test train · '+s.testCycles+' to go';hint=op?'Nobody boards until the empty trains have been round. LOCK ALL RESTRAINTS (L), then the checks and the dispatch as always.':'Nobody boards until the empty trains have been round. The air gates stay closed.'}
+  else if(s.stuckSeats.length){const k=s.stuckSeats[0],q=st.seats[k].stuck,name=s.stuckName(k);title=name+' did not open';hint=!op?'The booth sends the release again from the HMI.':q.checkAt?'RELEASE sent. Watch the '+(q.row?'row':'seat')+' on the HMI.':(q.tries?'Still locked. Try it once more: ':'')+'HMI STATION page (2): touch '+name.toUpperCase()+', hold HMI ENABLE (H) and touch RELEASE.'}
   else if(!s.locked){title='Unloading and loading';hint=op?'Riders off to the cubbies, new riders in from the corrals. LOCK ALL RESTRAINTS (L) when everyone is seated and the air gates are closed.':'The load attendant opens the air gates once the riders are off and closes them behind the new ones.'}
   else if(s.sequence){title='Dispatch sequence';hint=s.floor>slideGone?'The floor goes under the concrete and the front gate creaks open. The ENABLEs stay held.':'The front gate is opening; the train goes when it is open.'}
   else if(crews.some(c=>c.signal==='open')){const c=crews.find(c=>c.signal==='open');title='Attendant asks: open row '+(c.row+1);hint=op?'A hand opening and closing at row '+(c.row+1)+'. On the HMI\'s STATION page (2) touch ROW '+(c.row+1)+', hold HMI ENABLE (H) and touch RELEASE.':'The booth opens that row on the touchscreen.'}
@@ -455,8 +461,9 @@ function status(s){
    hint=s.panels.backLoad.airGates?(toBoard||s.boardingNow()?'Riders boarding. Turn the air gates to CLOSE (G) once everyone is through.':'Everyone is through: turn the air gates to CLOSE (G).'):riding?'Riders unloading. Keep the air gates closed until the train is clear.':toBoard?'Train clear: turn the air gates to OPEN at the back load panel (G).':'Riders seating. The operator locks when everyone is in.'
   }
   const trouble=st&&!st.v?crewSeats(c).find(k=>{const i=st.seats[k].p?.issue;return i?.found&&guestIssues[i.kind]?.off}):undefined
-  const stuck=st&&!st.v&&!s.locked?st.seats.findIndex(x=>x.stuck):-1,dirty=st&&!st.v?crewSeats(c).find(k=>st.seats[k].dirty&&!st.seats[k].p):undefined
-  if(stuck>=0&&!halted){title=seatName(stuck)+' will not open';hint='Go behind the seat and push the release lever up inside the shell (F).'}
+  const stuck=s.stuckSeats[0]??-1,jam=st&&!st.v?crewSeats(c).find(k=>s.jammed(st.seats[k])):undefined,dirty=st&&!st.v?crewSeats(c).find(k=>st.seats[k].dirty&&!st.seats[k].p):undefined
+  if(stuck>=0&&!halted){title=s.stuckName(stuck)+' will not open';hint='It stayed locked when the others opened. Stand in front of row '+(Math.floor(stuck/SEATS)+1)+' and open and close your hand to the booth (O): the booth sends the release again from the HMI.'}
+  else if(jam!=null&&!halted){title='Jammed buckle · '+seatName(jam);hint='The rider cannot get the belt open. Go to the seat and open it for them (F).'}
   else if(dirty!=null&&!halted){title=seatName(dirty)+' needs cleaning';hint='Keep the air gates closed and clean the seat (F).'}
   else if(st&&s.locked&&trouble!=null&&!halted){title='Take the guest off · '+seatName(trouble);hint=st.seats[trouble].lock?'Stand in front of row '+(Math.floor(trouble/SEATS)+1)+' and open and close your hand to the booth (O).':'The seat is open; the guest is getting out.'}
   else if(s.reopened&&!halted){title='Restraint open';hint=c.signal==='fist'?'Closed fist held up to the booth: wait for the lock, then check the row again.':'Once the guest is clear, stand at the row and point a closed fist at the booth (C).'}
@@ -472,7 +479,7 @@ function status(s){
   else if(!st&&s.panels[c.panel].enable){title='Station clear';hint='Let go of ENABLE. The next train is on its way in.'}
   // The booth cannot lock or send anything while the ride is stopped.
   if(st&&!s.run&&!s.locked&&!halted&&!c.action&&!toLoad(s,st))hint='The ride is stopped'+(fault?' ('+fault.text.toLowerCase()+')':'')+', so the booth is not locking yet. Keep the air gates closed and let your guests know.'
-  if(c.action)hint=c.action.kind==='panel'?(c.action.button==='airGates'?'Turning the air gate switch.':c.action.button==='enable'?'Pressing ENABLE.':'Hitting the E-stop.'):({check:c.action.t<c.action.len*.55?'Pulling the vest down.':'Pulling on the belt.',lever:'Pushing the lever up inside the shell.',clean:'Cleaning the seat.',measure:'Height stick.'})[c.action.kind]
+  if(c.action)hint=c.action.kind==='panel'?(c.action.button==='airGates'?'Turning the air gate switch.':c.action.button==='enable'?'Pressing ENABLE.':c.action.button==='stationStop'?(s.panels[c.action.id].stop?'Pulling STATION STOP out.':'Pressing STATION STOP.'):'Hitting the E-stop.'):({check:c.action.t<c.action.len*.55?'Pulling the vest down.':'Pulling on the belt.',belt:'Working the jammed buckle open.',clean:'Cleaning the seat.',measure:'Height stick.'})[c.action.kind]
  }
  // Riders stranded or being walked off comes before everything else.
  const lead=job.guide();if(lead)[title,hint]=lead

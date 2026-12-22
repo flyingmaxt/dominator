@@ -15,7 +15,7 @@
 // has been opened after the lock, never for the normal lock.
 import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,SEATS,rowOffset,seatZ,carBox,girth} from './track.js'
+import {CARS,SEATS} from './track.js'
 
 export const verify=.84,emptyStop=1.135
 export const heightLimits={min:48,max:78}     // in; published minimum, posted maximum
@@ -40,14 +40,26 @@ export const guestIssues={
  fear:{rate:.0035,off:true,see:'has changed their mind and wants off',say:'does not want to ride'},
  article:{rate:.016,see:'is still wearing a hat and glasses',fix:'Hat and glasses off and into the cubby.'},
  shoes:{rate:.008,see:'is in loose flip-flops',fix:'Flip-flops off and into the cubby.'},
+ lanyard:{rate:.007,see:'has a lanyard round their neck',fix:'Lanyard off and into the cubby.'},
+ gopro:{rate:.004,see:'has a camera strapped to their chest',fix:'Camera and strap off and into the cubby.'},
  twist:{rate:.014,see:'has the belt twisted',fix:'Belt straightened and fastened again.'},
  unbuckle:{rate:.006,see:'has opened their belt again',fix:'Belt fastened again.'},
  short:{rate:.003,corral:true,see:'is under the 48 in line',say:'is too short to ride'},
  tall:{rate:.0008,corral:true,see:'is over the maximum height',say:'is too tall to ride'},
  cast:{rate:.0012,corral:true,see:'has an arm in a cast',say:'cannot ride with a cast'},
+ boot:{rate:.0008,corral:true,see:'has a leg in a walking boot',say:'cannot ride with a walking boot'},
+ unfit:{rate:.0008,corral:true,see:'smells of drink and can hardly stand straight',say:'is in no state to ride'},
  sick:{rate:.0016,after:true},
  faint:{rate:.0004,after:true},
  drop:{rate:.004,after:true},
+ // Out of the seat again before the lock, a phone on the way up, a buckle
+ // that will not open after the ride (upkeep.js, platform.js).
+ forgot:{rate:.007},
+ film:{rate:.005},
+ jam:{rate:.005},
+ // The seat, not the guest: never drawn, set by what the attendant finds.
+ leak:{rate:0,off:true,seat:true,see:'the vest does not hold where it is pushed',say:'cannot use this seat'},
+ buckle:{rate:0,off:true,seat:true,see:'the buckle opens again when the belt is pulled',say:'cannot use this seat'},
  over:{rate:.0004,fence:true}
 }
 const kinds=Object.keys(guestIssues)
@@ -90,15 +102,18 @@ export const guestMethods={
   if(t.v)return 'TRAIN MOVING'
   if(this.sequence)return 'DISPATCH SEQUENCE ACTIVE'
   if(this.floor<.995&&!(this.desk.bypass&&this.desk.mode!=='auto'))return 'PLATFORM NOT EXTENDED'
-  if(!this.locked)return 'ALL RESTRAINTS RELEASED'
+  if(!this.locked&&!t.seats.some(x=>x.lock))return 'ALL RESTRAINTS RELEASED'
   if(!this.sel)return 'SELECT A ROW OR SEAT'
   return null
  },
  releaseSelected(){
   const why=this.releaseBlock
   if(why)return this.refuse('RELEASE REFUSED · '+why)
-  const t=this.stationTrain,ks=this.selectedSeats.filter(k=>t.seats[k].lock&&!t.seats[k].stuck)
-  if(!ks.length)return false
+  const t=this.stationTrain,all=this.selectedSeats.filter(k=>t.seats[k].lock),ks=all.filter(k=>!t.seats[k].stuck),shut=all.filter(k=>t.seats[k].stuck)
+  if(!all.length)return false
+  // The same command to a restraint that stayed shut (release.js).
+  if(shut.length)this.sendRelease(shut)
+  if(!this.locked){this.record('RELEASE '+this.selName);this.event('unlock');return true}
   const asked=this.crews.some(c=>c.signal==='open'&&c.row===this.sel.row)
   if(!asked&&t.seats.some(x=>x.p))noteConduct(this,'releaseNoSignal','','operator')
   for(const k of ks){const x=t.seats[k];x.lock=false;x.checked=false;x.reopened=true}
@@ -128,7 +143,7 @@ export const guestMethods={
   const p=x.p;if(!p||p.state!=='seated')return null
   const i=p.issue
   if(i&&guestIssues[i.kind]?.off&&!i.done)return i.kind
-  if(i&&!i.done&&(i.kind==='article'||i.kind==='shoes'||i.kind==='twist'))return i.kind
+  if(i&&!i.done&&guestIssues[i.kind]?.fix&&i.kind!=='unbuckle')return i.kind
   if(!x.buckled)return 'belt'
   if(p.item&&p.keepsItem)return 'item'
   return null
@@ -137,6 +152,11 @@ export const guestMethods={
  // and then; true if the guest has to come off.
  settleSeat(c,k){
   const x=this.stationTrain.seats[k],p=x.p,who={who:c.side?'Exit':'Load'}
+  // A worn latch lets go under the pull; the second time that seat is closed.
+  if(x.latch&&p&&x.buckled&&p.issue?.kind!=='buckle'){
+   x.latch.seen=(x.latch.seen??0)+1;x.buckled=false;this.event('belt')
+   if(x.latch.seen>1)p.issue={kind:'buckle'}
+  }
   const kind=this.trouble(x),say=t=>{feed(this,t,who);if(c.player)this.tell(t)}
   if(!kind)return false
   // Whatever else is wrong at the same seat is dealt with too.
@@ -153,8 +173,8 @@ export const guestMethods={
  stowItem(p){this.binItems.push({id:p.id,item:p.item,row:p.lane??0,owner:p.id});p.item=null;p.keepsItem=false;p.binned=true},
  tell(text){this.notice={text,at:this.time}},
  // ---- Crew tasks, a stage at a time.
- // off: walk a guest off a locked train. lever: open a stuck restraint by
- // the lever behind the seat. clean, aid: after the ride. away: turn a guest
+ // off: walk a guest off a locked train. stuck: show the booth the row whose
+ // restraint stayed shut. belt: a buckle that has jammed. clean: after the ride. away: turn a guest
  // back from a corral. fence: somebody is over the fence.
  taskStep(c,st){
   const q=c.task,done=()=>{c.task=null;if(c.signal!=='clear')c.signal=null}
@@ -182,14 +202,25 @@ export const guestMethods={
    if(st.seats.some(y=>!y.lock)&&this.locked){c.row=rowOf(q.k);if(c.signal!=='fist')this.thumb(c,'fist');return}
    return done()
   }
-  if((q.kind==='lever'||q.kind==='clean')&&this.comingOut(rowOf(q.k)))return
-  if(q.kind==='lever'){
-   const x=st?.seats[q.k];if(!st||st.v||!x?.stuck)return done()
-   const s=this.leverSpot(q.k);if(!near(s.x,s.z,Math.PI/2))return
-   c.action={kind:'lever',k:q.k,t:0,len:2.4};c.task=null;return
+  // They start across the platform once the others are out of the way.
+  const crowd=this.walkers.some(w=>w.state==='leave'&&w.z>-2.6&&w.z<3.5)
+  if((q.kind==='stuck'&&c.signal!=='open'||q.kind==='clean'||q.kind==='belt')&&this.comingOut(rowOf(q.k)))return
+  if(q.kind==='stuck'){
+   // In front of the row, opening and closing a hand, until the booth has
+   // opened it or it takes the pack (release.js).
+   const x=st?.seats[q.k];if(!st||st.v||!x?.stuck||this.rescue)return done()
+   const s=this.seatSpot(q.k,c.side);if(!near(s.x,s.z,null))return
+   c.row=rowOf(q.k);if(c.signal!=='open')this.thumb(c,'open');return
+  }
+  if(q.kind==='belt'){
+   const x=st?.seats[q.k];if(!st||st.v||!x?.p||!x.buckled)return done()
+   if(crowd)return
+   const s=this.seatSpot(q.k,c.side);if(!near(s.x,s.z,-Math.PI/2))return
+   c.action={kind:'belt',k:q.k,t:0,len:2.6};c.task=null;return
   }
   if(q.kind==='clean'){
    const x=st?.seats[q.k];if(!st||st.v||!x?.dirty)return done()
+   if(crowd||st.seats.some((y,i)=>rowOf(i)===rowOf(q.k)&&y.p))return
    const s=this.seatSpot(q.k,c.side);if(!near(s.x,s.z,-Math.PI/2))return
    c.action={kind:'clean',k:q.k,t:0,len:16+this.random()*8};c.task=null;return
   }
@@ -200,14 +231,11 @@ export const guestMethods={
   }
   done()
  },
- // Behind the shell, where its two holes give a hand to the release lever.
- // Behind the rear car there is no floor over the track.
- leverSpot(k){const z=seatZ(k%SEATS);return {x:rowOffset(rowOf(k))+carBox.back-girth,z:rowOf(k)===CARS-1&&Math.abs(z)<1.06?Math.sign(z||(this.sideOf(k)?1:-1))*1.06:z}},
  finishTask(c,a){
   const st=this.stationTrain
-  if(a.kind==='lever'&&st){
-   const x=st.seats[a.k]
-   if(x.stuck){x.stuck=false;x.lock=false;x.out=true;this.event('unlock');feed(this,nameOf(a.k)+' · released by hand at the lever behind the seat. Closed until maintenance has looked at it.',{who:c.side?'Exit':'Load'})}
+  if(a.kind==='belt'&&st){
+   const x=st.seats[a.k];if(x.p?.issue?.kind==='jam')x.p.issue.done=true
+   if(x.buckled){x.buckled=false;this.event('belt');feed(this,nameOf(a.k)+' · jammed buckle opened by the attendant.',{who:c.side?'Exit':'Load'})}
    return true
   }
   if(a.kind==='clean'&&st){
@@ -239,9 +267,11 @@ export const guestMethods={
    for(let k=0;k<st.seats.length;k++){
     const x=st.seats[k]
     if(!mine(k))continue
-    if(x.stuck&&!this.locked){c.task={kind:'lever',k};return}
-    if(x.dirty&&!x.p&&this.floor>.995){c.task={kind:'clean',k};return}
+    if(x.stuck?.toldAt!=null&&x.lock&&!this.locked&&!this.rescue){c.task={kind:'stuck',k};return}
+    if(x.buckled&&x.p?.issue?.kind==='jam'&&x.p.issue.seen&&!x.p.issue.done){c.task={kind:'belt',k};return}
    }
+   const k=this.floor>.995?st.seats.findIndex((x,k)=>x.dirty&&!x.p&&mine(k)):-1
+   if(k>=0){c.task={kind:'clean',k};return}
   }
   // Load side, between trains: a look along the corrals.
   if(!c.side&&(!st||!st.v)&&!this.gateCmd.some(Boolean))for(const r of c.rows){
@@ -257,7 +287,7 @@ export const guestMethods={
    if(i.kind==='sick'){x.soiled=true;feed(this,nameOf(k)+' · a guest was sick on the ride. The row stays empty until the seat is cleaned.',{who:'Exit'})}
    if(i.kind==='faint'){x.p.aidUntil=this.time+70+this.random()*60;radio(this,'Booth','First Aid to Iron Menace station: guest unwell in row '+(rowOf(k)+1)+'.');feed(this,nameOf(k)+' · a guest feels faint and stays seated. First Aid is on the way; the train waits.',{who:'Exit'})}
    if(i.kind==='drop'){
-    const what=pick(['phone','cap','set of keys','pair of sunglasses','single shoe'],this.random()),where=pick(['under the drop','beside the lift','under the immelmann','in the brake run gravel'],this.random())
+    const what=i.what||pick(['phone','cap','set of keys','pair of sunglasses','single shoe'],this.random()),where=pick(['under the drop','beside the lift','under the immelmann','in the brake run gravel'],this.random())
     this.dropped.push({what,where,at:this.time});this.lostItems++;this.riderStats.items++
     feed(this,nameOf(k)+' · lost a '+what+' '+where+'. Nobody goes in to fetch it while the ride runs: name taken for lost and found.',{who:'Exit'})
    }

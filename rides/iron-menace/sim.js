@@ -11,9 +11,9 @@
 // two-train B&M dive coasters are generally described, not Iron Menace's
 // program (see REALISM.md).
 //
-// On the platform (the player): a wall panel in each corner with a mushroom
-// E-stop over a green illuminated mushroom ENABLE, both Allen-Bradley 800T;
-// the back load panel's third operator is the AIR GATES selector for the row
+// On the platform (the player): a wall panel in each corner with an E-stop, a
+// STATION STOP and a large green illuminated 800T mushroom, the ENABLE; the
+// back load panel's fourth operator is the AIR GATES selector for the row
 // corrals. Any E-stop holds the ride like the desk's. The ENABLEs flash only
 // once every restraint is sensed locked and are held down, not latched; with
 // all four held (the rear two with a crew of two) ADVANCE & DISPATCH flashes, and holding both starts
@@ -31,7 +31,9 @@ import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
 import {guestMethods} from './guests.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
-import {evacMethods} from './evac.js'
+import {evacMethods,evacZone} from './evac.js'
+import {installRelease,releaseMethods} from './release.js'
+import {installUpkeep,upkeepMethods} from './upkeep.js'
 import {dutyMethods,installDuty} from './duty.js'
 export {station,panelIds}
 export const ROWS=CARS
@@ -79,7 +81,7 @@ export class IronMenace{
   this.sel=null                       // the HMI's selected row or seat {row,seat}
   this.airBase=this.airTarget=118;this.stepDt=0
   this.gremlins={lamps:{},gate:null,camera:null};this.screenBack=0
-  this.dropped=[];this.over=null;this.notice=null
+  this.dropped=[];this.over=null;this.stationHold=null;this.notice=null
   this.sequence=null                  // AUTO's dispatch sequence, once started
   this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,timeAway:0}))
   // One train waits on the transfer section, right behind the station.
@@ -87,6 +89,8 @@ export class IronMenace{
   installEquipment(this)
   installPlatform(this)
   installDuty(this)
+  installRelease(this)
+  installUpkeep(this)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -148,7 +152,7 @@ export class IronMenace{
   const over=this.trains.find(t=>t.phase==='crest')
   return this.liftCalled?speeds.chain:over?Math.max(speeds.idle,over.v):speeds.idle
  }
- get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.desk.power&&!this.latched&&!this.estopIn}
+ get chainOn(){return this.run&&this.liftRun&&!this.crest.isolated&&this.desk.power&&!this.latched&&!this.estopIn&&!(this.stationHold&&this.trainIn('station')?.phase==='lift')}
  // Any E-stop in: the desk's, the transfer panel's, the lift panel's or one of
  // the four on the station walls.
  get estopIn(){return this.desk.estop||this.transfer.estop||this.crest.estop||panelIds.some(k=>this.panels[k].estop)}
@@ -159,11 +163,11 @@ export class IronMenace{
  // lock sensed (MANUAL with the bypass passes the sensors).
  get enablePermit(){
   const st=this.stationTrain,d=this.desk
-  return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&(st.seats.every(x=>x.sensed)||d.bypass&&d.mode==='manual')
+  return !!st&&!st.v&&this.locked&&!!st.unlocked&&d.power&&!this.estopIn&&!this.latched&&!this.stationHold&&(st.seats.every(x=>x.sensed)||d.bypass&&d.mode==='manual')
  }
  // The dispatched train until it is out of the station block: the ENABLEs and
  // thumbs stay up until then (the player).
- get clearing(){const t=this.trainIn('station');return !!t&&(t.phase==='depart'||t.phase==='lift')&&!this.estopIn&&!this.latched}
+ get clearing(){const t=this.trainIn('station');return !!t&&(t.phase==='depart'||t.phase==='lift')&&!this.estopIn&&!this.latched&&!this.stationHold}
  // Held at each panel. A dispatch needs all four, or with two attendants
  // the two rear ones (the player).
  get enablePanels(){return panelIds.filter(k=>this.crews.some(c=>c.panel===k))}
@@ -174,6 +178,7 @@ export class IronMenace{
   if(!d.power)out.push('CONTROL POWER OFF')
   if(this.estopIn)out.push(d.estop?'E-STOP PRESSED':'E-STOP PRESSED · '+this.estopWhere)
   else if(this.latched)out.push('E-STOP RESET NEEDED')
+  if(this.stationHold)out.push(this.stationStopIn?'STATION STOP · '+station.panels[this.stationStopIn].name+' PANEL':'STATION STOP · RIDE START TO RESTART')
   if(this.activeFaults.length)out.push(this.activeFaults[0].text)
   if(!this.tableHome)out.push(this.table.pos<.0005?'TRANSFER TRACK NOT LOCKED':'TRANSFER TRACK NOT AT RIDE')
   if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
@@ -205,7 +210,7 @@ export class IronMenace{
  // the panel beside the transfer section moves trains.
  get canAdvance(){
   const d=this.desk
-  if(!this.run||this.stopping||d.mode!=='manual'||this.latched||this.estopIn)return false
+  if(!this.run||this.stopping||d.mode!=='manual'||this.latched||this.estopIn||this.stationHold)return false
   const st=this.stationTrain
   return st?!this.inhibits.length:this.floor<.005&&this.tableHome&&!!this.waiting
  }
@@ -260,7 +265,7 @@ export class IronMenace{
   if(id==='bypass'){d.bypass=value??!d.bypass;this.record('MAINTENANCE BYPASS '+(d.bypass?'ON':'OFF'),d.bypass);return true}
   if(id==='panelPower'){
    // The key is in the operator's pocket while anybody is out on the track.
-   if(!d.power&&this.evac){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
+   if(!d.power&&this.evac&&!(this.gateNeeded&&!this.evac.lock)){this.tell('The key stays in your pocket until everybody is off the track and maintenance has taken the lock off.');return false}
    d.power=value??!d.power;if(!d.power)this.halt('PANEL POWER OFF',true);else this.record('PANEL POWER ON');return true}
   return false
  }
@@ -284,7 +289,9 @@ export class IronMenace{
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE ALARMS')
   if(this.crest.enabled)return this.refuse('RIDE START REFUSED · LIFT PANEL HAS CONTROL')
   if(this.crest.isolated)return this.refuse('RIDE START REFUSED · LIFT DRIVES ISOLATED')
-  if(this.run&&!this.stopping)return false
+  if(this.stationStopIn)return this.refuse('RIDE START REFUSED · STATION STOP IN')
+  const held=this.stationHold;this.stationHold=null
+  if(this.run&&!this.stopping){if(held){this.record('STATION RESTART');this.event('rideStart')}return !!held}
   this.run=true;this.stopping=null
   // The chain runs with the ride in auto; manual starts it with LIFT START.
   this.liftRun=d.mode==='auto'
@@ -301,6 +308,20 @@ export class IronMenace{
   this.record(text)
   return true
  }
+ // STATION STOP, one on each attendant panel: whatever moves in the station
+ // holds where it is, a train rolling in or out and the front floor, and a
+ // dispatch under way is dropped. Trains out on the course run on to their
+ // own stops. The head stays in until it is pulled out, like an E-stop's;
+ // then ACKNOWLEDGE and RIDE START let the station go again (what it stops is
+ // what its name says; the reset is an assumption).
+ stationStop(id){
+  const q=this.panels[id],name=station.panels[id].name+' PANEL'
+  if(q.stop){q.stop=false;this.record('STATION STOP PULLED OUT · '+name);return true}
+  q.stop=true
+  if(!this.stationHold){this.stationHold={id,name,at:this.time};this.stopSequence('STATION STOP')}
+  this.dropEnables();this.alarm('STATION STOP · '+name);return true
+ }
+ get stationStopIn(){return panelIds.find(k=>this.panels[k].stop)}
  estop(){
   const d=this.desk
   if(d.estop){d.estop=false;this.record('E-STOP PULLED OUT');return true}
@@ -351,7 +372,11 @@ export class IronMenace{
   if(!t)return this.refuse('UNLOCK REFUSED · NO TRAIN IN STATION')
   if(t.v!==0)return this.refuse('UNLOCK REFUSED · TRAIN MOVING')
   if(this.floor<.995&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('UNLOCK REFUSED · PLATFORM NOT EXTENDED')
-  if(!this.locked&&t.seats.every(x=>!x.lock||x.stuck))return false
+  if(!this.locked&&t.seats.every(x=>!x.lock||x.stuck)){
+   // Given again, it goes to whatever stayed shut.
+   const shut=this.stuckSeats;if(!shut.length)return false
+   this.sendRelease(shut);this.record('UNLOCK ALL RESTRAINTS');this.event('unlock');return true
+  }
   this.locked=false
   for(const x of t.seats){x.checked=false;if(!x.stuck)x.lock=false}
   t.unlocked=true
@@ -363,18 +388,21 @@ export class IronMenace{
   const t=this.stationTrain
   if(this.floorCmd===to&&Math.abs(this.floor-to)<.005)return false
   if(to===1&&!t)return this.refuse('EXTEND REFUSED · NO TRAIN IN STATION')
+  // Nobody shuts the gate on somebody who is still out in front of it.
+  if(to===1&&[this.op,...this.crews,...this.walkers].some(q=>evacZone(q)===1)){this.tell('Somebody is still out in front of the front gate. Wait until they are back on the platform.');return false}
   if(to===1&&this.trains.some(x=>x.phase==='advance'||x.phase==='depart'))return this.refuse('EXTEND REFUSED · TRAIN MOVING')
   if(to===0&&t&&t.seats.some(x=>!x.sensed)&&!(this.desk.bypass&&this.desk.mode!=='auto'))return this.refuse('RETRACT REFUSED · RESTRAINTS NOT LOCKED')
-  if(this.fault('floor'))return this.refuse('PLATFORM FAULT')
+  if(this.fault('floor')||this.fault('floorDrive'))return this.refuse('PLATFORM FAULT')
   if(this.estopIn)return this.refuse('PLATFORM REFUSED · E-STOP')
+  if(this.stationHold)return this.refuse('PLATFORM REFUSED · STATION STOP')
   this.floorCmd=to;this.record('PLATFORM '+(to?'EXTEND':'RETRACT'));this.event('floor')
   return true
  }
  // AUTO's floor: up whenever a train is parked with no dispatch under way.
  autoFloor(){
   const st=this.stationTrain
-  if(this.desk.mode!=='auto'||!this.desk.power||!this.run||this.latched||this.estopIn||!st||st.v||this.sequence)return
-  if(this.floorCmd!==1&&!this.fault('floor'))this.moveFloor(1)
+  if(this.desk.mode!=='auto'||!this.desk.power||!this.run||this.latched||this.estopIn||this.stationHold||!st||st.v||this.sequence)return
+  if(this.floorCmd!==1&&!this.fault('floor')&&!this.fault('floorDrive'))this.moveFloor(1)
  }
  // The dispatch sequence (AUTO): floor away, front gate open, train away.
  // Letting go of an ENABLE, or anything else that inhibits a dispatch, stops
@@ -469,7 +497,7 @@ export class IronMenace{
   this.faultStep(dt);this.serviceStep()
   this.air=this.airBase+Math.sin(this.time*.21)*3
   // Front floor and transfer table strokes.
-  if(this.floor!==this.floorCmd&&!this.estopIn){
+  if(this.floor!==this.floorCmd&&!this.estopIn&&!this.stationHold){
    const before=this.floor
    this.floor=clamp(this.floor+Math.sign(this.floorCmd-this.floor)*dt/floorTime,0,1)
    if((this.floor===0||this.floor===1)&&before!==this.floor)this.event('floorEnd')
@@ -479,11 +507,11 @@ export class IronMenace{
   this.equipmentStep(dt)
   this.blockStep()
   // A controlled stop ends once every train has reached a stopping point.
-  if(this.stopping&&!this.trains.some(t=>moving.has(t.phase))){
+  if(this.stopping&&!this.trains.some(t=>moving.has(t.phase)&&!this.heldHere(t))){
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
   this.platformStep?.(dt)
-  this.evacTick(dt);this.logStep();this.estopTestStep(dt)
+  this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
  }
  // Automatic moves between blocks.
  blockStep(){
@@ -493,9 +521,11 @@ export class IronMenace{
   if(h&&!this.holdOpen&&go&&d.mode==='auto'&&this.time-h.heldAt>=holdTime&&!this.occupied('course')&&!this.occupied('br1'))this.release(h)
   for(const t of this.trains){
    if(t.phase==='br1Hold'&&go&&this.wayOn(t)){t.phase='br2';this.event('brakeOpen')}
-   if(t.phase==='br2Hold'&&go&&d.mode==='auto'&&!this.occupied('station')&&this.floor<.005&&this.tableHome){t.phase='advance';this.record('ADVANCE');this.event('advance')}
+   if(t.phase==='br2Hold'&&go&&d.mode==='auto'&&!this.stationHold&&!this.occupied('station')&&this.floor<.005&&this.tableHome){t.phase='advance';this.record('ADVANCE');this.event('advance')}
   }
  }
+ // Held in the station by a STATION STOP.
+ heldHere(t){return !!this.stationHold&&(t.phase==='advance'||t.phase==='depart'||t.phase==='lift'&&t===this.trainIn('station'))}
  trainStep(t,dt){
   const run=this.run&&!this.latched&&!this.estopIn
   const toward=(target,accel)=>{t.v+=clamp(target-t.v,-accel*dt,accel*dt)}
@@ -510,6 +540,7 @@ export class IronMenace{
   switch(t.phase){
    case 'depart':{
     if(!run&&!this.stopping){t.v=0;break}
+    if(this.stationHold){toward(0,2.5);break}
     // The drive tyres push it out until the front car reaches the chain.
     toward(speeds.launch,.9)
     if(carS(t.s)[0]>=zones.chain[0]+.2){t.phase='lift';this.event('catch')}
@@ -558,7 +589,7 @@ export class IronMenace{
      else if(dir<0&&left<.03){t.v=0;t.s=marks.br2;t.phase='br2Hold';this.record('TRAIN ON TRANSFER TRACK');this.event('brakeClose')}
      break
     }
-    if(!run&&!this.stopping){toward(0,2);break}
+    if(!run&&!this.stopping||this.stationHold){toward(0,2.5);break}
     if(stopAt(marks.station,speeds.station,.8,.45))this.arrived(t)
     break
    }
@@ -598,4 +629,4 @@ export class IronMenace{
  }
 }
 Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,releaseMethods,upkeepMethods])Object.defineProperties(IronMenace.prototype,Object.getOwnPropertyDescriptors(m))

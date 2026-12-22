@@ -14,10 +14,11 @@ export const speeches={
  delay:'Guests in line for Iron Menace: the ride is down for a while and we do not have a time yet. You are welcome to wait, or come back later today.',
  open:'Guests in line for Iron Menace: we are running again. Thank you for waiting.',
  weather:'Guests in line for Iron Menace: the ride is on a weather hold and will not run until the storm has moved away.',
+ phone:'Rider on the lift: put the phone away now, please, and hold on with both hands. Loose articles are not allowed on Iron Menace.',
  belts:'Welcome to Iron Menace. Pull your vest all the way down, fasten the belt, and put hats, glasses and phones in the cubbies.',
  welcome:'Welcome to Iron Menace. The front gate will open and the floor will drop away. Head back, hands on the grips, and enjoy your shift.'
 }
-const names={stay:'Stay seated',evac:'We will walk you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',belts:'Vests and belts',welcome:'Send-off'}
+const names={stay:'Stay seated',evac:'We will walk you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',phone:'Phone away, please',belts:'Vests and belts',welcome:'Send-off'}
 export const openingChecks={
  estops:'Every E-stop: desk and wall panels',
  floor:'Front floor down and up again',
@@ -35,6 +36,7 @@ export const dutyMethods={
   const q=[],st=this.stationTrain,stuck=this.trains.some(t=>t.stuckAt!=null)
   if(this.evac)q.push('evac')
   if(stuck)q.push('stay')
+  if(this.filming&&this.filming.told==null)q.push('phone')
   if(this.weatherHold)q.push('weather')
   else if(!this.run&&!this.closed)q.push('delay')
   if(this.run&&this.delayTold)q.push('open')
@@ -48,6 +50,7 @@ export const dutyMethods={
   this.pa={id,text,at:this.time};this.paCount++;this.event('pa')
   if(this.opening)this.opening.pa=true
   if(id==='stay'||id==='evac'){this.paAt=this.time;if(this.evac&&id==='evac')this.evac.told=true}
+  if(id==='phone'&&this.filming)this.filming.told??=this.time
   if(id==='delay'){this.delayTold=true;if(this.leaveAt!=null)this.leaveAt+=25}
   if(id==='open')this.delayTold=false
   // Riders who hear it pull their vests down properly.

@@ -8,7 +8,7 @@
 // equipment (bench, tool chest, wheel racks, spares, parts washer, jacks,
 // compressor) is what such a bay is likely to hold, not a record of it.
 import * as T from 'three'
-import {RAIL,P} from './track.js'
+import {RAIL,P,joints} from './track.js'
 import {deckY} from './trackwork.js'
 
 const pi=Math.PI
@@ -56,7 +56,7 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  // ---- The wall to the station: boards below, sheet above.
  wall(g,true,z0+.05,x0,x1,0,eave,[],wood,.12)
  // ---- Storage track on dark red beams, stop blocks at its end.
- const s0=-6.99,s1=x1-.75,sl=s1-s0
+ const s0=joints[1]+.01,s1=x1-.75,sl=s1-s0
  for(const side of [-1,1]){const o=new T.Mesh(new T.CylinderGeometry(.085,.085,sl,14),railM);o.rotation.z=pi/2;o.position.set(s0+sl/2,RAIL-.085,storageZ+side*.6);o.castShadow=o.receiveShadow=true;g.add(o)}
  B(g,spineM,s0+sl/2,RAIL-.69,storageZ,sl,.66,.66)
  for(let x=s0+.05;x<s1;x+=1.3)for(const side of [-1,1])beam(g,spineM,[x,RAIL-.11,storageZ+side*.55],[x,RAIL-.32,storageZ+side*.24],.04,.14)

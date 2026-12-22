@@ -74,6 +74,7 @@ export function stateText(s){
  const d=s.desk
  if(s.estopIn)return ['E-STOP · '+s.estopWhere,'bad']
  if(s.latched)return ['E-STOP RESET REQUIRED','bad']
+ if(s.stationHold)return [s.stationStopIn?'STATION STOP · '+s.stationHold.name:'STATION STOP PULLED OUT · RIDE START TO RESTART','bad']
  if(s.crest.enabled)return ['LIFT PANEL HAS CONTROL','warn']
  if(s.crest.isolated)return ['LIFT DRIVES ISOLATED','warn']
  if(s.stopping)return ['RIDE STOPPING · TRAINS RUN TO NEXT BRAKE','warn']
@@ -236,7 +237,7 @@ function paint(g,s,page,ui){
   for(const [k,x,y] of [['backLoad',36,160],['frontLoad',676,160],['backUnload',36,560],['frontUnload',676,560]]){
    const p=station.panels[k],need=S.enablesNeeded.includes(k),e=S.enables[k]
    txt(p.name,x+62,y+4,12,col.ink,'center')
-   tag(x,y+14,124,20,e?'ENABLE HELD':need?'ENABLE':'NOT IN USE',e?'on':'off',12);tag(x,y+36,124,20,S.estops[k]?'E-STOP IN':'E-STOP OK',S.estops[k]?'bad':'on',12)
+   tag(x,y+14,124,20,e?'ENABLE HELD':need?'ENABLE':'NOT IN USE',e?'on':'off',12);tag(x,y+36,124,20,S.estops[k]?'E-STOP IN':s.panels[k].stop?'STATION STOP':'STOPS OK',S.estops[k]||s.panels[k].stop?'bad':'on',12)
   }
   // Opening what was locked: mark a row or a seat, hold HMI ENABLE, touch.
   {
@@ -349,7 +350,7 @@ function paint(g,s,page,ui){
    else if(where(t)!=null&&where(t)<zones.station[1]&&where(t)>marks.br1-3)box(at(where(t)).x,yr,t.id)
   }
   sensors.forEach((p,i)=>{if(!p.table)return;g.fillStyle=S.made[i]?'#19d24a':'#4a545b';g.fillRect(X(p.x)-3.5,ty+32,7,7)})
-  if(pos===.5)txt(q.select==='storage'?'▼':'▲',X(-14.2),(yr+ys)/2,34,col.ink,'center')
+  if(pos===.5)txt(q.select==='storage'?'▼':'▲',X(joints[0]+.9),(yr+ys)/2,34,col.ink,'center')
   txt('LOCK PINS',X(-19.5),(yr+ys)/2+34,13,col.dim);tag(X(-19.5),(yr+ys)/2+46,130,26,S.tableLocked?'IN':'OUT',S.tableLocked?'on':'warn')
   txt('POSITION',X(-19.5),(yr+ys)/2-34,13,col.dim);tag(X(-19.5),(yr+ys)/2-22,130,26,{ride:'AT RIDE',storage:'AT STORAGE',between:'BETWEEN'}[S.table],S.table==='between'?'warn':'on')
   field(846,72,420,268,'LOCAL PANEL')

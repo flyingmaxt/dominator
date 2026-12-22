@@ -17,7 +17,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const ease=(x,to,rate)=>x<to?Math.min(to,x+rate):Math.max(to,x-rate)
 // Sideways travel of the transfer section and forward travel of a train from
 // it into the maintenance bay (m); the section's speed and the pins' stroke.
-export const transferTravel=9.6,storeTravel=12.4
+export const transferTravel=9.6,storeTravel=11
 export const tableSpeed=.5,pinTime=1.4
 // Magnetic braking per second at full fin overlap: fitted so a train comes
 // off the slope at walking pace, as in the video.

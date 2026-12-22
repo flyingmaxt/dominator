@@ -156,7 +156,7 @@ export function soundscape(){
    if(e==='radio'&&s.radio[0]?.from!=='Booth'){const v=near(desk,3);for(const at of [0,.09,.18,.27])tone({freq:at%.18?1180:940,dur:.08,vol:.1*v,type:'triangle',at})}
    // An evacuation: the battery pack, its plug and RELEASE, the ratchet strap.
    if(e==='packTake'||e==='plug'||e==='packRelease'){
-    const by=s.evac?.pack?.by,w=by==='op'?s.op:s.crews[by],v=w?near({x:w.x,y:(w.y??P)+1,z:w.z},5):.4*near(desk,5)
+    const by=s.packWork?.by,w=by==='op'?s.op:s.crews[by],v=w?near({x:w.x,y:(w.y??P)+1,z:w.z},5):.4*near(desk,5)
     if(e==='packTake'){burst({freq:420,q:.9,dur:.12,vol:.35*v});burst({freq:1500,q:2,dur:.05,vol:.16*v,at:.05})}
     if(e==='plug'){burst({freq:1900,q:2.5,dur:.04,vol:.4*v});burst({freq:700,q:1.4,dur:.09,vol:.4*v,at:.07});tone({freq:1560,dur:.1,vol:.07*v,at:.3})}
     if(e==='packRelease'){for(const [f,at] of [[1320,0],[1760,.14]])tone({freq:f,dur:.12,vol:.12*v,at});burst({freq:520,q:.8,dur:.35,attack:.05,vol:.2*v,at:.12})}

@@ -13,9 +13,11 @@
 // in the battery pack, hold RELEASE, walk that row out and count, and take
 // everything back in the reverse order before two empty test cycles.
 //
-// Iron Menace's own plan is not public. Front row first is from the player; the exit side
-// as the only way out, the board in front of the front row, where the packs,
-// sockets and straps are and every time are game choices (REALISM.md).
+// Iron Menace's own plan is not public. From the player: front row first, one
+// battery pack, and a front gate that moves only with the front floor, from
+// the panel in MANUAL, so it has to be opened before the key comes out. The
+// exit side as the only way out, the board in front of the front row, where
+// the sockets and straps are and every time are game choices (REALISM.md).
 // The control system knows nothing of all this: its panel is switched off.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
@@ -24,19 +26,17 @@ import {stairX,deckN,footY,tread} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {route} from './walk.js'
 
-// The packs hang on their chargers: one in the booth, one beside the front
-// load panel. spot: where somebody stands to take one down.
-export const chargers={
- exit:{side:1,at:{x:5.85,y:P+1.12,z:5.3},spot:{x:5.75,z:4.98},face:0},
- load:{side:0,at:{x:3.6,y:P+1.12,z:-2.62},spot:{x:3.18,z:-2.62},face:Math.PI/2}
-}
+// The ride has one battery pack, on its charger on the booth's back wall (the
+// player). spot: where somebody stands to take it down.
+export const charger={at:{x:5.85,y:P+1.12,z:5.235},spot:{x:5.75,z:4.93},face:0}
 export const releaseHold=1.6       // seconds RELEASE is held on the pack
 export const ridersZ={lift:3.1,brakes:3.12}   // the file walks along the handrail
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
 const lockTime=9,rideName={lift:'on the lift',brakes:'on the brake run'}
 // Whereabouts: 0 the platform, 1 the lift, -1 the brake run, 2 the booth.
-const zone=q=>Math.abs(q.z)>3.2&&q.x>3.56?2:q.x>3.56?1:q.x<-5.25?-1:0
-const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-4.95,2.5],[-5.4,2.3],[-6.5,2.3],[-7.35,2.95]],2:[[3.2,3.45],[3.95,3.45],[4.7,4.3]]}
+const zone=q=>Math.abs(q.z)>3.2&&q.x>3.56?2:q.x>3.56?1:q.x<-4.5?-1:0
+const far=x=>x>7.4||x<-6.65
+const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]],[-1]:[[-4.2,2.5],[-4.65,2.3],[-5.75,2.3],[-6.4,2.95]],2:[[3.2,3.45],[3.95,3.45],[4.7,4.3]]}
 
 export const evacMethods={
  // ---- Which trains could be evacuated where they stand.
@@ -76,12 +76,16 @@ export const evacMethods={
  },
  get evacTrain(){return this.evac?this.trains[this.evac.train]:null},
  get keyOut(){return !this.desk.power&&this.desk.estop},
+ // The lift is out through the front gate: it has to stand open before the
+ // key comes out, for it only moves from the panel.
+ get gateNeeded(){return this.evac?.site==='lift'&&!this.evac.counted&&this.frontGate!=='open'},
  get stationEmpty(){const st=this.stationTrain;return !st||!st.seats.some(x=>x.p)},
  // What is still in the way of releasing a row, in words, or null.
  evacBlock(r=this.evac?.order.find(q=>this.evac.rows[q]==='on')){
   const e=this.evac
   if(!e)return 'Nothing to release here.'
   if(!e.ok)return 'Wait for Park Ops to approve the evacuation.'
+  if(this.gateNeeded)return 'The front gate is shut. The booth opens it: MANUAL, PLATFORM RETRACT.'
   if(!this.keyOut)return 'The booth still has power on the ride. E-STOP in, PANEL POWER off, key out.'
   if(!e.lock)return 'Maintenance has not locked out the drives yet.'
   if(!e.strap)return 'The train is not strapped to the track yet.'
@@ -99,14 +103,19 @@ export const evacMethods={
  rowExit(t,r){const q=at(carS(t.s)[r]),d=1-.6*clamp01(q.a/(Math.PI/4)),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
  // Out of the riders' way: above the row on the lift, behind it on the brakes.
  packSpot(t,r,side){return this.besideCar(t,r,this.evac?.site==='lift'?1.35:-.8,side)},
- escortSpot(t,r){return this.besideCar(t,r,this.evac?.site==='lift'?-.8:2.15)},
+ escortSpot(t,r){
+  const q=this.besideCar(t,r,this.evac?.site==='lift'?-.8:2.15)
+  // The front row of a train right behind the station comes out by the ramp:
+  // then they wait at the end of the platform.
+  return q.x>-6.6&&q.x<-4?{x:-4.62,y:P,z:2.8}:q
+ },
  // ---- The crew's ways on and off the platform.
  evacGo(c,to,face){
   const k=c.side?1:-1,a=zone(c),b=to.zone??zone(to),wide=[1,-1].includes(b)?(b>0?3.02:2.95):0,out=[]
   const past=(z,q)=>z===-1?q[0]>c.x+.05:q[0]<c.x-.05,ahead=(z,q)=>z===-1?q[0]<c.x-.05:q[0]>c.x+.05
   let from=c
   if(a&&a!==b){
-   const w=[...ways[a]].reverse().filter(q=>past(a,q));if(a!==2&&Math.abs(c.x)>7.4)out.push([c.x,a>0?3.02:2.95])
+   const w=[...ways[a]].reverse().filter(q=>past(a,q));if(a!==2&&far(c.x))out.push([c.x,a>0?3.02:2.95])
    out.push(...w);const q=ways[a][0];from={x:q[0],z:q[1]*k}
   }
   if(b&&a!==b){const q=ways[b][0];out.push(...route(this,from,{x:q[0],z:q[1]*k}).map(p=>[p.x,p.z*k]),...ways[b].slice(1))}
@@ -114,12 +123,12 @@ export const evacMethods={
   if(!b)out.push(...route(this,from,to).map(p=>[p.x,p.z*k]))
   else{
    // A few steps go straight; farther they pass on the outside.
-   if(b!==2&&!(a===b&&Math.abs(to.x-c.x)<3)){if(a===b&&Math.abs(c.x)>7.4)out.unshift([c.x,wide]);out.push([to.x,wide])}
+   if(b!==2&&!(a===b&&Math.abs(to.x-c.x)<3)){if(a===b&&far(c.x))out.unshift([c.x,wide]);out.push([to.x,wide])}
    out.push([to.x,to.z*k])
   }
   c.path=out.map(([x,z])=>({x,z:z*k}));c.face=face??null
  },
- get evacOff(){return this.crews.some(c=>zone(c))||this.role==='operator'&&[1,-1].includes(zone(this.op))},
+ get evacOff(){return this.crews.some(c=>[1,-1].includes(zone(c)))||this.role==='operator'&&[1,-1].includes(zone(this.op))},
  // ---- What each of the two exit-side attendants does next.
  evacJob(i){
   const e=this.evac,t=this.evacTrain,mine=i===e.a,down=e.site==='lift'?-Math.PI/2:Math.PI/2
@@ -130,11 +139,11 @@ export const evacMethods={
   }
   if(mine&&e.sent&&e.ok&&this.keyOut||e.pack?.by===i){
    const r=e.plug??e.order.find(r=>e.rows[r]!=='off')
-   if(!e.pack){if(r!=null&&!(e.a===e.b&&(!e.board||!e.strap)))return {id:'take',spot:chargers.exit.spot,face:chargers.exit.face,len:1.6}}
+   if(!e.pack){if(r!=null&&!this.rescue&&!(e.a===e.b&&(!e.board||!e.strap)))return {id:'take',spot:charger.spot,face:charger.face,len:1.6}}
    else if(e.pack.by===i){
     // Behind the last of the riders, not through them.
     if(r==null&&e.out<e.n)return {id:'wait',spot:this.packSpot(t,e.order.at(-1),1),face:Math.PI}
-    if(r==null)return {id:'hang',spot:chargers.exit.spot,face:chargers.exit.face,len:1.4}
+    if(r==null)return {id:'hang',spot:charger.spot,face:charger.face,len:1.4}
     if(this.evacBlock(r)&&e.rows[r]==='on')return e.lock?{id:'wait',r,spot:this.packSpot(t,r,1),face:Math.PI}:{id:'wait',spot:{...station.panels.frontUnload.spot,zone:0}}
     const id=e.plug==null?'plug':e.rows[r]==='on'?'release':e.rows[r]==='off'?'unplug':'wait'
     // The last of the row passes the socket first.
@@ -177,9 +186,9 @@ export const evacMethods={
   const who={who:'Exit'}
   if(job==='strap'){e.strap=true;this.event('strap');feed(this,'The rear car is strapped to the track.',who)}
   if(job==='board'){e.board=true;this.event('strap');feed(this,'The evacuation board is down in front of the front row.',who)}
-  if(job==='take'){e.pack={by,side:by==='op'?1:this.crews[by].side};this.event('packTake')}
+  if(job==='take'){e.pack={by,side:1};this.event('packTake')}
   if(job==='hang'){e.pack=null;this.event('packTake')}
-  if(job==='plug'){e.plug=r;this.event('plug')}
+  if(job==='plug'){e.plug=r;e.pack.side=(by==='op'?this.op:this.crews[by]).z<0?0:1;this.event('plug')}
   if(job==='unplug'){e.plug=null;this.event('plug')}
   if(job==='release'){
    e.rows[r]='open';e.open=r;e.hold=0
@@ -201,8 +210,8 @@ export const evacMethods={
  evacNear(by){
   const e=this.evac;if(!e)return null
   const me=by==='op'?this.op:this.crews[by],side=me.z<0?0:1,k=side?1:-1,near=(q,d=1.15)=>Math.hypot(me.x-q.x,me.z-q.z)<d&&Math.abs((me.y??P)-(q.y??P))<1.6
-  const c=chargers[side?'exit':'load'],r=e.plug??e.order.find(r=>e.rows[r]!=='off')
-  if(!e.pack)return r!=null&&near(c.spot,.95)?{id:'take',label:'Take the battery pack off its charger'}:null
+  const c=charger,r=e.plug??e.order.find(r=>e.rows[r]!=='off')
+  if(!e.pack)return r!=null&&!this.rescue&&near(c.spot,.95)?{id:'take',label:'Take the battery pack off its charger'}:null
   if(e.pack.by!==by)return null
   if(e.plug==null){
    if(near(c.spot,.95)&&r==null)return {id:'hang',label:'Hang the battery pack back on its charger'}
@@ -238,9 +247,13 @@ export const evacMethods={
   // The train in the station: nobody new, and whoever sits in it steps off.
   if(st&&!this.locked&&this.floor>.995)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
   // Maintenance: the drives off, a lock and a tag on the switch.
-  if(e.ok&&this.keyOut&&!e.lock){e.lockT+=dt;if(e.lockT>=lockTime){
+  if(e.ok&&this.keyOut&&!this.gateNeeded&&!e.lock&&!e.counted){e.lockT+=dt;if(e.lockT>=lockTime){
    e.lock=true;if(e.site==='lift')this.crest.isolated=true
    this.event('isolator');radio(this,'Maintenance',(e.site==='lift'?'The lift drives are':'The drive tires and clamps are')+' off, locked and tagged. The train is yours to unload.')}}
+  // From the load side nobody gets across an empty station to the booth: then
+  // the exit attendant goes for the pack without being asked.
+  const me=this.role==='attendant'&&this.crews[this.playerCrew]
+  if(me&&!e.sent&&!e.pack&&e.ok&&this.keyOut&&!this.stationTrain&&me.z<0&&!zone(me)&&this.sendCrew())this.tell('No train to walk across by: the exit attendant goes for the battery pack.')
   if(e.holding){const q=this.evacNear(e.pack?.by);if(q?.id==='release'){e.hold+=dt;if(e.hold>=releaseHold){e.holding=false;this.evacDid(e.pack.by,'release',q.r)}}else e.holding=false}
   this.evacRiders(t,e,dt)
   // Everything back off the train: the next one, or the repair and home.
@@ -253,7 +266,7 @@ export const evacMethods={
   if(e.lock){e.unlockT+=dt;if(e.unlockT<4)return;e.lock=false;this.crest.isolated=false;this.event('isolator');radio(this,'Maintenance','Lock and tag are off. Iron Menace is yours again: run it empty twice before anybody rides.')}
   if(this.evacOff)return
   this.evac=null;this.testCycles=Math.max(this.testCycles,2)
-  if(op)this.tell('Everybody is off the track. Back to the booth: PANEL POWER on, E-STOP out, E-STOP RESET, ACKNOWLEDGE, RIDE START, then two empty trains.')
+  if(op)this.tell('Everybody is off the track. Back to the booth: PANEL POWER on, E-STOP out, E-STOP RESET, ACKNOWLEDGE, OPERATION MODE in AUTO, RIDE START, then two empty trains.')
  },
  // Out of the row toward the exit side, then in single file down the stairs or
  // along the deck to the platform.
@@ -270,7 +283,7 @@ export const evacMethods={
     p.standAt??=this.time+.3+this.random()*.6;ahead=true
     if(this.time<p.standAt)continue
     x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
-    const q=this.rowExit(t,r),z=ridersZ[e.site],way=e.site==='lift'?[[stairX+.4,z],[stairX-.5,2.2],[4.25,1.9],[3.5,1.9],[3.5,2.46]]:[[-7.4,z],[-6.5,2.35],[-5.3,2.35],[-4.95,2.52]]
+    const q=this.rowExit(t,r),z=ridersZ[e.site],way=e.site==='lift'?[[stairX+.4,z],[stairX-.5,2.2],[4.25,1.9],[3.5,1.9],[3.5,2.46]]:[[-6.3,z],[-5.75,2.3],[-4.5,2.24],[-4.15,2.52]]
     Object.assign(p,{state:'evac',row:r,x:q.x,y:q.y,rowY:q.y,z:seatZ(i),heading:0,path:[[q.x,z],...way].map(([x,z])=>({x,z})),done:false,going:true,unbeltAt:null,standAt:null,nerves:e.site==='lift'&&this.random()<.07?5+5*this.random():0})
     e.file.push(p);this.walkers.push(p)
    }
@@ -348,15 +361,32 @@ export const evacMethods={
    if(!this.stationEmpty&&d.power){
     if(this.floor<.995){if(d.mode==='auto')this.turn('mode','manual');else if(this.floorCmd!==1)this.press('platformExtend')}
     else if(this.locked||st.seats.some(x=>x.lock&&!x.stuck))this.press('unlockAll')
-    ai.wait=1.5;return true
+    else this.openStuck()
+    ai.wait=Math.max(ai.wait,1.5);return true
    }
-   if(!e.ok)return true
+   if(!e.ok||this.rescue)return true
+   if(this.gateNeeded&&!e.lock)return this.openFrontGate()
    if(!d.estop){this.press('estop');ai.wait=1.2;return true}
    if(d.power){this.turn('panelPower',false);ai.wait=1.5;return true}
    this.opGo(true);return true
   }
   if(this.time-this.paAt>90&&e.order.some(r=>e.rows[r]==='on'))this.announce('evac')
   if(!e.counted&&e.out>=e.n&&e.order.every(r=>e.rows[r]==='off'))this.phone('count')
+  return true
+ },
+ // The empty train's vests pushed down and locked, then in MANUAL the floor
+ // away: that opens the front gate.
+ openFrontGate(){
+  const e=this.evac,d=this.desk,ai=this.ai,st=this.stationTrain
+  ai.wait=1.2
+  if(d.estop){this.press('estop');return true}
+  if(!d.power){this.turn('panelPower',true);return true}
+  if(st&&!this.locked){if(!st.seats.some(x=>x.p)&&!this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.6))this.press('lockAll');return true}
+  if(d.mode!=='manual'){this.turn('mode','manual');return true}
+  e.gateAt??=this.time
+  // Somebody's seats are never pushed down: the bypass then.
+  if(st?.seats.some(x=>!x.sensed)&&!d.bypass){if(this.time-e.gateAt>28)this.turn('bypass',true);return true}
+  if(this.floorCmd!==0)this.press('platformRetract')
   return true
  },
  // ---- The checklist, as the crew would tick it off.
@@ -367,6 +397,7 @@ export const evacMethods={
    ['tell','Tell the riders what happens next',!!e.told],
    ['ok','Park Ops approves the evacuation',e.ok],
    ['station','Station train empty',this.stationEmpty||!this.desk.power],
+   ...e.site==='lift'?[['gate','Front gate open: MANUAL, PLATFORM RETRACT',!this.gateNeeded]]:[],
    ['key','E-STOP in, PANEL POWER off, key out',this.keyOut],
    ['lock','Maintenance locks and tags the drives',e.lock],
    ['strap','Rear car strapped, board at the front row',e.counted||e.strap&&e.board],

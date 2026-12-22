@@ -29,7 +29,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {fuse} from '../../engine/lod.js'
-import {makeWallPanel,wallSpots} from './wallpanels.js'
+import {makeWallPanel,panelY,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,liftFoot} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
@@ -62,11 +62,11 @@ export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift
 // a shallow roof 2.55 m up at the drip edge and 3.85 m at the ridge. head is
 // the lift face's beam, headR the brake-run face's; eave is at the walls.
 export const building={x0:station.rear,x1:station.front,z0:-8.9,z1:6.6,wall:5.4,head:P+2.64,headR:P+2.2,eave:P+2.8,ridge:P+3.85}
-export const bay={x0:-6.25,x1:8.6,z0:6.6,z1:18,eave:P+2.6,ridge:P+3.65}
+export const bay={x0:-5.5,x1:8.6,z0:6.6,z1:18,eave:P+2.6,ridge:P+3.65}
 export const booth={x0:3.85,x1:6.6,z0:2.85,z1:5.4}
 export const storageZ=transferTravel // storage track in the maintenance bay
 // The transfer panel's middle, over the exit-side handrail (the photograph).
-export const transferSpot={x:-10.1,y:deckY+1.33,z:3.52}
+export const transferSpot={x:-8.7,y:deckY+1.33,z:3.52}
 const gauge=.6,railR=.085           // running rails each side of centre; tube radius
 const floorLocal=P-RAIL            // car floor above the rails
 const seatY=floorLocal+.57-.88     // seat space origin in car space (pan top about .59 above the floor)
@@ -74,7 +74,6 @@ const seatX=-.36                   // seat back in car space
 // The row's crossbeam in car space: front and rear edges, half length, bottom and top.
 const beamF=seatX+.7,beamR=seatX-.08,beamEnd=2.13,beamY0=floorLocal+.07,beamY1=floorLocal+.23
 // Middle of the attendant panels over the deck, clear of the corral rails.
-const panelY=1.42
 const pit=station.edge             // the platform edges either side of the train
 
 export function view(canvas){
@@ -353,7 +352,7 @@ export function view(canvas){
    const zz=side<0?[-(pit+band+.06),x=>x<0?-6:loadWall]:[pit+band+.06,()=>rearB]
    for(const x of [sx0+.05,sx1-.06])B(g,yellow,x,deckTop+.004,(zz[0]+zz[1](x))/2,.075,.01,Math.abs(zz[1](x)-zz[0]),{shadow:false})
    // Round covers and patched anchor holes in the slab.
-   for(const [x,z] of [[-4.1,2.6],[-.3,2.9],[2.4,2.1]]){const o=new T.Mesh(new T.CylinderGeometry(.13,.13,.006,24),bareSteel);o.position.set(x,deckTop+.002,side*z);o.receiveShadow=true;g.add(o)}
+   for(const [x,z] of [[-4.3,2.6],[-.3,2.9],[2.4,2.1]]){const o=new T.Mesh(new T.CylinderGeometry(.13,.13,.006,24),bareSteel);o.position.set(x,deckTop+.002,side*z);o.receiveShadow=true;g.add(o)}
   }
   B(g,0x4a4844,mx,.05,0,slen,.1,pit*2)
   // The pit goes on under the front decks to the foot of the lift: stained
@@ -371,7 +370,7 @@ export function view(canvas){
   // Red LED bars under both platform edges light the channel (both videos).
   {
    const led=new T.MeshStandardMaterial({color:0xff2a14,emissive:0xff1c0a,emissiveIntensity:2.6})
-   for(const side of [-1,1])for(const x of [-4.5,-1.8,.9]){const o=B(g,led,x,deckTop-.4,side*(pit-.03),1,.022,.02,{shadow:false});o.userData.keep=true}
+   for(const side of [-1,1])for(const x of [-4.1,-1.6,.9]){const o=B(g,led,x,deckTop-.4,side*(pit-.03),1,.022,.02,{shadow:false});o.userData.keep=true}
    const l=new T.PointLight(0xff2a16,2,5,1.6);l.position.set(-.4,deckTop-.75,0);g.add(l)
   }
   // Steel: dark red I-section columns at the openings and along the walls,
@@ -436,8 +435,8 @@ export function view(canvas){
   // rusty red rail either side where the deck meets the platform.
   B(g,steelRed,sx0-.12,headR+.17,(sz0+sz1)/2,.2,.36,sz1-sz0+.1)
   for(const [z,d] of [[rearA+.08,-1],[rearB-.08,1]]){
-   const rr=M(0x8c2f22,.75,.2);for(const h of [.1,1.12])beam(g,rr,[sx0-.95,P+h-.06,z],[sx0+.02,P+h-.06,z],.07,.07);for(const x of [sx0-.95,sx0-.02])beam(g,rr,[x,P-.15,z],[x,P+1.1,z],.07,.07)
-   for(let k=1;k<7;k++)beam(g,rr,[sx0-.95+k*.133,P,z],[sx0-.95+k*.133,P+1.05,z],.018,.018)
+   const rr=M(0x8c2f22,.75,.2);for(const h of [.1,1.12])beam(g,rr,[sx0-.56,P+h-.06,z],[sx0+.02,P+h-.06,z],.07,.07);for(const x of [sx0-.56,sx0-.02])beam(g,rr,[x,P-.15,z],[x,P+1.1,z],.07,.07)
+   for(let k=1;k<4;k++)beam(g,rr,[sx0-.56+k*.135,P,z],[sx0-.56+k*.135,P+1.05,z],.018,.018)
   }
   for(const z of [sz0+.1,-7.4,rearWall])B(g,fascia,sx0,(deckTop+headR)/2,z,.16,headR-deckTop,.16)
   {const rl=M(0x6b4a30,.8,.05,null);for(const h of [.5,1.02])beam(g,rl,[sx0,deckTop+h,-7.72],[sx0,deckTop+h,rearWall],.06,.08)}
@@ -628,7 +627,7 @@ export function view(canvas){
    for(const y of [.12,1.04])pipe(at(0,y),at(1,y),.022);for(let i=0;i<=n;i++)pipe(at(i/n,0),at(i/n,1.1),.028);for(let i=1;i<m;i++)pipe(at(i/m,.12),at(i/m,1.04),.0095)
   }
   const fz=station.fenceZ,{x:gx,w:gw}=station.exitGate
-  fence(sx0+1.9,fz,gx-gw/2,fz);fence(gx+gw/2,fz,2.32,fz);fence(2.32,fz,2.32,4.5);fence(3.58,4.5,sx1-.1,4.5);fence(sx0+1.9,fz,sx0+.12,3.22,.95)
+  fence(sx0+1.35,fz,gx-gw/2,fz);fence(gx+gw/2,fz,2.32,fz);fence(2.32,fz,2.32,4.5);fence(3.58,4.5,sx1-.1,4.5);fence(sx0+1.35,fz,sx0+.12,3.22,.95)
   // The shelf of props and what stands on it.
   const shelfM=M(0x2a2522,.7,.3,null),y=P+1.72,sa=sx0+2.8,sb=sx0+5.35
   B(g,shelfM,(sa+sb)/2,y,wz-.18,sb-sa,.045,.32);for(const x of [sa+.1,(sa+sb)/2,sb-.1])beam(g,shelfM,[x,y-.02,wz-.32],[x,y-.26,wz-.04],.03,.03)
@@ -1005,7 +1004,7 @@ export function view(canvas){
  const trains=makeTrains({world,M,B,beam,canvasTex,diamondTex,black,station,dims:{seatX,seatY,floorLocal,beamF,beamR,beamEnd,beamY0,beamY1,gauge,railR}})
 
  // ---- People.
- const cast=makeCast({world,cam,post,panel,panelY,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},deskMic:cctv.micTop})
+ const cast=makeCast({world,cam,post,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},deskMic:cctv.micTop})
  // ---- What an evacuation needs: evacgear.js.
  const gear=makeEvacGear({world,M,cam,canvasTex,crest:lpanel,transfer:tpanel})
 
@@ -1128,7 +1127,7 @@ export function view(canvas){
   {
    const part=floorParts(s.floor)
    for(const f of leaves)placeLeaf(f,part.fold,part.slide)
-   for(const g of gateLeaves)g.leaf.rotation.y=g.side*Math.max(1-smooth(part.gate),smooth(g.pass??0))*pi/2*-1
+   for(const g of gateLeaves)g.leaf.rotation.y=g.side*(1-smooth(part.gate))*pi/2*-1
   }
   // The attendant panels: E-stops in or out, ENABLE lamps, the air gate switch.
   {
@@ -1171,13 +1170,10 @@ export function view(canvas){
    // The booth door swings out ahead of whoever comes to it from either side.
    const through=[s.op,...s.crews].some(q=>Math.abs(q.x-booth.x0)<1.35&&Math.abs(q.z-(booth.z0+.6))<.62)
    doorOpen+=((through?1:0)-doorOpen)*(1-Math.exp(-ms/(through?130:420)));door.rotation.y=1.5*smooth(doorOpen)
-   // The front gate's leaf on the operator's side lets them through to the
-   // landing beside the lift when it is closed and they may go out there.
-   for(const g of gateLeaves){const by=[s.op,...s.crews,...s.walkers].some(q=>Math.abs(q.x-3.8)<.95&&q.z*g.side>1.2&&q.z*g.side<2.35&&(q.y??P)>P-.3);g.pass=(g.pass??0)+((by?1:0)-(g.pass??0))*(1-Math.exp(-ms/(by?130:420)))}
-  }
+   }
   cast.draw(s,t,{mode,trains,ui})
   {
-   const e=s.evac,by=e?.pack?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
+   const e=s.packWork??s.evac,by=s.packWork?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
    gear.update(s,{cars:e&&trains[e.train],hand:()=>cast.pack.on?cast.pack:null,mine,t})
   }
   // Cubbies: guests' bags.
@@ -1216,15 +1212,15 @@ export function view(canvas){
    if(d<bd){bd=d;best=hit}
   }
   for(const [id,P0] of Object.entries(station.panels)){
-   const out=id.startsWith('front')?-.03:.03
-   tryAt(P0.at.x+out,P+panelY+wallSpots.estop/1e3,P0.at.z,{kind:'panel',k:{id,button:'estop'}})
-   if(id===me.panel)tryAt(P0.at.x+out,P+panelY+wallSpots.enable/1e3,P0.at.z,{kind:'panel',k:{id,button:'enable'}})
-   if(P0.airGates&&id===me.panel)tryAt(P0.at.x+out,P+panelY+wallSpots.airGates/1e3,P0.at.z,{kind:'panel',k:{id,button:'airGates'}})
+   const out=id.startsWith('front')?-1:1,b=k=>{const q=pressSpot(P0,k);return [P0.at.x+out*q.z,P+panelY+q.y,P0.at.z]}
+   for(const button of ['estop','stationStop'])tryAt(...b(button),{kind:'panel',k:{id,button}})
+   if(id===me.panel)tryAt(...b('enable'),{kind:'panel',k:{id,button:'enable'}})
+   if(P0.airGates&&id===me.panel)tryAt(...b('airGates'),{kind:'panel',k:{id,button:'airGates'}})
   }
   const st=s.stationTrain
   if(st)for(let k=0;k<CARS*SEATS;k++){
-   const x=st.seats[k],mine=crewSeats(me).includes(k),kind=x.stuck&&!s.locked?'lever':mine?x.dirty&&!x.p?'clean':'check':null
-   if(kind)tryAt(rowOffset(Math.floor(k/SEATS))+seatX+(kind==='lever'?-.2:.25),P+1.17,seatZ(k%SEATS),{kind,k})
+   const x=st.seats[k],mine=crewSeats(me).includes(k),kind=mine?s.jammed(x)?'belt':x.dirty&&!x.p?'clean':'check':null
+   if(kind)tryAt(rowOffset(Math.floor(k/SEATS))+seatX+.25,P+1.17,seatZ(k%SEATS),{kind,k})
   }
   s.lanes.forEach((l,r)=>{for(const w of l.slice(0,SEATS+2))tryAt(w.x,P+1.25,w.z,{kind:'measure',k:{r,id:w.id}})})
   return best

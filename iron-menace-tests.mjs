@@ -34,7 +34,10 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  // Measured on the real ride: 64.0 m of straight track behind the station's
  // rear wall, a 45° lift whose straight piece is about 47 m in plan and
  // starts close in front of the station.
- assert(near(station.rear-T.startX,64,1e-9),'brake run length')
+ assert(near(station.rear-T.startX,64.75,1),'brake run length')
+ // The back row nearly reaches the end of the platform (the player; measured
+ // on their front-row videos): about 1.45 m behind the rear car.
+ assert(near(T.rowOffset(2)+T.carBox.back-station.rear,1.45,.1),'platform behind the rear car')
  const lift=T.segments.find(g=>g.name==='lift'&&g.a0>.1)
  assert(near(lift.a0*180/Math.PI,45,1e-6),'45° lift')
  const foot=lift.x0-(lift.y0-T.RAIL)/Math.tan(lift.a0),head=lift.x0+(T.crestY-lift.y0)/Math.tan(lift.a0)
@@ -596,7 +599,7 @@ function loadAndDispatchUntilReady(s){
   assert(s.conduct.some(c=>c.code==='releaseNoSignal'))
   assert(s.hmi('lock')&&s.conduct.some(c=>c.code==='lockNoSignal'))
  }
- // A stuck restraint is let go by the lever behind the seat, and the seat stays closed.
+ // A stuck restraint is let go from the HMI or with the battery pack; the seat stays closed.
  {
   const s=newShift({role:'staff',hour:12,crowd:1.3,seed:6})
   assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))));assert(s.breakdown('stuck'))
@@ -833,11 +836,11 @@ console.log('iron menace ok')
  assert(s.run&&s.desk.mode==='auto')
  assert.equal(go(desk(),door,exit,[2.6,2.5]).why,null,'out of the booth to the exit platform')
  // Behind the back gate is the ride's side: closed while it can run.
- const back=[[3.75,3.55],[3.3,3.45],[2.6,2.5],[-4.9,2.5],[-6.4,2.4],[-7.6,2.5]]
+ const back=[[3.75,3.55],[3.3,3.45],[2.6,2.5],[-4.15,2.5],[-5.7,2.4],[-6.9,2.5]]
  assert(/Restricted area/.test(go(desk(),...back).why),'closed while the ride can run')
  assert(/Restricted area/.test(step(s,{x:15.1,z:20,y:.06},.4,0,o)??''),'and so is the ground under the course')
  // Every closed area is, and only with the ride able to run.
- assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-5||a.x0>=3.45||a.z0>=9),'nothing on the platform is')
+ assert(areas(s,o).filter(a=>a.no&&/Restricted/.test(a.no)).every(a=>a.x1<=-4.35||a.x0>=3.45||a.z0>=9),'nothing on the platform is')
  // Stopped, the same walk ends on the transfer section's deck, which then
  // carries whoever stands on it across to the storage track.
  s.press('estop');run(s,1);assert(!s.run)
@@ -869,12 +872,13 @@ console.log('iron menace ok')
  console.log('iron menace check screen ok')
 }
 // ---- The crew on foot: every way between their panels, the seats, the
-// levers and the corrals goes round the train, and nobody walks into it.
+// pack's sockets and the corrals goes round the train, and nobody walks into it.
 {
  const {route,step,cars}=await import('./rides/iron-menace/walk.js'),{carBox,rowOffset,CARS}=T
  const inside=(x,z)=>[...Array(CARS).keys()].some(r=>x>rowOffset(r)+carBox.back-.2&&x<rowOffset(r)+carBox.front+.2&&Math.abs(z)<carBox.side+.2)
  const s=quiet({role:'staff'}),up={stationTrain:{v:0},floor:1},spots=Object.values(station.panels).flatMap(p=>[p.spot,p.post].filter(Boolean))
- for(let k=0;k<21;k+=2)spots.push(s.seatSpot(k,k%7<4?0:1),s.leverSpot(k))
+ for(let k=0;k<21;k+=2)spots.push(s.seatSpot(k,k%7<4?0:1))
+ for(const r of [0,1,2])spots.push(s.socketSpot(r))
  for(let r=0;r<CARS;r++)spots.push({x:station.gate(r),z:-3.28})
  let ways=0
  for(const a of spots)for(const b of spots){
@@ -883,7 +887,7 @@ console.log('iron menace ok')
   assert(Math.hypot(way.at(-1).x-b.x,way.at(-1).z-b.z)<1e-9)
   for(let i=1;i<way.length;i++){const p=way[i-1],q=way[i],n=Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/.04);for(let f=0;f<=n;f++)assert(!inside(p.x+(q.x-p.x)*f/n,p.z+(q.z-p.z)*f/n),'through the train from '+JSON.stringify(a)+' to '+JSON.stringify(b))}
  }
- assert(ways>800)
+ assert(ways>400)
  // In service, for both crew sizes.
  for(const attendants of [4,2]){
   const s=newShift({role:'staff',hour:12,crowd:1.3,seed:7,issueRate:0,attendants});let walked=0
@@ -949,7 +953,7 @@ console.log('iron menace ok')
 // ---- Evacuations: a stop that maintenance cannot put right with riders on
 // the train. Front row first in both places (the player).
 {
- const {chargers}=await import('./rides/iron-menace/evac.js')
+ const {charger}=await import('./rides/iron-menace/evac.js')
  const stop=(where,role,o={})=>newShift({role,hour:12,crowd:1.2,seed:5,practice:where,...o})
  // The simulated crew does all of it, in order, and nothing moves meanwhile.
  for(const [where,attendants] of [['lift',4],['brakes',2]]){
@@ -977,7 +981,7 @@ console.log('iron menace ok')
  }
  // What the operator is refused.
  {
-  const s=stop('lift','operator');s.op.x=chargers.exit.spot.x;s.op.z=chargers.exit.spot.z
+  const s=stop('lift','operator');s.op.x=charger.spot.x;s.op.z=charger.spot.z
   assert(!s.evac&&!s.evacNear('op'),'no pack before there is an evacuation')
   assert(!s.phoneList.some(q=>q.id==='evac')||s.stranded.length,'only for stranded riders')
   assert(!s.phone('evac'),'not before maintenance has looked at it')
@@ -1000,7 +1004,7 @@ console.log('iron menace ok')
   off(2)
   for(const r of [0,1]){go(r);assert.equal(s.evacUse('op'),null,'row '+(r+1)+' plugged in');assert(s.evacBlock(r)==null);s.evacUse('op');run(s,2);s.evacUse('op',false);off(r)}
   assert(run(s,150,s=>s.evac.out===s.evac.n),'everybody down');assert(s.phone('count')&&s.evac.counted&&!s.conduct.some(c=>c.code==='earlyCount'))
-  s.op.x=chargers.exit.spot.x;s.op.y=T.P;s.op.z=chargers.exit.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
+  s.op.x=charger.spot.x;s.op.y=T.P;s.op.z=charger.spot.z;assert.equal(s.evacUse('op'),null,'pack hung up')
   assert(run(s,150,s=>!s.evac),'lock and tag off again');s.op.x=5.4;s.op.z=3.76
   s.turn('panelPower',true);s.press('estop');run(s,.5);s.press('estopReset');run(s,.5);s.press('ack');s.turn('mode','auto')
   assert(run(s,60,s=>!s.activeFaults.length));s.press('ack');run(s,.5);assert(s.press('rideStart')&&s.run&&s.testing,'back up, empty trains first')

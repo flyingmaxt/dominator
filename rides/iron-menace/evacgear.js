@@ -1,13 +1,15 @@
-// What an evacuation needs, in 3D: the two battery packs on their chargers,
-// their cable and the sockets on the cars, the strap round the rear car, the
-// board in front of the front row, maintenance's padlock and tag, and the
-// pack in the player's own hands. Their looks are invented (evac.js).
+// What an evacuation or a stuck restraint needs, in 3D: the battery pack
+// (battery.js) on its charger, in somebody's hands or in the player's own,
+// its lead and the sockets on the cars, the strap round the rear car, the
+// board in front of the front row and maintenance's padlock and tag. Their
+// looks are invented (evac.js).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,CARS} from './track.js'
-import {chargers,releaseHold} from './evac.js'
+import {charger} from './evac.js'
+import {makeBattery,leadAt,clipAt} from './battery.js'
 
-const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI,smooth=u=>u*u*(3-2*u),eye=V()
 // The socket in the slanted end of a car's beam, either side, in the car's
 // own axes; its cover faces out and forward.
 export const socketAt=side=>V(.15,.7,side*1.995)
@@ -23,52 +25,20 @@ export function sockets(M){
  }
  return out
 }
-// size of the pack: wide, high, deep.
-const size={w:.34,h:.25,d:.15}
 export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
- const yellow=new T.MeshPhysicalMaterial({color:0xf2b90c,roughness:.42,clearcoat:.25,clearcoatRoughness:.4}),dark=M(0x1b1d1f,.6,.1,null),steel=M(0xb4b9bd,.35,.8,null),grey=M(0x63696e,.55,.35,null)
- const cordM=M(0x141516,.7,.02,null),webM=M(0xe25a12,.75,.02,null),redM=new T.MeshStandardMaterial({color:0xc4161c,roughness:.35,metalness:.15})
- const face=canvasTex(340,250,(c,w,h)=>{
-  c.fillStyle='#24272a';c.fillRect(0,0,w,h);c.strokeStyle='#4b5054';c.lineWidth=4;c.strokeRect(5,5,w-10,h-10)
-  c.fillStyle='#f0f2f0';c.textAlign='center';c.font='bold 25px Arial';c.fillText('RESTRAINT RELEASE',w/2,40);c.font='bold 17px Arial';c.fillText('BATTERY PACK · EVACUATION ONLY',w/2,64)
-  c.font='bold 18px Arial';c.fillText('HOLD TO RELEASE',118,222);c.fillText('CHARGE',262,222)
- })
- function pack(){
-  const g=new T.Group(),add=(q,m,x,y,z,shadow=true)=>{const o=new T.Mesh(q,m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;g.add(o);return o}
-  add(new RoundedBoxGeometry(size.w,size.h,size.d,3,.022),yellow,0,0,0)
-  for(const x of [-1,1])for(const y of [-1,1])add(new RoundedBoxGeometry(.05,.05,size.d+.012,2,.014),dark,x*(size.w/2-.02),y*(size.h/2-.02),0)
-  add(new T.PlaneGeometry(size.w-.085,size.h-.085),new T.MeshStandardMaterial({map:face,roughness:.6}),0,-.002,size.d/2+.001,false)
-  // The handle over the top.
-  for(const x of [-.085,.085])add(new T.CylinderGeometry(.009,.009,.05,10),dark,x,size.h/2+.022,0)
-  add(new T.CylinderGeometry(.013,.013,.2,14).rotateZ(pi/2),dark,0,size.h/2+.05,0)
-  add(new T.CylinderGeometry(.034,.036,.012,28).rotateX(pi/2),steel,-.045,-.002,size.d/2+.006)
-  const lens=new T.MeshStandardMaterial({color:0x1c7a45,emissive:0x27ff7a,emissiveIntensity:0,roughness:.35})
-  const knob=add(new T.CylinderGeometry(.026,.027,.022,28).rotateX(pi/2),lens,-.045,-.002,size.d/2+.02)
-  const bars=[0,1,2,3].map(i=>add(new T.BoxGeometry(.012,.05,.004),new T.MeshStandardMaterial({color:0x123a20,emissive:0x34e070,emissiveIntensity:1}),.052+i*.018,-.004,size.d/2+.003,false))
-  // The lead's strain relief at the side.
-  add(new T.CylinderGeometry(.017,.017,.04,12).rotateZ(pi/2),dark,size.w/2+.015,-.07,0)
-  g.userData={lens,knob,bars};return g
- }
- // The plug on the end of the lead.
- const plug=()=>{const g=new T.Group();for(const [r,l,x,m] of [[.022,.06,0,dark],[.027,.018,-.034,yellow],[.014,.02,.038,dark]]){const o=new T.Mesh(new T.CylinderGeometry(r,r,l,16).rotateZ(pi/2),m);o.position.x=x;o.castShadow=true;g.add(o)}return g}
- // ---- The two chargers: a steel shelf on the wall with a lit front.
- const homes=Object.values(chargers).map(c=>{
-  const g=new T.Group();g.position.set(c.at.x,c.at.y,c.at.z);g.rotation.y=c.side?pi:-pi/2;world.add(g)
-  const add=(q,m,x,y,z)=>{const o=new T.Mesh(q,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
-  add(new T.BoxGeometry(.46,.44,.012),grey,0,.02,-.09);add(new T.BoxGeometry(.42,.014,.2),grey,0,-.135,0)
-  for(const x of [-.19,.19])add(new T.BoxGeometry(.014,.09,.18),grey,x,-.095,0)
-  const light=new T.MeshStandardMaterial({color:0x1c7a45,emissive:0x2cff80,emissiveIntensity:1.6});add(new T.SphereGeometry(.012,12,8),light,.2,.2,-.08)
-  const sign=new T.Mesh(new T.PlaneGeometry(.42,.1),new T.MeshStandardMaterial({roughness:.7,map:canvasTex(420,100,(k,w,h)=>{k.fillStyle='#b3151d';k.fillRect(0,0,w,h);k.fillStyle='#fff';k.textAlign='center';k.font='bold 34px Arial';k.fillText('EVACUATION',w/2,42);k.font='bold 25px Arial';k.fillText('RESTRAINT BATTERY PACK',w/2,80)})}))
-  sign.position.set(0,.31,-.082);g.add(sign);const p=pack();g.add(p)
-  return {c,g,p,light}
- })
- // ---- The pack in somebody's hands, its lead and plug.
- const held=pack(),end=plug(),cord=new T.Mesh(new T.BufferGeometry(),cordM);held.visible=end.visible=cord.visible=false;cord.castShadow=true;cord.frustumCulled=false;world.add(held,end,cord)
+ const steel=M(0xb4b9bd,.35,.8,null),webM=M(0xe25a12,.75,.02,null),redM=new T.MeshStandardMaterial({color:0xc4161c,roughness:.35,metalness:.15})
+ // ---- The pack on its charger in the booth, and the one in somebody's hands
+ // with its lead and connector (battery.js).
+ const battery=makeBattery({M,canvasTex}),home=battery.station(world);home.g.position.set(charger.at.x,charger.at.y,charger.at.z);home.g.rotation.y=pi
+ const held=battery.pack(),end=battery.connector(),cord=new T.Mesh(new T.BufferGeometry(),battery.cordM);held.visible=end.visible=cord.visible=false;cord.castShadow=true;cord.frustumCulled=false;world.add(held,end,cord)
  let cordKey=''
+ // The coiled lead: wound close when it hangs, drawn out toward the car.
  function lead(a,b){
   const key=[...a.toArray(),...b.toArray()].map(v=>v.toFixed(2)).join();if(key===cordKey)return;cordKey=key
-  const mid=a.clone().lerp(b,.5);mid.y=Math.min(a.y,b.y)-.16-.12*Math.max(0,1.2-a.distanceTo(b))
-  cord.geometry.dispose();cord.geometry=new T.TubeGeometry(new T.CatmullRomCurve3([a,a.clone().lerp(mid,.55).setY(a.y-.1),mid,b.clone().lerp(mid,.3).setY(b.y-.05),b]),26,.0085,8)
+  const far=a.distanceTo(b),mid=a.clone().lerp(b,.5);mid.y=Math.min(a.y,b.y)-.05-.16*Math.max(0,1-far)
+  const run=new T.CatmullRomCurve3([a,mid,b]),n=170,turns=17,r=Math.max(.0055,.0125-.0045*far),pts=[],u=V(0,1,0),d=V(),e1=V(),e2=V()
+  for(let i=0;i<=n;i++){const f=i/n,k=smooth(Math.min(1,Math.min(f,1-f)/.16)),w=f*turns*2*pi;run.getPoint(f,eye);run.getTangent(f,d);e1.crossVectors(d,Math.abs(d.y)>.95?V(1,0,0):u).normalize();e2.crossVectors(d,e1);pts.push(eye.clone().addScaledVector(e1,Math.cos(w)*r*k).addScaledVector(e2,Math.sin(w)*r*k))}
+  cord.geometry.dispose();cord.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(pts),380,.0042,6)
  }
  // ---- Strap and board, in the car's own axes.
  const strap=new T.Group(),board=new T.Group();strap.matrixAutoUpdate=board.matrixAutoUpdate=false;strap.visible=board.visible=false;world.add(strap,board)
@@ -94,17 +64,13 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
   tag.position.set(.03,-.13,.004);tag.rotation.z=.12;lock.add(tag)
  }
  const crestLock=crest.root.localToWorld(V(...crest.spot('isolator'),388)).add(V(0,-.05,0)),transferLock=()=>transfer.root.localToWorld(V(...transfer.spot('estop'),46)).add(V(0,-.045,0))
- const eye=V(),q=new T.Quaternion(),e3=new T.Euler(0,0,0,'YXZ')
- function show(p,charge,holding,lit){
-  const {lens,knob,bars}=p.userData;lens.emissiveIntensity=holding?2.4:lit?.9:0;knob.position.z=size.d/2+(holding?.012:.02)
-  bars.forEach((b,i)=>{b.material.emissiveIntensity=charge>i/4+.03?1.3:.03})
- }
- // cars: the evacuated train's three car groups. hand(i): where crew member
- // i carries the pack, or null. mine: the player holds it and looks through
- // their own eyes. ms: time passed.
+ const q=new T.Quaternion(),e3=new T.Euler(0,0,0,'YXZ')
+ // cars: the car groups of the train the pack is at work on. hand(): where
+ // whoever has it carries it, or null. mine: the player holds it and looks
+ // through their own eyes.
  function update(s,{cars,hand,mine,t}){
-  const e=s.evac,k=e?.pack,side=k?(k.side?1:0):-1
-  for(const h of homes){h.p.visible=!(k&&(h.c.side===side));h.light.emissiveIntensity=h.p.visible?1.6:.1+1.2*(Math.floor(t*2)%2);show(h.p,1,false,false)}
+  const e=s.evac,k=s.packWork
+  home.update(!k,t);home.pack.userData.show(1,false,false)
   strap.visible=!!e?.strap;board.visible=!!e?.board
   if(e&&cars){strap.matrix.copy(cars[CARS-1].car.matrix);board.matrix.copy(cars[0].car.matrix);strap.matrixWorldNeedsUpdate=board.matrixWorldNeedsUpdate=true}
   lock.visible=!!e?.lock
@@ -117,19 +83,19 @@ export function makeEvacGear({world,M,cam,canvasTex,crest,transfer}){
    held.position.copy(eye.set(.1,-.335,-.56).applyEuler(e3.set(pitch,yaw,0))).add(cam.position);held.quaternion.copy(q)
   }else{const h=hand(k.by);held.visible=!!h;if(h){held.position.copy(h.p);held.quaternion.copy(h.q)}}
   held.updateMatrixWorld()
-  const used=s.evacLog.length+e.rows.filter(r=>r==='open'||r==='off').length/3,holding=!!e.holding||s.crews[k.by]?.action?.job==='release'
-  show(held,Math.max(.3,1-.22*used),holding,e.plug!=null&&e.rows[e.plug]==='on'&&(holding||Math.floor(t*2.5)%2===0))
-  const from=held.localToWorld(V(size.w/2+.03,-.07,0))
+  const holding=k.holding||s.crews[k.by]?.action?.job==='release'
+  held.userData.show(Math.max(.3,1-.22*k.used),holding,k.waiting&&(holding||Math.floor(t*2.5)%2===0))
+  const from=held.localToWorld(leadAt.clone().add(V(.008,0,0)))
   end.visible=cord.visible=held.visible;if(!held.visible)return
-  if(e.plug!=null&&cars){
-   const c=cars[e.plug].car;c.updateMatrixWorld()
-   const at=socketAt(k.side?1:-1),out=V(.57,0,(k.side?1:-1)*.82);end.position.copy(at.clone().addScaledVector(out,.09)).applyMatrix4(c.matrixWorld)
-   end.quaternion.setFromUnitVectors(V(1,0,0),out.clone().negate().transformDirection(c.matrixWorld));lead(from,end.position.clone().add(out.clone().multiplyScalar(.05).transformDirection(c.matrixWorld).multiplyScalar(.05)))
+  if(k.plug!=null&&cars){
+   const c=cars[k.plug].car;c.updateMatrixWorld()
+   const at=socketAt(k.side?1:-1),out=V(.57,0,(k.side?1:-1)*.82);end.position.copy(at.clone().addScaledVector(out,.085)).applyMatrix4(c.matrixWorld)
+   end.quaternion.setFromUnitVectors(V(1,0,0),out.clone().negate().transformDirection(c.matrixWorld));lead(from,end.position.clone().add(out.clone().transformDirection(c.matrixWorld).multiplyScalar(.078)))
   }else{
-   // Hanging from its clip on the case.
-   end.position.copy(held.localToWorld(V(size.w/2+.045,.02,.02)));end.quaternion.copy(held.quaternion).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),pi/2))
-   lead(from,held.localToWorld(V(size.w/2+.045,-.02,.02)))
+   // Hanging in the clip on the case, the lead wound up under it.
+   end.position.copy(held.localToWorld(clipAt.clone()));end.quaternion.copy(held.quaternion).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),pi/2))
+   lead(from,held.localToWorld(clipAt.clone().add(V(0,-.078,0))))
   }
  }
- return {update,homes}
+ return {update,home}
 }

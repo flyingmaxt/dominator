@@ -8,6 +8,6 @@
   "type": "module",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node engine-tests.mjs && node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs && node day-tests.mjs && node career-tests.mjs && node dd-tests.mjs && node possessed-tests.mjs && node iron-menace-tests.mjs"
+    "test": "node engine-tests.mjs && node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs && node day-tests.mjs && node career-tests.mjs && node dd-tests.mjs && node possessed-tests.mjs && node iron-menace-tests.mjs && node iron-menace-crew-tests.mjs"
   }
 }

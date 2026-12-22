@@ -7,7 +7,7 @@
 // two-train coasters are generally looked after; none is Iron Menace's own
 // record.
 import {radio,feed} from '../../engine/messages.js'
-import {CARS,SEATS,RAIL,at,crestY,sensors,clamps,tyreSets} from './track.js'
+import {CARS,SEATS,RAIL,at,crestY,sensors,clamps,magnets,tyreSets} from './track.js'
 import {panelIds,station} from './platform.js'
 const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 
@@ -32,6 +32,11 @@ export const faultKinds=[
  {id:'estopChain',per:.2,text:'E-STOP CIRCUIT DROPPED OUT',stop:'estop',latch:true,self:6},
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
  {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug had water in it.',at:'lift'},
+ {id:'fin',per:.2,make(s){const q=s.choose(magnets);return {text:'BRAKE FIN '+q.id+' NOT PROVEN UP',part:q.id}},stop:true,fix:[20,40],work:'An air line had come off the fin cylinder. Back on, the fins prove up.',at:'brakes'},
+ {id:'floorDrive',per:.2,text:'PLATFORM DRIVE OVERLOAD',stop:false,fix:[16,30],work:'A phone case was jammed under the folding floor. It is out and the overload is reset.',at:'floor'},
+ {id:'motorTemp',per:.12,text:'LIFT MOTOR TEMPERATURE HIGH',stop:false,fix:[24,44],work:'The cooling fan was choked with dust. Cleaned, the temperature is coming down.',at:'lift'},
+ {id:'oiler',per:.1,text:'CHAIN OILER LEVEL LOW',stop:false,fix:[16,30],work:'Oiler topped up.',at:'lift'},
+ {id:'cabinet',per:.08,text:'CONTROL CABINET TEMPERATURE HIGH',stop:false,fix:[20,36],work:'New fan in the cabinet door.',at:'bay'},
  {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' LOCK PROX',seat:k,quiet:seatText(k)}},stop:false,fix:[16,30],work:'Seat switch adjusted.',at:'seat'},
  // The ones that take long: a loaded train is stranded and has to be
  // evacuated (evac.js). major: where the train stands when it happens.
@@ -40,6 +45,10 @@ export const faultKinds=[
  {id:'clampAir',per:.05,major:'brakes',text:'BRAKE RUN CLAMPS NOT PROVEN OPEN',stop:'estop',at:'brakes',say:'the air valve for the brake run clamps has seized. They will not open for a while.',work:'New valve in, the clamps open and close.'},
  // The crew's own to notice; nothing on the screen.
  {id:'stuck',per:.45,seat:true,crew:true},
+ {id:'contact',per:.12,crew:true},
+ {id:'leak',per:.2,crew:true},
+ {id:'latch',per:.2,crew:true},
+ {id:'wheel',per:.25,crew:true},
  {id:'lamp',per:.25,crew:true},
  {id:'airGate',per:.3,crew:true},
  {id:'camera',per:.25,crew:true},
@@ -76,7 +85,22 @@ export const faultMethods={
    const t=this.trains.find(t=>t.seats.some(x=>x.p?.state==='riding')&&t.phase!=='station');if(!t)return false
    const ks=t.seats.map((x,k)=>k).filter(k=>t.seats[k].p&&!t.seats[k].out)
    if(!ks.length)return false
-   t.seats[this.choose(ks)].stuck=true;return true
+   // hmi: sends from the HMI until it lets go; null, only the pack opens it.
+   t.seats[this.choose(ks)].stuck={hmi:this.choose([1,1,2,null,null]),tries:0};return true
+  }
+  // A worn contact on one car: the whole row gets no release.
+  if(id==='contact'){
+   const t=this.trains.find(t=>t.seats.some(x=>x.p?.state==='riding')&&t.phase!=='station');if(!t||t.seats.some(x=>x.stuck))return false
+   const r=this.choose([0,1,2].filter(r=>t.seats.slice(r*SEATS,r*SEATS+SEATS).some(x=>x.p))),hmi=this.choose([1,2,null])
+   for(let i=0;i<SEATS;i++)t.seats[r*SEATS+i].stuck={hmi,tries:0,row:true};return true
+  }
+  // On the next train in: a wheel that knocks, a vest that creeps up again
+  // after the lock, a buckle with a worn latch (upkeep.js).
+  if(['wheel','leak','latch'].includes(id)){
+   const t=this.trains.find(t=>t.phase!=='station'&&t.phase!=='storage'&&t.seats.some(x=>x.p))
+   if(!t||t.knock!=null||t.seats.some(x=>x.leak||x.latch))return false
+   if(id==='wheel'){t.knock=Math.floor(this.random()*CARS);return true}
+   const k=this.choose(t.seats.map((x,k)=>k).filter(k=>!t.seats[k].out));t.seats[k][id]={seen:0};return true
   }
   if(id==='lamp'){const free=panelIds.filter(k=>!g.lamps[k]);if(!free.length)return false;g.lamps[this.choose(free)]={until:this.time+90+this.random()*120};return true}
   if(id==='airGate'){if(g.gate!=null)return false;g.gate={r:Math.floor(this.random()*CARS)};return true}

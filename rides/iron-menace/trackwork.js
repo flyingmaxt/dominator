@@ -13,6 +13,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {at,frame,sAt,L,courseS,P,RAIL,zones,joints,magnets,clamps,tyreSets,sensors,curveS,liftFoot,lipS,holdStartX,crestY} from './track.js'
 import {transferTravel} from './equipment.js'
+import {ramp} from './footway.js'
 
 const pi=Math.PI,V=(...a)=>new T.Vector3(...a)
 export const deckY=P-.13,deckIn=1.3,deckOut=3.4
@@ -126,7 +127,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   spots.forEach(st=>tie(st))
  }
  // The centre bar that carries most of the switches.
- for(const [x0,x1] of [[-18.3,-13.2],[-12.45,-9.9],[-9.95,-5.6],[-4.9,-2.9],[.6,1.6],[1.95,5.12]]){
+ for(const [x0,x1] of [[-16.9,joints[0]-.05],[joints[0]+.05,-11.8],[-11.05,-8.5],[-8.55,joints[1]-.05],[-4.15,-2.15],[.6,1.6],[1.95,5.12]]){
   const p=home((x0+x1)/2),m=p===section?spineS:spineM
   B(p,m,(x0+x1)/2,RAIL-.14,0,x1-x0,.05,.05)
   for(let x=x0+.2;x<x1;x+=1.1)B(p,m,x,RAIL-.26,0,.05,.22,.04)
@@ -327,12 +328,12 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   }
  }
  const deckBack=-23.4
- deckSpan(root,deckBack,joints[0]-.02);deckSpan(section,joints[0]+.02,joints[1]-.02);deckSpan(root,joints[1]+.02,-6.27,{post:.6})
+ deckSpan(root,deckBack,joints[0]-.02);deckSpan(section,joints[0]+.02,joints[1]-.02);
  // Joints across the plates every couple of metres.
- for(const x of [-21.4,-19.4,-17.4,-16.3])for(const side of [-1,1])B(root,frameM,x,deckY+.001,side*2.35,.012,.004,2.08,{shadow:false})
- for(const x of [-13.1,-11.2,-9.2])for(const side of [-1,1])B(section,frameS,x,deckY+.001,side*2.35,.012,.004,2.08,{shadow:false})
+ for(const x of [-21.4,-19.4,-17.4,-15.4])for(const side of [-1,1])B(root,frameM,x,deckY+.001,side*2.35,.012,.004,2.08,{shadow:false})
+ for(const x of [-11.7,-9.8,-7.8])for(const side of [-1,1])B(section,frameS,x,deckY+.001,side*2.35,.012,.004,2.08,{shadow:false})
  // The ramp up to the station floor at the sill.
- for(const side of [-1,1]){const o=plate(root,-6.3,-5.72,side<0?-deckOut:.82,side<0?-.82:deckOut,0,.03);o.position.y=(deckY+P)/2-.004;o.rotation.z=Math.atan2(.13,.56)}
+ for(const side of [-1,1]){const o=plate(root,ramp.x0,ramp.x1,side<0?-deckOut:.82,side<0?-.82:deckOut,0,.03);o.position.y=(deckY+P)/2-.004;o.rotation.z=Math.atan2(.13,ramp.x1-ramp.x0)}
  // The load deck's back end: a chain-link panel in a frame, beside the train.
  {
   const x=deckBack+.03,zi=-2.5,w=deckOut-.03+zi
@@ -502,7 +503,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   const s=sAt(x),q=offs(s,-1.02);beam(root,frameM,[q.x,.2,0],[q.x,q.y+.02,0],.56,.56,{round:true});footing(q.x,0,.34);B(root,frameM,q.x,q.y-.05,0,.8,.1,.66)
  }
  // Level: portals under the decks, wide enough for both.
- for(const x of [-22.8,-19,-15.6,-6.5]){
+ for(const x of [-22.8,-18.4,-14.2,-5.28]){
   B(root,frameM,x,RAIL-1.17,0,.24,.3,5.9)
   for(const side of [-1,1]){B(root,frameM,x,(deckY-.3)/2,side*3.05,.2,deckY-.3,.2);B(root,frameM,x,deckY-.36,side*2.35,.16,.16,2);B(root,concrete,x,.06,side*3.05,.6,.12,.6)}
  }
@@ -553,7 +554,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // ---- The transfer section's undercarriage: a frame on flanged wheels, on
  // three runway beams across to the maintenance bay, a drive along the
  // middle one, and a cable chain.
- const runX=[-14.1,-11.05,-8],wheels=[],railY=.34
+ const runX=[-12.7,-9.65,-6.6],wheels=[],railY=.34
  {
   const reach=[-3.7,transferTravel+3.9]
   for(const x of runX){
@@ -565,31 +566,31 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
    for(const side of [-1,1]){B(section,frameS,x,(deckY-.3+.6)/2,side*3.1,.16,deckY-.9,.16);B(section,frameS,x,deckY-.34,side*2.3,.14,.14,1.9)}
    B(section,frameS,x,.645,0,.6,.03,.62)
   }
-  for(const z of [-3.1,3.1])B(section,runRed,-11.05,.56,z,7.6,.2,.14)
+  for(const z of [-3.1,3.1])B(section,runRed,-9.65,.56,z,7.6,.2,.14)
   // Rack and drive.
-  B(root,zinc,-9.9,.1,(reach[0]+reach[1])/2,.06,.08,reach[1]-reach[0])
-  merged([bx(.3,.3,.3,-9.9,.5,1.4),cy(.12,.42,'x',-9.55,.5,1.4,18),cy(.13,.05,'x',-9.32,.5,1.4,18)],machine,section)
+  B(root,zinc,-8.5,.1,(reach[0]+reach[1])/2,.06,.08,reach[1]-reach[0])
+  merged([bx(.3,.3,.3,-8.5,.5,1.4),cy(.12,.42,'x',-8.15,.5,1.4,18),cy(.13,.05,'x',-7.92,.5,1.4,18)],machine,section)
   // Runway end posts carrying a platform edge: none; the bay takes over.
  }
  const wheelMesh=new T.InstancedMesh(mergeGeometries([cy(.13,.1,'x',0,0,0,20),cy(.15,.02,'x',.06,0,0,20),cy(.15,.02,'x',-.06,0,0,20),...[0,1,2,3].map(k=>cy(.02,.13,'x',0,Math.sin(k*pi/2)*.08,Math.cos(k*pi/2)*.08,6))]),zinc,wheels.length);wheelMesh.frustumCulled=false;world.add(wheelMesh)
  // Cable chain: fixed end on the ground, moving end on the section.
- const chainX=-14.85,chainFix=8.4,chainLen=5.6,cc={low:B(world,cable,chainX,.1,0,.22,.09,1),high:B(world,cable,chainX,.52,0,.22,.09,1),bend:new T.Mesh(new T.TorusGeometry(.21,.055,8,18,pi).rotateY(pi/2).rotateX(pi/2),cable)}
+ const chainX=-13.45,chainFix=8.4,chainLen=5.6,cc={low:B(world,cable,chainX,.1,0,.22,.09,1),high:B(world,cable,chainX,.52,0,.22,.09,1),bend:new T.Mesh(new T.TorusGeometry(.21,.055,8,18,pi).rotateY(pi/2).rotateX(pi/2),cable)}
  cc.low.userData.keep=cc.high.userData.keep=true;cc.bend.scale.x=2;world.add(cc.bend)
  // Cabinets hung on the section's exit-side handrail posts, their cable
  // bundles hanging below (the player's photograph). The transfer panel
  // itself is transferpanel.js.
  {
   const post=x=>{B(section,M(0xa9aeb0,.4,.6,null),x,(deckY+1.5)/2-.1,deckOut+.42,.09,deckY+1.3,.09)}
-  for(const x of [-10.55,-9.65])post(x)
+  for(const x of [-9.15,-8.25])post(x)
   const cab=(x,y,w,h,d)=>{B(section,cabinet,x,y,deckOut+.1+d/2,w,h,d);B(section,M(0x35383a,.5,.1,null),x+w/2-.05,y,deckOut+.095,.018,.08,.012);B(section,M(0x57524a,.6,.2,null),x-w/2+.11,y+h/2-.07,deckOut+.097,.1,.05,.006)}
-  cab(-10.1,deckY+.38,1,.62,.3);cab(-8.75,deckY+.34,.55,.78,.26);cab(-7.8,deckY+.42,.5,.72,.24)
-  B(section,M(0xc8121d,.4,.1,null),-9.72,deckY+.56,deckOut+.075,.05,.05,.05)
+  cab(-8.7,deckY+.38,1,.62,.3);cab(-7.35,deckY+.34,.55,.78,.26);cab(-6.4,deckY+.42,.5,.72,.24)
+  B(section,M(0xc8121d,.4,.1,null),-8.32,deckY+.56,deckOut+.075,.05,.05,.05)
   // The isolator on the rail: yellow with a red handle.
-  B(section,M(0x232527,.5,.1,null),-9.32,deckY+.5,deckOut+.12,.16,.2,.12);B(section,M(0xf0b61c,.5,.1,null),-9.32,deckY+.5,deckOut+.055,.11,.11,.012);B(section,M(0xc8121d,.4,.1,null),-9.32,deckY+.5,deckOut+.035,.09,.03,.03)
+  B(section,M(0x232527,.5,.1,null),-7.92,deckY+.5,deckOut+.12,.16,.2,.12);B(section,M(0xf0b61c,.5,.1,null),-7.92,deckY+.5,deckOut+.055,.11,.11,.012);B(section,M(0xc8121d,.4,.1,null),-7.92,deckY+.5,deckOut+.035,.09,.03,.03)
   const hang=[]
-  for(let i=0;i<13;i++){const x=-10.48+i*.063,c=new T.CatmullRomCurve3([V(x,deckY+1.02,deckOut+.3),V(x+.05,deckY+.86-.02*(i%4),deckOut+.34),V(x+.18,deckY+.78-.03*(i%3),deckOut+.4),V(-9.68+i*.004,deckY+.62,deckOut+.46)]);hang.push(new T.TubeGeometry(c,8,.009,5))}
-  for(let i=0;i<15;i++){const x=-10.5+i*.056,c=new T.CatmullRomCurve3([V(x,deckY+.08,deckOut+.25),V(x+.03,deckY-.2-.05*(i%4),deckOut+.3),V(x+.12,deckY-.45-.06*(i%3),deckOut+.3),V(-9.8+.02*i,deckY-.75,deckOut+.1)]);hang.push(new T.TubeGeometry(c,8,.01,5))}
-  for(const x of [-8.75,-7.8])for(let i=0;i<5;i++)hang.push(cy(.01,.6,'y',x-.14+i*.07,deckY-.3,deckOut+.2,5))
+  for(let i=0;i<13;i++){const x=-9.08+i*.063,c=new T.CatmullRomCurve3([V(x,deckY+1.02,deckOut+.3),V(x+.05,deckY+.86-.02*(i%4),deckOut+.34),V(x+.18,deckY+.78-.03*(i%3),deckOut+.4),V(-8.28+i*.004,deckY+.62,deckOut+.46)]);hang.push(new T.TubeGeometry(c,8,.009,5))}
+  for(let i=0;i<15;i++){const x=-9.1+i*.056,c=new T.CatmullRomCurve3([V(x,deckY+.08,deckOut+.25),V(x+.03,deckY-.2-.05*(i%4),deckOut+.3),V(x+.12,deckY-.45-.06*(i%3),deckOut+.3),V(-8.4+.02*i,deckY-.75,deckOut+.1)]);hang.push(new T.TubeGeometry(c,8,.01,5))}
+  for(const x of [-7.35,-6.4])for(let i=0;i<5;i++)hang.push(cy(.01,.6,'y',x-.14+i*.07,deckY-.3,deckOut+.2,5))
   merged(hang,cable,section)
  }
  for(const o of [...finGroups,sprocket,vane,propeller,...pads.flat().map(p=>p.pad),...pins.map(p=>p.pin),...hooks.map(h=>h.h)])o.userData.keep=true

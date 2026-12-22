@@ -956,7 +956,8 @@ export function crewPose(person,p,t){
     elbow:V(d*.65,-.8,-.35),forward:.19,fingers:blendHands('relaxed','fist',.42)}
    // A mushroom head goes in under the palm, the fingers up across the panel.
    if(p.pressInto){
-    const n=p.pressInto,pad=person.padOf(k),fdir=V(-d*.8*n.z,.52,d*.8*n.x).addScaledVector(n,.28).normalize(),palm=n.clone().addScaledVector(fdir,-n.dot(fdir)).normalize()
+    // One on top of a box is pressed from above, the fingers pointing away.
+    const n=p.pressInto,pad=person.padOf(k),fdir=(n.y<-.7?V(p.pressAt.x-d*.16*s,0,p.pressAt.z).normalize().add(V(0,-.12,0)):V(-d*.8*n.z,.52,d*.8*n.x).addScaledVector(n,.28)).normalize(),palm=n.clone().addScaledVector(fdir,-n.dot(fdir)).normalize()
     arms[k]={hand:p.pressAt.clone().addScaledVector(fdir,-pad.along).addScaledVector(palm,-pad.out-.013).addScaledVector(fdir.clone().cross(palm),-d*pad.side),fdir,palm,
      elbow:V(d*.45,-1,-.3),forward:.16,fingers:blendHands('open','relaxed',.3)}
    }

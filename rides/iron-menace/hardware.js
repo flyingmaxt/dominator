@@ -91,7 +91,7 @@ function lensPair(k,color,filament){
 }
 const capPair=(k,color)=>once('cap'+k+color,()=>{
  const c=tint[color],props={metalness:0,roughness:.27}
- const map=radial([[0,'#1b9a4c'],[.7,'#138441'],[.93,'#0c6a33'],[1,'#07451f']])
+ const map=radial([[0,'#178544'],[.7,'#107039'],[.93,'#0a562a'],[1,'#063719']])
  const glow=radial([[0,c.hot],[.3,'#7dff8e'],[.72,c.lit],[.94,'#0f9a35'],[1,c.edge]])
  return [shiny(k,{...props,map},.4),shiny(k,{...props,map,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:.95},.3)]
 })
@@ -220,6 +220,16 @@ export function hardwareSet(root){
    part(black(k),shape('flushCap',()=>mergeGeometries([lathe([[14.1,8],[14.1,11.6],[13.6,12.3],[12.8,12.5]]),ridged(12.8,12.4,1.9,.13)])))
    op.travel=-3.5;return op
   }
+  // A mushroom head red all over, a silver rim round its edge.
+  if(c.kind==='redMush'){
+   const red=once('redMush'+k,()=>shiny(k,{color:0xc01018,metalness:0,roughness:.24},.55))
+   still(chrome(k),shape('collar',()=>collar()))
+   still(chrome(k),shape('estopBush',()=>lathe([[15.4,9],[15.2,12.5],[14.4,13.6],[12,13.8]])))
+   part(red,shape('redNeck',()=>lathe([[12.2,6],[12.4,24],[13.4,27.4],[17,28.8],[19.6,29.4]])))
+   part(satin(k),shape('redRim',()=>lathe([[17.8,28.7],[20.2,28.9],[21,29.8],[21.1,32.2],[20.6,33.3],[19.4,33.7],[18.6,33.2]])))
+   part(red,shape('redDome',()=>lathe([[19.5,33],[19.1,34.9],[17.6,37],[14.8,38.9],[10.8,40.3],[5.6,41.1],[0,41.3]])))
+   op.travel=-7;return op
+  }
   if(c.kind==='pilot'){
    still(chrome(k),shape('pilotRing',()=>lathe([[17.4,6],[17.6,7],[17.4,9.4],[16.4,10.6],[14.9,10.8]])))
    // A ridged core inside a tall clear coloured cap.
@@ -237,12 +247,13 @@ export function hardwareSet(root){
    part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
    op.sel=true;return op
   }
-  // A mushroom head in translucent plastic with its lamp behind it.
+  // A mushroom head in translucent plastic with its lamp behind it; the
+  // jumbo one is 57 mm across.
   if(c.kind==='cap'){
    still(chrome(k),shape('collar',()=>collar()))
    part(black(k),shape('capStem',()=>lathe([[13.4,8],[13.2,18],[11.6,20],[11.6,27.4]])))
-   const [off,on]=capPair(k,c.color),R=25.4
-   lamp(part(off,shape('capHead',()=>planar(lathe([[11,26.6],[21.6,26.6],[24,27.2],[25.2,28.8],[R,31],[25,33.6],[23.8,36],[21.4,38.4],[17.6,40.5],[12.4,42],[6.4,42.8],[0,43]],72),R))),off,on)
+   const [off,on]=capPair(k,c.color),R=25.4,big=c.jumbo?1.125:1
+   lamp(part(off,shape('capHead'+big,()=>planar(lathe([[11,26.6],[21.6,26.6],[24,27.2],[25.2,28.8],[R,31],[25,33.6],[23.8,36],[21.4,38.4],[17.6,40.5],[12.4,42],[6.4,42.8],[0,43]].map(([r,z])=>[r*big,26.6+(z-26.6)*big]),72),R*big))),off,on)
    op.travel=-6;return op
   }
   if(c.kind==='mush'){

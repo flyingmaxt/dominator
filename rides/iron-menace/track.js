@@ -107,12 +107,12 @@ export function sAt(x,from=0,to=lipS){
 export const segments=segs
 // Marks and zones (s of the train centre unless noted).
 export const marks={
- br1:sAt(-19),      // held by the two clamp brakes, short of the transfer joint
- br2:sAt(-11.4),         // the next train waits here, on the transfer section's drive tyres
+ br1:sAt(-17.6),     // held by the two clamp brakes, short of the transfer joint
+ br2:sAt(-10),           // the next train waits here, on the transfer section's drive tyres
  station:sAt(0),      // load and unload position
  hold:lipS+3          // holding brake: the front car over the edge, 45° down
 }
-export const joints=[-15.1,-7]       // the transfer section's ends (x)
+export const joints=[-13.7,-5.6]      // the transfer section's ends (x)
 export const zones={
  magnets:[sAt(-49.4),sAt(-20.6)],
  br1:[sAt(-49.4),sAt(joints[0])],
@@ -144,11 +144,11 @@ const lipX=at(lipS).x
 // Magnetic brakes: eight pairs of sections, each on its own lifting frame.
 export const magnets=Array.from({length:8},(_,i)=>({id:'MB'+(i+1),x0:-49.4+i*3.6,x1:-49.4+(i+1)*3.6-.12,trim:i>=6}))
 // Clamp brakes: scalloped caliper plates carrying a pair of long pads.
-export const clamps=[{id:'FB1',x:-18.3},{id:'FB2',x:-16.75},{id:'FB3',x:-8.45,table:true}]
+export const clamps=[{id:'FB1',x:-16.9},{id:'FB2',x:-15.35},{id:'FB3',x:-7.05,table:true}]
 // Drive tyres: two tandem pairs a set, a gearmotor for each tyre. The two in
 // the station are under the train in every frame, so they are assumed.
 export const tyreSets=[
- {id:'DT1',x:-13.4,table:true},{id:'DT2',x:-10.45,table:true},{id:'DT3',x:-4.95},
+ {id:'DT1',x:-12,table:true},{id:'DT2',x:-9.05,table:true},{id:'DT3',x:-4.2},
  {id:'DT4',x:-1.27},{id:'DT5',x:1.9},{id:'DT6',x:4.4},
  {id:'DT7',x:lipX-4.4,crest:true},{id:'DT8',x:lipX-2.5,crest:true}
 ]
@@ -157,13 +157,13 @@ export const tyreSets=[
 export const sensors=[
  {id:'PX1',x:-50.4,z:.6,label:'BRAKE ENTRY'},{id:'PX2',x:-35.4,z:-.6,label:'BRAKE SPEED'},
  {id:'PX3',x:-20.15,z:0,label:'MAGNETS CLEAR A'},{id:'PX4',x:-19.8,z:0,label:'MAGNETS CLEAR B'},
- {id:'PX5',x:-18.5,z:0,label:'CLAMP 1 A'},{id:'PX6',x:-18.15,z:0,label:'CLAMP 1 B'},
- {id:'PX7',x:-18.3,z:-.6,label:'SLOW'},{id:'PX8',x:-17.3,z:.6,label:'STOP'},
- {id:'PX9',x:-15.95,z:.6,label:'BLOCK END'},
- {id:'PX10',x:-14.35,z:0,label:'TRANSFER ENTRY A',table:true},{id:'PX11',x:-14.05,z:0,label:'TRANSFER ENTRY B',table:true},
- {id:'PX12',x:-12.15,z:0,label:'TRAIN ON TRANSFER A',table:true},{id:'PX13',x:-11.85,z:0,label:'TRAIN ON TRANSFER B',table:true},
- {id:'PX14',x:-9.6,z:0,label:'WAIT SLOW',table:true},{id:'PX15',x:-9.3,z:0,label:'WAIT STOP',table:true},{id:'PX16',x:-7.65,z:0,label:'TRANSFER END',table:true},
- {id:'PX17',x:-3.75,z:0,label:'STATION ENTRY'},{id:'PX18',x:2.35,z:0,label:'STATION SLOW'},{id:'PX19',x:3.15,z:0,label:'STATION STOP'},
+ {id:'PX5',x:-17.1,z:0,label:'CLAMP 1 A'},{id:'PX6',x:-16.75,z:0,label:'CLAMP 1 B'},
+ {id:'PX7',x:-16.9,z:-.6,label:'SLOW'},{id:'PX8',x:-15.9,z:.6,label:'STOP'},
+ {id:'PX9',x:-14.55,z:.6,label:'BLOCK END'},
+ {id:'PX10',x:-12.95,z:0,label:'TRANSFER ENTRY A',table:true},{id:'PX11',x:-12.65,z:0,label:'TRANSFER ENTRY B',table:true},
+ {id:'PX12',x:-10.75,z:0,label:'TRAIN ON TRANSFER A',table:true},{id:'PX13',x:-10.45,z:0,label:'TRAIN ON TRANSFER B',table:true},
+ {id:'PX14',x:-8.2,z:0,label:'WAIT SLOW',table:true},{id:'PX15',x:-7.9,z:0,label:'WAIT STOP',table:true},{id:'PX16',x:-6.25,z:0,label:'TRANSFER END',table:true},
+ {id:'PX17',x:-3,z:0,label:'STATION ENTRY'},{id:'PX18',x:2.35,z:0,label:'STATION SLOW'},{id:'PX19',x:3.15,z:0,label:'STATION STOP'},
  {id:'PX20',x:3.35,z:0,label:'STATION EXIT A'},{id:'PX21',x:3.65,z:0,label:'STATION EXIT B'},
  {id:'PX22',x:5.6,z:.42,label:'CHAIN ENGAGE A'},{id:'PX23',x:5.83,z:.42,label:'CHAIN ENGAGE B'},
  {id:'PX24',x:7.63,z:-.6,label:'LIFT FOOT'},{id:'PX25',x:30,z:.6,label:'LIFT MIDDLE'},

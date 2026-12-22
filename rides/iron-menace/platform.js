@@ -9,9 +9,10 @@
 // seats each attendant checks, the walking routes and every timing are game
 // estimates.
 //
-// The player: one attendant panel on the wall in each corner, a mushroom
-// E-stop over a green illuminated mushroom ENABLE (Allen-Bradley 800T); the
-// back load panel's AIR GATES switch opens and closes every corral gate. Once
+// The player: one attendant panel on the wall in each corner, an E-stop on
+// its top, a STATION STOP on its front and a large green illuminated 800T
+// mushroom, the ENABLE, under that; the back load panel's AIR GATES switch
+// opens and closes every corral gate. Once
 // an attendant's seats are checked they go back to their ENABLE, put a thumb
 // up to the booth and hold the button down, both until the train has cleared
 // the station. All four ENABLEs must be held, so each corner has an attendant;
@@ -29,7 +30,7 @@ import {CARS,SEATS,seatZ,rowOffset,P,carBox,girth} from './track.js'
 // behind them. Corral depth, lanes and the passage beyond the wall are
 // estimates.
 export const station={
- front:3.8,rear:-5.7,P,
+ front:3.8,rear:-4.95,P,
  // Where a row's guests step up to their seats (x), and their corral gate:
  // the front row's is close behind the front gate.
  aisle:r=>rowOffset(r)+(r?1.3:.88),
@@ -38,17 +39,17 @@ export const station={
  gateZ:-3.7,cornerZ:-6.25,walkZ:-6.7,   // load side: corral gates, corral back, walkway behind
  // The last of the queue: two lanes inside the load side, up the stairs at
  // the rear corner, forward along the outer one and back along the inner.
- lanes:[-7.4,-8.3],laneX:[-4.9,2.9],
+ lanes:[-7.4,-8.3],laneX:[-4.15,2.9],
  // Exit side (video a): low steel cubbies standing on the platform with a
  // picket fence behind them, its gate with the EXIT placard between the
  // front two, then the green wall. One cubby to a row, front first.
- binSpots:[{x:2.75,z:3.62},{x:0,z:3.3},{x:-3.2,z:3.14}],
- cubbies:[{x0:2.35,x1:3.55,z:3.98,d:.5},{x0:-.7,x1:.7,z:3.64,d:.52},{x0:-3.83,x1:-2.55,z:3.48,d:.68}],
+ binSpots:[{x:2.75,z:3.62},{x:0,z:3.3},{x:-2.71,z:3.14}],
+ cubbies:[{x0:2.35,x1:3.55,z:3.98,d:.5},{x0:-.7,x1:.7,z:3.64,d:.52},{x0:-3.35,x1:-2.07,z:3.48,d:.68}],
  fenceZ:4.17,exitZ:3.1,exitGate:{x:1.55,w:1.05},
  // Behind the fence the way out runs forward to a door in the green wall;
  // behind that a passage runs to the lift end and stairs go down (door,
  // passage and stairs are estimates: not seen in the references).
- stairs:{load:{top:[-5.85,-8.3],foot:[-12.3,-8.3]},exit:{door:[2.95,4.8],top:[6.9,6],foot:[10.5,6]}},
+ stairs:{load:{top:[-5.1,-8.3],foot:[-11.55,-8.3]},exit:{door:[2.95,4.8],top:[6.9,6],foot:[10.5,6]}},
  // The attendants, one at each corner panel. The back ones check rows 2 and
  // 3, the front ones row 1 (an estimate). The back load attendant also has
  // the air gate switch; that is the playable post.
@@ -77,9 +78,9 @@ export const station={
  // through the booth's door behind them.
  panels:{
   frontLoad:{side:0,name:'FRONT LOAD',at:{x:3.625,z:-3.13},spot:{x:3.05,z:-3.01},post:{x:2.45,z:-2.85},face:Math.PI/2,watch:-.9},
-  backLoad:{side:0,name:'BACK LOAD',at:{x:-5.385,z:-3.05},spot:{x:-4.8,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.95},spot:{x:2.93,z:3},byDoor:{x:2.62,z:2.72},face:Math.PI/2,watch:-2.24},
-  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-5.385,z:3.05},spot:{x:-4.8,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}
+  backLoad:{side:0,name:'BACK LOAD',at:{x:-4.635,z:-3.05},spot:{x:-4.05,z:-2.93},face:-Math.PI/2,watch:.72,airGates:true},
+  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:3.485,z:2.86},spot:{x:2.93,z:3},byDoor:{x:2.62,z:2.72},face:Math.PI/2,watch:-2.24},
+  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-4.635,z:3.05},spot:{x:-4.05,z:2.93},face:-Math.PI/2,watch:2.3,screen:true}
  },
 }
 export const panelIds=Object.keys(station.panels)
@@ -97,7 +98,7 @@ export const seatName=k=>'Row '+(Math.floor(k/SEATS)+1)+' seat '+(k%SEATS+1)
 export function installPlatform(s){
  Object.assign(s,{
   lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
-  panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
+  panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,stop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
   crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({panel,rows})=>{const {side,spot,post=spot,watch}=station.panels[panel];return {panel,rows,side,x:post.x,z:post.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0},
@@ -203,6 +204,7 @@ export const platformMethods={
    p.estop=true;this.halt('E-STOP PRESSED · '+info.name+' PANEL',true);return true
   }
   if(!this.desk.power)return false
+  if(button==='stationStop')return this.stationStop(id)
   // ENABLE is held, not latched: value true while it is down.
   if(button==='enable'){
    const down=value??true
@@ -240,6 +242,14 @@ export const platformMethods={
     const t=st;if(!t){continue}
     const x=t.seats[w.lane*SEATS+w.seat]
     if(x.p){continue}
+    // The belt is fastened across an empty seat: the guest opens it and lets
+    // the vest up before sitting down.
+    if(x.buckled||x.h>.25){
+     w.openingBelt??=this.time+1+w.id%4*.15
+     if(x.buckled&&this.time>=w.openingBelt){x.buckled=false;this.event('belt')}
+     continue
+    }
+    w.openingBelt=null
     x.p=w;w.state='seated';w.sitT=0;this.walkers.splice(this.walkers.indexOf(w),1)
    }else if(w.state==='leave'&&arrived){
     if(w.toBin){
@@ -278,20 +288,21 @@ export const platformMethods={
     const x=t.seats[k],p=x.p,stop=this.stopOf(x)
     let target=x.h
     if((t.phase==='station'||this.evac?.train===t.id)&&!x.lock){
-     // Open: an empty seat's vest rises. A rider's own goes nowhere while the
-     // belt is fastened to it; whoever is staying holds it down.
-     if(!p)target=0
+     // Open, a vest rises, but goes nowhere while the belt is fastened to it,
+     // empty seat or not; whoever is staying holds theirs down.
+     if(!p)target=x.buckled?x.h:0
      else if(p.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack);else target=0}
      else if(!x.buckled)target=0
     }
     // Locked, the hydraulics still let a vest down: whoever sits down in a
     // locked seat pulls theirs to the chest.
-    else if(t.phase==='station'&&p?.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack)}
+    else if(t.phase==='station'&&p?.state==='seated'&&!p.off&&!x.leak){p.sitT+=dt;if(p.sitT>1.4)target=Math.max(x.h,stop-p.slack)}
     // Pushed down by an attendant, or a rider still pulling: the lock only
     // lets it come down.
     if(x.push>0){x.push-=dt;target=Math.max(target,stop)}
     if(x.lock)target=Math.max(target,x.h)
     x.h+=Math.max(-dt/1.1,Math.min(dt/.7,target-x.h))
+    if(x.leak&&t.phase==='station')this.creep(x,dt)
     if(p&&p.state==='seated'&&!p.off&&!x.buckled&&!p.noBelt&&!x.checked&&!(p.issue?.kind==='unbuckle'&&p.issue.done)&&p.sitT>2.6+p.id%3)x.buckled=true
     // The belt itself takes a moment either way.
     x.belt+=Math.max(-dt/.7,Math.min(dt/.8,(x.buckled?1:0)-x.belt))
@@ -306,13 +317,20 @@ export const platformMethods={
   // leave toward the exit side, each in their own time. A guest who is
   // getting off goes the same way once their seat is opened.
   const st=this.stationTrain
-  if(st&&this.floor>.995)st.seats.forEach((x,k)=>{
+  if(st&&this.floor>.995){this.forgetful(st);st.seats.forEach((x,k)=>{
    const p=x.p
    if(!p||x.lock||!(p.state==='riding'||p.off))return
    if(p.aidUntil>this.time)return
    p.unbeltAt??=this.time+.35+this.random()*1.5
-   if(x.buckled){if(this.time>=p.unbeltAt)x.buckled=false;return}
-   if(x.h>.2)return
+   if(x.buckled){
+    if(this.time<p.unbeltAt)return
+    // A buckle that has jammed: an attendant opens it.
+    const i=p.issue
+    if(i?.kind==='jam'&&!i.done){if(!i.seen){i.seen=true;feed(this,seatName(k)+' · the belt buckle has jammed. The attendant opens it.',{who:sideOf(k)?'Exit':'Load'})}return}
+    x.buckled=false;return
+   }
+   // Not past somebody still kneeling at the plug in the end of the car.
+   if(x.h>.2||this.rescue?.plug&&this.rescue.r===Math.floor(k/SEATS))return
    p.standAt??=this.time+.15+this.random()*1.1
    if(this.time<p.standAt)return
    p.standAt=p.unbeltAt=null
@@ -320,13 +338,17 @@ export const platformMethods={
    x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    const r=Math.floor(k/SEATS),a=station.aisle(r)
    p.state='leave';p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
+   // A seat that is no good stays empty until it has been looked at.
+   if(off&&guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+(x.leak?1e9:360);x.latch=null}
    if(off){this.riderStats.removed++;feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:sideOf(k)?'Exit':'Load'})}
    const bin=this.binItems.find(b=>b.owner===p.id)
    p.toBin=!!bin
    go(p,bin?[[a,p.z],...toCubby(r)]:[[a,p.z],...exitRoute(a)])
    this.walkers.push(p)
-  })
+  })}
  },
+ // From seat k over to the cubbies; guestStep brings them back.
+ backToBin(p,k){const r=Math.floor(k/SEATS),a=station.aisle(r);p.x=a-.35;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;p.seat=k%SEATS;go(p,[[a,p.z],...toCubby(r)])},
  // How fast a guest walks: everybody at their own pace, a few of them wobbly
  // for the first steps off the ride, nobody through the one ahead of them.
  guestPace(w){
@@ -363,13 +385,13 @@ export const platformMethods={
  signalsReset(){this.dropEnables();for(const c of this.crews){c.signal=null;c.checked.clear();c.early=false}},
  // What the operator cannot see on the PLC but answers for.
  dispatchChecks(t){
-  const open=t.seats.some(x=>x.p&&(!x.buckled||x.p.item&&x.p.keepsItem))
+  const open=t.seats.some(x=>!x.buckled||x.p?.item&&x.p.keepsItem)
   const clear=this.crews.every(c=>c.signal==='clear')
   if(this.crews.some(c=>c.signal==='stop'||c.signal==='open'||c.signal==='fist'))noteConduct(this,'stopIgnored','','operator')
   else if(!clear)noteConduct(this,'noAllClear','','operator')
   if(this.playerCrew>=0){
    const mine=crewSeats(this.crews[this.playerCrew]).map(k=>t.seats[k])
-   if(mine.some(x=>x.p&&(!x.buckled||x.p.item&&x.p.keepsItem)))noteConduct(this,'missedLoose','','attendant')
+   if(mine.some(x=>!x.buckled||x.p?.item&&x.p.keepsItem))noteConduct(this,'missedLoose','','attendant')
   }else if(open)noteConduct(this,'missedLoose','','operator')
   if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
   for(const x of t.seats)if(x.p&&x.p.item&&x.p.keepsItem){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
@@ -397,6 +419,7 @@ export const platformMethods={
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
    if(c.player)continue
+   if(this.rescueCrew(c))continue
    if((this.evac||c.y!=null&&c.y!==P)&&this.evacCrew(c))continue
    this.crewAI(c,st)
   }
@@ -414,7 +437,7 @@ export const platformMethods={
  rowAt(c){const r=[...Array(CARS).keys()].find(r=>Math.abs(c.x-(rowOffset(r)+1.1))<.5);return r!=null&&Math.abs(c.z)<2.44?r:null},
  comingOut(r){
   const st=this.stationTrain
-  return this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.44&&Math.abs(w.x-station.aisle(r))<.6)||!!st&&st.seats.some((x,k)=>Math.floor(k/SEATS)===r&&x.p&&!x.lock&&(x.p.off||x.p.state==='riding'&&!(x.p.aidUntil>this.time)))
+  return this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<2.44&&Math.abs(w.x-station.aisle(r))<.6)||!!st&&st.seats.some((x,k)=>Math.floor(k/SEATS)===r&&x.p&&!x.lock&&!(x.p.issue?.kind==='jam'&&x.p.issue.seen&&!x.p.issue.done)&&(x.p.off||x.p.state==='riding'&&!(x.p.aidUntil>this.time)))
  },
  aside(r,side){return !r&&side?station.panels.frontUnload.spot:{x:rowOffset(r)-(r===CARS-1?1.35:.1),z:side?2.72:-2.7}},
  // The operator on foot by the booth's door, and no guest in the way.
@@ -433,7 +456,7 @@ export const platformMethods={
   // gates from the back load panel; close them behind the last new rider.
   const sw=this.panels.backLoad.airGates
   if(gates&&this.floor>.995&&!this.locked){
-   const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
+   const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.visit&&!this.walkers.some(w=>w.state==='leave'&&w.z<2.4)
    // Nobody boards during the empty test cycles or while a train is being
    // evacuated.
    const toBoard=!this.evac&&!this.testing&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
@@ -442,13 +465,17 @@ export const platformMethods={
   }
   if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
   if(!this.locked){if(!atPost)this.walk(c,home.x,home.z,station.panels[c.panel].watch);return}
-  if(this.boardingNow()||!st.unlocked)return
+  // (Or an empty train whose vests have to be down for the front gate.)
+  if(this.boardingNow()||!st.unlocked&&!this.gateNeeded)return
   // While a restraint is open again, wait for the lock.
   if(this.reopened)return
   // After the lock: push each vest and check the belt, then back to the
   // ENABLE: once it flashes, hold it with a thumb up to the booth.
-  const next=crewSeats(c).find(k=>!c.checked.has(k)||st.seats[k].h<verify)
+  const next=crewSeats(c).find(k=>!c.checked.has(k)||st.seats[k].h<verify&&!(st.seats[k].leak?.seen>1))
   if(next!=null){if(!this.comingOut(Math.floor(next/SEATS)))this.reach(c,'check',next);return}
+  // Nothing goes while a train is being evacuated, the pack is plugged in or
+  // maintenance looks at a wheel.
+  if(this.evac||this.rescue||this.visit){if(!atPost)this.walk(c,home.x,home.z,at0.watch);return}
   const id=c.panel,at=station.panels[id].spot
   if(dist(c,at)>.12){this.walk(c,at.x,at.z,station.panels[id].face);return}
   if(!this.enableWanted(id)||this.gateCmd.some(Boolean))return
@@ -458,7 +485,7 @@ export const platformMethods={
   const P=station.panels[id]
   if(dist(c,P.spot)>.12){this.walk(c,P.spot.x,P.spot.z,P.face);return}
   c.heading=P.face
-  c.action={kind:'panel',id,button,t:0,len:button==='estop'?.25:.6}
+  c.action={kind:'panel',id,button,t:0,len:button==='estop'||button==='stationStop'?.3:.6}
  },
  thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
  // Press an ENABLE and keep it down.
@@ -469,13 +496,17 @@ export const platformMethods={
   const spot=this.seatSpot(k,c.side)
   if(dist(c,spot)>.12){this.walk(c,spot.x,spot.z,-Math.PI/2);return}
   c.heading=-Math.PI/2
-  c.action={kind,k,t:0,len:1}
+  c.action={kind,k,t:0,len:this.checkTime(k,1)}
  },
- // A check: both hands pull the vest down, then one pulls on the belt.
+ // Longer at an empty seat whose belt still has to be fastened.
+ checkTime(k,len){const x=this.stationTrain?.seats[k];return x&&!x.p&&!x.buckled?1.75:len},
+ // A check: both hands pull the vest down, then one pulls on the belt. On an
+ // empty seat the attendant fastens the belt first (the player).
  checkStep(c,a,was,st){
   const x=st.seats[a.k],hump=(u,b,e)=>u<b||u>e?0:Math.sin((u-b)/(e-b)*Math.PI),u=a.t/a.len
   x.pull=hump(u,.12,.5);x.tug=x.belt>.5?hump(u,.58,.95):0
-  if(was<=0){x.push=x.h<.5?1.1:.55;this.event('tug')}
+  if(!x.p&&!x.buckled&&x.lock&&u>=.42&&x.h>.7){x.buckled=true;this.event('belt')}
+  if(was<=0){a.from=x.h;x.push=x.h<.5?1.1:.55;this.event('tug')}
   if(was/a.len<.6&&u>=.6&&x.belt>.5)this.event('belt')
   if(u>=1)x.pull=x.tug=0
  },
@@ -491,9 +522,10 @@ export const platformMethods={
    else this.panel(a.id,a.button)
    return
   }
-  if(a.kind==='evac')return this.evacDid(this.crews.indexOf(c),a.job,a.r)
+  if(a.kind==='evac'){const i=this.crews.indexOf(c);return this.rescue?.by===i?this.packDid(a.job,i):this.evacDid(i,a.job,a.r)}
   if(this.finishTask(c,a))return
   if(a.kind==='check'&&st){
+   this.creepSeen(c,a.k,a.from)
    const x=st.seats[a.k],p=x.p,off=this.settleSeat(c,a.k)
    if(off==='again'){if(!c.player)c.action={kind:'check',k:a.k,t:0,len:1.3};return}
    if(off){
@@ -501,17 +533,20 @@ export const platformMethods={
     return
    }
    // Still short of the verify switch, whoever is in it: another push.
-   if(x.h<verify&&x.lock&&!c.player&&(a.tries??0)<4){c.action={kind:'check',k:a.k,t:0,len:1,tries:(a.tries??0)+1};return}
+   if((x.h<verify||!x.p&&!x.buckled)&&x.lock&&!x.leak&&!c.player&&(a.tries??0)<4){c.action={kind:'check',k:a.k,t:0,len:this.checkTime(a.k,1),tries:(a.tries??0)+1};return}
    // Opened again under their hands: that was no check.
    if(!x.lock)return
+   if(!x.p&&!x.buckled){this.tell(seatName(a.k)+' · empty, and its belt is still open. Once more.');return}
    c.checked.add(a.k);x.checked=true;this.event('check')
-   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.vestText(x)+', belt fastened.':'empty, vest down.'))
+   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.vestText(x)+', belt fastened.':'empty, vest down and belt fastened.'))
   }
  },
  vestText(x){const d=x.h-verify;return d<-1e-6?'vest short of the verify mark':d<.04?'vest just past the verify mark':d<.14?'vest down, past the verify mark':'vest snug, well past the verify mark'},
  // ---- Player attendant.
- // k for a panel: {id, button} with button 'estop', 'enable' or 'airGates'.
- // Any E-stop is in reach of anyone; ENABLE only at the attendant's own
+ jammed(x){return !!x.p&&x.buckled&&!x.lock&&x.p.issue?.kind==='jam'&&!!x.p.issue.seen&&!x.p.issue.done},
+ // k for a panel: {id, button} with button 'estop', 'stationStop',
+ // 'enable' or 'airGates'.
+ // Any E-stop or STATION STOP is in reach of anyone; ENABLE only at the attendant's own
  // panel, held until releaseEnable; the air gates only from the back load
  // panel.
  attendantAction(kind,k){
@@ -521,17 +556,17 @@ export const platformMethods={
    const P=station.panels[k.id];if(!P||dist(c,P.spot)>1.1)return false
    if(k.button==='enable'&&k.id!==c.panel||k.button==='airGates'&&!P.airGates)return false
    if(k.button==='airGates'&&!this.panels[k.id].airGates&&this.trains.some(t=>t.phase==='advance'))noteConduct(this,'gateMoving','','attendant')
-   c.action={kind,id:k.id,button:k.button,t:0,len:k.button==='estop'?.2:.5};return true
+   c.action={kind,id:k.id,button:k.button,t:0,len:k.button==='estop'||k.button==='stationStop'?.2:.5};return true
   }
   if(kind==='check'){
    const st=this.stationTrain;if(!st||!this.locked)return false
    const spot=this.seatSpot(k,c.side)
    if(dist(c,spot)>1.2)return false
-   c.action={kind,k,t:0,len:1.05};return true
+   c.action={kind,k,t:0,len:this.checkTime(k,1.05)};return true
   }
-  // The lever in the back of a shell, for a restraint that will not open.
-  if(kind==='lever'){
-   const st=this.stationTrain;if(!st||st.v||this.locked||!st.seats[k].stuck||dist(c,this.leverSpot(k))>1)return false
+  // A belt buckle that has jammed under a rider.
+  if(kind==='belt'){
+   const st=this.stationTrain;if(!st||st.v||!this.jammed(st.seats[k])||dist(c,this.seatSpot(k,c.side))>1.2)return false
    c.action={kind,k,t:0,len:2.4};return true
   }
   if(kind==='clean'){
@@ -581,6 +616,8 @@ export const platformMethods={
   // Its cause is gone: acknowledge once more to clear it.
   if(!this.alarms.length&&this.activeFaults.length){if(this.activeFaults.every(f=>!f.cause()))this.press('ack');return}
   if(this.alarms.length){this.press('ack');return}
+  // A STATION STOP: once it is safe there, RIDE START lets it go.
+  if(this.stationHold){if(!this.stationStopIn&&!this.leaning){this.press('rideStart');ai.wait=1}return}
   if(this.crest.isolated&&!this.run){this.isolate(false);ai.wait=2;return}
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(d.bypass){this.turn('bypass',false);return}
@@ -597,6 +634,7 @@ export const platformMethods={
    else if(this.reopened&&!ask)this.press('lockAll')
    ai.wait=1.2;return
   }
+  if(this.openStuck())return
   const riders=st.seats.some(x=>x.p&&x.p.state==='riding')
   // An empty train still goes when riders wait behind it (and on test runs).
   const send=this.testing||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))

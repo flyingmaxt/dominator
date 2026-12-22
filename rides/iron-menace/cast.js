@@ -10,13 +10,13 @@ import {poseRider} from '../../engine/rider-pose.js'
 import {dress,react} from '../../engine/appearance.js'
 import {holdPoints} from './train.js'
 import {fitOf,fitted} from './fit.js'
-import {wallSpots} from './wallpanels.js'
+import {panelY,pressSpot} from './wallpanels.js'
 import {station,levelAt} from './platform.js'
 import {bodyOf} from './guests.js'
 import {path as queuePath} from './queue.js'
 import {P,CAR,CARS,SEATS,rowOffset,seatZ,at,carS,zones,lipS} from './track.js'
 import {stairX,plane} from './footway.js'
-import {chargers} from './evac.js'
+import {charger} from './evac.js'
 import {W as deskW,H as deskH,controls} from './desk.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
@@ -24,7 +24,7 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const turn=(a,b)=>((b-a+pi)%(2*pi)+2*pi)%(2*pi)-pi
 const noise=(a,b)=>{const q=Math.sin(a*91.7+b*47.3)*9871.37;return q-Math.floor(q)}
 
-export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
+export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
  // ---- Figures, pooled.
  const pool=new Map(),freeFigs=[],riderPool=new Map(),freeRiders=[]
  function fig(key,size){
@@ -147,6 +147,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
  function handsOf(p,x,k,tr,t,busy){
   if(busy.has(k)||x.pull>.05||x.h<.9&&tr.phase!=='station')return {L:'lap',R:'lap'}
   const riding=p.state==='riding'&&tr.phase!=='station',brave=noise(p.id,3)
+  if(p.filming)return {L:'horn',R:'horn'}
   // Stopped on the way for long: arms waved at whoever may be watching, hands
   // wrung in laps.
   if(riding&&tr.unease>.25&&tr.stuckAt!=null){
@@ -187,7 +188,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   const e=gaze(t,p.id,{range:stuck?.85:riding?(tr.phase==='lift'||tr.phase.startsWith('br')?.6:.3):.62})
   const down=riding&&['crest','hold'].includes(tr.phase)?.3+.12*noise(p.id,33):tr.phase==='lift'&&riding&&!stuck?-.14*noise(p.id,34):stuck?.22*Math.max(0,Math.sin(t*.4+p.id)):0
   const drop=riding&&(tr.phase==='drop'||tr.phase==='course'),fast=drop?Math.min(1,tr.v/22):0
-  poseRider(f,{p,ticket:p.id,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:Math.max(.46,Math.min(.85,.64+.34*(noise(p.id,31)-.5)+(size.tall?(1.72-size.tall)*.9:0))),walk:0,g,
+  poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:Math.max(.46,Math.min(.85,.64+.34*(noise(p.id,31)-.5)+(size.tall?(1.72-size.tall)*.9:0))),walk:0,g,
    look:drop?0:e.look,nod:down,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    // Feet swing out from the guard under the knees, never back into it.
    swing:harness.bend>1?0:riding?.03+.03*Math.sin(t*2.6+k):noise(p.id,20)<.35?.04+.04*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.02})
@@ -228,7 +229,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
   const e=gaze(t,id,{range:.4})
-  const carrying=s.evac?.pack?.by===i,out=y!==P
+  const carrying=s.packWork?.by===i,out=y!==P
   if(m.v>.2&&!a&&!hold&&!c.signal){
    const arms={...carrying?packArm(f,false):{}};
    if(out){const d=Math.cos(facing-(c.z<0?-pi/2:pi/2))>.5?1:Math.cos(facing+(c.z<0?-pi/2:pi/2))>.5?-1:0,q=d&&railArm(f,-d,c.x,y,c.z,.2);if(q&&!arms[d<0?'L':'R'])arms[d<0?'L':'R']=q}
@@ -237,10 +238,11 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   }
   if(a?.kind==='evac'||carrying||s.evac&&out){evacWork(s,f,c,i,t,a?.kind==='evac'?a:null,carrying,id,trains);return}
   if(press){
-   const at=station.panels[press.id].at,out=press.id.startsWith('front')?-.045:.045
+   const at=station.panels[press.id].at,out=press.id.startsWith('front')?-1:1,q=pressSpot(station.panels[press.id],press.button)
    f.root.updateWorldMatrix(true,false)
-   o.pressAt=local(f,V(at.x+out,P+panelY+wallSpots[press.button]/1e3,at.z))
-   if(press.button!=='airGates')o.pressInto=V(-Math.sign(out),0,0).applyAxisAngle(V(0,1,0),-f.root.rotation.y)
+   o.pressAt=local(f,V(at.x+out*q.z,P+panelY+q.y,at.z))
+   if(q.down)o.pressInto=V(0,-1,0)
+   else if(press.button!=='airGates')o.pressInto=V(-out,0,0).applyAxisAngle(V(0,1,0),-f.root.rotation.y)
    if(hold){o.twist=Math.max(-.32,Math.min(.32,turned*.35));o.look=Math.max(-1.05,Math.min(1.05,turned-.8*o.twist))+e.look*.2}else o.look=.2*Math.sign(o.pressAt.x)
    crewPose(f,o,t);return
   }
@@ -248,10 +250,10 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
    const st=s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
    if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi));o.look=0;crewPose(f,o,t);return}
   }
-  if(a?.kind==='clean'||a?.kind==='lever'){
-   const lift=a.kind==='lever',w=t*5.2
+  if(a?.kind==='clean'||a?.kind==='belt'){
+   const buckle=a.kind==='belt',w=t*5.2
    o.seat=0;o.reach=smooth(a.t/.5)*(1-smooth((a.t-a.len+.4)/.4))
-   o.hands=lift?{R:V(-.12,.98+.05*Math.max(0,Math.sin(a.t*3)),.46),L:V(.2,1.12,.4)}:{R:V(-.05+.17*Math.sin(w),1.02+.06*Math.cos(w*.7),.52+.05*Math.cos(w)),L:V(.24,1.2,.42)}
+   o.hands=buckle?{R:V(-.07+.012*Math.sin(a.t*9),.9+.02*Math.sin(a.t*6),.5),L:V(.08,.89,.5)}:{R:V(-.05+.17*Math.sin(w),1.02+.06*Math.cos(w*.7),.52+.05*Math.cos(w)),L:V(.24,1.2,.42)}
    crewPose(f,o,t);return
   }
   if(a?.kind==='measure'){
@@ -265,7 +267,7 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
  // ---- Their work in an evacuation (evac.js says what and when).
  const sock=V()
  function evacWork(s,f,c,i,t,a,carrying,id,trains){
-  const e=s.evac,size=f.height/1.75,Y=f.rest[6].y,u=a?a.t/a.len:0,in01=smooth(u/.16)*(1-smooth((u-.86)/.14)),job=a?.job
+  const e=s.evac,w0=s.packWork,size=f.height/1.75,Y=f.rest[6].y,u=a?a.t/a.len:0,in01=smooth(u/.16)*(1-smooth((u-.86)/.14)),job=a?.job
   f.transitionTo('evac:'+(job||(carrying?'pack':'stand')),t,id,.35)
   const low=(d,x,y,z)=>({hand:V(d*x*size,y*size,z*size),fdir:V(-d*.25,-.75,.6),palm:V(-d*.85,-.2,-.45),elbow:V(d*.8,-.3,-.5),fingers:'grip'})
   if(job==='strap'||job==='strapOff'){
@@ -283,21 +285,21 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   }
   if(job==='take'||job==='hang'){
    // One hand on its handle, the other under its corner.
-   const at=chargers[c.side?'exit':'load'].at;f.root.updateWorldMatrix(true,false);const h=local(f,V(at.x,at.y+.175,at.z)),k=job==='take'?smooth(u/.6):1-smooth((u-.4)/.6),arms={}
+   const at=charger.at;f.root.updateWorldMatrix(true,false);const h=local(f,V(at.x,at.y+.175,at.z)),k=job==='take'?smooth(u/.6):1-smooth((u-.4)/.6),arms={}
    arms.R={hand:h.clone(),bar:{r:.013,slant:.1,free:.7},pinky:V(-1,0,0),palm:V(0,-.86,.5),from:V(-.22*size,Y-.5*size,.1),mix:k,elbow:V(-.6,-.7,-.4),fingers:'grip',close:smooth(k*2-1)}
    arms.L={hand:h.clone().add(V(.2,-.3,-.1)),fdir:V(-.35,.1,.93),palm:V(-.9,.35,0),from:V(.22*size,Y-.5*size,.1),mix:k,elbow:V(.7,-.7,-.3),fingers:'open'}
    idlePose(f,t,id,{arms,nod:.22*k,lean:.12*k});if(carrying)hangPack(f,i,false,'R');return
   }
   if(job==='plug'||job==='unplug'){
    // Down to the socket in the end of the car's beam, the pack beside them.
-   const car=trains[e.train][a.r]?.car,arms={}
+   const car=trains[w0?.train??e?.train]?.[a.r]?.car,arms={}
    if(car){f.root.updateWorldMatrix(true,false);car.updateWorldMatrix(true,false);local(f,car.localToWorld(sock.set(.3,.7,c.z<0?-2.18:2.18)));const dir=sock.clone().sub(V(-.12,Y*.62,.2)).normalize();arms.R={hand:sock.clone().addScaledVector(dir,-.1),fdir:dir,palm:V(.8,-.4,0),elbow:V(-.8,-.3,-.4),fingers:'grip',from:V(-.22*size,Y-.45*size,.1),mix:in01}}
    arms.L={hand:V(.26*size,.62*size+.12*(1-in01),.22),bar:{r:.013,slant:.1,free:.5},pinky:V(0,0,-1),palm:V(-1,0,0),elbow:V(.6,0,-1),fingers:'grip'}
    crouch(f,t,id,in01*.95,arms);hangPack(f,i,false,'L');return
   }
   if(carrying){
    // Waiting with it, or RELEASE held down, eyes on the row.
-   const on=job==='release',arms=packArm(f,true);if(on||e.plug!=null)arms.R=releaseArm(f,on?1:0)
+   const on=job==='release',arms=packArm(f,true);if(on||w0.plug!=null)arms.R=releaseArm(f,on?1:0)
    const watch=gaze(t,id,{range:.35});idlePose(f,t,id,{arms,look:on?0:watch.look,nod:on?.34:.12,lean:.04});hangPack(f,i,true);return
   }
   // Beside the row: a hand out to whoever comes past, the other on the rail.
@@ -318,10 +320,10 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   dress(f,undefined,away(o.x,o.y,o.z))
   const m=motion(f,o.x,o.z,t,atDesk?pi:o.heading,8)
   f.root.position.set(o.x,o.y,o.z);f.root.rotation.y=m.h
-  const carrying=s.evac?.pack?.by==='op'
+  const carrying=s.packWork?.by==='op'
   if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):{}});if(carrying)hangPack(f,'op',false);return}
   if(!atDesk){
-   if(carrying){const arms=packArm(f,true);if(s.evac.plug!=null)arms.R=releaseArm(f,s.evac.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:s.evac.holding?.34:.1});hangPack(f,'op',true)}
+   if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
    else idlePose(f,t,id)
    return
   }
@@ -362,16 +364,17 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
   crewPose(techFig,{pressAt:V(transfer.x-bx/1000-x,transfer.y+by/1000-transfer.deck,transfer.z-.05+z0-z),reach:0,seat:-1},t)
  }
  // On the brake run, clear of whichever trains stand there.
- const brakeSpot=s=>[-16.4,-14.6,-7.4,-22.9].find(x=>s.trains.every(t=>{const q=at(carS(t.s)[1]).x;return Math.abs(x-q)>CAR+1.35}))??-22.9
+ const brakeSpot=s=>[-15,-13.2,-6,-21.5].find(x=>s.trains.every(t=>{const q=at(carS(t.s)[1]).x;return Math.abs(x-q)>CAR+1.35}))??-21.5
  const calls={
   lift:()=>({x:at(zones.chain[0]).x-1.2,y:P-.13,z:1.75,h:pi/2}),bay:()=>({x:2,y:.06,z:15.6,h:0}),
-  floor:()=>({x:3.1,y:P,z:-1.7,h:0}),brakes:(f,s)=>f.major?{x:brakeSpot(s),y:P-.13,z:1.75,h:pi}:{x:-19.6,y:P-.13,z:1.75,h:pi},transfer:()=>({x:-8,y:P-.13,z:1.75,h:pi}),
+  floor:()=>({x:3.1,y:P,z:-1.7,h:0}),brakes:(f,s)=>f.major?{x:brakeSpot(s),y:P-.13,z:1.75,h:pi}:{x:-18.2,y:P-.13,z:1.75,h:pi},transfer:()=>({x:-6.6,y:P-.13,z:1.75,h:pi}),
   top:()=>({x:crest.x-.1,y:crest.deck,z:crest.z-.68,h:0,stand:true}),
+  visit:(f,s)=>({...s.visitSpot(s.visit),y:P,h:s.visit.kind==='wheel'?pi:-pi/2,low:s.visit.kind==='wheel'}),
   seat:f=>({x:rowOffset(Math.floor((f.seat??0)/SEATS))+.7,y:P,z:Math.max(-1.1,Math.min(1.1,seatZ((f.seat??0)%SEATS))),h:-pi/2})
  }
  let called=null
  function onCall(s,t,hiddenTop){
-  const f=s.faults.find(f=>f.active&&f.here),e=s.evac,locking=e&&f?.major&&(e.lockT>0&&!e.lock||e.unlockT>0)
+  const f=s.faults.find(f=>f.active&&f.here)??(s.visit?.here&&s.stationTrain?{at:'visit'}:null),e=s.evac,locking=e&&f?.major&&(e.lockT>0&&!e.lock||e.unlockT>0)
   let q=f&&calls[f.at]?.(f,s)
   // The lock goes on the lift isolator up here, or on the transfer panel.
   if(q&&locking)q=f.major==='brakes'?{x:transfer.x-.1,y:transfer.deck,z:transfer.z-.62+transfer.shift(s),h:0,stand:true}:{...q,x:crest.x+.4,z:crest.z-.95}
@@ -392,6 +395,8 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
    }
    const u=smooth((.5+.5*Math.sin(t*.35)-.2)*3);return crewPose(callFig,{reach:u,seat:-1,hands:{R:V(-.12+.02*Math.sin(t*4),1.2,.42),L:V(.14,1.16,.4)}},t)
   }
+  // Down at a wheel: a torch in one hand, the other on the cover.
+  if(q.low){const s0=callFig.height/1.75;return crouch(callFig,t,1021,1,{R:{hand:V(-.1*s0+.03*Math.sin(t*1.1),.62*s0,.44*s0),fdir:V(.1,-.1,1),palm:V(.6,-.6,0),elbow:V(-.8,-.4,-.3),fingers:'grip'},L:{hand:V(.13*s0,(.46+.03*Math.sin(t*2.3))*s0,.5*s0),fdir:V(0,-.3,1),palm:V(-.3,-.9,0),elbow:V(.8,-.3,-.3),fingers:'open'}},{nod:.3+.08*Math.sin(t*.7)})}
   // Leaning in, both hands on the job, now and then straightening up.
   const u=.5+.5*Math.sin(t*.35),work=smooth((u-.2)*3)
   crewPose(callFig,{reach:work,seat:0,hands:{R:V(-.1+.03*Math.sin(t*4.1),.92+.03*Math.cos(t*5.3),.45),L:V(.13,.95+.02*Math.sin(t*1.7),.43)}},t)
@@ -415,8 +420,9 @@ export function makeCast({world,cam,post,panel,panelY,transfer,crest,deskMic}){
    }
    for(const p of s.line?.people||[]){const q=queuePath.at(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
    for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
-   for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0)
-   for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
+   for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0,s.leaning?.w===p?{lean:.5*smooth((s.time-s.leaning.at)/.7)*(s.leaning.back?1-smooth((s.time-s.leaning.back)/.6):1),arms:{L:{hand:V(.2,1.02,.42),fdir:V(-.3,-.2,1),palm:V(0,-1,0),fingers:'grip'},R:{hand:V(-.16,1.2,.75),fdir:V(0,.05,1),palm:V(.4,-1,0),fingers:'open'}}}:undefined)
+   for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,-pi/2,{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
+   else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
    for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
    stick.visible=false;pack.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})

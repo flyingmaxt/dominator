@@ -3,7 +3,11 @@
 // stairs and the platform at the crest. DOM-free, the same flight as
 // trackwork.js builds.
 import {P,RAIL,at,sAt,liftFoot,holdStartX,crestY} from './track.js'
+import {station} from './platform.js'
 export const deckY=P-.13,topY=crestY+.22
+// The checker-plate ramp between the platform's back edge and the brake deck.
+export const ramp={x0:station.rear-.6,x1:station.rear-.02}
+export const rampY=x=>x>ramp.x1?P:x<ramp.x0?deckY:deckY+.13*(x-ramp.x0)/(ramp.x1-ramp.x0)
 const deckN=deckY-RAIL
 export const stairX=liftFoot-deckN*(Math.SQRT2-1)
 // The flight's plane: 45° beside the lift, bending over with the crest.
@@ -22,5 +26,5 @@ export function tread(x){
  return {x:stairX+n*.2+.1,y:deckY+n*.2}
 }
 // Someone walking: halfway between the nosings and the treads on the slope.
-export const footY=x=>x>3.82?plane(x)-(x>stairX+.1&&x<bend[0][0]?.1:0):x>-5.72?P:x<-6.3?deckY:deckY+.13*(x+6.3)/.58
+export const footY=x=>x>3.82?plane(x)-(x>stairX+.1&&x<bend[0][0]?.1:0):rampY(x)
 export {deckN}
