@@ -407,7 +407,7 @@ function frame(now){
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
- sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam.position,events,volume:+id('volume').value/100})
+ sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
  v.draw(sim,role,ui)
  if(!deskEl.hidden&&!panelWrap.hidden)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()

@@ -1,96 +1,155 @@
-// Iron Menace sounds, synthesised with Web Audio. No recording of the ride
-// could be obtained for this project (see REALISM.md), so every sound here
-// is a plain stand-in for its real source, placed where that source is and
-// quieter with distance from the camera: the lift chain with the
-// anti-rollback dogs clacking under the train, the drive tyres, the brakes
-// closing and opening, the restraint locks, the front floor's drive, the
-// gates, the holding brake's release and the train's roar on the drop,
-// over the station room tone. The desk's buzzer for a refused command and
-// the alarm beep are assumptions.
-import {at,carS,marks,zones,joints,P} from './track.js'
-import {transferTravel} from './equipment.js'
+// Iron Menace's sounds: clips of the ride itself, cut from the player's two
+// front-row videos (the times are in REALISM.md), placed where each one
+// comes from, quieter with distance from the camera and panned to its side.
+//
+// Loops: the station with its guests, the lift heard from the train and from
+// the station, the crest, the train at speed and the drive tires creeping a
+// train along. One-shots: vests ratcheting down, the lock, the dispatch
+// sequence (the whistle, the floor and the gate), the train leaving, the
+// chain taking it, the drop, the brake run, the clamps, the next train
+// rolling in and the front gate shutting. What the videos do not have is
+// synthesised below: buttons, buzzer and alarm, the corral gates, an
+// attendant's tug and belt check, vests releasing and the transfer track.
+import {at,carS,marks,zones,joints,speeds,P} from './track.js'
+import {transferTravel,storeTravel} from './equipment.js'
 import {station} from './platform.js'
+import room from './audio/room.mp3'
+import lift from './audio/lift.mp3'
+import climb from './audio/climb.mp3'
+import roar from './audio/roar.mp3'
+import crest from './audio/crest.mp3'
+import creep from './audio/creep.mp3'
+import sequence from './audio/sequence.mp3'
+import depart from './audio/depart.mp3'
+import arrive from './audio/arrive.mp3'
+import gate from './audio/gate.mp3'
+import vests from './audio/vests.mp3'
+import lock from './audio/lock.mp3'
+import set from './audio/set.mp3'
+import catching from './audio/catch.mp3'
+import drop from './audio/drop.mp3'
+import brakes from './audio/brakes.mp3'
+import clamp from './audio/clamp.mp3'
+const clips={room,lift,climb,roar,crest,creep,sequence,depart,arrive,gate,vests,lock,set,catch:catching,drop,brakes,clamp}
+const looped={room:.8,lift:.6,climb:.5,roar:.6,crest:.5,creep:.4}
 
 export function soundscape(){
  let ctx,master,noise,sim,cam,volume=.7
- const loops={}
- let nextDog=0
+ const loops={},buffers={},playing=new Set()
+ let hum=null,vestsAt=0,braked=null
  function start(){
   if(ctx){ctx.resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext
   if(!AC)return
   ctx=new AC()
-  master=ctx.createGain();master.gain.value=volume;master.connect(ctx.destination)
+  master=ctx.createGain();master.gain.value=volume
+  // Several clips at once stay clear of clipping.
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
+  master.connect(comp).connect(ctx.destination)
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
-  const d=noise.getChannelData(0);let b=0
-  for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=.97*b+.03*w;d[i]=w*.6+b*3}
-  // Continuous sources: filtered noise and a low tone each.
-  loops.room=loop('lowpass',380,.7,48)
-  loops.tyres=loop('bandpass',260,1.4,72)
-  loops.chain=loop('bandpass',900,2.2,46)
-  loops.roar=loop('bandpass',520,.6,0)
-  loops.floor=loop('lowpass',900,1,118,'sawtooth')
-  loops.transfer=loop('lowpass',500,1,62,'sawtooth')
-  loops.eddy=loop('bandpass',900,5,0)
-  loops.room.og.gain.value=.12
+  const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+  for(const [name,url] of Object.entries(clips)){
+   const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
+   ctx.decodeAudioData(data.buffer).then(buf=>{if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
+  }
+  // The transfer track's drive: a low motor hum.
+  const osc=ctx.createOscillator(),f=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.value=62;f.type='lowpass';f.frequency.value=420
+  hum=out();osc.connect(f).connect(hum.g);osc.start()
  }
- function loop(type,freq,q,hum,wave='sine'){
-  const src=ctx.createBufferSource();src.buffer=noise;src.loop=true
-  const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q
-  const g=ctx.createGain();g.gain.value=0
-  src.connect(f).connect(g).connect(master);src.start()
-  let osc=null,og=null
-  if(hum){osc=ctx.createOscillator();osc.type=wave;osc.frequency.value=hum;og=ctx.createGain();og.gain.value=0;osc.connect(og).connect(g);osc.start()}
-  return {g,f,osc,og}
+ // A gain and a panner into the master.
+ function out(){
+  const g=ctx.createGain(),p=ctx.createStereoPanner?.();g.gain.value=0
+  if(p)g.connect(p).connect(master);else g.connect(master)
+  return {g,p}
  }
- const set=(param,v,tc=.08)=>param.setTargetAtTime(v,ctx.currentTime,tc)
- // How loud a source at a point sounds from the camera.
- function near(x,y,z,ref=10){
+ // The clip's end is faded over its start, so it repeats without a seam.
+ function seamless(buf,fade){
+  const sr=buf.sampleRate,a=buf.getChannelData(0)
+  // MP3 pads both ends with silence.
+  let i0=0,i1=a.length-1;while(i0<sr*.12&&Math.abs(a[i0])<.004)i0++;while(i1>a.length-sr*.12&&Math.abs(a[i1])<.004)i1--
+  const m=Math.floor(fade*sr),n=i1-i0-m,o=ctx.createBuffer(1,n,sr),b=o.getChannelData(0)
+  for(let i=0;i<n;i++){
+   b[i]=a[i0+i]
+   if(i<m){const k=i/m*Math.PI/2;b[i]=a[i0+i]*Math.sin(k)+a[i0+n+i]*Math.cos(k)}
+  }
+  return o
+ }
+ function addLoop(name,buf){
+  const src=ctx.createBufferSource();src.buffer=buf;src.loop=true
+  const o=out();src.connect(o.g);src.start(0,Math.random()*buf.duration);loops[name]={...o,src}
+ }
+ const ease=(param,v,tc=.08)=>param.setTargetAtTime(v,ctx.currentTime,tc)
+ // How loud a source at a point sounds from the camera, and from which side.
+ function near(q,ref=10){
   if(!cam)return .5
-  const d=Math.hypot(x-cam.x,y-cam.y,z-cam.z)
+  const p=cam.position,d=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)
   return 1/(1+(d/ref)**2)
  }
+ function side(q){
+  if(!cam)return 0
+  const e=cam.matrixWorld.elements,p=cam.position,x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,d=Math.hypot(x,y,z)
+  return .65*(x*e[0]+y*e[1]+z*e[2])/(d+1.5)
+ }
+ function loop(name,v,q,rate=1){
+  const l=loops[name];if(!l)return
+  ease(l.g.gain,v,.1);ease(l.src.playbackRate,rate,.12);if(q&&l.p)ease(l.p.pan,side(q),.1)
+ }
+ // Play a clip from where() (a point, or a function that follows the train).
+ function play(name,vol,where,{ref=10,offset=0,rate=1,key=name}={}){
+  const buf=buffers[name];if(!buf||offset>=buf.duration)return
+  for(const c of playing)if(c.key===key)stop(c)
+  const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate
+  const o=out(),c={...o,src,key,vol,ref,where:typeof where==='function'?where:()=>where}
+  const q=c.where();o.g.gain.value=vol*near(q,ref);if(o.p)o.p.pan.value=side(q)
+  src.connect(o.g);src.onended=()=>playing.delete(c);src.start(ctx.currentTime,offset);playing.add(c)
+ }
+ function stop(c,tc=.05){if(!playing.delete(c))return;c.g.gain.cancelScheduledValues(ctx.currentTime);ease(c.g.gain,0,tc);c.src.stop(ctx.currentTime+tc*5)}
  function burst({freq=1200,q=1.2,dur=.25,vol=.4,type='bandpass',attack=.004,at=0}){
-  const when=ctx.currentTime+at
-  const src=ctx.createBufferSource();src.buffer=noise
+  const when=ctx.currentTime+at,src=ctx.createBufferSource();src.buffer=noise
   const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+attack);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
   src.connect(f).connect(g).connect(master);src.start(when,Math.random()*1.5,dur+.05)
  }
  function tone({freq=440,dur=.2,vol=.2,type='sine',glide=0,at=0}){
-  const when=ctx.currentTime+at
-  const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,when)
+  const when=ctx.currentTime+at,o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,when)
   if(glide)o.frequency.exponentialRampToValueAtTime(freq*glide,when+dur)
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
- const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const deck={x:0,y:P+1,z:0},front={x:4.6,y:P+1,z:0},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
  const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})
- const brakeAt=m=>{const p=at(m);return {x:p.x,y:p.y,z:0}}
+ const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:0}}
+ const follow=t=>()=>point(carS(t.s)[1])
  function oneShots(s,events){
-  const k=(p,ref)=>near(p.x,p.y,p.z,ref)
+  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
   for(const e of events){
-   if(e==='lock'){const v=k(deck,9);for(let i=0;i<6;i++)burst({freq:1800,q:.8,dur:.09,vol:.25*v,at:i*.03+Math.random()*.05});burst({freq:500,q:.7,dur:.5,vol:.18*v,at:.12})}
-   if(e==='unlock'){const v=k(deck,9);burst({freq:2600,q:.5,dur:.9,vol:.22*v});for(let i=0;i<5;i++)burst({freq:900,q:1,dur:.08,vol:.2*v,at:.25+i*.04})}
-   if(e==='gate'){const v=k({x:0,y:P+1,z:station.gateZ},6);tone({freq:180,dur:.12,vol:.25*v,type:'triangle'});burst({freq:3000,q:4,dur:.08,vol:.12*v})}
-   if(e==='check'){const v=k(deck,5);burst({freq:700,q:1,dur:.06,vol:.18*v})}
-   if(e==='floor'){const v=k(deck,9);burst({freq:2000,q:.6,dur:.35,vol:.12*v})}
-   if(e==='floorEnd'){const v=k(deck,9);tone({freq:90,dur:.18,vol:.3*v,type:'triangle'})}
-   if(e==='brakeClose'||e==='brakeOpen'){
-    const tr=s.trains.find(t=>['br1Hold','br2Hold','br1','br2'].includes(t.phase))
-    const p=tr?brakeAt(tr.s):brakeAt(marks.br2),v=k(p,14)
-    burst({freq:e==='brakeOpen'?3200:2200,q:.5,dur:e==='brakeOpen'?.8:.5,vol:.3*v})
+   const trk=near(deck,9)
+   if(e==='lock')play('lock',1.5,deck,{ref:11})
+   if(e==='unlock'){play('set',1.1,deck,{ref:10});for(let i=0;i<7;i++)burst({freq:1500+i*90,q:1.4,dur:.05,vol:.12*trk,at:.12+i*.045+Math.random()*.03})}
+   if(e==='sequence')play('sequence',1.25,front,{ref:14,key:'floor'})
+   if(e==='floor'&&!events.includes('sequence')){
+    if(s.floorCmd)play('gate',1.15,front,{ref:11,key:'floor'});else play('sequence',1,front,{ref:11,key:'floor',offset:1.55})
    }
-   if(e==='return'){const p=brakeAt(zones.magnets[0]),v=k(p,18);burst({freq:1400,q:3,dur:1.6,vol:.25*v,attack:.08});tone({freq:1900,dur:1.4,vol:.05*v,glide:.7})}
-   if(e==='hold'){const p=brakeAt(marks.hold),v=k(p,16);burst({freq:2000,q:.7,dur:.6,vol:.3*v})}
-   if(e==='holdOpen'){const p=brakeAt(marks.hold),v=k(p,16);burst({freq:3000,q:.4,dur:1.1,vol:.35*v})}
-   if(e==='deny')tone({freq:330,dur:.35,vol:.16*k(desk,4),type:'square'})
-   if(e==='alarm'){for(let i=0;i<3;i++)tone({freq:880,dur:.14,vol:.12*k(desk,4),type:'square',at:i*.25})}
-   if(e==='halt'){const v=k(deck,25);burst({freq:2400,q:.5,dur:1,vol:.3*v})}
+   if(e==='dispatch'){const t=find('depart');if(t)play('depart',1.4,follow(t),{ref:14})}
+   if(e==='catch'){const t=find('lift');if(t)play('catch',1.3,follow(t),{ref:13})}
+   if(e==='advance'&&s.desk.mode!=='transfer'){const t=find('advance');if(t)play('arrive',1.35,follow(t),{ref:12})}
+   if(e==='drop'){const t=find('drop');if(t)play('drop',1.7,follow(t),{ref:32})}
+   if(e==='hold'){const t=find('hold');if(t)play('clamp',1,follow(t),{ref:13,key:'hold'})}
+   if(e==='holdOpen')play('set',1.2,point(marks.hold),{ref:13,key:'hold'})
+   if(e==='brakeClose'){const t=find('br1Hold');if(t)play('clamp',1.1,follow(t),{ref:13});else{const w=find('br2Hold');play('set',1.2,w?follow(w):point(marks.br2),{ref:11})}}
+   if(e==='brakeOpen')play('set',.8,point(marks.br1),{ref:11,rate:1.2})
+   if(e==='halt'){for(const c of playing)if(['floor','depart','arrive'].includes(c.key))stop(c,.15);play('set',1.6,deck,{ref:24,rate:.8,key:'halt'})}
+   if(e==='gate'){const v=near({x:0,y:P+1,z:station.gateZ},6);tone({freq:180,dur:.12,vol:.25*v,type:'triangle'});burst({freq:3000,q:4,dur:.08,vol:.14*v})}
+   // A tug on the vest: the lock takes it up; then the belt is pulled.
+   if(e==='tug'){const v=near(deck,5);burst({freq:520,q:1,dur:.09,vol:.4*v});burst({freq:1700,q:2,dur:.04,vol:.18*v,at:.05});burst({freq:460,q:1,dur:.08,vol:.3*v,at:.24})}
+   if(e==='belt'){const v=near(deck,5);burst({freq:3400,q:3,dur:.035,vol:.3*v});burst({freq:900,q:.8,dur:.12,vol:.12*v,at:.06})}
+   if(e==='deny')tone({freq:330,dur:.35,vol:.16*near(desk,4),type:'square'})
+   if(e==='alarm')for(let i=0;i<3;i++)tone({freq:880,dur:.14,vol:.12*near(desk,4),type:'square',at:i*.25})
    // The transfer track: its pins with their air, and stopping at the end.
-   if(e==='pin'){const v=k(transferAt(s),9);burst({freq:2600,q:.6,dur:.5,vol:.22*v});tone({freq:140,dur:.12,vol:.3*v,type:'triangle',at:1.2});burst({freq:700,q:1.2,dur:.1,vol:.3*v,at:1.2})}
-   if(e==='tableStop'){const v=k(transferAt(s),9);tone({freq:80,dur:.25,vol:.3*v,type:'triangle'});burst({freq:420,q:1,dur:.2,vol:.25*v})}
-   if(e==='panelButton'){const v=k(transferAt(s),3);burst({freq:2400,q:3,dur:.03,vol:.2*v});burst({freq:1500,q:3,dur:.03,vol:.14*v,at:.05})}
+   const tv=near(transferAt(s),9)
+   if(e==='pin'){play('set',1,transferAt(s),{ref:9});tone({freq:140,dur:.12,vol:.3*tv,type:'triangle',at:1.2});burst({freq:700,q:1.2,dur:.1,vol:.4*tv,at:1.2})}
+   if(e==='tableStop'){tone({freq:80,dur:.25,vol:.3*tv,type:'triangle'});burst({freq:420,q:1,dur:.2,vol:.4*tv})}
+   if(e==='panelButton'){const v=near(transferAt(s),3);burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
   }
  }
  return {
@@ -98,50 +157,38 @@ export function soundscape(){
   update(s,{quiet,camera,events=[],volume:vol=.7}={}){
    if(!ctx)return
    volume=vol;cam=camera
-   set(master.gain,quiet?0:volume,.03)
-   if(quiet){sim=s;return}
+   ease(master.gain,quiet?0:volume,.03)
+   if(sim!==s||quiet)for(const c of playing)stop(c)
    sim=s
-   // Station room: fans, voices, the building's hum.
-   set(loops.room.g.gain,.05*near(0,P+2,0,14)+.012)
-   // Drive tyres: wherever a train is moving on them near the station.
-   let tyre=0,tyreSpeed=0
-   for(const t of s.trains){
-    if(!['advance','depart','br2','shunt'].includes(t.phase)||Math.abs(t.v)<.05)continue
-    const bay=t.phase==='shunt',p=at(carS(t.s)[1]),v=near(p.x+(bay?11.4*t.st:0),p.y,bay?transferTravel:0,9)*Math.min(1,Math.abs(t.v)/3)
-    if(v>tyre){tyre=v;tyreSpeed=Math.abs(t.v)}
-   }
-   set(loops.tyres.g.gain,.26*tyre);set(loops.tyres.f.frequency,180+tyreSpeed*40);loops.tyres.osc&&set(loops.tyres.osc.frequency,50+tyreSpeed*18)
-   set(loops.tyres.og.gain,.4*tyre)
-   // The lift chain runs whether or not a train is on it; the dogs clack
-   // under a train being pulled up.
-   const lifting=s.trains.find(t=>(t.phase==='lift'||t.phase==='depart'&&t.s>zones.chain[0])&&t.v>.1)
-   let cv=0
-   if(s.chainOn){const p=lifting?at(carS(lifting.s)[1]):at((zones.chain[0]+zones.chain[1])/2);cv=near(p.x,p.y,0,lifting?14:10)}
-   set(loops.chain.g.gain,.16*cv);set(loops.chain.og.gain,.5*cv)
-   if(lifting&&ctx.currentTime>=nextDog){
-    const p=at(carS(lifting.s)[2]),v=near(p.x,p.y,0,14)
-    // About one clack every 0.45 m of the ratchet strip.
-    for(let i=0;i<3;i++)burst({freq:2400,q:2,dur:.05,vol:.32*v,at:i*.055})
-    nextDog=ctx.currentTime+.45/Math.max(.5,lifting.v)
-   }
-   // Roar on the drop, from the train's position.
-   const dropping=s.trains.find(t=>t.phase==='drop')
-   let rv=0,rf=400
-   if(dropping){const p=at(carS(dropping.s)[1]);rv=near(p.x,p.y,0,24)*Math.min(1,dropping.v/20);rf=300+dropping.v*22}
-   const back=s.trains.find(t=>t.phase==='br1'&&t.v>3)
-   if(back){const p=at(back.s),v=near(p.x,p.y,0,20)*.7;if(v>rv){rv=v;rf=700}}
-   set(loops.roar.g.gain,.5*rv,.15);set(loops.roar.f.frequency,rf)
-   // Front floor drive.
-   const moving=s.floor!==s.floorCmd
-   set(loops.floor.g.gain,moving?.07*near(station.aisle(0),P,0,7):0,.05);set(loops.floor.og.gain,moving?.3:0)
-   // The transfer track's drive while it travels.
-   const q=transferAt(s),tm=s.table.moving?near(q.x,q.y,q.z,10):0
-   set(loops.transfer.g.gain,.12*tm,.06);set(loops.transfer.og.gain,.5*tm,.06)
-   // The magnets' hum under a train being slowed by the raised fins.
-   const braking=s.trains.find(t=>t.phase==='br1'&&t.s>zones.magnets[0]-2&&t.v>1)
-   let ev=0
-   if(braking){const p=at(braking.s);ev=near(p.x,p.y,0,14)*Math.min(1,braking.v/9);set(loops.eddy.f.frequency,240+braking.v*70)}
-   set(loops.eddy.g.gain,.5*ev,.06)
+   if(quiet)return
+   for(const c of playing){const q=c.where();ease(c.g.gain,c.vol*near(q,c.ref),.05);if(c.p)ease(c.p.pan,side(q),.05)}
+   // The station: fans, guests and the ride's drives idling.
+   loop('room',.75*near({x:0,y:P+1.5,z:0},13)+.02,{x:0,y:P+2,z:-5})
+   // The lift. On the train it is the train on the chain; away from it, the
+   // chain in its guide, with or without a train on it.
+   const lifting=s.trains.find(t=>t.phase==='lift'&&t.v>.1),k=Math.min(1.1,s.chainV/speeds.chain)
+   const mid=point((zones.chain[0]+zones.chain[1])/2),foot=point(zones.chain[0]+3)
+   const q=lifting?follow(lifting)():null,aboard=q?near(q,7):0
+   loop('lift',lifting?1.5*aboard*Math.min(1,lifting.v/2):0,q,Math.max(.4,lifting?lifting.v/speeds.chain:1))
+   const chain=k<.02?0:Math.max(near(foot,11),near(mid,17),q?near(q,13):0)
+   loop('climb',chain*(lifting?1.1:.55)*Math.min(1,k*1.3)*(1-.7*aboard),q&&near(q,13)>near(foot,11)?q:foot,Math.max(.4,k))
+   const top=s.trains.find(t=>t.phase==='crest'||t.phase==='hold'),tq=top&&follow(top)()
+   loop('crest',top?1.1*near(tq,11):0,tq)
+   // The train at speed: down the drop, and in from the course.
+   const fast=s.trains.find(t=>(t.phase==='drop'||t.phase==='br1')&&t.v>2.5),fq=fast&&follow(fast)()
+   loop('roar',fast?1.9*near(fq,26)*Math.min(1,fast.v/22):0,fq,fast?.8+Math.min(.4,fast.v/60):1)
+   // The brakes take hold as the first car reaches the fins.
+   const braking=s.trains.find(t=>t.phase==='br1'&&carS(t.s)[0]>zones.magnets[0]&&t.v>4)
+   if(braking&&braked!==braking.id){braked=braking.id;play('brakes',1.6,follow(braking),{ref:18})}
+   if(!s.trains.some(t=>t.phase==='br1'))braked=null
+   // Drive tires creeping a train along.
+   const slow=s.trains.find(t=>(t.phase==='br2'||t.phase==='br1'&&t.s>marks.br1-6||t.phase==='shunt'||t.phase==='advance'&&s.desk.mode==='transfer')&&Math.abs(t.v)>.05)
+   const sq=slow&&follow(slow)();if(slow?.phase==='shunt'){sq.x+=storeTravel*slow.st;sq.z=transferTravel}
+   loop('creep',slow?1.3*near(sq,10)*Math.min(1,Math.abs(slow.v)/.8):0,sq,slow?.75+Math.min(.45,Math.abs(slow.v)*.3):1)
+   // Vests ratcheting as riders pull them down.
+   const st=s.stationTrain
+   if(st&&!s.locked&&ctx.currentTime>vestsAt&&st.seats.some(x=>x.p&&x.h>.08&&x.h<.8&&(x.p.state==='seated'||x.push>0))){vestsAt=ctx.currentTime+1.7;play('vests',1.25,deck,{ref:8})}
+   const tq2=transferAt(s);ease(hum.g.gain,s.table.moving?.16*near(tq2,10):0,.06)
    oneShots(s,events)
   }
  }

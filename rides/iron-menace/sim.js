@@ -490,8 +490,9 @@ export class IronMenace{
   switch(t.phase){
    case 'depart':{
     if(!run&&!this.stopping){t.v=0;break}
-    toward(speeds.chain,.9)
-    if(t.s>=zones.chain[0]+1.5)t.phase='lift'
+    // The drive tyres push it out until the front car reaches the chain.
+    toward(speeds.launch,.9)
+    if(carS(t.s)[0]>=zones.chain[0]+.2){t.phase='lift';this.event('catch')}
     break
    }
    case 'lift':{

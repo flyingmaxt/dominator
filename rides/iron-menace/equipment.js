@@ -17,7 +17,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const ease=(x,to,rate)=>x<to?Math.min(to,x+rate):Math.max(to,x-rate)
 // Sideways travel of the transfer section and forward travel of a train from
 // it into the maintenance bay (m); the section's speed and the pins' stroke.
-export const transferTravel=9.6,storeTravel=11.4
+export const transferTravel=9.6,storeTravel=12.4
 export const tableSpeed=.5,pinTime=1.4
 // Magnetic braking per second at full fin overlap: fitted so a train comes
 // off the slope at walking pace, as in the video.
@@ -204,13 +204,13 @@ export const equipmentMethods={
   tyreSets.forEach((d,i)=>{
    let v=0,on=false
    for(const t of this.trains){
-    if(['storage','course','drop','br1Hold','hold','lift'].includes(t.phase)&&!(t.phase==='lift'&&d.crest))continue
+    if(['storage','course','drop','br1Hold','hold'].includes(t.phase))continue
     const lead=t.v<0?-1:1,s=this.localS(t)
     const reach=carS(s).some(c=>lead*(d.s-c)>-1.3&&lead*(d.s-c)<(t.phase==='br1'?this.wayOn(t)?7:-9:3.4))
     if(!reach)continue
     if(!['br1','br2','advance','depart','crest','lift','shunt'].includes(t.phase))continue
     on=true
-    const target=t.phase==='br1'?speeds.tyre:t.phase==='lift'?(this.chainOn?speeds.crest:0):t.v
+    const target=t.phase==='br1'?speeds.tyre:t.phase==='lift'&&d.crest?(this.chainOn?speeds.crest:0):t.v
     if(Math.abs(target)>Math.abs(v))v=target
    }
    this.tyreV[i]=ease(this.tyreV[i],air||!on?v:0,dt*2.4)

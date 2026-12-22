@@ -1,17 +1,17 @@
 // Iron Menace's queue: switchbacks at grade behind the station on the load
-// side, up the stairs at the rear corner and through three lanes inside the
+// side, up the stairs at the rear corner and through two lanes inside the
 // load side to the walkway behind the row corrals. The stills show guests
 // behind railings inside the load side; the lanes and the yard are
 // estimates (see REALISM.md).
 import {Line,route} from '../../engine/line.js'
 import {entry,station} from './platform.js'
 
-export const yard={near:-23.4,far:-38.6,top:-11.4,width:1.26,runs:5}
+export const yard={near:-24.8,far:-40,top:-11.4,width:1.26,runs:5}
 const {near,far,top,width,runs}=yard
 const {lanes,laneX:[rear,front],stairs:{load}}=station
-// Inside: the head lane runs back from the head, the next forward, the
-// last back to the stairs.
-const nodes=[entry,[rear,lanes[0]],[rear,lanes[1]],[front,lanes[1]],[front,lanes[2]],load.top,load.foot,[near,load.foot[1]],[near,top]]
+// Inside: from the head at the rear end forward along the inner lane, then
+// back along the outer one to the stairs.
+const nodes=[entry,[front,lanes[0]],[front,lanes[1]],load.top,load.foot,[near,load.foot[1]],[near,top]]
 for(let i=0;i<runs;i++){
  const zi=top-i*width,end=i%2?near:far
  nodes.push([end,zi])

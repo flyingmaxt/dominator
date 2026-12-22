@@ -31,17 +31,17 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  for(const z of ['table','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
  assert(near(T.at(T.marks.hold-6).a,0,1e-9)&&T.at(T.marks.hold-6).y>48.5,'hold brake level at the top')
  // Measured on the real ride: 64.0 m of straight track behind the station's
- // rear wall, a 45° lift whose straight piece is about 45 m in plan and
+ // rear wall, a 45° lift whose straight piece is about 47 m in plan and
  // starts close in front of the station.
- assert(near(T.startX,-68.3,1e-9),'brake run length')
+ assert(near(station.rear-T.startX,64,1e-9),'brake run length')
  const lift=T.segments.find(g=>g.name==='lift'&&g.a0>.1)
  assert(near(lift.a0*180/Math.PI,45,1e-6),'45° lift')
  const foot=lift.x0-(lift.y0-T.RAIL)/Math.tan(lift.a0),head=lift.x0+(T.crestY-lift.y0)/Math.tan(lift.a0)
- assert(foot>10&&foot<18&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
+ assert(foot>station.front+3&&foot<station.front+8&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
  // The next train waits right behind the station, wholly on the transfer
  // section, clear of the train being loaded.
  assert(T.carS(T.marks.br2).every(c=>c-1.1>T.zones.table[0]&&c+1.1<T.zones.table[1]),'waiting train on the transfer section')
- assert(T.marks.station-T.marks.br2<10,'waiting right behind the station')
+ assert(T.marks.station-T.marks.br2<12,'waiting right behind the station')
  // Every set of tyres, brake and switch has its own place on the track.
  for(const l of [T.magnets.map(m=>({id:m.id,s:m.s0})),T.clamps,T.tyreSets])for(let i=1;i<l.length;i++)assert(l[i].s>l[i-1].s+1,l[i].id+' after '+l[i-1].id)
  assert(T.sensors.every(e=>e.s>0&&e.s<T.lipS)&&new Set(T.sensors.map(e=>e.id)).size===T.sensors.length)

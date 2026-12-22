@@ -56,15 +56,15 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  // ---- The wall to the station: boards below, sheet above.
  wall(g,true,z0+.05,x0,x1,0,eave,[],wood,.12)
  // ---- Storage track on dark red beams, stop blocks at its end.
- const s0=-5.29,s1=x1-.75,sl=s1-s0
+ const s0=-6.99,s1=x1-.75,sl=s1-s0
  for(const side of [-1,1]){const o=new T.Mesh(new T.CylinderGeometry(.085,.085,sl,14),railM);o.rotation.z=pi/2;o.position.set(s0+sl/2,RAIL-.085,storageZ+side*.6);o.castShadow=o.receiveShadow=true;g.add(o)}
  B(g,spineM,s0+sl/2,RAIL-.69,storageZ,sl,.66,.66)
  for(let x=s0+.05;x<s1;x+=1.3)for(const side of [-1,1])beam(g,spineM,[x,RAIL-.11,storageZ+side*.55],[x,RAIL-.32,storageZ+side*.24],.04,.14)
- for(const x of [s0+.4,-1.4,2.4,6.2,s1-.5]){B(g,steelRed,x,RAIL-1.17,storageZ,.22,.3,1.6);for(const side of [-1,1]){B(g,steelRed,x,(RAIL-1.3)/2+.03,storageZ+side*.6,.18,RAIL-1.36,.18)}}
+ for(const x of [s0+.4,-2.8,1,4.8,s1-.5]){B(g,steelRed,x,RAIL-1.17,storageZ,.22,.3,1.6);for(const side of [-1,1]){B(g,steelRed,x,(RAIL-1.3)/2+.03,storageZ+side*.6,.18,RAIL-1.36,.18)}}
  B(g,flat(0xe3b41e,.5),s1-.12,RAIL+.12,storageZ,.14,.42,1.5);for(const side of [-1,1])merged([cy(.09,.22,'x',s1-.3,RAIL+.12,storageZ+side*.45,16)],flat(0x17181a,.8,0),g)
  // Drive tyres that take the train in, the bay's own three sets.
  const spin=[]
- for(const x of [-3.2,.8,4.8]){
+ for(const x of [-4.6,-.6,3.4]){
   const list=[]
   for(const side of [-1,1])for(const e of [-1,1]){
    const w=new T.Group();w.position.set(x+e*.185,RAIL-.015,storageZ+side*.3);w.userData.keep=true;g.add(w)
@@ -77,7 +77,7 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  // its steps down at the lift end. The station's wall is too close to the
  // cars for one on the other side.
  {
-  const lo=storageZ+2.5,hi=z1-1.9,a=x0+.55,b=x1-3.2,grey=flat(0x3b3e41,.6,.5)
+  const lo=storageZ+2.5,hi=storageZ+4.2,a=x0+.55,b=x1-3.2,grey=flat(0x3b3e41,.6,.5)
   plate(g,a,b,lo,hi,deckY,.05,grey)
   for(let x=a+.15;x<b;x+=2.1){B(g,charcoal,x,deckY-.14,(lo+hi)/2,.1,.18,hi-lo);for(const z of [lo+.08,hi-.08])B(g,charcoal,x,(deckY-.2)/2,z,.1,deckY-.2,.1)}
   handrail(g,a,b,deckY,hi-.04,{toe:-1})
@@ -156,8 +156,8 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
   // A pair of track jacks under the storage track, axle stands, cones and a
   // step ladder; hose reel, fire extinguisher and first-aid box on a column.
   const jy=flat(0xe04a18,.45)
-  for(const [x,z] of [[1.2,storageZ-1.75],[5.4,storageZ+1.7]]){merged([bx(.5,.1,.36,x,floor+.08,z),cy(.07,.46,'y',x,floor+.35,z,16),cy(.11,.03,'y',x,floor+.68,z,16)],jy,g);merged([cy(.045,.16,'y',x,floor+.6,z,14)],zinc,g);beam(g,jy,[x+.2,floor+.16,z],[x+.95,floor+.75,z],.035,.035,{round:true})}
-  for(const [x,z] of [[-3.7,z1-1.1],[-3.35,z1-.8]]){merged([new T.ConeGeometry(.13,.5,18).translate(x,floor+.28,z),bx(.32,.03,.32,x,floor+.02,z)],flat(0xf05a14,.6,0),g);merged([cy(.09,.09,'y',x,floor+.32,z,18,.066)],flat(0xf2f2ee,.5,0),g)}
+  for(const [x,z] of [[-.2,storageZ-1.75],[4,storageZ+1.7]]){merged([bx(.5,.1,.36,x,floor+.08,z),cy(.07,.46,'y',x,floor+.35,z,16),cy(.11,.03,'y',x,floor+.68,z,16)],jy,g);merged([cy(.045,.16,'y',x,floor+.6,z,14)],zinc,g);beam(g,jy,[x+.2,floor+.16,z],[x+.95,floor+.75,z],.035,.035,{round:true})}
+  for(const [x,z] of [[-5.1,z1-1.1],[-4.75,z1-.8]]){merged([new T.ConeGeometry(.13,.5,18).translate(x,floor+.28,z),bx(.32,.03,.32,x,floor+.02,z)],flat(0xf05a14,.6,0),g);merged([cy(.09,.09,'y',x,floor+.32,z,18,.066)],flat(0xf2f2ee,.5,0),g)}
   const c=frames[1],z=z1-.42
   merged([cy(.075,.42,'y',c+.22,floor+1.15,z,16),cy(.03,.08,'y',c+.22,floor+1.4,z,10)],flat(0xc8121d,.35),g);B(g,flat(0x17181a,.5),c+.22,floor+1.46,z,.1,.04,.05)
   merged([new T.TorusGeometry(.2,.055,10,28).translate(c,floor+2.35,z-.03)],flat(0x1d4a86,.6,0),g);merged([cy(.09,.16,'z',c,floor+2.35,z,16)],zinc,g)

@@ -14,7 +14,8 @@ export function tongue(q,side=0){
 }
 // A ride can supply the profile of its own moving grips and buckle, and
 // for a seat with a crotch horn, the seated feet's spread (feet, in m
-// either side) and the knees' outward pole (splay).
+// either side) and the knees' outward pole (splay). hip and foot, [y, z],
+// place its hip joints and hanging ankles.
 const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
@@ -44,11 +45,12 @@ export function poseRider(fig,o){
   return
  }
  const thigh=fig.at('thigh.L').sub(fig.rest[0])
- const seated=V(0,.946-thigh.y,.31-thigh.z).sub(off)
+ const [hipY,hipZ]=harness.hip??[.946,.31],[footY,footZ]=harness.foot??[.47,.78]
+ const seated=V(0,hipY-thigh.y,hipZ-thigh.z).sub(off)
  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
  const legs={},arms={}
  for(const [k,d] of [['L',1],['R',-1]]){
-  seatFoot.set(d*(harness.feet??.13),.47,.78).sub(off)
+  seatFoot.set(d*(harness.feet??.13),footY,footZ).sub(off)
   standFoot.set(d*Math.abs(thigh.x)*.85,fig.rest[11].y,fig.rest[11].z+.02)
   if(o.swing){
    seatFoot.z+=(o.swing+d*(o.kick||0))*(1-w)
@@ -80,7 +82,7 @@ export function poseRider(fig,o){
   const fingers=blendHands(loose,'grip',Math.max(smooth((on-.67)/.33),buckleHand?attach:0))
   // Longer arms tuck lower so adjacent riders have room for their elbows.
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
-  arms[k]={hand:handle,from:rest,mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis().applyAxisAngle(axisX,turn),
+  arms[k]={hand:handle,from:rest,mix:b?.target&&buckleHand?hold:on,grip:true,pinky:harness.gripAxis(d).applyAxisAngle(axisX,turn),
    palm:V(-.53*d,0,-.94).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
