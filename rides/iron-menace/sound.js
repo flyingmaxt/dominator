@@ -7,7 +7,8 @@
 // gates, the holding brake's release and the train's roar on the drop,
 // over the station room tone. The desk's buzzer for a refused command and
 // the alarm beep are assumptions.
-import {at,carS,marks,zones,brakeY,P} from './track.js'
+import {at,carS,marks,zones,joints,P} from './track.js'
+import {transferTravel} from './equipment.js'
 import {station} from './platform.js'
 
 export function soundscape(){
@@ -29,6 +30,8 @@ export function soundscape(){
   loops.chain=loop('bandpass',900,2.2,46)
   loops.roar=loop('bandpass',520,.6,0)
   loops.floor=loop('lowpass',900,1,118,'sawtooth')
+  loops.transfer=loop('lowpass',500,1,62,'sawtooth')
+  loops.eddy=loop('bandpass',900,5,0)
   loops.room.og.gain.value=.12
  }
  function loop(type,freq,q,hum,wave='sine'){
@@ -62,6 +65,7 @@ export function soundscape(){
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
  const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1,z:station.console.z-.6}
+ const transferAt=s=>({x:(joints[0]+joints[1])/2,y:P,z:2.5+transferTravel*s.table.pos})
  const brakeAt=m=>{const p=at(m);return {x:p.x,y:p.y,z:0}}
  function oneShots(s,events){
   const k=(p,ref)=>near(p.x,p.y,p.z,ref)
@@ -77,13 +81,16 @@ export function soundscape(){
     const p=tr?brakeAt(tr.s):brakeAt(marks.br2),v=k(p,14)
     burst({freq:e==='brakeOpen'?3200:2200,q:.5,dur:e==='brakeOpen'?.8:.5,vol:.3*v})
    }
-   if(e==='return'){const p=brakeAt(zones.br1[0]),v=k(p,18);burst({freq:1400,q:3,dur:1.6,vol:.25*v,attack:.08});tone({freq:1900,dur:1.4,vol:.05*v,glide:.7})}
+   if(e==='return'){const p=brakeAt(zones.magnets[0]),v=k(p,18);burst({freq:1400,q:3,dur:1.6,vol:.25*v,attack:.08});tone({freq:1900,dur:1.4,vol:.05*v,glide:.7})}
    if(e==='hold'){const p=brakeAt(marks.hold),v=k(p,16);burst({freq:2000,q:.7,dur:.6,vol:.3*v})}
    if(e==='holdOpen'){const p=brakeAt(marks.hold),v=k(p,16);burst({freq:3000,q:.4,dur:1.1,vol:.35*v})}
    if(e==='deny')tone({freq:330,dur:.35,vol:.16*k(desk,4),type:'square'})
    if(e==='alarm'){for(let i=0;i<3;i++)tone({freq:880,dur:.14,vol:.12*k(desk,4),type:'square',at:i*.25})}
    if(e==='halt'){const v=k(deck,25);burst({freq:2400,q:.5,dur:1,vol:.3*v})}
-   if(e==='table'){const p={x:-25.6,y:1,z:2.7},v=k(p,10);tone({freq:70,dur:2.5,vol:.18*v,type:'sawtooth'})}
+   // The transfer track: its pins with their air, and stopping at the end.
+   if(e==='pin'){const v=k(transferAt(s),9);burst({freq:2600,q:.6,dur:.5,vol:.22*v});tone({freq:140,dur:.12,vol:.3*v,type:'triangle',at:1.2});burst({freq:700,q:1.2,dur:.1,vol:.3*v,at:1.2})}
+   if(e==='tableStop'){const v=k(transferAt(s),9);tone({freq:80,dur:.25,vol:.3*v,type:'triangle'});burst({freq:420,q:1,dur:.2,vol:.25*v})}
+   if(e==='panelButton'){const v=k(transferAt(s),3);burst({freq:2400,q:3,dur:.03,vol:.2*v});burst({freq:1500,q:3,dur:.03,vol:.14*v,at:.05})}
   }
  }
  return {
@@ -99,8 +106,8 @@ export function soundscape(){
    // Drive tyres: wherever a train is moving on them near the station.
    let tyre=0,tyreSpeed=0
    for(const t of s.trains){
-    if(!['advance','depart','toTable','br2'].includes(t.phase)||Math.abs(t.v)<.05)continue
-    const p=at(carS(t.s)[1]),v=near(p.x,p.y,0,9)*Math.min(1,Math.abs(t.v)/3)
+    if(!['advance','depart','br2','shunt'].includes(t.phase)||Math.abs(t.v)<.05)continue
+    const bay=t.phase==='shunt',p=at(carS(t.s)[1]),v=near(p.x+(bay?11.4*t.st:0),p.y,bay?transferTravel:0,9)*Math.min(1,Math.abs(t.v)/3)
     if(v>tyre){tyre=v;tyreSpeed=Math.abs(t.v)}
    }
    set(loops.tyres.g.gain,.26*tyre);set(loops.tyres.f.frequency,180+tyreSpeed*40);loops.tyres.osc&&set(loops.tyres.osc.frequency,50+tyreSpeed*18)
@@ -127,6 +134,14 @@ export function soundscape(){
    // Front floor drive.
    const moving=s.floor!==s.floorCmd
    set(loops.floor.g.gain,moving?.07*near(station.aisle(0),P,0,7):0,.05);set(loops.floor.og.gain,moving?.3:0)
+   // The transfer track's drive while it travels.
+   const q=transferAt(s),tm=s.table.moving?near(q.x,q.y,q.z,10):0
+   set(loops.transfer.g.gain,.12*tm,.06);set(loops.transfer.og.gain,.5*tm,.06)
+   // The magnets' hum under a train being slowed by the raised fins.
+   const braking=s.trains.find(t=>t.phase==='br1'&&t.s>zones.magnets[0]-2&&t.v>1)
+   let ev=0
+   if(braking){const p=at(braking.s);ev=near(p.x,p.y,0,14)*Math.min(1,braking.v/9);set(loops.eddy.f.frequency,240+braking.v*70)}
+   set(loops.eddy.g.gain,.5*ev,.06)
    oneShots(s,events)
   }
  }

@@ -24,15 +24,30 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(near(top,161.67*T.FT-.3,.05),'crest just under the published 161.67 ft maximum: '+top.toFixed(2))
  assert(T.at(T.L).y<T.dropEndY+.01&&near(T.at(T.L-1).a,-95*Math.PI/180,1e-9),'the drop leaves the model at 95°')
  assert(near(T.L+T.courseLength,2169*T.FT,1e-6),'modelled plus omitted course is 2,169 ft')
- assert(T.L>250&&T.L<275,'about 262 m modelled')
+ assert(T.L>200&&T.L<216,'about 209 m modelled: '+T.L.toFixed(1))
  // Continuous position and pitch.
  for(let s=.01;s<T.L;s+=.25){const a=T.at(s-.01),b=T.at(s+.01);assert(Math.hypot(b.x-a.x,b.y-a.y)<.0201&&Math.abs(b.a-a.a)<.01,'continuous at '+s)}
  // The station is level; the hold brake is level and right at the crest.
- for(const z of ['table','approach','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
+ for(const z of ['table','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
  assert(near(T.at(T.marks.hold-6).a,0,1e-9)&&T.at(T.marks.hold-6).y>48.5,'hold brake level at the top')
+ // Measured on the real ride: 64.0 m of straight track behind the station's
+ // rear wall, a 45° lift whose straight piece is about 45 m in plan and
+ // starts close in front of the station.
+ assert(near(T.startX,-68.3,1e-9),'brake run length')
+ const lift=T.segments.find(g=>g.name==='lift'&&g.a0>.1)
+ assert(near(lift.a0*180/Math.PI,45,1e-6),'45° lift')
+ const foot=lift.x0-(lift.y0-T.RAIL)/Math.tan(lift.a0),head=lift.x0+(T.crestY-lift.y0)/Math.tan(lift.a0)
+ assert(foot>10&&foot<18&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
+ // The next train waits right behind the station, wholly on the transfer
+ // section, clear of the train being loaded.
+ assert(T.carS(T.marks.br2).every(c=>c-1.1>T.zones.table[0]&&c+1.1<T.zones.table[1]),'waiting train on the transfer section')
+ assert(T.marks.station-T.marks.br2<10,'waiting right behind the station')
+ // Every set of tyres, brake and switch has its own place on the track.
+ for(const l of [T.magnets.map(m=>({id:m.id,s:m.s0})),T.clamps,T.tyreSets])for(let i=1;i<l.length;i++)assert(l[i].s>l[i-1].s+1,l[i].id+' after '+l[i-1].id)
+ assert(T.sensors.every(e=>e.s>0&&e.s<T.lipS)&&new Set(T.sensors.map(e=>e.id)).size===T.sensors.length)
  // The front car hangs over the edge at the hold.
  const front=T.at(T.carS(T.marks.hold)[0]).a*180/Math.PI
- assert(front< -30&&front> -45,'front car pitched over the drop: '+front.toFixed(1))
+ assert(front< -40&&front> -50,'front car pitched over the drop: '+front.toFixed(1))
  // Blocks tile the modelled track with no gaps.
  for(let i=1;i<T.blocks.length;i++)assert(near(T.blocks[i].from,T.blocks[i-1].to,1e-9),'blocks adjoin')
  assert(T.blocks[0].from===0&&T.blocks.at(-1).to===T.L)
@@ -69,7 +84,7 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(s.cycles>=15,'cycles in 30 min: '+s.cycles)
  assert.equal(s.riders,s.cycles*21,'full trains with a long line')
  const mean=gaps.slice(2).reduce((a,b)=>a+b,0)/(gaps.length-2)
- assert(mean>75&&mean<115,'dispatch interval '+mean.toFixed(1))
+ assert(mean>62&&mean<105,'dispatch interval '+mean.toFixed(1))
  assert.equal(s.conduct.length,0,'the simulated crew earns no conduct')
  for(const e of ['dispatch','chainStart','hold','holdOpen','drop','course','return','brakeClose','advance','arrive','floor','lock','unlock','gate','check','enable','thumb'])assert(seen.has(e),'event '+e)
  assert(s.stats.served>0&&s.stats.busyIntervals.length>3)
@@ -333,46 +348,95 @@ function loadAndDispatchUntilReady(s){
  assert(codes.bypassRiders)
 }
 
-// ---- Transfer: the waiting train goes to storage on the table.
+// ---- Transfer: the waiting train goes to the maintenance bay, worked from
+// the panel beside the transfer section.
 {
  const s=quiet({role:'operator'})
  s.press('rideStart')
  assert(s.turn('mode','manual'));assert(s.turn('mode','transfer'),'transfer with both trains home')
  assert(s.inhibits.includes('TRANSFER MODE'))
- const w=s.waiting
- assert.equal(s.hmi('tableStorage'),false);assert.match(last(s),/HOLD HMI ENABLE/)
- s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
- assert.equal(w.phase,'toTable')
- s.press('hmiEnable',true)
- // The table cannot move with the train part way on.
- run(s,60,()=>w.s>T.zones.table[0]-3&&w.s<T.zones.table[0])
- if(w.phase==='toTable')assert.equal(s.hmi('tableStorage'),false)
- assert(run(s,60,()=>w.phase==='table'))
- assert(s.hmi('tableStorage'))
- assert.equal(s.hmi('trainIn'),false,'table still moving')
- assert(run(s,15,s=>s.table.pos>.995))
- assert(s.hmi('trainIn'))
- assert(run(s,20,()=>w.phase==='storage'))
- assert(s.hmi('tableRide'));assert(run(s,15,s=>s.table.pos<.005))
- s.press('hmiEnable',false)
+ const w=s.waiting,b=s.table
+ assert.equal(w.phase,'br2Hold');assert(s.tableHome)
+ // The panel is dead until the booth hands it over with HMI ENABLE held.
+ assert.equal(s.panelPress('move',true),false);assert.match(last(s),/PANEL NOT ENABLED/);s.panelPress('move',false)
+ assert.equal(s.hmi('panelEnable'),false);assert.match(last(s),/HOLD HMI ENABLE/)
+ s.press('hmiEnable',true);assert(s.hmi('panelEnable'));s.press('hmiEnable',false)
+ assert(s.transferLive)
+ // TRACK MOVE does nothing with the selector on the end it is already at.
+ s.panelPress('move',true);run(s,2);s.panelPress('move',false);assert(s.tableHome)
+ s.panelTurn();assert.equal(s.transfer.select,'storage')
+ // Pins first, then the section; hold to run.
+ s.panelPress('move',true);run(s,1);assert(b.pos===0&&b.lock>0&&b.lock<1,'pins out before anything moves')
+ run(s,6);assert(b.pos>0&&b.pos<1&&b.lock===0)
+ s.panelPress('move',false);run(s,.2);const at=b.pos;run(s,3);assert.equal(b.pos,at,'let go: it stops')
+ // Nothing else may move with the section part way.
+ assert.equal(s.panelPress('forward',true),false);assert.match(last(s),/NOT LOCKED/);s.panelPress('forward',false);assert.equal(w.phase,'br2Hold')
+ assert.equal(s.turn('mode','manual'),false);assert.match(last(s),/TRANSFER TRACK NOT HOME/)
+ // The panel's own E-stop stops the section and latches.
+ s.panelPress('move',true);run(s,.5);assert(b.pos>at)
+ s.panelPress('estop',true);const p1=b.pos;run(s,1);assert.equal(b.pos,p1);assert(s.latched&&s.estopIn);assert.match(s.estopWhere,/TRANSFER PANEL/)
+ s.panelPress('move',false);s.panelPress('estop',true);assert(!s.estopIn)
+ s.press('estopReset');s.press('ack');assert(!s.latched)
+ s.panelPress('move',true);assert(run(s,40,()=>b.pos===1));s.panelPress('move',false)
+ assert(run(s,5,s=>s.tableStored),'pinned at the bay')
+ // Forward into the bay, hold to run.
+ assert(s.panelPress('forward',true));run(s,4);assert.equal(w.phase,'shunt')
+ s.panelPress('forward',false);run(s,2);const st=w.st;run(s,1);assert.equal(w.st,st);assert(st>0&&st<1)
+ assert.equal(s.panelPress('move',true),false);assert.match(last(s),/JOINT/);s.panelPress('move',false)
+ s.panelPress('forward',true);assert(run(s,60,()=>w.phase==='storage'));s.panelPress('forward',false)
+ // The empty section home again, then one-train operation in AUTO.
+ s.panelTurn();s.panelPress('move',true);assert(run(s,40,()=>b.pos===0));s.panelPress('move',false);assert(run(s,5,s=>s.tableHome))
  assert.equal(s.sensed.trains,1,'one train on the circuit')
- // Back to auto: one-train operation.
- s.turn('mode','auto')
+ // REVERSE brings the empty train out of the station onto the section.
+ const e=s.stationTrain
+ run(s,10,s=>s.floor<.005)
+ if(s.floor>.005){s.press('platformRetract');run(s,10,s=>s.floor<.005)}
+ assert(s.panelPress('reverse',true),last(s));assert(run(s,60,()=>e.phase==='br2Hold'));s.panelPress('reverse',false)
+ assert(near(e.s,T.marks.br2,1e-6))
+ s.panelPress('forward',true);assert(run(s,60,()=>e.phase==='station'));s.panelPress('forward',false)
+ assert(s.turn('mode','auto'));assert(!s.transfer.enabled,'leaving TRANSFER takes the panel back')
  assert(!s.inhibits.includes('TRANSFER MODE'))
- // And out again.
- s.turn('mode','manual');s.turn('mode','transfer');s.press('hmiEnable',true)
- s.hmi('tableStorage');run(s,15,s=>s.table.pos>.995)
- assert(s.hmi('trainOut'));assert(run(s,20,()=>w.phase==='table'))
- s.hmi('tableRide');run(s,15,s=>s.table.pos<.005)
+ // And the stored train out again.
+ s.turn('mode','manual');s.turn('mode','transfer');s.press('hmiEnable',true);s.hmi('panelEnable');s.press('hmiEnable',false)
+ s.panelTurn();s.panelPress('move',true);run(s,40,()=>b.pos===1);s.panelPress('move',false);run(s,5,s=>s.tableStored)
+ assert(s.panelPress('reverse',true));assert(run(s,60,()=>w.phase==='br2Hold'));s.panelPress('reverse',false)
+ s.panelTurn();s.panelPress('move',true);run(s,40,()=>b.pos===0);s.panelPress('move',false);assert(run(s,5,s=>s.tableHome))
  assert(s.stationTrain,'the station is occupied')
- s.press('dispatchL',true);s.press('dispatchR',true);run(s,.4);s.press('dispatchL',false);s.press('dispatchR',false)
- assert.match(last(s),/STATION OCCUPIED/)
+ assert.equal(s.panelPress('forward',true),false);assert.match(last(s),/STATION OCCUPIED/);s.panelPress('forward',false)
  // Transfer mode is refused with a train on the circuit.
  const c=newShift({role:'staff',hour:12,crowd:1.3,seed:3})
  run(c,400,s=>s.trains.some(t=>t.phase==='lift'))
  c.handover('operator')
  assert(c.turn('mode','manual'))
  assert.equal(c.turn('mode','transfer'),false);assert.match(last(c),/TRAIN ON THE CIRCUIT/)
+}
+
+// ---- The equipment follows the trains: retractable fins, clamps, tyres and
+// proximity switches.
+{
+ const s=newShift({role:'staff',hour:12,crowd:1.3,seed:5})
+ let slow=0,maxFinV=0,trainOver=0
+ const seen=new Set(),spun=new Set(),dropped=new Set(),opened=new Set()
+ for(let t=0;t<700;t+=dt){
+  s.tick(dt);s.events.length=0
+  const x=s.trains.find(q=>q.phase==='br1')
+  s.fins.forEach((f,i)=>{if(f<.5){dropped.add(i);maxFinV=Math.max(maxFinV,x?.v||0)}})
+  s.made.forEach((m,i)=>{if(m){seen.add(i);trainOver++}})
+  s.tyreV.forEach((v,i)=>{if(Math.abs(v)>.3)spun.add(i)})
+  s.grips.forEach((k,i)=>{if(k<.1)opened.add(i)})
+  if(x&&x.s>T.zones.magnets[1])slow=Math.max(slow,x.v)
+  // A standing train is held by closed brakes.
+  for(const q of s.trains)if(q.phase==='br1Hold'&&s.time-(q._h??=s.time)>1)assert(s.grips[0]>.95&&s.grips[1]>.95,'clamps closed on the held train')
+ }
+ assert(s.cycles>=3)
+ assert(slow>0&&slow<1.8,'off the magnets at walking pace: '+slow.toFixed(2))
+ assert(dropped.size>0&&maxFinV<2.3,'fins only drop under a slow train: '+maxFinV.toFixed(2))
+ assert.equal(seen.size,T.sensors.length,'every switch is made in a cycle')
+ assert.equal(spun.size,T.tyreSets.length,'every set of tyres runs: '+[...spun])
+ assert.equal(opened.size,T.clamps.length)
+ // Stopped: fins up, clamps closed.
+ s.handover('operator');s.press('estop',true);run(s,6)
+ assert(s.fins.every(f=>f===1)&&s.grips.every(k=>k===1)&&s.tyreV.every(v=>v===0)&&s.chainV===0,'fail-safe: fins up, clamps shut, drives stopped')
 }
 
 // ---- The attendant's post: the air gates, checks, ENABLE and the thumbs up.
@@ -487,7 +551,7 @@ function loadAndDispatchUntilReady(s){
 {
  const s=operatorShift();s.press('rideStart');run(s,1)
  s.turn('panelPower');assert(!s.desk.power&&!s.run&&s.latched,'power off stops the ride')
- assert.equal(s.press('rideStart'),false);assert.equal(s.hmi('tableRide'),false)
+ assert.equal(s.press('rideStart'),false);assert.equal(s.hmi('panelEnable'),false)
  s.turn('panelPower');assert(s.desk.power&&!s.run,'back on, still stopped')
  s.press('estopReset');s.press('ack');assert(s.press('rideStart')!==false&&s.run,'reset, then start')
 }
@@ -520,6 +584,32 @@ function loadAndDispatchUntilReady(s){
  const s=newShift({role:'staff',hour:21.8,crowd:.4,seed:9})
  assert(run(s,3*3600,s=>s.dayDone),'closed for the day')
  assert(s.closed&&s.stationTrain&&!s.trains.some(t=>t.seats.some(x=>x.p)))
+}
+// ---- The HMI. Its condition list agrees with the control system's inhibits
+// whatever the ride is doing, every page draws, and every touch area answers.
+{
+ const {conditions,hmiHit,hmiButtons,hmiStamp,drawHMI,pages}=await import('./rides/iron-menace/hmi.js')
+ const words=[]
+ const grad={addColorStop(){}},g=new Proxy({fillText:t=>words.push(String(t))},{get:(o,k)=>k in o?o[k]:()=>grad,set:()=>true})
+ const same=s=>{assert.equal(conditions(s).every(c=>c[1]),s.dispatchReady,JSON.stringify([conditions(s).filter(c=>!c[1]),s.inhibits]))}
+ const s=newShift({role:'staff',hour:12,crowd:1.2,faultRate:40,seed:21})
+ let ready=0,n=0
+ for(let i=0;i<30*60*14;i++){
+  s.tick(1/30)
+  if(i%10===0){same(s);ready+=s.dispatchReady}
+  if(i%600===0){for(let p=0;p<pages.length;p++){drawHMI(g,1280,720,s,p,{});assert(hmiStamp(s,p,{}).length)};n++}
+ }
+ assert(ready>5&&n>40)
+ // Trains step from switch to switch, and the timers run.
+ assert(s.entrySpeed>10&&s.entrySpeed<20,'speed over the first two switches '+s.entrySpeed)
+ assert(s.liftTime>15&&s.liftTime<30,'lift time '+s.liftTime)
+ // Nothing the control system cannot sense.
+ assert(!words.some(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)),words.find(w=>/LIGHTNING|BELT|HEIGHT|LOOSE|RIDERS?\b/.test(w)))
+ const o=newShift({role:'operator',hour:12,seed:4})
+ for(const f of [()=>o.press('rideStart'),()=>o.turn('mode','manual'),()=>o.turn('bypass',true),()=>o.press('estop'),()=>o.press('estop'),()=>o.press('estopReset'),()=>o.turn('bypass',false),()=>o.turn('panelPower',false),()=>o.turn('panelPower',true)]){f();o.tick(.1);same(o);for(let p=0;p<pages.length;p++)drawHMI(g,1280,720,o,p,{})}
+ for(let p=0;p<pages.length;p++)assert.equal(hmiHit((p+.5)/pages.length,.97,0).page,p)
+ for(const b of hmiButtons){assert.equal(hmiHit((b.x+b.w/2)/1280,(b.y+b.h/2)/720,b.page).action,b.action);assert.equal(hmiHit((b.x+b.w/2)/1280,(b.y+b.h/2)/720,0),null)}
+ console.log('iron menace hmi ok')
 }
 console.log('iron menace ok')
 // ---- A weather hold: the crew stops loading and the riders step off.

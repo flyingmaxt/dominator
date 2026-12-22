@@ -5,7 +5,8 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hardwareSet,light,frame} from './hardware.js'
-import {controls,plates,tablet,keyAngle,lamps,deskHit,hmiHit,drawHMI,W,H} from './desk.js'
+import {controls,plates,tablet,keyAngle,lamps,deskHit,W,H} from './desk.js'
+import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
 
 const X=u=>(u-.5)*W,Y=v=>(.5-v)*H
 const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false})
@@ -71,7 +72,7 @@ function makeTablet(root){
  const lcd=texture(1280,Math.round(1280*sh/sw))
  const screen=mesh(unit,new T.PlaneGeometry(sw,sh),flat(0xffffff,lcd),0,gy+2,17.1)
  const glare=texture(256,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#ffffff26');gr.addColorStop(.38,'#ffffff0c');gr.addColorStop(.4,'#ffffff02');gr.addColorStop(1,'#ffffff08');g.fillStyle=gr;g.fillRect(0,0,w,h)})
- mesh(unit,new T.PlaneGeometry(tw-3,gh-3),new T.MeshBasicMaterial({map:glare,transparent:true,depthWrite:false,toneMapped:false}),0,gy,17.3)
+ mesh(unit,new T.PlaneGeometry(tw-3,gh-3),new T.MeshBasicMaterial({map:glare,transparent:true,depthWrite:false,toneMapped:false}),0,gy,17.3).raycast=()=>{}   // touches go through to the screen
  const orange=new T.MeshStandardMaterial({color:0xf0561e,roughness:.5}),dark=new T.MeshStandardMaterial({color:0x2a1a14,roughness:.7})
  const oy=-th/2+strip/2+1
  pad(unit,orange,tw/2-42,oy,14.2,54,12,3,1.4)
@@ -108,8 +109,7 @@ export function makePanel(){
  let stamp='',painted='',renderer
  function update(s,ui={}){
   const L=lamps(s,s.time),d=s.desk,page=ui.page||0
-  const S=s.sensed
-  const next=JSON.stringify([L,d,[...(ui.pressed||[])],page,S.blocks,S.locks,S.floorUp,S.floorDown,S.table,S.chain,S.hold,Math.round(S.wind),s.inhibits,s.alarms,s.activeFaults.length,s.history[0]?.at,s.run,s.stopping,s.locked,s.trains.map(t=>t.phase),Math.round(s.table.pos*20),ui.alarmOffset,ui.eventOffset])
+  const next=JSON.stringify([L,[...(ui.pressed||[])]])+hmiStamp(s,page,ui)
   if(next===stamp)return
   stamp=next
   ops.forEach((op,i)=>{

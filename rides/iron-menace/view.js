@@ -1,14 +1,15 @@
 // Iron Menace in three.js: the station, the chain lift with its holding
-// brake and the start of the 95° drop, the final brake run and the drop into
-// the station, the transfer table and the two trains. The rest of the course
-// is not modelled: trains leave through a marked transition at the foot of
+// brake and the start of the 95° drop, the final brake run, the transfer
+// track behind the station with its panel, the maintenance bay and the two
+// trains (trackwork.js, transferpanel.js, bay.js). The rest of the course is
+// not modelled: trains leave through a marked transition at the foot of
 // the drop and return through another at the start of the brake run.
 //
 // From photographs and video stills (sources in REALISM.md): rust-orange
 // B&M box-spine track on dark charcoal tubular supports; galvanised catwalk
 // stairs both sides of the lift with lantern lamp posts; a long, low gable
-// station with a rusty corrugated roof and wide eaves, weathered wood
-// siding and multi-pane factory windows; inside, dark red steel roof
+// station with a rusty corrugated roof and wide eaves, weathered boards and
+// rust-streaked white sheet, multi-pane factory windows; inside, dark red steel roof
 // trusses, Edison pendant lamps, ceiling fans and red and amber spotlight
 // clusters; dark red pipe-rail row corrals on the load side; green
 // corrugated walls with dark red bracing, wooden cubbies and a yellow EXIT
@@ -18,7 +19,7 @@
 // station. The front of the platform: a two-leaf green perforated gate with
 // rider instruction signs and caged lanterns on its posts, the floor in
 // pieces that fold under the concrete (the player's photo and description).
-// The booth's console under its canted window facing the lift, a grey 800T
+// The booth's console under its flat window facing the lift, a grey 800T
 // panel on the wall in each corner, the train check screen hung over the
 // back unload panel. Cars: black seats with red sculpted back shells, black vests with
 // orange grips and a yellow lap piece, yellow floor trays and chassis.
@@ -31,25 +32,32 @@ import {operator,setLamp,setPressed,setTurn} from '../../engine/ab800t.js'
 import {Person,preloadPeopleTextures,walkPose,standPose,crewPose,crewVariant,lookFor} from '../../engine/people.js'
 import {dress,react} from '../../engine/appearance.js'
 import {poseRider} from '../../engine/rider-pose.js'
-import {at,sAt,L,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,stationEnd,lipS,dropEndY} from './track.js'
+import {at,sAt,L,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS} from './track.js'
+import {transferTravel,storeTravel} from './equipment.js'
 import {station,crewSeats,levelAt} from './platform.js'
 import {floorParts} from './sim.js'
 import {path as queuePath,yard} from './queue.js'
 import {makePanel} from './panel.js'
+import {trackwork,deckY} from './trackwork.js'
+import {maintenanceBay} from './bay.js'
+import {makeTransferPanel} from './transferpanel.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-export const views=['booth','platform','station','lift','hold','brakes','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'Hold brake',brakes:'Brake run',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const views=['booth','platform','transfer','station','lift','hold','brakes','bay','offride','pov','follow']
+export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'Hold brake',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 // Layout (metres). The station's footprint is OpenStreetMap's (way
 // 1569938909, "Iron Menace"): about 8.4 m along the track where the train
 // stands and 17 m across, with the maintenance bay on the exit side; the
 // model runs it to 9.2 m so the whole train is under the roof. Heights are
-// estimates from the stills against the train.
-export const building={x0:-4.3,x1:4.9,z0:-10.6,z1:6.6,wall:5.4,head:P+2.75,eave:P+4,ridge:P+5.5}
-export const bay={x0:-4.85,x1:9.9,z0:6.6,z1:16.6,eave:P+4.7,ridge:P+7.2}
+// scaled off the front-row video from three places on the brake run: eaves
+// about 3.1 m over the platform, both ridges about 5.4 m.
+export const building={x0:-4.3,x1:4.9,z0:-10.6,z1:6.6,wall:5.4,head:P+2.75,eave:P+3.55,ridge:P+5.4}
+export const bay={x0:-4.85,x1:9.9,z0:6.6,z1:16.6,eave:P+2.95,ridge:P+5.35}
 export const booth={x0:4.95,x1:7.7,z0:2.75,z1:5.3}
-export const storageZ=9.6          // storage track in the maintenance bay
+export const storageZ=transferTravel // storage track in the maintenance bay
+// The transfer panel's middle, over the exit-side handrail (the photograph).
+export const transferSpot={x:-8.4,y:deckY+1.33,z:3.52}
 const gauge=.6,railR=.085           // running rails each side of centre; tube radius
 const floorLocal=P-RAIL            // car floor above the rails
 const seatY=floorLocal+.57-.88     // seat space origin in car space (pan top about .59 above the floor)
@@ -144,10 +152,6 @@ export function view(canvas){
   for(let y=0;y<h;y+=16)for(let x=(y/16%2)*8;x<w;x+=16){g.save();g.translate(x,y);g.rotate(pi/4);g.fillStyle='#a6a9ab';g.fillRect(-1.5,-5,3,10);g.fillStyle='#6b6e70';g.fillRect(-1.5,4,3,1.5);g.restore()}
   for(let i=0;i<300;i++){g.fillStyle=`rgba(40,38,34,${.05+rnd()*.1})`;g.fillRect(rnd()*w,rnd()*h,4+rnd()*20,4+rnd()*20)}
  },true)
- const grating=canvasTex(128,128,(g,w,h)=>{
-  g.fillStyle='#1b1d1e';g.fillRect(0,0,w,h)
-  g.fillStyle='#a9aeb0';for(let x=0;x<w;x+=8)g.fillRect(x,0,3,h);for(let y=0;y<h;y+=32)g.fillRect(0,y,w,2)
- },true)
  const windowTex=canvasTex(256,256,(g,w,h)=>{
   // Multi-pane steel factory sash: dark frames, grimy glass.
   g.fillStyle='#d6d3c8';g.fillRect(0,0,w,h)
@@ -157,13 +161,38 @@ export function view(canvas){
    g.fillStyle=`rgba(255,255,255,${.05+rnd()*.12})`;g.fillRect(10+x*61,10+y*61,20,48)
   }
  })
+ // The brake-run face (the player's photograph): old white-painted sheet in
+ // narrow ribs, streaked and patched with rust; windows of odd panes, blue,
+ // amber, lilac and grey in brown steel.
+ const rustWhite=canvasTex(1024,1024,(g,w,h)=>{
+  const n=30,p=w/n
+  for(let i=0;i<n;i++){
+   const warm=rnd(),base=[196+rnd()*26,190+rnd()*22,176+rnd()*20]
+   for(let x=0;x<p;x++){const k=.62+.38*Math.sin((x+.5)/p*pi);g.fillStyle=`rgb(${base[0]*k|0},${base[1]*k|0},${base[2]*k|0})`;g.fillRect(i*p+x,0,1.5,h)}
+   for(let k=0,m=1+warm*warm*6;k<m;k++){
+    const y=rnd()*h,l=60+rnd()*rnd()*420,c=rnd()<.5?[142,78,44]:rnd()<.5?[104,64,46]:[168,108,66],a=.12+rnd()*rnd()*.6
+    const gr=g.createLinearGradient(0,y,0,y+l);gr.addColorStop(0,`rgba(${c},${a})`);gr.addColorStop(.35,`rgba(${c},${a*.8})`);gr.addColorStop(1,`rgba(${c},0)`)
+    g.fillStyle=gr;g.fillRect(i*p+rnd()*4,y,p-rnd()*8,l)
+   }
+   g.fillStyle='#00000055';g.fillRect(i*p,0,2,h)
+  }
+  for(let i=0;i<2600;i++){g.fillStyle=`rgba(${rnd()<.6?'70,44,30':'225,220,205'},${.06+rnd()*.16})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*5,3+rnd()*26)}
+ },true)
+ const stainedTex=canvasTex(512,512,(g,w,h)=>{
+  const tones=[[128,124,118],[140,130,124],[112,110,108],[150,140,120],[172,158,112],[98,106,124],[84,98,128],[130,118,128],[118,124,120],[158,148,126],[104,112,118],[122,116,112],[136,130,122]]
+  g.fillStyle='#4a3b30';g.fillRect(0,0,w,h)
+  for(let y=0;y<4;y++)for(let x=0;x<4;x++){
+   const c=tones[rnd()*tones.length|0],px=x*128+6,py=y*128+6
+   g.fillStyle=`rgb(${c})`;g.fillRect(px,py,116,116)
+   for(let k=0;k<26;k++){const a=rnd()*.14,v=rnd()<.5?255:30;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.beginPath();g.ellipse(px+rnd()*116,py+rnd()*116,8+rnd()*34,6+rnd()*22,rnd()*3,0,pi*2);g.save();g.clip();g.fillRect(px,py,116,116);g.restore()}
+  }
+ })
  const chassisGrey=M(0x7d8183,.5,.6,null)
- const steelRed=M(0x6b1a16,.6,.4),charcoal=M(0x2f3133,.55,.45),orange=M(0xc2531c,.48,.3)
+ const steelRed=M(0x6b1a16,.6,.4),charcoal=M(0x2f3133,.55,.45)
  const wood=weather(new T.MeshStandardMaterial({map:woodTex,roughness:.92}),{scale:.4,amount:.1,grime:[.3,.25,.2],seed:4})
  const deck=new T.MeshStandardMaterial({map:diamondTex,roughness:.55,metalness:.6})
  const floorTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#bdb5a6';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=150+rnd()*60|0;g.fillStyle=`rgba(${v},${v-6},${v-16},.22)`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*6,1+rnd()*3)}for(let i=0;i<60;i++){g.fillStyle=`rgba(70,60,48,${.04+rnd()*.06})`;g.fillRect(rnd()*w,rnd()*h,10+rnd()*60,6+rnd()*30)}},true)
  const painted=worldMapped(new T.MeshStandardMaterial({map:floorTex,roughness:.82,metalness:.05}),2.2)
- const galv=new T.MeshStandardMaterial({map:grating,roughness:.6,metalness:.6,transparent:true,alphaTest:.1})
  const yellow=M(0xf0b61c,.45,.2),black=M(0x141518,.6,.1,null),red=M(0xc8121d,.42,.1,null)
 
  // ---- Ground: grass, paths, the queue yard and gravel under the track.
@@ -173,10 +202,13 @@ export function view(canvas){
  const gravelTex=canvasTex(256,256,(g)=>{g.fillStyle='#6a6964';g.fillRect(0,0,256,256);for(let i=0;i<11000;i++){const v=55+rnd()*115|0;g.fillStyle=`rgb(${v},${v-3},${v-8})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*2.5,1+rnd()*2.5)}},true)
  const gravel=worldMapped(new T.MeshStandardMaterial({map:gravelTex,roughness:1}),1.4)
  const slab=(x0,x1,z0,z1,y=.012,mat=paving)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,.04,z1-z0),mat);o.position.set((x0+x1)/2,y,(z0+z1)/2);o.receiveShadow=true;world.add(o);return o}
- {const mulchTex=canvasTex(256,256,(g)=>{g.fillStyle='#4a3424';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=40+rnd()*70|0;g.fillStyle=`rgb(${v+18|0},${v*.72|0},${v*.5|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
+ {const mulchTex=canvasTex(256,256,(g)=>{g.fillStyle='#4a3b2f';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=44+rnd()*66|0;g.fillStyle=`rgb(${v+10|0},${v*.86|0},${v*.68|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
   const mulch=worldMapped(new T.MeshStandardMaterial({map:mulchTex,roughness:1}),2)
-  slab(-112,16,-20,22,.008,mulch)}
- slab(-120,-14,-4,4,.02,gravel);slab(11,100,-6,6,.02,gravel)
+  slab(-78,62,-20,22,.008,mulch)
+  // Pale wood chips under the crest and the drop (the view over the edge).
+  const chipTex=canvasTex(256,256,(g)=>{g.fillStyle='#b0905c';g.fillRect(0,0,256,256);for(let i=0;i<9000;i++){const v=120+rnd()*110|0;g.fillStyle=`rgb(${v+14|0},${v*.86|0},${v*.58|0})`;g.fillRect(rnd()*256,rnd()*256,1+rnd()*5,1+rnd()*2)}},true)
+  slab(61,112,-14,12,.012,worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2))}
+ slab(startX-8,-14,-4,4,.02,gravel);slab(11,92,-6,6,.02,gravel)
  slab(yard.far-8,building.x0,-18,-9.4)              // queue yard and the entry stairs
  slab(11.3,14.4,5.2,24)                             // exit path from the exit stairs
  slab(-60,-34,-18,13)                               // plaza in front of the entrance
@@ -200,191 +232,12 @@ export function view(canvas){
  for(let i=0;i<12;i++)flora.bush(-50+i*2.2,.5,-19.5,1.4,.8,1)
  flora.build(world)
 
- // ---- Track: two running rails over a box spine, rust orange, with ties
- // every bay. Frames from the reconstructed centreline (top of rail).
- const frameAt=s=>{const p=at(s);return {p:V(p.x,p.y,0),t:V(Math.cos(p.a),Math.sin(p.a),0),n:V(-Math.sin(p.a),Math.cos(p.a),0),a:p.a}}
- const offs=(s,dn,dz=0)=>{const f=frameAt(s);return f.p.addScaledVector(f.n,dn).setZ(dz)}
- const trackM=weather(new T.MeshStandardMaterial({color:0xb4481d,roughness:.5,metalness:.35}),{scale:.6,amount:.1,streak:.25,rough:.1,grime:[.35,.22,.15],seed:7})
- const railM=new T.MeshStandardMaterial({color:0xa6512a,roughness:.35,metalness:.55})
- function sweep(a,b,shape,mat,{step=.5}={}){
-  // Extrude a cross-section (points in the n-z plane) along the track.
-  const n=Math.max(2,Math.ceil((b-a)/step)),pos=[],uv=[],idx=[],k=shape.length
-  for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=frameAt(s);shape.forEach(([dn,dz],j)=>{const q=f.p.clone().addScaledVector(f.n,dn);pos.push(q.x,q.y,dz);uv.push(j/(k-1),s-a)})}
-  for(let i=0;i<n;i++)for(let j=0;j<k;j++){const a0=i*k+j,a1=i*k+(j+1)%k,b0=a0+k,b1=a1+k;idx.push(a0,b0,a1,a1,b0,b1)}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
-  const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;return m
- }
- const ring=(r,cz,dn,seg=10)=>Array.from({length:seg},(_,i)=>{const a=i/seg*pi*2;return [dn+Math.sin(a)*r,cz+Math.cos(a)*r]})
- const spineShape=[[-.25,-.3],[-.25,.3],[-1.05,.3],[-1.05,-.3]]
- const trackGroup=new T.Group();world.add(trackGroup)
- // The table's track moves with it, so the fixed track breaks either side.
- const tableA=zones.table[0],tableB=zones.table[1]
- for(const [a,b] of [[0,tableA],[tableB,L]]){
-  for(const side of [-1,1])trackGroup.add(sweep(a,b,ring(railR,side*gauge,-railR),railM,{step:.6}))
-  trackGroup.add(sweep(a,b,spineShape,trackM))
- }
- // Ties: a plate from each rail to the spine every 1.2 m.
- const ties=new T.Group();trackGroup.add(ties)
- for(let s=.6;s<L;s+=1.2){
-  if(s>tableA&&s<tableB)continue
-  for(const side of [-1,1])beam(ties,trackM,offs(s,-railR,side*gauge).toArray(),offs(s,-.3,side*.25).toArray(),.07,.12)
- }
- batch(ties)
- // Brake calipers along the brake zones and the hold; drive tyres from the
- // final brake to the lift.
- const calipers=new T.Group();trackGroup.add(calipers)
- for(const [a,b] of [zones.br1,zones.br2,[marks.hold-6,marks.hold+1.5]])for(let s=a;s<b;s+=1.6)for(const side of [-1,1]){
-  const q=offs(s,-.7,side*.38),f=frameAt(s)
-  const o=B(calipers,0x3a3d40,q.x,q.y,q.z,.9,.36,.14);o.rotation.z=f.a
- }
- batch(calipers)
- // Drive tyres in pairs lying flat either side of the fin under the cars
- // (the station photographs show their faces from above).
- const tyres=[],tyreGeo=new T.CylinderGeometry(.2,.2,.15,22),hubGeo=new T.CylinderGeometry(.09,.09,.02,14)
- const tyreM=new T.MeshStandardMaterial({color:0x121314,roughness:.85}),hubM=M(0x8c8f92,.4,.7,null)
- for(let s=zones.br2[1];s<zones.chain[0]+1;s+=1.35){
-  if(s>tableA-.5&&s<tableB+.5)continue
-  const f=frameAt(s)
-  for(const side of [-1,1]){
-   const q=f.p.clone().addScaledVector(f.n,-.3).setZ(side*.22)
-   const tyre=new T.Mesh(tyreGeo,tyreM);tyre.position.copy(q);tyre.rotation.order='ZYX';tyre.rotation.z=f.a;tyre.castShadow=true;trackGroup.add(tyre)
-   const hub=new T.Mesh(hubGeo,hubM);hub.position.set(0,.085,0);tyre.add(hub)
-   tyres.push({mesh:tyre,s,side})
-  }
- }
- // The lift chain: a dark trough on the spine with the moving chain.
- const chainTex=canvasTex(64,256,(g,w,h)=>{g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16){g.fillStyle='#6b6d6f';g.fillRect(10,y,44,10);g.fillStyle='#2a2b2c';g.fillRect(24,y+3,16,4)}},true)
- const chainM=new T.MeshStandardMaterial({map:chainTex,roughness:.5,metalness:.8})
- {
-  const [a,b]=zones.chain,n=Math.ceil((b-a)/.5),pos=[],uv=[],idx=[]
-  for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=frameAt(s);for(const dz of [-.07,.07]){const q=f.p.clone().addScaledVector(f.n,-.2);pos.push(q.x,q.y,dz);uv.push(dz>0?1:0,(s-a)/1.0)}}
-  for(let i=0;i<n;i++){const a0=2*i;idx.push(a0,a0+2,a0+1,a0+1,a0+2,a0+3)}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
-  const chain=new T.Mesh(g,chainM);trackGroup.add(chain)
-  trackGroup.add(sweep(a,b,[[-.18,-.13],[-.18,.13],[-.26,.13],[-.26,-.13]],M(0x262829,.6,.5)))
- }
- // Anti-rollback ratchet teeth along the lift.
- {
-  const dogs=new T.Group();trackGroup.add(dogs)
-  for(let s=zones.chain[0]+2;s<zones.chain[1];s+=.45){const q=offs(s,-.24,.2),f=frameAt(s);const o=B(dogs,0x55585a,q.x,q.y,q.z,.3,.05,.06);o.rotation.z=f.a+.25}
-  batch(dogs)
- }
-
- // ---- The transfer table, and the storage track forward into the
- // maintenance bay beside the station (exit side).
- const table=new T.Group();world.add(table)
- {
-  const len=tableB-tableA,x0=at(tableA).x
-  const sec=(dn,dz)=>{const o=new T.Mesh(new T.CylinderGeometry(railR,railR,len,10),railM);o.rotation.z=pi/2;o.position.set(x0+len/2,RAIL-railR+dn,dz);o.castShadow=true;table.add(o)}
-  for(const side of [-1,1])sec(0,side*gauge)
-  B(table,trackM,x0+len/2,RAIL-.65,0,len,.8,.6)
-  for(let x=x0+.6;x<x0+len;x+=1.2)for(const side of [-1,1])B(table,trackM,x,RAIL-.2,side*.42,.08,.12,.4)
-  // The table frame and its wheels on cross rails.
-  B(table,charcoal,x0+len/2,RAIL-1.15,0,len+.4,.3,3.2)
-  const wheelX=[x0+1,x0+len/2,x0+len-1]
-  for(const x of wheelX)for(const side of [-1,1]){const w=new T.Mesh(new T.CylinderGeometry(.22,.22,.18,16),M(0x45484a,.5,.6));w.rotation.x=pi/2;w.position.set(x,.25,side*1.3);table.add(w)}
-  for(const x of wheelX){B(world,charcoal,x,.06,storageZ/2,.3,.12,storageZ+3.6);B(world,0x55595c,x,.13,storageZ/2,.12,.04,storageZ+3.4)}
-  // The storage track: from the table forward through the bay's rear door.
-  const s0=x0+len,s1=bay.x1-.8,sl=s1-s0
-  for(const side of [-1,1]){const o=new T.Mesh(new T.CylinderGeometry(railR,railR,sl,10),railM);o.rotation.z=pi/2;o.position.set(s0+sl/2,RAIL-railR,storageZ+side*gauge);world.add(o)}
-  B(world,trackM,s0+sl/2,RAIL-.65,storageZ,sl,.8,.6)
-  for(let x=s0+1;x<s1;x+=3.2)B(world,charcoal,x,(RAIL-1.05)/2,storageZ,.3,RAIL-1.05,.3)
- }
-
- // ---- Supports: dark charcoal tubes on concrete footings.
- const steel=new T.Group();world.add(steel)
- const concrete=M(0xb9b4aa,.85,0,null)
- function column(x,z,top,r=.32){
-  beam(steel,charcoal,[x,0,z],[x,top,z],r*2,r*2,{round:true})
-  B(steel,concrete,x,.2,z,r*3.2,.4,r*3.2)
-  B(steel,charcoal,x,top-.06,z,r*2.4,.12,r*2.4)
- }
- // Brake run and descent: single columns under the spine.
- for(let s=2;s<zones.descent[1]-4;s+=7.5){
-  const q=offs(s,-1.05)
-  if(q.x>at(tableA).x-1)break
-  column(q.x,0,q.y,.3)
- }
- // The approach, the station pit and the lift entrance: short stub columns.
- for(let x=at(tableB).x+.8;x<stationEnd;x+=3.6)B(steel,charcoal,x,(RAIL-1.05)/2,0,.35,RAIL-1.05,.35)
- // The lift: a big column every 8 m with a crossbeam carrying both catwalks.
- const liftS=[]
- for(let s=zones.chain[0]+5;s<marks.hold-4;s+=8)liftS.push(s)
- for(const s of liftS){
-  const q=offs(s,-1.05)
-  column(q.x,0,q.y,.42)
-  beam(steel,charcoal,[q.x,q.y-.3,-3.6],[q.x,q.y-.3,3.6],.3,.3)
-  for(const side of [-1,1])beam(steel,charcoal,[q.x,q.y-.3,side*3.4],[q.x+.8,q.y*.55,side*.4],.16,.16,{round:true})
- }
- // The drop tower: two legs astride the drop, braced, with a head frame
- // under the crest and the hold.
- const tower={x:at(lipS).x-1.8}
- {
-  const top=at(marks.hold-8).y-1.2
-  for(const side of [-1,1]){column(tower.x,side*4.2,top,.55);column(tower.x-9,side*4.2,top-2.2,.48)}
-  for(const y of [8,18,28,38])for(const x of [tower.x,tower.x-9]){beam(steel,charcoal,[x,y,-4.2],[x,y+9.5,4.2],.22,.22,{round:true});beam(steel,charcoal,[x,y,4.2],[x,y+9.5,-4.2],.22,.22,{round:true})}
-  for(const side of [-1,1])for(const y of [12,24,36,top-1])beam(steel,charcoal,[tower.x,y,side*4.2],[tower.x-9,y,side*4.2],.3,.3,{round:true})
-  for(const side of [-1,1])B(steel,charcoal,tower.x-4.5,top,side*2.2,10.4,.55,.4)
-  for(const x of [tower.x,tower.x-9])B(steel,charcoal,x,top,0,.45,.55,8.8)
-  // Hangers to the spine through the hold and over the edge.
-  for(let s=marks.hold-10;s<lipS+5;s+=2.5){const q=offs(s,-1.05);beam(steel,charcoal,[q.x,top,0],q.toArray(),.25,.25)}
- }
- batch(steel)
-
- // ---- Walkways both sides of the brake run and the descent, down to the
- // station's rear: wide grey decks just under the cars' wings, a wall down
- // into the track trough and a pipe handrail outside (HEYCHtg8K3o sd3,
- // J1QJ0syxH4E sd3). The exit-side deck stops either side of the transfer
- // table, which slides that way.
- {
-  const walk=new T.Group();world.add(walk)
-  const railDark=M(0x2a2523,.5,.5,null),deckM=M(0x8b8c88,.82,.12,null);deckM.side=T.DoubleSide
-  const end=sAt(building.x0+.05),dn=.47,zi=.95,zo=2.95
-  for(const side of [-1,1]){
-   const runs=side<0?[[1,end]]:[[1,tableA-.4],[tableB+.4,end]]
-   for(const [a,b] of runs){
-    walk.add(sweep(a,b,[[dn,side*zi],[dn,side*zo],[dn-.1,side*zo],[dn-.1,side*zi]],deckM,{step:1}))
-    walk.add(sweep(a,b,[[dn,side*zi],[dn,side*(zi+.04)],[-.32,side*(zi+.04)],[-.32,side*zi]],deckM,{step:1}))
-    for(const h of [.5,1.05])walk.add(sweep(a,b,ring(.024,side*(zo-.03),dn+h,6),railDark,{step:2}))
-    const n=Math.max(1,Math.round((b-a)/2.4))
-    for(let i=0;i<=n;i++){const q=offs(a+(b-a)*i/n,dn,side*(zo-.03));beam(walk,railDark,q.toArray(),[q.x,q.y+1.05,q.z],.045,.045,{round:true})}
-    for(let t=a+.8;t<b;t+=3.6){const q=offs(t,-.32,side*.3),r=offs(t,dn-.1,side*(zo-.1));beam(walk,charcoal,q.toArray(),r.toArray(),.1,.14)}
-    if(side>0)for(const t of [a,b]){const q=offs(t,dn,0),r=offs(t,dn,side*zo);for(const h of [.5,1.05])beam(walk,railDark,[q.x,q.y+h,side*zi],[r.x,r.y+h,r.z],.045,.045,{round:true})}
-   }
-  }
-  batch(walk)
- }
- // ---- Lift catwalks: galvanised stair runs both sides, dark rails,
- // lantern lamp posts.
- const lanterns=[]
- {
-  const walk=new T.Group();world.add(walk)
-  const railDark=M(0x232527,.5,.5,null)
-  const a=zones.chain[0]+2,b=marks.hold-2
-  const steps=[]
-  for(let s=a;s<b;s+=.32)steps.push(s)
-  for(const side of [-1,1]){
-   const z0=side*3.05,w=.9
-   // Treads on the slope, stringers and handrails.
-   for(const s of steps){const q=offs(s,-.9);const o=new T.Mesh(box,galv);o.scale.set(.3,.04,w);o.position.set(q.x,q.y,z0);walk.add(o)}
-   for(const dz of [-w/2,w/2]){
-    walk.add(sweep(a,b,[[-.85,z0+dz-.03],[-.85,z0+dz+.03],[-1.05,z0+dz+.03],[-1.05,z0+dz-.03]],railDark,{step:2}))
-    const outer=Math.sign(dz)===side
-    for(const h of outer?[.15,.6]:[.6])walk.add(sweep(a,b,ring(.025,z0+dz,-.9+h,6),railDark,{step:2}))
-   }
-   for(let s=a;s<b;s+=1.8){const q=offs(s,-.9);beam(walk,railDark,[q.x,q.y,z0+side*w/2],[q.x,q.y+1.05,z0+side*w/2],.04,.04,{round:true})}
-   // Lantern posts every 7 m on the outer rail.
-   for(let s=a+3;s<b;s+=7){
-    const q=offs(s,-.9),x=q.x,y=q.y,z=z0+side*(w/2+.12)
-    beam(walk,railDark,[x,y,z],[x,y+2.1,z],.07,.07,{round:true})
-    const lamp=new T.Group();lamp.position.set(x,y+2.25,z);walk.add(lamp)
-    B(lamp,railDark,0,.2,0,.26,.05,.26);B(lamp,railDark,0,-.17,0,.22,.04,.22)
-    const glass=new T.Mesh(new T.CylinderGeometry(.1,.08,.32,8),new T.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb85a,emissiveIntensity:0,roughness:.3}));glass.userData.keep=true;lamp.add(glass)
-    lanterns.push(glass.material)
-   }
-  }
-  batch(walk)
- }
+ // ---- The track, its equipment, the decks and the lift: trackwork.js.
+ const tw=trackwork({world,M,B,beam,batch,canvasTex,weather})
+ const lanterns=tw.lanterns
+ // The transfer panel rides with the section; its operator on the deck.
+ const tpanel=makeTransferPanel()
+ tpanel.root.scale.setScalar(.001);tpanel.root.rotation.y=pi;tpanel.root.position.set(transferSpot.x,transferSpot.y,transferSpot.z);tw.section.add(tpanel.root)
 
  // ---- Station: a low shed across the track. Its size is the OpenStreetMap
  // footprint; the stills give the rest: the ridge across the track with the
@@ -396,17 +249,20 @@ export function view(canvas){
  // maintenance bay behind it.
  const stationGroup=new T.Group();world.add(stationGroup)
  const {x0:sx0,x1:sx1,z0:sz0,z1:sz1,wall:wz,head,eave,ridge}=building,slen=sx1-sx0,mx=(sx0+sx1)/2,half=slen/2
- const openZ=2.75                      // half width of the track openings
+ const openZ=2.75                      // half width of the opening on the lift face
+ const rearA=-3.6,rearB=3.45           // the wider one on the brake-run face (the videos)
  const ceilM=M(0x141414,.9,.1,null),fascia=M(0x3a2418,.8,.2,null),sash=M(0xd2cfc4,.6,.1,null),plinth=M(0x8b8579,.9,0,null)
  const greenBoard=worldMapped(new T.MeshStandardMaterial({map:woodTex,color:0x9cc29c,roughness:.9}),3)
  worldMapped(wood,3)
  const winM=new T.MeshStandardMaterial({map:windowTex,roughness:.25,metalness:.2,emissive:0x405058,emissiveIntensity:.15})
+ const stainM=new T.MeshStandardMaterial({map:stainedTex,roughness:.3,metalness:.1,emissive:0xffffff,emissiveMap:stainedTex,emissiveIntensity:.08}),stainSash=M(0x57463a,.7,.2,null)
+ const corrM=worldMapped(new T.MeshStandardMaterial({map:rustWhite,roughness:.72,metalness:.2}),2.1)
  const greenM=new T.MeshStandardMaterial({map:greenCorr,roughness:.6,metalness:.3,side:T.DoubleSide})
  // Wall builders: a wall in the plane x=const (along z) or z=const (along
  // x), filled round its openings; an opening with win set gets a
  // multi-pane steel sash.
  function wallPart(g,m,cx,cy,cz,w,h,d){const o=new T.Mesh(box,m);o.position.set(cx,cy,cz);o.scale.set(w,h,d);o.castShadow=o.receiveShadow=true;g.add(o);return o}
- function windowPanes(g,alongX,c,a0,a1,y0,y1){
+ function windowPanes(g,alongX,c,a0,a1,y0,y1,winM,sash){
   const n=Math.max(1,Math.round((a1-a0)/1.05)),w=(a1-a0)/n
   for(let i=0;i<n;i++)for(const s of [-1,1]){
    const p=new T.Mesh(new T.PlaneGeometry(w,y1-y0),winM),m=a0+(i+.5)*w
@@ -425,7 +281,7 @@ export function view(canvas){
    if(h.a0>a+.01)part(a,h.a0,y0,y1)
    if(h.y0>y0+.01)part(h.a0,h.a1,y0,h.y0)
    if(h.y1<y1-.01)part(h.a0,h.a1,h.y1,y1)
-   if(h.win)windowPanes(g,alongX,c,h.a0,h.a1,h.y0,h.y1)
+   if(h.win)windowPanes(g,alongX,c,h.a0,h.a1,h.y0,h.y1,h.stain?stainM:winM,h.stain?stainSash:sash)
    a=h.a1
   }
   if(a1>a+.01)part(a,a1,y0,y1)
@@ -463,8 +319,8 @@ export function view(canvas){
   // to the ridge, beams along the track carrying the lights, and diagonal
   // ties over the track (WCkLjKc522o).
   const frame=new T.Group();g.add(frame)
-  const tieY=P+3.45
-  for(const x of [sx0+.1,sx1-.1])for(const z of [-openZ,openZ,sz0+.1,-6.75,wz,sz1-.1])B(frame,steelRed,x,(deckTop+head)/2+.08,z,.2,head-deckTop+.16,.2)
+  const tieY=P+3.18
+  for(const [x,l,q] of [[sx0+.1,rearA-.1,rearB+.1],[sx1-.1,-openZ,openZ]])for(const z of [l,q,sz0+.1,-6.75,wz,sz1-.1])B(frame,steelRed,x,(deckTop+head)/2+.08,z,.2,head-deckTop+.16,.2)
   for(const z of [sz0+.1,wz,sz1-.1])B(frame,steelRed,mx,(deckTop+tieY)/2,z,.2,tieY-deckTop,.2)
   for(const x of [sx0+.1,sx1-.1])B(frame,steelRed,x,head+.15,(sz0+sz1)/2,.16,.3,sz1-sz0)
   B(frame,steelRed,mx,tieY,(sz0+sz1)/2,.16,.3,sz1-sz0)
@@ -489,15 +345,21 @@ export function view(canvas){
   // The roof: rusty corrugated over a black underside, wide eaves over the
   // faces, the ribs running down the slope; the load gable overhangs.
   // The station's ridge runs into the bay's roof slope (HEYCHtg8K3o).
-  const over=1.1,rise=ridge-eave,zr0=sz0-.6,zr1=sz1+(ridge+.2-bay.eave)*(bay.z1-bay.z0)/2/(bay.ridge-bay.eave)
+  const over=1.1,rise=ridge-eave,zr0=sz0-.6,pitch=(bay.ridge-bay.eave)/(bay.z1-bay.z0)*2,zr1=Math.min((bay.z0+bay.z1)/2,sz1+(ridge-bay.eave)/pitch),zValley=sz1+(ridge-rise*(half+over)/half-bay.eave)/pitch
   const rustAcross=rustRoof.clone();rustAcross.center.set(.5,.5);rustAcross.rotation=pi/2;rustAcross.repeat.set(10,2);rustAcross.needsUpdate=true
-  const roofTop=new T.MeshStandardMaterial({map:rustAcross,roughness:.75,metalness:.35})
+  const roofTop=new T.MeshStandardMaterial({map:rustAcross,color:new T.Color(1.75,1.6,1.5),roughness:.75,metalness:.35})
   for(const side of [-1,1]){
    const run=half+over,drop=rise*run/half,l=Math.hypot(run,drop)
-   const roof=new T.Mesh(new T.BoxGeometry(l,.07,zr1-zr0),[fascia,fascia,roofTop,ceilM,fascia,fascia])
+   const rg=new T.BoxGeometry(l,.07,zr1-zr0),pp=rg.attributes.position
+   // Over the bay the slope is cut back along its valley with the bay's roof.
+   for(let i=0;i<pp.count;i++)if(pp.getZ(i)>0){const f=.5+side*pp.getX(i)/l;pp.setZ(i,(zr1+zr0)/-2+zr1+(zValley-zr1)*f)}
+   rg.computeVertexNormals()
+   const roof=new T.Mesh(rg,[fascia,fascia,roofTop,ceilM,fascia,fascia])
    roof.position.set(mx+side*run/2,ridge+.06-drop/2,(zr0+zr1)/2);roof.rotation.z=-side*Math.atan2(rise,half)
    roof.castShadow=true;roof.receiveShadow=true;g.add(roof)
-   B(g,fascia,mx+side*(run+.02),ridge+.02-drop-.06,(zr0+zr1)/2,.05,.22,zr1-zr0)
+   B(g,fascia,mx+side*(run+.02),ridge+.02-drop-.06,(zr0+zValley)/2,.05,.22,zValley-zr0)
+   // A gutter along it, a downpipe at the corner by the track (the photograph).
+   if(side<0){beam(g,M(0x5d5046,.6,.4,null),[mx-run-.1,ridge-drop-.1,zr0],[mx-run-.1,ridge-drop-.1,zValley],.13,.13,{round:true});beam(g,M(0x5d5046,.6,.4,null),[mx-run-.05,ridge-drop-.15,rearB+.2],[sx0-.12,head+.05,rearB+.2],.08,.08,{round:true});beam(g,M(0x5d5046,.6,.4,null),[sx0-.12,head+.08,rearB+.2],[sx0-.12,P-.2,rearB+.2],.08,.08,{round:true})}
   }
   B(g,0x5a3020,mx,ridge+.13,(zr0+zr1)/2,.42,.1,zr1-zr0)
 
@@ -506,10 +368,17 @@ export function view(canvas){
   // The load corner is open under the eave, posts and rails round the top
   // of the queue's stairs (HEYCHtg8K3o sd3, J1QJ0syxH4E sd3).
   wall(g,false,sx0,sz0,sz1,deckTop,eave,[
-   {a0:-openZ,a1:openZ,y0:deckTop,y1:head},
+   {a0:rearA,a1:rearB,y0:deckTop,y1:head},
    {a0:sz0+.1,a1:-6.75,y0:deckTop,y1:head},
-   {a0:-6.3,a1:-3.3,y0:deckTop+1.05,y1:deckTop+2.45,win:true},
-   {a0:3.2,a1:5.35,y0:deckTop+.95,y1:deckTop+2.45,win:true}])
+   {a0:-6.45,a1:-4.15,y0:deckTop+.95,y1:deckTop+2.45,win:true,stain:true},
+   {a0:4.0,a1:6.2,y0:deckTop+.95,y1:deckTop+2.45,win:true,stain:true}],corrM)
+  // The red lintel beam right across under the eave, and the short panels of
+  // rusty red rail either side where the deck meets the platform.
+  B(g,steelRed,sx0-.12,head+.17,(sz0+sz1)/2,.2,.34,sz1-sz0+.1)
+  for(const [z,d] of [[rearA+.08,-1],[rearB-.08,1]]){
+   const rr=M(0x8c2f22,.75,.2);for(const h of [.1,1.12])beam(g,rr,[sx0-.95,P+h-.06,z],[sx0+.02,P+h-.06,z],.07,.07);for(const x of [sx0-.95,sx0-.02])beam(g,rr,[x,P-.15,z],[x,P+1.1,z],.07,.07)
+   for(let k=1;k<7;k++)beam(g,rr,[sx0-.95+k*.133,P,z],[sx0-.95+k*.133,P+1.05,z],.018,.018)
+  }
   for(const z of [sz0+.1,-9.2,-7.95,-6.75])B(g,fascia,sx0,(deckTop+head)/2,z,.16,head-deckTop,.16)
   {const rl=M(0x6b4a30,.8,.05,null);for(const h of [.5,1.02])beam(g,rl,[sx0,deckTop+h,-9.68],[sx0,deckTop+h,-6.8],.06,.08)}
   // The lift face: green boards and a window by the load corrals (J1QJ0syxH4E),
@@ -524,7 +393,8 @@ export function view(canvas){
    {a0:wz,a1:sz1-.06,y0:deckTop,y1:deckTop+2.4}])
   wall(g,false,sx1,-openZ,openZ,head,eave)
   // Under the deck, boards to the ground either side of the channel.
-  for(const x of [sx0,sx1])for(const [a,b] of [[sz0,-pit],[pit,sz1]])wall(g,false,x,a,b,0,deckTop)
+  for(const x of [sx0,sx1])for(const [a,b] of [[sz0,-pit],[pit,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
+  for(const [a,b] of [[sz0,-pit],[pit,sz1]])B(g,steelRed,sx0-.02,deckTop-.24,(a+b)/2,.2,.3,b-a)
   // The load side's outer wall: boards to rail height, open above to the
   // header, the gable over it.
   wall(g,true,sz0,sx0,sx1,0,eave,[{a0:sx0+.25,a1:sx1-.25,y0:deckTop+1.05,y1:deckTop+2.5}])
@@ -547,7 +417,7 @@ export function view(canvas){
   B(g,sash,gateX,deckTop+2.33,wz,gw+.1,.1,.2)
   // The far wall of the exit passage, shared with the maintenance bay, up to
   // the bay's eave; behind the gate the passage is shut off.
-  wall(g,true,sz1,bay.x0,bay.x1,0,bay.eave,[],wood,.16)
+  wall(g,true,sz1,bay.x0,bay.x1,0,bay.eave,[],corrM,.16)
   gable(g,wood,sz1,sx0-over,sx1+over,eave-.1,ridge+.05)
   wall(g,false,gateX-gw/2-.08,wz,sz1,deckTop,eave,[],wood,.08)
  }
@@ -612,7 +482,10 @@ export function view(canvas){
   }
   // The fence along the platform between corrals.
   const xs=[...Array(CARS).keys()].map(r=>station.aisle(r)).sort((a,b)=>a-b)
-  let last=station.rear+.15
+  // A nook at the rear corner for the back load attendant and their panel.
+  let last=station.rear+1.15
+  pipe([last,P+.5,station.gateZ],[last,P+.5,-4.75]);pipe([last,P+1.02,station.gateZ],[last,P+1.02,-4.75]);for(const z of [station.gateZ,-3.85,-4.75])pipe([last,P,z],[last,P+1.05,z],.026)
+  for(const h of [.5,1.02])pipe([last,P+h,-4.75],[sx0+.1,P+h,-4.75])
   for(const x of [...xs,station.front+.48-.15]){
    const a=last,b=x-.48
    if(b-a>.2)for(const h of [.5,1.02])pipe([a,P+h,station.gateZ],[b,P+h,station.gateZ])
@@ -971,37 +844,8 @@ export function view(canvas){
  }
 
  // ---- The maintenance bay beside the station on the exit side (the larger
- // part of the footprint): a taller gabled shed, ridge along the track,
- // rusty corrugated gables, boards and big windows, the storage track in
- // through a door in the brake-run end. Its inside is not in the
- // references and is left plain.
- {
-  const g=new T.Group();world.add(g)
-  const {x0,x1,z0,z1,eave:be,ridge:br}=bay,zc=(z0+z1)/2,hw=(z1-z0)/2
-  const rustM=new T.MeshStandardMaterial({map:rustRoof,roughness:.7,metalness:.35,side:T.DoubleSide})
-  B(g,M(0xa9a59c,.9,0,null),(x0+x1)/2,.03,zc,x1-x0,.06,z1-z0)
-  wall(g,false,x0,z0+.1,z1,0,be,[{a0:storageZ-2.4,a1:storageZ+2.4,y0:0,y1:P+2.9},{a0:12.6,a1:15.9,y0:P+.6,y1:P+3.9,win:true}])
-  wall(g,false,x1,z0+.1,z1,0,be,[{a0:8,a1:15.6,y0:P+.6,y1:P+3.9,win:true}])
-  wall(g,true,z1,x0,x1,0,be,[{a0:x0+1,a1:x1-1,y0:P+.6,y1:P+3.9,win:true}])
-  for(const x of [x0,x1]){
-   const s=new T.Shape([new T.Vector2(z0,0),new T.Vector2(z1,0),new T.Vector2(zc,br-be)])
-   const tri=new T.Mesh(new T.ShapeGeometry(s),rustM);tri.position.set(x,be,0);tri.rotation.y=-pi/2;tri.castShadow=true;g.add(tri)
-  }
-  const across=rustRoof.clone();across.center.set(.5,.5);across.rotation=pi/2;across.repeat.set(8,2);across.needsUpdate=true
-  const topM=new T.MeshStandardMaterial({map:across,roughness:.75,metalness:.35})
-  for(const side of [-1,1]){
-   const run=hw+.5,drop=(br-be)*run/hw,l=Math.hypot(run,drop)
-   const roof=new T.Mesh(new T.BoxGeometry(x1-x0+1,.07,l),[fascia,fascia,topM,ceilM,fascia,fascia])
-   roof.position.set((x0+x1)/2,br+.06-drop/2,zc+side*run/2);roof.rotation.x=side*Math.atan2(br-be,hw)
-   roof.castShadow=roof.receiveShadow=true;g.add(roof)
-  }
-  B(g,0x5a3020,(x0+x1)/2,br+.13,zc,x1-x0+1,.1,.42)
-  // Inside: a work platform at deck height along the storage track.
-  B(g,deck,(x0+x1)/2,P-.04,storageZ+2.7,x1-x0-1.2,.08,1.6)
-  for(let x=x0+1;x<x1-.6;x+=2.6)B(g,charcoal,x,(P-.08)/2,storageZ+3.4,.12,P-.08,.12)
-  B(g,steelRed,(x0+x1)/2,be-.2,zc,x1-x0-.2,.3,.2)
-  const lamp=new T.PointLight(0xfff4e0,3,14,1.4);lamp.position.set((x0+x1)/2,be-.5,zc);g.add(lamp)
- }
+ // part of the footprint; a wall between them): bay.js.
+ const shop=maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rustRoof,rustWhite,wall,wood,fascia,ceilM,steelRed,charcoal,deck,tw})
 
  // ---- Theming and the queue.
  {
@@ -1013,9 +857,9 @@ export function view(canvas){
   const stack=new T.Mesh(new T.CylinderGeometry(.36,.46,17,20),M(0x1c1c1d,.7,.4));stack.position.set(sk[0],8.5,sk[1]);stack.castShadow=true;g.add(stack)
   for(const y of [3,7,11,15]){const band=new T.Mesh(new T.CylinderGeometry(.49-y*.0065,.49-y*.0065,.14,20),M(0x2b2b2c,.6,.6));band.position.set(sk[0],y,sk[1]);g.add(band)}
   B(g,0x5b3a2c,sk[0],.6,sk[1],1.4,1.2,1.4)
-  const tk=[-9.2,-5.7]
-  const tank=new T.Mesh(new T.CapsuleGeometry(.75,3.2,8,20),M(0xe8e9e6,.4,.3));tank.position.set(tk[0],2.4,tk[1]);tank.castShadow=true;g.add(tank)
-  for(const a of [0,2.1,4.2])beam(g,charcoal,[tk[0]+Math.cos(a)*.6,0,tk[1]+Math.sin(a)*.6],[tk[0]+Math.cos(a)*.5,.9,tk[1]+Math.sin(a)*.5],.07,.07)
+  const tk=[-9.6,-6.3]
+  const tank=new T.Mesh(new T.CapsuleGeometry(.62,1.7,8,24),M(0xe8e9e6,.4,.3));tank.position.set(tk[0],1.85,tk[1]);tank.castShadow=true;g.add(tank)
+  for(const a of [0,2.1,4.2])beam(g,charcoal,[tk[0]+Math.cos(a)*.55,0,tk[1]+Math.sin(a)*.55],[tk[0]+Math.cos(a)*.48,.9,tk[1]+Math.sin(a)*.48],.07,.07)
   // Queue switchbacks: dark pipe rails either side of each run.
   const rail=M(0x2a2523,.5,.5,null),{near,far,top,width,runs}=yard
   for(let i=0;i<=runs;i++){
@@ -1213,7 +1057,7 @@ export function view(canvas){
   bearing:new RoundedBoxGeometry(.055,.06,.085,2,.012),bolt:new T.CylinderGeometry(.014,.014,.012,12),rim:shellRim()}
  // The two holes at the foot of the spine.
  const holeGeo=new T.CylinderGeometry(.017,.017,.02,12),holeY=1.33,holeZ=shellF-shellDepth(.024/spineW(1.33)/3,holeY,0)-.004
- const seatM=M(0x17181a,.58,.08,null),hornM=M(0x141517,.5,.06,null),vestFabM=M(0x3b3e43,.86,.02,null),pipingM=M(0x7a7e84,.7,.05,null),gripM=M(0xe8681a,.36,.35,null),lapM=M(0xeeaa10,.5,.05,null),shellM=new T.MeshPhysicalMaterial({color:0xd8301a,roughness:.36,metalness:0,clearcoat:.5,clearcoatRoughness:.2}),metalM=M(0xb8bcc0,.3,.9,null)
+ const seatM=M(0x17181a,.58,.08,null),hornM=M(0x141517,.5,.06,null),vestFabM=M(0x3b3e43,.86,.02,null),pipingM=M(0x7a7e84,.7,.05,null),gripM=M(0xe8681a,.36,.35,null),lapM=M(0xeeaa10,.5,.05,null),shellM=new T.MeshPhysicalMaterial({color:0xc4151b,roughness:.32,metalness:0,clearcoat:.5,clearcoatRoughness:.2}),metalM=M(0xb8bcc0,.3,.9,null)
  // The restraint, from the factory photograph and the on-ride stills
  // (ZDuOJEw0tTU, wIQmsd4EAXk, EvNW9FCkSYI): it pivots behind the headrest
  // inside the shell (hinge). An orange horseshoe runs round behind the
@@ -1313,6 +1157,14 @@ export function view(canvas){
  const restProfile=new T.Shape([[0,-.06],[.7,-.06],[.72,-.025],[.69,.012],[.34,.012],[.1,.13],[0,.145]].map(([x,y])=>new T.Vector2(-x,y)))
  const restGeo=new T.ExtrudeGeometry(restProfile,{depth:4.24,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2})
  const tipGeo=new T.ExtrudeGeometry(new T.Shape([[.3,-.07],[.74,-.07],[.745,-.02],[.7,.03],[.42,.04],[.3,.02]].map(([x,y])=>new T.Vector2(-x,y))),{depth:.1,bevelEnabled:true,bevelThickness:.012,bevelSize:.012,bevelSegments:2})
+ const tailM=new T.MeshPhysicalMaterial({color:0xeba70f,roughness:.35,metalness:0,clearcoat:.4,clearcoatRoughness:.25})
+ const tailGeo=[]
+ for(const side of [-1,1]){
+  // z, top, bottom, how far back the belly stands.
+  const rows=[[.17,.19,-.2,.2],[.4,.19,-.21,.23],[.62,.19,-.19,.25],[.66,.19,-.15,.25],[.95,.19,-.11,.24],[1.3,.19,-.05,.21],[1.65,.19,.02,.17],[1.95,.2,.09,.13],[2.12,.225,.14,.1],[2.24,.28,.2,.07]]
+  const x=beamR-.005
+  tailGeo.push(loft(rows.map(([z,top,bot,d])=>{const h=top-bot;return chaikin([[x,top],[x-d*.55,top-.01],[x-d*.95,top-.24*h],[x-d,top-.42*h],[x-d*.72,top-.55*h],[x-d*.8,bot+.12*h],[x-d*.35,bot],[x,bot]],1).map(([a,b])=>[a,floorLocal+b,side*z])})))
+ }
  // That plate: from the tray to just short of the next row's seats, over
  // the track channel only (the wing seats stand over the platform).
  const aisleA=seatX-.08-.74,aisleB=beamF-CAR+.03
@@ -1365,10 +1217,10 @@ export function view(canvas){
     B(car,chassisM,x,.37,side*.56,.34,.1,.52)
     B(car,chassisM,x,.05,side*(gauge+.27),.3,.64,.05)
     B(car,chassisM,x,-.27,side*(gauge+.1),.26,.06,.38)
-    const rw=new T.Mesh(roadGeo,polyM);rw.rotation.x=pi/2;rw.position.set(x,railR+.12,z);car.add(rw)
-    const us=new T.Mesh(stopGeo,polyM);us.rotation.x=pi/2;us.position.set(x,-railR-.08,z);car.add(us)
-    const gw=new T.Mesh(guideGeo,polyM);gw.position.set(x,0,side*(gauge+railR+.08));car.add(gw)
-    for(const y of [railR+.12,-railR-.08]){const h=new T.Mesh(wHubGeo,wHubM);h.rotation.x=pi/2;h.position.set(x,y,z);car.add(h)}
+    const rw=new T.Mesh(roadGeo,polyM);rw.rotation.x=pi/2;rw.position.set(x,.12,z);car.add(rw)
+    const us=new T.Mesh(stopGeo,polyM);us.rotation.x=pi/2;us.position.set(x,-2*railR-.08,z);car.add(us)
+    const gw=new T.Mesh(guideGeo,polyM);gw.position.set(x,-railR,side*(gauge+railR+.08));car.add(gw)
+    for(const y of [.12,-2*railR-.08]){const h=new T.Mesh(wHubGeo,wHubM);h.rotation.x=pi/2;h.position.set(x,y,z);car.add(h)}
    }
    B(car,M(0xb9bcbf,.35,.8,null),-.4,-.24,0,1.8,.36,.035)   // drive fin
    if(k<CARS-1)beam(car,chassisM,[-1.32,.4,0],[-1.9,.4,0],.12,.12,{round:true})
@@ -1380,10 +1232,18 @@ export function view(canvas){
    for(const side of [-1,1]){
     B(car,chassisM,seatX-.05,floorLocal+.06,side*2.12,.08,.05,.06)
     const c=new T.Mesh(casterGeo,casterM);c.rotation.x=pi/2;c.position.set(seatX-.05,floorLocal+.045,side*2.12);car.add(c)
+    if(k===CARS-1)continue
     const tip=new T.Mesh(tipGeo,stripeM);tip.position.set(trayX,trayY,side>0?2.13:-2.23);car.add(tip)
     const dc=new T.Mesh(decalGeo,decalM);dc.position.set(trayX-.22,trayY+.083,side*1.75);dc.rotation.order='YXZ';dc.rotation.set(-(pi/2-Math.atan2(.24,.118)),-pi/2,0);car.add(dc)
    }
-   const rest=new T.Mesh(restGeo,yellow);rest.position.set(trayX,trayY,-2.12);rest.castShadow=true;car.add(rest)
+   if(k<CARS-1){const rest=new T.Mesh(restGeo,yellow);rest.position.set(trayX,trayY,-2.12);rest.castShadow=true;car.add(rest)}
+   else{
+    // The last car's tail: two swept yellow mouldings, deep by the coupling
+    // and thinning to upturned tips, a black post between (the photographs).
+    for(const m of tailGeo){const o=new T.Mesh(m,tailM);o.castShadow=o.receiveShadow=true;car.add(o)}
+    B(car,chassisM,beamR-.1,floorLocal+.02,0,.16,.46,.24);B(car,chassisM,beamR-.12,floorLocal-.32,0,.2,.2,.5)
+    for(const side of [-1,1]){const b=new T.Mesh(new T.CylinderGeometry(.06,.07,.14,18),chassisM);b.rotation.z=pi/2;b.position.set(beamR-.24,floorLocal-.32,side*.09);car.add(b)}
+   }
    if(k<CARS-1){const pl=new T.Mesh(aisleGeo,aisleM);pl.position.set((aisleA+aisleB)/2,floorLocal+.02,0);pl.receiveShadow=true;car.add(pl)
     for(const side of [-1,1])B(car,chassisM,(aisleA+aisleB)/2,floorLocal-.03,side*(station.edge-.12),aisleA-aisleB,.07,.08)}
    const seats=[]
@@ -1434,6 +1294,9 @@ export function view(canvas){
  }
  const crewFigs=station.crew.map((_,i)=>{const f=new Person(crewVariant('crew')+i%2);world.add(f.root);return f})
  const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
+ // Maintenance at the transfer panel, on the section's deck, while the booth
+ // has handed it over.
+ const techFig=new Person(crewVariant('crew'));world.add(techFig.root)
 
  // ---- Camera.
  const debugCam={free:null}
@@ -1453,12 +1316,11 @@ export function view(canvas){
   const p=at(s)
   return tmpM.makeBasis(X,Y,Z).setPosition(p.x,p.y,0)
  }
- // Where a train is drawn: on the table and the storage track it moves
- // sideways and back off the ride.
- const storeRun=2.4-at(marks.table).x   // from the table to the middle of the bay
+ // Where a train is drawn: with the transfer section it moves sideways off
+ // the ride, then forward onto the storage track.
  function trainOffset(s,t){
-  if(t.phase==='table')return {z:storageZ*s.table.pos,x:0}
-  if(t.phase==='storageIn'||t.phase==='storageOut'||t.phase==='storage')return {z:storageZ,x:storeRun*(t.st??1)}
+  if(t.phase==='br2Hold')return {z:storageZ*s.table.pos,x:0}
+  if(t.phase==='shunt'||t.phase==='storage')return {z:storageZ,x:storeTravel*(t.st??1)}
   return {z:0,x:0}
  }
  function camera(s,role){
@@ -1479,18 +1341,22 @@ export function view(canvas){
   }else if(mode==='station'){
    aim(V(station.rear+.5,P+2.35,-7.3),pi/2-.62,-.16,70)
   }else if(mode==='lift'){
-   const q=at(zones.chain[0]+28)
-   aim(V(q.x-1.5,q.y+1.2,3.1),-pi/2-.15,-.32,66)
+   const q=at(zones.chain[0]+36)
+   aim(V(q.x-1.5,q.y+2.1,2.7),-pi/2-.12,-.5,66)
   }else if(mode==='hold'){
-   const q=at(marks.hold-7)
-   aim(V(q.x-1,q.y+1.4,3.4),pi/2+.15,-.42,70)
+   aim(V(at(lipS).x-6.6,tw.topY+1.75,-2.7),pi/2-.42,-.3,72)
   }else if(mode==='brakes'){
-   aim(V(-47,brakeY+2.6,7.5),-pi/2-.36,-.14,60)
+   aim(V(-22.4,deckY+2.6,3.1),-pi/2-.3,-.22,68)
+  }else if(mode==='transfer'){
+   // Standing on the section's deck at the panel; it rides across too.
+   aim(V(transferSpot.x-.34,deckY+1.62,2.3+storageZ*s.table.pos),.02,-.24,66)
+  }else if(mode==='bay'){
+   aim(V(bay.x1-.9,deckY+2.5,bay.z1-1.5),-pi/2-.62,-.3,74)
   }else if(mode==='offride'){
    cam.fov=50
    const r=128*look.dist,a=.42+look.yaw
-   cam.position.set(Math.sin(a)*r+22,30+look.pitch*60,Math.cos(a)*r)
-   cam.lookAt(27,21,0)
+   cam.position.set(Math.sin(a)*r+12,30+look.pitch*60,Math.cos(a)*r)
+   cam.lookAt(14,21,0)
   }else if(mode==='pov'){
    const t=s.trains[followTrain]
    const m=carMatrix(t,0).clone(),off=trainOffset(s,t)
@@ -1513,7 +1379,6 @@ export function view(canvas){
 
  // ---- Drawing.
  const focus=V()
- let chainShift=0
  function draw(s,role,ui={}){
   resize()
   const now=performance.now(),ms=now-last;last=now
@@ -1529,13 +1394,8 @@ export function view(canvas){
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   for(const l of lanterns)l.emissiveIntensity=day<.6?2.4:.15
   // Moving machinery.
-  if(s.chainOn)chainShift-=ms/1000*3.2/1.0
-  chainM.map.offset.y=chainShift
+  tw.update(s);tpanel.update(s);shop.update(s)
   for(const f of fans)f.rotation.y+=ms/1000*3
-  for(const ty of tyres){
-   const near=s.trains.find(x=>x.v>.05&&Math.abs(x.s-ty.s)<4)
-   if(near)ty.mesh.rotation.y+=ty.side*near.v*ms/1000/.2
-  }
   // The front platform: each leaf's outer edge folds down, the leaf slides
   // under the concrete, then the gate leaves swing forward.
   {
@@ -1557,7 +1417,6 @@ export function view(canvas){
   }
   // Gates.
   gates.forEach((g,i)=>g.rotation.y=-smooth(s.gates[i])*1.5)
-  table.position.z=storageZ*s.table.pos
   const door=stationGroup.children.find(c=>c.userData.door)?.userData.door
   // Trains.
   const detail=[1,1.2,1.5,1.85][post.level]
@@ -1636,6 +1495,14 @@ export function view(canvas){
   dress(opFig,undefined,cam.position.distanceTo(focus.set(op.x,P+1.3,op.z))*detail)
   opFig.root.position.set(op.x,P,op.z+.06);opFig.root.rotation.y=pi
   crewPose(opFig,{reach:.4,seat:-1},t)
+  techFig.root.visible=s.transfer.enabled&&mode!=='transfer'
+  if(techFig.root.visible){
+   const q=s.transfer,x=transferSpot.x-.1,z=transferSpot.z-.62+storageZ*s.table.pos
+   dress(techFig,undefined,cam.position.distanceTo(focus.set(x,deckY+1.3,z))*detail)
+   techFig.root.position.set(x,deckY,z);techFig.root.rotation.y=0
+   const on=['move','forward','reverse'].find(k=>q[k]),[bx,by]=on?tpanel.spot(on):[0,0]
+   crewPose(techFig,{pressAt:on?V(transferSpot.x-bx/1000-x,transferSpot.y+by/1000-deckY,transferSpot.z-.05+storageZ*s.table.pos-z):undefined,reach:0,seat:-1},t)
+  }
   // Cubbies: guests' bags.
   bags.forEach((m,i)=>{m.visible=i<s.binItems.length})
   panel.update(s,ui)
@@ -1688,6 +1555,8 @@ export function view(canvas){
   get quality(){return post.mode},
   // The desk under the pointer (operator, booth view).
   pick(nx,ny,page){if(mode!=='booth')return null;return panel.pick(nx,ny,cam,page)},
+  // The transfer panel's operator under the pointer.
+  pickTransfer(nx,ny){return mode==='transfer'?tpanel.pick(nx,ny,cam):null},
   pickPlatform,
   debug:{trains,scene,world,cam:debugCam}
  }

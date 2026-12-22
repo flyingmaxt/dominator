@@ -223,6 +223,21 @@ export function hardwareSet(root){
    lamp(part(shell(k,c.color),shape('pilotCap',()=>lathe([[15.8,9.5],[15.7,25],[15.3,28.6],[14.1,30.9],[12,32],[0,32.4]]))),shell(k,c.color),shellLit(k,c.color))
    return op
   }
+  // The transfer panel's: a plain black extended button in its silver ring.
+  if(c.kind==='black'){
+   still(chrome(k),shape('collar',()=>collar()))
+   still(satin(k),shape('blackRing',()=>lathe([[17.2,9],[17.2,14.6],[16.6,15.6],[15.2,15.8],[14.4,15.2],[14.4,9]])))
+   part(black(k),shape('blackCap',()=>lathe([[13.9,8],[13.9,24.4],[13.2,26],[11.6,26.8],[7,26.2],[0,25.9]])))
+   op.travel=-6;return op
+  }
+  // A black two-position selector: a knurled skirt, a lever knob, a white line.
+  if(c.kind==='sel'){
+   still(chrome(k),shape('collar',()=>collar()))
+   part(black(k),shape('knobSkirt',()=>lathe([[14.8,9],[14.8,15],[13.8,16.4],[0,16.6]])))
+   part(black(k),shape('knobLever',()=>put(box(11.5,31,17,2.6),0,1.5,23)))
+   part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
+   op.sel=true;return op
+  }
   if(c.kind==='mush'){
    still(chrome(k),shape('collar',()=>collar()))
    still(chrome(k),shape('estopBush',()=>lathe([[15.4,9],[15.2,12.5],[14.4,13.6],[12,13.8]])))
@@ -230,6 +245,8 @@ export function hardwareSet(root){
    part(satin(k),shape('estopHead',()=>lathe([[13,28.6],[17.4,29],[19.6,30.4],[20.4,32.6],[20.4,35],[19.6,37],[17.6,38.6],[14.6,39.4],[11,39.5],[10.3,39.1],[10,38.2]])))
    const [off]=lensPair(k,'red')
    part(off,shape('estopLens',()=>ridged(10.1,38.1,1.8,.08)))
+   // A pale shroud round the head, open at the sides (the transfer panel).
+   if(c.shroud)still(once('shroud',()=>new T.MeshStandardMaterial({color:0xdcd9cf,roughness:.5,metalness:.1})),shape('shroud',()=>{const ring=(a,l)=>new T.LatheGeometry([[24,2],[24,33],[25,34.5],[27,34.5],[28,33],[28,2]].map(([r,h])=>new T.Vector2(r,h)),24,a,l).rotateX(pi/2).toNonIndexed();return mergeGeometries([ring(.45,pi-.9),ring(pi+.45,pi-.9),lathe([[28,0],[28,5],[24,5],[21,3]]).toNonIndexed()])}))
    op.travel=-7;return op
   }
   // Keyed selector: a stepped cylinder, the key standing in it, and the

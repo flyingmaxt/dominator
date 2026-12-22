@@ -56,9 +56,9 @@ export const station={
  // wall; spot: where an attendant stands to reach it; face: their heading.
  panels:{
   frontLoad:{side:0,name:'FRONT LOAD',at:{x:4.725,z:-2.97},spot:{x:4.28,z:-2.65},face:Math.PI/2},
-  backLoad:{side:0,name:'BACK LOAD',at:{x:-4.125,z:-2.97},spot:{x:-3.68,z:-2.65},face:-Math.PI/2,airGates:true},
+  backLoad:{side:0,name:'BACK LOAD',at:{x:-4.125,z:-3.86},spot:{x:-3.66,z:-3.2},face:-Math.PI/2,airGates:true},
   frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:4.585,z:2.75},spot:{x:4.12,z:2.6},face:Math.PI/2},
-  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-4.125,z:2.96},spot:{x:-3.68,z:2.8},face:-Math.PI/2,screen:true}
+  backUnload:{side:1,name:'BACK UNLOAD',at:{x:-4.125,z:3.72},spot:{x:-3.66,z:3.25},face:-Math.PI/2,screen:true}
  },
  front:4.9,rear:-4.3,P
 }
