@@ -73,7 +73,7 @@ export function lamps(s,t){
   lockAll:on&&!!st&&(s.locked&&(allLocked||flash)),
   unlockAll:on&&!!st&&!s.locked,
   ack:on&&(s.alarms.length?rapid:faults),
-  dropStart:on&&(s.holdOpen&&s.trains.some(x=>x.phase==='drop')||!auto&&!!s.holding&&s.run&&!s.stopping&&!s.occupied('course')&&!s.occupied('br1')&&flash),
+  dropStart:on&&(s.trains.some(x=>x.phase==='drop')||!auto&&!!s.holding&&s.chainOn&&!s.stopping&&!s.occupied('course')&&!s.occupied('br1')&&flash),
   estopReset:on&&(d.estop||s.latched&&flash),
   liftStart:on&&(s.chainOn||s.run&&!s.liftRun&&!latched&&flash),
   liftStop:on&&s.run&&!s.liftRun,

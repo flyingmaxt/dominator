@@ -43,7 +43,7 @@ const ways={1:[[3.49,2.5],[3.5,1.9],[4.25,1.9],[stairX-.5,2.1],[stairX+.4,3.02]]
 
 export const evacMethods={
  // ---- Which trains could be evacuated where they stand.
- // At the holding brake the front rows hang over the edge with no deck beside
+ // Held at the edge the front rows hang over the edge with no deck beside
  // them, and between the station's doors there is no way past the train: there
  // the train has to be moved first.
  evacSite(t){

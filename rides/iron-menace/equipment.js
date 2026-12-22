@@ -11,7 +11,7 @@
 // lock and a hook at the transfer joint, and the transfer panel in a grey
 // cabinet over the handrail of the transfer section, exit side. When each
 // one works, and how fast, is a reconstruction (see REALISM.md).
-import {marks,zones,speeds,carS,carHalf,magnets,clamps,tyreSets,sensors,blocks,g,at,rise,CAR,CARS} from './track.js'
+import {marks,zones,chainOut,speeds,carS,carHalf,magnets,clamps,tyreSets,sensors,blocks,g,at,rise,CAR,CARS} from './track.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const ease=(x,to,rate)=>x<to?Math.min(to,x+rate):Math.max(to,x-rate)
@@ -43,7 +43,7 @@ export const transferPanel=[
 // read. A pair of alike buttons under a stop is taken for the lift's jog,
 // forward and reverse (the player; other coasters' maintenance buttons are
 // described as lift jog up and down). For a stopped ride, to creep the chain
-// past someone looking at it, or a stopped train up to the holding brake.
+// past someone looking at it, or a stopped train up to the edge.
 export const liftPanel=[
  {id:'estop',kind:'mush',col:0,row:0,label:'E-STOP'},
  {id:'forward',kind:'pb',color:'green',col:0,row:1,label:'LIFT JOG\nFORWARD',hold:true,key:'C'},
@@ -140,7 +140,7 @@ export const equipmentMethods={
   if(this.crest.isolated)return 'LIFT DRIVES ISOLATED'
   const f=this.fault('lift')||this.fault('liftComm')||this.fault('chain');if(f)return f.text
   if(this.crest.forward&&this.crest.reverse)return 'BOTH DIRECTIONS'
-  if(this.holding)return 'TRAIN ON HOLDING BRAKE'
+  if(this.holding)return 'TRAIN HELD AT THE EDGE'
   return dir<0&&this.trains.some(t=>t.phase==='stopped'&&t.resume==='crest')?'TRAIN ON CREST DRIVE':null
  },
  // Which way it is creeping: 1, -1 or 0.
@@ -268,11 +268,11 @@ export const equipmentMethods={
   tyreSets.forEach((d,i)=>{
    let v=0,on=false
    for(const t of this.trains){
-    if(['storage','course','drop','br1Hold','hold'].includes(t.phase))continue
+    if(['storage','course','br1Hold','hold'].includes(t.phase)||t.phase==='drop'&&(!d.crest||t.s>=chainOut))continue
     const lead=t.v<0?-1:1,s=this.localS(t)
     const reach=carS(s).some(c=>lead*(d.s-c)>-1.3&&lead*(d.s-c)<(t.phase==='br1'?this.wayOn(t)?7:-9:3.4))
     if(!reach)continue
-    if(!['br1','br2','advance','depart','crest','lift','shunt'].includes(t.phase)&&!(d.crest&&t.phase==='stopped'&&this.crestJog>0))continue
+    if(!['br1','br2','advance','depart','crest','lift','drop','shunt'].includes(t.phase)&&!(d.crest&&t.phase==='stopped'&&this.crestJog>0))continue
     on=true
     const target=t.phase==='br1'?speeds.tyre:t.phase==='lift'&&d.crest?(this.chainOn?speeds.crest:0):t.v
     if(Math.abs(target)>Math.abs(v))v=target
@@ -280,7 +280,10 @@ export const equipmentMethods={
    if(d.crest&&!on&&this.crestJog){v=this.crestJog*speeds.liftJog;on=true}
    this.tyreV[i]=ease(this.tyreV[i],air||!on?v:0,dt*2.4)
   })
-  this.chainV=ease(this.chainV,this.chainTarget,dt*(this.chainOn||this.crestJog?1.2:6))
+  // The chain and a train it carries over the top move as one.
+  const on=this.holding||this.releasing||this.trains.find(t=>t.phase==='crest')
+  if(on)this.chainV=on.v
+  else this.chainV=ease(this.chainV,this.chainTarget,dt*(this.chainOn||this.crestJog?1.2:6))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
    this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(t.phase==='shunt'||t.phase==='br2Hold'&&!this.tableHome?p.table:true)&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.8))

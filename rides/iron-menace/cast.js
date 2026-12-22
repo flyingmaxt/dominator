@@ -184,7 +184,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,deskMic}){
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const stuck=riding&&tr.stuckAt!=null&&t-tr.stuckAt>12,worry=stuck?tr.unease||0:0
   // Where they look: round at the view and at each other on the lift, down
-  // over the edge at the holding brake, about them when nothing moves.
+  // over the edge while the chain holds them, about them when nothing moves.
   const e=gaze(t,p.id,{range:stuck?.85:riding?(tr.phase==='lift'||tr.phase.startsWith('br')?.6:.3):.62})
   const down=riding&&['crest','hold'].includes(tr.phase)?.3+.12*noise(p.id,33):tr.phase==='lift'&&riding&&!stuck?-.14*noise(p.id,34):stuck?.22*Math.max(0,Math.sin(t*.4+p.id)):0
   const drop=riding&&(tr.phase==='drop'||tr.phase==='course'),fast=drop?Math.min(1,tr.v/22):0

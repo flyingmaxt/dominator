@@ -11,7 +11,7 @@
 // the number and spacing of the supports.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {at,frame,sAt,L,courseS,P,RAIL,zones,joints,magnets,clamps,tyreSets,sensors,curveS,liftFoot,lipS,holdStartX,crestY} from './track.js'
+import {at,frame,sAt,L,courseS,P,RAIL,zones,joints,magnets,clamps,tyreSets,sensors,curveS,liftFoot,lipS,holdStartX,crestY,chainEnd} from './track.js'
 import {transferTravel} from './equipment.js'
 import {ramp} from './footway.js'
 
@@ -209,7 +209,8 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
     tyres.push({i,side,s:d.s+end*.185,table:d.table,a:0})
    }
    // Turnbuckle between the two sides, base plates under them.
-   for(const end of [-1,1]){const o=new T.Mesh(strutG,chrome);o.position.set(end*.43,-.1,0);g.add(o)}
+   // At the crest the chain runs between them instead.
+   if(!d.crest)for(const end of [-1,1]){const o=new T.Mesh(strutG,chrome);o.position.set(end*.43,-.1,0);g.add(o)}
    B(g,mm,0,-.33,0,1.5,.05,.72);B(g,mm,.42,-.28,0,.1,.12,.66);B(g,mm,-.42,-.28,0,.1,.12,.66)
   })
  }
@@ -241,7 +242,7 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
  // green wear strip until the chain comes up into it, 1.9 m up the hill.
  // It runs a little left of the middle; close on its right the anti-rollback
  // rack, in an orange cover to begin with.
- const guideA=curveS-.28,chainA=zones.chain[0],chainB=lipS-.35,pitch=.16,chainZ=-.055,rackZ=.075,chainS=[]
+ const guideA=curveS-.28,chainA=zones.chain[0],chainB=chainEnd-.12,pitch=.16,chainZ=-.055,rackZ=.075,chainS=[]
  let chainMesh,sprocket
  {
   const side=z=>new T.BoxGeometry(pitch+.03,.05,.009).translate(0,0,z).toNonIndexed()
@@ -257,6 +258,32 @@ export function trackwork({world,M,B,beam,batch,canvasTex,weather}){
   root.add(sweep(by,chainA+.1,rect(-.09,-.08,...z(-.008,.008)),dark,{flat:true,step:.3}))
   // The chain's return, boxed in below the spine, up through it at the foot.
   root.add(sweep(chainA+.4,chainB-1,rect(-1.22,-1.03,...z(-.11,.11)),dark,{step:2,flat:true}))
+  // Over the top: the black wear strip screwed on left of the chain as far as
+  // the last crosstie, and the sprocket it turns down over at the joint.
+  const wearA=sAt(holdStartX-.6),wearB=chainEnd-1.15
+  root.add(sweep(wearA,wearB,rect(-.3,-.038,...z(-.128,-.05)),M(0x222427,.62,.1,null),{flat:true,step:.4}))
+  {
+   const heads=[];for(let s=wearA+.2;s<wearB;s+=.42)heads.push(s)
+   const h=new T.InstancedMesh(cy(.011,.012,'y',0,0,0,8),zinc,heads.length),m=new T.Matrix4(),q=new T.Quaternion()
+   heads.forEach((s,i)=>h.setMatrixAt(i,m.compose(offs(s,-.034,chainZ-.092),q.setFromAxisAngle(V(0,0,1),frameAt(s).a),V(1,1,1))));h.computeBoundingSphere();root.add(h)
+   const o=new T.Mesh(cy(.17,.05,'z',0,0,0,24),dark);o.position.copy(offs(chainEnd-.1,-.29,chainZ));root.add(o)
+   const slot=new T.Mesh(bx(.2,.012,.11),M(0x0b0c0d,.9,0,null)),f=frameAt(chainEnd-.12);slot.position.copy(offs(chainEnd-.12,-.12,chainZ));slot.rotation.z=f.a;root.add(slot)
+  }
+  // The joint itself: two crosstie plates face to face with four bolts a
+  // side, and in front of them the splice over the spine, three bolts a side
+  // and a gusset.
+  for(const s of [chainEnd-.035,chainEnd+.035])tie(s)
+  {
+   const f=frameAt(chainEnd-.32),j=new T.Group();j.position.copy(f.p);j.rotation.z=f.a;root.add(j)
+   const steel=[],heads=[]
+   for(const k of [-1,1]){
+    steel.push(bx(.46,.03,.3,-.02,-.3,k*.27).toNonIndexed())
+    const w=new T.ExtrudeGeometry(new T.Shape([[-.2,0],[.27,0],[.27,.16]].map(p=>new T.Vector2(...p))),{depth:.018,bevelEnabled:false}).translate(0,-.29,k*.22-.009);steel.push(w.index?w.toNonIndexed():w)
+    for(const x of [-.18,-.02,.13])heads.push(cy(.021,.03,'y',x,-.275,k*.35,6).toNonIndexed())
+    for(const [y,u] of [[-.13,.5],[-.215,.42],[-.27,.31],[-.3,.2]])heads.push(cy(.02,.17,'x',.32,y,k*u,6).toNonIndexed())
+   }
+   const a=new T.Mesh(mergeGeometries(steel),spineM),b=new T.Mesh(mergeGeometries(heads),zinc);a.castShadow=a.receiveShadow=b.castShadow=true;j.add(a,b)
+  }
   // The rack: steps up the hill, covered below.
   const coverEnd=curveS+3.06,rackEnd=sAt(holdStartX-1)
   root.add(sweep(curveS-.5,coverEnd,rect(-.36,.005,rackZ-.026,rackZ+.026),spineM,{flat:true,step:.4}))

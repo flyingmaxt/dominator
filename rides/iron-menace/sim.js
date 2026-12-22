@@ -25,7 +25,7 @@
 // interval and each seat's lock.
 import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {P,L,marks,zones,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CARS,SEATS} from './track.js'
+import {P,L,marks,zones,chainOut,blocks,carS,carHalf,wrap,dropFoot,speeds,g,slope,drag,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {installEquipment,equipmentMethods,storeTravel} from './equipment.js'
 import {guestMethods} from './guests.js'
@@ -125,6 +125,8 @@ export class IronMenace{
  get dayDone(){return !!(this.closing&&this.closed&&this.postFree&&!this.walkers.length&&!this.lanes.some(l=>l.length))}
  get changeSafe(){return this.postFree}
  get holding(){return this.trains.find(t=>t.phase==='hold')||null}
+ // The chain running fast to let the held train go, until it is off the chain.
+ get releasing(){return this.trains.find(t=>t.phase==='drop'&&t.s<chainOut)||null}
  get waiting(){return this.trains.find(t=>t.phase==='br2Hold')||null}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  // ---- What the PLC senses (the HMI shows only these).
@@ -138,7 +140,7 @@ export class IronMenace{
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.every(g=>g>.98)?'open':'moving',
    table:this.table.pos<.0005?'ride':this.table.pos>.9995?'storage':'between',tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
    made:this.made,fins:this.fins.map(f=>f>.98?'up':f<.02?'down':'moving'),grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyreV,chainV:this.chainV,
-   chain:this.chainOn,chainTo:Math.abs(this.chainTarget),chainIdle:this.chainOn&&this.chainTarget<=speeds.idle&&this.chainV<=speeds.idle*1.2,hold:this.holding?(this.holdOpen?'open':'closed'):'closed',
+   chain:this.chainOn,chainTo:Math.abs(this.chainTarget),chainIdle:this.chainOn&&!this.holding&&!this.releasing&&this.chainTarget<=speeds.idle&&this.chainV<=speeds.idle*1.2,hold:this.holding?'held':this.releasing?'release':'clear',
    speed:Math.max(...this.trains.filter(t=>t.phase!=='storage').map(t=>Math.abs(t.v)),0),
    parked:st&&!st.v?this.time-this.parkedAt:null,
    wind:this.sharedWind??8,trains:this.trains.filter(t=>t.phase!=='storage').length,air:this.air??118
@@ -146,10 +148,15 @@ export class IronMenace{
  }
  // The lift's drive has a variable speed (the player): the chain only creeps
  // while the lift is empty, comes up to speed for a train that has left the
- // station and slows again as the train goes over the top.
+ // station and slows again as the train goes over the top. There is no brake
+ // up there: the same chain stops with the train on it, its front row over the
+ // edge, then runs fast until the train is off its end, and idles again (the
+ // player; one chain in their second video, 36 to 45 s).
  get liftCalled(){return this.trains.some(t=>['depart','lift'].includes(t.phase)||t.phase==='stopped'&&['depart','lift'].includes(t.resume))}
  get chainTarget(){
   if(!this.chainOn)return this.crestJog*speeds.liftJog
+  if(this.holding)return 0
+  if(this.releasing)return speeds.release
   const over=this.trains.find(t=>t.phase==='crest')
   return this.liftCalled?speeds.chain:over?Math.max(speeds.idle,over.v):speeds.idle
  }
@@ -310,7 +317,7 @@ export class IronMenace{
   this.run=true;this.stopping=null
   // The chain runs with the ride in auto; manual starts it with LIFT START.
   this.liftRun=d.mode==='auto'
-  for(const t of this.trains)if(t.phase==='stopped'){t.phase=t.resume||'stopped';t.resume=null}
+  for(const t of this.trains)if(t.phase==='stopped'){t.phase=t.resume||'stopped';t.resume=null;if(t.phase==='hold')t.heldAt=this.time}
   this.record('RIDE START'+(d.mode!=='auto'?' · '+d.mode.toUpperCase():''))
   this.event('rideStart');if(this.liftRun)this.event('chainStart')
   return true
@@ -351,6 +358,8 @@ export class IronMenace{
    // A train the transfer panel was jogging just stops: it is hold to run.
    if(this.desk.mode==='transfer'){if(t.phase==='advance'||t.phase==='shunt')t.v=0;continue}
    if(['depart','lift','crest','br2','advance'].includes(t.phase)){t.resume=t.phase;t.phase='stopped'}
+   // Caught by the chain again while it was being let go.
+   if(t.phase==='drop'&&t.s<chainOut){t.resume='hold';t.phase='stopped'}
   }
   this.record(text,true);this.event('halt');this.event('chainStop')
  }
@@ -361,11 +370,12 @@ export class IronMenace{
   if(!this.run)return this.refuse('DROP START REFUSED · RIDE NOT STARTED')
   if(this.stopping)return this.refuse('DROP START REFUSED · RIDE STOPPING')
   if(this.occupied('course')||this.occupied('br1'))return this.refuse('DROP START REFUSED · COURSE OCCUPIED')
+  if(!this.chainOn)return this.refuse('DROP START REFUSED · LIFT NOT STARTED')
   this.release(t);return true
  }
  release(t){
-  if(this.fault('hold')){this.refuse('HOLD BRAKE NOT OPEN');return}
-  t.phase='drop';this.holdOpen=true;this.record('HOLD BRAKE OPEN · DROP');this.event('holdOpen');this.event('drop')
+  if(this.fault('hold')){this.refuse('LIFT MOTOR BRAKE NOT OPEN');return}
+  t.phase='drop';this.record('CHAIN RELEASE · DROP');this.event('chainRelease');this.event('drop')
  }
  lockAll(){
   const t=this.stationTrain
@@ -533,7 +543,7 @@ export class IronMenace{
   const d=this.desk,go=this.run&&!this.stopping&&!this.latched&&!this.estopIn
   this.sequenceStep();this.autoFloor()
   const h=this.holding
-  if(h&&!this.holdOpen&&go&&d.mode==='auto'&&this.time-h.heldAt>=holdTime&&!this.occupied('course')&&!this.occupied('br1'))this.release(h)
+  if(h&&this.chainOn&&go&&d.mode==='auto'&&this.time-h.heldAt>=holdTime&&!this.occupied('course')&&!this.occupied('br1'))this.release(h)
   for(const t of this.trains){
    if(t.phase==='br1Hold'&&go&&this.wayOn(t)){t.phase='br2';this.event('brakeOpen')}
    if(t.phase==='br2Hold'&&go&&d.mode==='auto'&&!this.stationHold&&!this.occupied('station')&&this.floor<.005&&this.tableHome){t.phase='advance';this.record('ADVANCE');this.event('advance')}
@@ -567,14 +577,16 @@ export class IronMenace{
     break
    }
    case 'crest':{
-    if(!run){toward(0,3);break}
-    if(stopAt(marks.hold,speeds.crest,.9,.9)){t.phase='hold';t.heldAt=this.time;this.holdOpen=false;this.record('HOLDING BRAKE');this.event('hold')}
+    // Still on the chain, which slows and stops with it.
+    if(!this.chainOn){toward(0,7);break}
+    if(stopAt(marks.hold,speeds.crest,.9,.9))this.held(t)
     break
    }
    case 'drop':{
-    t.v=Math.max(t.s<marks.hold+2?.35:0,t.v+coast(t)*dt)
-    // Clear of the holding brake, which closes behind it.
-    if(t.s>=dropFoot){t.phase='course';this.holdOpen=false;this.event('course')}
+    // The chain runs away with it as far as the chain goes, then it falls.
+    if(t.s<chainOut)toward(this.chainOn?speeds.release:0,this.chainOn?4.5:7)
+    else t.v+=coast(t)*dt
+    if(t.s>=dropFoot){t.phase='course';this.event('course')}
     break
    }
    case 'course':{
@@ -620,18 +632,19 @@ export class IronMenace{
    // The chain's motor brake stops a train on the lift within about half
    // a second; tyre drives and brakes stop it on the flat (rates estimated).
    case 'stopped':{
-    // Crept up the hill from the lift panel, as far as the holding brake.
+    // Crept up the hill from the lift panel, as far as the edge.
     if(this.crestJog>0&&(t.resume==='lift'||t.resume==='crest')){
      if(t.resume==='lift'&&t.s>=zones.chain[1])t.resume='crest'
-     if(stopAt(marks.hold,speeds.liftJog,.5,.5)){t.phase='hold';t.resume=null;t.heldAt=this.time;this.holdOpen=false;this.record('HOLDING BRAKE');this.event('hold')}
+     if(stopAt(marks.hold,speeds.liftJog,.5,.5))this.held(t)
      break
     }
-    toward(0,['lift','depart','crest'].includes(t.resume)?7:3.5);break
+    toward(0,['lift','depart','crest','hold'].includes(t.resume)?7:3.5);break
    }
    default:t.v=0
   }
   t.s=Math.min(L,t.s+t.v*dt)
  }
+ held(t){t.phase='hold';t.resume=null;t.heldAt=this.time;this.record('TRAIN HELD AT THE EDGE · CHAIN STOPPED');this.event('hold')}
  arrived(t){
   t.phase='station';t.v=0;t.s=marks.station;this.locked=true;t.unlocked=false;t.opened=null;this.parkedAt=this.time;this.sel=null
   this.record('TRAIN IN STATION');this.event('arrive')

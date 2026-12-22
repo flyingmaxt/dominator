@@ -1,11 +1,11 @@
 // Iron Menace's modelled track: the slope down onto the final brake run, the
 // brake run, the transfer section where the next train waits, the station,
-// the chain lift, the crest with its holding brake, the 95° drop and the
+// the chain lift, the crest where the chain holds the train, the 95° drop and the
 // whole course back to the brakes (course.js). DOM-free.
 //
 // Published: 2,169 ft of track, 160 ft lift (161.67 ft maximum), a 152 ft
-// drop at 95°, 64 mph, a chain lift, a holding brake right at the top of the
-// lift with no long curve before it, 2 trains of 3 cars seating 7 across.
+// drop at 95°, 64 mph, a chain lift, a three-second hold right at the top
+// of the lift with no long curve before it, 2 trains of 3 cars seating 7 across.
 // OpenStreetMap's four straight pieces of this track, in plan: 64.0 m of brake
 // run to the station's rear wall, 8.35 m of station, 14.2 m from there to the
 // foot of the lift and 45.3 m of lift.
@@ -36,7 +36,7 @@ export const SEAT=.62          // seat pitch across a row (estimate)
 export const seatZ=i=>(i-3)*SEAT
 export const rowOffset=r=>(1-r)*CAR   // car r's centre ahead of the train centre; r=0 is the front car
 export const trainLength=CARS*CAR
-export const crestY=161.67*FT-.3      // top of rails at the hold brake (49.28 m maximum height)
+export const crestY=161.67*FT-.3      // top of rails on the flat at the crest (49.28 m maximum height)
 export const totalLength=2169*FT
 
 const segs=[]
@@ -110,8 +110,12 @@ export const marks={
  br1:sAt(-17.6),     // held by the two clamp brakes, short of the transfer joint
  br2:sAt(-10),           // the next train waits here, on the transfer section's drive tyres
  station:sAt(0),      // load and unload position
- hold:lipS+3          // holding brake: the front car over the edge, 45° down
+ hold:lipS+3          // the chain stops here: the front car over the edge, 45° down
 }
+// One chain from the foot of the lift over the edge to the first bolted joint
+// of the drop (the player's second video, 36 to 45 s). The front car lets go
+// of it there: chainOut, s of the train's centre.
+export const chainEnd=lipS+7.3,chainOut=chainEnd-CAR
 export const joints=[-13.7,-5.6]      // the transfer section's ends (x)
 export const zones={
  magnets:[sAt(-49.4),sAt(-20.6)],
@@ -126,7 +130,7 @@ export const curveS=sAt(stationEnd)       // the foot of the lift's curve
 // The chain comes up into its guide on the hill, past the last drive tyres
 // (the videos; the player).
 zones.chain[0]=curveS+1.86
-zones.chain[1]=sAt(holdStartX-1.2)     // the train slows to the crest tyres' speed
+zones.chain[1]=sAt(holdStartX-1.2)     // here the chain slows down with the train on it
 // Half a car, for block occupancy.
 export const carHalf=1
 // PLC blocks along the track. A block is occupied while any car is in it.
@@ -135,7 +139,7 @@ export const blocks=[
  {id:'br2',name:'Transfer track',from:zones.br2[0],to:zones.br2[1]},
  {id:'station',name:'Station',from:zones.station[0],to:zones.station[1]},
  {id:'lift',name:'Lift',from:zones.station[1],to:zones.hold[0]},
- {id:'hold',name:'Holding brake',from:zones.hold[0],to:lipS+8},
+ {id:'hold',name:'Crest hold',from:zones.hold[0],to:lipS+8},
  {id:'course',name:'Course',from:lipS+8,to:L}
 ]
 // ---- The equipment between the rails, in the order the videos show it
@@ -167,11 +171,13 @@ export const sensors=[
  {id:'PX20',x:3.35,z:0,label:'STATION EXIT A'},{id:'PX21',x:3.65,z:0,label:'STATION EXIT B'},
  {id:'PX22',x:5.6,z:.42,label:'CHAIN ENGAGE A'},{id:'PX23',x:5.83,z:.42,label:'CHAIN ENGAGE B'},
  {id:'PX24',x:7.63,z:-.6,label:'LIFT FOOT'},{id:'PX25',x:30,z:.6,label:'LIFT MIDDLE'},
- {id:'PX26',x:lipX-6.4,z:.6,label:'CREST'},{id:'PX27',x:lipX-2.5,z:-.6,label:'HOLD SLOW L'},{id:'PX28',x:lipX-2.4,z:.6,label:'HOLD SLOW R'},
- {id:'PX29',x:lipX-1.5,z:.42,label:'HOLD STOP A'},{id:'PX30',x:lipX-1.2,z:.42,label:'HOLD STOP B'},
- {id:'PX31',x:lipX-.6,z:.42,label:'DROP CLEAR A'},{id:'PX32',x:lipX-.3,z:.42,label:'DROP CLEAR B'}
+ {id:'PX26',x:lipX-6.4,z:.6,label:'CREST'},{id:'PX27',x:lipX-2.5,z:-.6,label:'CREST SLOW L'},{id:'PX28',x:lipX-2.4,z:.6,label:'CREST SLOW R'},
+ {id:'PX29',x:lipX-1.5,z:.42,label:'HOLD SLOW A'},{id:'PX30',x:lipX-1.2,z:.42,label:'HOLD SLOW B'},
+ {id:'PX31',x:lipX-.6,z:.42,label:'HOLD STOP A'},{id:'PX32',x:lipX-.3,z:.42,label:'HOLD STOP B'},
+ // Three at the joint where the chain ends, on the right rail.
+ ...[-.12,.06,.24].map((d,i)=>({id:'PX'+(33+i),s:chainEnd+d,x:at(chainEnd+d).x,z:.6,label:'DROP CLEAR '+'ABC'[i]}))
 ]
-for(const e of [...clamps,...tyreSets,...sensors])e.s=sAt(e.x,0,lipS+2)
+for(const e of [...clamps,...tyreSets,...sensors])e.s??=sAt(e.x,0,lipS+2)
 for(const m of magnets)Object.assign(m,{s0:sAt(m.x0),s1:sAt(m.x1)})
 // Car centres of a train at s, front first.
 export const carS=s=>[0,1,2].map(r=>s+rowOffset(r))
@@ -184,7 +190,7 @@ export const carBox={back:-.95,front:.65,side:2.2},girth=.24
 // in the first video. The chain's fits 20 s from the station to the top in the
 // video; the brake run's and the crest's are from how the frames advance; the
 // whole ride then takes the published 1:30.
-export const speeds={chain:3.2,idle:.22,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,jog:.5,liftJog:.6}
+export const speeds={chain:3.2,idle:.22,launch:1.8,crest:1.5,tyre:1.1,creep:.85,station:1.5,jog:.5,liftJog:.6,release:3.8}
 export const g=9.81
 // The drop's pull: the mean of the cars' slopes.
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS

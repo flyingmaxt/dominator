@@ -401,7 +401,7 @@ let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
 const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
 const waitingOn=s=>s.enablePanels.filter(k=>!s.enables[k]).map(panelName).join(', ')
-const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the crest',hold:'on the holding brake',drop:'on the drop',course:'on the course',
+const phaseText={depart:'leaving the station',lift:'on the lift',crest:'over the crest',hold:'held at the edge by the chain',drop:'on the drop',course:'on the course',
  br1:'on the brake run',br1Hold:'held at the end of the brake run',br2:'rolling onto the transfer track',br2Hold:'waiting on the transfer track',advance:'moving between the transfer track and the station',
  storage:'in the maintenance bay',shunt:'moving in or out of the maintenance bay',stopped:'stopped',station:'in the station'}
 // What to do next in TRANSFER.
@@ -440,7 +440,7 @@ function status(s){
  else if(s.alarms.length){title='Alarm';hint=op?'Read it on the ALARMS page and press ACKNOWLEDGE (N).':'The operator is acknowledging an alarm.'}
  else if(d.mode==='transfer'){[title,hint]=transferHint(s,op)}
  else if(s.weatherHold){title='Weather hold';hint='Park Ops has the ride on hold: unload, no new riders.'}
- else if(s.stopping){title='Ride stopping';hint='Trains run on to their next stopping point: the lift to the holding brake, the brake run to its brakes.'}
+ else if(s.stopping){title='Ride stopping';hint='Trains run on to their next stopping point: the lift to the edge, the brake run to its brakes.'}
  else if(!s.run){title='Ride stopped';hint=op?'Press RIDE START (I). In MANUAL, LIFT START (K) and DROP START (O) work each section.':'The operator restarts the ride.'}
  else if(st){
   const riders=st.seats.some(x=>x.p),lanes=s.lanes.some(l=>l.length)
@@ -460,7 +460,7 @@ function status(s){
   const t=s.trains.find(x=>x.phase==='advance')||s.waiting||s.trains[0]
   title='Station empty';hint='Train '+(t.id+1)+' '+phaseText[t.phase]+'.'
  }
- if(s.crest.enabled&&!s.estopIn){title='Lift panel has control';hint=op?(s.liftPanelBlock?s.liftPanelBlock.toLowerCase()+'.':'At the Lift panel, hold LIFT JOG FORWARD (C) to creep the chain and a stopped train up to the holding brake, LIFT JOG REVERSE (Z) to run the chain back. When you are done: HMI LIFT page (4), hold HMI ENABLE (H) and touch DISABLE. Then RIDE START (I).'):'Maintenance has the lift.'}
+ if(s.crest.enabled&&!s.estopIn){title='Lift panel has control';hint=op?(s.liftPanelBlock?s.liftPanelBlock.toLowerCase()+'.':'At the Lift panel, hold LIFT JOG FORWARD (C) to creep the chain and a stopped train up to the edge, LIFT JOG REVERSE (Z) to run the chain back. When you are done: HMI LIFT page (4), hold HMI ENABLE (H) and touch DISABLE. Then RIDE START (I).'):'Maintenance has the lift.'}
  else if(s.crest.isolated){title='Lift drives isolated';hint='The isolator under the Lift panel at the top of the lift is off. Turn it back on before RIDE START.'}
  if(d.mode!=='auto'&&d.power)title+=' · '+d.mode.toUpperCase()
  if(role==='attendant'){

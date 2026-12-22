@@ -50,7 +50,7 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(T.marks.station-T.marks.br2<12,'waiting right behind the station')
  // Every set of tyres, brake and switch has its own place on the track.
  for(const l of [T.magnets.map(m=>({id:m.id,s:m.s0})),T.clamps,T.tyreSets])for(let i=1;i<l.length;i++)assert(l[i].s>l[i-1].s+1,l[i].id+' after '+l[i-1].id)
- assert(T.sensors.every(e=>e.s>0&&e.s<T.lipS)&&new Set(T.sensors.map(e=>e.id)).size===T.sensors.length)
+ assert(T.sensors.every(e=>e.s>0&&e.s<T.chainEnd+.3)&&new Set(T.sensors.map(e=>e.id)).size===T.sensors.length)
  // The front car hangs over the edge at the hold.
  const front=T.at(T.carS(T.marks.hold)[0]).a*180/Math.PI
  assert(front< -40&&front> -50,'front car pitched over the drop: '+front.toFixed(1))
@@ -79,9 +79,9 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(near(run,T.courseLength,1.6),'length along the rails '+run.toFixed(2))
  assert(curve<1/6.3&&twist<.16&&jerk<.012,'smooth: '+[curve,twist,jerk].map(x=>x.toFixed(4)))
  // Ride it: published 64 mph, forces a rider would know, home to the brakes.
- let s=T.marks.hold,v=.35,t=0,top=0,at0=0,lo=9,hi=-9,side=0;const dt=.005,g=T.g
+ let s=T.marks.hold,v=0,t=0,top=0,at0=0,lo=9,hi=-9,side=0;const dt=.005,g=T.g
  while(s<T.L){
-  v=Math.max(s<T.marks.hold+2?.35:0,v+(-g*T.slope(s)-T.drag.roll-T.drag.air*v*v)*dt);s+=v*dt;t+=dt;top=Math.max(top,v)
+  v=s<T.chainOut?Math.min(T.speeds.release,v+4.5*dt):v+(-g*T.slope(s)-T.drag.roll-T.drag.air*v*v)*dt;s+=v*dt;t+=dt;top=Math.max(top,v)
   if(s>T.courseS+1&&s<T.L-3){
    at0||=t;const f=T.frame(s),a=T.frame(s-1),b=T.frame(s+1),h=1.3,k=[0,1,2].map(i=>((b.p[i]+b.u[i]*h)-2*(f.p[i]+f.u[i]*h)+(a.p[i]+a.u[i]*h))*v*v/g+(i===1?1:0))
    const n=dot(k,f.u),l=dot(k,cross(f.t,f.u));lo=Math.min(lo,n);hi=Math.max(hi,n);side=Math.max(side,Math.abs(l))
@@ -140,7 +140,7 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  const mean=gaps.slice(2).reduce((a,b)=>a+b,0)/(gaps.length-2)
  assert(mean>62&&mean<105,'dispatch interval '+mean.toFixed(1))
  assert.equal(s.conduct.length,0,'the simulated crew earns no conduct')
- for(const e of ['dispatch','chainStart','hold','holdOpen','drop','course','return','brakeClose','advance','arrive','floor','lock','unlock','gate','check','enable','thumb'])assert(seen.has(e),'event '+e)
+ for(const e of ['dispatch','chainStart','hold','chainRelease','drop','course','return','brakeClose','advance','arrive','floor','lock','unlock','gate','check','enable','thumb'])assert(seen.has(e),'event '+e)
  assert(s.stats.served>0&&s.stats.busyIntervals.length>3)
  // Riders went to the cubbies with loose articles and got them back.
  assert(s.history.some(h=>h.message==='DISPATCH'))
@@ -194,7 +194,17 @@ function loadAndDispatch(s){
  const t=loadAndDispatch(s);let caught=0,top=0
  run(s,30,()=>{if(t.phase==='lift'){caught=s.chainV;return true}});assert(caught>=t.v-.01&&caught>1.7,'at the train\'s speed when it catches: '+caught)
  run(s,90,()=>{if(t.phase==='lift')top=Math.max(top,s.chainV);return t.phase==='hold'});assert(near(top,T.speeds.chain,1e-6)&&t.phase==='hold','full speed under a train')
- run(s,6);assert(near(s.chainV,T.speeds.idle,1e-6),'and back to the creep')
+ // No brake at the crest: the same chain slows and stops with the train on
+ // it, runs fast to let it go, and idles again once the train is off its end.
+ assert(t.v===0&&s.sensed.hold==='held');run(s,holdTime-.5,()=>assert(t.v===0&&s.chainV===0&&near(t.s,T.marks.hold,1e-6),'held by a chain that stands still'))
+ assert(run(s,3,()=>s.releasing===t));assert.equal(s.sensed.hold,'release')
+ top=0;run(s,5,()=>{if(s.releasing){top=Math.max(top,s.chainV);assert(near(s.chainV,t.v,1e-9),'they move as one')}return !s.releasing})
+ assert(top>3&&t.s>=T.chainOut&&T.carS(t.s)[0]>=T.chainEnd,'fast, to the end of the chain: '+top.toFixed(2))
+ run(s,6);assert(near(s.chainV,T.speeds.idle,1e-6)&&s.sensed.hold==='clear','and back to the creep')
+ // An E-stop while it is being let go: the chain takes hold of it again.
+ const e=operatorShift();e.press('rideStart');const f=e.stationTrain;f.phase='lift';f.s=T.marks.hold-9;e.floor=e.floorCmd=0
+ assert(run(e,60,()=>e.releasing===f&&f.v>1));e.press('estop');run(e,1);assert(f.phase==='stopped'&&f.v===0&&f.s<T.chainOut+.3,'stopped on the chain')
+ e.press('estop');run(e,.3);e.press('estopReset');run(e,.3);e.press('ack');assert(e.press('rideStart'));assert.equal(f.phase,'hold');assert(run(e,9,()=>f.phase==='course'),'and let go again')
  // Stopped with a train on it, it starts again at full speed.
  console.log('iron menace lift drive ok')
 }
@@ -388,6 +398,7 @@ function loadAndDispatchUntilReady(s){
  s.press('liftStart')
  assert(run(s,60,()=>st.phase==='hold'))
  run(s,holdTime+3);assert.equal(st.phase,'hold','manual: no automatic release')
+ s.press('liftStop');assert.equal(s.press('dropStart'),false,'no drop without the chain');assert.match(last(s),/LIFT NOT STARTED/);s.press('liftStart')
  assert(s.press('dropStart'))
  assert(run(s,5,()=>st.phase==='drop'))
  // The waiting train advances only on ADVANCE & DISPATCH in manual.
@@ -509,13 +520,13 @@ function loadAndDispatchUntilReady(s){
  // The isolator: nothing turns, and the ride does not start.
  s.isolate();assert.equal(s.liftPress('forward',true),false);assert.match(last(s),/ISOLATED/);s.liftPress('forward',false)
  s.isolate()
- // As far as the holding brake, which closes on the train.
+ // As far as the edge, where the train is held.
  assert(s.liftPress('forward',true));assert(run(s,120,()=>t.phase==='hold'));assert(near(t.s,T.marks.hold,1e-6));run(s,2);assert.equal(t.phase,'hold');s.liftPress('forward',false)
- assert.equal(s.liftPress('reverse',true),false);assert.match(last(s),/HOLDING BRAKE/);s.liftPress('reverse',false)
+ assert.equal(s.liftPress('reverse',true),false);assert.match(last(s),/HELD AT THE EDGE/);s.liftPress('reverse',false)
  // Back to the booth: only then does the ride start, and the train drops.
  s.press('hmiEnable',true);assert(s.hmi('liftOff'));s.press('hmiEnable',false)
  s.isolate();assert.equal(s.press('rideStart'),false);assert.match(last(s),/ISOLATED/);s.isolate()
- assert(s.press('rideStart'));assert(s.press('dropStart'));assert(run(s,5,()=>t.phase==='drop'))
+ assert(s.press('rideStart')&&s.press('liftStart'));assert(s.press('dropStart'));assert(run(s,5,()=>t.phase==='drop'))
  // Turning the isolator off under a running ride stops it.
  s.isolate();assert(!s.run&&s.alarms.length&&!s.chainOn)
  // A change of mode takes control back too.

@@ -97,6 +97,7 @@ export function hmiStamp(s,page,ui){
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%24)+24)%24*3600);return [q/3600|0,(q/60|0)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}
 
+const crestHold=S=>({held:'TRAIN HELD ON CHAIN',release:'CHAIN RELEASE',clear:'CLEAR'})[S.hold]
 export function drawHMI(g,w,h,s,page=0,ui={}){
  g.save();g.scale(w/SW,h/SH)
  g.fillStyle='#050607';g.fillRect(0,0,SW,SH)
@@ -177,14 +178,14 @@ function paint(g,s,page,ui){
    symbol(pt(q),-at(q).a,t.id,20)
   }
   const label=(x,y,id,name)=>tag(x,y,118,20,name,S.blocks[id]?'warn':'off',12)
-  label(178,534,'br1','BRAKE RUN');label(432,534,'br2','TRANSFER');label(556,534,'station','STATION');label(945,318,'lift','LIFT');label(1090,96,'hold','HOLDING BRAKE');label(560,612,'course','COURSE')
+  label(178,534,'br1','BRAKE RUN');label(432,534,'br2','TRANSFER');label(556,534,'station','STATION');label(945,318,'lift','LIFT');label(1090,96,'hold','CREST HOLD');label(560,612,'course','COURSE')
   // Status left, conditions beside it, blocks under the lift.
   field(14,72,300,404,'RIDE')
   const y0=116,dy=27.4,st=S.locks
   const list=[
    ['RIDE',s.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',s.run&&!s.stopping?'on':s.run?'warn':'bad'],
    ['LIFT CHAIN',S.chain?(S.chainIdle?'IDLE ':'')+S.chainV.toFixed(1)+' m/s':'STOPPED',S.chain?'on':'off'],
-   ['HOLDING BRAKE',S.hold==='open'?'OPEN':'CLOSED',S.hold==='open'?'warn':'on'],
+   ['CREST HOLD',crestHold(S),S.hold==='clear'?'on':'warn'],
    ['PLATFORM',S.floorUp?'EXTENDED':S.floorDown?'RETRACTED':'MOVING',S.floorUp||S.floorDown?'on':'warn'],
    ['FRONT GATE',S.frontGate.toUpperCase(),S.frontGate==='moving'?'warn':'on'],
    ['AIR GATES',S.airGates.toUpperCase(),S.airGates==='closed'?'on':'warn'],
@@ -203,7 +204,7 @@ function paint(g,s,page,ui){
   field(884,400,294,208,'BLOCKS')
   blocks.forEach((b,i)=>{
    const y=440+i*27.5,on=S.blocks[b.id],t=on&&s.trainIn(b.id)
-   txt({br1:'BRAKE RUN',br2:'TRANSFER TRACK',station:'STATION',lift:'LIFT',hold:'HOLDING BRAKE',course:'COURSE'}[b.id],892,y,13)
+   txt({br1:'BRAKE RUN',br2:'TRANSFER TRACK',station:'STATION',lift:'LIFT',hold:'CREST HOLD',course:'COURSE'}[b.id],892,y,13)
    tag(1020,y-11,94,22,on?t?'TRAIN '+(t.id+1):'OCCUPIED':'CLEAR',on?'warn':'off',13);txt(on&&s.blockAt[b.id]!=null?mmss(s.time-s.blockAt[b.id]):'--:--',1170,y,14,col.ink,'right')
   })
  }else if(page===1){
@@ -299,7 +300,7 @@ function paint(g,s,page,ui){
   row(962,550,292,'PLATFORM',S.floorDown?'RETRACTED':'NOT CLEAR',S.floorDown?'on':'warn',.42)
   row(962,582,292,'TRANSFER TRK',s.tableHome?'LOCKED':'NOT LOCKED',s.tableHome?'on':'bad',.42)
  }else if(page===3){
-  field(14,72,700,576,'LIFT · HOLDING BRAKE')
+  field(14,72,700,576,'LIFT · CREST HOLD')
   const X=x=>66+(x-2)*8.1,Y=y=>622-y*9.6,pt=q=>{const p=at(q);return [X(p.x),Y(p.y)]}
   line([[26,Y(0)],[700,Y(0)]],'#7d878e',2,[2,5])
   for(const b of blocks.slice(2,5)){
@@ -307,18 +308,18 @@ function paint(g,s,page,ui){
    line(pts,'#30383e',14);line(pts,S.blocks[b.id]?col.warn:'#e6e9eb',8)
   }
   const down=[];for(let q=lipS+8;q<dropFoot-9;q+=1)down.push(pt(q));line(down,'#30383e',14);line(down,S.blocks.course?col.warn:'#e6e9eb',8)
-  if(S.chain){const n=Math.floor(s.time*(S.chainIdle?.5:2))%4;for(let q=zones.chain[0]+n*1.4;q<zones.chain[1];q+=5.6){const [x,y]=pt(q),a=at(q).a;g.save();g.translate(x,y);g.rotate(-a);g.fillStyle='#127a2b';g.beginPath();g.moveTo(5,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore()}}
+  if(S.chain){const n=S.hold==='held'?0:Math.floor(s.time*(S.chainIdle?.5:2))%4;for(let q=zones.chain[0]+n*1.4;q<zones.chain[1];q+=5.6){const [x,y]=pt(q),a=at(q).a;g.save();g.translate(x,y);g.rotate(-a);g.fillStyle='#127a2b';g.beginPath();g.moveTo(5,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore()}}
   const lipX=pt(lipS)[0]
   sensors.forEach((p,i)=>{if(p.x<6)return;const [x,y]=pt(p.s),a=at(p.s).a,sx=x+Math.sin(a)*15,sy=y+Math.cos(a)*15;g.fillStyle=S.made[i]?'#12c441':'#4a545b';g.fillRect(sx-4,sy-4,8,8);if(i===21)txt('PX22 · 23',sx-2,sy+17,12,col.dim,'center');else if(i>22&&i<25)txt(p.id,sx+9,sy+7,12,col.dim)})
-  txt('PX26 – PX32',lipX-100,Y(47)+22,12,col.dim)
+  txt('PX26 – PX35',lipX-100,Y(47)+22,12,col.dim)
   for(const t of s.trains){const q=where(t);if(q==null||t.phase==='storage'||q<marks.station-.5)continue;symbol(pt(q),-at(q).a,t.id,21,1.2)}
   txt('162 ft',lipX-60,Y(49.3)-34,13,col.dim,'center')
-  field(728,72,538,258,'DRIVES AND BRAKE')
+  field(728,72,538,258,'LIFT DRIVES')
   const hold=s.holding
-  row(742,122,510,'LIFT DRIVE',s.crest.isolated?'ISOLATED':S.chain?S.chainIdle?'IDLE SPEED · LIFT CLEAR':S.chainV>speeds.chain*.97?'FULL SPEED':S.chainV<S.chainTo?'SPEEDING UP':'SLOWING DOWN':s.crestJog?'JOG '+(s.crestJog>0?'FORWARD':'REVERSE'):'STOPPED',s.crest.isolated?'bad':S.chain?'on':s.crestJog?'warn':'off')
+  row(742,122,510,'LIFT DRIVE',s.crest.isolated?'ISOLATED':S.chain?S.hold==='held'?'STOPPED · HOLDING TRAIN':S.hold==='release'?'FAST · RELEASING TRAIN':S.chainIdle?'IDLE SPEED · LIFT CLEAR':S.chainV>speeds.chain*.97?'FULL SPEED':S.chainV<S.chainTo?'SPEEDING UP':'SLOWING DOWN':s.crestJog?'JOG '+(s.crestJog>0?'FORWARD':'REVERSE'):'STOPPED',s.crest.isolated?'bad':S.chain?'on':s.crestJog?'warn':'off')
   row(742,152,510,'CHAIN SPEED',S.chainV.toFixed(2)+' m/s'+(S.chain?'  SET '+S.chainTo.toFixed(2):''),'white')
   row(742,182,510,'CREST DRIVE DT7 · DT8',S.tyres.slice(6).map(v=>v.toFixed(1)).join('  ·  ')+' m/s',S.tyres.slice(6).some(v=>v>.03)?'on':'off')
-  row(742,212,510,'HOLDING BRAKE',S.hold==='open'?'OPEN':'CLOSED',S.hold==='open'?'warn':'on')
+  row(742,212,510,'CREST HOLD',crestHold(S),S.hold==='clear'?'on':'warn')
   row(742,242,510,'HOLD TIME',hold?(s.time-hold.heldAt).toFixed(0)+' s':'--',hold?'warn':'off')
   row(742,272,510,'WIND AT CREST',Math.round(S.wind)+' mph',S.wind>35?'bad':S.wind>25?'warn':'on')
   row(742,302,510,'LAST LIFT TIME',s.liftTime?s.liftTime.toFixed(0)+' s':'--','white')
@@ -328,10 +329,10 @@ function paint(g,s,page,ui){
   tag(384,474,188,26,lp.estop?'E-STOP PRESSED':lp.enabled?'ENABLED':why||'DISABLED',lp.estop?'bad':lp.enabled?'on':'off',13)
   for(const b of hmiButtons){if(b.page!==3)continue;const lit=live&&(b.action==='liftOn'?!lp.enabled:lp.enabled);bevel(b.x,b.y,b.w,b.h,lit?col.blue:'#c3c8cb',!lit);txt(b.label.split(' ')[0],b.x+b.w/2,b.y+17,16,lit?'#fff':'#7c868d','center');txt(live||why?'LIFT PANEL':'HOLD HMI ENABLE',b.x+b.w/2,b.y+37,13,lit?'#fff':'#7c868d','center')}
   field(728,340,250,308,'DROP CONDITIONS')
-  const cond=[['TRAIN ON BRAKE',!!hold],['RIDE STARTED',s.run&&!s.stopping],['COURSE CLEAR',!S.blocks.course],['BRAKE RUN CLEAR',!S.blocks.br1],['NO HOLD FAULT',!s.fault('hold')],[d.mode==='auto'?'AUTO RELEASE':'DROP START',d.mode==='auto'?!!hold&&s.time-hold.heldAt>=3||S.hold==='open':S.hold==='open']]
+  const cond=[['TRAIN HELD',!!hold],['RIDE STARTED',s.run&&!s.stopping],['COURSE CLEAR',!S.blocks.course],['BRAKE RUN CLEAR',!S.blocks.br1],['LIFT STARTED',S.chain&&!s.fault('hold')],[d.mode==='auto'?'AUTO RELEASE':'DROP START',d.mode==='auto'?!!hold&&s.time-hold.heldAt>=3||S.hold==='release':S.hold==='release']]
   cond.forEach(([l,ok],i)=>{led(748,386+i*34,ok?'on':'off');txt(l,766,386+i*34,15)})
   field(988,340,278,308,'SWITCHES')
-  sensors.forEach((p,i)=>{const n=i-21;if(n<0)return;const y=380+n*24;led(1003,y,S.made[i]?'on':'off',6);txt(p.id,1016,y,13);txt(p.label,1060,y,12,col.dim,'left','bold',198)})
+  sensors.forEach((p,i)=>{const n=i-21;if(n<0)return;const y=380+n*19.3;led(1003,y,S.made[i]?'on':'off',6);txt(p.id,1016,y,13);txt(p.label,1060,y,12,col.dim,'left','bold',198)})
  }else if(page===4){
   field(14,72,820,576,'TRANSFER TRACK')
   const X=x=>44+(x+20)*29,yr=210,ys=470,q=s.transfer

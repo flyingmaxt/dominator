@@ -22,7 +22,7 @@ export const faultKinds=[
  {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[26,52],work:'Overload reset, motor current is normal.',at:'lift'},
  {id:'liftComm',per:.25,text:'LIFT DRIVE COMMUNICATION LOST',stop:'estop',self:9},
  {id:'chain',per:.12,text:'CHAIN TENSION SWITCH',stop:true,fix:[32,56],work:'The take-up is back in its range.',at:'lift'},
- {id:'hold',per:.2,text:'HOLD BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the holding brake was out of line.',at:'lift'},
+ {id:'hold',per:.2,text:'LIFT MOTOR BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the lift motor brake was out of line.',at:'lift'},
  {id:'floor',per:.3,text:'PLATFORM PROX FAULT',stop:false,fix:[16,32],work:'Mud on the floor switch, cleaned off.',at:'floor'},
  {id:'frontGate',per:.2,text:'FRONT GATE CLOSED SWITCH',stop:false,fix:[14,28],work:'The gate switch bracket is tight again.',at:'floor'},
  {id:'block',per:.25,make(s){const q=s.choose(sensors.filter(p=>p.x<6&&!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[20,40],work:'Gap reset on the block switch.',at:'brakes'},

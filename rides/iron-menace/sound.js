@@ -133,8 +133,9 @@ export function soundscape(){
    if(e==='catch'){const t=find('lift');if(t)play('catch',1.3,follow(t),{ref:13})}
    if(e==='advance'&&s.desk.mode!=='transfer'){const t=find('advance');if(t)play('arrive',1.35,follow(t),{ref:12})}
    if(e==='drop'){const t=find('drop');if(t)play('drop',1.7,follow(t),{ref:32})}
-   if(e==='hold'){const t=find('hold');if(t)play('clamp',1,follow(t),{ref:13,key:'hold'})}
-   if(e==='holdOpen')play('set',1.2,point(marks.hold),{ref:13,key:'hold'})
+   if(e==='hold'){const t=find('hold');if(t){const v=near(follow(t)(),12);tone({freq:74,dur:.3,vol:.34*v,type:'triangle'});burst({freq:260,q:.9,dur:.16,vol:.34*v});burst({freq:1500,q:2.5,dur:.05,vol:.12*v,at:.03})}}
+   // The motor's brake lets go and the chain takes up its slack.
+   if(e==='chainRelease'){const v=near(point(marks.hold),13);burst({freq:480,q:1,dur:.12,vol:.4*v});tone({freq:96,dur:.18,vol:.25*v,type:'triangle'});for(let i=0;i<7;i++)burst({freq:2100-i*60,q:4,dur:.02,vol:.15*v,at:.1+i*(.085-i*.007)})}
    if(e==='brakeClose'){const t=find('br1Hold');if(t)play('clamp',1.1,follow(t),{ref:13});else{const w=find('br2Hold');play('set',1.2,w?follow(w):point(marks.br2),{ref:11})}}
    if(e==='brakeOpen')play('set',.8,point(marks.br1),{ref:11,rate:1.2})
    if(e==='halt'){for(const c of playing)if(['floor','depart','arrive'].includes(c.key))stop(c,.15);play('set',1.6,deck,{ref:24,rate:.8,key:'halt'})}

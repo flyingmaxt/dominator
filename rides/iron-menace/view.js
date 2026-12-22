@@ -54,7 +54,7 @@ import {drawCheck} from './checkscreen.js'
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 export const views=['booth','platform','transfer','station','lift','hold','crest','brakes','bay','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'Hold brake',crest:'Lift panel',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',hold:'The edge',crest:'Lift panel',brakes:'Brake run',transfer:'Transfer panel',bay:'Maintenance bay',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 // Layout (metres), measured off the player's two front-row videos with the
 // lens fitted to the running rails, the seats and the platform's edge: a low
 // shed 9.5 m along the track, its track openings 5.9 m (brake-run face) and
