@@ -2,6 +2,20 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
+## Next ride: El Toro at Six Flags Great Adventure (chosen, not started)
+
+The player: the game is now a theme park operator sim, not just Dorney; pick a ride from Great Adventure, Hersheypark or Dorney, preferably with a panel that can be replicated. `index.html` lists the rides by park.
+
+Why El Toro: no other candidate has its panels photographed this well. Photos on page 9 of Theme Park Review's "Control Panel Enthusiast Thread" (credited there to OnRideCentral, 2009; not copied into the repository):
+
+- **Operator panel** (steel box on a post): EMERGENCY STOP; STATION ENTRANCE GATES, CLOSE / OPEN; "RESTRAINTS ARE IN MINIMUM POSITION FOR LARGEST GUEST, PUSH TO VERIFY ALL RESTRAINTS CHECKED"; STATION ADVANCE; STATION DISPATCH; HARNESS RELEASE; three blanked holes. A small gray box with a gooseneck stands beside it.
+- **Maintenance panel** (yellow and red desk with a screen), three views: E-stop and E-STOP RESET key, RIDE ON, AUTO START, AUTOMATIC / MANUAL MODE lamps, BLOCK RESET / MAN / AUTO key, MOTOR-DRIVE WARM UP MODE key, six HARNESS UNLOCK buttons, MAINT. ENABLE key, WARNING, TROUBLE, FAULT RESET, MANUAL MODE F.W. SPEED BOOST. Many small labels cannot be read.
+- **Screen "Train Sensors":** blocks MAIN TRACK, WAITING BRAKE, STATION, LIFT ENTRANCE and LIFT; the TRACK SWITCH to a maintenance track; every sensor in pairs (S) and (M); catch car sensors, winch and idle wheel encoders; speeds in ft/s.
+
+Laser scans covering the park: `NJ_South_Jersey_FEMA_2018` and `ARRA-NJ_3Counties_2010` in the usgs-lidar-public bucket (whether they show the track well is not checked yet). The same thread has Talon's panel in color (page 3), Steel Force and Thunderhawk with numbered legends (page 6) and Great Adventure's Runaway Mine Train (page 1).
+
+Asked of the player: a front-row video from the station on, a station or off-ride video of loading and dispatch, photos of the seats and the station, and whether panel and crew work the same today.
+
 ## Latest session — new people on every ride, Hydra's control cabinet
 
 From the player: "rework the guest systems for super realistic human models, the current ones are still kinda mid"; a realistic PLC cabinet. This supersedes everything below about MakeHuman, `tools/people.py`, `tools/portraits.py`, brow, lid and hand tiles.
