@@ -8,8 +8,8 @@
 // brakes letting go and the tires taking the train out, the tires of the lift
 // foot and the catch car's hook, the drop, the brakes at the end of the course,
 // and the next train coming in. What the video does not have is synthesized
-// below: buttons and keys, the gates, the lap bars' release and their clicks,
-// belts, the winch in its house.
+// below: buttons and keys, the gates, the lap bars' release (they are
+// hydraulic: no clicks), belts, the winch in its house.
 import {at,carS,marks,crestS,liftFoot,P,CARS,speeds,L} from './track.js'
 import {station} from './platform.js'
 import room from './audio/room.mp3'
@@ -100,7 +100,7 @@ export function soundscape(winch){
  }
  const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.42,attack:.008,vol:.5*v,at});burst({freq:300,q:1,dur:.09,vol:.3*v,at})}
  function oneShots(s,events){
-  let teeth=0
+
   const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
   for(const e of events){
    if(e==='dispatch'){const t=find('depart');if(t)play('depart',1.5,follow(t),{ref:13})}
@@ -115,7 +115,6 @@ export function soundscape(winch){
    // The lap bars let go: the valves, then the bars coming up on their springs.
    if(e==='unlock'){const v=near(deck,11);burst({freq:2100,q:.8,dur:.3,attack:.02,vol:.28*v});for(let i=0;i<7;i++)burst({freq:700+Math.random()*500,q:2,dur:.05,vol:.16*v,at:.15+Math.random()*.35})}
    if(e==='lock'){const v=near(deck,11);burst({freq:1500,q:1.4,dur:.09,vol:.25*v});tone({freq:160,dur:.07,vol:.12*v,type:'triangle'})}
-   if(e==='click'&&teeth++<4){const v=near(deck,6);burst({freq:1500+Math.random()*500,q:4,dur:.02,vol:.18*v,at:Math.random()*.03})}
    if(e==='tug'||e==='check'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.22*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.16*v,at:.24})}
    if(e==='belt'){const v=near(deck,5);burst({freq:3400,q:3,dur:.035,vol:.3*v});burst({freq:900,q:.8,dur:.12,vol:.12*v,at:.06})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}

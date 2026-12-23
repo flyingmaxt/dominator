@@ -2,21 +2,20 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Next ride: El Toro at Six Flags Great Adventure (chosen, not started)
+## Latest session — El Toro at Six Flags Great Adventure, the sixth ride
 
-The player: the game is now a theme park operator sim, not just Dorney; pick a ride from Great Adventure, Hersheypark or Dorney, preferably with a panel that can be replicated. `index.html` lists the rides by park.
+From the player: the game is a theme park operator sim now, not just Dorney; "replicate the ride, track and all track elements incl sensors, drive tires, brakes, and the cable lift system with 100% accuracy, same standards as hydra"; the booth is at the front of the unload side, one ENABLE at the rear of the load side. Sources, measurements and every estimate are in REALISM.md. `index.html` lists the rides by park.
 
-Why El Toro: no other candidate has its panels photographed this well. Photos on page 9 of Theme Park Review's "Control Panel Enthusiast Thread" (credited there to OnRideCentral, 2009; not copied into the repository):
+- **Frame.** x along the station the way the train leaves, y up from the ground under the station, z to a rider's right: **+z is load, -z is unload.** Zero is the middle of the loaded train. `s` runs in meters from the start of the waiting brake; the train's middle stands at `marks.station` (44.05).
+- **`rides/eltoro/`, DOM-free.** `survey.js` and `timber.js` (generated from the scan, not by hand), `course.js`, `track.js` (marks, blocks, brakes, tires, sensors, speeds), `sim.js` with its mixins `platform`, `guests`, `faults`, `manual`, `duty`; `walk.js`, `stairs.js`, `queue.js`, `day.js`, `shift.js`, `ride.js`; `desk.js` has both consoles' controls. **In 3D:** `wood.js`, `structure.js` (17,353 boards as instances), `trackwork.js`, `station.js`, `booth.js`, `boxes.js`, `panel.js`, `hmi.js` (screen OP1), `train.js`, `seat.js`, `fit.js`, `paint.js`, `scene.js`, `grounds.js`, `cast.js`, `view.js`; `sound.js` with `audio/`, `main.js`, `page.html`.
+- **The mixins share one prototype**, as on Hydra: look before adding a method name.
+- **`engine/cast.js`** takes a booth that faces the platform (`deskHeading`, `atDesk`, `controlSpot`, `deskLooks`). While somebody holds an ENABLE it reads `station.panels[id].at` and `.watch`; a ride has to supply them. `engine/foliage.js` has pines.
+- **The operator walks between the panel and the desk** (`standFor` in `duty.js`): a simulated operator presses a control only once they stand at it, except an E-stop.
+- **Tests:** `node eltoro-tests.mjs` (30 s). `?debug` puts `sim`, `view`, `startShift`, `ui`, `sound` on `window.__et`.
+- **Not built, compared with Hydra and Iron Menace:** locking out, evacuating the lift and the brakes, opening and closing by checklist, the motor room with its cabinets, panels out along the ride, several players, VR.
+- **Worth asking the player for:** a photograph of the ENABLE box and of the way out, how crews really use HARNESS RELEASE, and what the ride's manual-mode buttons say.
 
-- **Operator panel** (steel box on a post): EMERGENCY STOP; STATION ENTRANCE GATES, CLOSE / OPEN; "RESTRAINTS ARE IN MINIMUM POSITION FOR LARGEST GUEST, PUSH TO VERIFY ALL RESTRAINTS CHECKED"; STATION ADVANCE; STATION DISPATCH; HARNESS RELEASE; three blanked holes. A small gray box with a gooseneck stands beside it.
-- **Maintenance panel** (yellow and red desk with a screen), three views: E-stop and E-STOP RESET key, RIDE ON, AUTO START, AUTOMATIC / MANUAL MODE lamps, BLOCK RESET / MAN / AUTO key, MOTOR-DRIVE WARM UP MODE key, six HARNESS UNLOCK buttons, MAINT. ENABLE key, WARNING, TROUBLE, FAULT RESET, MANUAL MODE F.W. SPEED BOOST. Many small labels cannot be read.
-- **Screen "Train Sensors":** blocks MAIN TRACK, WAITING BRAKE, STATION, LIFT ENTRANCE and LIFT; the TRACK SWITCH to a maintenance track; every sensor in pairs (S) and (M); catch car sensors, winch and idle wheel encoders; speeds in ft/s.
-
-Laser scans covering the park: `NJ_South_Jersey_FEMA_2018` and `ARRA-NJ_3Counties_2010` in the usgs-lidar-public bucket (checked: the 2018 scan has 7.7 points a square meter over the ride, El Toro lies between about 40.1371 and 40.1398 N, 74.4367 and 74.4331 W; rails, handrails and the wooden bents show clearly, highest points 57 m above the ground including the handrail, published height 181 ft). The same thread has Talon's panel in color (page 3), Steel Force and Thunderhawk with numbered legends (page 6) and Great Adventure's Runaway Mine Train (page 1).
-
-The player's choice of front-row video: "El Toro - Official POV in 4K" by the park (youtube jnUsrrOARz0); YouTube refuses the download here, so the file has to be uploaded. Asked of the player: that file, a station or off-ride video of loading and dispatch, photos of the seats and the station, and whether panel and crew work the same today.
-
-## Latest session — new people on every ride, Hydra's control cabinet
+## Earlier session — new people on every ride, Hydra's control cabinet
 
 From the player: "rework the guest systems for super realistic human models, the current ones are still kinda mid"; a realistic PLC cabinet. This supersedes everything below about MakeHuman, `tools/people.py`, `tools/portraits.py`, brow, lid and hand tiles.
 

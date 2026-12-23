@@ -433,6 +433,59 @@ Twelve clips are cut from the player's front-row video, made mono, filtered and 
 
 Synthesized: buttons, buzzer and alarm, the loading gates' magnets, the harnesses' ratchet and release, hands on a harness and a belt, the empty chain, the transfer track and the electrical room.
 
+## El Toro: what is measured and what is assumed
+
+**Sources.** The player chose the ride and supplied two front-row videos at 1440p and 60 pictures a second (video a: the park's "El Toro - Official POV in 4K", ID `jnUsrrOARz0`; video b: ID `NzYI13lJdK8`) and a photograph of the station from 2006. What they said counts as fact: the booth is at the front of the unload side, and there is one ENABLE, at the rear of the load side. The two consoles and the screen are after photographs of 2009 in Theme Park Review's [Control Panel Enthusiast Thread](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/) (page 9, credited there to OnRideCentral). The ground, the track, the structure and the surroundings are from the USGS 3D Elevation Program's laser scan `NJ_South_Jersey_FEMA_2018` (public domain, about 8 points a square meter). None of these files is in the repository.
+
+### Published figures
+
+| | Published | Here |
+| --- | --- | --- |
+| Length | 4,400 ft | 4,428 ft along the rails, 0.6% long; kept as measured |
+| Height | 181 ft | 180.5 ft over the ground under the station |
+| First drop | 176 ft at 76 degrees | 175 ft; the measured rails are 74 degrees at the steepest |
+| Top speed | 70 mph | 70 mph; the drag is set to match it |
+| Trains | two of six cars, three rows of two | the same |
+
+### Measured
+
+- **The lap.** Center line, height and banking are one smooth closed curve fitted to the scan's points on the rails and walkways, over the whole lap; its cross-sections lie on the points everywhere they were checked. In the twister, where several tracks cross over one another, the order of the pieces was checked against video a.
+- **The structure.** 436 bents stand where the scan has them, with the width of their posts, the height of their cross timbers (every 2.5 m) and how far up the stepped braces reach. On the lift they stand 3.42 m apart, elsewhere about 3.1 m, closer over the crest and in turns.
+- **Along the rails,** brakes, drive tires, switches, photo-eyes, trough and joints come from the two videos, unrolled into pictures from above and tied to places that are in the scan too. Good to about half a meter; the two single tires in the first curve to about two.
+- **Speeds.** The lift takes a train at 3.6 m/s and pulls it at 6.15 m/s (13.8 mph), counted off the bents in video a. The speeds through the brakes are those on the ride's own screen in the photograph, in ft/s.
+- **The station.** The walls' corners, the roof, the bell tower and the handrail of the way in are in the scan. Platform, arches, gates, railings, signs and seats are measured in the 2006 photograph, whose camera was solved to about one pixel: rows 0.873 m apart, seats 0.642 m, a car 2.92 m, the gates 2.37 m from the middle of the track.
+- **The consoles.** Sizes from the 30.5 mm hardware in the photographs, layout and readable legends as photographed. The page "Train Sensors" is drawn at that photograph's own pixels: each switch twice, for the (S) and the (M) controller.
+- **Around it.** Ground, roads, buildings, the neighboring coasters and each tree with its height are from the scan.
+
+### Simulator assumptions
+
+- **The controls.** Nothing about the ride's program is published. What a lamp means, the interlocks and their order, and every time the videos do not show are a reconstruction. HARNESS RELEASE works both ways: push to let go, push again to shut the valves.
+- **The control desk's small legends.** The guards hide most of the lettering on the manual-mode buttons. ENTRANCE FORWARD, ENTRANCE ... PARK, ENTRANCE REVERSE, BRAKE AREA No. 1 BRAKES DOWN, STATION A ... START and MANUAL MODE F.W. SPEED BOOST can be read; the others are what their row suggests (`guess` in `desk.js`). What MANUAL MODE does is an estimate throughout.
+- **The other screen pages.** Only "Train Sensors" is photographed. MAIN, In Position Status, Train Follow Status and Catch Car are made from their names. They show what the ride can sense: no hand signals, belts or loose articles, and never lightning.
+- **The ENABLE box.** Its place is the player's. Its look is a plain gray box on a post with one guarded green button.
+- **The booth.** Panel, desk, gray box with the gooseneck, extinguisher and power disconnect are photographed; the microphone is from a video of the ride's operator; phone, log, bottles and buckets stand where there was room.
+- **The cable lift.** Tires, trough, catch car, hook and cable are visible in the videos. The winch house's exact place and looks, the drum, and how the catch car lets go at the top are not: they follow the maker's other cable lifts. Until the catch car is home, the next train waits at the lift entrance.
+- **The track switch** and the maintenance track are on the photographed screen and partly in the scan; the switch's machinery is an estimate.
+- **The trains.** Shell, pads, bar, handles, bull's head and side frames are from the videos. The wheels and what hangs below are hidden in every picture and follow the maker's other wooden coasters. The bars are hydraulic, so they lock without a noise.
+- **Timbers.** The pattern of the diagonals and the sizes of the boards are read off the videos; the hidden inside of the structure repeats what can be seen.
+- **Crew.** Two attendants on each side, half a side each; with two, one a side. The Six Flags hand signals are the player's. Blue shirts and khaki shorts are assumed.
+- **Guests.** The switchbacks behind the station, the arch's exact place, the plaza's sails and parasols, the stairs out and the fences' exact runs are estimates.
+- **Trouble.** Kinds, rates and repair times are game values.
+
+### Sounds
+
+Nine clips are cut from video a, made mono, with the rumble of the camera's housing turned down. They remain the property of its owner. Times are seconds into the video.
+
+| Clip | Video, seconds | Clip | Video, seconds |
+| --- | --- | --- | --- |
+| Waiting brake (loop) | 113.6–117.0 | Drop | 55.4–62.0 |
+| Leaving the station | 2.35–8.4 | Train at speed (loop) | 62.6–77.8 |
+| Drive tires (loop) | 7.0–10.75 | Brakes | 108.9–113.7 |
+| Lift foot and hook | 17.4–25.6 | Next train rolling in | 126.2–131.7 |
+| On the cable (loop) | 26.3–38.0 | | |
+
+Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, belts, the winch in its house, the phone.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

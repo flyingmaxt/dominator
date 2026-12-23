@@ -1,6 +1,6 @@
 # Theme Park Operator Sim
 
-Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
+Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
 
 Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people from Microsoft's Rocketbox avatar library (MIT license). The guide contains optional links to reference material.
 
@@ -352,6 +352,31 @@ Open `dist/Hydra.html` offline or use the ride selector. Hydra the Revenge is a 
 **The small panels along the ride.** The lift, the service brake, the safety brake and the transfer track each have their own box, as in the video. Their E-stops always work. The rest works with the ride stopped in MANUAL and LOCAL PANELS on at the PanelView's BRAKES or LIFT HILL screen (hold PANELVIEW ENABLE, **H**): hold BRAKES OPEN (**Y**) at a brake panel, CHAIN FORWARD (**C**) or REVERSE (**Z**) at the lift panel. For the transfer track turn TRANSFER MODE on (**R**), go to its panel and hold TRACK TO STORAGE (**Y**), TRACK TO RIDE (**Q**), TRAIN FORWARD (**C**) or REVERSE (**Z**).
 
 Guests of every size, guest issues, faults, locking out, evacuations of the lift and the brake run with the one battery pack, the microphone, the phone, the shift report, opening at 9:30 and closing at 21:45 work as on Iron Menace; the guide in the game has Hydra's own steps. There is no headset mode on this page. See [REALISM.md](REALISM.md#hydra-the-revenge-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+
+## El Toro
+
+[Play El Toro](https://flyingmaxt.github.io/dominator/dist/ElToro.html)
+
+Open `dist/ElToro.html` offline or use the ride selector. El Toro is Intamin's wooden coaster at Six Flags Great Adventure (2006): 181 ft high, a 176 ft first drop at 76 degrees, 70 mph, a cable lift, two trains of six cars seating 36. The lap, the ground, the 436 bents of the structure, the station's walls and the trees around it come from a laser survey of the park. **Seat POV** and **Follow** ride along.
+
+### Posts
+
+- **Operator.** The booth stands at the front of the unload side. The operator's panel has EMERGENCY STOP (**Esc**), STATION ENTRANCE GATES (**O**), the red VERIFY button (**V**), STATION ADVANCE (**F**), STATION DISPATCH (**Space**) and HARNESS RELEASE (**U**). The control desk to its left has RIDE STOP (**X**), E-STOP RESET (**T**), AUTO START (**I**), FAULT RESET (**N**), the BLOCK RESET / MAN / AUTO key (**M**), MOTOR-DRIVE WARM UP (**B**), MAINT. ENABLE (**E**), a HARNESS UNLOCK for each car, the manual-mode buttons and the touchscreen (keys **1** to **5**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.
+- **Rear load attendant.** You have the ride's one ENABLE. After the lock, push down every bar and pull on every belt of your rows on the load side (**F** beside a seat, or click it). When everybody's thumb is up and the ENABLE flashes, hold it (**N**) with your own thumb up (**H**). **O**, **C**, **X** and **B** are the other hand signals and the way back.
+- **Watch the crew.** The simulated crew runs the station, a train about every 100 seconds.
+
+### A cycle
+
+1. The train stops on the station brakes. HARNESS RELEASE lets all the bars go and the riders leave to the unload side.
+2. Entrance gates to OPEN, and to CLOSE behind the last rider. Riders buckle up and pull the bar down.
+3. HARNESS RELEASE again shuts the valves: from here a bar only goes further down. The attendants check their rows and show a thumb.
+4. VERIFY takes only when the switches on all 36 seats agree. With the ENABLE held, STATION DISPATCH flashes.
+5. Drive tires carry the train around to the foot of the lift. The catch car hooks it, the winch pulls both up at 14 mph, slows them at the top and lets go when the train rolls over. The catch car then returns for the next train.
+6. With the station empty and the gates shut, STATION ADVANCE brings in the train waiting right behind it.
+
+In MAN, with the ride stopped, the blue and amber buttons open the brakes and move trains, the catch car and the track switch to the maintenance track, as long as they are held. Afterwards the key goes to BLOCK RESET and then AUTO.
+
+Guests of every size, guest issues, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. Not built here yet: locking out, evacuating a stopped train, and the opening and closing checklists of Iron Menace and Hydra. There is no headset mode on this page. See [REALISM.md](REALISM.md#el-toro-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
 ## Sources and limits
 
