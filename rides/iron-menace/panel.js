@@ -91,6 +91,9 @@ export function makePanel(){
  const set=hardwareSet(root),ops=controls.map(c=>set.add(c,X(c.x),Y(c.y),plateAt(c.x,c.y)))
  set.finish()
  const tab=makeTablet(root)
+ // The plates and sheet metal that are this panel's own: the booth shades them
+ // with everything else in it (view.js), the studio does not.
+ const own=new Set();root.traverse(o=>{const m=o.material;if(m?.isMeshStandardMaterial&&!m.envMap&&!m.transparent)own.add(m)})
  // The side panel's own studio: the desk as the operator sees it, a little
  // above the middle, with a lamp that throws the hardware's shadows.
  const side=new T.Scene(),cam=new T.PerspectiveCamera(20,2,100,6000)
@@ -127,8 +130,9 @@ export function makePanel(){
  function tilt(){frame.value.setFromMatrix4(root.matrixWorld);const e=frame.value.elements,n=Math.hypot(e[0],e[1],e[2])||1;frame.value.multiplyScalar(1/n).transpose()}
  function shadows(on){root.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=on&&o!==plate;o.receiveShadow=on}})}
  function inStudio(fn){
+  const shade=[...own].map(m=>m.aoMapIntensity);for(const m of own)m.aoMapIntensity=0
   side.add(root);root.updateMatrixWorld(true);frame.value.identity()
-  try{return fn()}finally{mount.add(root);root.updateWorldMatrix(true,true);tilt()}
+  try{return fn()}finally{[...own].forEach((m,i)=>{m.aoMapIntensity=shade[i]});mount.add(root);root.updateWorldMatrix(true,true);tilt()}
  }
  // The hardware's fine edges need two samples a pixel at least.
  const density=()=>Math.max(2,devicePixelRatio)
@@ -170,5 +174,5 @@ export function makePanel(){
  }
  function focusTablet(on){zoomed=on;frameUp()}
  frameUp()
- return {mount,settle:tilt,update,render,pick,focusTablet,root,cam}
+ return {mount,own,settle:tilt,update,render,pick,focusTablet,root,cam}
 }

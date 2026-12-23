@@ -114,6 +114,10 @@ function lockName({at,what}){
  if(other&&!mine&&!h?.lock)return (other.who==='maintenance'?"Maintenance's":other.who==='op'?"The operator's":"An attendant's")+' lock · only they take it off'
  return 'E STOP LOCKOUT · '+(q.on?'ON · '+(sim.run?'turning it OFF stops the ride':'turn it OFF'):'OFF · '+small[0].toLowerCase()+small.slice(1))
 }
+// The booth's light switch, on the wall beside its door.
+const lightSpot={x:4.6,z:4.92},flip=()=>{sim.boothLight=!sim.boothLight;sim.events.push('lightSwitch')}
+const byLight=()=>role==='operator'&&!atDesk()&&sim.inBooth(sim.op)&&Math.hypot(sim.op.x-lightSpot.x,sim.op.z-lightSpot.z)<.55
+function lightGo(){if(role!=='operator'||byLight())flip();else stroll={to:lightSpot,face:-Math.PI/2,eye:v.lightAt,then:flip}}
 // A few steps by itself to where a hand reaches, then what it came for.
 let stroll=null
 function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
@@ -134,7 +138,7 @@ function touch(x,y){
  const l=pickLock(x,y)
  if(l){lockGo(l.at,sim.lockTouch(l.at,l.what,who()));return true}
  const m=v.pickMonitor(x,y)
- if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return true}
+ if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(m.kind==='light')lightGo();else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return true}
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null
  if(hit){if(isEnable(hit)){holdKey='pointer';drag={enable:true}}request(hit);return true}
  return false
@@ -273,6 +277,7 @@ addEventListener('keydown',e=>{
   if(job.digit(k))return
   if(job.menu&&e.key==='Escape'){job.close();return}
   if(k==='G'){goDesk();return}
+  if(k==='F'&&byLight()){flip();return}
   if(k==='F'&&(!atDesk()||job.locking())){job.use(true);return}
  }
  if(role==='attendant'){

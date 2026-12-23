@@ -20,12 +20,17 @@
 // (mapX, course.js: how much farther back than first assumed the train stops.)
 // The foot of the lift is fitted to the rails traced in one frame from the
 // front row (their spacing in the picture gives the distance): level to just
-// past the front of the station, then up to 45° in a tight curve. The fit
+// past the front of the station, then steeply up in a tight curve. The fit
 // gives a radius of 6 to 8 m; a wide curve is clearly wrong. It also puts
 // the last drive tyres just short of the curve, the start of the chain about
 // 1.9 m up it and the foot of the stairs, one straight flight, under the
 // lift's own straight. Radii, exact lengths and equipment positions are read off those frames
 // and are good to about a metre (see REALISM.md).
+// The platform stands a full story up: in the off-ride video (f60X7NhdKTY,
+// 4:35) the queue's stairs show about 20 risers up to a landing and seven
+// more to the platform, and beside the seats of the train in the station a
+// riser measures 7 in. The steepness of the lift follows from that, from its
+// foot, from the published height and from where the map has the top.
 //
 // Coordinates: x along the ride (the train runs +x through the station and
 // up the lift), y up from grade, z to the right of a rider facing the lift
@@ -33,7 +38,7 @@
 import {layCourse,drag,mapX} from './course.js'
 export {mapX}
 export const FT=.3048
-export const P=2.2             // platform deck above grade (estimate)
+export const P=27*7*FT/12      // platform deck above grade: 27 risers of 7 in, 4.80 m
 // Top of the running rails in the station (estimate). A car's own floor stands
 // .55 over them, 8 cm clear of the platform: the seats' hinges are 1.43 m up
 // and the casters roll above the concrete (f60X7NhdKTY).
@@ -57,7 +62,7 @@ function add(l,k=0,name=''){
  len+=l
 }
 const deg=Math.PI/180
-const dip=8.5*deg,dipR=60,liftR=8,liftA=45*deg,crestR=10,lipR=7,dropA=95*deg
+const dip=8.5*deg,dipR=60,liftR=8,lipR=7,dropA=95*deg
 // The brake run's start: 64.0 m behind the station's rear wall (x -4.1).
 export const startX=-69.7+mapX,levelX=-26.4+mapX
 const slopeRun=levelX-startX-dipR*Math.sin(dip)
@@ -67,23 +72,31 @@ add(slopeRun/Math.cos(dip),0,'brake slope')
 add(dipR*dip,1/dipR,'brake slope')
 cy=RAIL;ca=0
 export const stationEnd=4.7+mapX       // the lift's curve starts here
+// The flat at the crest starts here (x; the map and the course's first frame).
+// The lift's angle takes the straight from the curve at its foot to it.
+export const holdStartX=60.99786,crestR=10
+export const liftA=(()=>{
+ let a=.6,b=.9
+ for(let k=0;k<60;k++){const m=(a+b)/2;if((liftR+crestR)*Math.tan(m/2)+(crestY-RAIL)/Math.tan(m)>holdStartX-stationEnd)a=m;else b=m}
+ return (a+b)/2
+})()
 add(stationEnd-cx,0,'station')         // brake run, transfer section and station, level
 add(liftR*liftA,1/liftR,'lift')
 const top=crestY-crestR*(1-Math.cos(liftA))
 add((top-cy)/Math.sin(liftA),0,'lift')
 add(crestR*liftA,-1/crestR,'crest')
-export const holdStartX=cx
 export const liftFoot=stationEnd+liftR*Math.tan(liftA/2)   // where the lift's straight would meet the level rails (x)
 add(7,0,'hold')
 export const lipS=len
 add(lipR*dropA,-1/lipR,'drop')
 // From where the drop stands at 95° the course takes over, and closes the
 // circuit at the start of the brake slope: s runs from 0 to L and round again.
+// (The fit had the brakes 2.6 m lower; its last turn climbs to them instead.)
 export const courseS=len
 export const L=totalLength
 export const courseLength=L-courseS
 const flat=(x,y,a)=>({p:[x,y,0],t:[Math.cos(a),Math.sin(a),0],u:[-Math.sin(a),Math.cos(a),0]})
-export const course=layCourse(flat(cx,cy,ca),flat(startX,brakeY,-dip),courseLength)
+export const course=layCourse(flat(cx,cy,ca),flat(startX,brakeY,-dip),courseLength,[200,420])
 const near=(a,b)=>Math.abs(a-b)<1e-6
 // The foot of the drop: past here a train belongs to the course.
 export const dropFoot=lipS+49

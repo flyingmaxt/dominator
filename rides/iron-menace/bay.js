@@ -2,31 +2,54 @@
 // exit side, behind a wall (the player). From the front-row videos and the
 // player's photograph of the transfer section: an open steel shed with dark
 // and dark red columns and no walls but the station's, a rusty corrugated
-// gable over the brake-run face, fluorescent strips, a hook on a monorail,
-// dark work platforms at deck height with handrails either side of the
-// storage track. What stands on its floor is not visible there, so the
+// gable over the brake-run face, fluorescent strips, a hook on a monorail.
+// It stands a story up (f60X7NhdKTY): the outer half has its floor at the
+// platform's height with grey rails round it and steps down to the ground,
+// the lane with the storage track a railed work floor 1.7 m lower, and below
+// both there is only steel. What stands on its floor is not visible there, so the
 // equipment (bench, tool chest, wheel racks, spares, parts washer, jacks,
 // compressor) is what such a bay is likely to hold, not a record of it.
 import * as T from 'three'
 import {RAIL,P,joints} from './track.js'
 import {deckY} from './trackwork.js'
+import {bayFloor,stairs} from './stairs.js'
 
 const pi=Math.PI
-export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rustRoof,rustWhite,wall,wood,fascia,ceilM,steelRed,charcoal,deck,tw,stationZ}){
+export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rustRoof,rustWhite,wall,wood,fascia,ceilM,steelRed,charcoal,deck,tw,flight}){
  const g=new T.Group();world.add(g)
  const {x0,x1,z0,z1,eave,ridge}=bay,zc=(z0+z1)/2,hw=(z1-z0)/2,mx=(x0+x1)/2,len=x1-x0
  const {railM,spineM,railing,cabinet,machine,merged,bx,cy,plate,handrail,zinc,dark,cable}=tw
  const flat=(c,r=.5,m=.2)=>M(c,r,m,null)
- // ---- Slab, with a painted walkway and drains.
+ // ---- Two floors: beside the storage track, and the outer one from split on,
+ // with the hole in it for the steps between them. Deep beams under both,
+ // posts down to footings; bare ground below.
+ const lane=bayFloor,split=storageZ+2.5,hole=[x1-3.2,x1-.3,split+.96],grey=flat(0x3b3e41,.6,.5),pale=flat(0x9aa0a3,.5,.5),concrete=flat(0xb9b4aa,.9,0)
  B(g,M(0xa7a39a,.88,.02),mx,.03,zc,len+.6,.06,z1-z0+.4)
- for(const z of [storageZ-3.05,storageZ+3.05])B(g,flat(0xe3b41e,.7,0),mx,.063,z,len-.6,.006,.1,{shadow:false})
- B(g,flat(0x2a2c2d,.6,.5),mx,.064,storageZ,len-2,.006,.32,{shadow:false})
+ plate(g,x0+.1,x1-.1,z0+.1,split-.02,lane,.05,grey)
+ B(g,flat(0xe3b41e,.7,0),mx,lane+.003,storageZ-2.45,len-.6,.006,.08,{shadow:false})
+ plate(g,x0+.1,hole[0],split,hole[2],deckY,.05,grey);plate(g,x0+.1,x1-.1,hole[2],z1-.1,deckY,.05,grey)
+ {
+  const under=(y,x,z,l,d,h=.34)=>{B(g,charcoal,x,y-.07-h/2,z,l,h,d)}
+  for(const z of [z0+.4,storageZ-1.1,storageZ+1.1])under(lane,mx,z,len-.2,.18,.5)
+  for(let x=x0+1.1;x<x1-.4;x+=1.35)under(lane,x,(z0+split)/2,.1,split-z0-.2,.2)
+  under(deckY,mx,split+.04,len-.2,.1,.3);under(deckY,mx,hole[2]+.04,len-.2,.14,.3);under(deckY,mx,z1-.2,len-.2,.18,.4)
+  for(let x=x0+1.1;x<x1-.4;x+=1.35)under(deckY,x,(hole[2]+z1)/2,.1,z1-hole[2]-.2,.2)
+  for(let x=x0+1.1;x<hole[0];x+=1.35)under(deckY,x,(split+hole[2])/2,.1,hole[2]-split,.2)
+  for(const x of [x0+.2,x0+4.95,x0+9.75,x1-.2]){
+   for(const z of [storageZ-1.1,storageZ+1.1,split+.1]){const h=z>split?deckY-.4:lane-.5;B(g,steelRed,x,h/2,z,.18,h,.18);B(g,concrete,x,.14,z,.6,.28,.6);B(g,charcoal,x,.3,z,.32,.03,.32)}
+   for(const z of [z0+.35,z1-.2])B(g,concrete,x,.14,z,.7,.28,.7)
+   under(lane,x,(z0+split)/2,.18,split-z0,.4);under(deckY,x,(split+z1)/2,.18,z1-split,.4)
+   beam(g,steelRed,[x,.4,storageZ-1.1],[x,lane-.6,storageZ+1.1],.08,.08);beam(g,steelRed,[x,.4,storageZ+1.1],[x,lane-.6,storageZ-1.1],.08,.08)
+  }
+  // Red braces in the end bays of the outer face, below the floor too.
+  for(const [a,b] of [[x0+.2,x0+4.95]]){beam(g,steelRed,[a,.4,z1-.2],[b,deckY-.5,z1-.2],.08,.08);beam(g,steelRed,[b,.4,z1-.2],[a,deckY-.5,z1-.2],.08,.08)}
+ }
  // ---- Steel: I-section columns at the bays, dark red eaves beams and
  // trusses, purlins; bracing in the end bays.
  const I=(x,z,y0,y1,m=charcoal)=>{const h=y1-y0,y=(y0+y1)/2;B(g,m,x-.12,y,z,.03,h,.24);B(g,m,x+.12,y,z,.03,h,.24);B(g,m,x,y,z,.22,h,.03);B(g,flat(0x8d8f90,.6,.5),x,y0+.02,z,.42,.04,.42)}
  const frames=[x0+.2,x0+4.95,x0+9.75,x1-.2]
  for(const x of frames){
-  I(x,z1-.2,.06,eave);I(x,z0+.35,.06,eave)
+  I(x,z1-.2,.28,eave,steelRed);I(x,z0+.35,.28,eave)
   // A truss across at each frame.
   B(g,steelRed,x,eave-.12,zc,.18,.24,z1-z0)
   for(const side of [-1,1])beam(g,steelRed,[x,eave,zc+side*(hw-.2)],[x,ridge-.15,zc],.16,.2)
@@ -34,7 +57,7 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  }
  for(const z of [z0+.35,z1-.2])B(g,steelRed,mx,eave-.2,z,len,.32,.16)
  for(const side of [-1,1])for(let k=1;k<=4;k++){const z=zc+side*hw*k/4.6,y=ridge-(ridge-eave)*(k/4.6)-.06;B(g,flat(0x2a2b2c,.6,.4),mx,y,z,len,.12,.07)}
- for(const [a,b] of [[frames[0],frames[1]],[frames[2],frames[3]]]){beam(g,charcoal,[a,.4,z1-.2],[b,eave-.4,z1-.2],.05,.05,{round:true});beam(g,charcoal,[b,.4,z1-.2],[a,eave-.4,z1-.2],.05,.05,{round:true})}
+ for(const [a,b] of [[frames[0],frames[1]],[frames[2],frames[3]]]){beam(g,steelRed,[a,deckY+.1,z1-.2],[b,eave-.4,z1-.2],.05,.05,{round:true});beam(g,steelRed,[b,deckY+.1,z1-.2],[a,eave-.4,z1-.2],.05,.05,{round:true})}
  // ---- Roof, and the corrugated gables over the open ends.
  const rust=rustWhite.clone();rust.repeat.set(.45,.45);rust.needsUpdate=true
  const rustM=new T.MeshStandardMaterial({map:rust,roughness:.75,metalness:.35,side:T.DoubleSide})
@@ -47,20 +70,20 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
  const topM=new T.MeshStandardMaterial({map:across,color:new T.Color(1.75,1.6,1.5),roughness:.75,metalness:.35})
  for(const side of [-1,1]){
   const run=hw+.6,drop=(ridge-eave)*run/hw,l=Math.hypot(run,drop)
-  const roof=new T.Mesh(new T.BoxGeometry(len+2.2,.07,l),[fascia,fascia,topM,ceilM,fascia,fascia])
-  roof.position.set(mx,ridge+.06-drop/2,zc+side*run/2);roof.rotation.x=side*Math.atan2(ridge-eave,hw);roof.castShadow=roof.receiveShadow=true;g.add(roof)
+  const roof=new T.Mesh(new T.BoxGeometry(len+1.5,.07,l),[fascia,fascia,topM,ceilM,fascia,fascia])
+  roof.position.set(mx+.35,ridge+.06-drop/2,zc+side*run/2);roof.rotation.x=side*Math.atan2(ridge-eave,hw);roof.castShadow=roof.receiveShadow=true;g.add(roof)
  }
- B(g,flat(0x5a3020,.8),mx,ridge+.13,zc,len+2.2,.1,.42)
+ B(g,flat(0x5a3020,.8),mx+.35,ridge+.13,zc,len+1.5,.1,.42)
  // Gutter and downpipes.
- beam(g,flat(0x6a6d6f,.45,.6),[x0-1,eave-.1,z1+.66],[x1+1,eave-.1,z1+.66],.14,.14,{round:true});for(const x of [x0,x1])beam(g,flat(0x6a6d6f,.45,.6),[x,eave-.12,z1+.62],[x,.1,z1+.3],.09,.09,{round:true})
- // ---- The wall to the station: boards below, sheet above.
- wall(g,true,z0+.05,x0,x1,0,eave,[],wood,.12)
+ beam(g,flat(0x6a6d6f,.45,.6),[x0-.35,eave-.1,z1+.66],[x1+1,eave-.1,z1+.66],.14,.14,{round:true});for(const x of [x0,x1])beam(g,flat(0x6a6d6f,.45,.6),[x,eave-.12,z1+.62],[x,.1,z1+.3],.09,.09,{round:true})
+ // ---- The wall to the station, down to the work floor.
+ wall(g,true,z0+.05,x0,x1,lane-.45,eave,[],wood,.12)
  // ---- Storage track on dark red beams, stop blocks at its end.
  const s0=joints[1]+.01,s1=x1-.75,sl=s1-s0
  for(const side of [-1,1]){const o=new T.Mesh(new T.CylinderGeometry(.085,.085,sl,14),railM);o.rotation.z=pi/2;o.position.set(s0+sl/2,RAIL-.085,storageZ+side*.6);o.castShadow=o.receiveShadow=true;g.add(o)}
  B(g,spineM,s0+sl/2,RAIL-.69,storageZ,sl,.66,.66)
  for(let x=s0+.05;x<s1;x+=1.3)for(const side of [-1,1])beam(g,spineM,[x,RAIL-.11,storageZ+side*.55],[x,RAIL-.32,storageZ+side*.24],.04,.14)
- for(const x of [s0+.4,-1.2,2.6,6.4,s1-.5]){B(g,steelRed,x,RAIL-1.17,storageZ,.22,.3,1.6);for(const side of [-1,1]){B(g,steelRed,x,(RAIL-1.3)/2+.03,storageZ+side*.6,.18,RAIL-1.36,.18)}}
+ for(const x of [s0+.4,-1.2,2.6,6.4,s1-.5]){B(g,steelRed,x,(lane+RAIL-1.02)/2,storageZ,.22,RAIL-1.02-lane,1.6);for(const side of [-1,1]){B(g,steelRed,x,lane+.02,storageZ+side*.6,.26,.04,.26)}}
  B(g,flat(0xe3b41e,.5),s1-.12,RAIL+.12,storageZ,.14,.42,1.5);for(const side of [-1,1])merged([cy(.09,.22,'x',s1-.3,RAIL+.12,storageZ+side*.45,16)],flat(0x17181a,.8,0),g)
  // Drive tyres that take the train in, the bay's own three sets.
  const spin=[]
@@ -73,18 +96,23 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
   }
   spin.push(...list)
  }
- // ---- A work platform at deck height along the outer side with handrails,
- // its steps down at the lift end. The station's wall is too close to the
- // cars for one on the other side.
+ // ---- Grey rails round both floors, a yellow edge along the storage track
+ // where the cars stand close; steps down inside at the lift end, and the
+ // mechanics' own down to the ground on the outer face.
  {
-  const lo=storageZ+2.5,hi=storageZ+4.2,a=x0+.55,b=x1-3.2,grey=flat(0x3b3e41,.6,.5)
-  plate(g,a,b,lo,hi,deckY,.05,grey)
-  for(let x=a+.15;x<b;x+=2.1){B(g,charcoal,x,deckY-.14,(lo+hi)/2,.1,.18,hi-lo);for(const z of [lo+.08,hi-.08])B(g,charcoal,x,(deckY-.2)/2,z,.1,deckY-.2,.1)}
-  handrail(g,a,b,deckY,hi-.04,{toe:-1})
-  for(const h of [.38,.74,1.08]){beam(g,railing,[a+.03,deckY+h,lo],[a+.03,deckY+h,hi],.045,.045,{round:true});beam(g,railing,[b-.03,deckY+h,lo+1.05],[b-.03,deckY+h,hi],.045,.045,{round:true})}
-  const n=9,run=.27
-  for(let k=0;k<n;k++)B(g,grey,b+run*(k+.5),deckY-(k+1)*(deckY-.06)/(n+1),lo+.5,run,.035,.9)
-  for(const z of [lo+.04,lo+.96]){beam(g,charcoal,[b,deckY-.12,z],[b+run*n,.12,z],.05,.2);for(const h of [.55,1.05])beam(g,railing,[b,deckY+h,z],[b+run*n,.2+h,z],.042,.042,{round:true});beam(g,railing,[b+run*n,.06,z],[b+run*n,1.27,z],.045,.045,{round:true})}
+  const lo=split,b=hole[0],top=stairs.bay.landings[0],across=(x,y,p,q)=>{for(const h of [.38,.74,1.08])beam(g,pale,[x,y+h,p],[x,y+h,q],.045,.045,{round:true});const n=Math.max(1,Math.round((q-p)/1.6));for(let i=0;i<=n;i++)beam(g,pale,[x,y-.1,p+(q-p)*i/n],[x,y+1.08,p+(q-p)*i/n],.045,.045,{round:true})}
+  B(g,flat(0xe3b41e,.7,0),(x0+b)/2+.05,deckY+.003,lo+.05,b-x0-.1,.006,.1,{shadow:false})
+  handrail(g,x0+.12,top.x0,deckY,z1-.08,{toe:-1,mat:pale});handrail(g,top.x1,x1-.12,deckY,z1-.08,{toe:-1,mat:pale})
+  across(x0+.12,deckY,lo+.05,z1-.08);across(x1-.12,deckY,hole[2],z1-.08)
+  across(x1-.12,lane,z0+.2,split);across(x0+.12,lane,z0+.2,storageZ-2.45);across(x0+.12,lane,storageZ+2.3,split)
+  handrail(g,b,x1-.12,deckY,hole[2]+.02,{mat:pale})
+  const n=9,run=.27,h=(deckY-lane)/n
+  for(let k=1;k<n;k++)B(g,grey,b+run*(k-.5),deckY-k*h-.018,lo+.5,run,.036,.86)
+  for(const z of [lo+.05,lo+.95])beam(g,charcoal,[b,deckY-.12,z],[b+run*(n-1),lane+.1,z],.05,.2)
+  for(const q of [.55,1.05])beam(g,pale,[b,deckY+q,lo+.05],[b+run*(n-1),lane+.12+q,lo+.05],.042,.042,{round:true});for(const [x,y] of [[b,deckY],[b+run*(n-1),lane]])beam(g,pale,[x,y,lo+.05],[x,y+1.1,lo+.05],.045,.045,{round:true})
+  plate(g,top.x0,top.x1,z1-.14,top.z1,deckY,.05,grey);for(const x of [top.x0+.08,top.x1-.08]){B(g,steelRed,x,deckY-.2,(z1+top.z1)/2,.1,.26,top.z1-z1+.1);B(g,steelRed,x,(deckY-.3)/2,top.z1-.1,.12,deckY-.3,.12);B(g,concrete,x,.1,top.z1-.1,.4,.2,.4)}
+  handrail(g,top.x0,top.x1,deckY,top.z1-.02,{mat:pale});across(top.x0+.02,deckY,z1-.1,top.z1-.02)
+  for(const q of stairs.bay.flights)flight(g,q,{tread:grey,stringer:pale,rail:pale})
  }
  // ---- Light: fluorescent battens in two rows, and lamps for the scene.
  const tubeM=new T.MeshStandardMaterial({color:0xf4f8ff,emissive:0xeaf2ff,emissiveIntensity:1.6,roughness:.4})
@@ -102,7 +130,8 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
   merged([bx(.06,.2,.05,-.28,-2.62,.12)],y,hoist)
  }
  // ---- On the floor and the platforms.
- const front=z1-.95,floor=.06
+ const front=z1-.95
+ let floor=deckY+.001
  {
   // Workbench along the outer side: vice, bench grinder, manuals, lamp.
   const x=x0+2.4,z=front,top=floor+.92
@@ -138,7 +167,8 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
   merged([bx(.3,.18,.26,x+.12,floor+.24,z+.1),cy(.13,.42,'x',x+.44,floor+.28,z+.1,20)],machine,g)
  }
  {
-  // Parts shelves by the station wall, bins in rows.
+  // Down on the work floor: parts shelves by the station wall, bins in rows.
+  floor=lane+.001
   const x=x0+3.2,z=z0+.38
   for(const dx of [-1.2,0,1.2])B(g,flat(0x6e7478,.5,.5),x+dx,floor+.95,z,.04,1.9,.34)
   const bins=[0xc23a22,0x2c62a8,0xe0ac1d,0x3b7d45]
@@ -156,12 +186,14 @@ export function maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rust
   // A pair of track jacks under the storage track, axle stands, cones and a
   // step ladder; hose reel, fire extinguisher and first-aid box on a column.
   const jy=flat(0xe04a18,.45)
-  for(const [x,z] of [[-.2,storageZ-1.75],[4,storageZ+1.7]]){merged([bx(.5,.1,.36,x,floor+.08,z),cy(.07,.46,'y',x,floor+.35,z,16),cy(.11,.03,'y',x,floor+.68,z,16)],jy,g);merged([cy(.045,.16,'y',x,floor+.6,z,14)],zinc,g);beam(g,jy,[x+.2,floor+.16,z],[x+.95,floor+.75,z],.035,.035,{round:true})}
-  for(const [x,z] of [[-5.1,z1-1.1],[-4.75,z1-.8]]){merged([new T.ConeGeometry(.13,.5,18).translate(x,floor+.28,z),bx(.32,.03,.32,x,floor+.02,z)],flat(0xf05a14,.6,0),g);merged([cy(.09,.09,'y',x,floor+.32,z,18,.066)],flat(0xf2f2ee,.5,0),g)}
+  for(const [x,z] of [[-.2,storageZ-1.5],[4,storageZ+1.6]]){merged([bx(.5,.1,.36,x,floor+.08,z),cy(.07,.46,'y',x,floor+.35,z,16),cy(.11,.03,'y',x,floor+.68,z,16)],jy,g);merged([cy(.045,.16,'y',x,floor+.6,z,14)],zinc,g);beam(g,jy,[x+.2,floor+.16,z],[x+.95,floor+.75,z],.035,.035,{round:true})}
+  floor=deckY
+  for(const [x,z] of [[-3.3,z1-.6],[-2.9,z1-.45]]){merged([new T.ConeGeometry(.13,.5,18).translate(x,floor+.28,z),bx(.32,.03,.32,x,floor+.02,z)],flat(0xf05a14,.6,0),g);merged([cy(.09,.09,'y',x,floor+.32,z,18,.066)],flat(0xf2f2ee,.5,0),g)}
   const c=frames[1],z=z1-.42
   merged([cy(.075,.42,'y',c+.22,floor+1.15,z,16),cy(.03,.08,'y',c+.22,floor+1.4,z,10)],flat(0xc8121d,.35),g);B(g,flat(0x17181a,.5),c+.22,floor+1.46,z,.1,.04,.05)
   merged([new T.TorusGeometry(.2,.055,10,28).translate(c,floor+2.35,z-.03)],flat(0x1d4a86,.6,0),g);merged([cy(.09,.16,'z',c,floor+2.35,z,16)],zinc,g)
   B(g,flat(0xf2f2ee,.5,0),frames[2],floor+1.5,z,.34,.26,.12);B(g,flat(0x1b8a4a,.5,0),frames[2],floor+1.5,z-.065,.05,.16,.01);B(g,flat(0x1b8a4a,.5,0),frames[2],floor+1.5,z-.065,.16,.05,.01)
+  floor=lane
   const lx=x1-1.3,lz=z0+.75
   for(const s of [-1,1])for(const d of [-.22,.22])beam(g,flat(0xf0b61c,.5),[lx+s*.42,floor,lz+d*1.15],[lx+s*.06,floor+1.9,lz+d*.8],.05,.03);for(let k=1;k<7;k++)B(g,zinc,lx-.42+.36*k/7,floor+1.9*k/7,lz,.08,.02,.46-.02*k)
  }

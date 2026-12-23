@@ -11,7 +11,7 @@ const {near,far,top,width,runs}=yard
 const {lanes,laneX:[rear,front],stairs:{load}}=station
 // Inside: from the head at the rear end forward along the inner lane, then
 // back along the outer one to the stairs.
-const nodes=[entry,[front,lanes[0]],[front,lanes[1]],load.top,load.foot,[near,load.foot[1]],[near,top]]
+const nodes=[entry,[front,lanes[0]],[front,lanes[1]],load.top,...load.way,load.foot,[-12.4,load.foot[1]],[-12.4,load.top[1]],[near,load.top[1]],[near,top]]
 for(let i=0;i<runs;i++){
  const zi=top-i*width,end=i%2?near:far
  nodes.push([end,zi])

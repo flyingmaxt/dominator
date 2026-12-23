@@ -17,6 +17,7 @@ export const drag={roll:.16,air:.95e-3}   // m/s2, and per meter: 26 s round the
 // The map's plan and the fit were laid out from a mark 1.6 m ahead of where
 // the train really stops (f60X7NhdKTY; track.js): x of the map's own zero.
 export const mapX=1.6
+const reach=.675,turn=.06376
 const heart=[
  [74.7513,41.2536,0],[74.6105,39.6447,0],[74.3297,36.4347,0],[73.3699,31.683,.0393],[72.4427,25.2382,.0932],
  [74.0641,17.04,.2118],[79.0754,10.31,.436],[86.0771,5.8476,.6521],[94.0692,3.7282,.8229],[102.2861,3.959,.9701],
@@ -31,13 +32,21 @@ const heart=[
  [-72.1632,9.2947,-16.9758],[-77.9347,5.2187,-21.7754],[-85.3913,3.956,-24.9568],[-93.7555,4.3318,-24.9374],[-101.1255,5.4321,-20.8209],
  [-104.5487,7.3669,-12.7204],[-100.9411,9.302,-4.7059],[-93.159,10.0136,-1.1724],[-85.3757,10.081,-.2342],[-78.9598,9.7171,-.0568],
  [-74.2096,9.4433,-0],[-71.0792,8.9754,-0],[-69.5078,8.7406,-0]
-].map(([x,y,z])=>[x+mapX,y,z])
+].map(([x,y,z])=>{
+ // With the station at its real height (track.js) the lift is 1.8 m shorter
+ // than in the fit; the last turn reaches that much farther out to keep the
+ // published length.
+ const f=Math.max(0,Math.min(1,(-x-74)/14));
+ // Past the brake-run end of the bay's roof it keeps an arm's reach away.
+ const b=z>16?Math.max(0,1-((x+6)/20)**2):0
+ return [x+mapX-reach*f*f*(3-2*f),y,z+1.35*b*b]
+})
 const roll=[
  0,-0,.0002,-.0036,.0552,.017,.0153,.043,.0203,-.2052,.0162,.224,.4152,1.3069,2.1131,2.3222,
  2.6552,2.717,2.6272,3.3329,2.4523,.5911,-.7221,-2.4272,-3.4097,-2.97,-2.7542,-2.6979,-2.6258,-3.0057,-3.0758,-3.3158,
  -3.1198,-2.9554,-3.6549,-3.1657,-1.2123,-.183,.8765,1.5616,.8277,.6041,.8,.6059,1.6647,2.2428,2.204,2.2058,
  2.2058
-]
+].map((r,i)=>r+turn*Math.max(0,Math.min(1,(i-22)/6)))   // the twist the bay's detour adds, taken out along it
 const D=5
 // A uniform quintic B-spline with clamped ends: value and first derivative.
 function spline(points,dim){
@@ -60,7 +69,8 @@ export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1
 // Tables every quarter of a meter along the rails: position, direction, the
 // car's up, and the height of the riders' mass. first and last are the frames
 // of the track on either side, {p, t, u}.
-export function layCourse(first,last,length){
+// firstLast: over how many of the 2400 samples each end is eased onto it.
+export function layCourse(first,last,length,[n0,n1]=[200,200]){
  const H=spline(heart,3),Q=spline(roll,1),N=2400,rails=[],dirs=[],ups=[]
  let v=first.u,prev=null
  for(let i=0;i<=N;i++){
@@ -76,7 +86,7 @@ export function layCourse(first,last,length){
  }
  // What rounding is left at the ends is spread over the last meters.
  const e0=sub(first.p,rails[0]),e1=sub(last.p,rails[N]),ease=x=>x>=1?0:(1-x)**3*(1+3*x+6*x*x)
- for(let i=0;i<=N;i++){const a=ease(i/200),b=ease((N-i)/200);rails[i]=along(along(rails[i],e0,a),e1,b)}
+ for(let i=0;i<=N;i++){const a=ease(i/n0),b=ease((N-i)/n1);rails[i]=along(along(rails[i],e0,a),e1,b)}
  const s=[0];for(let i=1;i<=N;i++)s.push(s[i-1]+Math.hypot(...sub(rails[i],rails[i-1])))
  const k=length/s[N],M=Math.round(length*4),P=[],U=[],Hm=[]
  for(let i=0,j=0;i<=M;i++){

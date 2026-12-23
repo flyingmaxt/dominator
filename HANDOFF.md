@@ -2,7 +2,18 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: a VR headset, the load side's corners
+## Latest session — Iron Menace: the station a story up, a light switch in the booth
+
+This supersedes the sections below wherever they give a height. From the player: the station and the maintenance track looked too low; the booth had far too much light (its reflections are fine and stay), so one normal overhead light and a switch by the door.
+
+- **Height.** `P` in `track.js` is 4.8006 m: 27 risers of 7 in, counted in f60X7NhdKTY (REALISM.md). Everything that stands on the platform or beside the track hangs off `P`; nothing may assume 2.2 any more. `bayFloor` is 1.67 m below it, `channel` the bottom of the trough under the station's track.
+- **Track.** The crest stays where it was (`holdStartX`), `liftA` is solved for it (43.2 degrees), `brakeY` goes up with the station. In `course.js`, `reach` keeps the published length, a bump of 1.35 m moves the stretch past the bay's roof outward and `turn` takes the twist out that this adds (without it the rails reach the brakes 3.7 degrees out of level). Change one and solve the other two again. `supports.js` moved with the track. A test keeps the train clear of the bay's roof.
+- **Stairs.** `stairs.js` (new, DOM-free) has every flight and landing: the queue's, the way out, the bay's outside steps; `onStairs` gives the height underfoot. `view.js` draws them with `flight()`, `platform.js`, `queue.js` and `walk.js` route over them. The lift's own steps are in `footway.js`, for any angle.
+- **Below the deck.** The slab is a slab now, on steel posts and joists, with the electrical room's block walls at grade under the booth. `bay.js` has two floors: the work floor beside the storage track and an outer one at deck height. The transfer runway stands on braced posts.
+- **Booth light.** `s.boothLight`; `boothLight` in `view.js` is the fixture, the switch and `shady`, the booth's own copies of its materials: the sky's light is global in three.js, so an `aoMap` of one black pixel lets `aoMapIntensity` hold most of it back in there, more at night. `panel.js` lists its own sheet metal in `own` and lifts that for its studio picture. Click the switch from anywhere in the booth, or **F** beside it (`byLight` in `main.js`); at the desk F stays what it was.
+- **Checks.** All test files, an hour's soak with four and two attendants, both evacuations, and the simulated headset.
+
+## Earlier session — Iron Menace: a VR headset, the load side's corners
 
 From the player: the same game in their HP Reverb G2 (Windows, SteamVR, the Oasis driver), the headset only for looking and the keyboard for everything, nothing rebuilt; a photograph of the front corner of the load side; the check screen's seats go blank when dispatch is pressed.
 

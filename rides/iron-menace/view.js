@@ -35,9 +35,10 @@ import {everybody} from '../../engine/appearance.js'
 import {headset,headsetContext} from '../../engine/headset.js'
 import {makeWallPanel,panelAt,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd,liftFoot} from './track.js'
+import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station,levelAt} from './platform.js'
+import {stairs,channel} from './stairs.js'
 import {floorParts} from './sim.js'
 import {yard} from './queue.js'
 import {makePanel} from './panel.js'
@@ -104,6 +105,8 @@ export function view(canvas){
  const vr=headset(renderer,scene),lod={get level(){return vr.on?Math.min(3,1+vr.level):post.level}}
 
  let boothLamp=null
+ // The booth's light and its switch, under the sill beside the door.
+ const boothLight={at:new T.Vector3(booth.x0+.061,P+.84,booth.door.z0-.13),hit:{kind:'light',label:''},shady:new Map()}
  // ---- Materials and primitives.
  const paint={scale:.9,amount:.06,streak:.2,rough:.12,grime:[.45,.4,.34]}
  const mats=new Map()
@@ -253,8 +256,9 @@ export function view(canvas){
   slab(104.5,118,-5.4,5.2,.012,under(worldMapped(new T.MeshStandardMaterial({map:chipTex,roughness:1}),2),2.5))}
  under(paving,2);under(gravel,1)
  slab(startX-8,-14,-4,4,.02,gravel);slab(11,44,-3.4,3.4,.02,gravel)
- slab(yard.far-8,building.x0,-18,-9.4)              // queue yard and the entry stairs
- slab(11.3,14.4,5.2,24)                             // exit path from the exit stairs
+ slab(yard.far-8,building.x0,-18,-7.5);slab(-14.4,-3.6,-9.5,-3.3)  // queue yard and the entry stairs
+ slab(10.6,17.6,5,24)                               // exit path from the exit stairs, in front of the bay
+ slab(7,10.7,18.1,19.2);slab(7.5,10.7,3.2,7)         // to the bay's steps and to the electrical room
  slab(-60,-34,-18,-4.4)                             // plaza in front of the entrance
  slab(60,127,8.4,11.6,.014,redGravel)               // the service road beside the run-out
  slab(58,114,-24,-18.4,.012,under(worldMapped(new T.MeshStandardMaterial({map:pavingTexture('#8f8b84'),color:0xb4b0aa,roughness:.92}),2.4),2))                             // the park's path past the sign
@@ -333,6 +337,7 @@ export function view(canvas){
  const paneOut=new T.MeshStandardMaterial({map:panePaint,color:0xb9bcc0,roughness:.3,metalness:.1,emissive:0xffffff,emissiveMap:panePaint,emissiveIntensity:.06})
  const sashM=M(0x3b1f1b,.6,.25,null),boardM=M(0x5c5540,.85,.05,null)
  const corrM=worldMapped(new T.MeshStandardMaterial({map:rustWhite,roughness:.72,metalness:.2}),2.1)
+ const greySheet=canvasTex(128,128,(c,w,h)=>{for(let x=0;x<w;x++){const v=(.5+.5*Math.sin(x/w*pi*2*8))*40;c.fillStyle=`rgb(${128+v|0},${132+v|0},${134+v|0})`;c.fillRect(x,0,1,h)}for(let i=0;i<120;i++){c.fillStyle=`rgba(70,72,72,${.03+rnd()*.06})`;c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,6+rnd()*40)}},true)
  const greenM=worldMapped(new T.MeshStandardMaterial({map:greenCorr,roughness:.6,metalness:.3}),1.5)
  const rustM=worldMapped(new T.MeshStandardMaterial({map:rustRoof,roughness:.8,metalness:.2}),2.1)
  // Wall builders: a wall in the plane x=const (along z) or z=const (along
@@ -388,25 +393,42 @@ export function view(canvas){
  }
  {
   const g=stationGroup,deckTop=P
-  // Platforms either side of the track channel on a block plinth. The
-  // platform edges are .92 m from the centre, so the two outer seats each
-  // side stand over the concrete and the middle three over the channel.
+  // Platforms either side of the track channel, a story up on dark red steel
+  // with only the electrical room under them (f60X7NhdKTY). The platform
+  // edges are .92 m from the centre, so the two outer seats each side stand
+  // over the concrete and the middle three over the channel.
   const slabAt=(x0,x1,z0,z1)=>{
-   const o=new T.Mesh(new T.BoxGeometry(x1-x0,.3,z1-z0),painted);o.position.set((x0+x1)/2,deckTop-.15,(z0+z1)/2);o.receiveShadow=true;g.add(o)
-   if(z1===-pit)z1=-pitLow;if(z0===pit)z0=pitLow
-   B(g,plinth,(x0+x1)/2,(deckTop-.3)/2,(z0+z1)/2,x1-x0,deckTop-.3,z1-z0)
+   const o=new T.Mesh(new T.BoxGeometry(x1-x0,.3,z1-z0),painted);o.position.set((x0+x1)/2,deckTop-.15,(z0+z1)/2);o.castShadow=o.receiveShadow=true;g.add(o)
   }
-  // Over the electrical room (cabinets.js) only the slab goes on, thinner.
-  const R=room,thin=(x0,x1)=>{const o=new T.Mesh(new T.BoxGeometry(x1-x0,deckTop-R.ceil,R.z1-R.z0),painted);o.position.set((x0+x1)/2,(deckTop+R.ceil)/2,(R.z0+R.z1)/2);o.castShadow=o.receiveShadow=true;g.add(o)}
-  slabAt(sx0,sx1,sz0,-pit);slabAt(sx0,R.x0,pit,sz1);slabAt(R.x0,sx1,pit,R.z0);slabAt(R.x0,sx1,R.z1,sz1);thin(R.x0,sx1)
+  slabAt(sx0,sx1,sz0,-pit);slabAt(sx0,sx1,pit,sz1)
   // In front on the exit side: the booth's floor and the exit landing.
+  const R=room,xe=station.stairs.exit.top[0];slabAt(sx1,xe,R.z0-.1,sz1)
+  // The electrical room's own block walls and roof, at grade under the booth.
   {
-   const x=station.stairs.exit.top[0],d=R.door,head=1.92
-   slabAt(sx1,x,R.z0-.1,R.z0);slabAt(sx1,x,R.z1,sz1);thin(sx1,x)
-   // The block wall round the room's door, and the edge of the slab over it.
-   for(const [a,b] of [[R.z0,d.z0],[d.z1,R.z1]])B(g,plinth,(R.x1+x)/2,(deckTop-.3)/2,(a+b)/2,x-R.x1,deckTop-.3,b-a)
-   const edge=new T.Mesh(new T.BoxGeometry(x-R.x1,R.ceil-head,R.z1-R.z0),painted);edge.position.set((R.x1+x)/2,(R.ceil+head)/2,(R.z0+R.z1)/2);g.add(edge)
-   for(const [a,b] of [[R.z0,d.z0],[d.z1,R.z1]])B(g,plinth,(R.x1+x)/2,(head+deckTop-.3)/2,(a+b)/2,x-R.x1-.002,head-deckTop+.3,b-a)
+   const d=R.door,head=1.92,top=R.ceil+.16,bw=(x0,x1,z0,z1,y0=0)=>B(g,plinth,(x0+x1)/2,(y0+top)/2,(z0+z1)/2,x1-x0,top-y0,z1-z0)
+   bw(R.x0-.12,R.wall,R.z0-.12,R.z0);bw(R.x0-.12,R.wall,R.z1,R.z1+.12);bw(R.x0-.12,R.x0,R.z0,R.z1)
+   bw(R.x1,R.wall,R.z0,d.z0);bw(R.x1,R.wall,d.z1,R.z1);bw(R.x1,R.wall,d.z0,d.z1,head)
+   B(g,plinth,(R.x0+R.wall)/2,R.ceil+.09,(R.z0+R.z1)/2,R.wall-R.x0+.5,.16,R.z1-R.z0+.5)
+  }
+  // The steel: posts on footings, a beam along each row of them, joists under
+  // the slab, braces in the outer bays.
+  {
+   const under=new T.Group();g.add(under)
+   const foot=M(0xb9b4aa,.9,0,null),beamY=deckTop-.3
+   const post=(x,z,top=beamY,m=steelRed)=>{B(under,m,x,top/2,z,.2,top,.2);B(under,foot,x,.12,z,.7,.24,.7);B(under,charcoal,x,.26,z,.36,.03,.36)}
+   const xs=[sx0+.2,.45,sx1-.2],rows=[sz0+.15,-5.9,-3.1,-pitLow-.2,pitLow+.2,3.12,R.z1+.3,sz1-.1]
+   for(const z of rows){
+    const far=z>3&&z<6.5?xe-.12:sx1
+    B(under,steelRed,(sx0+far)/2,beamY-.2,z,far-sx0,.4,.18)
+    for(const x of [...xs,...(far>sx1?[far]:[])])post(x,z,beamY-.38)
+   }
+   for(let x=sx0+.2;x<=sx1;x+=1.24)for(const [a,b] of [[sz0,-pit],[pit,sz1]])B(under,steelRed,x,beamY-.11,(a+b)/2,.12,.22,b-a)
+   for(const x of [sx1+.9,sx1+1.9,xe-.12])B(under,steelRed,x,beamY-.11,(R.z0+sz1)/2,.12,.22,sz1-R.z0)
+   for(const x of [xs[0],xs[2]])for(const [a,b] of [[rows[0],rows[1]],[rows[1],rows[2]]]){beam(under,steelRed,[x,.4,a],[x,beamY-.45,b],.1,.1);beam(under,steelRed,[x,.4,b],[x,beamY-.45,a],.1,.1)}
+   for(const z of [rows[0]])for(let i=0;i<2;i++){beam(under,steelRed,[xs[i],.4,z],[xs[i+1],beamY-.45,z],.1,.1);beam(under,steelRed,[xs[i+1],.4,z],[xs[i],beamY-.45,z],.1,.1)}
+   // Under the channel and the front decks.
+   for(const x of [sx0+.4,.45,sx1-.4]){B(under,charcoal,x,channel-.14,0,.2,.28,2*pitLow+.7)}
+   for(const x of [sx1+1.4,sx1+3.6,sx1+6]){B(under,charcoal,x,channel-.14,0,.2,.28,2*pitWall+.3);for(const z of [-pitWall+.1,pitWall-.1])post(x,z,channel-.28,charcoal)}
   }
   worldMapped(deck,1.2)
   // Along both sides of the channel a band of worn steel plate with a dark
@@ -422,18 +444,20 @@ export function view(canvas){
    // Round covers and patched anchor holes in the slab.
    for(const [x,z] of [[2.35,2.6],[2.36,1.86],[3.34,1.86],[3.34,2.6]]){const o=new T.Mesh(new T.CylinderGeometry(.13,.13,.006,24),bareSteel);o.position.set(x,deckTop+.002,side*z);o.receiveShadow=true;g.add(o)}
   }
-  B(g,0x4a4844,mx,.05,0,slen,.1,pitLow*2)
+  // The channel under the train: a trough of its own between the platforms.
+  B(g,0x4a4844,mx,channel+.05,0,slen,.1,pitLow*2+.24)
+  for(const side of [-1,1])B(g,plinth,mx,(channel+deckTop-.3)/2,side*(pitLow+.06),slen,deckTop-.3-channel,.12)
   // The pit goes on under the front decks to the foot of the lift: stained
   // concrete with a trench drain, pipes along its walls (the front-row videos).
   {
-   const pitM=M(0x2b2826,.95,.02),x0=sx1-.02,x1=liftFoot+.6,l=x1-x0,m=(x0+x1)/2
-   B(g,pitM,m,.05,0,l,.1,pitWall*2+.1)
+   const pitM=M(0x2b2826,.95,.02),x0=sx1-.02,x1=11.5,l=x1-x0,m=(x0+x1)/2
+   B(g,pitM,m,channel+.05,0,l,.1,pitWall*2+.1);B(g,pitM,x1,channel+.3,0,.12,.6,pitWall*2+.1)
    for(const side of [-1,1]){
-    B(g,pitM,m,.55,side*(pitWall+.02),l,1.1,.12)
-    beam(g,M(0x54504b,.6,.4,null),[x0,.62,side*(pitWall-.1)],[x1,.62,side*(pitWall-.1)],.07,.07,{round:true})
-    beam(g,M(0x8a5a2a,.6,.4,null),[x0,.8,side*(pitWall-.09)],[x1,.8,side*(pitWall-.09)],.04,.04,{round:true})
+    B(g,pitM,m,channel+.55,side*(pitWall+.02),l,1.1,.12)
+    beam(g,M(0x54504b,.6,.4,null),[x0,channel+.62,side*(pitWall-.1)],[x1,channel+.62,side*(pitWall-.1)],.07,.07,{round:true})
+    beam(g,M(0x8a5a2a,.6,.4,null),[x0,channel+.8,side*(pitWall-.09)],[x1,channel+.8,side*(pitWall-.09)],.04,.04,{round:true})
    }
-   B(g,0x141210,m,.105,.75,l,.006,.22,{shadow:false})
+   B(g,0x141210,m,channel+.105,.75,l,.006,.22,{shadow:false})
   }
   // Red LED bars under both platform edges light the channel (both videos).
   {
@@ -528,23 +552,24 @@ export function view(canvas){
   for(const z of [loadWall-.02,-7.85])B(g,fascia,sx1,(deckTop+head)/2,z,.14,head-deckTop,.14)
   {const rl=M(0x6b4a30,.8,.05,null);for(const h of [.5,1.02])beam(g,rl,[sx1,deckTop+h,sz0+.1],[sx1,deckTop+h,loadWall],.06,.08)}
   wall(g,false,line,openA,sz1,head+.2,eave)
-  // Under the deck, boards to the ground either side of the channel.
-  // (On the lift side it leaves out the electrical room.)
-  for(const x of [sx0,sx1])for(const [a,b] of x===sx0?[[sz0,-pitLow],[pitLow,sz1]]:[[sz0,-pitLow],[pitLow,room.z0],[room.z1,sz1]])wall(g,false,x,a,b,0,deckTop-(x===sx0?.32:0),[],x===sx0?corrM:wood)
+  // Under the deck it is open but for a skirt of boards and some weathered
+  // sheets beside the channel (f60X7NhdKTY).
+  for(const [a,b] of [[sz0,-pitLow],[pitLow,sz1]])wall(g,false,sx1,a,b,deckTop-.62,deckTop,[],wood)
+  wall(g,false,sx0,-2.9,-pitLow-.1,1.2,deckTop-.4,[],corrM);wall(g,false,sx1,-pitWall-.6,-pitLow,channel-.3,deckTop-.6,[],wood);wall(g,false,sx1,pitLow,pitWall+.6,channel-.3,deckTop-.6,[],wood)
   for(const [a,b] of [[sz0,-pit],[pit,sz1]])B(g,steelRed,sx0-.02,deckTop-.24,(a+b)/2,.2,.3,b-a)
   // The load side's outer wall: boards to rail height, open above to the
   // header, the gable over it.
-  wall(g,true,sz0,sx0,sx1,0,eave,[{a0:sx0+.25,a1:sx1-.25,y0:deckTop+1.05,y1:deckTop+2.4}])
+  wall(g,true,sz0,sx0,sx1,deckTop-.9,eave,[{a0:sx0+.25,a1:sx1-.25,y0:deckTop+1.05,y1:deckTop+2.4}])
   for(let x=sx0+2.4;x<sx1-1;x+=2.4)B(g,fascia,x,deckTop+1.72,sz0,.14,1.36,.14)
   gable(g,wood,sz0,sx0,sx1,eave,ridge)
   // The exit wall is the maintenance bay's own (the player): green corrugated
   // back from the red column at the lift end, bare rusty sheet ahead of it,
   // running on behind the booth and along the steps; two red braces come down
   // it to a channel by the big black pipe (WCkLjKc522o, the player's pictures).
-  wall(g,true,sz1,bay.x0,bay.x1,0,bay.eave,[],corrM,.16)
+  wall(g,true,sz1,bay.x0,bay.x1,deckTop-2.1,bay.eave,[],corrM,.16)
   gable(g,wood,sz1,sx0,sx1,eave,ridge)
   wall(g,true,wz,sx0+.06,3.4,deckTop,eave,[],greenM,.02);gable(g,greenM,wz-.045,sx0,sx1,eave,ridge)
-  wall(g,true,wz,3.4,bay.x1,deckTop-.3,bay.eave,[],rustM,.02);wall(g,true,sz1,bay.x1,station.stairs.exit.foot[0]+.1,0,bay.eave,[],rustM,.12)
+  wall(g,true,wz,3.4,bay.x1,deckTop-.3,bay.eave,[],rustM,.02);wall(g,true,sz1,bay.x1,bay.x1+.95,deckTop-2.1,bay.eave,[],rustM,.12)
   beam(g,steelRed,[3.25,deckTop+3.05,wz-.06],[.62,deckTop+.14,wz-.06],.12,.08)
   beam(g,steelRed,[-2.95,deckTop+3.05,wz-.06],[-.05,deckTop+.14,wz-.06],.12,.08)
   B(g,steelRed,.29,deckTop+.08,wz-.05,1,.14,.1)
@@ -876,11 +901,22 @@ export function view(canvas){
   // A roof over the booth and the exit landing beside it.
   B(g,brown,(x0+station.stairs.exit.top[0])/2+.05,P+h+.06,(z0+sz1)/2-.25,station.stairs.exit.top[0]-x0+.5,.12,sz1-z0+.7)
   B(g,0x2f2f2f,(x0+station.stairs.exit.top[0])/2+.05,P+h+.2,(z0+sz1)/2-.25,station.stairs.exit.top[0]-x0+.6,.16,sz1-z0+.8)
-  // Caged amber lamps hang inside along the back window (the videos); on the
-  // wall below it the extinguisher and a framed notice.
+  // One plain overhead light (the player), a shallow diffuser on the ceiling,
+  // and its switch on the wall by the door, on the side the door opens.
   {
-   const amber=new T.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb040,emissiveIntensity:1.7})
-   for(const x of [x0+.5,joint,x1-.5]){const l=new T.Mesh(new T.CapsuleGeometry(.045,.1,4,10),amber);l.position.set(x,P+2.1,z1-.34);g.add(l);B(g,charcoal,x,P+2.21,z1-.34,.12,.04,.12);beam(g,charcoal,[x,P+2.2,z1-.34],[x,P+h,z1-.34],.014,.014)}
+   const x=(x0+x1)/2,z=(z0+z1)/2+.1,white=M(0xe6e6e0,.5,.1,null)
+   boothLight.glow=new T.MeshStandardMaterial({color:0xf2f1ea,emissive:0xfff3dc,emissiveIntensity:1,roughness:.5})
+   B(g,0xb9b8ae,x,P+h-.006,(z0+z1)/2,x1-x0-.12,.012,z1-z0-.12,{shadow:false});B(g,white,x,P+h-.024,z,1.26,.024,.2);const o=new T.Mesh(new RoundedBoxGeometry(1.22,.055,.17,3,.022),boothLight.glow);o.position.set(x,P+h-.045,z);o.userData.keep=true;g.add(o)
+   for(const s of [-1,1])B(g,white,x+s*.62,P+h-.045,z,.014,.062,.18)
+   const sw=boothLight.at,plate=new T.Group();plate.position.set(sw.x,sw.y,sw.z);g.add(plate)
+   const face=new T.Mesh(new RoundedBoxGeometry(.007,.115,.072,2,.003),M(0xf0eee6,.35,.05,null));face.position.x=.0035;plate.add(face)
+   B(plate,0x2a2b2c,.0075,0,0,.0012,.028,.013,{shadow:false});for(const y of [-.03,.03])B(plate,0xb9bcbe,.0075,y,0,.0016,.006,.006,{shadow:false})
+   beam(g,M(0xc3c6c6,.45,.6,null),[sw.x+.004,sw.y+.055,sw.z],[sw.x+.004,P+1,sw.z],.016,.016,{round:true})
+   const lever=boothLight.lever=new T.Group();lever.position.x=.006;lever.userData.keep=true;plate.add(lever);const t=new T.Mesh(new RoundedBoxGeometry(.022,.0105,.0095,2,.003),M(0xf4f2ea,.3,.05,null));t.position.x=.009;lever.add(t)
+   boothLight.plate=plate
+  }
+  // On the wall below the back window the extinguisher and a framed notice.
+  {
    const red=M(0xb3141a,.35,.1,null),ex=new T.Mesh(new T.CapsuleGeometry(.062,.3,6,18),red);ex.position.set(x0+.3,P+.46,z1-.15);ex.castShadow=true;g.add(ex);B(g,charcoal,x0+.3,P+.7,z1-.15,.045,.07,.09);B(g,0xd8d6cc,x0+.3,P+.5,z1-.086,.08,.12,.004)
    B(g,0x232527,x0+.62,P+.7,z1-.07,.25,.32,.014);B(g,0xf0eee6,x0+.62,P+.7,z1-.079,.21,.28,.004)
   }
@@ -937,8 +973,20 @@ export function view(canvas){
   }
   top.add(panel.mount);panel.mount.scale.setScalar(.001);top.updateWorldMatrix(true,true);panel.settle()
   g.userData.consoleTop=top;top.userData.keep=true
-  cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam})
-  const lamp=boothLamp=new T.PointLight(0xfff1d8,2.4,5,1.5);lamp.position.set((x0+x1)/2,P+2.5,(z0+z1)/2);g.add(lamp);boothLamp.userData.home=lamp.position.clone()
+  cctv=boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,more:[{g:boothLight.plate,hit:boothLight.hit,r:.09,up:0}]})
+  const lamp=boothLamp=new T.PointLight(0xfff3e2,1,5,1.5);lamp.position.set((x0+x1)/2,P+2.36,(z0+z1)/2+.1);g.add(lamp);boothLamp.userData.home=lamp.position.clone()
+  // The sky's light reaches everything in the scene alike; under this roof
+  // only part of it does.
+  {
+   const px=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);px.needsUpdate=true
+   const shady=boothLight.shady,dim=m=>{
+    if(!m.isMeshStandardMaterial||m.transparent||m===boothLight.glow||m.emissiveMap||lanterns.includes(m))return m
+    let c=shady.get(m);if(!c){c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.aoMap=px;shady.set(m,c)}
+    return c
+   }
+   g.traverse(o=>{for(let q=o;q;q=q.parent)if(q===panel.mount||q===cctv.head||q===status)return;if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(dim):dim(o.material)})
+   for(const m of panel.own){m.aoMap=px;shady.set(m,m)}
+  }
  }
  // ---- The front of the platform (the player; Wikipedia, Dive Coaster): a
  // two-leaf gate across the track in front of the front row, and between
@@ -1115,34 +1163,71 @@ export function view(canvas){
   drawCheck(checkScreen.canvas.getContext('2d'),checkScreen.canvas.width,checkScreen.canvas.height,s)
   checkScreen.tex.needsUpdate=true
  }
- // Stairs: the queue up the rear load corner, the exit down from the
- // landing at the lift end.
+ // ---- Stairs (stairs.js): the queue's up to the rear load corner, the
+ // exit's down behind the booth.
+ // One flight: treads over stringers, posts and rails either side. pickets:
+ // upright bars under the rail; plank: boarded sides; mid: a rail in the middle.
+ function flight(g,q,{tread,stringer,rail,riserM=null,pickets=false,plank=null,mid=false,sides=[-1,1],bulbs=null}){
+  const L=(q.n-1)*q.g,at=(a,b,y)=>[q.x+q.dx*a-q.dz*b,y,q.z+q.dz*a+q.dx*b],nose=a=>q.y+q.h*(a/q.g+1),w=q.w/2
+  const slab=(m,a,y,l,h,d,o)=>{const p=at(a,0,y);return B(g,m,p[0],p[1],p[2],q.dx?l:d,h,q.dx?d:l,o)}
+  for(let i=1;i<q.n;i++)slab(tread,(i-.5)*q.g+.01,q.y+i*q.h-.02,q.g+.03,.04,q.w-.08)
+  if(riserM)for(let i=0;i<q.n;i++)slab(riserM,i*q.g+.025,q.y+(i+.5)*q.h-.02,.012,q.h-.03,q.w-.08,{shadow:false})
+  for(const s of [-1,1])beam(g,stringer,at(-.12,s*(w-.02),Math.max(q.y-.02,nose(-.12)-.32)),at(L+.04,s*(w-.02),nose(L)-.2),.05,.27)
+  for(const s of mid?[...sides,0]:sides){
+   const b=s*(w-.02),n=Math.max(1,Math.round(L/1.15))
+   for(let k=0;k<=n;k++){const c=L*k/n;beam(g,rail,at(c,b,nose(c)-.25),at(c,b,nose(c)+.96),.05,.05)}
+   for(const h of plank?[.96]:pickets?[.1,.96]:[.48,.96])beam(g,rail,at(0,b,nose(0)+h),at(L,b,nose(L)+h),h>.9?.06:.04,h>.9?.06:.04,{round:true})
+   if(pickets)for(let c=.14;c<L;c+=.14)beam(g,rail,at(c,b,nose(c)+.1),at(c,b,nose(c)+.94),.016,.016)
+   if(plank)for(const [h,t] of [[.17,.3],[.48,.3],[.79,.3]])beam(g,plank,at(-.02,b-s*.035,nose(0)+h),at(L+.02,b-s*.035,nose(L)+h),.03,t)
+   if(bulbs&&s)for(let k=0;k<=q.n;k++){const c=L*k/q.n,o=new T.Mesh(bulbs[0],bulbs[1]);o.position.set(...at(c,b,nose(c)+1.02+.22*Math.abs(Math.cos(k*pi/6))));g.add(o)}
+  }
+ }
  {
   const g=new T.Group();world.add(g)
-  const railM=M(0x7a1712,.45,.4),woodRail=M(0x86684a,.85,.02,null)
-  const stringBulb=new T.SphereGeometry(.035,8,6),stringM=new T.MeshStandardMaterial({color:0xfff0c8,emissive:0xffc060,emissiveIntensity:2.4})
-  for(const st of [station.stairs.load,station.stairs.exit]){
-   const [tx,tz]=st.top,[fx]=st.foot,n=13,w=st===station.stairs.load?.92:1.1
-   for(let i=0;i<n;i++){const f=i/n,x=fx+(tx-fx)*f;B(g,deck,x+(tx-fx)/n/2,P*(i+1)/n-.04,tz,Math.abs(tx-fx)/n+.02,.08,w)}
-   const load=st===station.stairs.load
-   // The queue stairs have wooden rails hung with string lights (J1QJ0syxH4E sd3).
-   if(load)for(const side of [-1,1]){
-    const z=tz+side*(w/2+.06)
-    for(let k=0;k<=6;k++){const f=k/6,x=fx+(tx-fx)*f;beam(g,woodRail,[x,P*f,z],[x,P*f+1.15,z],.09,.09)}
-    const n2=24
-    for(let k=0;k<=n2;k++){const f=k/n2,sag=.12*Math.sin((f*6%1)*pi);const b=new T.Mesh(stringBulb,stringM);b.position.set(fx+(tx-fx)*f,P*f+1.3-sag,z);g.add(b)}
-   }
-   for(const side of [-1,1]){
-    beam(g,load?woodRail:railM,[fx,1,tz+side*(w/2+.04)],[tx,P+1,tz+side*(w/2+.04)],load?.08:.05,load?.1:.05,{round:!load})
-    beam(g,charcoal,[fx,.1,tz+side*(w/2-.05)],[tx,P-.05,tz+side*(w/2-.05)],.08,.22)
-    for(const f of [.33,.66])beam(g,charcoal,[fx+(tx-fx)*f,0,tz+side*(w/2-.05)],[fx+(tx-fx)*f,P*f-.1,tz+side*(w/2-.05)],.1,.1)
+  const railRed=M(0x7a2a24,.55,.3,null),tread=M(0x8f918c,.75,.3,null),dark=M(0x242322,.9,.1,null),galv=M(0xa3a8aa,.45,.6,null),concrete=M(0xb9b4aa,.9,0,null)
+  const bulbs=[new T.SphereGeometry(.035,8,6),new T.MeshStandardMaterial({color:0xfff0c8,emissive:0xffc060,emissiveIntensity:2.4})]
+  const {load,exit}=stairs,[low,high]=load.flights,[mid,top]=load.landings
+  // The queue's: two lanes on red steel up to the landing under the rear
+  // window, then away from the track between boarded sides.
+  flight(g,low,{tread,stringer:steelRed,rail:railRed,riserM:dark,mid:true,bulbs})
+  flight(g,high,{tread,stringer:steelRed,rail:railRed,riserM:dark,plank:wood})
+  // A floor on beams and posts; rails along the open edges [x0,z0,x1,z1].
+  const floor=(l,rails,posts)=>{
+   const mx=(l.x0+l.x1)/2,mz=(l.z0+l.z1)/2;B(g,deck,mx,l.y-.03,mz,l.x1-l.x0,.06,l.z1-l.z0)
+   for(const z of [l.z0+.05,l.z1-.05])B(g,steelRed,mx,l.y-.19,z,l.x1-l.x0,.26,.1);for(const x of [l.x0+.05,l.x1-.05])B(g,steelRed,x,l.y-.19,mz,.1,.26,l.z1-l.z0)
+   for(const [x,z] of posts){B(g,steelRed,x,(l.y-.3)/2,z,.14,l.y-.3,.14);B(g,concrete,x,.07,z,.5,.14,.5)}
+   for(const [x0,z0,x1,z1,m] of rails){
+    const len=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(len/1.2))
+    for(let k=0;k<=n;k++)beam(g,railRed,[x0+(x1-x0)*k/n,l.y-.2,z0+(z1-z0)*k/n],[x0+(x1-x0)*k/n,l.y+1.07,z0+(z1-z0)*k/n],.05,.05)
+    for(const h of m?[1.07]:[.12,1.07])beam(g,railRed,[x0,l.y+h,z0],[x1,l.y+h,z1],.06,.06,{round:true})
+    if(m)for(const h of [.2,.52,.84])beam(g,m,[x0,l.y+h,z0],[x1,l.y+h,z1],.03,.3)
+    else for(let c=.14;c<len;c+=.14)beam(g,railRed,[x0+(x1-x0)*c/len,l.y+.12,z0+(z1-z0)*c/len],[x0+(x1-x0)*c/len,l.y+1.05,z0+(z1-z0)*c/len],.016,.016)
    }
   }
+  const hx=high.x-high.w/2
+  floor(mid,[[mid.x0+.04,mid.z1-.04,mid.x1-.04,mid.z1-.04]],[[mid.x0+.1,mid.z1-.1],[mid.x0+.1,mid.z0+.1],[mid.x1-.12,mid.z1-.1],[mid.x1-.12,mid.z0+.1]])
+  floor(top,[[top.x0+.04,top.z0+.05,top.x0+.04,top.z1-.04,wood],[top.x0+.04,top.z0+.05,top.x1,top.z0+.05,wood],[top.x0+.04,top.z1-.04,hx,top.z1-.04,wood]],[[top.x0+.1,top.z0+.1],[top.x0+.1,top.z1-.1],[top.x1-.12,top.z0+.1]])
+  B(g,concrete,low.x-.5,.02,low.z,1.3,.05,low.w+.5)
+  // White-shaded lamps on goosenecks by the foot of the stairs (4:35).
+  const black=M(0x1b1a1a,.6,.3,null),shade=new T.CylinderGeometry(.05,.2,.13,18,1,true),white=new T.MeshStandardMaterial({color:0xf2f0ea,roughness:.5,side:T.DoubleSide})
+  for(const [x,z,s] of [[-12.6,-6.9,1],[-11,-3.55,-1],[-7.4,-6.5,-1],[-13.6,-3.9,1]]){
+   beam(g,black,[x,0,z],[x,3.5,z],.08,.08,{round:true});B(g,black,x,.25,z,.18,.5,.18)
+   const c=new T.CatmullRomCurve3([[0,3.5],[.05,3.8],[.3,3.98],[.55,3.86],[.6,3.7]].map(([a,y])=>new T.Vector3(x,y,z+s*a)));g.add(new T.Mesh(new T.TubeGeometry(c,14,.022,6),black))
+   const o=new T.Mesh(shade,white);o.position.set(x,3.64,z+s*.6);g.add(o);const l=new T.Mesh(bulbs[0],bulbs[1]);l.position.set(x,3.59,z+s*.6);g.add(l)
+  }
+  // The exit's: one long run between picket rails, a grey sheet wall along
+  // it on the side of the lift (4:09).
+  for(const q of exit.flights)flight(g,q,{tread,stringer:galv,rail:railRed,riserM:dark,pickets:true})
+  for(const l of exit.landings)floor(l,[[l.x0,l.z0+.03,l.x1,l.z0+.03],[l.x0,l.z1-.03,l.x1,l.z1-.03]],[[l.x0+.08,l.z0+.08],[l.x0+.08,l.z1-.08],[l.x1-.08,l.z0+.08],[l.x1-.08,l.z1-.08]])
+  {const f=exit.flights[0],x0=f.x-19*f.g+.3,x1=x0+4.9,sheet=worldMapped(new T.MeshStandardMaterial({map:greySheet,roughness:.5,metalness:.45}),1.6)
+   wall(g,true,exit.landings[0].z0-.09,x0,x1,1.1,P+1.25,[],sheet,.05);for(const x of [x0,(x0+x1)/2,x1])B(g,steelRed,x,(P+1.3)/2,exit.landings[0].z0-.15,.1,P+1.3,.08)}
+  B(g,concrete,exit.flights[1].x+.45,.02,6.35,1.2,.05,1.5)
+  batch(g)
  }
 
  // ---- The maintenance bay beside the station on the exit side (the larger
  // part of the footprint; a wall between them): bay.js.
- const shop=maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rustRoof,rustWhite,wall,wood,fascia,ceilM,steelRed,charcoal,deck,tw})
+ const shop=maintenanceBay({world,M,B,beam,batch,canvasTex,bay,storageZ,rustRoof,rustWhite,wall,wood,fascia,ceilM,steelRed,charcoal,deck,tw,flight})
 
  // ---- Theming and the queue.
  {
@@ -1154,15 +1239,19 @@ export function view(canvas){
   const stack=new T.Mesh(new T.CylinderGeometry(.36,.46,17,20),M(0x1c1c1d,.7,.4));stack.position.set(sk[0],8.5,sk[1]);stack.castShadow=true;g.add(stack)
   for(const y of [3,7,11,15]){const band=new T.Mesh(new T.CylinderGeometry(.49-y*.0065,.49-y*.0065,.14,20),M(0x2b2b2c,.6,.6));band.position.set(sk[0],y,sk[1]);g.add(band)}
   B(g,0x5b3a2c,sk[0],.6,sk[1],1.4,1.2,1.4)
-  const tk=[-8,-6.3]
-  const tank=new T.Mesh(new T.CapsuleGeometry(.62,1.7,8,24),M(0xe8e9e6,.4,.3));tank.position.set(tk[0],1.85,tk[1]);tank.castShadow=true;g.add(tank)
-  for(const a of [0,2.1,4.2])beam(g,charcoal,[tk[0]+Math.cos(a)*.55,0,tk[1]+Math.sin(a)*.55],[tk[0]+Math.cos(a)*.48,.9,tk[1]+Math.sin(a)*.48],.07,.07)
+  const tk=[-6.4,-10.35]
+  const tank=new T.Mesh(new T.CapsuleGeometry(.72,3.6,8,24),M(0xe8e9e6,.4,.3));tank.position.set(tk[0],3.2,tk[1]);tank.castShadow=true;g.add(tank)
+  for(const a of [0,2.1,4.2])beam(g,charcoal,[tk[0]+Math.cos(a)*.65,0,tk[1]+Math.sin(a)*.65],[tk[0]+Math.cos(a)*.58,1.4,tk[1]+Math.sin(a)*.58],.07,.07)
   // Queue switchbacks: dark pipe rails either side of each run.
   const rail=M(0x2a2523,.5,.5,null),{near,far,top,width,runs}=yard
   for(let i=0;i<=runs;i++){
    const z=top+width/2-i*width
-   for(const h of [.45,.95])beam(g,rail,[far-.6,h,z],[near+.6,h,z],.045,.045,{round:true})
-   for(let x=far;x<=near;x+=2.4)beam(g,rail,[x,0,z],[x,1,z],.06,.06,{round:true})
+   // Open where the line turns into the next run, and where it leaves for the
+   // stairs; closed across the outside of each turn.
+   const gap=i>=runs?0:i%2?1:-1,a=far-.6+(gap>0?1.3:0),b=near+.6-(gap<0?1.3:0),n=Math.round((b-a)/2.4)
+   for(const h of [.45,.95])beam(g,rail,[a,h,z],[b,h,z],.045,.045,{round:true})
+   for(let k=0;k<=n;k++){const x=a+(b-a)*k/n;beam(g,rail,[x,0,z],[x,1,z],.06,.06,{round:true})}
+   if(gap){const x=gap>0?far-.6:near+.6;for(const h of [.45,.95])beam(g,rail,[x,h,z+(i?width:0)],[x,h,z-width],.045,.045,{round:true})}
   }
   // The brick entrance sign and the McTavish Steel arch over the entry.
   const brick=canvasTex(256,128,(c,w,h)=>{c.fillStyle='#5b2a1e';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=16)for(let x=(y/16%2)*16;x<w;x+=32){const v=120+rnd()*60|0;c.fillStyle=`rgb(${v},${v*.42|0},${v*.3|0})`;c.fillRect(x+1,y+1,30,14)}},true)
@@ -1305,7 +1394,7 @@ export function view(canvas){
   if(vr.on)vr.follow(cam,mode==='pov'&&!debugCam.free?seatQ:null)
   // The eye opens up under the station roof, as the cameras do.
   {
-   const c=cam.position,d=Math.max(building.x0-3.5-c.x,c.x-building.x1-3,building.z0-c.z,c.z-building.z1,c.y-ridgeTop,0),want=1+(mode==='booth'?.35:.8)*Math.max(0,1-d/3)
+   const c=cam.position,d=Math.max(building.x0-3.5-c.x,c.x-building.x1-3,building.z0-c.z,c.z-building.z1,c.y-ridgeTop,0),want=1+(mode==='booth'?.05:.8)*Math.max(0,1-d/3)
    adapt+=(want-adapt)*(steady||ms>900?1:1-Math.exp(-ms/450));renderer.toneMappingExposure=adapt
   }
   // Sun and sky.
@@ -1384,7 +1473,9 @@ export function view(canvas){
    // The booth's lamp lights the room under it while the camera is in there.
    const down=cabs.update(s,cam,ms,[s.op,cast.fieldAt]),h=boothLamp.userData.home
    if(down)boothLamp.position.set(Math.max(room.x0+1,Math.min(room.x1-1,cam.position.x)),room.ceil-.25,4.35);else boothLamp.position.copy(h)
-   boothLamp.intensity=down?1.7:2.4
+   const on=s.boothLight
+   for(const m of boothLight.shady.values())m.aoMapIntensity=.92-.4*day
+   boothLamp.intensity=down?1.7:on?1.35:0;boothLight.glow.emissiveIntensity=on?1:0;boothLight.lever.rotation.z=on?.5:-.5;boothLight.hit.label='Light switch · '+(on?'turn the light off':'turn the light on')
   }
   {
    const e=s.packWork??s.evac,by=s.packWork?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
@@ -1503,6 +1594,7 @@ export function view(canvas){
   pickLock(nx,ny){return ['booth','power','platform'].includes(mode)?locks.pick(nx,ny,cam):null},
   pickWall(id,nx,ny){return mode===id||mode==='booth'?(id==='crest'?lpanel:tpanel).pick(nx,ny,cam):null},
   liftSpot,
+  lightAt:boothLight.at,
   pickMonitor(nx,ny){return mode==='booth'?cctv.pick(nx,ny)??cctv.pickThing(nx,ny):null},
   toggleMonitor(i){cctv.toggle(i)},
   pickPlatform,

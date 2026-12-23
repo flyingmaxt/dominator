@@ -23,7 +23,7 @@
 // The control system knows nothing of all this: its panel is switched off.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,SEATS,P,at,carS,lipS,seatZ,SEAT,carBox,girth,beforeRow} from './track.js'
+import {CARS,SEATS,P,at,carS,lipS,liftA,seatZ,SEAT,carBox,girth,beforeRow} from './track.js'
 import {stairX,deckN,footY,tread,ramp} from './footway.js'
 import {station,exitRoute,toCubby,stepWalk} from './platform.js'
 import {proven} from './guests.js'
@@ -111,7 +111,7 @@ export const evacMethods={
  },
  // Where a row's riders step out of it: closer to their own seats the steeper
  // the train stands.
- rowExit(t,r){const q=at(carS(t.s)[r]),b=beforeRow(r),d=b-(b-.4)*clamp01(q.a/(Math.PI/4)),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
+ rowExit(t,r){const q=at(carS(t.s)[r]),b=beforeRow(r),d=b-(b-.4)*clamp01(q.a/liftA),c=Math.cos(q.a),n=Math.sin(q.a);return {x:q.x+d*c-.55*n,y:q.y+d*n+.55*c}},
  // What they stand on along the row: the board in front of the front row; for
  // the others the train's own floor over the track and, beside it, the deck.
  rowFloor(t,r,z){const q=this.rowExit(t,r);return r?q.y+(footY(q.x)-q.y)*clamp01((Math.abs(z)-.85)/.45):q.y},

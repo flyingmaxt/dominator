@@ -36,8 +36,9 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  for(const z of ['table','station'])assert(Math.abs(T.at(T.zones[z][0]+1).a)<1e-9,z+' level')
  assert(near(T.at(T.marks.hold-6).a,0,1e-9)&&T.at(T.marks.hold-6).y>48.5,'hold brake level at the top')
  // Measured on the real ride: 64.0 m of straight track behind the station's
- // rear wall, a 45° lift whose straight piece is about 47 m in plan and
- // starts close in front of the station.
+ // rear wall, a lift whose straight piece is about 47 m in plan and starts
+ // close in front of the station. The platform is 27 risers of 7 in up.
+ assert(near(T.P,4.8,.005)&&near(T.RAIL,T.P-.465,1e-9),'platform height '+T.P)
  assert(near(station.rear-T.startX,64.75,1),'brake run length')
  // The back row nearly reaches the end of the platform (the player; measured
  // in their walk round the open station): about .6 m behind the rear car.
@@ -46,7 +47,7 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  // gates are beside the rows they belong to.
  for(let r=0;r<T.CARS;r++)assert(near(station.contact(r)-T.rowOffset(r),-.13,1e-9)&&near(station.gate(r)-T.rowOffset(r),.35,1e-9),'plate and gate of row '+(r+1))
  const lift=T.segments.find(g=>g.name==='lift'&&g.a0>.1)
- assert(near(lift.a0*180/Math.PI,45,1e-6),'45° lift')
+ assert(near(lift.a0*180/Math.PI,43.2,.1),'lift angle '+lift.a0*180/Math.PI)
  const foot=lift.x0-(lift.y0-T.RAIL)/Math.tan(lift.a0),head=lift.x0+(T.crestY-lift.y0)/Math.tan(lift.a0)
  assert(foot>station.front+4&&foot<station.front+8&&head-foot>44&&head-foot<50,'lift in plan '+(head-foot).toFixed(1)+' m from x '+foot.toFixed(1))
  // The next train waits right behind the station, wholly on the transfer
@@ -70,6 +71,15 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  const V=(a,b,k=1)=>a.map((x,i)=>x+b[i]*k),len=a=>Math.hypot(...a),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
  // Closed, and joined without a kink at both ends.
  for(const s of [T.courseS,T.L]){const a=T.frame(s-.02),b=T.frame(s+.02);assert(len(V(b.p,a.p,-1))<.0401&&len(V(b.t,a.t,-1))<.006&&len(V(b.u,a.u,-1))<.006,'joined at '+s)}
+ // Past the end of the maintenance bay's roof (x -4.3, z to 18.96, eaves 3 m
+ // over the platform) a train and its riders' arms keep well clear.
+ for(let s=405;s<435;s+=.25){
+  const f=T.frame(s),r=cross(f.t,f.u)
+  for(const [a,b] of [[-2.3,0],[2.3,0],[-2.9,1],[2.9,1],[-2.9,3.2],[2.9,3.2],[-.7,-1.2],[.7,-1.2]]){
+   const q=V(V(f.p,r,a),f.u,b),z=Math.min(18.96,q[2]),d=Math.hypot(Math.max(0,-4.3-q[0]),Math.max(0,q[1]-(T.P+3+1.05*(1-Math.min(1,Math.abs(z-12.6)/5.7)))),q[2]-z)
+   assert(d>1.5,'the bay roof is '+d.toFixed(2)+' m from the train at '+s)
+  }
+ }
  // Unit frames; the rails' length is true; curvature and twist change gently.
  const d=.5;let last=null,run=0,curve=0,twist=0,jerk=0,was=null
  for(let s=0;s<T.L+d;s+=d){
@@ -97,7 +107,7 @@ const quiet=o=>newShift({hour:12,crowd:0,seed:5,...o})
  assert(t-at0>23&&t-at0<28,'26 s in the video: '+(t-at0).toFixed(1));assert(v>13&&v<18,'speed at the brakes '+v.toFixed(1))
  // Four inversions, and the first valley under the 152 ft drop.
  let over=0,up=1,low=99;for(let s=T.courseS;s<T.L;s+=.5){const f=T.frame(s),k=f.u[1]<-.4?-1:f.u[1]>.4?1:up;if(k<up)over++;up=k;low=Math.min(low,f.p[1])}
- assert(over===4,'inversions '+over);assert(near(T.at(T.marks.hold).y-T.frame(221).p[1],152*T.FT,1.2),'drop height')
+ assert(over===4,'inversions '+over);assert(near(T.at(T.marks.hold).y-T.frame(T.courseS+54.1).p[1],152*T.FT,1.2),'drop height')
  // Room for the train and the arms of its riders everywhere: no other piece
  // of track, no support and no building inside it.
  const frames=[];for(let s=0;s<T.L;s+=.5){const f=T.frame(s);frames.push({s,...f,b:cross(f.t,f.u)})}
@@ -891,6 +901,15 @@ console.log('iron menace ok')
  // booth's glass and the air stop everyone.
  const f=quiet({role:'staff',crowd:1});run(f,400,s=>!s.stationTrain)
  assert(/while a train is moving/.test(step(f,{x:3.2,z:2.5,y:T.P},0,-.15,o)??''),'clear of the track with no train parked')
+ // Down the exit stairs, along the yard: to the electrical room under the
+ // booth, and up the bay's own steps, over its outer floor and down to the
+ // floor beside the storage track.
+ {
+  const {bayFloor}=await import('./rides/iron-menace/stairs.js'),down=[door,exit,[2.55,3.3],[.85,3.4],[.85,4.9],[2.2,5.6],[2.2,6.3],[7.4,6.35],[13.4,6.35],[16,6.35]]
+  const a=go(desk(),...down);assert.equal(a.why,null,'down the exit stairs');assert(near(a.me.y,0,.1),'on the ground: '+a.me.y)
+  const b=go(a.me,[15.9,5.4],[8,5.3],[6.6,4.7]);assert.equal(b.why,null,'to the electrical room');assert(near(b.me.y,.06,.01))
+  const c=go(b.me,[8,5.3],[15.9,5.4],[16,8],[12,8],[12,18.7],[7.9,18.72],[.3,18.72],[.3,16],[-2,13],[5,13],[7.1,12.9],[9.6,12.9],[9.6,8]);assert.equal(c.why,null,'up into the bay');assert(near(c.me.y,bayFloor,.01),'on its work floor: '+c.me.y)
+ }
  assert.equal(footing(f,0,40,T.P,o),null);assert.equal(footing(f,startX,0,T.P,o),null)
  console.log('iron menace walking ok')
 }

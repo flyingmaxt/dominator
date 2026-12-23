@@ -11,7 +11,7 @@ import {station} from './platform.js'
 import {keyShape,keyCover,keyTint} from './hardware.js'
 
 const V=(...a)=>new T.Vector3(...a)
-export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
+export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,more=[]}){
  const {x0,x1}=booth,con=station.console,{left,right}=station.desks
  // ---- Wood: planks with a clear coat gone dull, two-by-four legs.
  const grain=canvasTex(512,128,(c,w,h)=>{
@@ -34,7 +34,7 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam}){
  // ---- Left: the phone, the log on a clipboard and, beside the console, the
  // microphone for announcements: a gooseneck on a weighted base (its place and
  // make are estimates).
- const things=[],keys={},micTop=V()
+ const things=[...more],keys={},micTop=V()
  {
   const [a]=sides[0],y=top+.017
   const phone=new T.Group();phone.position.set(a+.128,y,left.z0+.115);phone.rotation.y=.12;g.add(phone)

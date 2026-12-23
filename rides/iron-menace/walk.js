@@ -11,12 +11,14 @@
 import {station,levelAt} from './platform.js'
 import {joints,lipS,at,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
+import {stairs,onStairs,bayFloor} from './stairs.js'
 import {ramp,rampY} from './footway.js'
 import {room} from './power.js'
 const deckY=P-.13,lipX=at(lipS).x
 const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the right of the panel), hasp on, your padlock closed and its key out. With the power on it is only open for the Transfer panel (MODE in TRANSFER) and the Lift panel (enabled on the HMI).'
 const gateShut='The front gate is shut. It only opens from the operator panel: OPERATION MODE to MANUAL, then PLATFORM RETRACT.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
+const up=(x,z)=>onStairs(stairs.bay,x,z)??0
 // Whoever stands on the transfer section's deck rides across with it.
 export function carry(s,me){
  const z=transferTravel*s.table.pos,was=me.table??z;me.table=z
@@ -41,7 +43,7 @@ export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
   // Through the gates in the fence, out along the wall, round behind the
   // booth and down the stairs.
   ...station.exitGates.map(g=>box(g.x-g.w/2+.2,g.x+g.w/2-.2,3.4,5)),box(-3.1,station.jog.x-.24,4.86,6.1),
-  box(1.9,station.jog.x-.24,6,6.64),box(2,e.top[0]+.1,station.jog.z+.24,6.64),box(e.top[0],e.foot[0]+.3,6.1,6.74),
+  box(1.9,station.jog.x-.24,6,6.64),box(2,e.top[0]+.1,station.jog.z+.24,6.64),box(e.top[0],e.foot[0]+.3,6.08,6.62),
   // Load side: the platform up to the corral fence, the alcoves with the
   // panels between the end rows' fences and the end walls.
   box(-2.14,3,-3.73,-2.44),box(2.84,3.92,cornerIn,-3.56),box(-2.98,-2.14,cornerIn,-3.7),box(-2.72,-1.9,-3.8,-2.44),box(-3.02,-2.6,-3,-2.44),
@@ -58,18 +60,20 @@ export function areas(s,{stairX=6.5,stairY=()=>P,who}={}){
    return [box(z>.02?ramp.x0+.25:ramp.x0-.4,-2.92,...(k>0?[1.5,2.58]:[-2.58,-1.5]),{no,y:rampY}),box(-21.5,joints[0]+.25,...r(),{no,y:()=>deckY})]}),
   // The transfer section's own deck, wherever it stands.
   ...[1,-1].map(k=>box(joints[0]+(z>.02?.35:-.05),joints[1]-(z>.02?.35:-.05),z+(k>0?1.5:-3.08),z+(k>0?3.08:-1.5),{no,y:()=>deckY})),
-  // The way out past the foot of the exit stairs. The rest of the grounds
-  // lies under the course, closed like the track: round behind the
-  // maintenance bay, along the loop and out to the pit.
-  box(e.foot[0]-.1,15.2,5.2,26),
+  // The way out past the foot of the exit stairs and in front of the
+  // maintenance bay. The rest of the grounds lies under the course, closed
+  // like the track: round behind the bay, along the loop and out to the pit.
+  box(e.foot[0]-.4,17.4,5.05,9),box(10.6,17.4,7.2,9),box(10.6,15.2,7.2,26),
   // Back beside the stairs to the electrical room under the booth, and in
   // front of its cabinets (the compressor stands at the far end).
-  box(room.wall+.25,e.foot[0]+.5,room.door.z0+.2,5.7,{y:()=>0}),box(room.x1-.3,room.wall+.5,room.door.z0+.2,room.door.z1-.2,{y:x=>x>room.wall?0:room.floor}),
+  box(room.wall+.25,e.foot[0]+.5,room.door.z0+.2,5.55,{y:()=>0}),box(room.x1-.3,room.wall+.5,room.door.z0+.2,room.door.z1-.2,{y:x=>x>room.wall?0:room.floor}),
   box(room.x0+.25,room.x1-.22,room.front+.3,5,{y:()=>room.floor}),box(3.2,room.x1-.22,4.9,room.z1-.42,{y:()=>room.floor}),
   box(15,61.6,9.6,30,{no}),box(-58.4,35.6,18.9,30,{no}),box(-32.4,-4.8,14.2,30,{no}),box(-32.4,-14.4,4.2,30,{no}),box(41.1,119.6,-9,8.3,{no}),box(41.1,61.6,8,10,{no}),
-  // The bay: in from the back, its floor, its steps and work platform.
-  box(-5.4,9.8,14.6,17.6,{y:()=>.06}),box(8,9.8,11.7,17.6,{y:()=>.06}),
-  box(6.9,9.5,transferTravel+2.75,transferTravel+3.3,{y:x=>x>9.4?.06:Math.max(.06,deckY-(x-7)*deckY/2.43)}),box(-3.6,7.1,transferTravel+2.75,transferTravel+3.95,{y:()=>deckY})
+  // The bay: up the steps on its outer face to the floor at the platform's
+  // height, and down inside to the one beside the storage track.
+  box(7.6,11,18.5,18.94,{y:()=>0}),box(.6,7.9,18.5,18.94,{y:up}),box(-.16,.8,16.6,18.94,{y:()=>deckY}),
+  box(-3.5,6.9,transferTravel+2.75,16.78,{y:()=>deckY}),box(6.7,9.9,transferTravel+3.8,16.78,{y:()=>deckY}),
+  box(6.8,9.5,transferTravel+2.75,transferTravel+3.2,{y:x=>Math.max(bayFloor,deckY-Math.max(0,x-7)*(deckY-bayFloor)/2.4)}),box(9.4,9.85,7.6,transferTravel+3.2,{y:()=>bayFloor})
  ]
  return list
 }

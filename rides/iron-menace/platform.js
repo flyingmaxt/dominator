@@ -23,6 +23,7 @@ import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {guestIssues,verify,proven} from './guests.js'
 import {CARS,SEATS,seatZ,rowOffset,P,carBox,girth,beforeRow} from './track.js'
+import {stairs,onStairs} from './stairs.js'
 
 // Layout in metres, x along the track toward the lift, z across (load side
 // negative). Measured in six stills of the player's walk round the open
@@ -67,7 +68,8 @@ export const station={
  // of the booth (jog), behind the booth and down steps (the player; where
  // the steps stand is an estimate).
  exitWalk:5.75,jog:{x:2.55,z:5.98},
- stairs:{load:{top:[-3.5,-8.3],foot:[-9.95,-8.3]},exit:{top:[7.55,6.42],foot:[11.15,6.42]}},
+ // (Their steps are in stairs.js.) way: from the top to the foot, for guests.
+ stairs:{load:{top:[-3.5,-8.3],way:[[-4.3,-8.3],[-4.3,-5.4]],foot:[-10.8,-5.4]},exit:{top:[7.55,6.35],way:[],foot:[16.1,6.35]}},
  // The attendants, one at each corner panel. The back load attendant also
  // has the air gate switch; that is the playable post.
  // Four attendants (the player): the front two check row 1, the back two row
@@ -140,11 +142,8 @@ export function exitRoute(x){const e=station.stairs.exit,j=station.jog,g=station
 export const toCubby=r=>{const a=station.aisle(r),b=station.binSpots[r];return [...(r?[[a,2.75]]:[[a,past[1]],past,[1.8,3.3]]),[b.x,b.z]]}
 // Height of the floor under a walker: the deck, the stairs, or grade.
 export function levelAt(x,z){
- const {load,exit}=station.stairs
- const ramp=(x,a,b)=>P*Math.max(0,Math.min(1,(x-a)/(b-a)))
- if(Math.abs(z-load.top[1])<.6&&x<load.top[0])return ramp(x,load.foot[0],load.top[0])
- if(Math.abs(z-exit.top[1])<.7&&x>exit.top[0])return ramp(x,exit.foot[0],exit.top[0])
- return x>station.rear-.2&&x<exit.top[0]+.01&&z>-8.95&&z<6.95?P:0
+ if(x>station.rear-.13&&x<station.stairs.exit.top[0]+.14&&z>-8.95&&z<6.95)return P
+ return onStairs(stairs.load,x,z)??onStairs(stairs.exit,x,z)??0
 }
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
@@ -389,7 +388,7 @@ export const platformMethods={
   return v
  },
  // Back out of a corral, or over the fence and back again.
- goAway(w,r){const a=station.gate(r),l=station.stairs.load;go(w,[[a,station.cornerZ-.1],[a,station.walkZ],[entry[0],station.walkZ],[l.top[0],l.top[1]],l.foot])},
+ goAway(w,r){const a=station.gate(r),l=station.stairs.load;go(w,[[a,station.cornerZ-.1],[a,station.walkZ],[entry[0],station.walkZ],l.top,...l.way,l.foot])},
  climb(w,r){
   const a=station.gate(r);w.state='over';this.over={w,r,t:0}
   go(w,[[a+.35,station.gateZ+.35],[a+.35,-1.35]]);this.walkers.push(w)

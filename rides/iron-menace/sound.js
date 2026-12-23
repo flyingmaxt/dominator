@@ -147,6 +147,7 @@ export function soundscape(){
    if(e==='halt'){for(const c of playing)if(['floor','depart','arrive'].includes(c.key))stop(c,.15);play('set',1.6,deck,{ref:24,rate:.8,key:'halt'})}
    if(e==='gate'){const v=near({x:0,y:P+1,z:station.gateZ},6);tone({freq:180,dur:.12,vol:.25*v,type:'triangle'});burst({freq:3000,q:4,dur:.08,vol:.14*v})}
    // Hands on the vest's padding; then the belt is pulled.
+   if(e==='lightSwitch'){const v=near({x:4.2,y:P+.9,z:4.7},4);burst({freq:2700,q:3,dur:.018,vol:.4*v});burst({freq:1300,q:2,dur:.03,vol:.3*v,at:.012})}
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.22*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.16*v,at:.24})}
    if(e==='belt'){const v=near(deck,5);burst({freq:3400,q:3,dur:.035,vol:.3*v});burst({freq:900,q:.8,dur:.12,vol:.12*v,at:.06})}
    if(e==='deny')tone({freq:330,dur:.35,vol:.16*near(desk,4),type:'square'})

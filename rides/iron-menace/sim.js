@@ -78,6 +78,7 @@ export class IronMenace{
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
   this.desk={power:true,panelKey:true,mode:'auto',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
    keys:{mode:false,bypass:false,panelPower:true}}   // which keys stand in their switches
+  this.boothLight=true
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
   // A shift starts with the floor up in front of the train in the station and
   // every restraint on the waiting train closed (the player).
