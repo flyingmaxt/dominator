@@ -145,10 +145,12 @@ const atBox=()=>{const c=role==='operator'?!atDesk()&&sim.op:role==='attendant'&
 const pickBox=(x,y)=>atBox()?v.pickBox(x,y):null
 function boxDown(b){
  if(blocked())return
+ const ready=sim.enableReady(sim.toSend)
  if(role==='attendant'){if(!sim.attendantAction('box',b))return}else sim.boxPress(b,true)
- if(b==='enable'&&!sim.enableReady(sim.stationTrain))note(boxWhy())
+ if(b==='enable'&&!ready)note(boxWhy())
 }
-const boxUp=b=>{if(role==='operator')sim.boxPress(b,false)}
+// ENABLE lasts as long as the key or the mouse button is down.
+const boxUp=b=>{if(role==='operator')sim.boxPress(b,false);else if(b==='enable'&&role==='attendant')sim.letGo(me())}
 // The release bar, for walking riders off: off its hooks, out to the train, on
 // a car's ratchet for as long as R is held, back on its hooks.
 const leverBy=()=>role==='operator'?atDesk()?null:'op':role==='attendant'&&me()?.side?sim.playerCrew:null
@@ -180,7 +182,7 @@ function paintBar(){
 }
 let listKey=''
 function boxWhy(){
- const s=sim,t=s.stationTrain;if(!t)return 'No train at the platform.'
+ const s=sim,t=s.toSend;if(!t)return 'No train at the platform.'
  if(t.enabled)return 'Train '+(t.id+1)+' has its ENABLE.'
  return s.dispatchBlock?sentence(s.dispatchBlock)+'.':'The lamp is dark: not all twelve bars of train '+(t.id+1)+' are proven yet.'
 }
@@ -463,12 +465,12 @@ function status(s){
  else if(!s.liftOn){title='Lift stopped';hint=op?'LIFT START (L)'+(s.liftFault?': '+s.liftFault.toLowerCase()+' first.':'. No train leaves the platform before.'):'The operator starts the lift.'}
  else if(!s.stationOn){title='Station stopped';hint=op?(s.stationBlock?s.stationBlock==='LAP BAR RELEASED FROM SCREEN'?'A bar is still released from the screen. Wait for the closed fist, then LOCK it there.':sentence(s.stationBlock)+' first.':'STATION START (F): the buzzer sounds, then the trains roll again.'):'The booth starts the trains rolling again.'}
  else if(!st){const t=s.trains.find(x=>['pre','turn'].includes(x.phase))||s.trains[0];title='Platform empty';hint='Train '+(t.id+1)+' is '+phaseText[t.phase]+'.'}
- else if(go?.phase==='launch'){const on=s.held(go);title='Train '+(go.id+1)+(on?' on its way to the lift':' stopped before the lift');hint=op?on?'Keep OPERATOR ACKNOWLEDGE (Space) held until the lift has the train.':'The dispatch was let go of too early. Hold OPERATOR ACKNOWLEDGE (Space) again until the lift has the train.':'The booth holds the dispatch until the lift has it.'}
+ else if(go?.phase==='launch'){const on=s.held(go);title='Train '+(go.id+1)+(on?' on its way to the lift':' stopped before the lift');hint=op?on?'Keep OPERATOR ACKNOWLEDGE (Space) held until the lift has the train.':go.enabled?'The dispatch was lost on the way. Let go and hold OPERATOR ACKNOWLEDGE (Space) again until the lift has the train.':'ENABLE at the unload side was let go of. It has to be held again first, then OPERATOR ACKNOWLEDGE (Space) until the lift has the train.':go.enabled?'The booth and the unload side both hold their button until the lift has it.':'ENABLE and the dispatch are both needed again, held until the lift has it.'}
  else if(s.held(st)){const why=inh.filter(q=>q!=='LIFT OCCUPIED');title='Dispatch held · train '+(st.id+1);hint=(op?'Keep holding until the lift has the train. ':'')+(why.length?'Still missing: '+why[0].toLowerCase()+'. If it is not there at the end of the platform, the train stops.':inh.length?'It waits for the lift to clear, then goes.':'Everything is in order: it goes through without stopping.')}
  else if(s.proved(st)&&s.stationOn){
   const all=s.allClear(st)
   title=!all?'Bars down, checks going on':st.enabled?'Clear to dispatch':'All checked'
-  hint=op?!all?'All twelve are green, but wait for the thumbs.':(st.enabled?'Thumbs up, ENABLE is on, twelve green on the screen: hold':'ENABLE is about to come from the unload side. You can already hold')+' OPERATOR ACKNOWLEDGE (Space) for train '+(st.id+1)+' until the lift has it.':st.enabled?'The booth dispatches it.':'Waiting for the ENABLE on the unload side.'
+  hint=op?!all?'All twelve are green, but wait for the thumbs.':(st.enabled?'Thumbs up, ENABLE is held, twelve green on the screen: hold':'ENABLE is about to come from the unload side. You can already hold')+' OPERATOR ACKNOWLEDGE (Space) for train '+(st.id+1)+' until the lift has it.':st.enabled?'The booth dispatches it.':'Waiting for the ENABLE on the unload side.'
  }
  else if(st.waiting){title='Train waiting at the end of the platform';hint=(inh[0]?sentence(inh[0])+'. ':'')+(op?'It stands there until everything is in order.':'')}
  else{
@@ -480,14 +482,19 @@ function status(s){
   const c=me(),t=myTrain(),left=t?t.seats.map((x,k)=>k).filter(k=>!t.seats[k].checks[c.i]):[],next=s.checkNext(c)
   let trouble=null;for(const q of s.platformTrains)q.seats.forEach((x,k)=>{const i=x.p?.issue;if(i?.found&&guestIssues[i.kind]?.off)trouble??={t:q,k,x}})
   const reopened=s.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x}))).find(q=>q.x.released)
-  if(c.action)hint=({check:'Pushing the lap bar down, then pulling at it.',open:'Lifting the lap bar.',panel:'At the box.',clean:'Cleaning the seat.',measure:'Against the height stick.'})[c.action.kind]
+  if(c.action?.hold){
+   const q=s.trains.find(t=>t.enabled)
+   if(q){title='Holding ENABLE · train '+(q.id+1);hint=s.held(q)?'The booth holds the dispatch too. Keep ENABLE (E) in until the lift has the train.':'Keep ENABLE (E) in. The booth gives the dispatch, and both stay held until the lift has the train.'}
+   else{title='Let go of ENABLE';hint=c.action.t<.4?'':s.trains.some(t=>t.phase==='lift')?'The lift has the train. Let go of E and go on with the next one.':'It does not count any more: '+boxWhy()+' Let go of E and press it anew once the lamp flashes.'}
+  }
+  else if(c.action)hint=({check:'Pushing the lap bar down, then pulling at it.',open:'Lifting the lap bar.',panel:'At the box.',clean:'Cleaning the seat.',measure:'Against the height stick.'})[c.action.kind]
   else if(s.over){title='Somebody at the rail';hint='A guest wants to cross with a train rolling. Arms up: STOP (X).'}
   else if(trouble){title='Take the guest off · '+seatName(trouble.k);hint=trouble.x.lock?'Walk along beside car '+(trouble.k+1)+' and open and close your hand to the booth (O): it stops the station and lets the bar go.':'The bar is open; the guest is getting out.'}
   else if(reopened){title=seatName(reopened.k)+' is open';hint=c.signal==='fist'?'Closed fist held up to the booth: wait for the lock, then check the bar again.':'Once the seat is clear, stand beside it and point a closed fist at the booth (C).'}
   else if(!s.stationOn){}
   else if(c.signal==='stop'){title='You are signalling STOP';hint='When it is sorted out, thumb up (H).'}
   else if(!t){}
-  else if(c.side&&s.enableReady(s.stationTrain)&&s.allClear(s.stationTrain)){title='ENABLE train '+(s.stationTrain.id+1);hint=(c.jobs.includes('check')?'Both sides are checked. ':'The thumb is up. ')+(atBox()?'Press the green ENABLE (E).':'Go to your box on the column across from the booth (B) and press the green ENABLE (E).')}
+  else if(c.side&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){title='ENABLE train '+(s.toSend.id+1);hint=(c.jobs.includes('check')?'Both sides are checked. ':'The thumb is up. ')+(atBox()?'Hold':'Go to your box on the column across from the booth (B) and hold')+' the green ENABLE (E) until the lift has the train.'}
   else if(lifts()){
    const f=s.stationTrain,q=s.openNext(c)
    if(q){title='Lift the bars';hint=seatName(q.k)+' next: press F or click the car, you walk along with it and lift the bar.'}

@@ -71,10 +71,12 @@ export class JerseyDevil{
  // post: which attendant the player is, by the name of the place they stand.
  handover(role,post='loadCheck'){
   Object.assign(this.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0})
-  this.role=role;this.playerCrew=role==='attendant'?Math.max(0,this.crews.findIndex(c=>c.post===post)):-1;this.dispatchUp();this.box.enable=this.box.stationStop=false;this.leverOff();this.lever.by=null;this.releasePanels()
+  this.role=role;this.playerCrew=role==='attendant'?Math.max(0,this.crews.findIndex(c=>c.post===post)):-1;this.dispatchUp();this.leverOff();this.lever.by=null;this.releasePanels()
   // The crew that takes over from the player finds the panels as they belong.
   if(role==='staff'){for(const k of Object.keys(fieldPanels))if(this.at(k).estop)this.localPress(k,'estop');if(!this.blockPower)this.localPress('block','disconnect');this.transfer.dest='run'}
-  this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;if(c.player){c.task=null;c.path=[];c.signal=null}})
+  // Whoever holds ENABLE goes on holding it, unless the player takes that post.
+  this.crews.forEach((c,i)=>{const own=!c.player;c.player=i===this.playerCrew;if(!(own&&!c.player&&c.action?.hold))c.action=null;if(c.player){c.task=null;c.path=[];c.signal=null}})
+  this.boxPress('enable',false);this.boxPress('stationStop',false)
   this.ai.wait=0
  }
  get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over&&!this.evac&&this.lever.by==null}
@@ -90,7 +92,7 @@ export class JerseyDevil{
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    made:Object.fromEntries(sensors.map(p=>{const on=this.onFlag(p.s);return [p.id,{A:f?.part===p.id&&f.side==='A'?!on:on,B:f?.part===p.id&&f.side==='B'?!on:on}]})),
    seats:this.stationTrain?this.stationTrain.seats.map(x=>this.seatState(x)):null,
-   train:this.stationTrain?.id??null,ack:this.held(this.toSend),enable:!!this.stationTrain?.enabled,
+   train:this.stationTrain?.id??null,ack:this.held(this.toSend),enable:!!this.toSend?.enabled,
    course:this.courseTime,lastCourse:this.lastCourse,chain:this.chainV,station:this.stationOn,lift:this.liftOn,run:this.run,
    wind:this.sharedWind??8,air:this.air,mode:this.desk.mode,table:this.table,stored:[1,2,3,4].map(n=>this.trains.some(t=>t.stored===n)),prosafe:this.desk.prosafe
   }
@@ -339,7 +341,7 @@ export class JerseyDevil{
     // the chain has it. Its tail is still in the station: STATION STOP counts.
     if(!go||!this.liftOn||!this.stationOn||!this.held(t)){toward(0,1);if(!t.v&&!t.short){t.short=true;this.record('TRAIN '+(t.id+1)+' STOPPED BEFORE THE LIFT');this.event('hold')}break}
     t.short=false;toward(speeds.launch,.55)
-    if(t.s+half>=chainStart+1.6){t.phase='lift';this.hold=null;this.record('TRAIN '+(t.id+1)+' ON LIFT');this.event('catch')}
+    if(t.s+half>=chainStart+1.6){t.phase='lift';this.hold=null;t.enabled=false;this.record('TRAIN '+(t.id+1)+' ON LIFT');this.event('catch')}
     break
    }
    // On the chain. Short of the top it waits while the course is not clear.

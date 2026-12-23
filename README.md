@@ -388,15 +388,15 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 
 - **Operator.** The booth stands on the load side. OPERATOR ACKNOWLEDGE (**Space**, held), STATION START (**F**) and STOP (**Q**), LIFT START (**L**) and STOP (**K**), RIDE START (**I**) and STOP (**X**), EMERGENCY STOP (**Backspace** or **Esc**) and its RESET (**T**), ACKNOWLEDGE (**N**), the RIDE MODE key (**M**), BYPASS MODE (**B**), OPERATOR ENABLE (**E**), CONTROL POWER (**O**), the PROSAFE KEY (**J**), the LOCKOUT (**U**) and the touchscreen (keys **1** to **7**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.
 - **Load check attendant.** Walk along with the train (**F** for the next car, or click it), bring every lap bar down, push it and pull at it, and give a thumb up (**H**).
-- **Unload attendant.** The same on the other side, and the box across from the booth (**B** walks there): ENABLE (**E**) and STATION STOP (**Q**). In an evacuation the release bar is yours (**R**).
+- **Unload attendant.** The same on the other side, and the box across from the booth (**B** walks there): ENABLE (**E**, held until the lift has the train) and STATION STOP (**Q**). In an evacuation the release bar is yours (**R**).
 - **Watch the crew.** The simulated crew runs the station, a train about every 48 seconds.
 
 ### A cycle
 
 1. A train rolls into the rear of the platform. Contacts beside the rail let the ratchet of each lap bar go by itself, car by car. The attendant lifts the bars and the riders leave to the right.
 2. Twelve riders come through the opening on the left and sit down. The crew brings every bar down and locks it by hand; behind the contacts a bar only goes further down.
-3. Both checks show a thumb. The unload side presses ENABLE for this train.
-4. Hold OPERATOR ACKNOWLEDGE until the lift has the train. You can start early, while it still rolls. With every bar proven it goes through without stopping; otherwise it stops at the end of the platform and waits, and the next one closes up behind it.
+3. Both checks show a thumb. The unload side holds ENABLE for this train, until the lift has it.
+4. Hold OPERATOR ACKNOWLEDGE until the lift has the train too. If either button is let go of before, the train stops short of the lift and needs both again. You can start early, while it still rolls. With every bar proven it goes through without stopping; otherwise it stops at the end of the platform and waits, and the next one closes up behind it.
 5. The lift, the first half of the course, the block brake, the second half, the final brakes, the turn into the station. A train that cannot go on waits short of the top of the lift, in the block brake or in the final brakes.
 
 **The panels out on the ride.** At the foot of the lift, on the block brake, on the final brakes and on the transfer table. With the ride stopped and RIDE MODE off AUTO, choose that view to stand at the panel, or walk there. On MANUAL a train moves on for as long as a button is held; on TRANSFER the table slides it over to one of the four storage bays.

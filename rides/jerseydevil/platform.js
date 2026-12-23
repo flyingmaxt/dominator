@@ -16,7 +16,7 @@
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {edge,guestIssues,verify,proven,seatName} from './guests.js'
-import {CARS,P,carOffset,xAt,release,holds,half} from './track.js'
+import {CARS,P,carOffset,xAt,release,holds,half,speeds} from './track.js'
 import {stairs,onStairs,ramp,onRamp} from './stairs.js'
 
 export const station={
@@ -50,6 +50,7 @@ export const panelIds=[]
 // The head of the queue, at the opening in the load side's railing.
 export const entry=[-10.9,-3.5]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const holdFrom=2.4                        // how far before the end of the platform a train's ENABLE is held from, m
 const tooth=.03                          // one tooth of a lap bar's ratchet, as a share of its travel
 const sway=(t,k)=>{const v=Math.sin(t*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
 // A car's middle, over which its foot plates are, and how far behind it its
@@ -294,6 +295,7 @@ export const platformMethods={
     if(t&&(a.kind==='check'||a.kind==='open'))this.handsOn(c,a,was,t)
     if(a.kind==='shut'){for(const q of ['x','z'])c[q]+=Math.max(-1.7*dt,Math.min(1.7*dt,a.to[q]-c[q]));c.y=a.to.y;if(was<.4&&a.t>=.4)this.trains[a.train].seats[a.k].push=1}
     if(a.kind==='panel'&&was<.3&&a.t>=.3)this.boxPress(a.button,true,c)
+    if(a.hold&&!c.player)this.holdStep(c,a)
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
    if(!c.player)this.crewAI(c)
@@ -306,13 +308,12 @@ export const platformMethods={
   this.findTask(c)
   if(c.task){this.taskStep(c);return}
   // The other one on this side presses while whoever has the box is busy.
-  const busy=c.side&&!c.jobs.includes('enable')&&this.crews.find(o=>o.jobs.includes('enable'))?.task,late=busy&&this.enableReady(this.stationTrain)&&this.toEnd(this.stationTrain)<1
-  // At the box: ENABLE for the front train with every thumb up; STATION STOP
-  // when the booth does not see a raised arm.
+  const busy=c.side&&!c.jobs.includes('enable')&&this.crews.find(o=>o.jobs.includes('enable'))?.task,late=busy&&this.enableDue(c)
+  // At the box: ENABLE for the front train with every thumb up, in time before
+  // it is at the end; STATION STOP when the booth does not see a raised arm.
   if(c.jobs.includes('enable')||late){
-   const t=this.stationTrain
    if(this.stationOn&&this.crews.some(o=>o.signal==='stop'&&this.time-(o.signalAt??0)>2.2)){c.goal='stationStop';if(c.signal==='stop')c.signal=null}
-   else if(this.enableReady(t)&&this.allClear(t))c.goal='enable'
+   else if(this.enableDue(c))c.goal='enable'
    if(c.goal){c.path=[];this.boxStep(c);return}
   }
   // Off with the signal once the train has its ENABLE or is gone.
@@ -341,10 +342,29 @@ export const platformMethods={
  },
  boxStep(c){
   const q=station.box
-  if(c.goal==='enable'?!this.enableReady(this.stationTrain):!this.stationOn){c.goal=null;c.path=[];if(c.stopFor)this.thumb(c,'stop');return}
+  if(c.goal==='enable'?!this.enableDue(c):!this.stationOn){c.goal=null;c.path=[];if(c.stopFor)this.thumb(c,'stop');return}
   if(dist(c,q.spot)>.1){if(!c.path.length)this.walk(c,q.spot.x,q.spot.z,q.face);return}
-  c.path=[];c.heading=q.face;c.action={kind:'panel',id:'exit',button:c.goal,t:0,len:.8};c.goal=null
+  c.path=[];c.heading=q.face;c.action=this.pressOf(c.goal);c.goal=null
  },
+ // A press on the box. ENABLE is held until it is let go of.
+ pressOf:button=>({kind:'panel',id:'exit',button,t:0,...button==='enable'?{hold:true,len:Infinity}:{len:.8}}),
+ // Is it time for this one to go and hold ENABLE? So early that the train can
+ // go through without stopping, and one of them only.
+ enableDue(c){
+  const t=this.toSend
+  if(!this.enableReady(t)||!this.allClear(t)||!this.liftOn||this.crews.some(o=>o!==c&&(o.goal==='enable'||o.action?.hold)))return false
+  return t.phase==='launch'||this.toEnd(t)<holdFrom+dist(c,station.box.spot)/1.5*speeds.creep
+ },
+ // Holding it: off once the lift has the train, when it was lost, or for the
+ // red one under it when somebody signals stop.
+ holdStep(c,a){
+  if(a.t<.5)return
+  const t=this.trains.find(t=>t.enabled),stop=this.stationOn&&this.crews.some(o=>o.signal==='stop'&&this.time-(o.signalAt??0)>1)
+  if(t&&!stop&&this.liftOn){a.off=null;return}
+  a.off??=a.t;if(!stop&&a.t-a.off<.45)return
+  this.letGo(c);if(stop)c.goal='stationStop'
+ },
+ letGo(c){const a=c?.action;if(!a?.hold)return false;c.action=null;if(a.t>=.3)this.boxPress('enable',false,c);return true},
  // The next bar to lift: the car that has just come under the contacts.
  openNext(c){for(const t of [...this.platformTrains].reverse())for(let k=0;k<CARS;k++){const x=t.seats[k],X=seatX(t,k);if(!x.lock&&!x.lift&&X>release.from&&X<release.to-1.5&&!(x.p?.state==='seated'))return {t,k}}return null},
  // The next bar to check, in the order the cars come; the one across the rail
@@ -395,7 +415,9 @@ export const platformMethods={
  // ---- Player attendant: the check on the load side, or the unload side with
  // its box.
  attendantAction(kind,k,train){
-  const c=this.crews[this.playerCrew];if(!c||c.action)return false
+  const c=this.crews[this.playerCrew];if(!c)return false
+  if(kind==='box'&&k==='stationStop')this.letGo(c)          // the other hand is quick
+  if(c.action)return false
   const t=this.trains[train??this.platformTrains[0]?.id]
   if(kind==='check'){
    if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
@@ -409,7 +431,7 @@ export const platformMethods={
    c.path=[];c.action={kind,train:t.id,k,t:0,len:1.45};return true
   }
   if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
-  if(kind==='box'){if(dist(c,station.box)>1.25)return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action={kind:'panel',id:'exit',button:k,t:0,len:.8};return true}
+  if(kind==='box'){if(dist(c,station.box)>1.25)return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action=this.pressOf(k);return true}
   if(kind==='measure'){
    const w=this.walkers.find(w=>w.id===k&&w.state==='board'&&w.stage<2);if(!w||dist(c,w)>1.7)return false
    c.action={kind,id:k,t:0,len:1.2};return true
