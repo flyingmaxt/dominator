@@ -21,6 +21,7 @@ import {P,L,marks,zones,blocks,carS,carHalf,wrap,speeds,g,slope,drag,trims,lift,
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {guestMethods,emptyStop,proven} from './guests.js'
 import {faultMethods} from './faults.js'
+import {manualMethods} from './manual.js'
 export {station,panelIds}
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -48,7 +49,8 @@ export class ElToro{
   // The catch car: s along the track, its speed, home, hooked, or on its way back.
   this.catch={s:catchHome,v:0,state:'home',at:0}
   this.air=this.airBase=this.airTarget=112;this.stepDt=0
-  this.gremlins={lamps:{},gate:null,camera:null};this.screenBack=0
+  this.gremlins={lamps:{},gate:null};this.screenBack=0
+  this.jog={};this.unknown=false          // manual moves: the buttons held, and whether anything was moved by hand
   this.dropped=[];this.over=null;this.notice=null
   this.trains=[0,1].map(i=>({id:i,s:marks.station,v:0,phase:'station',heldAt:0,resume:null,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,unlocked:false}))
   Object.assign(this.trains[1],{s:marks.wait,phase:'waitHold'})
@@ -76,6 +78,9 @@ export class ElToro{
  get waiting(){return this.trains.find(t=>t.phase==='waitHold')||null}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  // ---- What the PLC senses; the screen shows only this.
+ // A photo-eye sees any part of a car, a position switch only the flag that
+ // each car carries behind its middle.
+ onFlag(s){return this.trains.some(t=>carS(t.s).some(c=>Math.abs(wrap(c-1.09-s+L/2)-L/2)<.13))}
  onSwitch(s){return this.trains.some(t=>carS(t.s).some(c=>Math.abs(wrap(c-s+L/2)-L/2)<1.25))}
  get inPosition(){const st=this.stationTrain,w=this.trains.find(t=>t.phase==='waitHold'||t.phase==='brakeHold');return {station:!!st&&!st.v,wait:!!w}}
  get switchState(){const f=this.fault('switch');return f?'NOT LOCKED':'POSITIONED TO RIDE & LOCKED'}
@@ -84,13 +89,32 @@ export class ElToro{
   const st=this.stationTrain
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),inPosition:this.inPosition,
-   made:Object.fromEntries(sensors.map(p=>[p.id,this.onSwitch(p.s)||p.group==='LB'&&p.n===2&&this.catch.state==='home'||p.group==='LT'&&this.catch.state!=='home'&&Math.abs(this.catch.s-p.s)<1])),
+   made:Object.fromEntries(sensors.map(p=>[p.id,this.onFlag(p.s)||p.group==='LB'&&p.n===2&&this.catch.state==='home'||p.group==='LT'&&this.catch.state!=='home'&&Math.abs(this.catch.s-p.s)<1])),
    eyes:Object.fromEntries(eyes.map(e=>[e.id,!this.onSwitch(e.s)])),
    cars:Array.from({length:CARS},(_,c)=>!!st&&st.seats.slice(c*PERCAR*SEATS,(c+1)*PERCAR*SEATS).every(x=>x.sensed)),
    locks:st?st.seats.map(x=>x.sensed):null,gates:this.gatesShut?'closed':'open',
    winch:this.catch.s-catchHome,winchV:this.catch.v,catch:this.catch.state,switch:this.switchState,
    passing:this.passing,wind:this.sharedWind??8,air:this.air,trains:this.trains.length,mode:this.desk.mode
   }
+ }
+ // What turns and what closes between the rails: a tire runs while a train is
+ // on it or on its way to it, a brake is shut except to let one through.
+ tireV(q){
+  const t=this.trains.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-q.s+L/2)-L/2)<1.3)&&Math.abs(t.v)>.05)
+  if(t&&t.phase!=='lift'&&t.phase!=='main')return t.v
+  if(!this.run||this.latched||this.estopIn)return 0
+  if(q.set==='foot')return this.trains.some(t=>t.phase==='entrance')||this.desk.warmUp?speeds.foot:0
+  if(q.set==='turn')return this.trains.some(t=>t.phase==='depart'||t.phase==='entrance')?speeds.turn:0
+  if(q.set==='station')return this.trains.some(t=>t.phase==='advance')?speeds.station:0
+  return this.trains.some(t=>t.phase==='roll')?speeds.run:0
+ }
+ brakeShut(b){
+  if(b.area===1)return !this.manualBlock&&this.jog.down1?0:1
+  const over=this.trains.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1.6))
+  if(this.jogging(over)||over&&!this.manualBlock&&this.jog[b.area===2?(b.s<12?'brake2':'waitBrake'):'stationBrake'])return 0
+  if(!over)return b.area===2?(this.waiting||!this.run?1:0):0
+  if(b.area===2)return over.phase==='brake'||over.phase==='brakeHold'||over.phase==='stopped'?1:0
+  return over.v&&over.phase!=='stopped'?0:1
  }
  // The first switches over the top, in ft/s: the speeds the screen keeps.
  passing={}
@@ -150,6 +174,8 @@ export class ElToro{
    dispatch:this.clearing?'on':this.dispatchReady?'flash':'off',
    release:st&&!st.v&&!this.locked?'on':this.canRelease&&!st.unlocked?'flash':'off',
    rideOn:this.run,autoStart:!this.run&&!this.startBlock?'flash':this.run?'on':'off',
+   rideStop:this.stopping?'flash':this.run?'off':'on',man:this.manualLamps,
+   cars:Array.from({length:CARS},(_,c)=>!!st&&st.seats.slice(c*PERCAR*SEATS,(c+1)*PERCAR*SEATS).some(x=>!x.lock)),
    manual:this.desk.mode==='man',automatic:this.desk.mode==='auto',
    warning:!!this.stopping||this.desk.warmUp||this.desk.maint||this.alarms.length>0,trouble:this.activeFaults.length>0||this.latched,
    unlock:this.desk.maint&&this.canRelease
@@ -163,6 +189,7 @@ export class ElToro{
    if(d[id]){d[id]=false;this.record('E-STOP PULLED OUT · '+(id==='estop'?'OPERATOR PANEL':'CONTROL DESK'));this.event('button');return true}
    d[id]=true;this.halt('E-STOP PRESSED · '+(id==='estop'?'OPERATOR PANEL':'CONTROL DESK'),true);return true
   }
+  if(id.startsWith('m:'))return this.manual(id,arg??true)
   this.event('button')
   if(!d.power)return this.refuse('CONTROL POWER OFF')
   switch(id){
@@ -194,6 +221,7 @@ export class ElToro{
    const to=value??(d.mode==='auto'?'man':'auto');if(to===d.mode)return false
    d.mode=to;this.event('keyTurn');this.record((to==='auto'?'AUTOMATIC':to==='man'?'MANUAL':'BLOCK RESET')+' MODE')
    if(to!=='auto'&&this.run)this.rideStop('MODE CHANGED')
+   if(to==='reset'&&!this.run)this.blockReset()
    return true
   }
   if(id==='warmUp'||id==='maint'){
@@ -212,7 +240,7 @@ export class ElToro{
   if(had||reset)this.record('FAULT RESET'+(reset?' · '+reset+' CLEARED':''))
   return !!(had||reset)
  }
- get startBlock(){return this.stopBlock||(this.activeFaults[0]?.text)||(this.alarms.length?'FAULT RESET NEEDED':null)||(this.desk.mode!=='auto'?'NOT IN AUTOMATIC':null)||(this.desk.warmUp?'WARM UP MODE':null)||(this.air<95?'LOW AIR':null)}
+ get startBlock(){return this.stopBlock||(this.activeFaults[0]?.text)||(this.alarms.length?'FAULT RESET NEEDED':null)||(this.desk.mode!=='auto'?'NOT IN AUTOMATIC':null)||(this.unknown?'BLOCK RESET NEEDED':null)||(this.desk.warmUp?'WARM UP MODE':null)||(this.air<95?'LOW AIR':null)}
  rideStart(){
   if(this.run&&!this.stopping)return false
   const why=this.startBlock;if(why)return this.refuse('AUTO START REFUSED · '+why)
@@ -313,6 +341,7 @@ export class ElToro{
   if(t){c.state='hooked';c.s=t.s+hook;c.v=t.v;return}
   const run=!this.latched&&!this.estopIn
   if(c.state==='hooked'){c.state='back';c.at=this.time;c.v=0}
+  if(this.jogCatch(c,dt))return
   if(c.state==='back'){
    if(this.time-c.at<1.2)return
    const left=c.s-catchHome,to=run?-Math.min(lift.back,Math.sqrt(2*1.1*Math.max(0,left))+.04):0
@@ -327,6 +356,7 @@ export class ElToro{
    const left=mark-t.s;toward(Math.min(vmax,Math.sqrt(Math.max(0,2*down*left))),t.v>vmax?down*1.6:Math.max(up,down))
    if(left<.03&&t.v<.14){t.s=mark;t.v=0;return true}return false
   }
+  if(this.jogStep(t,dt))return
   const s0=t.s
   switch(t.phase){
    // Tires push it out of the station, then round the first curve.
@@ -402,4 +432,4 @@ export class ElToro{
  }
  tally(){}
 }
-for(const m of [platformMethods,guestMethods,faultMethods])Object.defineProperties(ElToro.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods])Object.defineProperties(ElToro.prototype,Object.getOwnPropertyDescriptors(m))

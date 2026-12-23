@@ -105,6 +105,16 @@ const parked=o=>{const s=newShift({role:'operator',hour:11,crowd:0,testCycles:3,
  assert(!s.press('unlockCar',2));s.turn('maint',true);assert(s.press('unlockCar',2));run(s,3)
  const up=s.stationTrain.seats.map((x,k)=>x.h<.1?Math.floor(k/6):null).filter(x=>x!=null);assert(up.length===6&&up.every(c=>c===2),'only car 3 opened: '+up)
 }
+// ---- Trains moved by hand, and the block reset after it.
+{
+ const s=parked(),[a,b]=s.trains;assert(!s.press('m:waitFwd'));s.turn('mode','man');run(s,3);assert(!s.run)
+ s.trains.forEach(t=>t.seats.forEach(x=>{x.h=Math.max(x.h,.99)}));s.lockAll()
+ assert(!s.manualBlock,s.manualBlock);assert(s.press('m:stationFwd'));run(s,4);assert(a.s>T.marks.station+1&&a.s<T.marks.station+2.2,a.s-T.marks.station);s.press('m:stationFwd',false);run(s,2);assert.equal(a.v,0);const at=a.s
+ assert(s.press('m:entFwd')===true);run(s,3);assert.equal(a.s,at,'not on those tires yet');s.press('m:entFwd',false)
+ s.press('m:stationRev');run(s,12);assert.equal(a.s,T.marks.station,'the switch stops it in position');s.press('m:stationRev',false)
+ s.press('m:waitFwd');run(s,6);assert.equal(b.s>T.marks.wait,true);assert(a.s-b.s>17.5,'never into the train ahead');s.press('m:waitFwd',false);s.press('m:waitRev');run(s,12);assert.equal(b.s,T.marks.wait);s.press('m:waitRev',false)
+ s.turn('mode','auto');assert(!s.press('autoStart'));assert.match(last(s),/BLOCK RESET/);s.turn('mode','reset');assert.equal(s.stationTrain,a);assert.equal(s.waiting,b);s.turn('mode','auto');assert(s.press('autoStart'),last(s))
+}
 // ---- A bar that stays shut: an open hand at the row, HARNESS UNLOCK at the desk.
 {
  const s=newShift({role:'staff',hour:13,...calm});assert(run(s,300,s=>s.trains.some(t=>t.phase==='main'&&t.seats.some(x=>x.p))))

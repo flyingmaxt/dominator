@@ -1,8 +1,8 @@
 // What breaks on El Toro over a day, what the control system does about it and
 // who puts it right. DOM-free; mixed into the ride like platform.js.
 //
-// The control system only reports what it can sense. A stuck gate or a dead
-// camera is for the crew to notice. Kinds, rates and repair times are game
+// The control system only reports what it can sense. A stuck gate is for
+// the crew to notice. Kinds, rates and repair times are game
 // values built from how cable-lift coasters are generally looked after; none
 // is El Toro's own record.
 import {radio,feed} from '../../engine/messages.js'
@@ -36,7 +36,6 @@ export const faultKinds=[
  {id:'leak',per:.2,crew:true},
  {id:'latch',per:.2,crew:true},
  {id:'loadGate',per:.3,crew:true},
- {id:'camera',per:.25,crew:true},
  {id:'screen',per:.1,crew:true}
 ]
 const total=faultKinds.reduce((n,k)=>n+k.per,0)
@@ -70,7 +69,6 @@ export const faultMethods={
    t.seats[this.choose(ks)][id]={seen:0};return true
   }
   if(id==='loadGate'){if(g.gate!=null)return false;g.gate={r:Math.floor(this.random()*this.gates.length)};return true}
-  if(id==='camera'){if(g.camera)return false;g.camera={n:Math.floor(this.random()*4),until:this.time+45+this.random()*75};return true}
   if(id==='screen'){if(this.screenBack>this.time)return false;this.screenBack=this.time+24;this.record('SCREEN RESTART');radio(this,'Booth','The screen has restarted itself. The buttons still work.');return true}
   return false
  },
@@ -104,8 +102,6 @@ export const faultMethods={
   // Brake air bleeds away without the compressor; below 95 psi the ride stops.
   this.airBase+=Math.max(-dt,Math.min(1.1*dt,this.airTarget-this.airBase))
   if(this.airBase<95&&this.run&&!this.stopping&&this.airTarget<95){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
-  const g=this.gremlins
-  if(g.camera&&this.time>g.camera.until)g.camera=null
   // Seats taken out of use: looked at between trains.
   for(const t of this.trains)t.seats.forEach((x,k)=>{
    if(!x.out)return

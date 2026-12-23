@@ -320,6 +320,17 @@ export function hardwareSet(root){
    lamp(part(shell(k,c.color),shape('pilotCap',()=>lathe([[15.8,9.5],[15.7,25],[15.3,28.6],[14.1,30.9],[12,32],[0,32.4]]))),shell(k,c.color),shellLit(k,c.color))
    return op
   }
+  // A lit selector: a lever of clear green plastic on a dished lens, inside a
+  // low chrome guard (El Toro's STATION ENTRANCE GATES).
+  if(c.kind==='glow'){
+   still(chrome(k),shape('collar',()=>collar()));still(chrome(k),shape('glowRing',()=>lathe([[17.3,9],[17.6,10],[17.6,19],[17.2,20.4],[16.2,20.8],[15.4,20.2],[15.2,9.5]])))
+   const [off,on]=lensPair(k,c.color)
+   lamp(part(off,shape('glowDish',()=>ridged(14.6,15.5,1.6,.24))),off,on)
+   lamp(part(shell(k,c.color),shape('glowLever',()=>put(box(9.5,29,14,3),0,0,24))),shell(k,c.color),shellLit(k,c.color))
+   lamp(part(off,shape('glowCore',()=>planar(put(box(4.5,25,9,1.4),0,0,23),15))),off,on)
+   part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('glowLine',()=>put(box(1.8,10,.6,.2),0,8.5,31)))
+   op.sel=true;return op
+  }
   // A black two-position selector: a knurled skirt, a lever knob, a white line.
   if(c.kind==='sel'){
    still(chrome(k),shape('collar',()=>collar()))

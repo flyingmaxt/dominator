@@ -8,7 +8,7 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const V=(...a)=>new Vector3(...a),pi=Math.PI
 // Solve the two arm segments about an outward elbow pole. Targets use
 // the same hinge and belt transforms as the seat hardware, in seat space.
-const axisX=V(1,0,0)
+const axisBack=V(-1,0,0),axisAcross=V(1,0,0)
 export function tongue(q,side=0){
  return V(side*.106,-.155+.366*q,.018+.056*(1-q)+.172*Math.sin(pi*q))
 }
@@ -65,7 +65,7 @@ export function poseRider(fig,o){
   }
   legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w)}
   const b=o.slot,attach=b?.thread||0,buckleHand=d===(b?.hand??1)
-  const turn=o.turn??(o.bar-1)*1.34
+  const turn=o.turn??(o.bar-1)*1.34,axisX=harness.way===-1?axisBack:axisAcross
   // Stay in contact at the actual angle, including a short ratchet stop
   // and the attendant's tug. Only the buckle hand lets go to thread it.
   const closed=smooth(((b?.bar??o.bar)-.67)/.28)
@@ -115,7 +115,7 @@ export function poseRider(fig,o){
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
   arms[k]={hand:handle,from:rest,lap:down*(1-approach)*(1-settle),rest:settle?{fdir:perch.fdir.clone(),palm:perch.palm.clone()}:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
    bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.12,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
-   palm:V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
+   palm:harness.palm?harness.palm(d,turn):V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
  // Keep the other hand free to grip when a guest is carrying an item.

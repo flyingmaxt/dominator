@@ -106,8 +106,8 @@ export const tires=[
 // Position switches, each a pair (S) and (M) for the two controllers. group and
 // n as on the screen; pe: photo-eyes either side.
 export const sensors=[
- ['WA',1,1.2],['WA',2,7],['WA',3,9.8],['WA',4,11],['WA',5,13.8],['WA',6,17.2],['WA',7,sAt(-10.9)],
- ['ST',6,sAt(-9.3)],['ST',1,sAt(-5.6)],['ST',2,sAt(-4.4)],['ST',3,sAt(6.2)],['ST',4,sAt(8.4)],['ST',7,sAt(8.9)],['ST',5,sAt(9.6)],
+ ['WA',1,1.2],['WA',2,7],['WA',3,9.8],['WA',4,11],['WA',5,13.8],['WA',6,16.37],['WA',7,sAt(-10.9)],
+ ['ST',6,sAt(-8.38)],['ST',1,sAt(-5.8)],['ST',2,sAt(-4.4)],['ST',3,sAt(6.2)],['ST',4,sAt(8.4)],['ST',7,sAt(8.9)],['ST',5,sAt(9.6)],
  ['LE',1,sAt(11.8)],['LE',2,62],['LE',3,74],['LE',4,86],['LE',5,103.5],['LE',6,104.4],['LE',7,109.4],
  ['LF',1,sAt(0)+70.5],['LB',1,113.8],['LB',2,catchHome],['LB',3,120.5],['LB',4,128],
  ['LT',1,203.5],['LT',2,208.2],['LT',3,211.5],['LT',4,217.4],['LT',5,catchRelease],['LT',6,220.8],['LF',2,212.4],

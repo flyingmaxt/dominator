@@ -15,8 +15,11 @@ export const paints={
  chrome:[0xd6d9db,.18,1,0],steel:[0xaeb3b6,.36,.85,0],white:[0xe4e4de,.5,.02,.2],strap:[0x4d4a48,.9,0,0],
  rubbed:[0x6a4632,.62,.35,0],line:[0x3a2519,.8,.2,0],tread:[0xa3957c,.6,.01,0],carrier:[0x827a68,.6,.2,0],iron:[0x39342e,.6,.4,0],bolt:[0x8c9092,.4,.8,0],red:[0xa81c1c,.5,.1,.2]
 }
-const table=new Map(Object.entries(paints).map(([k,[c,r,m,q]])=>[k,{c:new T.Color(c),s:[r,m,q]}]))
-export function kit(){
+const tableOf=paints=>new Map(Object.entries(paints).map(([k,[c,r,m,q]])=>[k,{c:new T.Color(c),s:[r,m,q]}]))
+// kitOf(paints) gives another ride's kit in its own paints.
+export const kitOf=paints=>{const table=tableOf(paints);return ()=>kitIn(table)}
+export const kit=kitOf(paints)
+function kitIn(table){
  const list=[]
  const add=(paint,g,matrix)=>{
   const o=g.index?g.toNonIndexed():g.clone(),n=o.attributes.position.count,p=table.get(paint);if(!p)throw new Error('paint '+paint)

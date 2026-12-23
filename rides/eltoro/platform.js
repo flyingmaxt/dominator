@@ -35,10 +35,10 @@ export const station={
  exitZ:-1.95,exitDoor:{x0:-15.4,x1:-13.7},
  stairs:{load:{top:[-20.4,4.95],foot:[-26.2,4.95]},exit:{top:[-12.9,-4.45],foot:[-7.2,-4.45],out:[[15.8,-4.45],[17.6,-1.2],[17.6,6],[26,16]]}},
  thumbsOut:true,
- // The booth: a wooden floor behind the half wall, from the front wall back to
- // where the train's nose stands. The panel on its post against the inside of
+ // The booth: a wooden floor two steps up behind the half wall, from the front
+ // wall back to where the train's nose stands. The panel on its post against the inside of
  // the half wall, the yellow desk beside it, toward the front.
- booth:{x0:9.1,x1:14.2,z0:-3.26,z1:-1.2,wall:1.42,step:.2,floor:P+.2,door:{x0:9.1,z0:-3.1,z1:-2.2}},
+ booth:{x0:9.1,x1:14.2,z0:-3.26,z1:-1.2,wall:1.62,step:.2,floor:P+.4,door:{x0:9.1,z0:-3.1,z1:-1.35}},
  console:{x:10.15,z:-2.12},desk:{x:11.75,z:-2.12},
  // Attendants: each their half of a side. The one at the rear of the load
  // side has the ENABLE.
@@ -85,7 +85,8 @@ export function exitRoute(x){
 const decks=[[station.rear-.7,station.front+.7,station.left-.4,station.right+.3],[-20.5,station.rear-.6,4.05,5.85],[-15.6,-12.8,-5.2,station.left]]
 export const inBooth=(x,z)=>{const b=station.booth;return x>b.x0-.05&&x<b.x1&&z>b.z0&&z<b.z1+.05}
 export const onDeck=(x,z)=>decks.some(d=>x>d[0]&&x<d[1]&&z>d[2]&&z<d[3])
-export function levelAt(x,z){return inBooth(x,z)?station.booth.floor:onDeck(x,z)?P:onStairs(stairs.load,x,z)??onStairs(stairs.exit,x,z)??ground(x,z)}
+const boothStep=(x,z)=>{const b=station.booth;return x>b.x0-.36&&x<=b.x0&&z>b.z0&&z<b.z1-.1}
+export function levelAt(x,z){return inBooth(x,z)?station.booth.floor:boothStep(x,z)?P+station.booth.step:onDeck(x,z)?P:onStairs(stairs.load,x,z)??onStairs(stairs.exit,x,z)??ground(x,z)}
 // Routes are lists of {x,z}. A person walks them at pace.
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
 export function stepWalk(p,dt,pace=1.15){
@@ -499,6 +500,7 @@ export const platformMethods={
   if(this.activeFaults.some(f=>f.needsTech))return
   if(this.alarms.length||this.activeFaults.length){if(this.alarms.length||this.activeFaults.every(f=>!f.cause()))this.press('faultReset');return}
   if(d.warmUp){this.turn('warmUp',false);return}
+  if(this.unknown&&!this.run&&d.mode!=='reset'){this.turn('mode','reset');return}
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(!this.run){if(!this.stopping&&!this.startBlock&&(!this.closed||this.trains.some(t=>t.phase==='stopped'||t.phase==='brakeHold')))this.press('autoStart');return}
   const st=this.stationTrain
