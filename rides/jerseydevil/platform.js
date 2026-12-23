@@ -15,7 +15,7 @@
 // the work and every timing but the speed of the train are game estimates.
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {guestIssues,verify,proven,seatName} from './guests.js'
+import {edge,guestIssues,verify,proven,seatName} from './guests.js'
 import {CARS,P,carOffset,xAt,release,holds,half} from './track.js'
 import {stairs,onStairs,ramp,onRamp} from './stairs.js'
 
@@ -289,7 +289,7 @@ export const platformMethods={
    const a=c.action
    if(a){
     const t=a.train!=null&&a.kind!=='shut'?this.trains[a.train]:null,was=a.t
-    if(t){const q=this.seatSpot(t,a.k,c.side);c.x+=Math.max(-1.6*dt,Math.min(1.6*dt,q.x-c.x));c.z+=Math.max(-1*dt,Math.min(1*dt,q.z-c.z));c.heading=c.side?Math.PI:0}
+    if(t){const q=this.seatSpot(t,a.k,c.side);c.x+=Math.max(-1.6*dt,Math.min(1.6*dt,Math.max(edge.rear,Math.min(edge.front,q.x))-c.x));c.z+=Math.max(-1*dt,Math.min(1*dt,q.z-c.z));c.heading=c.side?Math.PI:0}
     a.t+=dt
     if(t&&(a.kind==='check'||a.kind==='open'))this.handsOn(c,a,was,t)
     if(a.kind==='shut'){for(const q of ['x','z'])c[q]+=Math.max(-1.7*dt,Math.min(1.7*dt,a.to[q]-c[q]));c.y=a.to.y;if(was<.4&&a.t>=.4)this.trains[a.train].seats[a.k].push=1}
@@ -356,7 +356,8 @@ export const platformMethods={
     const x=t.seats[k],X=seatX(t,k)
     if(x.checks[c.i]&&!(x.h<verify&&x.lock))continue
     if(X<release.to+.15||second&&!Object.keys(x.checks).length&&X<-1)break
-    if(x.for!=null||!x.lock||x.p&&x.p.sitT<1.6)break
+    // Never on somebody who has yet to get off after their ride.
+    if(x.for!=null||!x.lock||x.stuck||x.p&&(x.p.state==='riding'||x.p.sitT<1.6))break
     return {t,k}
    }
   }
@@ -399,6 +400,7 @@ export const platformMethods={
   if(kind==='check'){
    if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
    if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its ratchet open. Bring the bar down once the car is past them.');return false}
+   if(t.seats[k].p?.state==='riding'){this.tell(seatName(k)+' · this guest has not got off yet: the bar did not let go. It has to be opened first.');return false}
    c.path=[];c.action={kind,train:t.id,k,t:0,len:t.seats[k].h<.5?1.8:1.05};return true
   }
   if(kind==='open'){

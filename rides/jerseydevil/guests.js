@@ -18,7 +18,9 @@
 // shut, never for the normal lock.
 import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,xAt,carOffset} from './track.js'
+import {CARS,release} from './track.js'
+// How far along the platform the crew goes.
+export const edge={rear:-14.7,front:16.1}
 
 export const verify=.84,emptyStop=1.135
 export const proven=x=>x.bypass||x.sensed&&x.cycled
@@ -105,7 +107,10 @@ export const guestMethods={
  taskStep(c){
   const q=c.task,t=q.train!=null?this.trains[q.train]:null,x=t?.seats[q.k],done=()=>{c.task=null;if(c.signal!=='clear')c.signal=null}
   if(!t||t.phase!=='station')return done()
-  const spot=this.seatSpot(t,q.k,c.side),near=()=>{const d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<.3){c.x+=(spot.x-c.x)*.3;return true}if(d<.7&&t.v){c.x+=Math.max(-.05,Math.min(.05,spot.x-c.x))}this.walk(c,spot.x+t.v*.4,spot.z,null);return false}
+  const spot=this.seatSpot(t,q.k,c.side),near=()=>{
+   // A car that is not at the platform yet, or no longer: they wait at its edge.
+   const x=Math.max(edge.rear,Math.min(edge.front,spot.x));if(x!==spot.x){this.walk(c,x,spot.z,null);return false}
+   const d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<.3){c.x+=(spot.x-c.x)*.3;return true}if(d<.7&&t.v){c.x+=Math.max(-.05,Math.min(.05,spot.x-c.x))}this.walk(c,spot.x+t.v*.4,spot.z,null);return false}
   const ask=kind=>{c.row=q.k;c.rowTrain=t.id;if(c.signal!==kind)this.thumb(c,kind)}
   if(q.kind==='off'||q.kind==='cycle'||q.kind==='stuck'){
    if(!near())return
@@ -120,7 +125,7 @@ export const guestMethods={
    if(q.kind==='off'&&(x.p?.id===q.id||this.walkers.some(w=>w.id===q.id&&Math.abs(w.z)<1)))return
    if(x.lock&&!x.cycled){q.close=false;return}
    if(!x.cycled||this.time-q.at<1.1)return
-   if(q.kind==='stuck'&&x.p?.state==='riding')return
+   if(q.kind==='stuck'&&x.p?.state==='riding'){if(x.lock)q.close=false;return}
    x.lift=false
    if(x.h<verify){x.push=.8;return}
    // Still over the contacts, where nothing holds it; the ratchet catches further on.
@@ -153,15 +158,16 @@ export const guestMethods={
  findTask(c){
   if(c.task||c.player)return
   for(const t of this.platformTrains)for(let k=0;k<CARS;k++){
+   if(this.seatSpot(t,k,c.side).x<edge.rear)continue
    const x=t.seats[k],p=x.p
    // Somebody who cannot get up yet: the train has to stand.
    if(c.jobs.includes('open')&&p?.aidUntil>this.time&&!x.lock&&!c.stopFor){const until=p.aidUntil;c.path=[];c.stopFor={done:()=>this.time>until&&x.p!==p};this.thumb(c,'stop');return}
-   if(c.jobs.includes('open')&&x.stuck?.at&&x.lock&&this.time-x.stuck.at>2.2){
-    if(!x.stuck.told){x.stuck.told=true;feed(this,seatName(k)+' · the lap bar did not let go with the others.',{who:'Unload'})}
+   if(c.jobs.includes('open')&&x.lock&&(x.stuck?.at?this.time-x.stuck.at>2.2:p?.state==='riding'&&this.seatSpot(t,k,1).x>release.to+.4)){
+    if(!x.stuck?.told){(x.stuck??={at:this.time}).told=true;feed(this,seatName(k)+' · the lap bar did not let go with the others.',{who:'Unload'})}
     c.task={kind:'stuck',train:t.id,k};return
    }
    // Left open after everybody was let off: down again.
-   if(c.jobs.includes('check')&&x.released&&!x.p&&x.h<verify&&x.cycled&&!(this.time-x.shutAt<14)&&xAt(t.s)+carOffset(k)>-14.4&&!this.walkers.some(w=>w.state==='board'&&w.seat===k&&w.train===t.id)&&!this.crews.some(o=>o.task?.train===t.id&&o.task.k===k)){c.task={kind:'shut',train:t.id,k};return}
+   if(c.jobs.includes('check')&&x.released&&!x.p&&x.h<verify&&x.cycled&&!(this.time-x.shutAt<14)&&!this.walkers.some(w=>w.state==='board'&&w.seat===k&&w.train===t.id)&&!this.crews.some(o=>o.task?.train===t.id&&o.task.k===k)){c.task={kind:'shut',train:t.id,k};return}
    if(x.dirty&&!x.p&&c.jobs.includes('open')&&!this.openNext(c)){c.task={kind:'clean',train:t.id,k};return}
   }
  },

@@ -103,6 +103,8 @@ export function soundscape(){
  const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.4,attack:.008,vol:.45*v,at});burst({freq:300,q:1,dur:.09,vol:.28*v,at})}
  function oneShots(s,events){
   const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase));let teeth=0
+  // Out on the track, where whoever has the release bar stands.
+  const by=s.lever.by!=null?s.who(s.lever.by):null,out=by&&s.evac&&s.outThere(by)?{x:by.x,y:(by.y??P)+.6,z:by.z}:null
   for(const e of events){
    if(e==='arrive'){const t=[...s.platformTrains].pop();if(t)play('home',1.1,follow(t),{ref:9})}
    if(e==='brakeClose'||e==='brakeOpen'){const t=find('block','brakes','turn');if(t)air(.8*near(follow(t)(),12))}
@@ -112,8 +114,10 @@ export function soundscape(){
    if(e==='rollback'){const t=find('lift');if(t){const v=near(follow(t)(),14);for(const at of [0,.08])burst({freq:950,q:1.5,dur:.06,vol:.4*v,at})}}
    // The contacts at the platform's rear end let one bar's ratchet go; its pawls
    // fall back in when the screen locks it; its teeth while a bar comes down.
-   if(e==='unlock'||e==='latch'){const v=near({x:e==='latch'?0:-13.5,y:P+.3,z:.3},8);burst({freq:1500,q:2.2,dur:.03,vol:.3*v});burst({freq:620,q:1.6,dur:.05,vol:.24*v,at:.012})}
-   if(e==='ratchet'&&teeth++<4){const v=near({x:-4,y:P+1,z:.2},7);burst({freq:2000+Math.random()*600,q:4.5,dur:.017,vol:.24*v,at:Math.random()*.03});burst({freq:820,q:2,dur:.024,vol:.13*v})}
+   if(e==='unlock'||e==='latch'){const v=near(out??{x:e==='latch'?0:-13.5,y:P+.3,z:.3},8);burst({freq:1500,q:2.2,dur:.03,vol:.3*v});burst({freq:620,q:1.6,dur:.05,vol:.24*v,at:.012})}
+   if(e==='ratchet'&&teeth++<4){const v=near(out??{x:-4,y:P+1,z:.2},7);burst({freq:2000+Math.random()*600,q:4.5,dur:.017,vol:.24*v,at:Math.random()*.03});burst({freq:820,q:2,dur:.024,vol:.13*v})}
+   // The release bar: steel off its hooks or back on them.
+   if(e==='barTake'){const v=near({x:-3.6,y:P+.8,z:3},8);for(const [at,f] of [[0,1],[.05,.8],[.16,1.15]]){tone({freq:1240*f,dur:.16,vol:.07*v,at});tone({freq:2870*f,dur:.09,vol:.05*v,at});burst({freq:2400,q:2,dur:.03,vol:.2*v,at})}}
    // An attendant's hands: a bar pushed and pulled, or swung up.
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.24*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.17*v,at:.26})}
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}

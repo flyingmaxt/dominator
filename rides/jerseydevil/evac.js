@@ -83,7 +83,7 @@ export const evacMethods={
  get evacDone(){const e=this.evac;return !!e&&this.evacNext==null&&e.out>=e.n},
  // ---- The ways there and back, for the crew and for the operator.
  evacGo(c,S){
-  const site=this.evac.site,from=onLane(site,c);c.face=null
+  const site=this.evac.site,from=onLane(site,c);c.face=null;c.out=true
   if(from!=null&&(c.y!=null&&Math.abs(c.y-P)>.05||Math.abs(from-S)<3)){c.path=wayBetween(from,S);return}
   const back=wayHome(site,S).reverse(),q=back[0];c.path=[...Math.abs(c.x-q.x)>2.5?[{x:c.x,y:P,z:q.z}]:[],...back]
  },
@@ -143,9 +143,10 @@ export const evacMethods={
   if(!e){
    // Afterwards: whoever is still out there comes back.
    if(this.lever.by===c.i){this.bringBack(c);return true}
-   if(!this.outThere(c)&&!c.guide)return false
+   if(c.out&&!this.outThere(c))c.out=false
+   if(!c.out&&!c.guide)return false
    c.guide=false;if(!c.path.length&&this.outThere(c)){const at=station.posts[c.post];this.evacBack(c,at.spot,at.watch)}
-   return this.outThere(c)
+   return !!c.out
   }
   c.signal=null;c.task=null;c.goal=null
   const mine=this.crews.filter(o=>o.side),player=mine.find(o=>o.player),late=e.ok&&this.time-e.answerAt>50&&this.evacNext!=null,hand=this.lever.by!=null?this.lever.by===c.i:(!player||late)&&c===mine.find(o=>!o.player)

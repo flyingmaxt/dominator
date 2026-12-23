@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 const T=await import('./rides/jerseydevil/track.js')
 const {newShift}=await import('./rides/jerseydevil/shift.js')
-const {station,levelAt,exitRoute,seatX}=await import('./rides/jerseydevil/platform.js')
+const {station,levelAt,exitRoute,seatX,onDeck}=await import('./rides/jerseydevil/platform.js')
 const {path}=await import('./rides/jerseydevil/queue.js')
 const {verify}=await import('./rides/jerseydevil/guests.js')
 const {faultKinds}=await import('./rides/jerseydevil/faults.js')
@@ -370,6 +370,20 @@ for(const [seed,crew] of [[3,4],[9,2]]){
  const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:3,issueRate:4,seed,attendants:crew});let at=0,n=0
  run(s,2400,s=>{if(s.dispatches!==n){n=s.dispatches;at=s.time}assert(s.time-at<300,'stuck since '+at+': '+s.inhibits+' '+s.crews.map(c=>c.task?.kind));return false})
  assert(s.dispatches>28,'trains '+s.dispatches)
+}
+// ---- The crew stays at the platform, waits there for a car that has to be
+// wiped down, and nobody pushes a bar on somebody who has yet to get off.
+{
+ const s=newShift({role:'staff',hour:11,crowd:.6,faultRate:3,issueRate:3,attendants:2,seed:6})
+ run(s,1800,s=>{for(const c of s.crews){
+  assert(s.evac||c.out||onDeck(c.x,c.z),'off the platform '+[s.time,c.x,c.z,JSON.stringify(c.task)])
+  const a=c.action;if(a?.kind==='check')assert(s.trains[a.train].seats[a.k].p?.state!=='riding','a check on a rider who has yet to get off '+s.time)
+ }})
+ // A rider whose bar has caught again behind the contacts before they got off.
+ const r=newShift({role:'staff',hour:13,...calm});let p=null
+ assert(run(r,300,s=>{if(p)return !s.trains.some(t=>t.seats.some(x=>x.p===p));const t=s.stationTrain,x=t?.seats[4];if(x?.lock&&x.p?.state==='seated'&&seatX(t,4)>T.release.to+1&&seatX(t,4)<0){p=x.p;p.state='riding';p.rode=true;x.checks={}}return false}),'let out after all');const n=r.dispatches;assert(run(r,200,s=>s.dispatches>n+1))
+ const q=newShift({role:'staff',hour:13,...calm});run(q,60);let hit=null
+ assert(run(q,200,s=>{const t=s.trains.find(t=>t.phase==='pre'&&t.seats[2].p);if(t&&!hit){hit=t;t.seats[2].stuck={}}for(const c of s.crews)if(hit&&c.action?.kind==='check'&&c.action.train===hit.id)assert(!hit.seats[2].stuck||c.action.k<2,'checked before it was open');return hit&&!hit.seats[2].stuck&&hit.phase==='lift'}),'opened, emptied, filled and away '+q.inhibits)
 }
 // ---- Queue and way out are on floors, stairs and the ramp all along.
 {
