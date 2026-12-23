@@ -116,8 +116,8 @@ export function wood(st){
    const s=a+(b-a)*i/n,f=path(s),q=fn(s);let run=0
    for(let j=0;j<k;j++)for(const e of [j,(j+1)%k]){const [dn,dz]=q[e];pos.push(f.p.x+f.n.x*dn+f.b.x*dz,f.p.y+f.n.y*dn+f.b.y*dz,f.p.z+f.n.z*dn+f.b.z*dz);if(e!==j||k===1)run+=Math.hypot(q[j][0]-dn,q[j][1]-dz);uv.push(run/across,(s-a)/along)}
   }
-  const w=2*k;for(let i=0;i<n;i++)for(let j=0;j<w;j+=2){const o=i*w+j;idx.push(o,o+w,o+1,o+1,o+w,o+w+1)}
-  const o0=pos.length/3;for(const i of [0,n]){const o=pos.length/3;for(let j=0;j<k;j++){const t=3*(i*w+2*j);pos.push(pos[t],pos[t+1],pos[t+2]);uv.push(j/k,0)}for(let j=1;j<k-1;j++)idx.push(...(i?[o,o+j+1,o+j]:[o,o+j,o+j+1]))}
+  const w=2*k;for(let i=0;i<n;i++)for(let j=0;j<w;j+=2){const o=i*w+j;idx.push(o,o+1,o+w,o+1,o+w+1,o+w)}
+  const o0=pos.length/3;for(const i of [0,n]){const o=pos.length/3;for(let j=0;j<k;j++){const t=3*(i*w+2*j);pos.push(pos[t],pos[t+1],pos[t+2]);uv.push(j/k,0)}for(let j=1;j<k-1;j++)idx.push(...(i?[o,o+j,o+j+1]:[o,o+j+1,o+j]))}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
   const m=new T.Mesh(g,mat);m.castShadow=shadow;m.receiveShadow=true;m.userData.keep=true;return m
  }

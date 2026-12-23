@@ -76,10 +76,10 @@ export const marks={
  station:sAt(holds.station)-half,entry:L+sAt(holds.entry)-half,
  block:zones.block[1]-1.2-half,brakes:zones.brakes[1]-1.2-half
 }
-// ---- On the rail. Drive tires stand in slots in its top, under grey covers
-// (front-seat video: all the way from the final brakes to the foot of the
-// lift); the brakes are pairs of magnet and caliper units either side of the
-// fin under the cars.
+// ---- On the rail, as in the front-seat video. The drive tires are motorcycle
+// tires that stand in slots in its top, all the way from the final brakes to
+// the foot of the lift; between them, in slots of their own, the brakes: long
+// aluminum boxes that come up against the plate under each car.
 const run=(a,b,step)=>{const n=Math.round((b-a)/step);return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)}
 export const tires=[
  ...run(841,860.5,2.4).map((s,i)=>({id:'B'+(i+1),s,set:'brakes'})),
@@ -91,7 +91,9 @@ export const tires=[
 ]
 export const brakes=[
  ...run(604.2,618.6,2.4).map((s,i)=>({id:'BB'+(i+1),s,area:'block'})),
- ...run(840.4,857.2,2.4).map((s,i)=>({id:'FB'+(i+1),s,area:'brakes'}))
+ ...run(840.2,857,2.4).map((s,i)=>({id:'FB'+(i+1),s,area:'brakes'})),
+ ...run(864.75,887.25,2.25).map((s,i)=>({id:'TB'+(i+1),s,area:'turn'})),
+ ...run(-30.68,-19.7,1.83).map((x,i)=>({id:'PB'+(i+1),s:wrap(sAt(x)),area:'prestation'}))
 ]
 // Proximity switches in pairs, A and B, for the two controllers. group: the
 // block they report for on the screen.
