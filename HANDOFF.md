@@ -12,9 +12,9 @@ Why El Toro: no other candidate has its panels photographed this well. Photos on
 - **Maintenance panel** (yellow and red desk with a screen), three views: E-stop and E-STOP RESET key, RIDE ON, AUTO START, AUTOMATIC / MANUAL MODE lamps, BLOCK RESET / MAN / AUTO key, MOTOR-DRIVE WARM UP MODE key, six HARNESS UNLOCK buttons, MAINT. ENABLE key, WARNING, TROUBLE, FAULT RESET, MANUAL MODE F.W. SPEED BOOST. Many small labels cannot be read.
 - **Screen "Train Sensors":** blocks MAIN TRACK, WAITING BRAKE, STATION, LIFT ENTRANCE and LIFT; the TRACK SWITCH to a maintenance track; every sensor in pairs (S) and (M); catch car sensors, winch and idle wheel encoders; speeds in ft/s.
 
-Laser scans covering the park: `NJ_South_Jersey_FEMA_2018` and `ARRA-NJ_3Counties_2010` in the usgs-lidar-public bucket (whether they show the track well is not checked yet). The same thread has Talon's panel in color (page 3), Steel Force and Thunderhawk with numbered legends (page 6) and Great Adventure's Runaway Mine Train (page 1).
+Laser scans covering the park: `NJ_South_Jersey_FEMA_2018` and `ARRA-NJ_3Counties_2010` in the usgs-lidar-public bucket (checked: the 2018 scan has 7.7 points a square meter over the ride, El Toro lies between about 40.1371 and 40.1398 N, 74.4367 and 74.4331 W; rails, handrails and the wooden bents show clearly, highest points 57 m above the ground including the handrail, published height 181 ft). The same thread has Talon's panel in color (page 3), Steel Force and Thunderhawk with numbered legends (page 6) and Great Adventure's Runaway Mine Train (page 1).
 
-Asked of the player: a front-row video from the station on, a station or off-ride video of loading and dispatch, photos of the seats and the station, and whether panel and crew work the same today.
+The player's choice of front-row video: "El Toro - Official POV in 4K" by the park (youtube jnUsrrOARz0); YouTube refuses the download here, so the file has to be uploaded. Asked of the player: that file, a station or off-ride video of loading and dispatch, photos of the seats and the station, and whether panel and crew work the same today.
 
 ## Latest session — new people on every ride, Hydra's control cabinet
 
