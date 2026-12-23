@@ -9,7 +9,7 @@
 import {feed,radio} from '../../engine/messages.js'
 import {verify} from './guests.js'
 import {sideSeats} from './platform.js'
-import {SEATS,RAIL,at,crestY,rowOffset,beforeRow,seatZ} from './track.js'
+import {SEATS,RAIL,at,crestY,rowX,beforeRow,seatZ} from './track.js'
 
 const rowOf=k=>Math.floor(k/SEATS)
 const nameOf=k=>'Row '+(rowOf(k)+1)+' seat '+(k%SEATS+1)
@@ -31,7 +31,7 @@ export const upkeepMethods={
   return true
  },
  // Where maintenance works on it.
- visitSpot(q){return q.kind==='wheel'?{x:rowOffset(q.r)-.35,z:1.95}:{x:rowOffset(rowOf(q.k))+beforeRow(rowOf(q.k)),z:seatZ(q.k%SEATS)}},
+ visitSpot(q){return q.kind==='wheel'?{x:rowX(q.r)-.35,z:1.95}:{x:rowX(rowOf(q.k))+beforeRow(rowOf(q.k)),z:seatZ(q.k%SEATS)}},
  upkeepStep(){
   const st=this.stationTrain,q=this.visit
   if(st&&!st.v&&st.knock!=null&&!q&&this.floor>.9){const r=st.knock;st.knock=null;this.callVisit('wheel',{r})}

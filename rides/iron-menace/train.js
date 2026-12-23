@@ -18,61 +18,12 @@ import * as T from 'three'
 import {sockets} from './evacgear.js'
 import {makeChassis} from './chassis.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import {indexed,addLevels,levelled,fuse} from '../../engine/lod.js'
+import {loft,chaikin,pipe,patch,merged,crisp,place} from '../../engine/shapes.js'
 import {CARS,SEATS,seatZ,CAR,P,RAIL} from './track.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
-
-// ---- Shapes.
-const cen=r=>{const c=V();for(const p of r)c.add(V(...p));return c.divideScalar(r.length)}
-// A skin through sections of the same point count, capped at both ends.
-function loft(rings){
- const n=rings[0].length,pos=[],idx=[],at=i=>V(pos[3*i],pos[3*i+1],pos[3*i+2])
- const face=(tri,out)=>{const [a,b,c]=tri.map(at);if(b.clone().sub(a).cross(c.clone().sub(a)).dot(out)<0)tri.reverse();idx.push(...tri)}
- for(const r of rings)for(const p of r)pos.push(p[0],p[1],p[2])
- const h=Math.floor(rings.length/2),mid=rings[h],c0=cen(mid),axis=cen(rings[Math.min(rings.length-1,h+1)]).sub(cen(rings[Math.max(0,h-1)])),area=V()
- mid.forEach((p,j)=>area.add(V(...p).sub(c0).cross(V(...mid[(j+1)%n]).sub(c0))))
- const flip=area.dot(axis)<0
- for(let i=0;i<rings.length-1;i++)for(let j=0;j<n;j++){const a=i*n+j,b=i*n+(j+1)%n;if(flip)idx.push(a,a+n,b,b,a+n,b+n);else idx.push(a,b,a+n,b,b+n,a+n)}
- for(const [ri,nb] of [[0,1],[rings.length-1,rings.length-2]]){
-  const r=rings[ri],out=cen(r).sub(cen(rings[nb])),base=pos.length/3
-  for(const p of r)pos.push(...p)
-  const c=cen(r);pos.push(c.x,c.y,c.z);for(let j=0;j<n;j++)face([base+n,base+j,base+(j+1)%n],out)
- }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
-}
-// Round off a closed polygon's corners.
-const chaikin=(pts,times=2)=>{for(let k=0;k<times;k++){const o=[];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];o.push(p.map((v,j)=>.75*v+.25*q[j]),p.map((v,j)=>.25*v+.75*q[j]))});pts=o}return pts}
-// A tube along a curve with radius r(t), its ends closed.
-function pipe(pts,r,seg=32,rs=10){
- const curve=new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,'centripetal'),fr=curve.computeFrenetFrames(seg,false),rings=[]
- for(let i=0;i<=seg;i++){
-  const t=i/seg,p=curve.getPointAt(t),N=fr.normals[i],B=fr.binormals[i],rad=typeof r==='function'?r(t):r,ring=[]
-  for(let j=0;j<rs;j++){const a=2*pi*j/rs;ring.push([p.x+rad*(Math.cos(a)*N.x+Math.sin(a)*B.x),p.y+rad*(Math.cos(a)*N.y+Math.sin(a)*B.y),p.z+rad*(Math.cos(a)*N.z+Math.sin(a)*B.z)])}
-  rings.push(ring)
- }
- return loft(rings)
-}
-// A surface patch: f(u,v) for u and v from 0 to 1.
-function patch(f,nu,nv){
- const pos=[],idx=[]
- for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)pos.push(...f(i/nu,j/nv))
- for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+1,c=a+nu+1,d=c+1;idx.push(a,c,b,b,c,d)}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
-}
-// One geometry out of many: [geometry, matrix].
-function merged(parts){
- return mergeGeometries(parts.map(([g,m])=>{
-  const q=g.index?g.toNonIndexed():g.clone()
-  for(const k of Object.keys(q.attributes))if(k!=='position'&&k!=='normal')q.deleteAttribute(k)
-  if(m)q.applyMatrix4(m)
-  return q
- }))
-}
-const crisp=(g,deg=34)=>toCreasedNormals(g,deg*pi/180)
-const place=(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(sx,sy,sz))
 
 // ---- The red shell. Outline measured off the shell square from behind
 // (1,580 px a metre by the seat pitch): .40 m across the shoulders, .16

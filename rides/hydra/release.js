@@ -13,7 +13,7 @@
 // release and the lock is still sensed. What is on the end of the pack's lead
 // it does not see.
 import {feed} from '../../engine/messages.js'
-import {SEATS,P,rowOffset} from './track.js'
+import {SEATS,P,rowX} from './track.js'
 import {station,sideSeats} from './platform.js'
 import {charger,releaseHold,evacZone as zone} from './evac.js'
 
@@ -82,7 +82,7 @@ export const releaseMethods={
   if(q.holding){if(this.packNear(q.pack?.by)?.id==='release'){q.hold+=this.stepDt;if(q.hold>=releaseHold)this.packDid('release')}else{q.holding=false;q.hold=0}}
  },
  // Beside the end seat of a row in the station, where the socket is.
- socketSpot(r,side=1){return {x:rowOffset(r)+.05,y:P,z:side*1.92}},
+ socketSpot(r,side=1){return {x:rowX(r)+.05,y:P,z:side*1.92}},
  // ---- A finished piece of work with the pack in the station.
  packDid(job,by){
   const q=this.rescue;if(!q)return

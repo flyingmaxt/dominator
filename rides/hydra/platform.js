@@ -17,7 +17,7 @@
 import {feed,record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {guestIssues,verify,proven,click} from './guests.js'
-import {CARS,SEATS,seatZ,rowOffset,P,ground,carBox,girth,beforeRow} from './track.js'
+import {CARS,SEATS,seatZ,rowX,P,ground,carBox,girth,beforeRow} from './track.js'
 import {stairs,onStairs} from './stairs.js'
 
 // Layout in meters, x along the track toward the front gate, z across (load
@@ -26,29 +26,30 @@ import {stairs,onStairs} from './stairs.js'
 // the front gate, the loading gates, the cubbies, the booth's rear wall and
 // the rails at the back. Good to about 10 cm near the train, 30 cm at the
 // walls. The lanes, the booth's depth, its door and the way out are estimates.
-const gap=r=>rowOffset(Math.max(1,r))+.915      // between two cubbies, the way out for a row
+const cubby=r=>rowX(r)-.43
+const gap=r=>cubby(Math.max(1,r))+.915      // between two cubbies, the way out for a row
 export const station={
- front:8.65,rear:-7.1,P,
+ front:8.65,rear:-8.6,P,
  nose:12.9,                             // the platform runs on to here in front of the load side
  // The front gate's posts, load and exit side: silver leaves that swing away
  // from the train.
- gateX:7.3,posts:[-1.93,2.2],
- aisle:r=>rowOffset(r)+beforeRow(r),
- gate:r=>rowOffset(r)+.8,gateW:.85,
- edge:1.39,                             // the platform's edges along the train
- strip:[-1.72,2],band:[[-2.75,-1.75],[2,2.7]],   // the steel along them, and the yellow behind it
+ gateX:7.65,posts:[-2.1,2.27],bars:[-8.0,7.4],
+ aisle:r=>rowX(r)+beforeRow(r),
+ gate:r=>rowX(r),gateW:.72,
+ edge:1.455,                            // the platform's edges along the train
+ strip:[-1.82,1.82],band:[[-2.74,-1.82],[1.82,2.74]],   // the steel along them, and the yellow behind it
  // The current that opens the harnesses comes through contacts beside each
  // car (as the player explained on Iron Menace); where they sit is assumed.
- contact:r=>rowOffset(r)-.13,contactZ:1.3,
- gateZ:-3.35,cornerZ:-5.35,walkZ:-6,    // load side: gates, end of the lanes, walkway behind
+ contact:r=>rowX(r)-.22,contactZ:1.3,
+ gateZ:-3.42,cornerZ:-5.35,walkZ:-6,    // load side: gates, end of the lanes, walkway behind
  waitZ:-3.72,
  // The last of the queue: two lanes under the lower roof, from the stairs
  // at the back of the load side forward along the outer one and back along
  // the inner.
  lanes:[-6.93,-7.88],laneX:[-6.5,8.6],
  // Exit side: one cubby to a row, front row first.
- binSpots:Array.from({length:CARS},(_,r)=>({x:rowOffset(r)-.05,z:4.12})),
- cubbies:Array.from({length:CARS},(_,r)=>({x0:rowOffset(r)-.43,x1:rowOffset(r)+.43,z:4.55,d:.62})),
+ binSpots:Array.from({length:CARS},(_,r)=>({x:cubby(r),z:4.05})),
+ cubbies:Array.from({length:CARS},(_,r)=>({x0:cubby(r)-.495,x1:cubby(r)+.495,z:4.5,d:.62})),
  exitZ:3.5,exitWalk:6.1,exitSide:7.35,gap,
  stairs:{load:{top:[-2.4,-12.9],way:[],foot:[-6.8,-12.9]},exit:{top:[4.45,8.65],way:[],foot:[-.2,8.65],out:[[-2.4,9.5],[-14,10.8]]}},
  // Two attendants at the rear, each with their whole side; with the optional
@@ -75,8 +76,8 @@ export const station={
  // foot over the platform, out: which way across the track its lid falls;
  // spot: where its attendant stands, face: which way, looking to the booth.
  panels:{
-  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.85,z:-2.62},y:1.07,out:-1,spot:{x:-6.5,z:-3.02},face:.53,watch:.53,hand:'R',mushroom:true,estop:true,airGates:true},
-  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.9,z:3.02},y:1.07,out:1,spot:{x:-6.5,z:3.45},face:2.72,watch:2.72,hand:'L'},
+  backLoad:{side:0,name:'REAR LOAD',at:{x:-8.15,z:-2.72},y:1.07,out:-1,spot:{x:-7.8,z:-3.12},face:.53,watch:.53,hand:'R',mushroom:true,estop:true,airGates:true},
+  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-8.2,z:3.02},y:1.07,out:1,spot:{x:-7.8,z:3.45},face:2.72,watch:2.72,hand:'L'},
   frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.05,z:-3.05},y:1.09,out:1,spot:{x:7.62,z:-2.72},face:.95,watch:-.9,hand:'L'}
  },
 }
@@ -335,7 +336,7 @@ export const platformMethods={
    const off=p.off
    x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    const r=Math.floor(k/SEATS),a=station.aisle(r)
-   p.state='leave';p.x=rowOffset(r)+.55;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
+   p.state='leave';p.x=rowX(r)+.55;p.z=seatZ(k%SEATS);p.heading=0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
    // A seat that is no good stays empty until it has been looked at.
    if(off&&guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+(x.leak?1e9:360);x.latch=null}
    if(off){this.riderStats.removed++;feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:sideOf(k)?'Exit':'Load'})}
@@ -346,7 +347,7 @@ export const platformMethods={
   })}
  },
  // From seat k over to the cubbies; guestStep brings them back.
- backToBin(p,k){const r=Math.floor(k/SEATS),a=station.aisle(r);p.x=rowOffset(r)+.55;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;p.seat=k%SEATS;go(p,[[a,p.z],...toCubby(r)])},
+ backToBin(p,k){const r=Math.floor(k/SEATS),a=station.aisle(r);p.x=rowX(r)+.55;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;p.seat=k%SEATS;go(p,[[a,p.z],...toCubby(r)])},
  // How fast a guest walks: everybody at their own pace, a few of them wobbly
  // for the first steps off the ride, nobody through the one ahead of them.
  guestPace(w){
@@ -417,7 +418,7 @@ export const platformMethods={
  // ---- Crew.
  seatSpot(k,side){
   const r=Math.floor(k/SEATS),i=k%SEATS
-  return {x:rowOffset(r)+beforeRow(r),z:seatZ(i)+(side?.31:-.31)}
+  return {x:rowX(r)+beforeRow(r),z:seatZ(i)+(side?.31:-.31)}
  },
  crewStep(dt){
   const st=this.stationTrain,clearing=this.clearing
@@ -465,7 +466,7 @@ export const platformMethods={
   const st=this.stationTrain
   return this.walkers.some(w=>w.state==='leave'&&Math.abs(w.z)<clearZ&&Math.abs(w.x-station.aisle(r))<.6)||!!st&&st.seats.some((x,k)=>Math.floor(k/SEATS)===r&&x.p&&!x.lock&&!(x.p.issue?.kind==='jam'&&x.p.issue.seen&&!x.p.issue.done)&&(x.p.off||x.p.state==='riding'&&!(x.p.aidUntil>this.time)))
  },
- aside(r,side){return {x:rowOffset(r)-.35,z:side?2.3:-2.3}},
+ aside(r,side){return {x:rowX(r)-.35,z:side?2.3:-2.3}},
  // The operator on foot by the booth's door, and no guest in the way.
  get operatorByDoor(){const o=this.op;return !!o&&Math.abs(o.y-P)<.5&&false},
  crewAI(c,st){

@@ -8,7 +8,9 @@ import {frame} from './track.js'
 import {V} from '../../engine/stage.js'
 
 const pi=Math.PI
-export const gauge=.65,railR=.085
+// From the middle to a rail's own: the frame behind the last car and the
+// brake run in the video put them 1.39 m apart.
+export const gauge=.695,railR=.085
 export const spineTop=-.36,spineLow=-1.02           // the box spine, from the rails' tops
 export const prep=list=>mergeGeometries(list.map(g=>{const o=g.index?g.toNonIndexed():g;for(const k of Object.keys(o.attributes))if(!['position','normal','uv'].includes(k))o.deleteAttribute(k);return o}))
 export const bx=(w,h,d,x=0,y=0,z=0,rz=0)=>{const g=new T.BoxGeometry(w,h,d);if(rz)g.rotateZ(rz);return g.translate(x,y,z)}
@@ -82,9 +84,10 @@ export function steel(st){
   for(let i=0;i<uv.count;i++){const sx=Math.abs(n.getX(i))>.5?d:w,sy=Math.abs(n.getY(i))>.5?d:t;uv.setXY(i,uv.getX(i)*sx/tile,uv.getY(i)*sy/tile)}
   const o=new T.Mesh(g,mat);o.position.set((x0+x1)/2,top-t/2,(z0+z1)/2);o.castShadow=o.receiveShadow=true;p.add(o);return o
  }
- // Crossties: one curved plate over the spine's top, up to both rails.
+ // Crossties: one plate over the spine's top, flat in the middle and straight
+ // up to both rails.
  const g0=gauge-.03
- const wing=[[-g0,-.05],[-.5,-.075],[-.36,-.155],[-.2,-.215],[0,-.235],[.2,-.215],[.36,-.155],[.5,-.075],[g0,-.05],[g0,-.17],[.42,-.36],[.37,-.42],[-.37,-.42],[-.42,-.36],[-g0,-.17]]
+ const wing=[[-g0,-.045],[-.13,-.215],[.13,-.215],[g0,-.045],[g0,-.17],[.42,-.36],[.37,-.42],[-.37,-.42],[-.42,-.36],[-g0,-.17]]
  const tieG=extrude(wing,.026).rotateY(pi/2).translate(-.013,0,0)
  // On the lift each half stands beside the chain's channel, wider at the rail.
  const half=[[.13,-.36],[.13,-.13],[.26,-.2],[.42,-.13],[g0,-.03],[g0,-.2],[.37,-.42],[.13,-.42]]

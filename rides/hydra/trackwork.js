@@ -37,7 +37,7 @@ export function trackwork(world,st){
  // ---- Rails, spine and ties: the brake run and the station, broken either
  // side of the transfer section; the lap beyond in pieces, so that only what
  // is in view is drawn.
- const gaps=[...clamps.map(c=>[c.s,1.02]),...tyreSets.map(d=>[d.s,.98])]
+ const gaps=[...clamps.map(c=>[c.s,1.13]),...tyreSets.map(d=>[d.s,.72])]
  const free=s=>!gaps.some(([c,r])=>Math.abs(c-s)<r-.05)
  const lay=(p,a,b,{step=.5,every=1.2,g,skip=[]}={})=>{
   rails(p,a,b,step);p.add(sweep(a,b,spineShape,mat(p),{step,flat:true}))
@@ -57,47 +57,55 @@ export function trackwork(world,st){
   }
  }
 
- // ---- Brake units: a long green caliper on the spine, its yoke plates like
- // wings at both ends, rusty linings facing the slot the train's fin runs in.
+ // ---- Brake units. The train carries a steel box 31 cm wide down its middle;
+ // either side of its slot stand two green beams with bolted linings, pushed
+ // in by bellows held in four heavy round yokes a side, silver bands over
+ // them. Between, the spine's rusty top with its rounded openings.
  const pads=[]
  {
-  const l=1.66,cheek=extrude([[-l/2,-.36],[l/2,-.36],[l/2,-.2],[l/2-.12,-.07],[-l/2+.12,-.07],[-l/2,-.2]],.02)
-  const wing=extrude([[-.5,-.17],[-.44,-.05],[-.3,-.02],[-.2,-.1],[-.17,-.24],[.17,-.24],[.2,-.1],[.3,-.02],[.44,-.05],[.5,-.17],[.4,-.38],[-.4,-.38]],.024).rotateY(pi/2)
-  const body=[],bolts=[],bellows=[]
+  const cell=.8,xs=[-cell/2-.025,cell/2+.025],body=[],bands=[],bolts=[],floorG=[],lipG=[],holeG=[]
+  // A yoke, seen along the track, [across, up]: from the spine round the
+  // shoulder to the bellows behind the beam.
+  const yoke=new T.Shape();yoke.moveTo(.36,-.4);yoke.lineTo(.47,-.4);yoke.lineTo(.475,-.1);yoke.absarc(.375,.045,.115,-.2,pi*.62,false);yoke.lineTo(.29,.1);yoke.lineTo(.29,.0);yoke.lineTo(.36,-.08);yoke.closePath()
+  const yokeG=new T.ExtrudeGeometry(yoke,{depth:.13,bevelEnabled:true,bevelSize:.014,bevelThickness:.014,bevelSegments:2,curveSegments:14}).translate(0,0,-.065).rotateY(-pi/2)
+  const bandG=new T.TorusGeometry(.137,.011,6,20,pi*.78).scale(1,1,2.1).rotateZ(-.12).translate(.375,.045,0).rotateY(-pi/2)
   for(const k of [-1,1]){
-   body.push(cheek.clone().translate(0,0,k*.235-.01),bx(l-.24,.025,.1,0,-.075,k*.21),bx(l,.03,.12,0,-.345,k*.29))
-   for(const x of [-.55,0,.55]){body.push(bx(.05,.24,.12,x,-.24,k*.3));bolts.push(cy(.022,.09,'x',x,-.13,k*.29,8),cy(.018,.05,'z',x+.2,-.2,k*.255,8),cy(.018,.05,'z',x-.2,-.2,k*.255,8))}
-   for(const x of [-.28,.28])bellows.push(cy(.075,.07,'z',x,-.23,k*.19,14))
+   for(const x of xs)for(const d of [-.21,.21]){for(const [g,l] of [[yokeG,body],[bandG,bands]]){const q=g.clone();if(k<0)q.rotateY(pi);l.push(q.translate(x+d,0,0))}bolts.push(cy(.02,.05,'x',x+d-.09,-.09,k*.425,8),cy(.02,.05,'x',x+d-.09,-.25,k*.42,8))}
+   body.push(bx(2*cell+.1,.05,.14,0,-.385,k*.41));for(const x of [-cell-.06,0,cell+.06])body.push(bx(.07,.16,.1,x,-.28,k*.235))
   }
-  for(const x of [-l/2-.02,l/2-.004])body.push(wing.clone().translate(x,0,0))
-  body.push(bx(l,.03,.44,0,-.35,0))
-  const hose=[-1,1].map(k=>tube([[-.7,-.3,k*.34],[-.4,-.26,k*.38],[0,-.3,k*.36],[.4,-.26,k*.39],[.75,-.34,k*.33]],.009,{seg:5,n:16}))
-  const lining=[bx(l-.3,.15,.028,0,-.15,0)],shoe=[bx(l-.26,.13,.03,0,-.15,.028),...[-.45,0,.45].map(x=>bx(.1,.09,.05,x,-.15,.06))]
+  for(let i=0;i<4;i++){const x=-.66+i*.44;floorG.push(bx(.1,.022,.31,x-.22,-.205,0));holeG.push(bx(.34,.006,.31,x,-.31,0));lipG.push(bx(.016,.1,.31,x-.17,-.255,0),bx(.016,.1,.31,x+.17,-.255,0))}
+  floorG.push(bx(.1,.022,.31,1.1-.0,-.205,0),bx(.24,.016,.33,-1.0,-.235,0,.16));for(const k of [-1,1])lipG.push(bx(2*cell+.1,.13,.016,0,-.265,k*.158))
+  const hose=[-1,1].map(k=>tube([[-.95,-.34,k*.5],[-.5,-.31,k*.515],[0,-.34,k*.505],[.5,-.31,k*.52],[.95,-.36,k*.49]],.011,{seg:5,n:18}))
+  // One beam: the square tube, its lining on the inside, adjusting bolts
+  // along the outside. The slot's middle is z=0, k=1's beam beyond it.
+  const beamG=xs.map(x=>bx(cell,.115,.066,x,.1,.056)),capG=xs.flatMap(x=>[bx(.012,.1,.05,x-cell/2-.002,.1,.056),bx(.012,.1,.05,x+cell/2+.002,.1,.056)]),lining=xs.map(x=>bx(cell-.02,.125,.02,x,.096,.012)),boltG=xs.flatMap(x=>Array.from({length:9},(_,i)=>cy(.0085,.03,'z',x-cell/2+.06+i*.085,.072,.1,6)))
+  const linM=M(0x8d6a43,.85,.02,null)
   for(const c of clamps){
-   const p=c.table?section:root,g=seat(c.s,p),pair=[];merged(body,mat(p),g);merged(bolts,zinc,g);merged(bellows,rubber,g);merged(hose,cable,g,false)
-   for(const k of [-1,1]){const pad=new T.Group();pad.scale.z=k;pad.userData.keep=true;g.add(pad);merged(lining,rust,pad);merged(shoe,greenM,pad);pair.push({pad,k})}
+   const p=c.table?section:root,g=seat(c.s,p),pair=[];merged(body,mat(p),g);merged(bands,zinc,g);merged(bolts,zinc,g,false);merged(floorG,rust,g);merged(lipG,mat(p),g);merged(holeG,dark,g,false);merged(hose,cable,g,false)
+   for(const k of [-1,1]){const pad=new T.Group();pad.userData.keep=true;pad.rotation.y=k<0?pi:0;g.add(pad);merged([...beamG,...capG],greenL,pad);merged(lining,linM,pad);merged(boltG,zinc,pad,false);pair.push({pad,k})}
    pads.push(pair)
   }
  }
- // ---- Drive tires: two pairs in tandem to a set, lying flat, each on its
- // own gearmotor along the spine; hubs orange and green by turns.
- const tyreR=.2,tyreZ=.212,tyres=[],wheelParts=[]
+ // ---- Drive tires: two pairs in tandem to a set, lying flat on top of
+ // upright gearmotors, blue on the left and green on the right, a shaft from
+ // one to the other between them. They run on the sides of the same box.
+ const tyreR=.182,tyreZ=.334,tandem=.3,tyres=[],wheelParts=[]
  {
-  const ribs=[];for(let k=0;k<12;k++){const a=k/12*pi*2;ribs.push(new T.BoxGeometry(.27,.018,.012).translate(0,.112,0).rotateX(a).translate(.42,-.22,0))}
-  const motor=prep([bx(.28,.15,.22,.04,-.22,0),cy(.105,.3,'x',.42,-.22,0,18),cy(.122,.05,'x',.26,-.22,0,18),cy(.114,.06,'x',.59,-.22,0,18,.1),bx(.13,.09,.06,.4,-.2,.13),...ribs]),tag=prep([bx(.07,.004,.05,.36,-.105,0),bx(.06,.05,.004,.4,-.19,.162)])
+  const ribs=n=>Array.from({length:n},(_,k)=>{const a=k/n*pi*2;return new T.BoxGeometry(.012,.17,.02).rotateY(-a).translate(Math.cos(a)*.142,-.2,Math.sin(a)*.142)})
+  const motor=prep([cy(.14,.2,'y',0,-.2,0,24),cy(.155,.03,'y',0,-.075,0,24),cy(.15,.03,'y',0,-.305,0,24),...ribs(18),bx(.2,.1,.2,0,-.36,0),bx(.11,.09,.07,0,-.17,.165)]),neck=prep([cy(.045,.12,'y',0,-.01,0,16),cy(.03,.36,'z',0,-.3,-.18,12)]),boot=cy(.052,.1,'z',0,-.3,-.2,16),tag=prep([bx(.07,.05,.004,.0,-.17,.202)])
+  const motorB=M(0x1d3f78,.5,.2)
   tyreSets.forEach((d,i)=>{
    const p=d.table?section:root,g=seat(d.s,p),m=mat(p)
    for(const end of [-1,1])for(const k of [-1,1]){
-    const h=new T.Group();h.position.set(end*.225,0,k*tyreZ);h.rotation.y=end<0?pi:0;g.add(h)
-    const o=new T.Mesh(motor,greenM);o.castShadow=o.receiveShadow=true;h.add(o,new T.Mesh(tag,white))
-    tyres.push({i,k,hub:(i+(end>0?1:0)+(k>0?1:0))%2,at:frameAt(d.s).p.addScaledVector(frameAt(d.s).t,end*.225).addScaledVector(frameAt(d.s).n,-.075).add(V(0,0,k*tyreZ)),table:d.table,a:0})
+    const h=new T.Group();h.position.set(end*tandem,0,k*tyreZ);h.rotation.y=k<0?pi:0;g.add(h)
+    const o=new T.Mesh(motor,k<0?motorB:greenM),n=new T.Mesh(neck,zinc);o.castShadow=o.receiveShadow=n.castShadow=true;h.add(o,n,new T.Mesh(boot,rubber),new T.Mesh(tag,k<0?white:grey))
+    tyres.push({i,k,hub:(i+(end>0?1:0)+(k>0?1:0))%2,at:frameAt(d.s).p.addScaledVector(frameAt(d.s).t,end*tandem).addScaledVector(frameAt(d.s).n,.1).add(V(0,0,k*tyreZ)),table:d.table,a:0})
    }
-   for(const x of [-.5,.5]){B(g,chrome,x,-.13,0,.03,.03,.34);B(g,m,x,-.29,0,.09,.12,.56)}
-   B(g,m,0,-.35,0,1.55,.04,.66)
+   for(const k of [-1,1])B(g,m,0,-.42,k*tyreZ,1.1,.03,.36);for(const x of [-.62,.62])B(g,m,x,-.4,0,.06,.09,.98)
   })
-  const tread=new T.LatheGeometry([[.11,-.05],[.175,-.055],[.19,-.046],[tyreR,-.032],[tyreR,.032],[.19,.046],[.175,.055],[.11,.05]].map(p=>new T.Vector2(...p)),32),hub=cy(.114,.07,'y',0,0,0,24),nuts=prep([cy(.034,.03,'y',0,.045,0,14),...[0,1,2,3].map(k=>cy(.011,.02,'y',Math.cos(k*pi/2)*.072,.04,Math.sin(k*pi/2)*.072,6))])
-  const put=(g,m,list)=>{const o=new T.InstancedMesh(g,m,list.length);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;world.add(o);wheelParts.push([o,list])}
-  put(tread,rubber,tyres);put(nuts,zinc,tyres);put(hub,orange,tyres.filter(t=>t.hub));put(hub,greenM,tyres.filter(t=>!t.hub))
+  const tread=new T.LatheGeometry([[.105,-.044],[.16,-.05],[.176,-.044],[tyreR,-.034],[tyreR,.034],[.176,.044],[.16,.05],[.105,.044]].map(p=>new T.Vector2(...p)),32),groove=prep([-.017,.017].map(y=>new T.TorusGeometry(tyreR-.0005,.003,5,32).rotateX(pi/2).translate(0,y,0))),hub=prep([cy(.108,.05,'y',0,0,0,24),cy(.07,.066,'y',0,0,0,20)]),nuts=prep([cy(.034,.03,'y',0,.045,0,14),...[0,1,2,3,4].map(k=>cy(.011,.02,'y',Math.cos(k*pi*.4)*.056,.04,Math.sin(k*pi*.4)*.056,6))])
+  const put=(g,m,list)=>{if(!list.length)return;const o=new T.InstancedMesh(g,m,list.length);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;world.add(o);wheelParts.push([o,list])}
+  put(tread,rubber,tyres);put(groove,dark,tyres);put(nuts,zinc,tyres);put(hub,orange,tyres.filter(t=>t.hub));put(hub,grey,tyres.filter(t=>!t.hub))
  }
  // ---- Proximity switches: a blue block on a bracket with its lamp.
  const leds=[];let ledMesh
@@ -345,7 +353,7 @@ export function trackwork(world,st){
   const dt=lastT==null?0:Math.max(0,Math.min(1.5,s.time-lastT));lastT=s.time
   const pos=s.table.pos,z=tableZ*pos,moved=pos!==lastPos
   section.position.z=z
-  pads.forEach((pair,i)=>{for(const p of pair)p.pad.position.z=p.k*(.026+.035*(1-s.grips[i]))})
+  pads.forEach((pair,i)=>{for(const p of pair)p.pad.position.z=p.k*(.156+.014*(1-s.grips[i]))})
   // Tires on either side turn against each other to push the train along.
   for(const t of tyres){const v=s.tyreV[t.i];if(v){turned=true;t.a+=t.k*v*dt/tyreR}}
   if(turned||moved){

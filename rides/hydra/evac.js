@@ -47,7 +47,7 @@ const rideName={lift:'on the lift',brakes:'on the brake run'}
 // the slope to the landing; the booth's door is just off it.
 const g=station.gap(1),e0=station.stairs.exit,low=liftPlace(165.4,1.9)
 export const wayDown=[[g,3.3],[g,5.8],[4.75,6.15],[4.95,7.4],e0.top,e0.foot,[-1.9,9.5],[14,11.2],[30,13.2],[38.6,14.9],[44.4,14.9],[45,15.6],[low.x,low.z]]
-const door=[[6.45,6.87],[7.44,6.87],[7.44,5.25]],rear=[[-5.95,2.25],[-7,1.8],[-8.3,1.72]]
+const door=[[6.45,6.87],[7.44,6.87],[7.44,5.25]],rear=[[-7.3,2.25],[-8.2,1.85],[-9.5,1.72]]
 const arc=[0];for(let k=1;k<wayDown.length;k++)arc.push(arc[k-1]+Math.hypot(wayDown[k][0]-wayDown[k-1][0],wayDown[k][1]-wayDown[k-1][1]))
 const foot=arc.at(-1)
 // How far along that way somebody is; on the lift it goes on up the stairs.
@@ -357,7 +357,7 @@ export const evacMethods={
     if(this.time<p.standAt)continue
     x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
     const q=this.rowPlace(t,r,seatZ(i)),w=beside(t,r,beforeRow(r),lanes.riders),land=liftPlace(165.2,lanes.riders)
-    const way=lift?[[land.x,land.z],...[...wayDown].reverse().filter((q,k)=>k>0&&k<7)]:[[-8.3,lanes.riders],[-7,1.9],[-5.95,2.3],[station.gap(CARS-1),3.2]]
+    const way=lift?[[land.x,land.z],...[...wayDown].reverse().filter((q,k)=>k>0&&k<7)]:[[-9.5,lanes.riders],[-8.2,1.9],[-7.3,2.3],[station.gap(CARS-1),3.2]]
     Object.assign(p,{state:'evac',row:r,x:q.x,y:q.y,z:q.z,heading:0,path:[[w.x,w.z],...way].map(([x,z])=>({x,z})),done:false,going:true,walkway:false,unbeltAt:null,standAt:null,nerves:lift&&this.random()<.05?5+5*this.random():0})
     e.file.push(p);this.walkers.push(p)
    }

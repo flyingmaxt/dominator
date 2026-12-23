@@ -10,7 +10,7 @@
 // (the player, for Iron Menace; lockout.js), but for the operator on the way
 // to the transfer panel with TRANSFER MODE enabled.
 import {station,levelAt} from './platform.js'
-import {tableZ,joints,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth,at,ground} from './track.js'
+import {tableZ,joints,CARS,rowX,P,RAIL,carS,wrap,carBox,girth,at,ground} from './track.js'
 import {stairs,onStairs} from './stairs.js'
 import {rampY,nearLift,treadY,landing,topS} from './footway.js'
 import {room} from './power.js'
@@ -23,7 +23,7 @@ export function carry(s,me){
  const z=table(s),was=me.table??z;me.table=z
  if(z!==was&&me.x>joints[0]&&me.x<joints[1]&&Math.abs(Math.abs(me.z-was)-1.95)<.8)me.z+=z-was
 }
-const front=rowOffset(0)+carBox.shins+girth,away='Stay clear of the track while a train is moving.'
+const front=rowX(0)+carBox.shins+girth,away='Stay clear of the track while a train is moving.'
 // who: 'op' or an attendant's number; left out, the closed areas are closed.
 export function areas(s,{who}={}){
  const t=s.stationTrain,parked=!!t&&!t.v&&s.floor>.995&&!s.sequence,off=!s.run||s.desk.mode==='transfer'
@@ -39,21 +39,21 @@ export function areas(s,{who}={}){
   box(b.x0+.29,b.x1-.29,4.09,b.z1-.29),box(b.door.x0+.2,b.door.x1-.2,b.z1-.4,7.05),box(6.4,8.38,6.7,7.05),box(b.door.x0+.2,8.38,b.z1+.2,7.05),
   // The exit platform up to the cubbies, the corner in front of the booth,
   // between the cubbies, behind them to the booth's door and to the stairs.
-  box(-6.62,6.68,2.25,4.34),box(6.5,7.12,2.62,2.98),
+  box(-7.9,6.68,2.25,4.34),box(6.5,7.12,2.62,2.98),
   ...Array.from({length:CARS-1},(_,i)=>station.gap(i+1)).map(g=>box(g-.27,g+.27,4.2,5.6)),
-  box(-6.8,6.68,5.4,7.12),box(4.55,5.3,7,9.05),box(flight.flights[0].x-.6,4.7,8.25,9.05,{y:(x,z)=>onStairs(flight,x,z)??(x>1?P:ground(x,z))}),
+  box(-8,6.68,5.4,7.12),box(4.55,5.3,7,9.05),box(flight.flights[0].x-.6,4.7,8.25,9.05,{y:(x,z)=>onStairs(flight,x,z)??(x>1?P:ground(x,z))}),
   // Load side: up to the loading gates, and forward past the front gate's
   // post to the front load box.
-  box(-6.62,6.7,-3.12,-2.25),box(6.5,8.42,-2.82,-2.2),
+  box(-7.9,6.7,-3.12,-2.25),box(6.5,8.42,-2.82,-2.2),
   // Along the train, and across on the floor between its cars.
-  ...[1,-1].map(k=>box(-6.62,7,k>0?1.05:-2.3,k>0?2.3:-1.05,{no:near})),
-  ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+carBox.front+girth,rowOffset(i)+carBox.back-girth,-1.2,1.2,{no:between})),
+  ...[1,-1].map(k=>box(-7.9,7,k>0?1.05:-2.3,k>0?2.3:-1.05,{no:near})),
+  ...Array.from({length:CARS-1},(_,i)=>box(rowX(i+1)+carBox.front+girth,rowX(i)+carBox.back-girth,-1.2,1.2,{no:between})),
   // Out through the front gate to the end of the platform.
   ...[1,-1].map(k=>box(6.9,8.42,k>0?1.6:-1.75,k>0?1.98:-1.6,{no,wall})),
   // Off the back beside the rail's end posts, and the walkways either side of
   // the brakes with a way across the rails behind the transfer section.
   ...[1,-1].flatMap(k=>{const r=(a,b)=>k>0?[a,b]:[-b,-a]
-   return [box(joints[1]+(z>.02?.35:-.05),-6.5,...r(1.6,2.1),{no,y:rampY}),box(-51.8,joints[0]+.05,...r(1.6,k>0?2.95:2.3),{no,y:rampY}),
+   return [box(joints[1]+(z>.02?.35:-.05),-7.8,...r(1.6,2.1),{no,y:rampY}),box(-51.8,joints[0]+.05,...r(1.6,k>0?2.95:2.3),{no,y:rampY}),
     box(joints[0]+(z>.02?.3:-.05),joints[1]-(z>.02?.3:-.05),z+r(1.6,2.3)[0],z+r(1.6,2.3)[1],{no,y:rampY})]}),
   box(-24.7,-23.3,-1.7,1.7,{no,y:rampY}),
   // From the foot of the exit stairs: the way out, and round the corner of
@@ -154,8 +154,8 @@ export function step(s,me,dx,dz,o,others=[]){
 // ---- The platform crew's way from one spot to another, round the train and
 // everything standing on the platform: a search over a 10 cm grid of the same
 // areas, pulled straight. Each layout of the platform is worked out once.
-const G={x0:-6.65,z0:-3.2,n:153,m:105,d:.1},grids={}
-const parkedCars=Array.from({length:CARS},(_,r)=>({x:rowOffset(r),y:P,z:0,front:r?carBox.front:carBox.shins}))
+const G={x0:-7.95,z0:-3.2,n:166,m:105,d:.1},grids={}
+const parkedCars=Array.from({length:CARS},(_,r)=>({x:rowX(r),y:P,z:0,front:r?carBox.front:carBox.shins}))
 function platformGrid(s){
  const t=s.stationTrain,up=!!t&&!t.v&&s.floor>.995,key=(up?1:0)+(t?2:0)
  if(grids[key])return grids[key]
