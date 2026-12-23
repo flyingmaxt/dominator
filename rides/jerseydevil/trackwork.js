@@ -1,7 +1,7 @@
 // Jersey Devil Coaster's track and everything on it, in three.js: the single
 // box rail with its joints, the columns (supports.js) on their footings, the
 // lift with its chain, stairs, net and drive, the drive tires and brakes in
-// their slots, the sensors, the walkways with nets, handrails and cabinets, the
+// their slots, the sensors, the walkways with nets, handrails and cabinets (the panels: fieldpanels.js), the
 // spiral stairs at the block brake and the transfer table.
 //
 // Places along the rail are the simulator's (track.js); the looks are read off
@@ -12,11 +12,15 @@ import * as T from 'three'
 import {L,frame,wrap,RAIL,P,sAt,xAt,beam as box,chainStart,chainEnd,crestS,tires,brakes,sensors,table,bay} from './track.js'
 import {supports} from './supports.js'
 import {steel} from './steel.js'
+import {station} from './platform.js'
+import {walk,liftStairs,beside,floorAt} from './outside.js'
+import {enclosure,phoneBox,blackBox,jarLamp,channel,strut,pvc} from './nema.js'
 import {prep,bx,cy,tube} from '../../engine/along.js'
 import {V} from '../../engine/stage.js'
 
 const pi=Math.PI,one=V(1,1,1),Z=V(0,0,1)
-export const tireR=.285,walk={in:.225,out:1.4,top:-.03}
+export const tireR=.285
+export {walk}
 const w=box.w/2
 // The rail's cross-section [up, across], from the left edge of its top round.
 // The top hangs over the sides: the side wheels run on its edges, the lower
@@ -28,13 +32,14 @@ const plain=[...right,...left]
 // bar right of it.
 const slot=[-.1,-.018],bar=[.048,.066]
 const chained=[[0,bar[1]],...right,...left,[0,slot[0]],[-.085,slot[0]],[-.085,slot[1]],[0,slot[1]],[0,bar[0]],[.028,bar[0]],[.028,bar[1]]]
-const T0=wrap(sAt(table.x1)),T1=wrap(sAt(table.x0))      // the table's rail
+// The table's rail. The track's length starts over on it: T1 lies past L.
+const T0=wrap(sAt(table.x1)),T1=L+wrap(sAt(table.x0))
 export function trackwork(world,st){
  const S=steel(st),{M,B,beam,batch,canvasTex,frameAt,offs,facing,seat,merged,ribbon,sweep,rect,railing,orangeM,orangeD,columnM,blackM,steelM,chrome,zinc,grey,alu,rubber,dark,cable,concrete,white,yellow,red,sheetM,netM}=S
  const root=new T.Group();world.add(root);const small=new T.Group();root.add(small)
  // The table with all that stands on it moves to the side as one.
  const sled=new T.Group();sled.userData.keep=true;root.add(sled);const onSled=new T.Group();sled.add(onSled)
- const own=s=>{s=wrap(s);return s>T0-.02&&s<T1+.02?onSled:small}
+ const own=s=>{s=wrap(s);if(s<T0-.02)s+=L;return s<T1+.02?onSled:small}
  const m4=new T.Matrix4(),q4=new T.Quaternion(),turnOf=f=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(f.t,f.n,f.b))
  const at=(s,x=0,y=0,z=0)=>{const f=frameAt(s);return new T.Matrix4().compose(f.p.addScaledVector(f.t,x).addScaledVector(f.n,y).addScaledVector(f.b,z),turnOf(f),one)}
  // Like things as instances, a draw for each stretch of ground so that only
@@ -127,18 +132,20 @@ export function trackwork(world,st){
   root.add(ribbon(chainStart+3,chainEnd-1.2,s=>offs(s,-.78-.05*Math.sin((s-chainStart)/50*pi),slotZ-.035),s=>offs(s,-.78-.05*Math.sin((s-chainStart)/50*pi),slotZ+.035),(()=>{const m=chainM.clone();m.side=T.DoubleSide;return m})(),{step:1.4,along:.3048,shadow:false}));const v=root.children.at(-1).geometry.attributes.uv;for(let i=0;i<v.count;i++)v.setX(i,i%2)
   const guides=[];for(let s=chainStart+5;s<chainEnd-2;s+=3.1)guides.push(at(s));many(prep([bx(.06,.24,.02,0,-.72,slotZ-.07),bx(.06,.24,.02,0,-.72,slotZ+.07),cy(.035,.16,'z',0,-.86,slotZ,12)]),blackM,guides,{shadow:false})
  }
- const stairA=chainStart+2.2,stairB=crestS-4.4
+ const stairA=liftStairs.from,stairB=liftStairs.to
  {
   // Stringers, level treads with a bright edge, landings at the top.
-  for(const z of [.29,1.36])root.add(sweep(stairA-.6,stairB+.2,[[.02,z-.02],[.02,z+.02],[-.26,z+.02],[-.26,z-.02]],blackM,{step:2}))
-  const tread=[],edge=[],e=new T.Euler();for(let s=stairA;s<stairB;s+=.292){const f=frameAt(s),p=f.p.clone().addScaledVector(f.n,-.1).addScaledVector(f.b,.825);tread.push(new T.Matrix4().makeTranslation(p.x,p.y,p.z));edge.push(new T.Matrix4().makeTranslation(p.x-.13,p.y+.004,p.z))}
+  for(const z of [.29,1.36])root.add(sweep(stairA-.2,stairB+.2,[[.02,z-.02],[.02,z+.02],[-.26,z+.02],[-.26,z-.02]],blackM,{step:2}))
+  const tread=[],edge=[],e=new T.Euler();for(let s=stairA;s<stairB;s+=.292){const f=frameAt(s),p=f.p.clone().addScaledVector(f.n,-.1).addScaledVector(f.b,.825);p.y=Math.max(p.y,P-.015);tread.push(new T.Matrix4().makeTranslation(p.x,p.y,p.z));edge.push(new T.Matrix4().makeTranslation(p.x-.13,p.y+.004,p.z))}
   many(bx(.27,.03,1.03),blackM,tread,{tile:25});many(bx(.022,.036,1.03),M(0x8f969b,.4,.6,null),edge,{shadow:false,tile:25})
   // The handrail on its outer stringer, floodlights and speakers on frames.
   const pipe=(a,b,z,y,r)=>{let last=null;for(let s=a;;s=Math.min(b,s+3)){const p=offs(s,y,z);if(last)beam(small,zinc,last,p,r,r,{round:true});last=p;if(s>=b)break}}
-  pipe(stairA-1,stairB+.4,1.42,1.02,.05);pipe(stairA-1,stairB+.4,1.42,.52,.042)
-  for(let s=stairA-1;s<=stairB+.5;s+=1.95){const p=offs(s,-.1,1.42),q=offs(s,1.02,1.42);beam(small,zinc,p,q,.045,.045,{round:true})}
-  for(let s=stairA+2;s<stairB;s+=7.8){const g=seat(s,small);merged([bx(.34,.42,.26,0,.72,1.72)],M(0x15171a,.6,.2,null),g);merged([bx(.03,.03,.5,-.2,.95,1.66),bx(.03,.03,.5,.2,.95,1.66),bx(.03,.03,.5,-.2,.5,1.66),bx(.03,.03,.5,.2,.5,1.66),bx(.03,.5,.03,-.2,.72,1.9),bx(.03,.5,.03,.2,.72,1.9)],zinc,g,false)}
-  for(let s=stairA+5;s<stairB;s+=7.8){const g=seat(s,small);merged([cy(.045,.12,'y',0,.8,1.36,12),cy(.055,.03,'y',0,.87,1.36,12)],white,g,false)}
+  pipe(stairA-.6,stairB+.4,1.42,1.02,.05);pipe(stairA-.6,stairB+.4,1.42,.52,.042)
+  for(let s=stairA-.6;s<=stairB+.5;s+=1.95){const p=offs(s,-.1,1.42),q=offs(s,1.02,1.42);beam(small,zinc,p,q,.045,.045,{round:true})}
+  // Black covered boxes in frames outside it, every other one with a junction
+  // box below, and jar lamps between them; a phone short of the landing.
+  let n=0;for(let s=stairA+2.4;s<stairB-6;s+=7.8)blackBox(seat(s,small),0,.62,1.78,{under:n++%2===0})
+  for(let s=stairA+6.3;s<stairB;s+=7.8)jarLamp(seat(s,small),0,1.08,1.42)
   // Conduit along the stairs.
   root.add(sweep(stairA,stairB,rect(-.2,-.12,1.38,1.44),grey,{step:3,shadow:false}))
  }
@@ -163,17 +170,33 @@ export function trackwork(world,st){
   const pipe=(y,r)=>{let last=null;const k=Math.ceil((b-a)/1.6);for(let i=0;i<=k;i++){const p=offs(a+(b-a)*i/k,y,walk.out+.05);if(last)beam(sm,zinc,last,p,r,r,{round:true});last=p}}
   pipe(1.06,.052);pipe(.54,.044);const k=Math.round((b-a)/2);for(let i=0;i<=k;i++){const s=a+(b-a)*i/k;beam(sm,zinc,offs(s,walk.top,walk.out+.05),offs(s,1.06,walk.out+.05),.05,.05,{round:true});const g=seat(s,sm);merged([cy(.062,.012,'y',0,walk.top+.006,walk.out+.03,12)],zinc,g,false)}
  }
- const cabinet=(s,wide,high,deep,{lid=false}={})=>{const g=seat(s,own(s)),z=walk.out+.14+deep/2;merged([bx(wide,high,deep,0,.78,z)],M(0xa9adad,.5,.2,null),g);merged([bx(.02,high-.06,.004,wide/2-.05,.78,z-deep/2-.003),cy(.014,.02,'z',-wide/2+.05,.86,z-deep/2-.008,10),cy(.014,.02,'z',-wide/2+.05,.66,z-deep/2-.008,10)],M(0x6d7376,.5,.4,null),g,false);merged([bx(.03,.03,.16,-wide*.3,1.05,walk.out+.1),bx(.03,.03,.16,wide*.3,1.05,walk.out+.1)],zinc,g,false)
-  const c=new T.Mesh(tube([[0,.78-high/2,z],[.02,.2,z-.02],[.05,-.1,z-.05],[.06,-.24,walk.out-.1]],.018),cable);g.add(c);if(lid)merged([bx(.1,.1,.008,0,.84,z-deep/2-.005)],yellow,g,false)}
- for(const [s,a,h,d] of [[604.5,.5,.6,.2],[607.2,.4,.4,.18],[609.6,.72,.92,.25],[611,.72,.92,.25],[614.4,.5,.6,.2],[617.8,.4,.4,.18],[621.4,.72,.92,.25],[624.6,.5,.6,.2],[842.6,.4,.4,.18],[846.4,.66,.95,.26],[847.6,.66,.95,.26],[851.6,.5,.6,.2],[857.4,.75,1.5,.3],[866.4,.42,.5,.2],[869.2,.66,.8,.25],[870.4,.66,.8,.25],[874.6,.5,.6,.2]])cabinet(s,a,h,d,{lid:h>1.2})
- for(const [x,a,h,d] of [[-28.6,.72,.95,.26],[-27.5,.72,.95,.26],[-23.7,.4,.45,.18],[-18.6,.5,.62,.2]])cabinet(wrap(sAt(x)),a,h,d)
- // The local control boxes beside the walkway behind the station, at the block
- // brake and at the foot of the lift: a yellow plate, a red mushroom, two rows
- // of small operators.
- const local=(g,x,y,z,turn)=>{const o=new T.Group();o.position.set(x,y,z);o.rotation.y=turn;g.add(o);merged([bx(.3,.42,.16,0,0,0)],M(0xa9adad,.5,.2,null),o);merged([bx(.24,.09,.004,0,.13,.083)],yellow,o,false);merged([cy(.03,.035,'z',-.06,-.11,.1,16)],red,o,false);merged([cy(.013,.02,'z',.06,-.1,.09,12),...[-.08,0,.08].map(q=>cy(.013,.02,'z',q,.03,.09,12)),...[-.08,0,.08].map(q=>cy(.011,.014,'z',q,-.03,.088,12))],dark,o,false);return o}
- {const g=seat(wrap(sAt(-20.4)),onSled);beam(g,zinc,V(0,-.05,walk.out-.02),V(0,1.3,walk.out-.02),.05,.05,{round:true});local(g,0,1.12,walk.out-.1,pi)}
- {const g=seat(603.2,small);local(g,0,.9,walk.out-.02,pi)}
- {const g=new T.Group();small.add(g);beam(g,steelM,[22.6,0,2.25],[22.6,1.5,2.25],.08,.08);local(g,22.6,1.25,2.15,pi)}
+ // Plates that bridge from the platform to the lift's first stair and to the
+ // end of the table.
+ B(small,sheetM,(station.front+17.32)/2,P-.012,.825,17.32-station.front,.016,1.05)
+ B(small,sheetM,(table.x0+station.rear)/2+.01,RAIL+walk.top-.008,(walk.in+walk.out)/2,station.rear-table.x0-.04,.014,walk.out-walk.in)
+ // Upright at s beside the walkway, facing it: x to the right of somebody who
+ // stands there, y up from the walkway's floor.
+ const stand=(s,out,up=0)=>{const q=beside(s,out),g=new T.Group();g.position.set(q.x,floorAt(s)+up,q.z);g.rotation.y=q.heading+pi;own(s).add(g);return g}
+ // Stainless cabinets hung on the outside of the handrail, a conduit down from
+ // each; some with a strip of blue tape.
+ const cabinet=(s,wide=.5,high=.62,deep=.2,mark=false)=>{
+  const g=stand(s,walk.out+.115,.72);enclosure(g,wide,high,deep,{lock:high>.55?[[wide*.39,high*.16],[wide*.39,-high*.16]]:[[wide*.38,0]],mark})
+  for(const y of [.31-high/2+.04,high/2-.05])channel(g,-wide/2-.03,wide/2+.03,y,-deep-.022,{along:'x'})
+  for(const x of [-wide*.4,wide*.4])merged([bx(.03,.05,deep+.1,x,high/2+.03>.34?.33:high/2+.02,-deep/2+.02)],zinc,g,false)
+  const c=new T.Mesh(prep([tube([[.02,-high/2,-deep*.55],[.02,-high/2-.2,-deep*.55],[.02,-high/2-.42,-deep*.2],[.02,-high/2-.5,.2]],.024,{seg:9,n:14}),cy(.031,.04,'y',.02,-high/2-.02,-deep*.55,14)]),pvc());c.castShadow=true;g.add(c)
+ }
+ // The order along each run as in the back-seat video; where exactly each one
+ // hangs is an estimate.
+ const covered=(s,under=false)=>blackBox(seat(s,own(s)),0,.5,1.76,{under}),lamp=s=>jarLamp(seat(s,own(s)),0,1.12,walk.out+.05)
+ cabinet(606.3,.42,.52,.18,true);for(const s of [611,612.05,620.5,621.55,625.5,626.5])cabinet(s);covered(608.8,true);covered(623.9);lamp(616)
+ covered(842.6,true);cabinet(844.4,.42,.52,.18,true);lamp(850);covered(859,true);cabinet(860.2,.42,.52,.18,true);for(const s of [866.4,867.45,872,873.05])cabinet(s);covered(877.4);lamp(881)
+ for(const x of [-28.6,-27.55,-17.6,-16.65])cabinet(wrap(sAt(x)));cabinet(wrap(sAt(-23.7)),.42,.52,.18)
+ // ---- The phones: over the handrail on two posts, on the platform's front
+ // column, on the railing at its rear corner.
+ const phone=(s,out)=>{const g=stand(s,out,1.42);phoneBox(g);for(const x of [-.1,.1])channel(g,-1.62,.1,x,-.262)}
+ phone(607.35,walk.out+.14);phone(crestS-8.2,1.56)
+ {const c=station.columns.at(-1),g=new T.Group();g.position.set(c,P+1.42,station.columnZ[0]-.4);g.rotation.y=pi;small.add(g);phoneBox(g);for(const y of [-.11,.11])channel(g,-.2,.2,y,-.262,{along:'x'});merged([cy(.017,1.25,'y',.02,-.8,-.2,12)],pvc(),g)}
+ {const g=new T.Group();g.position.set(station.rear+.6,P+1.02,station.rail.unload-.09);g.rotation.y=pi;small.add(g);phoneBox(g)}
  // ---- The top of the lift: landings either side, plates down the far side
  // for whoever has to work on the drop, floodlights.
  {

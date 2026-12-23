@@ -11,7 +11,9 @@ import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {frame,wrap,carFrame,CARS,P,RAIL,half,sAt,crestS,chainStart,table,bay} from './track.js'
 import {station,seatX,sit} from './platform.js'
-import {trackwork,walk} from './trackwork.js'
+import {trackwork} from './trackwork.js'
+import {walk,spots} from './outside.js'
+import {makeFieldPanels} from './fieldpanels.js'
 import {buildStation} from './station.js'
 import {makeBooth} from './booth.js'
 import {makePanel} from './panel.js'
@@ -59,7 +61,7 @@ export function view(canvas){
  // ---- The ride and what it stands in.
  const st=stage(),{canvasTex}=st
  const tw=trackwork(world,st),stn=buildStation(world,st,tw),land=grounds(world,st,stn)
- const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),booth=makeBooth({S:stn,world,panel})
+ const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),fields=makeFieldPanels(world,tw.sled),booth=makeBooth({S:stn,world,panel})
  const trains=makeTrains({world,canvasTex})
  // The crew as in the off-ride video: blue polos, khaki shorts.
  setUniform('crew',{shirt:[38,86,168],tag:[236,236,230]})
@@ -152,7 +154,7 @@ export function view(canvas){
   land.lamps.emissiveIntensity=day<.6?3.2:0
   land.ripple.offset.set(t*.012%1,t*.007%1)
   // The ride's own machinery, the platform.
-  tw.update(s);stn.update(s,Math.min(.1,ms/1000));box.update(s,1-Math.exp(-ms/45));booth.lampM.emissiveIntensity=day<.6?1.6:.5
+  tw.update(s);stn.update(s,Math.min(.1,ms/1000));box.update(s,1-Math.exp(-ms/45));fields.update(s,1-Math.exp(-ms/45));booth.lampM.emissiveIntensity=day<.6?1.6:.5
   // Trains and riders.
   const detail=[1,1.2,1.5,1.85][lod.level]
   cast.begin()
@@ -232,6 +234,10 @@ export function view(canvas){
   pickPlatform,
   // A button of the unload side's box, for whoever stands at it.
   pickBox(nx,ny){return mode==='booth'||mode==='platform'?box.pick(nx,ny,cam):null},
-  debug:{seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,T}
+  // One of the panels out on the ride, for whoever stands at it: {where,op}.
+  // Turned to a heading, level with the eyes at 0.
+  turnTo(yaw,pitch=0,dist=1){look.yaw=yaw;look.pitch=pitch+.08;look.dist=dist},
+  pickField(nx,ny){return mode==='booth'?fields.pick(nx,ny,cam):null},
+  debug:{fields,spots,seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,T}
  }
 }

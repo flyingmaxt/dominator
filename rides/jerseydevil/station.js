@@ -36,7 +36,7 @@ export function buildStation(world,st,S){
  add([box(rear,front,P-.16,P,edge.load,edge.load+.012)],paintY,{shadow:false})
  add([box(rear,front,P-.05,P+curb-.012,edge.unload-.012,edge.unload+.05)],paintY);add([box(rear,front,P+curb-.012,P+curb,edge.unload-.016,edge.unload+.054)],white)
  // ---- The contacts: a white channel beside the rail with a row of yellow
- // shoes under a bar, where the arm under each car opens its valve.
+ // shoes under a bar, where the arm under each car lifts its ratchet's pawls.
  {
   const z=.345,y=RAIL-.07;add([box(rear+.1,front-.1,y-.09,y-.075,z-.06,z+.07),box(rear+.1,front-.1,y-.09,y+.03,z+.058,z+.07)],white);add([box(rear+.1,front-.1,y+.01,y+.045,z-.012,z+.012)],alu)
   const shoe=prep([bx(.12,.05,.075,0,y-.035,z),bx(.05,.03,.05,0,y-.005,z)]),live=[],spare=[];for(let x=rear+.3;x<front-.2;x+=.31)(x>release.from-.5&&x<release.to+.6?live:spare).push(new T.Matrix4().makeTranslation(x,0,0));many(shoe,paintY,live,{parent:root,shadow:false});many(prep([bx(.05,.05,.05,0,y-.04,z)]),dark,spare,{parent:root,shadow:false})
@@ -83,13 +83,16 @@ export function buildStation(world,st,S){
  }
  // ---- Railings: gray with upright bars. The queue's lane between its rail
  // and the darker, higher one at the deck's edge.
+ const yellowP=M(0xf2c40c,.5,.02,null)
  const rail=(pts,o={})=>railing(root,pts.map(([x,z,y=P])=>[x,y,z]),{h:1.06,mid:[.13],pickets:.118,post:1.6,r:.044,pr:.017,mat:railM,...o}),high=pts=>rail(pts,{h:1.3,mid:[.12,1.16],mat:railD})
  const {load:rl,unload:ru}=station.rail,[q0,q1]=station.queueGap,[e0,e1]=station.exitGap,sq=stairs.queue,sc=stairs.crew
  rail([[q1,rl],[booth.x0-.06,rl]]);rail([[-13.5,rl],[q0,rl]]);rail([[-13.5,rl],[-13.5,south+.1]])
  high([[rear+.06,south+.06],[front-.06,south+.06]]);high([[rear+.06,-2.92],[rear+.06,south+.06]]);rail([[rear+.06,-1.8],[rear+.06,-1.1]]);
  // South of the way past the booth and at the head of the queue's stairs.
  rail([[booth.x1+.06,rl],[front-.7,rl],[front-.7,-3.72]]);rail([[front-.06,-3.72],[front-.06,-1]])
- rail([[rear+.06,1.02],[rear+.06,ru],[e0,ru]]);rail([[e1,ru],[front-.06,ru],[front-.06,1.02]])
+ rail([[rear+.06,1.46],[rear+.06,ru],[e0,ru]]);rail([[e1,ru],[front-.06,ru],[front-.06,1.46]])
+ // Gates to the walkways out on the track, at either end of the unload side.
+ const trackGates=[[rear+.06,1],[front-.06,-1]].map(([x,k])=>{const g=new T.Group();g.position.set(x,P,1.42);g.userData.keep=true;root.add(g);const w=.78;for(const y of [.14,1.02])beam(g,railM,[0,y,-.03],[0,y,-w],.034,.034,{round:true});for(let i=0;i<=7;i++){const z=-.03-(w-.03)*i/7;beam(g,railM,[0,.14,z],[0,1.02,z],i%7?.016:.034,i%7?.016:.034,{round:true})}B(g,yellowP,0,.62,-w/2,.012,.2,.42);return {g,k,x,open:0}})
  rail([[ex.x0+.05,north-.2],[ex.x0+.05,ex.z1-.06],[ex.x1,ex.z1-.06]]);rail([[ex.x1-.03,north-.06],[ex.x1-.03,ramp.z0]])
  // The gate at the head of the crew's stairs.
  {const g=new T.Group();g.position.set(rear+.06,P,-2.9);g.rotation.y=-pi/2;root.add(g);const w=1.04;for(const y of [.14,1.02])beam(g,railM,[.04,y,0],[w-.05,y,0],.036,.036,{round:true});for(let i=0;i<=9;i++){const x=.04+(w-.09)*i/9;beam(g,railM,[x,.14,0],[x,1.02,0],i%9?.016:.036,i%9?.016:.036,{round:true})}}
@@ -139,6 +142,9 @@ export function buildStation(world,st,S){
  {const c=new T.Mesh(new T.ConeGeometry(.13,.6,14),M(0xf2b90f,.5,.02,null));c.position.set(14.9,P+.3,-3.35);root.add(c);beam(root,M(0xc79a5b,.7,.02,null),[14.5,P+.02,-3.4],[14.62,P+1.4,-3.22],.025,.025,{round:true});B(root,M(0xb3161b,.8,.02,null),14.5,P+.06,-3.42,.32,.1,.06)}
  batch(root)
  let spun=0
- function update(s,dt=0){if(s.desk.power&&s.hour>9){spun+=dt*3.2;fans.forEach((f,i)=>f.rotation.y=spun+i)}}
+ function update(s,dt=0){
+  // Open for whoever goes through; the latch falls in behind them.
+  for(const q of trackGates){const near=s.mayEnter?.()&&Math.abs(s.op.y-P)<.4&&Math.hypot(s.op.x-q.x,s.op.z-.95)<1.15&&!s.table.z;q.open+=((near?1:0)-q.open)*Math.min(1,dt*6);q.g.rotation.y=q.k*q.open*1.5}
+if(s.desk.power&&s.hour>9){spun+=dt*3.2;fans.forEach((f,i)=>f.rotation.y=spun+i)}}
  return {...S,root,glow,update,railM,black,blackS,paintY,slab}
 }

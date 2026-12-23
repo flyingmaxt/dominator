@@ -8,6 +8,8 @@ const {path}=await import('./rides/jerseydevil/queue.js')
 const {verify}=await import('./rides/jerseydevil/guests.js')
 const {faultKinds}=await import('./rides/jerseydevil/faults.js')
 const {controls}=await import('./rides/jerseydevil/desk.js')
+const {step:walkStep,footing}=await import('./rides/jerseydevil/walk.js')
+const {spots}=await import('./rides/jerseydevil/outside.js')
 const dt=.05,calm={faultRate:0,issueRate:0,seed:5}
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);if(each&&each(s)){s.events.length=0;return true}s.events.length=0}return false}
 const last=s=>s.history[0]?.message
@@ -174,23 +176,30 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  assert(run(s,200,s=>t.phase==='station'));s.handover('operator');t.seats.forEach(x=>{x.cycled=true});t.seats[k].cycled=false;t.seats[k].lock=true;t.seats[k].h=1
  assert.equal(s.seatState(t.seats[k]),'needs');assert(s.inhibitsOf(t).some(q=>/NEEDS? TO OPEN|NEED TO OPEN/.test(q)))
 }
-// ---- A bar the contacts do not let go, one the screen cannot open either
-// (the release bar), and a valve that leaks; for a crew of four and of two.
-for(const [id,crew] of [['stuck',4],['hard',4],['hard',2],['leak',4]]){
- const s=newShift({role:'staff',hour:13,attendants:crew,...calm});assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))))
- assert(s.breakdown(id==='leak'?id:'stuck'));let open=false,fist=false,bar=0,who=null;const n=s.cycles;for(const t of s.trains)for(const x of t.seats)if(x.stuck)x.stuck.hard=id==='hard'
- assert(run(s,500,s=>{open||=s.crews.some(c=>c.signal==='open');fist||=s.crews.some(c=>c.signal==='fist')
-  if(s.lever.work){bar++;const c=s.crews[s.lever.by],t=s.trains[s.lever.work.train];who=c.post;assert(!s.stationOn&&!t.v&&Math.abs(c.x-seatX(t,s.lever.work.k))<.4&&c.z>0,'the bar is at its car and the station stands')}
-  return s.cycles>=n+4}),id+' goes on: '+s.inhibits)
- if(id==='stuck')assert(open&&fist&&!bar&&s.history.some(h=>/LAP BAR RELEASED/.test(h.message)))
- if(id==='hard')assert(open&&!fist&&bar*dt>1&&who==='unload'&&s.history.some(h=>/DID NOT RELEASE/.test(h.message)),[open,fist,bar,who]+'');assert.equal(s.lever.by,null)
-}
+// ---- Each lap bar is let go by itself where its own car comes over the
+// contacts, never two at once at a crawl; and none comes down but by the
+// crew's hands.
 {
- // The operator goes for it: off the railing, on the valve while the station stands, back again.
- const s=newShift({role:'operator',hour:13,crowd:0,testCycles:50,...calm}),{hook}=await import('./rides/jerseydevil/releasebar.js');s.press('rideStart');s.press('liftStart');run(s,8);const t=s.platformTrains[0],k=4,o=s.op
- assert.equal(s.leverNear('op'),null);Object.assign(o,hook.spot,{y:T.P});assert.equal(s.leverNear('op').id,'take');assert(s.leverTake('op'));assert.equal(s.leverNear('op').id,'hang')
- Object.assign(o,{x:seatX(t,k),z:1.03});assert.equal(s.leverNear('op').k,k);s.press('stationStart');assert(!s.leverWork('op',t.id,k),'not under a rolling train');s.press('stationStop');run(s,2);Object.assign(o,{x:seatX(t,k)})
- t.seats[k].lock=true;assert(s.leverWork('op',t.id,k));run(s,.5);assert(t.seats[k].lock);run(s,1);assert(!t.seats[k].lock&&!s.sensed.seats.every(q=>q==='locked'));run(s,2);assert(t.seats[k].cycled,'the bar has been up');s.leverOff();assert(t.seats[k].lock);assert(!s.leverHang(0));assert(s.leverHang('op'));assert.equal(s.lever.by,null)
+ const s=newShift({role:'staff',hour:13,crowd:1.2,...calm}),open=new Map();let n=0,shut=0,last=null
+ const h=s.trains.map(t=>t.seats.map(x=>x.h));run(s,500,s=>{
+  let now=0;for(const t of s.trains)t.seats.forEach((x,k)=>{
+   const key=t.id*20+k,was=open.get(key)
+   if(was===false&&!x.lock){now++;n++;const X=seatX(t,k);assert(X>=T.release.from-.05&&X<=T.release.from+.3,'let go at '+X);last=k}
+   open.set(key,!x.lock)
+   // Down only with somebody's hands on it.
+   if(x.h>h[t.id][k]+1e-9){if(x.h<.5)shut++;assert(s.crews.some(c=>c.action?.kind==='check'&&c.action.train===t.id&&c.action.k===k||c.task?.train===t.id&&c.task.k===k)||x.push>0,'bar '+k+' of train '+t.id+' by itself')}
+   h[t.id][k]=x.h
+  });assert(now<2);return false})
+ assert(n>90&&shut>90,[n,shut]+'')
+}
+// ---- A bar the contacts do not let go, and one whose ratchet slips; for a
+// crew of four and of two. The screen opens the first; the release bar is for
+// evacuations and stays on its hooks.
+for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
+ const s=newShift({role:'staff',hour:13,attendants:crew,...calm});assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))))
+ assert(s.breakdown(id));let open=false,fist=false;const n=s.cycles
+ assert(run(s,500,s=>{open||=s.crews.some(c=>c.signal==='open');fist||=s.crews.some(c=>c.signal==='fist');assert.equal(s.lever.by,null);return s.cycles>=n+4}),id+' goes on: '+s.inhibits)
+ if(id==='stuck')assert(open&&s.history.some(h=>/LAP BAR RELEASED/.test(h.message)))
 }
 // ---- A guest too big for the bar: station stopped, opened on the open hand, shut on the fist.
 {
@@ -246,6 +255,52 @@ for(const [id,crew] of [['stuck',4],['hard',4],['hard',2],['leak',4]]){
  }
  assert.equal(s.onTrack.length,3)
  s.turn('mode','auto');s.press('ack');assert(s.press('rideStart'),last(s));s.handover('staff');const d=s.dispatches;assert(run(s,400,s=>s.dispatches>=d+4),'runs from the bays: '+s.inhibits)
+}
+// ---- The panels out on the ride: their stops, the block brake's disconnect,
+// and the last train home and into a bay from them alone.
+{
+ const {fieldPanels}=await import('./rides/jerseydevil/equipment.js')
+ for(const w of Object.keys(fieldPanels)){
+  const s=newShift({role:'operator',hour:13,crowd:0,testCycles:9,...calm});s.press('rideStart');s.press('liftStart');s.press('stationStart');run(s,6);assert(s.stationOn&&!s.mayEnter())
+  assert(s.localPress(w,'estop'));assert(s.latched&&!s.run&&!s.liftOn&&!s.stationOn&&s.chainV<3);assert.match(s.history[0].message,new RegExp('EMERGENCY STOP · '+fieldPanels[w].name))
+  assert(!s.press('estopReset'));assert.match(last(s),new RegExp(fieldPanels[w].name));assert(!s.desk.estop,'the red button in the booth is not in')
+  assert(s.localPress(w,'estop'));assert(!s.estopIn&&s.latched);assert(s.press('estopReset'));s.press('ack');assert(s.press('rideStart'),last(s))
+ }
+ const s=newShift({role:'staff',hour:13,crowd:0,testCycles:9,...calm});run(s,120);s.handover('operator')
+ // While the ride runs in AUTO the buttons out there do nothing.
+ for(const [w,b] of [['lift','forward'],['block','forward'],['brakes','forward'],['transfer','reverse'],['transfer','move']]){assert(!s.localPress(w,b));s.localPress(w,b,false);assert.deepEqual(s.jog,{})}
+ assert.deepEqual(s.transferLamps,{ready:false,locked:true,move:'on'})
+ // The disconnect stops the ride: no train leaves the block brake.
+ s.localPress('block','disconnect');assert(s.stopping&&!s.blockPower);assert(run(s,150,s=>!s.run));assert(!s.press('rideStart'));assert.match(last(s),/DISCONNECT/)
+ s.turn('mode','transfer');assert(run(s,60,s=>!s.manualBlock));assert(s.mayEnter())
+ const hold=(w,b,sec,until)=>{const ok=s.localPress(w,b);const r=ok&&run(s,sec,until);s.localPress(w,b,false);run(s,1.5);assert.deepEqual(s.jog,{});return r}
+ const b=s.trains.find(t=>t.phase==='block');if(b){assert(!s.localPress('block','forward'));assert.match(last(s),/DISCONNECT OFF/);s.localPress('block','forward',false)}
+ s.localPress('block','disconnect');assert(s.blockPower)
+ // The one next to the table onto it, off to bay 3 while MOVE TABLE is held, in, and the table home.
+ const next=s.trains.find(q=>q.phase==='turn'||q.phase==='pre');if(!s.tableTrain){const back=s.platformTrains.at(-1);if(next)s.manual('turnRev'),run(s,40,()=>nose(next)<-34||next.phase==='brakes'),s.manual('turnRev',false);assert(hold('transfer','reverse',90,s=>s.tableTrain&&!s.tableTrain.v&&s.tableTrain===back),last(s))}
+ const t=s.tableTrain;assert(t);s.localPress('transfer','bay');s.localPress('transfer','bay');assert.equal(s.transfer.bay,3);assert.equal(s.transferLamps.move,'on');s.localPress('transfer','dest');assert.deepEqual(s.transferLamps,{ready:true,locked:true,move:'flash'})
+ assert(s.localPress('transfer','move'),last(s));run(s,6);assert(s.table.z>.5&&!s.transferLamps.locked);s.localPress('transfer','move',false);const z=s.table.z;run(s,3);assert.equal(s.table.z,z,'stands when let go');assert(!s.localPress('transfer','forward'));s.localPress('transfer','forward',false)
+ assert(hold('transfer','move',90,s=>s.table.locked));assert.equal(s.table.at,3);assert(hold('transfer','reverse',90,()=>t.stored===3));s.localPress('transfer','dest');assert(hold('transfer','move',90,s=>s.table.locked&&!s.table.at))
+ // It does not go to a bay with a train in it when it has one itself; empty it fetches that one again.
+ s.localPress('transfer','dest');assert(hold('transfer','move',90,s=>s.table.at===3));assert(hold('transfer','forward',90,s=>s.tableTrain===t&&!t.v));s.localPress('transfer','dest');assert(hold('transfer','move',90,s=>s.table.locked&&!s.table.at))
+ // The key back to AUTO with a button still held: nothing moves by itself.
+ s.localPress('transfer','forward');s.turn('mode','auto');run(s,2);assert(s.trains.every(t=>!t.v));assert(!s.mayEnter());s.handover('staff');assert(!s.transfer.forward);const n=s.dispatches;assert(run(s,400,s=>s.dispatches>=n+4),'and the ride goes on: '+s.inhibits)
+}
+// ---- Walking out to the panels: shut while trains can run, then through the
+// gates to the lift's foot, over the table to the final brakes; whoever stands
+// on the table rides along with it.
+{
+ const s=newShift({role:'operator',hour:9,crowd:0,testCycles:4,...calm}),o=s.op,go=(x,z,n=400)=>{let why=null;for(let i=0;i<n&&Math.hypot(x-o.x,z-o.z)>.05;i++){const d=Math.hypot(x-o.x,z-o.z),k=Math.min(.05,d)/d;why??=walkStep(s,o,(x-o.x)*k,(z-o.z)*k)}return why}
+ Object.assign(o,{x:10,z:2,y:T.P});go(16,.95);assert.match(go(18.5,.95)??'',/Trains can run/);assert(o.x<16.4)
+ assert(s.turn('mode','manual')||s.desk.mode==='manual');assert(s.mayEnter());go(spots.lift.stand.x,.95);assert(Math.hypot(o.x-spots.lift.stand.x,o.z-spots.lift.stand.z)<.2&&o.y===T.P)
+ for(const [k,q] of Object.entries(spots)){const h=footing(s,q.stand.x,q.stand.z);assert(h!=null&&Math.abs(h-q.stand.y)<.12,k+' stands on '+h+', not '+q.stand.y)}
+ go(40,.93,900);assert(o.x>39&&o.y>17,'up the stairs of the lift '+[o.x,o.y])
+ go(16,.95,900);go(-14.9,.95,1200);go(-20.2,.93);assert(Math.abs(o.y-T.RAIL+.03)<.01,'on the table '+o.y)
+ s.turn('mode','transfer');s.localPress('transfer','estop');assert.equal(s.panelStop,'transfer');s.localPress('transfer','estop');assert(!s.panelStop);s.press('estopReset')
+ s.trains.forEach((t,i)=>{t.s=T.wrap(T.sAt(T.holds.station-T.half));t.lane=i?T.table.lanes[3]:0;if(i)t.stored=4})
+ const z=o.z;assert(s.manual('toBay2',true),last(s));run(s,60,s=>s.table.at===2);assert(Math.abs(o.z-z-s.table.z)<.02&&s.table.z>5,'rides along '+[o.z,s.table.z])
+ assert(footing(s,o.x,o.z)!=null);assert(footing(s,-20.2,.93)==null,'nothing there now')
+ Object.assign(o,{...spots.brakes.stand});const a=o.x;go(spots.brakes.stand.x-3,spots.brakes.stand.z-1.2,60);assert(Math.abs(o.x-a)>.8,'along the brakes')
 }
 // ---- Every fault stops or holds what it should, and maintenance clears it.
 for(const k of faultKinds.filter(k=>!k.crew)){

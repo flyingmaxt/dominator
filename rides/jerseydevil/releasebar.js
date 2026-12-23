@@ -36,7 +36,7 @@ export const releaseBarMethods={
  leverOff(){
   const w=this.lever.work;if(!w)return
   this.lever.work=null;const x=this.trains[w.train].seats[w.k];if(!x.byHand)return
-  x.byHand=false;if(!x.released){x.lock=true;this.event('valve')}
+  x.byHand=false;if(!x.released){x.lock=true;this.event('latch')}
  },
  leverStep(dt){
   const q=this.lever,w=q.work;if(!w)return

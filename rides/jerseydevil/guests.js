@@ -4,8 +4,10 @@
 // like platform.js.
 //
 // The bar's travel h runs from 0 (up behind the head) to about 1 on an average
-// lap. A slim guest lets it come past 1, a broad one stops it short. Shut, the
-// valve lets it go down any amount and never up. The control system only knows
+// lap. A slim guest lets it come past 1, a broad one stops it short. Its ratchet
+// lets it go down any amount and never up; the contacts at the platform's rear
+// end let it go, one car at a time, and the crew brings each bar down by hand
+// (the player). The control system only knows
 // whether it is past its minimum, and whether it has been up since the last
 // ride: the screen's yellow NEEDS TO OPEN. Where the minimum is and the body
 // measurements are estimates.
@@ -73,9 +75,6 @@ export const guestMethods={
   if(kind==='big')w.heightIn=Math.max(64,w.heightIn??68)
   w.heightIn??=66
   const b=bodyOf(w);w.kg=b.kg;w.stop=b.stop;w.tall=b.h;w.oversize=kind==='big'
-  // How snugly they pull their own bar down: a little short of the lap.
-  w.slack=.022+.092*this.random()*this.random()
-  if(this.random()<.07)w.slack=.17
  },
  stopOf(x){return x.p?x.p.stop??1:emptyStop},
  trouble(x){
@@ -109,8 +108,6 @@ export const guestMethods={
   const spot=this.seatSpot(t,q.k,c.side),near=()=>{const d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<.3){c.x+=(spot.x-c.x)*.3;return true}if(d<.7&&t.v){c.x+=Math.max(-.05,Math.min(.05,spot.x-c.x))}this.walk(c,spot.x+t.v*.4,spot.z,null);return false}
   const ask=kind=>{c.row=q.k;c.rowTrain=t.id;if(c.signal!==kind)this.thumb(c,kind)}
   if(q.kind==='off'||q.kind==='cycle'||q.kind==='stuck'){
-   // The screen could not let it go either: the release bar.
-   if(q.kind==='stuck'&&(q.bar||x.stuck?.bar)){q.bar??='work';if(!this.leverTask(c,q,t,x,near)){for(const o of this.checkers)delete x.checks[o.i];done()}return}
    if(!near())return
    if(!q.close){
     // Beside the car, opening and closing a hand toward the booth.
@@ -126,7 +123,7 @@ export const guestMethods={
    if(q.kind==='stuck'&&x.p?.state==='riding')return
    x.lift=false
    if(x.h<verify){x.push=.8;return}
-   // Still over the contacts, which shut the valve themselves further on.
+   // Still over the contacts, where nothing holds it; the ratchet catches further on.
    if(!x.lock&&!x.released){for(const o of this.checkers)delete x.checks[o.i];return done()}
    if(!x.lock&&x.released){ask('fist');return}
    if(!x.lock)return
@@ -182,12 +179,12 @@ export const guestMethods={
    }
   })
  },
- // ---- A bar whose valve leaks: shut, it creeps up until its switch drops out.
+ // ---- A bar whose ratchet slips: down, it creeps up until its switch drops out.
  creepSeen(c,t,k,from){
   const x=t.seats[k];if(!x.leak||!x.lock||from>=verify||!x.checks[c.i]&&!x.leak.seen)return
   x.leak.seen=(x.leak.seen??0)+1
   if(x.leak.seen<2){const s=seatName(k)+' · the lap bar is up again after the lock. Pushed down once more.';feed(this,s,{who:sideName(c)});if(c.player)this.tell(s);return}
   if(x.p)x.p.issue={kind:'leak'}
-  else if(!x.out){x.out=true;x.outUntil=this.time+420;x.leak=null;x.push=1;feed(this,seatName(k)+' · the valve leaks. Maintenance pins the bar down and that seat stays empty.',{who:'Maintenance'})}
+  else if(!x.out){x.out=true;x.outUntil=this.time+420;x.leak=null;x.push=1;feed(this,seatName(k)+' · the ratchet slips. Maintenance pins the bar down and that seat stays empty.',{who:'Maintenance'})}
  }
 }

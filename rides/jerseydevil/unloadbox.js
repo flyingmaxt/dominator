@@ -1,7 +1,7 @@
-// The attendant's box on the unload side, by the exit gate, as the player
+// The attendant's box on the unload side, across from the booth, as the player
 // describes it: a green Allen-Bradley mushroom, ENABLE, and a red mushroom,
-// STATION STOP. No picture of it is known. It is drawn as a small gray steel
-// box on the column at the front end of the opening, just big enough for the
+// STATION STOP. No picture of it is known. It is drawn as a small stainless
+// box on the column there, just big enough for the
 // two, with the park's 800T mushroom from the player's photograph (Iron
 // Menace) and this ride's own red one; which is on top, its height and the
 // lettering are estimates. Millimeters on the box: x to its user's right, y
@@ -11,6 +11,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hardwareSet,light} from '../iron-menace/hardware.js'
 import {pickOn} from '../iron-menace/enclosure.js'
 import {P} from './track.js'
+import {stainless} from './nema.js'
 import {station} from './platform.js'
 
 const pi=Math.PI,W=112,H=214,D=92,at={enable:44,stationStop:-52},out={enable:34,stationStop:39},V=(...a)=>new T.Vector3(...a)
@@ -18,7 +19,7 @@ const pi=Math.PI,W=112,H=214,D=92,at={enable:44,stationStop:-52},out={enable:34,
 export const buttonAt=id=>({p:V(station.box.x,P+station.box.y+at[id]/1e3,station.box.z-out[id]/1e3),into:V(0,0,1)})
 export function makeUnloadBox(world){
  const q=station.box,g=new T.Group(),root=new T.Group();g.position.set(q.x,P+q.y,q.z);g.rotation.y=pi;g.userData.keep=true;root.scale.setScalar(.001);g.add(root);world.add(g)
- const paint=new T.MeshStandardMaterial({color:0x9aa19f,roughness:.46,metalness:.28}),seam=new T.MeshStandardMaterial({color:0x17191a,roughness:.9}),steel=new T.MeshStandardMaterial({color:0xb9bcc0,roughness:.35,metalness:.85}),pipe=new T.MeshStandardMaterial({color:0x8d9496,roughness:.45,metalness:.5})
+ const paint=stainless(),seam=new T.MeshStandardMaterial({color:0x17191a,roughness:.9}),steel=new T.MeshStandardMaterial({color:0xb9bcc0,roughness:.35,metalness:.85}),pipe=new T.MeshStandardMaterial({color:0x8d9496,roughness:.45,metalness:.5})
  const add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o);return o}
  add(new RoundedBoxGeometry(W,H,D-12,3,4),paint,0,0,-D/2-6);add(new T.BoxGeometry(W-5,H-5,4),seam,0,0,-9.5);add(new RoundedBoxGeometry(W+3,H+3,8,3,2.4),paint,0,0,-4)
  for(const x of [-1,1])for(const y of [-1,1])add(new T.CylinderGeometry(3.4,3.6,2.4,14).rotateX(pi/2),steel,x*(W/2-7),y*(H/2-7),1)

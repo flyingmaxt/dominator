@@ -13,7 +13,6 @@
 // side. The columns and both edges are solved from the videos and the 2025
 // aerial photograph to about 20 cm; the queue's way up, how the crew divides
 // the work and every timing but the speed of the train are game estimates.
-import {hook} from './releasebar.js'
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {guestIssues,verify,proven,seatName} from './guests.js'
@@ -51,6 +50,7 @@ export const panelIds=[]
 // The head of the queue, at the opening in the load side's railing.
 export const entry=[-10.9,-3.5]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const tooth=.03                          // one tooth of a lap bar's ratchet, as a share of its travel
 const sway=(t,k)=>{const v=Math.sin(t*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
 // A car's middle, over which its foot plates are, and how far behind it its
 // guest sits (seat.js).
@@ -165,22 +165,28 @@ export const platformMethods={
    const x=t.seats[k],p=x.p,stop=this.stopOf(x),X=here?seatX(t,k):0
    if(here){
     const zone=X>=release.from&&X<=release.to&&this.desk.power&&!this.fault('contact')
-    // The contacts beside the rail open this car's valve; past them it is shut.
-    if(!x.released&&!x.byHand){
+    // The contacts beside the rail let go the ratchet of this one car as it
+    // comes past; behind them it catches again.
+    if(!x.released){
      if(zone&&x.lock&&!x.stuck){x.lock=false;x.zoneAt=this.time;if(!x.passed){x.passed=true;x.cycled=false}this.event('unlock')}
-     else if(!zone&&!x.lock){x.lock=true;this.event('valve')}
+     else if(!zone&&!x.lock)x.lock=true
     }
     if(x.stuck&&zone&&!x.stuck.at)x.stuck.at=this.time
    }
    let to=x.h
    if(!x.lock){
     if(p&&(p.state==='riding'||p.off)){if(x.lift||this.time-(x.zoneAt??this.time)>3.2)to=0}
-    else if(p){p.sitT+=dt;if(p.sitT>1.2)to=Math.max(x.h,stop-p.slack)}
+    // Nobody closes their own: the crew brings every bar down by hand, and up
+    // again when one has to open once more.
+    else if(p){p.sitT+=dt;if(x.lift&&!(x.push>0))to=0}
     else if(x.lift||this.time-(x.zoneAt??this.time)>3.6)to=0
-   }else if(here&&p?.state==='seated'&&!p.off&&!x.leak){p.sitT+=dt;if(p.sitT>1.2)to=Math.max(x.h,stop-p.slack)}
+   }else if(here&&p?.state==='seated'&&!p.off)p.sitT+=dt
    if(x.push>0){x.push-=dt;to=Math.max(to,stop)}
-   if(x.lock)to=Math.max(to,x.h)
-   x.h+=Math.max(-dt/.75,Math.min(dt/.62,to-x.h))
+   // On its ratchet a bar goes down only, and rests in the last tooth it passed.
+   else if(x.lock&&here&&x.h>.01)to=Math.min(x.h,Math.floor(x.h/tooth+1e-6)*tooth)
+   if(x.lock&&x.push>0)to=Math.max(to,x.h)
+   const was=x.h;x.h+=Math.max(-dt/.75,Math.min(dt/.62,to-x.h))
+   if(here&&x.lock&&x.h>was&&Math.floor(x.h/tooth+1e-6)>Math.floor(was/tooth+1e-6))this.event('ratchet')
    if(x.leak&&x.lock&&!(x.push>0)&&here&&X>release.to)x.h=Math.max(.77,x.h-.03*dt)
    x.past=x.h>=verify-1e-6
    if(here&&!x.lock&&!x.past&&x.h<.35)x.cycled=true
@@ -318,7 +324,7 @@ export const platformMethods={
    if(q){
     const s=this.seatSpot(q.t,q.k,c.side);if(c.signal==='clear')c.signal=null
     if(dist(c,s)>.45){this.walk(c,s.x+q.t.v*.4,s.z,c.side?Math.PI:0);c.follow=true;return}
-    c.path=[];c.action={kind:'check',train:q.t.id,k:q.k,t:0,len:.95*(.8+.45*sway(this.time,q.k))};return
+    c.path=[];c.action={kind:'check',train:q.t.id,k:q.k,t:0,len:.95*(.8+.45*sway(this.time,q.k))+(q.t.seats[q.k].h<.5?.75:0)};return
    }
    const t=this.platformTrains.find(t=>!t.clear[c.i]&&t.seats.every((x,k)=>x.checks[c.i]))
    if(t&&c.signal==null){t.clear[c.i]=true;c.signalTrain=t.id;c.face=null;this.thumb(c,'clear');return}
@@ -357,11 +363,11 @@ export const platformMethods={
   const x=t.seats[a.k],u=a.t/a.len,hump=(b,e)=>u<b||u>e?0:Math.sin((u-b)/(e-b)*Math.PI)
   if(a.kind==='open'){if(u>=.28&&!x.lift){x.lift=true;this.event('lift')}return}
   x.pull=hump(.12,.95)
-  if(was<=0){a.from=x.h;x.push=x.h<.5?1.1:.5;this.event('tug')}
+  // Up: brought down over the shoulders into the lap; down already: pushed and pulled at.
+  if(was<=0){a.from=x.h;a.down=x.h<.5;x.push=a.down?1.25:.5;if(!a.down)this.event('tug')}
   if(u>=1)x.pull=0
  },
  finishAction(c,a){
-  if(a.kind==='tool'){if(a.job==='take')this.leverTake(c.i);else this.leverHang(c.i);return}
   if(a.kind==='panel'){this.boxPress(a.button,false);if(c.stopFor&&!c.player)this.thumb(c,'stop');return}
   if(this.finishTask(c,a)||a.train==null)return
   const t=this.trains[a.train],x=t.seats[a.k],p=x.p
@@ -384,8 +390,8 @@ export const platformMethods={
   const t=this.trains[train??this.platformTrains[0]?.id]
   if(kind==='check'){
    if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
-   if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its valve open. Check it once it is past them.');return false}
-   c.path=[];c.action={kind,train:t.id,k,t:0,len:1.05};return true
+   if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its ratchet open. Bring the bar down once the car is past them.');return false}
+   c.path=[];c.action={kind,train:t.id,k,t:0,len:t.seats[k].h<.5?1.8:1.05};return true
   }
   if(kind==='open'){
    const x=t?.seats[k];if(!x||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
@@ -393,7 +399,6 @@ export const platformMethods={
    c.path=[];c.action={kind,train:t.id,k,t:0,len:1.45};return true
   }
   if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
-  if(kind==='tool'){if(this.leverNear(c.i)?.id!==k)return false;c.path=[];c.heading=Math.atan2(hook.x-c.x,hook.z-c.z);c.action={kind,job:k,t:0,len:.9};return true}
   if(kind==='box'){if(dist(c,station.box)>1.25)return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action={kind:'panel',id:'exit',button:k,t:0,len:.8};return true}
   if(kind==='measure'){
    const w=this.walkers.find(w=>w.id===k&&w.state==='board'&&w.stage<2);if(!w||dist(c,w)>1.7)return false
@@ -467,7 +472,6 @@ export const platformMethods={
    if(this.stationOn){this.press('stationStop');return}
    if(this.trains[q.rowTrain]?.v>.01)return
    const x=this.trains[q.rowTrain].seats[q.row]
-   if(ask&&x.stuck?.bar)return
    if(ask)this.screenSeat(q.rowTrain,q.row,'release');else if(x.past&&x.cycled)this.screenSeat(q.rowTrain,q.row,'lock');else return
    ai.wait=1;return
   }
@@ -477,7 +481,7 @@ export const platformMethods={
    const k=open.seats.findIndex(x=>x.released&&!x.p&&x.past&&x.cycled);if(k>=0){this.screenSeat(open.id,k,'lock');ai.wait=.25;return}
   }
   if(!this.stationOn){
-   if(open||this.over||this.lever.by!=null||this.platformTrains.some(t=>t.seats.some(x=>x.stuck?.bar))||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return
+   if(open||this.over||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return
    if(this.weatherHold&&!this.trains.some(t=>t.seats.some(x=>x.p)))return
    if(!this.stationBlock)this.press('stationStart');ai.wait=.8;return
   }

@@ -9,6 +9,7 @@
 // The straight behind the station is the transfer table: with a train on it,
 // it slides to one of the four storage bays, whose tires push the train into
 // the building.
+import {tableLane} from './outside.js'
 import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,onTable,chainStart,crestS,slope,g} from './track.js'
 import {station} from './platform.js'
 const jogs={brakesFwd:['brakes',1],brakesRev:['brakes',-1],turnFwd:['turn',1],turnRev:['turn',-1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
@@ -25,21 +26,25 @@ export const manualMethods={
   return this.manualBlock||(d.mode!=='transfer'?'NOT IN TRANSFER':null)||(this.trains.some(t=>t.back>.02&&t.back<parkBack-.02)?'TRAIN ACROSS THE TABLE':null)
    ||(!this.tableTrain&&this.trains.some(t=>!t.lane&&!t.stored&&['station','pre','turn'].includes(t.phase)&&xAt(t.s)-half<table.x0&&xAt(t.s)+half>table.x1)?'TRAIN NOT ALL ON THE TABLE':null)
  },
+ // Why one of the moves cannot be made now.
+ moveWhy(n){return this.tableBlock||(n&&this.tableTrain&&this.trains.some(t=>t.stored===n)?'BAY '+n+' OCCUPIED':null)},
+ manualWhy(id){
+  const why=id in moves?this.tableBlock:id.startsWith('store')?this.manualBlock||(this.desk.mode!=='transfer'?'NOT IN TRANSFER':null)||(!this.table.at?'TABLE NOT AT A BAY':this.table.v?'TABLE MOVING':null):this.manualBlock
+  if(why)return why
+  if(id in moves)return this.moveWhy(moves[id])
+  if(id==='blockFwd')return !this.blockPower?'BLOCK BRAKE DISCONNECT OFF':!this.courseFree('course2',this.trainIn('block'))?'COURSE 2 OCCUPIED':this.occupied('brakes')?'BRAKES OCCUPIED':null
+  if(id==='liftFwd')return !this.courseFree('course')||this.occupied('block')?'COURSE 1 OCCUPIED':this.liftFault||null
+  return null
+ },
  // A touch button pressed or let go.
  manual(id,down=true){
   if(!(id in manualNames))return false
   if(!down){delete this.jog[id];return true}
   this.touched={id:'screen',at:this.time};this.event('button')
-  const why=id in moves?this.tableBlock:id.startsWith('store')?this.manualBlock||(this.desk.mode!=='transfer'?'NOT IN TRANSFER':null)||(!this.table.at?'TABLE NOT AT A BAY':this.table.v?'TABLE MOVING':null):this.manualBlock
-  if(why)return this.refuse(manualNames[id]+' · '+why)
-  if(id==='blockFwd'&&!this.courseFree('course2',this.trainIn('block')))return this.refuse(manualNames[id]+' · COURSE 2 OCCUPIED')
-  if(id==='blockFwd'&&this.occupied('brakes'))return this.refuse(manualNames[id]+' · BRAKES OCCUPIED')
-  if(id==='liftFwd'&&(!this.courseFree('course')||this.occupied('block')))return this.refuse(manualNames[id]+' · COURSE 1 OCCUPIED')
-  if(id==='liftFwd'&&this.liftFault)return this.refuse(manualNames[id]+' · '+this.liftFault)
+  const why=this.manualWhy(id);if(why)return this.refuse(manualNames[id]+' · '+why)
   if(id in moves){
    const n=moves[id];if(this.table.to===n&&this.table.at===n)return false
-   if(n&&this.tableTrain&&this.trains.some(t=>t.stored===n))return this.refuse(manualNames[id]+' · BAY '+n+' OCCUPIED')
-   this.table.to=n;this.table.locked=false;this.record(manualNames[id]);this.event('tableMove');return true
+   this.table.to=n;this.table.locked=false;this.table.byPanel=false;this.record(manualNames[id]);this.event('tableMove');return true
   }
   this.jog[id]=true;this.record(manualNames[id]);return true
  },
@@ -48,9 +53,11 @@ export const manualMethods={
   const q=this.table,off=!!this.manualBlock||this.desk.mode!=='transfer'
   if(off){q.v=0;if(this.manualBlock&&Object.keys(this.jog).length)this.jog={}}
   const z=q.to?table.lanes[q.to-1]:0,on=this.tableTrain
-  if(!q.locked&&!off){
+  // Sent from the panel beside it, it moves only while MOVE TABLE is held.
+  if(!q.locked&&q.byPanel&&!this.transfer.move)q.v=0
+  else if(!q.locked&&!off){
    const d=z-q.z,v=Math.sign(d)*Math.min(table.speed,Math.sqrt(.3*Math.abs(d))+.01);q.v=Math.abs(d)<.004?0:v
-   if(q.v){q.z+=q.v*dt;q.at=null}else{q.z=z;q.at=q.to;q.locked=true;this.record('TABLE LOCKED · '+(q.to?'BAY '+q.to:'MAIN TRACK'));this.event('tableLock')}
+   if(q.v){const o=this.op,aboard=o&&Math.abs(o.y-tableLane.y)<.2&&o.x>tableLane.x0-.1&&o.x<tableLane.x1-.6&&Math.abs(o.z-q.z-.93)<.6;q.z+=q.v*dt;q.at=null;if(aboard)o.z+=q.v*dt}else{q.z=z;q.at=q.to;q.locked=true;this.record('TABLE LOCKED · '+(q.to?'BAY '+q.to:'MAIN TRACK'));this.event('tableLock')}
    if(on)on.lane=q.z<1e-6?0:q.z
    if(on&&q.at===0){on.lane=0;on.onMark='go'}
   }

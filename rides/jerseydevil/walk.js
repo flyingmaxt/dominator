@@ -4,8 +4,12 @@
 // Rectangles in plan that touch where one leads to the next, each already
 // leaving room for the walker's shoulders. The slot the trains run in is never
 // crossed: the way to the other side is down and round, as for the real crew.
+// The walkways along the track (outside.js) are open only while no train can
+// be sent; from the platform one leads to the lift's stairs and one over the
+// transfer table to the final brakes.
 import {station,levelAt} from './platform.js'
 import {P,carS,wrap,at} from './track.js'
+import {strips,stripLevel,tableLane} from './outside.js'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 const b=station.booth,rail=station.rail,gone='Only the crew that works on the ride goes past the end of the platform.'
 const list=[
@@ -23,15 +27,21 @@ const list=[
  // The crew's stairs at the rear.
  box(-20.4,-14.8,-2.72,-1.98,{no:gone})
 ]
-export function areas(){return list}
+const closed='Trains can run out there. RIDE STOP first, then RIDE MODE off AUTO, or the EMERGENCY STOP in.'
+const outer=strips.map(q=>{const X=q.pts.map(p=>p[0]),Z=q.pts.map(p=>p[2]);return {...box(Math.min(...X)-.3,Math.max(...X)+.3,Math.min(...Z)-.3,Math.max(...Z)+.3),level:(x,z)=>stripLevel(q,x,z)}})
+export function areas(s){
+ const no=s.mayEnter()?undefined:closed,z=s.table.z||0
+ return [...list,{...tableLane,z0:tableLane.z0+z,z1:tableLane.z1+z,no,level:()=>tableLane.y},...outer.map(q=>({...q,no}))]
+}
 export function cars(s){
  return s.trains.filter(t=>!t.lane&&!t.back).flatMap(t=>carS(t.s).map((c,k)=>{const q=at(wrap(c));return {x:q.x,y:q.y,z:q.z??0,first:!k}})).filter(c=>c.x>-18&&c.x<20&&Math.abs(c.z)<3&&c.y<P+1)
 }
 const CAR=1.2
 const body=.19,side=.4
 const inCar=(list,x,z)=>list.reduce((d,c)=>Math.max(d,Math.min(CAR/2+body-Math.abs(x-c.x)+(c.first&&x>c.x?.75:0),side+body-Math.abs(z-c.z))),0)
-const within=(a,x,z)=>x>=a.x0-1e-9&&x<=a.x1+1e-9&&z>=a.z0-1e-9&&z<=a.z1+1e-9
-export function footing(s,x,z){return areas(s).some(a=>within(a,x,z))?levelAt(x,z):null}
+const within=(a,x,z)=>x>=a.x0-1e-9&&x<=a.x1+1e-9&&z>=a.z0-1e-9&&z<=a.z1+1e-9&&(!a.level||a.level(x,z)!=null)
+const height=(a,x,z)=>a.level?a.level(x,z):levelAt(x,z)
+export function footing(s,x,z){const a=areas(s).find(a=>within(a,x,z));return a?height(a,x,z):null}
 // One step of dx, dz for me {x,z,y}: straight on, sliding along whatever is in
 // the way, or past it when the way is within reach. Returns why not, if a
 // closed area is what stopped it.
@@ -41,7 +51,7 @@ export function step(s,me,dx,dz,others=[]){
  const floor=(x,z)=>{
   const c=inCar(train,x,z);if(c>1e-9&&c>=deep)return null
   const hits=list.filter(a=>within(a,x,z)),ok=hits.filter(a=>!a.no||inside);if(!ok.length){why??=hits.find(a=>a.no)?.no??null;return null}
-  const h=levelAt(x,z);return Math.abs(h-y)<.5?h:null
+  return ok.map(a=>height(a,x,z)).find(h=>Math.abs(h-y)<.5)??null
  }
  const to=(x,z)=>{const h=floor(x,z);if(h==null)return false;me.x=x;me.z=z;me.y=h;return true}
  const len=Math.hypot(dx,dz);if(!len)return null

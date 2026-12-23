@@ -16,6 +16,8 @@ import {guestIssues,proven,verify} from './guests.js'
 import {at,CARS,P,half,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
 import {step as walkStep} from './walk.js'
+import {spots} from './outside.js'
+import {fieldPanels} from './equipment.js'
 
 const id=k=>document.getElementById(k),pi=Math.PI
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
@@ -72,7 +74,25 @@ id('steady').onchange=e=>{v.steady=e.target.checked}
 
 // ---- Views.
 for(const m of views){const b=document.createElement('button');b.textContent=viewNames[m];b.dataset.mode=m;b.onclick=()=>showView(m);id('views').append(b)}
-function showView(m){if(role==='operator'&&m==='booth')return goDesk();v.setMode(m);syncViews()}
+// The four panels out on the ride. Choosing one of their views puts the
+// operator at the panel when they may be out there; choosing it again shows it
+// from outside.
+const nice=t=>t[0]+t.slice(1).toLowerCase()
+const walls=Object.fromEntries(Object.entries(fieldPanels).map(([k,p])=>[k,{name:nice(p.name),ops:p.ops,spot(){const q=spots[k].stand;return {x:q.x,y:q.y,z:q.z+(k==='transfer'?sim.table.z:0)}}}]))
+const atPanel=()=>role==='operator'?Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<.7}):null
+function goPanel(w){releaseInputs();Object.assign(sim.op,{...walls[w].spot(),heading:spots[w].heading,stride:0,to:null});v.setMode('booth');v.turnTo(spots[w].heading,-.24,.62);syncViews();noteUntil=0}
+function showView(m){
+ if(role==='operator'&&m==='booth')return goDesk()
+ if(role==='operator'&&walls[m]&&!(atPanel()===m&&v.mode==='booth')){
+  if(sim.mayEnter())return goPanel(m)
+  note('To go to the '+walls[m].name.toLowerCase()+' yourself, stop the ride first: RIDE STOP (X), then RIDE MODE off AUTO (M).',4200)
+ }
+ v.setMode(m);syncViews()
+}
+const panelLabel=c=>walls[c.wall].name+' · '+c.label.replace(/\s+/g,' ')+(c.hold?' · hold':'')+(c.key?' ('+c.key+')':'')
+const pickWall=(x,y)=>{const w=!atDesk()&&atPanel(),q=w&&v.pickField(x,y);return q&&q.where===w?{...q.op,wall:w}:null}
+function panelDown(c){if(blocked())return;if(!sim.localPress(c.wall,c.id,true)&&c.hold)note((sim.history[0]?.message??'')+(sim.desk.mode==='auto'?'. The buttons out here work with RIDE MODE on '+(c.wall==='transfer'?'TRANSFER':'MANUAL')+'.':''))}
+const panelUp=c=>{if(c.hold)sim.localPress(c.wall,c.id,false)}
 function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
 
 // ---- Pointer: the panel in the booth view, cars and guests on the platform.
@@ -82,6 +102,7 @@ const blocked=()=>paused||!!document.querySelector('dialog[open]')
 // Works whatever is at x, y of the picture (-1 to 1). False: nothing to press.
 function touch(x,y){
  const b=pickBox(x,y);if(b){boxDown(b);drag={box:b};return true}
+ const w=pickWall(x,y);if(w){panelDown(w);drag={panel:w};return true}
  if(role==='operator'&&atDesk()){
   const c=v.pick(x,y,ui.hmi);if(c){down(c);drag={control:c};return true}
   const q=v.pickThing(x,y);if(q){openMenu(q.kind==='mic'?'pa':'phone');return true}
@@ -92,6 +113,7 @@ function touch(x,y){
 }
 function under(x,y){
  const b=pickBox(x,y);if(b)return boxNames[b]+' ('+boxKey[b]+')'
+ const w=pickWall(x,y);if(w)return panelLabel(w)
  if(role==='operator'&&atDesk()){
   const c=v.pick(x,y,ui.hmi);if(c)return controlName(c)
   const q=v.pickThing(x,y);if(q)return q.kind==='mic'?'Microphone (P)':'Phone (Y)'
@@ -104,12 +126,12 @@ canvas.addEventListener('pointerdown',e=>{
  drag={x:e.clientX,y:e.clientY}
 })
 canvas.addEventListener('pointermove',e=>{
- if(drag&&!drag.control&&!drag.box){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
+ if(drag&&!drag.control&&!drag.box&&!drag.panel){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const text=drag?'':under(...ndc(e,canvas)),tip=id('tip')
  canvas.classList.toggle('hot',!!text);tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
 })
-const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.box)boxUp(drag.box);drag=null}
+const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.box)boxUp(drag.box);if(drag?.panel)panelUp(drag.panel);drag=null}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
 const keyText={Escape:'Esc'}
@@ -217,13 +239,13 @@ function paintMenu(){
 }
 
 // ---- Keyboard.
-const held=new Set(),moves=new Set();let heldBox=null
+const held=new Set(),moves=new Set(),heldPanel=new Set();let heldBox=null
 const arrows={ArrowUp:'W',ArrowDown:'S',ArrowLeft:'A',ArrowRight:'D'}
 // Backspace is the E-STOP too: Escape leaves full screen.
 const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function releaseInputs(){
  endDrag();deskUp();moves.clear();if(heldBox){boxUp(heldBox);heldBox=null}
- leverUp()
+ leverUp();heldPanel.clear();sim.releasePanels()
  for(const c of held)up(c)
  held.clear();ui.pressed.clear()
 }
@@ -257,6 +279,7 @@ addEventListener('keydown',e=>{
  }
  if(e.key==='Escape'&&screen.ownsEscape())return
  if(k==='R'&&leverDown())return
+ {const w=!atDesk()&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k);if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}}
  {const b=atBox()&&Object.keys(boxKey).find(b=>boxKey[b]===k);if(b){e.preventDefault();boxDown(b);heldBox=b;return}}
  const c=role==='operator'&&controls.find(c=>keyOf[c.id]===k)
  if(c){const q={id:c.id};e.preventDefault();held.add(q);down(q)}
@@ -265,6 +288,7 @@ addEventListener('keyup',e=>{
  const k=keyName(e)
  moves.delete(arrows[k]||k)
  if(k==='R')leverUp()
+ for(const c of [...heldPanel])if(c.key===k){heldPanel.delete(c);panelUp(c)}
  if(heldBox&&boxKey[heldBox]===k){boxUp(heldBox);heldBox=null}
  for(const c of [...held])if(keyOf[c.id]===k){held.delete(c);up(c)}
 })
@@ -360,7 +384,6 @@ let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
 const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
 const phaseText={launch:'leaving the station',lift:'on the lift',course:'out on the course',block:'in the block brake',course2:'on the second half',brakes:'in the final brakes',turn:'coming around to the station',pre:'right behind the station',station:'in the station'}
-const barCar=()=>{for(const t of sim.platformTrains)for(let k=0;k<CARS;k++)if(t.seats[k].stuck?.bar)return {t,k};return null}
 const postName=k=>station.posts[k].name.toLowerCase()
 const sentence=t=>t[0]+t.slice(1).toLowerCase()
 function status(s){
@@ -374,6 +397,7 @@ function status(s){
  let title='Jersey Devil Coaster',hint=''
  if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it out of the panel (J): every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
  else if(d.estop){title='Emergency stop';hint=op?'Everything stands where it is; a train out on the course runs on to its next brakes. Pull the button out again (Esc, or click it), then EMERGENCY STOP RESET (T), ACKNOWLEDGE (N) if an alarm stands, and RIDE START (I).':'The operator has the EMERGENCY STOP in.'}
+ else if(s.panelStop){const w=walls[s.panelStop].name;title='Emergency stop · '+w.toLowerCase();hint=op?atPanel()===s.panelStop?'The red button here is in. Pull it out (Q, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The red button on the '+w.toLowerCase()+' is in. Go there and pull it out, then EMERGENCY STOP RESET (T).':'Somebody at the '+w.toLowerCase()+' has the EMERGENCY STOP in.'}
  else if(d.lockout){title='Lockout';hint=op?'The LOCKOUT switch is off and takes the power from every drive. Turn it back on (U), then EMERGENCY STOP RESET (T).':'The operator has the ride locked out.'}
  else if(!d.prosafe){title='PROSAFE KEY is out';hint=op?s.keyAway?'Maintenance has the key and works inside the fence. It comes back with them.':'Turn the key back in (J), then EMERGENCY STOP RESET (T) and RIDE START (I).':'Nobody can start the ride while the key is out.'}
  else if(!d.power){title='Control power off';hint=op?'CONTROL POWER to ON (O), then EMERGENCY STOP RESET (T).':'The panel is switched off.'}
@@ -382,14 +406,12 @@ function status(s){
  else if(s.latched){title='Reset needed';hint=op?'EMERGENCY STOP RESET (T)'+(s.alarms.length?', ACKNOWLEDGE (N)':'')+', then RIDE START (I), LIFT START (L) and STATION START (F).':'The booth is getting the ride going again.'}
  else if(s.alarms.length){title='Alarm';hint=op?sentence(s.alarms[0])+'. ACKNOWLEDGE (N).':'The operator is looking at an alarm.'}
  else if(d.mode!=='auto'){title=d.mode==='manual'?'Manual mode':'Transfer mode';hint=op?(s.run?'The ride is stopping. ':'')+(d.mode==='manual'?'Screen page MANUAL (4): hold a button there and that stretch of tires turns for as long as you hold it. ':'Screen page TRANSFER (5): the straight behind the station slides over to the four storage bays. ')+'RIDE MODE back to AUTO (M) when you are done, then RIDE START (I).':'The operator is moving trains by hand.'}
+ else if(!s.blockPower){title='Block brake disconnected';hint=op?'The red and yellow switch on the block brake panel is OFF: its brakes stay shut and its tires do not turn. Go there and turn it back ON (O).':'The disconnect at the block brake is OFF.'}
  else if(!d.enable){title='Operator enable off';hint=op?'OPERATOR ENABLE to ON (E), then RIDE START (I).':'The panel is not enabled.'}
  else if(s.weatherHold){title='Weather hold';hint=op?'Park Ops has the ride on hold: no new riders. Whoever sits on a train at the platform gets off: STATION STOP (Q), then on the screen page TRAIN DETAIL (2) RELEASE ALL.':'Park Ops has the ride on hold: no new riders.'}
  else if(s.stopping){title='Ride stopping';hint='Every train runs on to its next brakes and stays there.'}
  else if(!s.run){title='Ride stopped';hint=op?'RIDE START (I)'+(s.startBlock?': '+s.startBlock.toLowerCase()+' first.':', then LIFT START (L) and STATION START (F).'):'The operator restarts the ride.'}
  else if(sign('stop')){title='Attendant signalling STOP';hint=crews.filter(c=>c.signal==='stop').map(c=>postName(c.post)).join(', ')+(op?s.stationOn?': STATION STOP, now (Q).':': the station stays stopped until every arm is down again.':'')}
- else if(sim.lever.work){const w=sim.lever.work;title='Release bar at car '+(w.k+1);hint='It holds the valve open until the rider is out and the bar has been up. The station stays stopped until it is out from under the car again.'}
- else if(barCar()){const q=barCar();title='Car '+(q.k+1)+' does not let go';hint=(sim.lever.by==null?'Neither the contacts nor the screen open it: that takes the manual release bar. ':'The release bar is on its way to car '+(q.k+1)+'. ')+(op?'Leave the station stopped. The unload attendant sees to it, or go yourself: the bar hangs on the unload side railing (R).':role==='attendant'&&me().side?'It hangs on the railing between the exit and your box: walk there and press R, then hold R at car '+(q.k+1)+'.':'The unload attendant sees to it.')}
- else if(sim.lever.by!=null){title='Release bar is out';hint='Station start once it hangs on the railing again.'}
  else if(sign('open')){const c=sign('open');title='Attendant asks: open, car '+(c.row+1);hint=op?(s.stationOn?'A hand opening and closing beside car '+(c.row+1)+'. STATION STOP first (Q). Then on ':'On ')+'the screen: TRAIN DETAIL (2), touch car '+(c.row+1)+(s.platformTrains[0]?.id!==c.rowTrain?' of the OTHER TRAIN':'')+', RELEASE.':'The booth stops the station and lets that bar go from the screen.'}
  else if(sign('fist')){const c=sign('fist');title='Closed fist: lock car '+(c.row+1)+' again';hint=op?'TRAIN DETAIL (2), touch car '+(c.row+1)+', LOCK. Then STATION START (F) once every arm is down.':'The booth locks it, then the bar is checked again.'}
  else if(!s.liftOn){title='Lift stopped';hint=op?'LIFT START (L)'+(s.liftFault?': '+s.liftFault.toLowerCase()+' first.':'. No train leaves the platform before.'):'The operator starts the lift.'}
@@ -412,7 +434,7 @@ function status(s){
   const c=me(),t=myTrain(),left=t?t.seats.map((x,k)=>k).filter(k=>!t.seats[k].checks[c.i]):[],next=s.checkNext(c)
   let trouble=null;for(const q of s.platformTrains)q.seats.forEach((x,k)=>{const i=x.p?.issue;if(i?.found&&guestIssues[i.kind]?.off)trouble??={t:q,k,x}})
   const reopened=s.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x}))).find(q=>q.x.released)
-  if(c.action)hint=({check:'Pushing the lap bar down, then pulling at it.',open:'Lifting the lap bar.',tool:'At the railing with the release bar.',panel:'At the box.',clean:'Cleaning the seat.',measure:'Against the height stick.'})[c.action.kind]
+  if(c.action)hint=({check:'Pushing the lap bar down, then pulling at it.',open:'Lifting the lap bar.',panel:'At the box.',clean:'Cleaning the seat.',measure:'Against the height stick.'})[c.action.kind]
   else if(s.over){title='Somebody at the rail';hint='A guest wants to cross with a train rolling. Arms up: STOP (X).'}
   else if(trouble){title='Take the guest off · '+seatName(trouble.k);hint=trouble.x.lock?'Walk along beside car '+(trouble.k+1)+' and open and close your hand to the booth (O): it stops the station and lets the bar go.':'The bar is open; the guest is getting out.'}
   else if(reopened){title=seatName(reopened.k)+' is open';hint=c.signal==='fist'?'Closed fist held up to the booth: wait for the lock, then check the bar again.':'Once the seat is clear, stand beside it and point a closed fist at the booth (C).'}
@@ -430,7 +452,9 @@ function status(s){
   else if(left.length){title='Cars coming';hint=left.length+' left on train '+(t.id+1)+'. The next one is still behind the contacts or its rider is not seated yet.'}
  }
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
- if(op&&!atDesk())hint='Away from the panel (G goes back). '+hint
+ const there=op&&!atDesk()&&atPanel()
+ if(there)hint=walls[there].name+': '+(there==='transfer'?d.mode==='transfer'?'bay B, STORAGE / RUN V, then hold MOVE TABLE (M); F and R hold the tires forward and back. ':'its buttons work with RIDE MODE on TRANSFER. ':d.mode==='manual'?'hold F to run the train to the next block. ':'its button works with RIDE MODE on MANUAL. ')+'Q is its EMERGENCY STOP, G goes back to the booth. '+(s.estopIn?hint:'')
+ else if(op&&!atDesk())hint='Away from the panel (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
  if(s.dayDone){title='Shift complete';hint='The last riders are off and the ride is closed. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;report()}}
  id('title').textContent=title;id('hint').textContent=hint

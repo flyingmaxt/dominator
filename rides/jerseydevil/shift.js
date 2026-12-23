@@ -20,7 +20,7 @@ export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='
   if(crowd>0)for(const t of s.trains)for(let k=0;k<CARS;k++){
    const id=s.line.nextId++,p={id,party:++s.line.party,joined:0,...profile(id,s.line.party),v:0,d:0,sitT:9,state:t.id?'riding':'seated',rode:t.id>0}
    s.prepareGuest(p);p.issue=null;if(p.oversize){p.oversize=false;p.stop=1}
-   const x=t.seats[k];x.p=p;x.h=Math.max(.86,p.stop-p.slack);if(t.id)x.cycled=true
+   const x=t.seats[k];x.p=p;x.h=Math.max(.87,Math.floor(p.stop/.03)*.03);if(t.id)x.cycled=true
   }
  }
  return s

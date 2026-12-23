@@ -12,7 +12,7 @@ export const speeches={
  delay:'Guests in line for the Jersey Devil Coaster: the ride is down for a while and we do not have a time yet. You are welcome to wait, or come back later today.',
  open:'Guests in line for the Jersey Devil Coaster: we are running again. Thank you for waiting.',
  weather:'Guests in line for the Jersey Devil Coaster: we are holding for the weather and will not run until it has moved away.',
- rolling:'Welcome to the Jersey Devil Coaster. The train keeps moving while you get on. Wait behind the railing until the attendant sends you, walk straight to your seat, sit down and pull your lap bar down. Hats, glasses and phones have to be put away.',
+ rolling:'Welcome to the Jersey Devil Coaster. The train keeps moving while you get on. Wait behind the railing until the attendant sends you, walk straight to your seat, sit down and leave the lap bar up: an attendant brings it down and locks it. Hats, glasses and phones have to be put away.',
  clear:'Welcome back, riders. Stay seated until your lap bar is up, then step off to your right and keep walking to the exit.',
  stop:'We have stopped the train for a moment. Everybody please stay where you are until it moves again.',
  send:'Hold on, sit back and enjoy your ride on the Jersey Devil Coaster.'
@@ -41,8 +41,6 @@ export const dutyMethods={
   if(id==='stay')this.paAt=this.time
   if(id==='delay')this.delayTold=true
   if(id==='open')this.delayTold=false
-  // Riders who hear it pull their bars down properly.
-  if(id==='rolling')for(const t of this.platformTrains)for(const x of t.seats)if(x.p?.state==='seated'&&x.p.slack>.05)x.p.slack=.05
   return true
  },
  // ---- The booth phone: only the calls that make sense now.

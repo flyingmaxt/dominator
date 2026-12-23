@@ -7,8 +7,8 @@
 // top and down the drop from the ground, a train passing, a hill, the block
 // brake and the brakes at the end, a train rolling in. The first drop from the
 // seat too. What the videos do not have is synthesized below: buttons, keys
-// and the buzzer, the contacts letting the lap bars go (hydraulic: no
-// clicks), the crew's hands on a bar, the tires' motors, the chain when no
+// and the buzzer, the contacts letting a lap bar's ratchet go, its
+// teeth as the crew brings it down, the crew's hands on a bar, the tires' motors, the chain when no
 // train is on it, the transfer table.
 import {at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station} from './platform.js'
@@ -102,7 +102,7 @@ export function soundscape(){
  }
  const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.4,attack:.008,vol:.45*v,at});burst({freq:300,q:1,dur:.09,vol:.28*v,at})}
  function oneShots(s,events){
-  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
+  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase));let teeth=0
   for(const e of events){
    if(e==='arrive'){const t=[...s.platformTrains].pop();if(t)play('home',1.1,follow(t),{ref:9})}
    if(e==='brakeClose'||e==='brakeOpen'){const t=find('block','brakes','turn');if(t)air(.8*near(follow(t)(),12))}
@@ -110,8 +110,10 @@ export function soundscape(){
    if(e==='stationHalt')air(.5*near(deck,10))
    if(e==='catch'){const v=near(point(chainStart),12);tone({freq:105,dur:.14,vol:.34*v,type:'triangle'});burst({freq:800,q:1.3,dur:.1,vol:.45*v});burst({freq:1500,q:1.5,dur:.05,vol:.25*v,at:.11})}
    if(e==='rollback'){const t=find('lift');if(t){const v=near(follow(t)(),14);for(const at of [0,.08])burst({freq:950,q:1.5,dur:.06,vol:.4*v,at})}}
-   // The contacts at the platform's rear end: the valves of one bar.
-   if(e==='valve'||e==='unlock'){const v=near({x:-11,y:P+.4,z:.3},9);burst({freq:2300,q:.9,dur:.2,attack:.015,vol:.2*v});tone({freq:150,dur:.05,vol:.08*v,type:'triangle'})}
+   // The contacts at the platform's rear end let one bar's ratchet go; its pawls
+   // fall back in when the screen locks it; its teeth while a bar comes down.
+   if(e==='unlock'||e==='latch'){const v=near({x:e==='latch'?0:-13.5,y:P+.3,z:.3},8);burst({freq:1500,q:2.2,dur:.03,vol:.3*v});burst({freq:620,q:1.6,dur:.05,vol:.24*v,at:.012})}
+   if(e==='ratchet'&&teeth++<4){const v=near({x:-4,y:P+1,z:.2},7);burst({freq:2000+Math.random()*600,q:4.5,dur:.017,vol:.24*v,at:Math.random()*.03});burst({freq:820,q:2,dur:.024,vol:.13*v})}
    // An attendant's hands: a bar pushed and pulled, or swung up.
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.24*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.17*v,at:.26})}
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
