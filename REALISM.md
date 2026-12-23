@@ -391,7 +391,15 @@ The simulated crew sends a full train about every 112 seconds, 980 to 1,030 ride
 
 ### The PanelView
 
-Enlarging the photograph brings out part of the main screen: OK in the oval at the top left, OPERATION with lamps for AUTO MODE, MAN MODE and XFER MODE, PLATFORM and DOWN, a box ending in MUST BE COMPLETED DAILY, STORAGE, TRANSFER, STATION, SAFETY BRAKE, SERVICE BRAKE, LIFT HILL, TRAINS and HARNESS MONITOR with 8 to 1. The line above "must be completed daily" is taken to say safety tests. Colors, message lines and every other screen are a reconstruction. It shows what the ride can sense: no hand signals, belts, loose articles or padlocks, and never lightning.
+The main screen is drawn from the player's photograph of the desk. The lit screen in it was straightened by its corners and every mark measured on the terminal's 640 × 480 points.
+
+- **Measured.** Where each word, lamp, line and block stands; two sizes of letter, 8 and 16 points wide; ring lamps that are hollow when off; four filled dots under STORAGE; two filled bars for the station platforms; a broader piece of track at TRANSFER, taken as the section that moves; the loop ending short of the brake blocks; the lift's line running off the bottom.
+- **Read with certainty or nearly so.** OK, OPERATION, AUTO MODE, MAN MODE, STORAGE, TRANSFER, STATION, SAFETY BRAKE, SERVICE BRAKE, LIFT HILL, TRAINS, HARNESS MONITOR with 8 to 1, and the note DAILY TESTS MUST BE COMPLETED DAILY. Words were checked by drawing them in the terminal's letters, blurring them like the photograph and comparing.
+- **Uncertain.** The third mode, read as XFER MODE; PLATFORM and DOWN, partly behind the photograph's number 19; the last line of the note.
+- **Not readable.** The gray button at the top right. It says DAILY TESTS here because it stands over that note.
+- **Assumed.** All colors, as the photograph is black and white; OPERATION, OK and the note are only known to be darker than the rest. What each lamp stands for, the message lines, the clock and the seven other screens, which are made in the same manner with the same letters.
+
+It shows what the ride can sense: no hand signals, belts, loose articles or padlocks, and never lightning.
 
 ### Simulator assumptions
 
