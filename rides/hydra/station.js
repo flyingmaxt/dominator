@@ -36,7 +36,7 @@ export function buildStation(world,st){
  const root=new T.Group();world.add(root)
  const {booth,front,rear,nose,strip,band,edge}=station
  // ---- Paints and surfaces.
- const plumC=0x735878,plum=S.paint(plumC,{roughness:.5,metalness:.1},{amount:.05,streak:.1}),plumS=new T.MeshStandardMaterial({color:plumC,roughness:.5,metalness:.1}),lime=M(0x8fc43a,.5,.05,null),flash=M(0x9a9da0,.4,.5,null),cream=M(0xcfc096,.8,.02,null),silver=M(0xa9adae,.42,.65,null),edgeM=M(0x8f9190,.5,.45,null),panelG=M(0x9ba1a4,.6,.12),panelD=M(0x7e8488,.6,.12)
+ const plumC=0x8a7090,plum=S.paint(plumC,{roughness:.5,metalness:.1},{amount:.05,streak:.1}),plumS=new T.MeshStandardMaterial({color:plumC,roughness:.5,metalness:.1}),lime=M(0x8fc43a,.5,.05,null),flash=M(0x9a9da0,.4,.5,null),cream=M(0xcfc096,.8,.02,null),silver=M(0xa9adae,.42,.65,null),edgeM=M(0x8f9190,.5,.45,null),panelG=M(0x9ba1a4,.6,.12),panelD=M(0x7e8488,.6,.12)
  const slabTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#98928a';g.fillRect(0,0,w,h);for(let i=0;i<5200;i++){const v=rnd();g.fillStyle=v<.5?`rgba(70,64,58,${rnd()*.1})`:`rgba(214,206,192,${rnd()*.13})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*3)}for(let i=0;i<26;i++){g.fillStyle=`rgba(60,54,50,${.03+rnd()*.07})`;g.beginPath();g.ellipse(rnd()*w,rnd()*h,10+rnd()*60,8+rnd()*34,rnd()*3,0,7);g.fill()}g.strokeStyle='rgba(60,54,48,.55)';g.lineWidth=2;g.strokeRect(0,0,w,h)},true)
  const yellowTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#c08d2c';g.fillRect(0,0,w,h);for(let i=0;i<260;i++){const v=rnd();g.fillStyle=v<.55?`rgba(120,96,66,${rnd()*.22})`:`rgba(218,166,62,${rnd()*.2})`;g.beginPath();g.ellipse(rnd()*w,rnd()*h,4+rnd()*44,3+rnd()*14,(rnd()-.5)*.5,0,7);g.fill()}for(let i=0;i<900;i++){g.fillStyle=`rgba(96,86,74,${rnd()*.35})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*5,1+rnd()*2)}},true)
  const worldUV=(g,k)=>{const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++)Math.abs(n.getY(i))>.5?uv.setXY(i,p.getX(i)/k,p.getZ(i)/k):Math.abs(n.getX(i))>.5?uv.setXY(i,p.getZ(i)/k,p.getY(i)/k):uv.setXY(i,p.getX(i)/k,p.getY(i)/k);return g}
@@ -85,16 +85,21 @@ export function buildStation(world,st){
  // fixed length of the same fence; on the post it shuts against the white
  // box of its magnet.
  const gates=[],gz=station.gateZ,hw=station.gateW/2
+ // A leaf w wide from its hinges: a round frame with thin pickets, the
+ // magnet's plate at the top of the far side.
+ const swing=(leaf,w)=>{
+  const frame=new T.TubeGeometry(new T.CatmullRomCurve3([[.03,.14,0],[.03,.9,0],[.05,1,0],[.12,1.04,0],[w-.1,1.04,0],[w-.02,1,0],[w,.9,0],[w,.14,0],[w-.02,.1,0],[.05,.1,0]].map(p=>V(...p)),true,'catmullrom',.2),60,.021,8),list=[frame]
+  for(let x=.15;x<w-.05;x+=.115)list.push(cy(.0075,.94,'y',x,.57,0,6))
+  for(const y of [.3,.86])list.push(cy(.028,.07,'y',.0,y,0,10));list.push(new T.BoxGeometry(.012,.2,.075).translate(w+.012,.98,-.03))
+  const o=new T.Mesh(prep(list),silver);o.castShadow=o.receiveShadow=true;leaf.add(o)
+ }
  for(let r=0;r<CARS;r++){
   const c=station.gate(r),x0=c-hw,x1=c+hw
   up(silver,x0-.035,gz,1.12,.065);up(silver,x1+.035,gz,1.12,.065);for(const x of [x0-.035,x1+.035])B(root,silver,x,P+.006,gz,.15,.012,.15)
   B(root,white,x1+.02,P+.98,gz-.055,.11,.2,.07);B(root,dark,x1-.03,P+.98,gz-.02,.012,.16,.03);beam(root,S.conduit,[x1+.055,P,gz-.05],[x1+.055,P+.88,gz-.05],.02,.02,{round:true})
   const end=r?station.gate(r-1)-hw-.07:7.25;if(end-x1>.3)pickets([x1+.07,gz],[end,gz],{ends:false,h:1.05})
   const leaf=new T.Group();leaf.position.set(x0,P,gz);leaf.userData.keep=true;root.add(leaf)
-  const w=2*hw-.05,frame=new T.TubeGeometry(new T.CatmullRomCurve3([[.03,.14,0],[.03,.9,0],[.05,1,0],[.12,1.04,0],[w-.1,1.04,0],[w-.02,1,0],[w,.9,0],[w,.14,0],[w-.02,.1,0],[.05,.1,0]].map(p=>V(...p)),true,'catmullrom',.2),60,.021,8),list=[frame]
-  for(let x=.15;x<w-.05;x+=.115)list.push(cy(.0075,.94,'y',x,.57,0,6))
-  for(const y of [.3,.86])list.push(cy(.028,.07,'y',.0,y,0,10));list.push(new T.BoxGeometry(.012,.2,.075).translate(w+.012,.98,-.03))
-  const o=new T.Mesh(prep(list),silver);o.castShadow=o.receiveShadow=true;leaf.add(o);gates.push(leaf)
+  swing(leaf,2*hw-.05);gates.push(leaf)
   // Between two rows' lanes.
   pickets([c+.915,gz-.06],[c+.915,station.cornerZ],{h:1.05})
  }
@@ -112,6 +117,11 @@ export function buildStation(world,st){
  }
  // Exit side: along the outer edge, open at the stairs.
  pickets([rear+.2,7.28],[exitTop-.05,7.28]);pickets([5.5,7.28],[front-.06,7.28]);pickets([front-.06,7.28],[front-.06,booth.z1+.04]);pickets([5.48,7.3],[5.48,9.3]);pickets([5.48,9.3],[exitTop,9.3])
+ // The gate at the head of the exit stairs, UNLOADING GATES on the desk: hinged
+ // by the fence, it swings out along it; its magnet on the post by the stairs
+ // (its shape and place are taken from the loading gates).
+ const way=new T.Group();way.position.set(5.43,P,7.28);way.rotation.y=pi;way.userData.keep=true;root.add(way)
+ {const a=exitTop-.05;swing(way,5.43-a-.09);for(const x of [a,5.47])up(silver,x,7.28,1.12,.065);B(root,white,a+.02,P+.98,7.335,.11,.2,.07);B(root,dark,a+.055,P+.98,7.3,.012,.16,.03);beam(root,S.conduit,[a-.02,P,7.33],[a-.02,P+.88,7.33],.02,.02,{round:true})}
  // ---- The stairs: cream stringers, concrete treads, silver rails.
  for(const [f,h] of [[l,1],[e,1]]){
   const len=(f.n-1)*f.g,x0=f.x-f.g/2,x1=x0+f.n*f.g
@@ -288,6 +298,6 @@ for(const x of [x0+t+.002,x1-t-.002])B(g,inner,x,(sill+head)/2,(back+z1)/2,.006,
  }
  shade(root)
  batch(root)
- function update(s){floor.update(s);doors.forEach((d,r)=>{const q=s.doors?.[r]??1;d.door.position.x=d.open+(d.shut-d.open)*q});gates.forEach((g,i)=>{const o=Math.max(0,Math.min(1,s.gates[i]));g.rotation.y=-o*o*(3-2*o)*1.5})}
+ function update(s){floor.update(s);doors.forEach((d,r)=>{const q=s.doors?.[r]??1;d.door.position.x=d.open+(d.shut-d.open)*q});gates.forEach((g,i)=>{const o=Math.max(0,Math.min(1,s.gates[i]));g.rotation.y=-o*o*(3-2*o)*1.5});{const o=s.exitGate??0;way.rotation.y=pi+o*o*(3-2*o)*1.5}}
  return {...S,root,shell,inside:inside.map(m=>shady.get(m)??m),gates,floor,update,glow,shade,shady}
 }

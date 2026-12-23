@@ -170,7 +170,7 @@ const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.panel)panelUp(drag
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
 const keyHint=c=>c.kind!=='key'?'':!sim.desk.keys[c.id]?' · no key in it: click to put it in':(c.id==='panelPower'?sim.desk.panelKey:c.id==='mode'?false:sim.desk[c.id])?' · click to turn it OFF, then the key comes out':' · click to turn it, hold to take the key out'
-const controlName=c=>c.kind==='page'?'PanelView · '+pages[c.page]:c.kind==='hmi'?'PanelView · '+c.label:c.kind==='scroll'?'PanelView · scroll':(c.label||c.name||'').replace(/\n/g,' ')+(c.id==='floor'?' · no legend on the real one; in MANUAL it moves the floor':c.kind==='blank'?' · closed off, not used':'')+(c.key?' ('+c.key+')':'')+keyHint(c)
+const controlName=c=>c.kind==='page'?'PanelView · '+pages[c.page]:c.kind==='hmi'?'PanelView · '+c.label:c.kind==='scroll'?'PanelView · scroll':(c.label||c.name||'').replace(/\n/g,' ')+(c.id==='floor'?' · no legend on the real one; in MANUAL it moves the floor':'')+(c.key?' ('+c.key+')':'')+keyHint(c)
 
 // ---- The panels out on the ride. Nobody is at one while the ride can run.
 const panelLabel=c=>walls[c.wall].name+' · '+c.label.replace(/\s+/g,' ')+(c.hold?' · hold':'')+(c.key?' ('+c.key+')':'')
@@ -223,7 +223,7 @@ function down(c){
  }
  if(c.kind==='mush'){s.press('estop');return}
  if(c.kind==='sel'){s.turn(c.id);return}
- if(c.kind==='pilot'||c.kind==='blank')return
+ if(c.kind==='pilot')return
  s.press(c.id,true)
 }
 function up(c){

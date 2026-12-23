@@ -22,9 +22,9 @@ export const tube=(points,r=.02,{seg=6,n=Math.max(8,points.length*5),closed=fals
 export function steel(st){
  const {M,B,beam,canvasTex,diamond,link,weather}=st
  // ---- Paints. Emerald track, blue-green columns, plum station steel.
- const greenC=0x2b9a65
+ const greenC=0x34a058
  const paint=(color,o={},w={})=>weather(new T.MeshStandardMaterial({color,roughness:.42,metalness:.15,...o}),{scale:.6,amount:.06,streak:.16,rough:.1,grime:[.3,.32,.24],seed:7,...w})
- const spineM=paint(greenC),greenM=new T.MeshStandardMaterial({color:greenC,roughness:.45,metalness:.12}),greenL=new T.MeshStandardMaterial({color:0x37ad74,roughness:.42,metalness:.12})
+ const spineM=paint(greenC),greenM=new T.MeshStandardMaterial({color:greenC,roughness:.45,metalness:.12}),greenL=new T.MeshStandardMaterial({color:0x42b066,roughness:.42,metalness:.12})
  const blueM=paint(0x1b91a6,{roughness:.46},{seed:4}),blueS=new T.MeshStandardMaterial({color:0x1b91a6,roughness:.46,metalness:.15})
  // The rails: green tubes, run bare and dark where the wheels go: on top,
  // outside and underneath.

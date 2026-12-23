@@ -30,14 +30,14 @@ function face(g,w,h){
  g.strokeStyle='#00000045';g.lineWidth=2;for(const [,x0,y0,x1,y1] of [plates[2]])g.strokeRect(x0*w+1,y0*h+1,(x1-x0)*w-2,(y1-y0)*h-2)
  // Soft contact shadows round the hardware.
  for(const c of controls){
-  const r=(c.kind==='cup'||c.kind==='blank'?46:33)*k,x=c.x*w,y=c.y*h,s=g.createRadialGradient(x,y,r*.45,x,y,r)
+  const r=(c.jumbo?46:33)*k,x=c.x*w,y=c.y*h,s=g.createRadialGradient(x,y,r*.45,x,y,r)
   s.addColorStop(0,'#0000007a');s.addColorStop(.5,'#00000030');s.addColorStop(1,'#00000000');g.fillStyle=s;g.fillRect(x-r,y-r,2*r,2*r)
  }
  // Legends: engraved capitals, white, two or three lines over each control.
  g.fillStyle='#eef1ee';g.textAlign='center';g.textBaseline='middle'
  const text=(t,x,y,dx,up,size=6.6)=>{g.font=size*k+'px "Arial Narrow", Arial, sans-serif';g.fillText(t,x*w+dx*k,y*h-up*k)}
  for(const c of controls){
-  const lines=c.label.split('\n').filter(Boolean),up=c.kind==='key'?36:c.kind==='cup'||c.kind==='blank'?35:c.kind==='pb'?27:c.kind==='mush'?31:27
+  const lines=c.label.split('\n').filter(Boolean),up=c.ends?36:c.jumbo?35:c.kind==='mush'?31:27
   lines.forEach((l,i)=>text(l,c.x,c.y,0,up+(lines.length-1-i)*8.6))
   if(c.ends){text(c.ends[0],c.x,c.y,-17,27.5);text(c.ends[1],c.x,c.y,17,27.5)}
  }
@@ -120,12 +120,12 @@ export function makePanel(){
  function update(s,ui={},every=200,may=true){
   const L=lamps(s,s.time),d=s.desk,page=ui.page||0
   screenOf(s,ui,page,every,may)
-  const next=JSON.stringify([L,[...(ui.pressed||[])],d.keys,fresh])
+  const next=JSON.stringify([L,[...(ui.pressed||[])],d.keys,d.floorSel,d.unload,fresh])
   if(next===stamp)return
   stamp=next
   ops.forEach((op,i)=>{
    const c=controls[i],id=c.id,down=!!ui.pressed?.has(id)
-   if(op.sel){op.head.rotation.z=keyAngle[String(id==='mode'?d.select:id==='floor'?d.floorSel:id==='panelPower'?d.panelKey:d[id])]
+   if(op.sel){op.head.rotation.z=keyAngle[String(id==='mode'?d.select:id==='floor'?d.floorSel:id==='unloadGates'?d.unload:id==='panelPower'?d.panelKey:d[id])]
     if(op.key)for(const o of op.key)o.visible=d.keys[id];return}
    light(op,!!L[id])
    op.head.position.z=(id==='estop'?d.estop:down)?op.travel:0

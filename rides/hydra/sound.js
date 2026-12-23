@@ -157,6 +157,7 @@ export function soundscape(){
     if(e==='gatesHold'){tone({freq:150,dur:.09,vol:.16*v,type:'triangle',at});burst({freq:1700,q:2,dur:.05,vol:.16*v,at})}
     else {burst({freq:2900,q:4,dur:.03,vol:.18*v,at});tone({freq:520,dur:.03,vol:.06*v,type:'square',at})}
    }
+   if(e==='exitGate'){const v=near({x:4.6,y:P+1,z:7.3},6);if(s.desk.unload==='hold')tone({freq:150,dur:.09,vol:.2*v,type:'triangle'});else burst({freq:2900,q:4,dur:.03,vol:.2*v})}
    // Every harness's pawl is lifted at once; then the harness comes up on its springs.
    if(e==='unlock'){const v=near(deck,11);for(let i=0;i<9;i++)burst({freq:1500+Math.random()*900,q:3,dur:.03,vol:.17*v,at:Math.random()*.12});burst({freq:520,q:.8,dur:.6,attack:.12,vol:.18*v,at:.08});burst({freq:380,q:1.2,dur:.1,vol:.3*v,at:.85})}
    if(e==='lock'){const v=near(deck,11);for(let i=0;i<6;i++)burst({freq:1300+Math.random()*600,q:3,dur:.025,vol:.15*v,at:Math.random()*.08})}

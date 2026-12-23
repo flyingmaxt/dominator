@@ -122,7 +122,7 @@ const eyePair=k=>once('eye57'+k,()=>{
  return [shiny(k,p,.55),shiny(k,{...p,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1.05},.35)]
 })
 const clearHead=(k,lit)=>once('clear57'+k+lit,()=>shiny(k,{color:lit?0x2fd45a:0x07593a,...lit?{emissive:0x1fd048,emissiveIntensity:.3}:{},metalness:0,roughness:.07,transparent:true,opacity:lit?.34:.42,depthWrite:false},1.05))
-// Hydra's rear load ENABLE (the player's photograph of one): a smooth domed
+// Hydra's green mushroom (the player's photograph of one): a smooth domed
 // mushroom of clear green plastic, 40 mm across, on a satin bell. Behind the
 // plastic the head's middle shows as dark rings.
 const domeR=20
@@ -280,29 +280,15 @@ export function hardwareSet(root){
    lamp(part(plain,shape('wideHead',()=>lathe([[13,26],[25.6,26.1],[27.6,26.7],[28.4,28],[headR,29.2],[28.2,30.3],[27.2,31],[24,31.9],[20,32.9],[16.6,33.7],[14.8,34]],88))),plain,lit)
    op.travel=-6;return op
   }
+// jumbo: the same head at the 57 mm of Hydra's ADVANCE & DISPATCH.
   if(c.kind==='dome'){
-   still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('domeSeal',()=>lathe([[15.6,0],[15.7,1],[15,1.8],[12,2]])))
-   still(satin(k),shape('domeBell',()=>lathe([[14.9,1.2],[15,3],[14.6,9],[14.1,14],[13.4,16.4],[12.2,17]])))
-   part(once('domeStem',()=>shiny(k,{color:0x0d2a14,metalness:0,roughness:.4},.4)),shape('domeStem',()=>lathe([[11.6,9],[11.8,17],[13.6,20]])))
+   const w=c.jumbo?headR/domeR:1,e=c.jumbo?1.25:1,n=c.jumbo?'Jumbo':'',at=(pts,seg)=>lathe(pts.map(([r,h])=>[r*w,h*e]),seg)
+   still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('domeSeal'+n,()=>at([[15.6,0],[15.7,1],[15,1.8],[12,2]])))
+   still(satin(k),shape('domeBell'+n,()=>at([[14.9,1.2],[15,3],[14.6,9],[14.1,14],[13.4,16.4],[12.2,17]])))
+   part(once('domeStem',()=>shiny(k,{color:0x0d2a14,metalness:0,roughness:.4},.4)),shape('domeStem'+n,()=>at([[11.6,9],[11.8,17],[13.6,20]])))
    const [off,on]=domePair(k),plain=domeShell(k,false),lit=domeShell(k,true)
-   lamp(part(off,shape('domeInside',()=>planar(lathe([[13.4,19.6],[17.6,21.4],[18.3,22.8],[17.6,23.8],[12,24.8],[0,25.6]],72),18.3))),off,on)
-   lamp(part(plain,shape('domeHead',()=>lathe([[12.4,17],[14.4,18.4],[17.6,20.2],[19.5,21.6],[domeR,23],[19.8,24.3],[18.6,25.4],[15,26.7],[10,27.7],[5,28.2],[0,28.4]],96))),plain,lit)
-   op.travel=-5;return op
-  }
-  // Hydra's ADVANCE & DISPATCH: an extended black button at the bottom of a wide
-  // round collar with a bright rim. blank: a position closed with a black cap.
-  if(c.kind==='blank'){
-   still(dark(),shape('gasket',()=>lathe([[19.6,0],[19.6,1.2],[15,1.6]])))
-   still(once('cap',()=>new T.MeshStandardMaterial({color:0x0d0e10,roughness:.72})),shape('blankCap',()=>lathe([[27,0],[27,13],[26,15.4],[23,16.6],[0,17]])))
-   return op
-  }
-  if(c.kind==='cup'){
-   still(once('cupPaint'+k,()=>shiny(k,{color:0x0c3f33,metalness:.15,roughness:.4},.7)),shape('cupWall',()=>lathe([[28.6,0],[28.8,3],[27.4,22.6],[26.8,23.4]])))
-   still(chrome(k),shape('cupRim',()=>lathe([[27.5,22.4],[27.7,23.6],[27,24.4],[25.9,24.5],[25.2,23.8],[25.1,22.6]])))
-   still(once('cupInside',()=>new T.MeshStandardMaterial({color:0x07231c,roughness:.55,side:T.DoubleSide})),shape('cupInside',()=>lathe([[25.2,23.4],[24.6,12],[22.4,6.4],[17,5.2]])))
-   still(chrome(k),shape('cupNut',()=>lathe([[17.6,5],[17.6,9.6],[16.6,10.6],[14.9,10.8]])))
-   part(black(k),shape('cupStem',()=>lathe([[14.6,8],[14.6,22.4],[14,23.8],[12.4,24.4]])))
-   part(black(k),shape('cupFace',()=>ridged(12.6,24.2,1.9,.12)))
+   lamp(part(off,shape('domeInside'+n,()=>planar(at([[13.4,19.6],[17.6,21.4],[18.3,22.8],[17.6,23.8],[12,24.8],[0,25.6]],72),18.3*w))),off,on)
+   lamp(part(plain,shape('domeHead'+n,()=>at([[12.4,17],[14.4,18.4],[17.6,20.2],[19.5,21.6],[domeR,23],[19.8,24.3],[18.6,25.4],[15,26.7],[10,27.7],[5,28.2],[0,28.4]],96))),plain,lit)
    op.travel=-5;return op
   }
   if(c.hex){

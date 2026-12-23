@@ -33,15 +33,18 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
  const {x0,x1,z0,z1}=b
  // ---- The console: one closed grey enclosure under the pane, its
  // sides cut to the panel's own slope and the panel set flush into its top
- // inside a folded rim. Built facing local -z.
+ // inside a folded rim. Its upper edge meets the window's sill, level with it
+ // (the player), its left side the wall. Built facing local -z.
  const desk=new T.Group();desk.position.set(con.x,0,con.back);g.add(desk)
  const cab=M(0x8b8f91,.62,.2,null),shade=M(0x202224,.7,.2,null),metal=M(0xa9adb0,.35,.8,null),pitch=.43
  // Bigger than the panel's own measured size, to fill its place (the player).
- const big=1.42,wide=(W+2*margin.x)/1000*big+.006,panelH=(H+2*margin.y)*big
- const top=new T.Group();top.position.set(0,P+.98,.02);desk.add(top);top.rotation.x=-(pi/2-pitch)
+ const big=1.42,wide=(W+2*margin.x)/1000*big+.006,panelH=(H+2*margin.y)*big,half=panelH/2000+.006
+ // The middle of the panel, from where its upper rim has to end.
+ const my=glass.sill-P-half*Math.sin(pitch)-.005*Math.cos(pitch),mz=z0+.125-con.back+half*Math.cos(pitch)-.005*Math.sin(pitch)
+ const top=new T.Group();top.position.set(0,P+my,mz);desk.add(top);top.rotation.x=-(pi/2-pitch)
  {
-  const on=(v,w)=>[.02-v*Math.cos(pitch)+w*Math.sin(pitch),.98+v*Math.sin(pitch)+w*Math.cos(pitch)]
-  const half=panelH/2000+.006,low=on(-half,-.017),high=on(half,-.017)
+  const on=(v,w)=>[mz-v*Math.cos(pitch)+w*Math.sin(pitch),my+v*Math.sin(pitch)+w*Math.cos(pitch)]
+  const low=on(-half,-.017),high=on(half,-.017)
   const side=new T.Shape([[high[0],0],[low[0]-.06,0],[low[0]-.06,.075],[low[0],.075],low,high].map(([z,y])=>new T.Vector2(-z,y)))
   const body=new T.Mesh(new T.ExtrudeGeometry(side,{depth:wide-.006,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelOffset:-.003,bevelSegments:2}).rotateY(pi/2),cab)
   body.position.set(-(wide-.006)/2,P,0);body.castShadow=body.receiveShadow=true;desk.add(body)
@@ -53,8 +56,8 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
   for(const x of [-e,0,e])B(desk,shade,x,P+(h0+h1)/2,f,.004,h1-h0,.002)
   for(const y of [h0,h1])B(desk,shade,0,P+y,f,2*e+.004,.004,.002)
   B(desk,shade,0,P+.037,low[0]-.057,wide-.01,.072,.004)
-  for(const x of [-e+.015,e-.015])for(const y of [.2,.68]){const o=new T.Mesh(new T.CylinderGeometry(.007,.007,.07,10),metal);o.position.set(x,P+y,f+.004);desk.add(o)}
-  for(const x of [-.035,.035])B(desk,0xb9bcbc,x,P+.52,f+.006,.022,.075,.012)
+  for(const x of [-e+.015,e-.015])for(const y of [.2,h1-.11]){const o=new T.Mesh(new T.CylinderGeometry(.007,.007,.07,10),metal);o.position.set(x,P+y,f+.004);desk.add(o)}
+  for(const x of [-.035,.035])B(desk,0xb9bcbc,x,P+h1*.62,f+.006,.022,.075,.012)
   for(const x of [-.19,.19])for(let k=0;k<6;k++)B(desk,shade,x,P+.17+k*.02,f,.17,.006,.003)
   for(const x of [-.24,-.18])beam(desk,metal,[x,P+.02,high[0]-.012],[x,P+.5,high[0]-.012],.02,.02,{round:true})
  }

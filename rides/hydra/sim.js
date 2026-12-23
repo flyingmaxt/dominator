@@ -70,7 +70,7 @@ export class Hydra{
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
-  this.desk={power:true,panelKey:true,select:'auto',transferKey:false,get mode(){return this.transferKey?'transfer':this.select},floorSel:1,bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
+  this.desk={power:true,panelKey:true,select:'auto',transferKey:false,get mode(){return this.transferKey?'transfer':this.select},floorSel:1,unload:'release',bypass:false,estop:false,dispatchL:false,dispatchR:false,hmiEnable:false,page:0,
    keys:{mode:false,transferKey:false,bypass:false,panelPower:true}}   // which keys stand in their switches
   this.boothLight=true
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
@@ -142,6 +142,7 @@ export class Hydra{
    floorUp:this.floor>.995,floorDown:this.floor<.005,frontGate:this.frontGate,
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.some(g=>g>.05)&&this.panels.backLoad.airGates?'open':'moving',
+   exitGate:this.exitGate>.02?'open':this.exitHeld?'held':'released',
    table:this.table.pos<.0005?'ride':this.table.pos>.9995?'storage':'between',tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
    made:this.made,grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyreV,chainV:this.chainV,
    chain:this.chainOn,chainTo:Math.abs(this.chainTarget),hold:!!this.liftHeld,
@@ -282,6 +283,11 @@ export class Hydra{
   if(id==='floor'){
    const to=value??(d.floorSel?0:1);if(d.floorSel!==to){d.floorSel=to;this.event('keyTurn')}
    return d.power&&d.mode!=='auto'?this.moveFloor(to):true
+  }
+  // UNLOADING GATES: the magnet of the gate at the exit stairs.
+  if(id==='unloadGates'){
+   const to=value??(d.unload==='hold'?'release':'hold');if(to===d.unload)return false
+   d.unload=to;this.event('keyTurn');this.event('exitGate');this.record('UNLOADING GATES '+(to==='hold'?'HELD':'RELEASED'));return true
   }
   if(id==='mode'){
    const next=value??(d.select==='auto'?'manual':'auto');if(next==='transfer')return this.turn('transferKey',true)

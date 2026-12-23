@@ -118,6 +118,19 @@ const send=s=>{
  assert(station.panels.backLoad.airGates&&!station.panels.frontLoad.airGates&&!station.panels.backUnload.airGates)
  assert(run(s,200,s=>s.gates.some(g=>g>.9)),'gates open for the guests')
 }
+// ---- UNLOADING GATES, the rotary on the desk: held, the gate at the exit stairs
+// collects the guests; released, or with the magnet dead, it lets them out.
+{
+ const s=newShift({role:'operator',hour:13,crowd:1,...calm}),out=s=>s.walkers.filter(w=>w.state==='leave');s.press('rideStart')
+ assert.equal(s.sensed.exitGate,'released');assert(s.turn('unloadGates'));assert.equal(s.sensed.exitGate,'held')
+ if(!s.stationTrain.unlocked)s.press('unlockAll')
+ for(let i=0;i<8;i++){const x=s.stationTrain.seats[i*3];if(!x.p)x.p={id:9000+i,state:'riding',seed:i,slack:0,size:1,pace:1.5}}
+ assert(run(s,150,s=>s.walkers.some(w=>w.exitSpot)),'somebody at the held gate');run(s,40,s=>{assert(s.exitGate<.01,'the magnet holds');for(const w of out(s))assert(w.z<7.2,'through a held gate');return false})
+ assert(s.feed.some(f=>/UNLOADING GATES to RELEASE/.test(f.text??f)),'the attendant points at it')
+ const w=out(s).filter(w=>w.exitSpot&&w.path[0]!==w.exitSpot);assert(w.length>1);for(const a of w)for(const b of w)if(a!==b)assert(Math.hypot(a.x-b.x,a.z-b.z)>.4,'standing in each other')
+ s.press('estop');assert(!s.exitHeld,'an E-stop lets go');s.press('estop');s.press('estopReset')
+ s.turn('unloadGates','release');let wide=0;assert(run(s,90,s=>{wide=Math.max(wide,s.exitGate);return !out(s).length}),'everybody gets out');assert(wide>.9);assert(run(s,5,s=>s.exitGate===0),'falls shut')
+}
 // ---- The transfer track, by the operator: train 2 into storage and back.
 {
  const s=newShift({role:'operator',hour:11,crowd:0,testCycles:0,...calm})

@@ -223,7 +223,7 @@ function paint(g,s,page,ui){
     if(s.sel?.row===r&&(s.sel.seat==null||s.sel.seat===i))frame(x-30,y-17,60,34,'#6fa0ff',4)
    }
   }
-  txt('UNLOADING SIDE',8,292,11,col.dim)
+  txt('UNLOADING SIDE',8,292,11,col.dim);tag(158,283,150,18,'GATE '+S.exitGate.toUpperCase(),S.exitGate==='released'?'on':'warn')
   const n=S.locks?.filter((v,k)=>v&&S.cycled[k]).length,open=S.locks?.filter(v=>!v).length,fresh=S.cycled?.filter(Boolean).length
   row(8,314,300,'LOCK COMMAND',s.reopened?'PART RELEASED':s.locked?'LOCK':'UNLOCK',s.locked&&!s.reopened?'on':'warn')
   row(8,336,300,'LOCKED',S.locks?CARS*SEATS-open+' OF '+CARS*SEATS:'NO TRAIN',S.locks?open?'warn':'on':'off')

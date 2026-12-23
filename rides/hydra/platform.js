@@ -69,7 +69,7 @@ export const station={
  booth:{x0:6.85,x1:8.65,z0:3.15,z1:5.7,door:{x0:7.03,x1:7.86}},
  // The panel fills the space between the rear wall and the counter (the
  // player); its middle, where the operator stands at it, and the chair.
- console:{x:7.525,z:4.24,back:3.55},
+ console:{x:7.508,z:4.24,back:3.55},
  desks:{console:{x0:6.96,x1:8.1,z0:3.25,z1:3.9},counter:{x0:8.12,x1:8.55,z0:3.29,z1:5.02},chair:{x0:7.7,x1:8.12,z0:4.42,z1:4.86}},
  // The boxes: small grey consoles with a sloped lid on the silver rail behind
  // the train, the lid falling away from the track toward the attendant (the
@@ -104,6 +104,7 @@ export function installPlatform(s){
  Object.assign(s,{
   lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
+  exitGate:0,exitWait:0,                 // the gate at the exit stairs, how long guests have stood at it held
   walkers:[],binItems:[],lostFound:[],
   crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({panel,rows:own,shared=null})=>{const {side,spot,post=spot,watch}=station.panels[panel];return {panel,own,shared,rows:[...own],side,x:post.x,z:post.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:P,heading:Math.PI,stride:0},
@@ -140,7 +141,7 @@ export const platformMethods={
  platformStep(dt){
   this.line?.update(dt,null,SEATS)
   this.fillLanes()
-  this.gateStep(dt)
+  this.gateStep(dt);this.exitGateStep(dt)
   this.guestStep(dt)
   this.seatStep(dt)
   this.fenceStep(dt)
@@ -194,6 +195,31 @@ export const platformMethods={
    this.gates[r]+=Math.max(-dt*1.1,Math.min(dt*2,to-this.gates[r]))
   }
  },
+ // The gate at the head of the exit stairs swings out and falls shut by
+ // itself. UNLOADING GATES on the desk holds it with a magnet, which lets go
+ // with the control power or an E-stop. The crew can always get out.
+ get exitHeld(){return this.desk.unload==='hold'&&this.desk.power&&!this.estopIn},
+ exitGateStep(dt){
+  if(this.role!=='operator'&&this.desk.unload==='hold')this.turn('unloadGates','release')
+  const near=q=>q.z>6.55&&q.z<8.35&&q.x>4.1&&q.x<5.7&&Math.abs((q.y??P)-P)<.6
+  const push=this.walkers.some(w=>near(w)&&w.path?.length&&(!this.exitHeld||w.state==='evac'||w.z>7.2))||[this.op,...this.crews].some(near)
+  this.exitGate+=Math.max(-dt*.9,Math.min(dt*2.2,(push?1:0)-this.exitGate))
+  const n=this.walkers.filter(w=>w.exitSpot).length;this.exitWait=n?this.exitWait+dt:0
+  if(this.exitWait>12){this.exitWait=-40;feed(this,(n>1?n+' guests are':'A guest is')+' standing at the exit gate and cannot get out. The attendant points at it for the booth: UNLOADING GATES to RELEASE.',{who:'Exit'})}
+ },
+ // Whether a guest on the way out may take another step. Held, the gate
+ // collects them side by side in front of it.
+ exitWay(w){
+  const q=w.path?.[0];if(!q)return true
+  if(w.exitSpot){
+   if(this.exitHeld){if(q===w.exitSpot)return true;w.heading=0;return false}
+   if(q===w.exitSpot)w.path.shift();w.exitSpot=null;return true
+  }
+  if(q.z<7.28||q.z>9||w.z>7.15)return true
+  if(!this.exitHeld)return w.z<6.75||this.exitGate>.55
+  const taken=new Set(this.walkers.map(o=>o.exitSpot?.i));let i=0;while(taken.has(i))i++
+  w.exitSpot={i,x:4.95+[0,1,-1,2,-2,3,-3,-4,-5][i%9]*.54,z:6.86-.5*Math.floor(i/9)};w.path.unshift(w.exitSpot);return true
+ },
  // ---- The attendant panels.
  // The green mushroom flashes: every restraint verified, this one not held.
  enableWanted(id){return this.enablePermit&&this.enablePanels.includes(id)&&!this.panels[id].made},
@@ -236,6 +262,7 @@ export const platformMethods={
   }))
   for(const w of [...this.walkers]){
    if(w.state==='evac')continue                     // walked out by the crew: evac.js
+   if(!this.exitWay(w))continue
    const arrived=stepWalk(w,dt,this.guestPace(w))
    if(w.state==='toLane'&&arrived){w.state='lane';this.walkers.splice(this.walkers.indexOf(w),1);this.lanes[w.lane].push(w)}
    else if(w.state==='away'&&arrived)this.walkers.splice(this.walkers.indexOf(w),1)
