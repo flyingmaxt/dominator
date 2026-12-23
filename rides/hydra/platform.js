@@ -52,6 +52,8 @@ export const station={
  cubbies:Array.from({length:CARS},(_,r)=>({x0:cubby(r)-.495,x1:cubby(r)+.495,z:4.5,d:.62})),
  exitZ:3.5,exitWalk:6.1,exitSide:7.35,gap,
  stairs:{load:{top:[-2.4,-12.9],way:[],foot:[-6.8,-12.9]},exit:{top:[4.45,8.65],way:[],foot:[-.2,8.65],out:[[-2.4,9.5],[-14,10.8]]}},
+ // All clear is a thumb up on an arm stretched out toward the booth.
+ thumbsOut:true,
  // Two attendants at the rear, each with their whole side; with the optional
  // third the load side is split between the front four rows and the rear four.
  crew:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'backUnload',rows:[0,1,2,3,4,5,6,7]},{panel:'frontLoad',rows:[0,1,2,3]}],

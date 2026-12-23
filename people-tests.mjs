@@ -108,6 +108,8 @@ for(const [i,v] of variants.entries()){
    if(on)thigh.push([v,V().fromBufferAttribute(N,j).transformDirection(m.multiplyMatrices(B[I.getX(j)].matrixWorld,f.mesh.skeleton.boneInverses[I.getX(j)]))]);else hand.push(v)
   }
   let least=1
+  // The side that faces up; the inside of a wide hem is no thigh.
+  for(let q=thigh.length;q--;)if(thigh[q][1].y<.2)thigh.splice(q,1)
   for(const v of hand){let near=null,most=.0036;for(const q of thigh){const e=q[0].distanceToSquared(v);if(e<most){most=e;near=q}}if(near)least=Math.min(least,d.copy(v).sub(near[0]).dot(near[1]))}
   sunk=Math.max(sunk,-least);assert.ok(least>-(p.oversize?.024:.018)&&least<.012,'hand '+(least*1000).toFixed(0)+' mm off the thigh, body '+i)
  }
@@ -154,12 +156,12 @@ console.log('All character variants passed skin weights, signal motion and rider
   const f=new Person(i),guest=v.role==='guest'?{id:i,oversize:v.big}:null
   car.add(f.root)
   const crowd=f.mesh.geometry
-  dress(f);f.mesh.material.map.image={}
+  dress(f);for(const map of [f.mesh.material.map,f.mesh.material.normalMap])map.image={}
   const near=f.mesh.geometry
   car.position.y=40;outfit(f,guest,1)
-  assert.equal(f.mesh.geometry,crowd)
+  assert(f.mesh.geometry===crowd,'far body '+i)
   car.position.y=0;outfit(f,guest,1,3)
-  assert.equal(f.mesh.geometry,near)
+  assert(f.mesh.geometry===near,'near body '+i)
   assert(f.mesh.morphTargetInfluences.every(Number.isFinite))
   if(guest)for(const profile of [harness]){
    poseRider(f,{p:guest,ticket:i,harness:profile,walk:0,bar:1,turn:0,t:2,lean:0})

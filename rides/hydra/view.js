@@ -8,7 +8,7 @@ import {skyMaterial,environment,pipeline,followShadow} from '../../engine/look.j
 import {stage} from '../../engine/stage.js'
 import {fuse} from '../../engine/lod.js'
 import {refresh,untangle} from '../../engine/still.js'
-import {everybody} from '../../engine/appearance.js'
+import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {switchRoom} from '../iron-menace/cabinets.js'
 import {plcCabinet} from '../../engine/plccabinet.js'
@@ -76,6 +76,8 @@ export function view(canvas){
  const control={build:size=>plcCabinet({...size,...io,feed:s=>s.supply.main&&s.supply.plc,running:s=>s.supply.ready.plc===1}),ajar:(s,ppl)=>!!s.fault('cabinet')&&ppl.some((p,i)=>i&&p&&(p.y??9)<1&&cabs.inside({x:p.x,y:1,z:p.z}))}
  const cabs=switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control}})
  const trains=makeTrains({world,canvasTex})
+ // Hydra's crew in the player's photo: red polos with a green name tag.
+ setUniform('crew',{shirt:[200,42,30],tag:[20,122,58]})
  const cast=makeCast({world,cam,post:lod,panel,cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  const gear=makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger,socketAt,dress}})
  const locks=makeLockGear({world,M,canvasTex,lock:{points:lockPoints,hung,room}})

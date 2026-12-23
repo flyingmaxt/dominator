@@ -462,7 +462,7 @@ export function world(canvas){
  // Crew in uniform: navy polo and khakis on the platform and in the booth, orange for maintenance.
  let crewCount=0
  function attendant(root,maintenance=false){
-  const crew=crewVariant('crew'),fig=new Person(maintenance?crewVariant('maint'):crew+(crewCount++%2))
+  const fig=new Person(maintenance?crewVariant('maint'):crewVariant('crew',crewCount++))
   root.add(fig.root)
   const g=fig.root
   g.person=fig

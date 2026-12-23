@@ -728,8 +728,8 @@ export function view(canvas){
  const focus=V()
  const riderFigs=Array.from({length:ROWS*2},()=>new Person(0))
  riderFigs.forEach((f,i)=>{cars[Math.floor(i/4)].seats[i%4].seat.add(f.root)})
- const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew')+i);world.add(f.root);return f})
- const opFig=new Person(crewVariant('crew')+1);world.add(opFig.root)
+ const crewFigs=[0,1].map(i=>{const f=new Person(crewVariant('crew',i));world.add(f.root);return f})
+ const opFig=new Person(crewVariant('crew',2));world.add(opFig.root)
 
  // ---- Hands on the restraint.
  // Points on the harness (bar space, fully down) and the webbing, for the
@@ -1032,7 +1032,7 @@ export function view(canvas){
    staffGates[i].rotation.y=(i?-1:1)*1.56*smooth(c.gate)
    const f=crewFigs[i],sg=s.signals[i]
    const relief=s.roster?.job?.post===i
-   f.setVariant(crewVariant('crew')+(relief?1-i:i))
+   f.setVariant(crewVariant('crew',relief?3:i))
    f.root.visible=!(s.playerSide===i&&mode==='platform'||relief&&s.shortHanded)
    dress(f,undefined,distance(focus.set(c.x,floorY+1.35,c.z)))
    f.root.position.set(c.x,floorY,c.z)
@@ -1053,7 +1053,7 @@ export function view(canvas){
   const op=s.boothOp
   door.rotation.y=inDoor(op)?-1.57:0
   const relief=s.roster?.job?.post===2
-  opFig.setVariant(crewVariant('crew')+(relief?0:1))
+  opFig.setVariant(crewVariant('crew',relief?3:2))
   opFig.root.visible=mode!=='booth'&&!(relief&&s.shortHanded)
   const at=controls.find(c=>ui.pressed?.has(c.id))||controls.find(c=>c.id===s.reachControl?.name&&t-s.reachControl.at<.55)
   const deskReach=at&&!op.moving&&Math.abs(op.x-bo.x)<.85&&Math.abs(op.z-bo.z)<.96

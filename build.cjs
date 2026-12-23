@@ -1,6 +1,6 @@
 const fs=require('fs'),esbuild=require('esbuild')
 // One single-file page per ride. Both share the engine and the career save.
-const license='/*\n'+fs.readFileSync('THREE-LICENSE.txt','utf8')+'*/\n'
+const license='/*\n'+fs.readFileSync('THREE-LICENSE.txt','utf8')+'*/\n/*\nPeople: Microsoft Rocketbox avatar library\n'+fs.readFileSync('people/LICENSE-rocketbox.txt','utf8')+'*/\n'
 function page(entry,template,out){
  const code=esbuild.buildSync({entryPoints:[entry],loader:{'.mp3':'dataurl'},bundle:true,minify:true,write:false,target:'es2020'}).outputFiles[0].text
  const notices=out==='Possessed.html'?['peerjs','peerjs-js-binarypack','eventemitter3','@msgpack/msgpack','webrtc-adapter','sdp'].map(name=>{

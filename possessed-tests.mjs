@@ -947,11 +947,11 @@ console.log('Possessed staffing, radio and seatbelt geometry passed')
    f.hold('phone')
    const prop=f.props
    dress(f,1,4)
-   assert.equal(f.mesh.geometry,far,'retain original while an image is loading')
+   assert(f.mesh.geometry===far,'retain original while an image is loading')
    dress(f,1)
-   const g=f.mesh.geometry,{position,skinIndex,skinWeight,color}=g.attributes
-   assert(position.count>v.vertices&&position.count===color.count)
-   assert.equal(g.morphAttributes.position.length,3)
+   const g=f.mesh.geometry,{position,skinIndex,skinWeight,part}=g.attributes
+   assert(position.count===v.vertices&&position.count===part.count)
+   assert.equal(g.morphAttributes.position.length,5)
    for(const m of g.morphAttributes.position){
     assert.equal(m.count,position.count)
     assert(m.array.some(x=>Math.abs(x)>.001))
@@ -966,31 +966,31 @@ console.log('Possessed staffing, radio and seatbelt geometry passed')
     }
     assert.equal(sum,255)
    }
-   f.mesh.material.map.image={}
+   for(const map of [f.mesh.material.map,f.mesh.material.normalMap])map.image={}
    const second=new Person(k)
    dress(second,1,4)
-   assert.equal(second.mesh.geometry,g)
+   assert(second.mesh.geometry===g)
    standPose(f,.07)
    react(f,{excitement:1,fear:.5,id:1},1,1,1)
-   assert(f.mesh.morphTargetInfluences.every(n=>n>0&&n<=1))
+   assert(f.mesh.morphTargetInfluences.every((n,j)=>j===4?Math.abs(n)<=1:n>0&&n<=1))
    assert(second.mesh.morphTargetInfluences.every(n=>n===0))
    dress(f,1,7)
-   assert.equal(f.mesh.geometry,g)
+   assert(f.mesh.geometry===g)
    dress(f,1,9)
-   assert.equal(f.mesh.geometry,far)
+   assert(f.mesh.geometry===far)
    assert.equal(f.mesh.morphTargetInfluences,undefined)
    assert.equal(f.mesh.skeleton,rig)
    assert.equal(f.props,prop)
    dress(f,1,7)
-   assert.equal(f.mesh.geometry,far)
+   assert(f.mesh.geometry===far)
    dress(f,1,4)
-   assert.equal(f.mesh.geometry,g)
+   assert(f.mesh.geometry===g)
    if(v.role==='guest'){
     const p={oversize:v.big},ticket=Array.from({length:60},(_,j)=>j).find(j=>lookFor(j,p)===k)
     for(const turn of [-.18,-.32]){
      poseRider(f,{p,ticket,harness:harnessPose,walk:0,bar:1,turn,t:4,lean:0})
      f.root.updateMatrixWorld(true)
-     assert.equal(f.mesh.geometry,g)
+     assert(f.mesh.geometry===g)
      for(const [side,sign] of [['L',1],['R',-1]]){
       const grip=harnessPose.gripCentre(sign).applyAxisAngle(new Vector3(1,0,0),turn).add(harnessPose.hinge)
       assert(f.gripPoint(side).add(f.root.position).distanceTo(grip)<.002,'rider '+k+' grip '+side)
@@ -999,7 +999,7 @@ console.log('Possessed staffing, radio and seatbelt geometry passed')
    }
    if(v.role==='crew'){
     f.armOnly()
-    assert(f.mesh.geometry.index.count>1000&&f.mesh.geometry.index.count<g.index.count/2)
+    assert(f.mesh.geometry.index.count>900&&f.mesh.geometry.index.count<g.index.count/2)
     assert.equal(f.mesh.morphTargetInfluences,undefined)
    }
   }

@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Hydra the Revenge, the fifth ride
+## Latest session — new people on every ride, Hydra's control cabinet
+
+From the player: "rework the guest systems for super realistic human models, the current ones are still kinda mid"; a realistic PLC cabinet. This supersedes everything below about MakeHuman, `tools/people.py`, `tools/portraits.py`, brow, lid and hand tiles.
+
+- **Source.** Microsoft Rocketbox avatar library, MIT; its notice is `people/LICENSE-rocketbox.txt` and goes into every page (`build.cjs`). The library is huge: clone it without blobs (`git clone --filter=blob:none --no-checkout`) and fetch only the characters named in `tools/wardrobe.py` (their `Export` FBX files and `Textures`), one folder each. Never ask for sizes in that clone (`git ls-tree -l`), it would fetch everything.
+- **`tools/fbx.py`** reads binary FBX as data. **`tools/wardrobe.py`** is the cast: outfit, head, height, build, colors, uniform. **`tools/avatars.py <folder> [all|numbers]`** builds it (NumPy, SciPy, Pillow; 40 s; run with `python3 -I`) into `people/data.js` (bodies, small pictures) and `people/portraits-data.js` (large pictures and relief). Built people are cached beside the source folder, so `27,28` alone rebuilds two. Rebuild all pages afterwards.
+- **`engine/people.js`.** 49 bones as before, so poses, grips and signals carried over. Each corner has a `part` (skin, hair, eye, shirt, pants, mouth, lash, tag), which the one material reads; nothing depends on places in the picture any more. `height` is the person without hair or helmet. `crewVariant('crew',n)` and `crewVariant('maint',n)` give the n-th of a role; use different ones for people seen together. `lapLift` lifts a resting hand per body; `people-tests.mjs` measures it after a change of the cast.
+- **`engine/appearance.js`.** `dress` picks picture, relief and colors; `setUniform('crew',{shirt,pants,tag})` gives a ride its own uniform (Hydra: red, green tag). `react` drives five shapes of the face, `attend` the crew's. `sweep` takes large pictures nobody needs off the graphics card.
+- **Thumbs up on Hydra** goes out toward the booth (`thumbsOut` in its `platform.js`, `toward` in `crewPose`), as in the player's photograph; elsewhere overhead.
+- **Control cabinet.** `rides/hydra/io.js` lists every input and output of two racks with what makes it true; `engine/plccabinet.js` draws racks, breakers, relays, wiring and the lamps, and names what is pointed at. `disagreements(s)` is the list of points on which the two controllers differ. IM's cabinets are unchanged.
+- **Cost.** 14 MB of people instead of 20; fewer triangles than before; about 450 to 500 MB of pictures on the graphics card in Hydra's station (300 before).
+
+## Earlier session — Hydra the Revenge, the fifth ride
 
 From the player: build Hydra to Iron Menace's standard or better, from their panel photograph, station and train photographs and front-row video; track, terrain and heights exact; the floor's mechanism exact; magnet gates, not air; the booth small with one pane; three enables (the front one optional); small panels at the lift, both brakes and the transfer track; real sounds. VR is not wanted for it now. Published figures, measurements and every assumption are in REALISM.md.
 
@@ -221,7 +233,7 @@ Built on 34293e5. This changes the appearance of people in Possessed, including 
 
 - `engine/appearance.js` chooses a surface by camera distance. On High the detailed mesh appears inside 6.5 m and stays until 8 m. Adaptive and lower graphics settings reduce these distances. The old surface stays visible during texture decoding. The hand used for inspection starts detailed so `armOnly()` cuts the correct triangles.
 - `engine/people.js` keeps the skeleton, wrist twist, grips and props when switching surfaces. The close mesh uses three independent facial shapes per instance for blinking, smiling and bracing. The packed geometry and WebP texture are shared per variant. Distant people keep the original blink frames. The visible clothes and shoes can change slightly at the transition.
-- `tools/portraits.py` builds `people/portraits-data.js` from the CC0 assets in `ara3d-data@1.3.1`. Use the extraction steps at the top of `tools/people.py`, install NumPy, SciPy, Pillow and embreex (tested with 4.4.0.post1), then run `python3 tools/portraits.py package/assets`. Keep the variant order and skeleton in sync with `people/data.js`. Normal builds only need Node and the committed files. Each close model has about 27–35k triangles. The embedded assets grow Possessed by about 13 MB.
+- (Superseded, see the latest session.) `tools/portraits.py` builds `people/portraits-data.js` from the CC0 assets in `ara3d-data@1.3.1`. Use the extraction steps at the top of `tools/people.py`, install NumPy, SciPy, Pillow and embreex (tested with 4.4.0.post1), then run `python3 tools/portraits.py package/assets`. Keep the variant order and skeleton in sync with `people/data.js`. Normal builds only need Node and the committed files. Each close model has about 27–35k triangles. The embedded assets grow Possessed by about 13 MB.
 - `possessed-tests.mjs` covers weights, indices, expression independence, delayed texture loading, the detail boundary, both hand targets at two harness angles and the inspection arm. For a visual check, walk the platform past a seated party. Inspect the collar, cuffs, hands and belt. In [the comparison](docs/possessed-people.jpg) the second person in each pair uses the detailed mesh under the same light.
 
 ## Earlier session — Possessed train, station, passengers and crew
@@ -661,7 +673,7 @@ The user's request: "on hmi change "EXIT CLOSED" to "EXIT LOCKED" matching load 
 - **PLC status** (`stationStatus`) may use sensed signals only: phase, gate switches, magnet, CLSD and LOCK per seat and the ENABLE input. Never add guest or crew states (boarding, checking, loading) to anything the PLC or HMI shows.
 - **Rider incidents** live in riders.js. `planIssues` runs once seats are allocated. `atSeat` is called from the crew check and can hold it or stop it with a RELEASE signal. `updateRiders` runs every step after the plant. Booth and platform communicate only by hand signal (`crewSignal`: 'release' or 'stop'). There is no radio. `s.feed` entries carry `heard`. The booth sees only entries without it. `issueRate` defaults to 0 so the scripted tests stay deterministic. main.js and soak.mjs (`ISSUES`) set it. The attendant's keys are I (talk), R (RELEASE) and X (STOP).
 - **People**: people.js wraps the generated people/data.js (a base64 mesh pack plus one WebP atlas per body). `Person` has a 49-bone skeleton (three-joint fingers, see the hand rig v2 follow-up), `setVariant` for a new ticket in the same seat, `hold(kind)` for a prop in the right hand, and `pose()` with FK angles or two-bone IK targets. `walkPose`, `standPose` and `crewPose` cover the crowd and crew. `poseRider` in world.js blends seated and standing poses in seat space. `lookFor(id,p)` keeps the same body from the queue to the seat; guests over 93 kg or flagged oversize get a large build.
-- **Regenerating people/**: `npm pack ara3d-data@1.3.1`, extract it into its own folder (data only, CC0), then `python3 -I tools/people.py <extracted>/package/assets`. Needs numpy, scipy and Pillow and takes about two minutes. Don't run any code from that package. In targets.pack, both the vertex indices and the xyz offsets are delta-encoded (cumulative sums). Without that decoding, every body comes out the same shape. `ONLY=0,3` rebuilds just those variants, but it overwrites people.json and data.js with only those, so finish with a full build.
+- (Superseded, see the latest session.) **Regenerating people/**: `npm pack ara3d-data@1.3.1`, extract it into its own folder (data only, CC0), then `python3 -I tools/people.py <extracted>/package/assets`. Needs numpy, scipy and Pillow and takes about two minutes. Don't run any code from that package. In targets.pack, both the vertex indices and the xyz offsets are delta-encoded (cumulative sums). Without that decoding, every body comes out the same shape. `ONLY=0,3` rebuilds just those variants, but it overwrites people.json and data.js with only those, so finish with a full build.
 - Inherited history below is retained for context. These instructions supersede earlier requests about omitted posts, guards and the layout.
 
 ## What this is
@@ -723,7 +735,7 @@ In the GitHub repository, commit the generated dist/Dominator.html with the sour
 **Rendering and UI:**
 
 - `world.js`: scene, towers, cars, station, attendant pedestal, and the posing of riders, queue, crew and walk-offs.
-- `riders.js`: guest incidents, the platform feed and hand signals. `people.js` and `people/`: generated MakeHuman people. `tools/people.py`: the offline converter.
+- `riders.js`: guest incidents, the platform feed and hand signals. `people.js` and `people/`: the people. `tools/avatars.py`: the offline converter.
 - `desk.js`:
   - `createDesk`: the booth console, using the StratosFear Screamer reference.
   - `attendantPanel` and `operator800T` build the original platform pedestal.

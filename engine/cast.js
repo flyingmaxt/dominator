@@ -52,9 +52,8 @@ export function castFor(ride,{world,cam,post,panel}){
  // second one, farther off in every third or fifth: some now, the others next.
  const due=(f,id,d)=>{const n=post.frame,every=d<7?2:d<20?3:5;if(n&&f.moves===id&&(n+Math.abs(Math.round(id)))%every)return false;f.moves=id;return true}
  const lone=role=>{const f=new Person(role);world.add(f.root);return f}
- const crewFigs=station.crew.map((_,i)=>lone(crewVariant('crew')+i%2))
- const opFig=lone(crewVariant('crew')+1),maint=Math.max(crewVariant('maint'),crewVariant('maintenance'))
- const techFig=lone(maint<0?crewVariant('crew'):maint),callFig=lone(maint<0?crewVariant('crew'):maint)
+ const crewFigs=station.crew.map((_,i)=>lone(crewVariant('crew',i)))
+ const opFig=lone(crewVariant('crew',4)),techFig=lone(crewVariant('maint')),callFig=lone(crewVariant('maint',1))
  const stick=new T.Group()
  {
   const wood=new T.MeshStandardMaterial({color:0xd9c9a0,roughness:.6}),red=new T.MeshStandardMaterial({color:0xb3221c,roughness:.6})
@@ -231,6 +230,7 @@ export function castFor(ride,{world,cam,post,panel}){
   const m=motion(f,c.x,c.z,t,facing,9)
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
+  if(c.signal==='clear'&&station.thumbsOut)o.toward=turn(m.h,booth)
   const e=gaze(t,id,{range:.4})
   const carrying=s.packWork?.by===i,out=y!==P
   if(m.v>.2&&!a&&!hold&&!c.signal){

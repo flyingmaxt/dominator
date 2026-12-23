@@ -1,6 +1,6 @@
 # Dominator at Dorney Park
 
-Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people built from public-domain MakeHuman assets. The guide contains optional links to reference material.
+Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people from Microsoft's Rocketbox avatar library (MIT license). The guide contains optional links to reference material.
 
 Online: https://flyingmaxt.github.io/dominator/ (GitHub Pages from the `main` branch root). `index.html` forwards to `dist/Dominator.html`, so rebuild and commit dist for the site to update.
 
@@ -212,7 +212,7 @@ Riders reach for the handles as the harness comes down. One hand moves to the bu
 
 Open `dist/Possessed.html` offline or use the ride selector. Possessed is an Intamin Impulse (Twist & Spike) at Dorney Park: a suspended U shuttle with 629.9 ft of track, 185 ft spikes, a twisted front spike and a straight rear spike, and one train of seven cars with two rows of two (28 riders). Height limits are 52 to 78 inches.
 
-Walk up to the riders on the platform to see their faces, hands and clothes in detail. Look for the crew’s blue shirts and name badges. The game switches to simpler models at a distance to keep the queue moving smoothly. [Compare the character models](docs/possessed-people.jpg) with the new version on the right of each pair.
+Walk up to the riders on the platform to see their faces, hands and clothes in detail. Look for the crew’s blue shirts and name badges. The game switches to simpler models at a distance to keep the queue moving smoothly.
 
 ### Multiplayer
 
@@ -362,7 +362,7 @@ This is an independent game for entertainment only. It does not provide operatin
 - [S&S Service Bulletin 200117 (2018), via ADIPS technical bulletin 449](https://adips.co.uk/technical-bulletins-library-dir/449-SS-Worldwide-restraint-upgrade.pdf) covers S&S Double Shot, Space Shot, Turbo Drop and Combo towers built 1996–2004. It says they were built with a single hydraulic shoulder restraint and a fixed belt, and it requires an upgrade to a mechanical "bumpy rod" ratchet, a new seat with a redundant mechanical system, or an added lap belt. The game models the mechanical ratchet with a minimum-closed switch and a pawl switch per seat. Which option Dorney chose was not found.
 - [Parkvault's S&S freefall history, part 8](https://parkvault.net/2020/11/01/ss-space-shot-prototypes-part-8-of-our-freefall-series/) and the Wikipedia Space Shot article describe the car being lifted slightly off the station and weighed before the launch. The exact post layout and load sensors at Dorney remain unverified.
 
-Guests and crew are built offline by tools/people.py from [MakeHuman](http://www.makehumancommunity.org) assets that Data Collection AB, Joel Palmius and Jonas Hauquier released under CC0 1.0. They are read from the packed copies in the CC0 [`ara3d-data`](https://www.npmjs.com/package/ara3d-data) npm package. Each of the 17 bodies has its own build, height, skin, hair and clothing: twelve guests, two larger guests, two crew in navy polos and one maintenance tech in orange. Walking, standing, seated and signalling poses are procedural. No motion capture is used.
+Guests and crew are characters of the [Microsoft Rocketbox avatar library](https://github.com/microsoft/Microsoft-Rocketbox) (Copyright (c) 2020 Microsoft, MIT license, see people/LICENSE-rocketbox.txt), scanned and photographed clothes, skin and hair included. tools/avatars.py reads their files, puts them on the game's skeleton and packs 34 of them: 21 adult guests, three children, three large guests, five of the ride crew and two mechanics. Bodies are resized and reshaped, some heads sit on other bodies, plain clothes come in 14 shirt and six trouser colors, and the crew's polo, name tag and ID card are made by tools/wardrobe.py. Names on the tags are invented; none of them is a real person. Walking, standing, seated and signalling poses are procedural. No motion capture is used.
 
 - [Six Flags' Dorney Fast Lane page](https://sixflags.com/dorneypark/fast-lane) lists Dominator among the Fast Lane rides. Coasterpedia and Undercover Tourist list the 48 in minimum height.
 
@@ -407,7 +407,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - seat.js builds the seat pans, padding, moving harnesses and metal fittings shared between both towers.
 - rider-pose.js follows the restraint hinge, belt and rider motion in seat coordinates.
 - people-tests.mjs checks animation continuity, hand contact and the first-person inspection arm.
-- people.js skins and poses the bundled MakeHuman people. people/ holds the generated data. Regenerate it with tools/people.py (see HANDOFF.md).
+- people.js skins and poses the bundled people, appearance.js dresses them. people/ holds the generated data. Regenerate it with tools/avatars.py (see HANDOFF.md).
 - page.html defines the responsive layout, camera panel viewport and guide.
 - main.js connects the controls, gauges, audio and two simulations.
 - soak.mjs runs a scripted operator with random faults for hours of simulated time and reports any stall: `node soak.mjs [fault rate] [hours]`.
