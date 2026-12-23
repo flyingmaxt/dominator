@@ -146,6 +146,7 @@ export function view(canvas){
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   stn.glow.emissiveIntensity=day<.6?2.6:1.1
   for(const l of evening)l.intensity=(1-day)*11
+  land.lamps.emissiveIntensity=day<.6?3.2:0
   land.ripple.offset.set(t*.012%1,t*.007%1)
   // The ride's own machinery, the platform, the booth and the box.
   const mix=1-Math.exp(-ms/45)

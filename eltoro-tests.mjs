@@ -155,4 +155,11 @@ for(const [seed,crew] of [[3,4],[9,2]]){
  assert(run(s,60,s=>!s.stationTrain),'sent: '+s.inhibits)
  assert(!s.conduct.length,JSON.stringify(s.conduct))
 }
+// ---- The park day runs: evening light, closing time, the last train home;
+// and what the shared people code looks up is there.
+{
+ const s=newShift({role:'staff',hour:21.9,crowd:1,...calm});assert(run(s,1500,s=>s.closed),'closes for the day')
+ assert(s.hour>22&&s.daylight===0&&s.closing);assert(s.trains.every(t=>['station','waitHold'].includes(t.phase)),'both trains home')
+ for(const c of station.crew)if(station.posts[c.post].enable){const q=station.panels[c.post];assert(q.at.x&&q.watch,'ENABLE box of '+c.post)}
+}
 console.log('El Toro: all tests passed')

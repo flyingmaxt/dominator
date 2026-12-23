@@ -346,9 +346,9 @@ function status(s){
  else if(!s.locked&&s.reopenedAt!=null){const c=crews.find(c=>c.signal==='fist');title=c?'Closed fist: lock again':'Lap bars open again';hint=c?(op?'The attendant is done: HARNESS RELEASE (U) shuts the valves.':'The booth locks, then the seat is checked again.'):'Everybody else holds their bar down. Wait for the attendant\'s closed fist before locking.'}
  else if(!s.locked){
   const riding=st.seats.some(x=>x.p?.state==='riding'),lanes=s.lanes.some(l=>l.length),boarding=s.boardingNow()
-  title=riding?'Unloading':boarding||d.gates==='open'?'Loading':'Riders seated'
+  title=riding?'Unloading':boarding||d.gates==='open'?'Loading':st.seats.some(x=>x.p)?'Riders seated':'Train empty and open'
   hint=riding?'Riders get out to the exit side and leave through the wall at the rear.'+(op?' Keep the entrance gates shut until they are clear.':'')
-   :op?(d.gates==='open'?(boarding?'Riders are getting in. ':'Everybody is through. ')+'STATION ENTRANCE GATES to CLOSE (O) behind the last one.':s.gatesWanted?'STATION ENTRANCE GATES to OPEN (O): the lamp is flashing.':lanes&&!st.seats.some(x=>x.p)?'Next: the entrance gates (O).':'When everybody sits with the bar down: HARNESS RELEASE again (U) shuts the valves, and the attendants check.')
+   :op?(d.gates==='open'?(boarding?'Riders are getting in. ':'Everybody is through. ')+'STATION ENTRANCE GATES to CLOSE (O) behind the last one.':s.gatesWanted?'STATION ENTRANCE GATES to OPEN (O): the lamp is flashing.':!st.seats.some(x=>x.p)?(lanes?'Next: the entrance gates (O).':'Nobody is at the gates yet. HARNESS RELEASE (U) locks an empty train for sending.'):'When everybody sits with the bar down: HARNESS RELEASE again (U) shuts the valves, and the attendants check.')
    :'The booth works the entrance gates and locks the bars once everybody sits.'
  }
  else if(crews.some(c=>c.signal==='open')){const c=crews.find(c=>c.signal==='open');title='Attendant asks: open, row '+(c.row+1);hint=op?'A hand opening and closing at row '+(c.row+1)+'. HARNESS RELEASE (U) lets go of the whole train; the attendants keep everybody seated. Lock again only on the closed fist.':'The booth lets the bars go.'}

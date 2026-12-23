@@ -128,6 +128,7 @@ export function grounds(world,st,S){
   const q=[];for(let d=queuePath.total-1.5;d>queuePath.total-46;d-=5)q.push(queuePath.at(d));for(const k of [-1,1])rail(q.map(p=>[p.x+Math.cos(p.heading)*k*.95,p.z-Math.sin(p.heading)*k*.95]))
  }
  // ---- The plaza: sails, parasols and a red tent, lamps and planters.
+ const lamps=new T.MeshStandardMaterial({color:0xe8dcb8,roughness:.5,emissive:0xffd9a0,emissiveIntensity:0})
  {
   const cloth=c=>new T.MeshStandardMaterial({color:c,roughness:.85,side:T.DoubleSide,emissive:c,emissiveIntensity:.12}),pole=M(0x4a3428,.7,.1),cols=[0xe6ac1e,0x2a7fb8,0xc8301f,0xe6ac1e]
   for(const [i,[x,z,w]] of [[50,8.5,7],[59,12,7],[69,15,7],[79,11,7],[89,17,7]].entries()){const y=ground(x,z)+3.6,n=10,pos=[],ix=[],c=[[-w/2,.7,-w/2],[w/2,0,-w/2],[w/2,.9,w/2],[-w/2,.1,w/2]];for(let a=0;a<=n;a++)for(let b=0;b<=n;b++){const u=a/n,v=b/n,p=k=>(c[0][k]*(1-u)+c[1][k]*u)*(1-v)+(c[3][k]*(1-u)+c[2][k]*u)*v;pos.push(x+p(0)*(1-.16*Math.sin(v*pi)),y+p(1)-.55*Math.sin(u*pi)*Math.sin(v*pi),z+p(2)*(1-.16*Math.sin(u*pi)));if(a<n&&b<n){const o=a*(n+1)+b;ix.push(o,o+1,o+n+1,o+1,o+n+2,o+n+1)}}
@@ -135,7 +136,7 @@ export function grounds(world,st,S){
   const cone=new T.ConeGeometry(1.35,.6,8,1,true),reds=[cloth(0xb8221c),cloth(0xe0b21c)]
   for(let i=0;i<14;i++){const x=52+(i%7)*7.2+(i%3),z=21+(i>6?8:0)+(i%2)*2.6;if(nearTrack(x,z)<5)continue;const y=ground(x,z),o=new T.Mesh(cone,reds[i%2]);o.position.set(x,y+2.5,z);o.castShadow=true;works.add(o);beam(works,pole,[x,y,z],[x,y+2.7,z],.05,.05);B(works,M(0x6d5a45,.85,.02),x,y+.74,z,1.1,.05,1.1);for(const k of [-1,1])B(works,M(0x6d5a45,.85,.02),x+k*.85,y+.44,z,.3,.05,1.1)}
   {const x=45,z=-4,y=ground(x,z),o=new T.Mesh(new T.CylinderGeometry(.05,2.9,1.15,24,1,true),reds[0]);o.position.set(x,y+3,z);o.castShadow=true;works.add(o);const v=new T.Mesh(new T.CylinderGeometry(2.9,2.9,.35,24,1,true),reds[0]);v.position.set(x,y+2.26,z);works.add(v);for(let i=0;i<6;i++){const a=i/6*2*pi;beam(works,pole,[x+Math.cos(a)*2.8,y,z+Math.sin(a)*2.8],[x+Math.cos(a)*2.8,y+2.3,z+Math.sin(a)*2.8],.08,.08)}}
-  for(const [x,z] of [[44,16],[62,5],[82,24],[100,10],[30,-34],[60,-34],[88,-15]]){const y=ground(x,z);beam(works,M(0x2a2624,.6,.3),[x,y,z],[x,y+4.6,z],.12,.12,{round:true});for(const k of [-.45,.45]){beam(works,M(0x2a2624,.6,.3),[x,y+4.2,z],[x+k,y+4.35,z],.05,.05);B(works,M(0xe8dcb8,.5,.05,null),x+k,y+4.55,z,.24,.36,.24)}}
+  for(const [x,z] of [[44,16],[62,5],[82,24],[100,10],[30,-34],[60,-34],[88,-15]]){const y=ground(x,z);beam(works,M(0x2a2624,.6,.3),[x,y,z],[x,y+4.6,z],.12,.12,{round:true});for(const k of [-.45,.45]){beam(works,M(0x2a2624,.6,.3),[x,y+4.2,z],[x+k,y+4.35,z],.05,.05);B(works,lamps,x+k,y+4.55,z,.24,.36,.24)}}
  }
  // The road's far edge: a wood guard rail along the bend beside the last turn.
  for(let i=0;i<9;i++){const x=22+i*4.4,z=18+i*2.1;if(nearTrack(x,z)>3){const y=ground(x,z);beam(works,post,[x,y-.1,z],[x,y+.75,z],.18,.18);if(i<8)beam(works,post,[x,y+.6,z],[x+4.4,ground(x+4.4,z+2.1)+.6,z+2.1],.08,.24)}}
@@ -179,5 +180,5 @@ export function grounds(world,st,S){
  for(let i=0;i<12;i++)bush(2+i*1.9,17.6+(i%2)*.8,.65,.7,i%3)
  const wind=flora.build(world,{tile:50})
  batch(works)
- return {wind,water,ripple,mask}
+ return {wind,water,ripple,mask,lamps}
 }

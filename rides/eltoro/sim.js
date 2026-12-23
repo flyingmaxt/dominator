@@ -325,6 +325,7 @@ export class ElToro{
  // ---- Every tick.
  tick(dt){
   this.time+=dt;this.stepDt=dt
+  this.updateDay?.()
   this.faultStep(dt);this.serviceStep(dt)
   this.air=this.airBase*(1+Math.sin(this.time*.21)*.02)
   for(const t of this.trains)this.trainStep(t,dt)
