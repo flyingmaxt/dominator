@@ -40,7 +40,7 @@ export const dayMethods={
  // ---- Opening.
  get openingList(){
   const o=this.opening;if(!o)return []
-  const left=(o.estopsLeft??[]).map(k=>({desk:'desk',transfer:'transfer panel'})[k]??'rear load box'),stops=[...new Set(left)]
+  const left=(o.estopsLeft??[]).map(k=>({desk:'desk',transfer:'transfer panel',lift:'lift panel',br1:'service brake panel',br2:'safety brake panel'})[k]??'rear load box'),stops=[...new Set(left)]
   return [
    ...o.full?[
     ['lock','Track walk done, maintenance takes its lock off, LOCKOUT ON'],
@@ -72,9 +72,9 @@ export const dayMethods={
    if(o.chain>=chainLook)o.lift=true
    if(this.tableHome&&!this.trains.some(t=>t.phase==='storage'||t.phase==='shunt'))o.train=true
   }
-  if(this.desk.estop)o.seen.desk=true;if(this.transfer.estop)o.seen.transfer=true
+  if(this.desk.estop)o.seen.desk=true;if(this.transfer.estop)o.seen.transfer=true;if(this.localEstop)o.seen[this.localEstop]=true
   for(const k of panelIds)if(this.panels[k].estop)o.seen[k]=true
-  const need=['desk',...this.crews.map(c=>c.panel).filter(k=>station.panels[k].estop),...o.full?['transfer']:[]]
+  const need=['desk',...this.crews.map(c=>c.panel).filter(k=>station.panels[k].estop),...o.full?['transfer','lift','br1','br2']:[]]
   o.estopsLeft=need.filter(k=>!o.seen[k]);if(!o.estopsLeft.length&&!this.estopIn)o.estops=true
   if(this.floor<.005&&o.up)o.dropped=true
   if(this.floor>.995){o.up=true;if(o.dropped)o.floor=true}

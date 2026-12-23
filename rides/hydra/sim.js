@@ -24,7 +24,7 @@ import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {P,L,marks,zones,blocks,carS,carHalf,wrap,speeds,g,slope,drag,freeS,chainEnd,CARS,SEATS} from './track.js'
 import {installPlatform,platformMethods,station,panelIds} from './platform.js'
-import {installEquipment,equipmentMethods} from './equipment.js'
+import {installEquipment,equipmentMethods,fieldPanels} from './equipment.js'
 import {guestMethods,emptyStop,proven} from './guests.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
@@ -158,11 +158,11 @@ export class Hydra{
  // Any E-stop in: the desk's, the transfer panel's or the rear load
  // attendant's. The LOCKOUT switch at OFF (lockout.js) is in the same circuit.
  get estopIn(){return this.stopPressed||!!this.lockedOff}
- get stopPressed(){return this.desk.estop||this.transfer.estop||panelIds.some(k=>this.panels[k].estop)}
+ get stopPressed(){return this.desk.estop||this.transfer.estop||!!this.localEstop||panelIds.some(k=>this.panels[k].estop)}
  get estopText(){return this.stopPressed?'E-STOP PRESSED'+(this.desk.estop?'':' · '+this.estopWhere):this.lockedOff?'LOCKOUT SWITCH OFF · '+this.lockedOff:null}
  // Why no drive moves, in a word, for a refusal.
  get stopBlock(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.estopIn||this.latched?'E-STOP':null}
- get estopWhere(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
+ get estopWhere(){return !this.stopPressed&&this.lockedOff?'LOCKOUT':this.desk.estop?'DESK':this.transfer.estop?'TRANSFER PANEL':this.localEstop?fieldPanels[this.localEstop].name:station.panels[panelIds.find(k=>this.panels[k].estop)]?.name+' PANEL'}
  get frontGate(){return this.floor<.005?'open':this.floor>=gateShut-.001?'closed':'moving'}
  // An ENABLE counts only while the restraints are proven: a train standing in
  // the station, unlocked since it arrived, every restraint cycled (seen open
@@ -189,6 +189,7 @@ export class Hydra{
   if(this.supplyBlock)out.push(this.supplyBlock)
   if(!this.tableHome)out.push(this.table.pos<.0005?'TRANSFER TRACK NOT LOCKED':'TRANSFER TRACK NOT AT RIDE')
   if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
+  if(this.local.enabled)out.push('LOCAL PANELS HAVE CONTROL')
   if(d.mode==='transfer')out.push('TRANSFER MODE')
   if(d.bypass&&d.mode==='auto')out.push('MAINT BYPASS ON')
   if(!st)out.push('NO TRAIN IN STATION')
@@ -285,7 +286,9 @@ export class Hydra{
    const next=value??(d.select==='auto'?'manual':'auto');if(next==='transfer')return this.turn('transferKey',true)
    if(next===d.select)return false
    this.stopSequence('MODE CHANGED')
-   d.select=next;this.event('keyTurn');this.record('OPERATION MODE '+next.toUpperCase());return true
+   d.select=next;this.event('keyTurn');this.record('OPERATION MODE '+next.toUpperCase())
+   if(next!=='manual'&&this.local.enabled){this.local.enabled=false;this.releasePanel();this.record('LOCAL PANELS DISABLED')}
+   return true
   }
   if(id==='transferKey'){
    const on=value??!d.transferKey;if(on===d.transferKey)return false
@@ -323,6 +326,7 @@ export class Hydra{
   if(this.activeFaults.length)return this.refuse('RIDE START REFUSED · '+this.activeFaults[0].text)
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE ALARMS')
   if(this.supplyBlock)return this.refuse('RIDE START REFUSED · '+this.supplyBlock)
+  if(this.local.enabled)return this.refuse('RIDE START REFUSED · LOCAL PANELS HAVE CONTROL')
   if(this.run&&!this.stopping)return false
   this.run=true;this.stopping=null
   // The chain runs with the ride in auto; manual starts it with LIFT START.
@@ -487,6 +491,12 @@ export class Hydra{
   if(!d.hmiEnable)return this.refuse('HOLD PANELVIEW ENABLE')
   if(this.stopBlock)return this.refuse(this.stopBlock)
   if(action==='brakeTest')return this.startBrakeTest()
+  // The brake and lift panels out on the ride get control, or lose it.
+  if(action==='local'){
+   const q=this.local;if(q.enabled){q.enabled=false;this.releasePanel();this.record('LOCAL PANELS DISABLED');return true}
+   const why=this.localBlock;if(why)return this.refuse('LOCAL PANELS REFUSED · '+why)
+   q.enabled=true;this.record('LOCAL PANELS ENABLED');return true
+  }
   if(action==='release')return this.releaseSelected()
   if(action==='lock')return this.lockSelected()
   return false
@@ -604,7 +614,12 @@ export class Hydra{
    }
    // The chain's motor brake stops a train on the lift within about half
    // a second; tyre drives and brakes stop it on the flat (rates estimated).
-   case 'stopped':toward(0,t.resume==='lift'||t.resume==='depart'?5:3.5);break
+   case 'stopped':{
+    // Crept up the hill from the lift panel; backward the chain runs out from
+    // under it and the anti-rollbacks hold it.
+    if(t.resume==='lift'&&this.chainJog>0){stopAt(marks.lift,speeds.liftJog,.5,.5);break}
+    toward(0,t.resume==='lift'||t.resume==='depart'?5:3.5);break
+   }
    default:t.v=0
   }
   t.s=Math.min(L,t.s+t.v*dt)

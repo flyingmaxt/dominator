@@ -37,6 +37,8 @@ const rowKeys=[...Array(CARS).keys()].map(r=>({page:1,action:'sel:'+r,label:'Mar
 export const hmiButtons=[
  {page:1,action:'release',label:'RELEASE marked harnesses',text:'RELEASE',x:410,y:372,w:104,h:52},
  {page:1,action:'lock',label:'LOCK marked harnesses',text:'LOCK',x:522,y:372,w:104,h:52},
+ {page:2,action:'local',label:'LOCAL PANELS on / off',text:'LOCAL PANELS',x:420,y:388,w:212,h:50},
+ {page:3,action:'local',label:'LOCAL PANELS on / off',text:'LOCAL PANELS',x:420,y:388,w:212,h:50},
  {page:7,action:'brakeTest',label:'BRAKE TEST',x:424,y:372,w:202,h:52},
  ...seatKeys,...rowKeys
 ]
@@ -80,6 +82,7 @@ export function stateText(s){
  if(s.stopping)return ['RIDE STOPPING','warn']
  if(d.mode==='transfer')return ['TRANSFER MODE ENABLED','warn']
  if(s.brakeTest)return ['BRAKE TEST RUNNING','warn']
+ if(s.local.enabled)return ['LOCAL PANELS HAVE CONTROL','warn']
  if(!s.run&&s.supplyBlock)return ['RIDE STOPPED · '+s.supplyBlock,'warn']
  if(!s.run)return ['RIDE STOPPED','warn']
  if(s.sequence)return [s.floor>.005?'DISPATCH · FLOOR LOWERING':'DISPATCH','on']
@@ -94,7 +97,7 @@ export function stateText(s){
 // Everything the screen shows, coarse enough to redraw only on a change.
 export function hmiStamp(s,page,ui){
  const S=s.sensed
- return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.estopText,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
+ return JSON.stringify([page,S,ui.alarmOffset,ui.eventOffset,Math.floor(s.time*2),s.desk,s.run,s.stopping,s.locked,s.latched,s.estopText,s.liftRun,s.alarms,s.activeFaults.map(f=>f.text),s.history[0]?.at,s.history.length,s.floorCmd,s.transfer,s.local,s.sel,s.screenBack>s.time,s.plcAt,s.gates.map(g=>g>.98?1:g<.02?0:.5),!!s.sequence],(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*20)/20:v)
 }
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 const clock=(s,at=s.time)=>{const h=(s.startHour??12)+at/3600,q=Math.floor(((h%24)+24)%24*3600);return [q/3600|0,(q/60|0)%60,q%60].map(n=>String(n).padStart(2,'0')).join(':')}
@@ -188,6 +191,13 @@ function paint(g,s,page,ui){
   if(d.bypass)tag(150,6,96,18,'BYPASS ON',blink?'warn':'off',12)
   return
  }
+ // The key that gives the brake and lift panels out on the ride control.
+ const localKey=()=>{
+  const b=hmiButtons.find(b=>b.action==='local'),q=s.local,why=q.enabled?null:s.localBlock,lit=!why&&d.hmiEnable
+  g.fillStyle=lit?col.blue:q.enabled?'#4d4210':'#26313b';g.fillRect(b.x,b.y,b.w,b.h);frame(b.x,b.y,b.w,b.h,lit?col.white:'#73818c')
+  const ink=lit?'#fff':q.enabled?col.warn:col.dim;txt('LOCAL PANELS '+(q.enabled?'ON':'OFF'),b.x+b.w/2,b.y+17,14,ink,'center')
+  txt(s.localEstop?'E-STOP IN':why||(d.hmiEnable?q.enabled?'TOUCH TO TAKE BACK':'TOUCH TO GIVE CONTROL':'HOLD PANELVIEW ENABLE'),b.x+b.w/2,b.y+36,11,s.localEstop?col.bad:ink,'center',b.w-8)
+ }
  // ---- The other screens: a title line, the message under it, keys below.
  txt(pages[page],8,16,17,col.white);txt(clock(s),632,16,14,col.line,'right')
  txt(d.mode==='transfer'?'XFER MODE':d.mode==='auto'?'AUTO MODE':'MAN MODE',470,16,13,d.mode==='auto'?col.on:col.warn,'right');if(d.bypass)txt('BYPASS',552,16,13,blink?col.warn:col.dim,'right')
@@ -253,6 +263,7 @@ function paint(g,s,page,ui){
   row(420,316,212,'FLOOR',S.floorDown?'DOWN':'NOT DOWN',S.floorDown?'on':'warn',.46)
   row(420,338,212,'TRANSFER',s.tableHome?'LOCKED':'NOT LOCKED',s.tableHome?'on':'bad',.46)
   row(420,360,212,'ENTRY SPEED',s.entrySpeed?(s.entrySpeed*2.237).toFixed(1)+' MPH':'--',s.entrySpeed?'grey':'off',.46)
+  localKey()
  }else if(page===3){
   // The lift from the side, the way the train goes to the right.
   const S0=156,S1=chainEnd+5,h0=at(S0).y,X=q=>20+(q-S0)*4.05,Y=q=>404-(at(q).y-at(160).y)*7.2,pts=(a,b)=>{const o=[];for(let q=a;q<b;q+=2)o.push([X(q),Y(q)]);o.push([X(b),Y(b)]);return o}
@@ -266,6 +277,7 @@ function paint(g,s,page,ui){
   row(8,120,270,'LAST LIFT TIME',s.liftTime?s.liftTime.toFixed(0)+' S':'--','grey',.46)
   row(8,142,270,'WIND AT TOP',Math.round(S.wind)+' MPH',S.wind>windLimit?'bad':S.wind>windLimit-8?'warn':'on',.46)
   row(8,164,270,'WAY AHEAD',s.aheadClear?'CLEAR':'NOT CLEAR',s.aheadClear?'on':'warn',.46)
+  localKey()
  }else if(page===4){
   const x0=-55,x1=10,k=620/(x1-x0),X=x=>10+(x-x0)*k,yr=196,ys=104,pos=S.table==='ride'?0:S.table==='storage'?1:.5,ty=yr+(ys-yr)*pos
   const rails=(a,b,y,c='#2fb457')=>{for(const z of [-8,8])line([[X(a),y+z],[X(b),y+z]],c,3)}
@@ -277,11 +289,11 @@ function paint(g,s,page,ui){
   for(const j of joints)lamp(X(j),ty,6,S.tableLocked?'on':'warn')
   txt('LOCAL PANEL',8,242,12,col.white);const q=s.transfer
   row(8,264,290,'TRANSFER MODE',d.transferKey?'ENABLED':'OFF',d.transferKey?'on':'off');row(8,286,290,'PANEL E-STOP',q.estop?'PRESSED':'OK',q.estop?'bad':'on')
-  row(8,308,290,'SELECTOR',q.select.toUpperCase(),'grey');row(8,330,290,'TRACK MOVE',q.move?'PRESSED':'RELEASED',q.move?'on':'off');row(8,352,290,'TRAIN FORWARD',q.forward?'PRESSED':'RELEASED',q.forward?'on':'off');row(8,374,290,'TRAIN REVERSE',q.reverse?'PRESSED':'RELEASED',q.reverse?'on':'off')
+  row(8,308,290,'TRACK TO RIDE',q.ride?'PRESSED':'RELEASED',q.ride?'on':'off');row(8,330,290,'TRACK TO STORAGE',q.storage?'PRESSED':'RELEASED',q.storage?'on':'off');row(8,352,290,'TRAIN FORWARD',q.forward?'PRESSED':'RELEASED',q.forward?'on':'off');row(8,374,290,'TRAIN REVERSE',q.reverse?'PRESSED':'RELEASED',q.reverse?'on':'off')
   row(8,404,290,'TRACK POSITION',{ride:'AT RIDE',storage:'AT STORAGE',between:'BETWEEN'}[S.table],S.table==='between'?'warn':'on');row(8,426,290,'LOCK PINS',S.tableLocked?'IN':'OUT',S.tableLocked?'on':'warn')
   txt('PERMISSIVES',322,242,12,col.white)
   const why=(l,b,y)=>{lamp(330,y,6,b?'bad':'on');txt(l,344,y,12);txt(b||'OK',344,y+15,11,b?col.bad:col.dim,'left',284)}
-  why('TRACK MOVE',s.moveBlock,264);why('TRAIN FORWARD',s.jogBlock(1),300);why('TRAIN REVERSE',s.jogBlock(-1),336);why('TRANSFER MODE OFF',s.transferSecure?null:'TRACK NOT HOME',372)
+  why('TRACK TO '+(S.table==='storage'?'RIDE':'STORAGE'),s.moveBlock(S.table==='storage'?'ride':'storage'),264);why('TRAIN FORWARD',s.jogBlock(1),300);why('TRAIN REVERSE',s.jogBlock(-1),336);why('TRANSFER MODE OFF',s.transferSecure?null:'TRACK NOT HOME',372)
  }else if(page===7){
   // What the tests of the day have shown the control system.
   const o=s.opening,rows=[['BRAKES OPEN AND SHUT',s.brakeTestAt!=null],...o?[['E-STOPS',!!o.estops],['FLOOR AND FRONT GATE',!!o.floor],['LOADING GATES',!!o.gates],['HARNESSES, BOTH TRAINS',!!o.locks],...o.full?[['LIFT RUN EMPTY',!!o.lift]]:[],['EMPTY TRAINS'+(s.testCycles?' · '+s.testCycles+' TO GO':''),!!o.cycles]]:[]]

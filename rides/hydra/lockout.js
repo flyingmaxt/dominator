@@ -67,9 +67,10 @@ export const lockMethods={
  // Somebody in the middle of it: a lock on the hasp or in their hand.
  lockBusy(at,who){const q=this.lockout[at];return q.locks.some(l=>l.who===who)||who in q.hands||who in q.work},
  // Whether somebody may go into the restricted area: behind their own lock,
- // or, the operator, to the transfer panel with TRANSFER MODE enabled, for
+ // or, the operator, to the transfer panel with TRANSFER MODE enabled or to
+ // the brake and lift panels once they have control and the ride stands, for
  // that needs the power on.
- mayEnter(who){return this.lockedOut(who)||who==='op'&&(this.desk.mode==='transfer')},
+ mayEnter(who){return this.lockedOut(who)||who==='op'&&(this.desk.mode==='transfer'||!this.run&&this.local.enabled)},
  // ---- What somebody does next, or null when there is nothing left. on: true
  // to lock out, false to clear it, left out for whichever they are at.
  lockNext(at,who,on){

@@ -47,6 +47,8 @@ export function lieDark(s,storedAt){
 
 // ---- Maintenance's jobs, step by step: each yields until the next tick.
 function*wait(sec){while(sec>0)sec-=yield}
+// The section to one end or the other from its panel.
+const slide=(s,way)=>hold(s,way,()=>s.moveBlock(way),()=>s.table.pos===(way==='storage'?1:0))
 // Keeps one of the transfer panel's buttons down until done() says so.
 function*hold(s,id,block,done){
  while(!done()){
@@ -56,10 +58,10 @@ function*hold(s,id,block,done){
  }
  if(s.transfer[id])s.panelPress(id,false)
 }
-function*tryStop(s,press){press(s);yield*wait(1.6);if(s.transfer.estop)press(s)}
+// An E-stop out on the ride pushed in, seen by the control system, and out.
+function*tryStop(s,where){const press=()=>where==='transfer'?s.panelPress('estop'):s.localPress(where,'estop');press();yield*wait(1.6);if((where==='transfer'?s.transfer:s.local[where]).estop)press()}
 // Their hasp and padlock on the room's LOCKOUT switch, or off it.
 function*locking(s,on){let dt=0;while(!s.roomWork(on,dt))dt=yield}
-const transferStop=s=>s.panelPress('estop')
 const jobs={
  *lockOff(s,f){
   yield*wait(3);yield*locking(s,false)
@@ -83,20 +85,20 @@ const jobs={
  *lift(s,f){
   yield*wait(9);f.at='top';f.told='Beside the lift.'
   for(let t=0;t<chainLook;)t+=(yield)*(s.chainAlone?1:0)
-  yield*wait(1)
-  radio(s,'Maintenance','Hydra, the chain, its guides and the anti-rollbacks are good. You can stop the lift.')
+  yield*wait(3);f.at='liftPanel';yield*tryStop(s,'lift');yield*wait(1)
+  radio(s,'Maintenance','Hydra, the chain, its guides and the anti-rollbacks are good, and the E-stop at the foot of the lift works. It is out again. Reset and carry on.')
  },
  *bring(s,f){
   yield*wait(6);f.at='transfer'
   if(s.stored&&!s.onTransfer){
    while(!s.transferLive)yield
-   if(s.transfer.select!=='storage'){s.panelTurn();yield*wait(.8)}
-   yield*hold(s,'move',()=>s.moveBlock,()=>s.table.pos===1)
+   yield*slide(s,'storage')
    while(!s.tableStored)yield
    yield*wait(.8);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!s.stored&&!!s.onTransfer)
   }
-  yield*home(s);yield*tryStop(s,transferStop)
-  radio(s,'Maintenance','Hydra, train 2 is on the transfer track and the track is locked to the ride. The panel is yours again.')
+  // On the way back past them, the E-stops out there.
+  yield*home(s);yield*tryStop(s,'transfer');yield*wait(5);f.at='brakes';yield*tryStop(s,'br2');yield*wait(7);yield*tryStop(s,'br1')
+  radio(s,'Maintenance','Hydra, train 2 is on the transfer track and the track is locked to the ride. I tried the E-stops on the transfer panel and both brake panels, they are out again. She is yours.')
  },
  *store(s,f){
   yield*wait(6);f.at='transfer'
@@ -104,8 +106,7 @@ const jobs={
    // From where it waits onto the transfer section first.
    if(!s.onTransfer){while(!s.transferLive)yield;yield*hold(s,'forward',()=>s.jogBlock(1),()=>!!s.onTransfer)}
    yield*wait(.8)
-   if(s.transfer.select!=='storage'){s.panelTurn();yield*wait(.8)}
-   yield*hold(s,'move',()=>s.moveBlock,()=>s.table.pos===1)
+   yield*slide(s,'storage')
    while(!s.tableStored)yield
    yield*wait(.8);yield*hold(s,'reverse',()=>s.jogBlock(-1),()=>!!s.stored)
   }
@@ -116,7 +117,7 @@ const jobs={
 // The transfer section back to the ride, empty or with a train on it.
 function*home(s){
  yield*wait(.6)
- if(s.table.pos>0){while(!s.transferLive)yield;if(s.transfer.select!=='ride'){s.panelTurn();yield*wait(.8)}yield*hold(s,'move',()=>s.moveBlock,()=>s.table.pos===0)}
+ if(s.table.pos>0){while(!s.transferLive)yield;yield*slide(s,'ride')}
  while(!s.tableHome)yield
  yield*wait(.6)
 }

@@ -122,18 +122,29 @@ const send=s=>{
 {
  const s=newShift({role:'operator',hour:11,crowd:0,testCycles:0,...calm})
  const hold=(id,until,sec=90)=>{assert(s.panelPress(id,true),id+' '+last(s));const ok=run(s,sec,until);s.panelPress(id,false);assert(ok,id+' '+last(s))}
- assert(!s.panelPress('move',true),'dead without TRANSFER MODE')
+ assert(!s.panelPress('storage',true),'dead without TRANSFER MODE')
  assert(key(s,'transferKey',true),last(s));run(s,.5)
- assert(!s.panelPress('move',true),'a train stands across the joint');assert.match(last(s),/JOINT/)
+ assert(!s.panelPress('storage',true),'a train stands across the joint');assert.match(last(s),/JOINT/)
  hold('forward',s=>!!s.onTransfer)
- if(s.transfer.select!=='storage')s.panelTurn()
- hold('move',s=>s.table.pos===1);assert(!s.turn('transferKey',false),'key stays');assert(run(s,5,s=>s.tableStored))
+ hold('storage',s=>s.table.pos===1);assert(!s.turn('transferKey',false),'key stays');assert(run(s,5,s=>s.tableStored))
  hold('reverse',s=>!!s.stored)
  assert(Math.abs(s.besides(s.stored).z-T.tableZ)<1e-6)
- s.panelTurn();hold('move',s=>s.table.pos===0);assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s))
+ hold('ride',s=>s.table.pos===0);assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s))
  assert(s.press('rideStart'),last(s));run(s,2);assert(!s.waiting)
- s.press('rideStop');run(s,3);assert(key(s,'transferKey',true));s.panelTurn();hold('move',s=>s.table.pos===1);assert(run(s,5,s=>s.tableStored))
- hold('forward',s=>!!s.onTransfer);s.panelTurn();hold('move',s=>s.table.pos===0);assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s))
+ s.press('rideStop');run(s,3);assert(key(s,'transferKey',true));hold('storage',s=>s.table.pos===1);assert(run(s,5,s=>s.tableStored))
+ hold('forward',s=>!!s.onTransfer);hold('ride',s=>s.table.pos===0);assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s))
+}
+// ---- The brake and lift panels out on the ride.
+{
+ const s=newShift({role:'operator',hour:11,crowd:0,testCycles:0,...calm}),E=await import('./rides/hydra/equipment.js')
+ const touch=()=>{s.press('hmiEnable',true);const ok=s.hmi('local');s.press('hmiEnable',false);return ok}
+ assert(!s.localPress('br1','open',true),'dead without the booth');assert(!touch(),'not in AUTO')
+ assert(key(s,'mode','manual'));assert(touch(),last(s));assert(s.mayEnter('op'));assert(!s.press('rideStart')&&!s.run,'the panels have control')
+ const st=s.waiting,shut=id=>T.clamps.every((c,i)=>!E.ofPanel(c,id)||s.grips[i]>.99)
+ assert(s.localPress('br1','open',true),last(s));run(s,1);assert(T.clamps.every((c,i)=>E.ofPanel(c,'br1')===(s.grips[i]<.01)),'only its own brakes open');s.localPress('br1','open',false);run(s,1);assert(shut('br1'))
+ assert(s.localPress('lift','forward',true),last(s));run(s,2);assert(Math.abs(s.chainV-T.speeds.liftJog)<.01);s.localPress('lift','forward',false);s.localPress('lift','reverse',true);run(s,2);assert(s.chainV<-.2);s.localPress('lift','reverse',false);run(s,1);assert(!s.chainV)
+ for(const k of ['br1','br2','lift']){assert(s.localPress(k,'estop'));assert(s.estopIn&&s.estopWhere===E.fieldPanels[k].name,s.estopWhere);assert(s.localPress(k,'estop'));assert(!s.estopIn&&s.latched);s.press('estopReset');s.press('ack')}
+ assert(key(s,'mode','auto'));assert(!s.local.enabled&&!s.mayEnter('op'))
 }
 // ---- MANUAL: the floor selector, and nobody left standing on the floor.
 {
@@ -160,8 +171,8 @@ const send=s=>{
  assert(!at(-15,1.9,2.6),'the brake run is closed');assert(!at(30,13.2,-1.8),'the lift path is closed')
  // Locked out, with the train in the station: the brakes and the lift's top.
  s.mayEnter=()=>true;at=flood('op')
- assert(at(-15,1.9,T.P),'beside the transfer track');assert(at(-24,-2,2.6),'the transfer panel')
- const F=await import('./rides/hydra/footway.js');const top=F.liftPlace(T.crestS-1,2);assert(at(top.x,top.z,F.treadY(T.crestS-1)),'up the lift to the top')
+ assert(at(-15,1.9,T.P),'beside the transfer track');assert(at(-24,-2,2.6),'the walkway');const F=await import('./rides/hydra/footway.js');for(const [k,q] of Object.entries(F.fieldSpots))assert(at(q.stand.x,q.stand.z,k==='lift'?F.landingY:F.rampY(q.stand.x)),'the panel '+k)
+ const top=F.liftPlace(T.crestS-1,2);assert(at(top.x,top.z,F.treadY(T.crestS-1)),'up the lift to the top')
  const foot=F.liftPlace(163,2);assert(at(foot.x,foot.z,F.landingY),'the landing at its foot')
 }
 console.log('Hydra tests passed')

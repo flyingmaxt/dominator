@@ -18,23 +18,46 @@ const ease=(x,to,rate)=>x<to?Math.min(to,x+rate):Math.max(to,x-rate)
 // Sideways travel of the transfer section (m), its speed and the pins' stroke.
 export const transferTravel=tableZ
 export const tableSpeed=.35,pinTime=1.4
-// The panel beside the transfer section: Iron Menace's, photographed by the
-// player, stands in for it. Train forward is toward the station.
+// ---- The panels out on the ride. How many buttons each has, of which kind
+// and where is in the video; what they are for is not to be read there: the
+// legends follow Iron Menace's transfer panel (photographed by the player) and
+// what somebody working at that place needs. Each: its operators by column and
+// row as its user sees them. Train forward is toward the station.
 export const transferPanel=[
- {id:'power',kind:'pilot',col:0,row:0,color:'green',label:'CONTROL\nPOWER'},
+ {id:'estop',kind:'mush',col:0,row:0,label:'E-STOP'},
  {id:'enabled',kind:'pilot',col:1,row:0,color:'green',label:'TRANSFER\nENABLED'},
- {id:'estop',kind:'mush',col:2,row:0,label:'E-STOP'},
- {id:'move',kind:'pb',color:'green',col:1,row:1,label:'TRACK\nMOVE',hold:true,key:'Y'},
- {id:'select',kind:'sel',col:2,row:1,label:'RIDE  STORAGE',key:'Q'},
- {id:'reverse',kind:'pb',color:'green',col:1,row:2,label:'TRAIN\nREVERSE',hold:true,key:'Z'},
- {id:'forward',kind:'pb',color:'green',col:2,row:2,label:'TRAIN\nFORWARD',hold:true,key:'C'}
+ {id:'locked',kind:'pilot',col:2,row:0,color:'green',label:'TRACK\nLOCKED'},
+ {id:'ride',kind:'pb',color:'black',col:0,row:1,label:'TRACK TO\nRIDE',hold:true,key:'Q'},
+ {id:'storage',kind:'pb',color:'black',col:1,row:1,label:'TRACK TO\nSTORAGE',hold:true,key:'Y'},
+ {id:'forward',kind:'pb',color:'black',col:0,row:2,label:'TRAIN\nFORWARD',hold:true,key:'C'},
+ {id:'reverse',kind:'pb',color:'black',col:1,row:2,label:'TRAIN\nREVERSE',hold:true,key:'Z'},
+ {id:'lamps',kind:'pb',color:'black',col:2,row:2,label:'LAMP\nTEST',hold:true,key:'L'}
 ]
+const brakePanel=[
+ {id:'open',kind:'pb',color:'black',col:0,row:0,label:'BRAKES\nOPEN',hold:true,key:'Y'},
+ {id:'estop',kind:'mush',col:1,row:0,label:'E-STOP'}
+]
+const liftPanel=[
+ {id:'estop',kind:'mush',col:0,row:0,label:'E-STOP'},
+ {id:'forward',kind:'pb',color:'black',col:1,row:0,label:'CHAIN\nFORWARD',hold:true,key:'C'},
+ {id:'reverse',kind:'pb',color:'black',col:2,row:0,label:'CHAIN\nREVERSE',hold:true,key:'Z'}
+]
+export const fieldPanels={
+ br1:{name:'SERVICE BRAKE PANEL',ops:brakePanel},br2:{name:'SAFETY BRAKE PANEL',ops:brakePanel},
+ lift:{name:'LIFT PANEL',ops:liftPanel},transfer:{name:'TRANSFER PANEL',ops:transferPanel}
+}
+// The brakes a brake panel opens: the service brake ends where the safety
+// brake's switches are.
+export const ofPanel=(c,id)=>(c.x<-38.6?'br1':'br2')===id
+const locals=['br1','br2','lift']
 
 export function installEquipment(s){
  Object.assign(s,{
   // The transfer section: pos 0 in the ride, 1 at the storage track; lock 1 pinned.
   table:{pos:0,cmd:0,lock:1,moving:false},
-  transfer:{enabled:false,estop:false,select:'ride',move:false,forward:false,reverse:false},
+  transfer:{enabled:false,estop:false,ride:false,storage:false,forward:false,reverse:false,lamps:false},
+  // The brake and lift panels; enabled from the PanelView for all three.
+  local:{enabled:false,br1:{estop:false,open:false},br2:{estop:false,open:false},lift:{estop:false,forward:false,reverse:false}},
   grips:clamps.map(()=>1),            // 1 closed on the train's fin
   tyreV:tyreSets.map(()=>0),          // drive tire surface speeds, m/s
   made:sensors.map(()=>false),        // proximity switches
@@ -71,28 +94,65 @@ export const equipmentMethods={
    if(q.estop){q.estop=false;this.record('TRANSFER PANEL E-STOP PULLED OUT');return true}
    q.estop=true;this.event('panelButton');this.halt('E-STOP PRESSED · TRANSFER PANEL',true);return true
   }
-  if(!['move','forward','reverse'].includes(id))return false
+  if(!['ride','storage','forward','reverse','lamps'].includes(id))return false
   q[id]=on;if(!on)return true
-  this.event('panelButton')
-  const why=id==='move'?this.moveBlock:this.jogBlock(id==='forward'?1:-1)
-  if(why){this.refuse((id==='move'?'TRACK MOVE':id==='forward'?'TRAIN FORWARD':'TRAIN REVERSE')+' REFUSED · '+why);return false}
+  this.event('panelButton');if(id==='lamps')return true
+  const track=id==='ride'||id==='storage',why=track?this.moveBlock(id):this.jogBlock(id==='forward'?1:-1)
+  if(why){this.refuse((track?'TRACK TO '+id.toUpperCase():id==='forward'?'TRAIN FORWARD':'TRAIN REVERSE')+' REFUSED · '+why);return false}
   return true
  },
- panelTurn(){
-  const q=this.transfer;q.select=q.select==='ride'?'storage':'ride'
-  this.event('panelButton');this.record('TRANSFER PANEL · '+q.select.toUpperCase()+' SELECTED');return true
+ releasePanel(){
+  for(const k of ['ride','storage','forward','reverse','lamps'])this.transfer[k]=false
+  const l=this.local;l.br1.open=l.br2.open=l.lift.forward=l.lift.reverse=false
  },
- releasePanel(){this.transfer.move=this.transfer.forward=this.transfer.reverse=false},
- // Why the transfer section may not move, or null.
- get moveBlock(){
+ // ---- The brake and lift panels. Their E-stops always work; the rest only
+ // with the ride stopped in MANUAL, once the booth has given them control.
+ get localEstop(){return locals.find(k=>this.local[k].estop)??null},
+ localPress(where,id,on=true){
+  const q=this.local[where],name=fieldPanels[where].name
+  if(id==='estop'){
+   if(!on)return false
+   if(q.estop){q.estop=false;this.record(name+' E-STOP PULLED OUT');return true}
+   q.estop=true;this.event('panelButton');this.halt('E-STOP PRESSED · '+name,true);return true
+  }
+  if(!(id in q))return false
+  q[id]=on;if(!on)return true
+  this.event('panelButton')
+  const why=where==='lift'?this.chainJogBlock(id==='forward'?1:-1):this.brakeOpenBlock(where)
+  if(why){this.refuse(fieldPanels[where].ops.find(o=>o.id===id).label.replace('\n',' ')+' REFUSED · '+why);return false}
+  if(where!=='lift')this.record(name+' · BRAKES OPEN');else this.record('CHAIN JOG '+id.toUpperCase())
+  return true
+ },
+ // Why the booth may not hand control to them, or null.
+ get localBlock(){return this.stopBlock||(this.run?'RIDE NOT STOPPED':this.desk.mode!=='manual'?'NOT IN MANUAL':null)},
+ get localDead(){return this.localBlock||(!this.desk.power?'CONTROL POWER OFF':!this.local.enabled?'LOCAL PANELS NOT ENABLED':null)},
+ brakeOpenBlock(where){
+  const why=this.localDead;if(why)return why
+  if(this.airBase<60)return 'BRAKE AIR LOW'
+  // Opened over a train they would let it roll on down the run.
+  return this.trains.some(t=>!['storage','course'].includes(t.phase)&&clamps.some(c=>ofPanel(c,where)&&carS(this.localS(t)).some(k=>Math.abs(k-c.s)<1.7)))?'TRAIN ON THE BRAKE':null
+ },
+ chainJogBlock(dir){
+  const why=this.localDead;if(why)return why
+  if(this.supply.ready.lift<1)return 'LIFT DRIVE HAS NO SUPPLY'
+  const f=['lift','liftComm','chain'].map(k=>this.fault(k)).find(Boolean);if(f)return f.text
+  if(this.local.lift.forward&&this.local.lift.reverse)return 'BOTH DIRECTIONS'
+  return dir>0&&this.trains.some(t=>t.phase==='stopped'&&t.resume==='lift'&&t.s>=marks.lift-.02)?'TRAIN AT THE TOP':null
+ },
+ // Which way the lift panel is creeping the chain: 1, -1 or 0.
+ get chainJog(){const q=this.local.lift,d=q.forward?1:q.reverse?-1:0;return d&&!this.chainJogBlock(d)?d:0},
+ // Whether one of the brake panels holds brake c open.
+ heldOpen(c){return ['br1','br2'].some(k=>this.local[k].open&&ofPanel(c,k)&&!this.brakeOpenBlock(k))},
+ // Why the transfer section may not move that way, or null.
+ moveBlock(way){
   if(this.stopBlock)return this.stopBlock
   if(this.desk.mode!=='transfer')return 'TRANSFER MODE OFF'
   if(this.supply.ready.tires<1)return 'TIRE DRIVES HAVE NO SUPPLY'
   const joint=zones.table
   if(this.trains.some(t=>t.phase==='shunt'||!['storage','course','tableHold'].includes(t.phase)&&carS(t.s).some(c=>c>joint[0]-carHalf&&c<joint[1]+carHalf)))return 'TRAIN ACROSS THE JOINT'
   const w=this.onTransfer
-  if(this.transfer.select==='storage'&&w?.seats.some(x=>x.p))return 'TRAIN NOT EMPTY'
-  return null
+  if(way==='storage'&&w?.seats.some(x=>x.p))return 'TRAIN NOT EMPTY'
+  return this.transfer.ride&&this.transfer.storage?'BOTH DIRECTIONS':null
  },
  // Why a train may not be jogged forward (1) or back (-1), or null. Forward:
  // out of storage onto the section, from where it waits onto the section,
@@ -125,10 +185,9 @@ export const equipmentMethods={
  },
  // Hold to run: letting go stops the section where it is.
  transferStep(dt){
-  const b=this.table,q=this.transfer
-  const to=q.select==='storage'?1:0,there=b.pos===to
-  const go=q.move&&this.transferLive&&!this.moveBlock&&!there
-  b.cmd=to
+  const b=this.table,q=this.transfer,way=q.storage?'storage':q.ride?'ride':null
+  if(way)b.cmd=way==='storage'?1:0
+  const to=b.cmd,go=!!way&&b.pos!==to&&this.transferLive&&!this.moveBlock(way)
   if(go){
    if(b.lock>0){
     if(b.lock===1){this.event('pin');this.record('TRANSFER TRACK UNLOCKED')}
@@ -184,7 +243,7 @@ export const equipmentMethods={
   // that is rolling through.
   clamps.forEach((c,i)=>{
    const near=t=>carS(this.localS(t)).some(k=>Math.abs(k-c.s)<1.7)
-   const pass=air&&this.trains.some(t=>!['storage','course'].includes(t.phase)&&(t.phase==='br1'&&!this.braking||['br2','advance','shunt'].includes(t.phase))&&Math.abs(t.v)>.02&&near(t))
+   const pass=air&&this.heldOpen(c)||air&&this.trains.some(t=>!['storage','course'].includes(t.phase)&&(t.phase==='br1'&&!this.braking||['br2','advance','shunt'].includes(t.phase))&&Math.abs(t.v)>.02&&near(t))
    this.grips[i]=ease(this.grips[i],pass||this.inTest(i)?0:1,dt/.3)
   })
   // Tires run at the train's speed under it and spin up just ahead of it.
@@ -200,7 +259,7 @@ export const equipmentMethods={
   })
   const up=this.trains.find(t=>t.phase==='lift')
   if(up&&up.v<=speeds.chain+.01&&up.s<marks.lift+2)this.chainV=up.v
-  else this.chainV=ease(this.chainV,this.chainTarget,dt*(this.chainTarget?1.2:5))
+  else this.chainV=ease(this.chainV,this.chainTarget||this.chainJog*speeds.liftJog,dt*(this.chainTarget||this.chainJog?1.2:5))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
    this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(!p.table||this.tableHome||!waits(t))&&carS(this.localS(t)).some(c=>Math.abs(c-p.s)<.62))

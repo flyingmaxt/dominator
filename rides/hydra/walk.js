@@ -8,13 +8,14 @@
 // Everything beyond the station's ends is the ride's restricted area: closed
 // to everybody who has not locked the ride out with a padlock of their own
 // (the player, for Iron Menace; lockout.js), but for the operator on the way
-// to the transfer panel with TRANSFER MODE enabled.
+// to the transfer panel with TRANSFER MODE enabled, or to the brake and lift
+// panels once the PanelView has given them control.
 import {station,levelAt} from './platform.js'
 import {tableZ,joints,CARS,rowX,P,RAIL,carS,wrap,carBox,girth,at,ground} from './track.js'
 import {stairs,onStairs} from './stairs.js'
 import {rampY,nearLift,treadY,landing,topS} from './footway.js'
 import {room} from './power.js'
-const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the rear wall of the booth), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER MODE on ENABLE.'
+const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the rear wall of the booth), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER MODE on ENABLE, or for the brake and lift panels, with the ride stopped in MANUAL and LOCAL PANELS on at the PanelView.'
 const gateShut='The front gate is shut. It only opens from the operator panel: OPERATION MODE SELECTION to MANUAL, then the station floor selector.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 const table=s=>tableZ*s.table.pos
@@ -32,7 +33,7 @@ export function areas(s,{who}={}){
  const no=s.mayEnter?.(who)?null:closed,b=station.booth,z=table(s),wall=s.floor>.02?gateShut:null
  const land=(x0,x1,z0,z1,o)=>box(x0,x1,z0,z1,{y:ground,...o})
  // The lift's right side faces the station; ends of a stretch in s.
- const lift=(s0,s1,l0,l1)=>({x0:-30,x1:50,z0:9,z1:23,no,in:(x,z)=>{const q=nearLift(x,z);return !!q&&q.s>=s0&&q.s<=s1&&q.lat>=l0&&q.lat<=l1},y:(x,z)=>treadY(nearLift(x,z)?.s??s0)})
+ const lift=(s0,s1,l0,l1)=>({x0:-30,x1:54,z0:9,z1:23,no,in:(x,z)=>{const q=nearLift(x,z);return !!q&&q.s>=s0&&q.s<=s1&&q.lat>=l0&&q.lat<=l1},y:(x,z)=>treadY(nearLift(x,z)?.s??s0)})
  const flight=stairs.exit,low=stairs.lift
  return [
   // The booth, up to what stands along its window (desks), and its door.
@@ -65,7 +66,7 @@ export function areas(s,{who}={}){
   // rails at the foot and up either side.
   land(12,23,10,12.8,{no}),land(22,32,11.2,14,{no}),land(31,38.7,12.8,15.5,{no}),
   box(low.flights[0].x-.3,44.1,14.5,15.3,{no,y:(x,z)=>onStairs(low,x,z)??ground(x,z)}),box(43.8,45.8,14.5,17,{no,y:()=>treadY(landing.s0)}),
-  lift(landing.s0+.2,topS-.3,1.6,2.35),lift(landing.s0+.2,topS-.3,-2.35,-1.6),lift(landing.s0+.2,landing.s0+1.4,-2,2)
+  lift(landing.s0+.2,topS-.3,1.6,2.35),lift(landing.s0+.2,landing.jog,-2.42,-1.5),lift(landing.s0+.2,topS-.3,-2.35,-1.6),lift(landing.s0+.2,landing.s0+1.4,-2,2)
  ]
 }
 // Every car on the ground's level or on the lift, where it stands now.

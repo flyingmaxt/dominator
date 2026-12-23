@@ -67,6 +67,7 @@ const tint={
  red:{body:'#660a10',edge:'#2b0206',lit:'#ff3324',hot:'#ffd9c8'},
  amber:{body:'#b2350a',edge:'#5a0d02',lit:'#ff9416',hot:'#fff0b8'},
  blue:{body:'#17338f',edge:'#070f3a',lit:'#4f8dff',hot:'#e6f1ff'},
+ black:{body:'#1a1b1d',edge:'#050506',lit:'#1a1b1d',hot:'#1a1b1d'},
  clear:{body:'#a5aaa9',edge:'#3d4344',lit:'#fff6dc',hot:'#ffffff'}
 }
 function radial(stops,n=256,extra){
@@ -340,6 +341,12 @@ export function hardwareSet(root){
    part(black(k),shape('knobLever',()=>put(box(11.5,31,17,2.6),0,1.5,23)))
    part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
    op.sel=true;return op
+  }
+  // A plain red push-pull mushroom over a bright ring (Hydra's field panels).
+  if(c.kind==='mush'&&c.red){
+   still(satin(k),shape('redRing',()=>lathe([[21.5,0],[21.8,2],[21.4,9],[20.4,11],[17,11.4],[14,11.2]])))
+   part(once('redHead',()=>new T.MeshPhysicalMaterial({color:0x9c1218,roughness:.32,metalness:0,clearcoat:.5,clearcoatRoughness:.3})),shape('redHead',()=>lathe([[13,9],[13.4,18],[16.4,20.6],[20.4,22],[21.2,24],[21.2,31],[20.2,33.4],[17,35],[10,36.2],[0,36.6]])))
+   op.travel=-7;return op
   }
   if(c.kind==='mush'){
    still(c.hex?satin(k):chrome(k),c.hex?shape('hexCollar',()=>lathe([[16.6,10],[16.6,13.4],[15.8,14.4],[12,14.6]])):shape('collar',()=>collar()))
