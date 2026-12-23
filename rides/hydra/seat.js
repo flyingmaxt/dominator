@@ -23,7 +23,7 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return 
 export const RAKE=.17
 export const pivot={x:-.626,y:1.68}                // the restraint's axle in the car
 export const hinge=V(0,1.495,.03)                  // and in the seat
-export const pan={top:.885,back:.196,pivot:[.885,.3],lip:{y:.838,z:.69,r:.045},beam:.665,floor:.6}
+export const pan={top:.885,back:.196,pivot:[.885,.3],lip:{y:.826,z:.625,r:.045},beam:.665,floor:.6}
 const cr=Math.cos(RAKE),sr=Math.sin(RAKE)
 // Seat to car, level first: the seat leans back about a point in the pan.
 export const lean=([y,z])=>{const a=y-pan.pivot[0],b=z-pan.pivot[1];return [pan.pivot[0]+a*cr+b*sr,pan.pivot[1]+b*cr-a*sr]}
@@ -82,7 +82,7 @@ function back(k,M){
 // rise to a blunt nose in front and fall away behind, where the hips sit over
 // them; seen from behind it is a round bowl.
 // z, half width, trough, outer edge, underside, the ridge
-const panRows=[[.245,.2,.872,.862,.846,.876],[.262,.236,.882,.846,.822,.884],[.285,.252,.884,.832,.784,.884],[.32,.262,.882,.816,.747,.884],[.37,.268,.88,.806,.727,.884],[.43,.272,.877,.822,.72,.886],[.5,.272,.874,.857,.727,.888],[.57,.272,.869,.9,.736,.891],[.63,.269,.862,.926,.744,.893],[.68,.263,.85,.936,.757,.885],[.715,.255,.838,.922,.772,.868],[.738,.243,.826,.892,.79,.846],[.752,.229,.828,.866,.812,.842],[.758,.21,.832,.852,.83,.84]]
+const panRows=[[.245,.2,.872,.862,.846,.876],[.262,.236,.882,.846,.822,.884],[.285,.252,.884,.832,.784,.884],[.32,.262,.882,.816,.747,.884],[.37,.268,.88,.806,.727,.884],[.43,.272,.877,.822,.72,.886],[.5,.272,.874,.857,.727,.888],[.57,.272,.867,.9,.736,.891],[.63,.269,.857,.926,.744,.893],[.68,.263,.838,.936,.757,.885],[.715,.255,.816,.922,.772,.868],[.738,.243,.808,.892,.79,.846],[.752,.229,.822,.866,.812,.842],[.758,.21,.832,.852,.83,.84]]
 function bowl(k,M){
  k.add('seat',loft(panRows.map(([z,w,t,side,bot,mid])=>{
   const lip=Math.min(side,t+.012),half=[[.022,mid],[.24*w,mix(mid,t,.7)],[.5*w,t],[.74*w,mix(lip,t,.6)],[.88*w,mix(side,lip,.25)],[.955*w,side],[w,side-.01],[w,mix(bot,side,.6)],[.955*w,mix(bot,side,.3)],[.84*w,mix(bot,side,.1)],[.6*w,bot+.003],[.3*w,bot]]
@@ -145,6 +145,9 @@ function legSkin(t,a,d,off=0){
 // The sign of the leg's own normal: over the shoulder it must point up.
 const upward=(()=>{const g=legCurve.getTangent(.27);return -V(0,g.z,-g.y).normalize().y>0?1:-1})()
 const skin=(t,a,d,off)=>legSkin(t,upward>0?a:a+pi,d,off).map((v,i)=>v)
+// The front of the legs as a row of short pieces, for what lies under them
+// (fit.js): middle, the way out over the chest [y,z], half thickness and width.
+export const legPieces=Array.from({length:17},(_,i)=>{const t=.46+.034*i,p=legCurve.getPoint(t),g=legCurve.getTangent(t),n=V(0,g.z,-g.y).normalize(),[th,w]=sizeAt(t);return {x:p.x,y:p.y,z:p.z,ny:n.y,nz:n.z,ty:g.y,tz:g.z,th,w}})
 export const lapBar={half:.2,back:.452,front:.585,top:1.062,low:.952}
 export const buckleAt=V(...hl([0,1.078,.512]))
 // The handles: a bent chrome tube on the outside of each leg's front.
