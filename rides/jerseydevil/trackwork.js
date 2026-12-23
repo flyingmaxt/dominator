@@ -240,5 +240,5 @@ export function trackwork(world,st){
   const made=s.sensed.made,on=s.desk.power;for(const l of leds)l.l.visible=on&&made[l.id][l.i?'B':'A']
   if(s.chainRun!==ran){ran=s.chainRun;chainTex.offset.y=-(ran/.3048)%1;sprocket.rotation.z=-ran/.5}
  }
- return {...S,root,update,sled}
+ return {...S,root,update,sled,many}
 }

@@ -300,8 +300,10 @@ export function hardwareSet(root){
   }
   if(c.kind==='pb'){
    const tube=shape('tube',guardTube)
+   // long: the longer guard of Jersey Devil Coaster's panel.
+   const tall=g=>c.long?g.clone().translate(0,0,-8).scale(1,1,c.long).translate(0,0,8):g
    still(chrome(k),shape('collar',()=>collar()))
-   still(chrome(k),tube.outside);still(chrome(k),tube.lip);still(inner(k,c.color),tube.inside)
+   still(chrome(k),tall(tube.outside));still(chrome(k),tall(tube.lip));still(inner(k,c.color),tall(tube.inside));if(c.long)head.scale.z=c.long
    part(black(k),shape('stem',()=>lathe([[14.6,9],[14.6,24.6],[14.1,25.6],[13,26]])))
    const [off,on]=lensPair(k,c.color),face=part(off,shape('lens',()=>ridged(13.1,25.6)));lamp(face,off,on)
    op.travel=-5;return op
@@ -339,6 +341,17 @@ export function hardwareSet(root){
    part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('knobLine',()=>put(box(2.2,13,.8,.3),0,9.4,31.6)))
    op.sel=true;return op
   }
+  // An illuminated push-pull mushroom of clear red plastic, 44 mm across, its
+  // lens standing up in the middle (Jersey Devil Coaster's stops).
+  if(c.kind==='ruby'){
+   still(chrome(k),shape('collar',()=>collar()));still(satin(k),shape('rubyBush',()=>lathe([[15.4,9],[15.2,15],[14.4,16.2],[12,16.4]])))
+   part(satin(k),shape('rubyStem',()=>lathe([[11.4,9],[11.6,21],[12.6,23]])))
+   const [off,on]=lensPair(k,'red'),ringed=c.ring?once('rubyRing'+c.ring,()=>shiny(k,{color:0xffffff,metalness:0,roughness:.3,map:radial([[0,'#4a070c'],[.5,'#5d0a10'],[.62,'#8a0f18'],[1,'#6a0b12']],512,(g,n)=>{g.translate(n/2,n/2);g.fillStyle='#e8c9c6';g.font='bold '+n*.085+'px Arial';g.textAlign='center';g.textBaseline='middle';const t=(c.ring+' ').repeat(4);for(let i=0;i<t.length;i++){g.save();g.rotate(i/t.length*tau);g.fillText(t[i],0,-n*.37);g.restore()}})},.4)):off
+   lamp(part(ringed,shape('rubyBody',()=>planar(lathe([[11,22],[17.5,24],[20.2,26.6],[20.4,28.6],[19.4,30],[15,31.4],[12.4,31.8]],64),20.4))),ringed,on)
+   lamp(part(off,shape('rubyEye',()=>ridged(12.2,36.4,1.7,.2))),off,on)
+   lamp(part(shell(k,'red'),shape('rubyShell',()=>lathe([[11.6,20.6],[17.6,22.4],[21,24.6],[22.2,27.4],[22,30],[20.4,32],[16.6,33.8],[13.8,35.4],[13.2,37.4],[12.4,38.6],[0,39.2]],72))),shell(k,'red'),shellLit(k,'red'))
+   op.travel=-7;return op
+  }
   // A plain red push-pull mushroom over a bright ring (Hydra's field panels).
   if(c.kind==='mush'&&c.red){
    still(satin(k),shape('redRing',()=>lathe([[21.5,0],[21.8,2],[21.4,9],[20.4,11],[17,11.4],[14,11.2]])))
@@ -361,12 +374,14 @@ export function hardwareSet(root){
   // Keyed selector: a stepped cylinder and its one key standing in it, which
   // turns with it and comes out.
   still(chrome(k),shape('keyBody',()=>lathe([[17.4,6],[17.6,7],[17.4,9],[16,9.6],[16,12],[15.4,12.8],[14.4,13],[14.4,16.4],[13.6,17.4],[10.6,17.6],[10.4,16.8]])))
+  // tall: a longer satin barrel, as on Jersey Devil Coaster's panel.
+  if(c.tall){still(satin(k),shape('keyBarrel',()=>lathe([[14.2,12],[14.2,29],[13.4,30.4],[10.6,30.8],[10.4,29.6]])));head.position.z=13.2}
   part(satin(k),shape('plug',()=>lathe([[10.3,12],[10.3,17],[9.6,17.4],[0,17.4]])))
   part(dark(),shape('slot',()=>put(new T.BoxGeometry(2.4,13,.3),0,0,17.5)))
   part(once('pointer',()=>new T.MeshStandardMaterial({color:0xf2f2ee,roughness:.5})),shape('index',()=>put(box(1.8,4.6,.5,.2),0,12.2,17.7)))
   // Blade down in the plug: the bow stands up, edge-on from above.
   const stand=g=>g.rotateX(pi/2).rotateZ(pi/2).translate(0,0,30)
-  op.key=[part(brass(k),shape('keyIn',()=>stand(keyShape()))),part(once('keyCover'+c.id,()=>new T.MeshStandardMaterial({color:keyTint[c.id]??0x222426,roughness:.5})),shape('keyCoverIn',()=>stand(keyCover())))]
+  op.key=[part(c.tall?satin(k):brass(k),shape('keyIn',()=>stand(keyShape()))),...c.tall?[]:[part(once('keyCover'+c.id,()=>new T.MeshStandardMaterial({color:keyTint[c.id]??0x222426,roughness:.5})),shape('keyCoverIn',()=>stand(keyCover())))]]
   op.sel=true;return op
  }
  function finish(){

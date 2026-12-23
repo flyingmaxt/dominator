@@ -29,3 +29,13 @@ export const screen={u:.485,v:.466,w:.307,h:.38,glass:{w:.217,h:.242}}
 export const buzzer={u:.513,v:.142}
 export const logos={devil:{u:.358,v:.139,w:.21,h:.268},park:{u:.638,v:.158,w:.18,h:.17},ioe:{u:.325,v:.94,w:.16,h:.12},rmc:{u:.645,v:.94,w:.25,h:.12}}
 export const plugs=[[.132,.955],[.894,.92]]
+
+// Where the switches stand (radians, negative to the right).
+export const angles={power:{false:.78,true:-.78},enable:{false:.78,true:-.78},bypass:{false:.78,true:-.78},mode:{manual:.78,auto:0,transfer:-.78},lockout:{false:0,true:-Math.PI/2}}
+export const nameOf=q=>q.label.replace(/\s+/g,' ')
+// What is lit: s.lamps in sim.js, flashing twice a second.
+export function lamps(s,t){
+ const flash=Math.floor(t*2)%2===0,l=s.lamps,out={}
+ for(const q of controls)out[q.id]=l[q.id]==='on'||l[q.id]==='flash'&&flash
+ return out
+}

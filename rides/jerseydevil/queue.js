@@ -15,6 +15,7 @@ for(let i=0;i<runs;i++){
  const z=z0+i*step,near=i%2?x1:x0,far=i%2?x0:x1
  nodes.push([far,z],[near,z])
 }
-nodes.push([32.4,z0+(runs-1)*step],[32.4,8.3],[23,8.3],[22.6,14],[24,26])
+nodes.push([32.4,z0+(runs-1)*step],[32.4,8.1],[18.7,7.6],[18.7,12.6],[20.5,25])
+export const turns=nodes
 export const path=route(nodes,()=>.6)
 export const makeLine=()=>new Line(path,{fastSide:.72})

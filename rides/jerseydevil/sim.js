@@ -74,8 +74,8 @@ export class JerseyDevil{
  get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.trains.some(t=>t.seats.some(x=>x.p))&&!this.trains.some(t=>Math.abs(t.v)>.01))}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  // ---- What the PLC senses; the screen shows only this. A switch sees the
- // flag under each car.
- onFlag(s){return this.onTrack.some(t=>carS(t.s).some(c=>Math.abs(wrap(c-s+L/2)-L/2)<.3))}
+ // long plates under the cars, so it stays made while a train is over it.
+ onFlag(s){return this.onTrack.some(t=>Math.abs(wrap(t.s-s+L/2)-L/2)<half-.35)}
  get sensed(){
   const f=this.fault('block')
   return {
@@ -344,7 +344,7 @@ export class JerseyDevil{
    case 'course':case 'course2':
     t.v=Math.max(.6,t.v+coast(t)*dt)
     if(t.phase==='course'&&t.s+half>=zones.block[0]){t.phase='block';this.event('trim')}
-    if(t.phase==='course2'&&t.s+half>=zones.brakes[0]){t.phase='brakes';this.lastCourse=this.time-t.crestAt;t.crestAt=null;this.event('return')}
+    if(t.phase==='course2'&&t.s+half>=zones.brakes[0]){t.phase='brakes';if(t.crestAt!=null)this.lastCourse=this.time-t.crestAt;t.crestAt=null;this.event('return')}
     break
    // The block brake: slowed on its way through, or stopped there while the
    // second half is not clear.
