@@ -121,6 +121,19 @@ const eyePair=k=>once('eye57'+k,()=>{
  return [shiny(k,p,.55),shiny(k,{...p,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1.05},.35)]
 })
 const clearHead=(k,lit)=>once('clear57'+k+lit,()=>shiny(k,{color:lit?0x2fd45a:0x07593a,...lit?{emissive:0x1fd048,emissiveIntensity:.3}:{},metalness:0,roughness:.07,transparent:true,opacity:lit?.34:.42,depthWrite:false},1.05))
+// Hydra's rear load ENABLE (the player's photograph of one): a smooth domed
+// mushroom of clear green plastic, 40 mm across, on a satin bell. Behind the
+// plastic the head's middle shows as dark rings.
+const domeR=20
+const domePair=k=>once('dome'+k,()=>{
+ const rings=lit=>(g,n)=>{const c=n/2,ring=(r,w,s)=>{g.lineWidth=w*n;g.strokeStyle=s;g.beginPath();g.arc(c,c,c*r,0,tau);g.stroke()}
+  ring(.6,.02,lit?'#c9ffc8':'#6fb576');ring(.565,.014,lit?'#1b9a35':'#0c2a12');ring(.46,.016,lit?'#d8ffd6':'#4d8a53');ring(.43,.012,lit?'#1b9a35':'#081c0c')}
+ const map=radial([[0,'#0f2a14'],[.4,'#123217'],[.44,'#17401d'],[.58,'#1c5325'],[.63,'#23712f'],[.86,'#2a8238'],[1,'#1a5c26']],384,rings(false))
+ const glow=radial([[0,'#f2ffe9'],[.35,'#a9ffac'],[.6,'#56f06b'],[.85,'#25cf49'],[1,'#0e8a2c']],384,rings(true))
+ const p={metalness:0,roughness:.35,map}
+ return [shiny(k,p,.2),shiny(k,{...p,emissive:0xffffff,emissiveMap:glow,emissiveIntensity:1},.2)]
+})
+const domeShell=(k,lit)=>once('domeShell'+k+lit,()=>shiny(k,{color:lit?0x35e05c:0x1c7a30,...lit?{emissive:0x1fd048,emissiveIntensity:.3}:{},metalness:0,roughness:.05,transparent:true,opacity:lit?.36:.46,depthWrite:false},1.15))
 // The flush cap's face and the coloured shine inside a guard.
 const inner=(k,color)=>once('inner'+k+color,()=>shiny(k,{color:new T.Color(tint[color].body).lerp(new T.Color(0x8d9296),.45),metalness:.85,roughness:.3},.8))
 const shell=(k,color)=>once('shell'+k+color,()=>shiny(k,{color:tint[color].body,metalness:0,roughness:.05,transparent:true,opacity:.42,depthWrite:false},.9))
@@ -199,7 +212,7 @@ export function keyShape(){
 }
 // The colored vinyl cover round its bow that tells one key from another: the
 // same key with the same cover lies on the desk or stands in its switch.
-export const keyTint={mode:0xc4222b,bypass:0xe3b41c,panelPower:0x2456a6}
+export const keyTint={mode:0xc4222b,bypass:0xe3b41c,panelPower:0x2456a6,transferKey:0x2f7d3a}
 export function keyCover(){
  const s=new T.Shape(),r=14
  s.moveTo(4.6,-9.6);for(const [x,y] of [[11.6,-7.2],[r,0],[10.6,9.4],[5.2,r],[-5.2,r],[-10.6,9.4],[-r,0],[-11.6,-7.2],[-4.6,-9.6]])s.lineTo(x,y)
@@ -265,6 +278,31 @@ export function hardwareSet(root){
    lamp(part(eyeOff,shape('wideEye',()=>planar(lathe([[14.7,31],[14.7,36.2],[14.4,36.8],[13.6,37.1],[8.6,37.2],[0,37.4]],72),14.7))),eyeOff,eyeOn)
    lamp(part(plain,shape('wideHead',()=>lathe([[13,26],[25.6,26.1],[27.6,26.7],[28.4,28],[headR,29.2],[28.2,30.3],[27.2,31],[24,31.9],[20,32.9],[16.6,33.7],[14.8,34]],88))),plain,lit)
    op.travel=-6;return op
+  }
+  if(c.kind==='dome'){
+   still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('domeSeal',()=>lathe([[15.6,0],[15.7,1],[15,1.8],[12,2]])))
+   still(satin(k),shape('domeBell',()=>lathe([[14.9,1.2],[15,3],[14.6,9],[14.1,14],[13.4,16.4],[12.2,17]])))
+   part(once('domeStem',()=>shiny(k,{color:0x0d2a14,metalness:0,roughness:.4},.4)),shape('domeStem',()=>lathe([[11.6,9],[11.8,17],[13.6,20]])))
+   const [off,on]=domePair(k),plain=domeShell(k,false),lit=domeShell(k,true)
+   lamp(part(off,shape('domeInside',()=>planar(lathe([[13.4,19.6],[17.6,21.4],[18.3,22.8],[17.6,23.8],[12,24.8],[0,25.6]],72),18.3))),off,on)
+   lamp(part(plain,shape('domeHead',()=>lathe([[12.4,17],[14.4,18.4],[17.6,20.2],[19.5,21.6],[domeR,23],[19.8,24.3],[18.6,25.4],[15,26.7],[10,27.7],[5,28.2],[0,28.4]],96))),plain,lit)
+   op.travel=-5;return op
+  }
+  // Hydra's ADVANCE & DISPATCH: an extended black button at the bottom of a wide
+  // round collar with a bright rim. blank: a position closed with a black cap.
+  if(c.kind==='blank'){
+   still(dark(),shape('gasket',()=>lathe([[19.6,0],[19.6,1.2],[15,1.6]])))
+   still(once('cap',()=>new T.MeshStandardMaterial({color:0x0d0e10,roughness:.72})),shape('blankCap',()=>lathe([[27,0],[27,13],[26,15.4],[23,16.6],[0,17]])))
+   return op
+  }
+  if(c.kind==='cup'){
+   still(once('cupPaint'+k,()=>shiny(k,{color:0x0c3f33,metalness:.15,roughness:.4},.7)),shape('cupWall',()=>lathe([[28.6,0],[28.8,3],[27.4,22.6],[26.8,23.4]])))
+   still(chrome(k),shape('cupRim',()=>lathe([[27.5,22.4],[27.7,23.6],[27,24.4],[25.9,24.5],[25.2,23.8],[25.1,22.6]])))
+   still(once('cupInside',()=>new T.MeshStandardMaterial({color:0x07231c,roughness:.55,side:T.DoubleSide})),shape('cupInside',()=>lathe([[25.2,23.4],[24.6,12],[22.4,6.4],[17,5.2]])))
+   still(chrome(k),shape('cupNut',()=>lathe([[17.6,5],[17.6,9.6],[16.6,10.6],[14.9,10.8]])))
+   part(black(k),shape('cupStem',()=>lathe([[14.6,8],[14.6,22.4],[14,23.8],[12.4,24.4]])))
+   part(black(k),shape('cupFace',()=>ridged(12.6,24.2,1.9,.12)))
+   op.travel=-5;return op
   }
   if(c.hex){
    still(once('rubber',()=>new T.MeshStandardMaterial({color:0x15171b,roughness:.62})),shape('ring22',()=>lathe([[21.8,0],[22.2,1],[22.2,3.4],[21.5,4.3],[15,4.4]])))

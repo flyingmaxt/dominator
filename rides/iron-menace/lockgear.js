@@ -9,8 +9,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {points,hung} from './lockout.js'
-import {room} from './power.js'
 
 const pi=Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const flatten=g=>g.index?g.toNonIndexed():g
@@ -71,7 +69,9 @@ function switchParts(){
  return {yellow:merged(yellow),red:merged(red),screw:merged([lathe([[0,37.6],[3.2,37.6],[4.2,36.8],[4.4,36]],20),box(1,4.6,.4,0,0,37.7,.1),box(4.6,1,.4,0,0,37.7,.1)])}
 }
 
-export function makeLockGear({world,M,canvasTex}){
+// lock: the two places (points) and the number of padlocks (hung) from the
+// ride's lockout.js, its electrical room and the desk the switch is on.
+export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
  const steel=M(0xc3c7ca,.3,.9,null),bright=M(0xe2e5e7,.16,1,null),brass=M(0xd9b25a,.3,.6,null),yellow=M(0xeebb1c,.42,.02,null),red=M(0x9a2119,.45,.02,null),vinyl=M(0xdb3118,.28,0,null),grey=M(0xb4b9b8,.5,.2,null),glow=M(0xd98a2c,.6,0,null)
  const bodyM=new T.MeshStandardMaterial({color:0xcf1a22,roughness:.4})
  const text=(c,t,x,y,size,color='#111',o={})=>{c.save();c.translate(x,y);if(o.turn)c.rotate(o.turn);c.fillStyle=color;c.font=(o.style??'bold ')+size+'px Arial';c.textAlign=o.align??'center';c.textBaseline='middle';if(o.wide){const w=c.measureText(t).width;c.scale(o.wide/w,1)}c.fillText(t,0,0);c.restore()}
@@ -102,9 +102,9 @@ export function makeLockGear({world,M,canvasTex}){
   sw.add(mesh(W.yellow,yellow),mesh(new T.CircleGeometry(37,40).translate(0,0,7),glow,{cast:false}))
   const dial=new T.Group();dial.add(mesh(W.red,red),mesh(W.screw,steel,{cast:false}));sw.add(dial)
   sw.add(mesh(new T.PlaneGeometry(100,31).translate(0,-84,1.3),new T.MeshStandardMaterial({map:plate,roughness:.5}),{cast:false}))
-  if(at==='room'){
+  if(at==='room'||q.boxed){
    // On a box of its own, fed through a conduit from the ceiling.
-   const up=(room.ceil-q.switch.at.y)*1000
+   const up=((q.boxed??room.ceil)-q.switch.at.y)*1000
    sw.add(mesh(merged([box(130,186,88,0,-14,-45,4),box(118,174,3,0,-14,-.8,1)]),grey),mesh(new T.CylinderGeometry(13,13,up-79,16).translate(0,79+(up-79)/2,-45),steel))
   }
   ho.add(mesh(box(340,240,3,0,0,1.5,1.4),yellow),mesh(new T.PlaneGeometry(338,238).translate(0,0,3.1),new T.MeshStandardMaterial({map:board,roughness:.5}),{cast:false}))
@@ -163,9 +163,9 @@ export function makeLockGear({world,M,canvasTex}){
   for(const at in places){
    const g=places[at];if(!g.root.visible)continue
    const hit=ray.intersectObject(g.root,true).find(h=>h.object.visible);if(!hit)continue
-   if(at==='booth'&&cam.position.x<g.eye.x){
+   if(desk&&at==='booth'&&cam.position.x<g.eye.x){
     const {origin:o,direction:d}=ray.ray;side.copy(d).multiplyScalar((g.eye.x-o.x)/d.x).add(o)
-    if(side.z<3.45&&side.z>2.94&&side.y<g.eye.y+.092-(side.z-2.95)*.459)return null
+    const back=side.z-desk.z0;if(back<.5&&back>-.01&&side.y<g.eye.y+.092-back*.459)return null
    }
    return {at,what:hit.point.distanceTo(g.ho.position)<hit.point.distanceTo(g.eye)?'holder':'switch'}
   }

@@ -29,14 +29,16 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,grassTexture,pavingTexture,worldMapped,weather,pipeline,followShadow} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 import {switchRoom} from './cabinets.js'
-import {room} from './power.js'
+import {cabinets,room,upTime,lowAir} from './power.js'
+import {points as lockPoints,hung} from './lockout.js'
+import {charger} from './evac.js'
 import {fuse} from '../../engine/lod.js'
 import {refresh,untangle} from '../../engine/still.js'
 import {everybody} from '../../engine/appearance.js'
 import {headset,headsetContext} from '../../engine/headset.js'
 import {makeWallPanel,panelAt,pressSpot} from './wallpanels.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd} from './track.js'
+import {at,sAt,frame,P,RAIL,CAR,CARS,SEATS,seatZ,rowOffset,carS,marks,zones,brakeY,startX,lipS,chainEnd,speeds} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station,levelAt} from './platform.js'
 import {stairs,channel} from './stairs.js'
@@ -1274,7 +1276,7 @@ export function view(canvas){
  }
 
  // The electrical room under the booth: cabinets.js.
- const cabs=switchRoom({world,M,B,beam,canvasTex,fuse})
+ const cabs=switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds}})
 
  // What stands still in the station, joined by material; each gate and door
  // leaf by itself.
@@ -1292,9 +1294,9 @@ export function view(canvas){
  // ---- People.
  const cast=makeCast({world,cam,post:lod,panel,transfer:{...transferSpot,deck:deckY,spot:id=>tpanel.spot(id),shift:s=>storageZ*s.table.pos},crest:{...liftSpot,deck:tw.topY,spot:id=>lpanel.spot(id)},cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  // ---- What an evacuation needs: evacgear.js.
- const gear=makeEvacGear({world,M,cam,canvasTex})
+ const gear=makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger}})
  // ---- The LOCKOUT switches and what hangs on them: lockgear.js.
- const locks=makeLockGear({world,M,canvasTex})
+ const locks=makeLockGear({world,M,canvasTex,lock:{points:lockPoints,hung,room,desk:station.desks.console}})
 
  untangle(scene)
 

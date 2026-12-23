@@ -10,11 +10,13 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {light} from './hardware.js'
 import {enclosure,operators,pickOn,grey} from './enclosure.js'
-import {transferPanel} from './equipment.js'
+import {transferPanel as own} from './equipment.js'
 
+// ops: the ride's operators; box: its enclosure; x0, y0: the top row's first
+// column.
 export const box={w:1000,h:600,d:300}
-const x0=box.w/2-318,y0=box.h/2-105   // the top row's first column
-export function makeTransferPanel(){
+export function makeTransferPanel({ops:transferPanel=own,box:size=box,x0=size.w/2-318,y0=size.h/2-105}={}){
+ const box=size
  const root=new T.Group(),{add,label,plate,lock}=enclosure(root,box)
  // The pale box on its side and the wall lugs.
  add(new RoundedBoxGeometry(55,130,90,3,8),new T.MeshStandardMaterial({color:0xdfdccb,roughness:.6}),box.w/2+26,-10,-150)

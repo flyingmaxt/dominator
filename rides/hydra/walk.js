@@ -14,7 +14,7 @@ import {tableZ,joints,CARS,rowOffset,P,RAIL,carS,wrap,carBox,girth,at,ground} fr
 import {stairs,onStairs} from './stairs.js'
 import {rampY,nearLift,treadY,landing,topS} from './footway.js'
 import {room} from './power.js'
-const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the right of the panel), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER MODE on ENABLE.'
+const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (on the rear wall of the booth), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER MODE on ENABLE.'
 const gateShut='The front gate is shut. It only opens from the operator panel: OPERATION MODE SELECTION to MANUAL, then the station floor selector.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 const table=s=>tableZ*s.table.pos
@@ -36,15 +36,15 @@ export function areas(s,{who}={}){
  const flight=stairs.exit,low=stairs.lift
  return [
   // The booth, up to what stands along its window (desks), and its door.
-  box(b.x0+.2,b.x1-.22,4,b.z1-.22),box(b.x0-.5,b.x0+.4,b.door.z0+.22,b.door.z1-.22),
+  box(b.x0+.29,b.x1-.29,4.09,b.z1-.29),box(b.door.x0+.2,b.door.x1-.2,b.z1-.4,7.05),box(6.4,8.38,6.7,7.05),box(b.door.x0+.2,8.38,b.z1+.2,7.05),
   // The exit platform up to the cubbies, the corner in front of the booth,
   // between the cubbies, behind them to the booth's door and to the stairs.
   box(-6.62,6.68,2.25,4.34),box(6.5,7.12,2.62,2.98),
   ...Array.from({length:CARS-1},(_,i)=>station.gap(i+1)).map(g=>box(g-.27,g+.27,4.2,5.6)),
-  box(-6.8,6.68,5.4,7.12),box(3.95,5.1,7,8.65),box(flight.flights[0].x-.6,4.1,7.85,8.65,{y:(x,z)=>onStairs(flight,x,z)??(x>1?P:ground(x,z))}),
+  box(-6.8,6.68,5.4,7.12),box(4.55,5.3,7,9.05),box(flight.flights[0].x-.6,4.7,8.25,9.05,{y:(x,z)=>onStairs(flight,x,z)??(x>1?P:ground(x,z))}),
   // Load side: up to the loading gates, and forward past the front gate's
   // post to the front load box.
-  box(-6.62,6.7,-3.12,-2.25),box(6.5,8.42,-3.12,-2.6),
+  box(-6.62,6.7,-3.12,-2.25),box(6.5,8.42,-2.82,-2.2),
   // Along the train, and across on the floor between its cars.
   ...[1,-1].map(k=>box(-6.62,7,k>0?1.05:-2.3,k>0?2.3:-1.05,{no:near})),
   ...Array.from({length:CARS-1},(_,i)=>box(rowOffset(i+1)+carBox.front+girth,rowOffset(i)+carBox.back-girth,-1.2,1.2,{no:between})),
@@ -59,7 +59,7 @@ export function areas(s,{who}={}){
   // From the foot of the exit stairs: the way out, and round the corner of
   // the platform to the electrical room under the booth, in front of its
   // cabinets (the compressor stands at the far end).
-  land(-14,-.6,7.75,11),land(-3,12.6,9.1,11.5),land(room.wall+.25,12.6,room.door.z0+.2,11.5),box(room.x1-.3,room.wall+.5,room.door.z0+.2,room.door.z1-.2,{y:(x,z)=>x>room.wall?ground(x,z):room.floor}),
+  land(-14,-.1,8.2,11),land(-3,12.6,9.1,11.5),land(room.wall+.25,12.6,room.door.z0+.2,11.5),box(room.x1-.3,room.wall+.5,room.door.z0+.2,room.door.z1-.2,{y:(x,z)=>x>room.wall?ground(x,z):room.floor}),
   box(room.x0+.25,room.x1-.22,room.front+.3,5,{y:()=>room.floor}),box(room.x0+1.9,room.x1-.22,4.9,room.z1-.42,{y:()=>room.floor}),
   // Down the slope to the lift: its landing's steps, the landing, across the
   // rails at the foot and up either side.
@@ -83,7 +83,7 @@ export function cars(s){
 // into one leads round it.
 const body=.19
 function clearOfDesks(x,z,y){
- const b=station.booth;if(x<b.x0||x>b.x1||z>4.6||z<b.z0||Math.abs(y-P)>.5)return [x,z]
+ const b=station.booth;if(x<b.x0||x>b.x1||z>b.z1||z<b.z0||Math.abs(y-P)>.5)return [x,z]
  for(let n=0;n<2;n++)for(const d of Object.values(station.desks)){
   const nx=Math.max(d.x0,Math.min(d.x1,x)),nz=Math.max(d.z0,Math.min(d.z1,z)),a=x-nx,b=z-nz,l=Math.hypot(a,b)
   if(l>=body)continue

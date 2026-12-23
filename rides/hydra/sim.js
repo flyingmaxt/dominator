@@ -107,7 +107,7 @@ export class Hydra{
   const b=blocks.find(k=>k.id===id)
   return this.trains.some(t=>{
    if(t.phase==='storage')return false
-   // On the transfer section it holds the service brake's block.
+   // On the transfer section it holds the transfer block.
    if(t.phase==='shunt'||t.phase==='tableHold')return id==='br2'
    return onBlock(t,b)
   })
@@ -575,7 +575,7 @@ export class Hydra{
    }
    case 'br2':{
     if(!run&&!this.stopping){toward(0,3);break}
-    if(stopAt(marks.br2,speeds.tyre,.24,.55)){t.phase='br2Hold';this.event('brakeClose');this.record('TRAIN IN SERVICE BRAKE')}
+    if(stopAt(marks.br2,speeds.tyre,.24,.55)){t.phase='br2Hold';this.event('brakeClose');this.record('TRAIN WAITING BEHIND STATION')}
     break
    }
    case 'advance':{
@@ -585,7 +585,7 @@ export class Hydra{
      const dir=this.jog,to=marks[t.to]??t.s,left=dir*(to-t.s)
      if(dir&&left<=0&&t.s!==to){t.to=dir>0?(t.s<marks.table?'table':'station'):t.s>marks.table?'table':'br2';break}
      toward(dir*Math.min(speeds.jog,Math.sqrt(Math.max(0,.7*left))+.03),dir?.5:1.5)
-     if(dir&&left<.03){t.v=0;t.s=to;if(t.to==='station')this.arrived(t);else{t.phase=t.to+'Hold';this.record('TRAIN '+(t.to==='table'?'ON TRANSFER TRACK':'IN SERVICE BRAKE'));this.event('brakeClose')}}
+     if(dir&&left<.03){t.v=0;t.s=to;if(t.to==='station')this.arrived(t);else{t.phase=t.to+'Hold';this.record('TRAIN '+(t.to==='table'?'ON TRANSFER TRACK':'IN WAITING POSITION'));this.event('brakeClose')}}
      break
     }
     if(!run&&!this.stopping){toward(0,2.5);break}

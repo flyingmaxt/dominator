@@ -13,6 +13,10 @@ export const walkway={inner:1.4,outer:2.5}           // beside the brakes
 export const treads={inner:1.5,outer:2.5,rise:.176}  // beside the lift
 // Along the brake run, by x.
 export const deckAt=x=>frame(sAt(Math.max(startX+.2,Math.min(joints[1],x)))).p[1]-.015
+// The transfer panel: on the big white cabinet the video shows on the rail
+// beside the transfer section, load side; that it is this cabinet, and what is
+// on its door, are estimates. The middle of the door, and where one stands.
+export const transferSpot={x:-24.9,z:-2.55,y:deckAt(-24)+.62,stand:{x:-24.9,z:-1.95}}
 export const ramp={x0:joints[1],x1:station.rear}
 export const rampY=x=>x>=ramp.x1?P:x<=ramp.x0?deckAt(x):deckAt(ramp.x0)+(P-deckAt(ramp.x0))*(x-ramp.x0)/(ramp.x1-ramp.x0)
 // ---- The lift, straight in plan: how far along it (s) and to a rider's

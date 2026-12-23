@@ -4,8 +4,6 @@
 // board in front of the front row. Their looks are invented (evac.js).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {P,CARS} from './track.js'
-import {charger} from './evac.js'
 import {makeBattery,leadAt,clipAt} from './battery.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI,smooth=u=>u*u*(3-2*u),eye=V()
@@ -26,11 +24,14 @@ export function sockets(M){
  }
  return out
 }
-export function makeEvacGear({world,M,cam,canvasTex}){
+// ride: {CARS, charger: where the pack hangs (evac.js), socketAt, dress:
+// builds the strap and the board into two groups in the rear and front car's
+// own axes; left out, Iron Menace's}.
+export function makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger,socketAt:socketOn=socketAt,dress}}){
  const steel=M(0xb4b9bd,.35,.8,null),webM=M(0xe25a12,.75,.02,null),redM=new T.MeshStandardMaterial({color:0xc4161c,roughness:.35,metalness:.15})
  // ---- The pack on its charger in the booth, and the one in somebody's hands
  // with its lead and connector (battery.js).
- const battery=makeBattery({M,canvasTex}),home=battery.station(world);home.g.position.set(charger.at.x,charger.at.y,charger.at.z);home.g.rotation.y=pi
+ const battery=makeBattery({M,canvasTex}),home=battery.station(world);home.g.position.set(charger.at.x,charger.at.y,charger.at.z);home.g.rotation.y=charger.turn??pi
  const held=battery.pack(),end=battery.connector(),cord=new T.Mesh(new T.BufferGeometry(),battery.cordM);held.visible=end.visible=cord.visible=false;cord.castShadow=true;cord.frustumCulled=false;world.add(held,end,cord)
  let cordKey=''
  // The coiled lead: wound close when it hangs, drawn out toward the car.
@@ -43,7 +44,8 @@ export function makeEvacGear({world,M,cam,canvasTex}){
  }
  // ---- Strap and board, in the car's own axes.
  const strap=new T.Group(),board=new T.Group();strap.matrixAutoUpdate=board.matrixAutoUpdate=false;strap.visible=board.visible=false;world.add(strap,board)
- {
+ if(dress)dress(strap,board)
+ else{
   const band=(a,b,w=.05)=>{const p=V(...a),q=V(...b),o=new T.Mesh(new T.BoxGeometry(p.distanceTo(q),.005,w),webM);o.position.copy(p).lerp(q,.5);o.quaternion.setFromUnitVectors(V(1,0,0),q.clone().sub(p).normalize());o.castShadow=true;strap.add(o)}
   // From the rear car's frame, round the track's ties and back.
   for(const s of [-1,1]){band([-.62,.42,s*.5],[-1.75,-.32,s*.42]);band([-1.75,-.32,s*.42],[-1.75,-.62,s*.18])}
@@ -80,7 +82,7 @@ export function makeEvacGear({world,M,cam,canvasTex}){
   end.visible=cord.visible=held.visible;if(!held.visible)return
   if(k.plug!=null&&cars){
    const c=cars[k.plug].car;c.updateMatrixWorld()
-   const at=socketAt(k.side?1:-1),out=V(0,0,k.side?1:-1);end.position.copy(at.clone().addScaledVector(out,.085)).applyMatrix4(c.matrixWorld)
+   const at=socketOn(k.side?1:-1),out=V(0,0,k.side?1:-1);end.position.copy(at.clone().addScaledVector(out,.085)).applyMatrix4(c.matrixWorld)
    end.quaternion.setFromUnitVectors(V(1,0,0),out.clone().negate().transformDirection(c.matrixWorld));lead(from,end.position.clone().add(out.clone().transformDirection(c.matrixWorld).multiplyScalar(.078)))
   }else{
    // Hanging in the clip on the case, the lead wound up under it.

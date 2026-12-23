@@ -31,9 +31,10 @@ import {route} from './walk.js'
 import {stairs,onStairs} from './stairs.js'
 import {points} from './lockout.js'
 
-// The ride has one battery pack, on its charger on the booth's exit-side
-// wall. spot: where somebody stands to take it down.
-export const charger={at:{x:9.5,y:P+.42,z:station.booth.z1-.115},spot:{x:9.46,z:station.booth.z1-.53},face:0}
+// The ride has one battery pack, on its charger low on the booth's rear wall,
+// under the LOCKOUT switch and its holder. turn: which way it looks; spot:
+// where somebody stands to take it down.
+export const charger={at:{x:station.booth.x0+.115,y:P+.42,z:5},turn:Math.PI/2,spot:{x:station.booth.x0+.6,z:5},face:-Math.PI/2}
 export const releaseHold=1.6       // seconds RELEASE is held on the pack
 export const lanes={riders:2.22,crew:1.7}   // across the walkway: the file along the handrail, the crew inside
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
@@ -45,8 +46,8 @@ const rideName={lift:'on the lift',brakes:'on the brake run'}
 // between two cubbies, down the exit stairs and along the path at the foot of
 // the slope to the landing; the booth's door is just off it.
 const g=station.gap(1),e0=station.stairs.exit,low=liftPlace(165.4,1.9)
-export const wayDown=[[g,3.3],[g,5.8],[4.15,6.15],[4.35,7.4],e0.top,e0.foot,[-1.9,9.5],[14,11.2],[30,13.2],[38.6,14.9],[44.4,14.9],[45,15.6],[low.x,low.z]]
-const door=[[6.35,5.8],[7.5,5.8]],rear=[[-5.95,2.25],[-7,1.8],[-8.3,1.72]]
+export const wayDown=[[g,3.3],[g,5.8],[4.75,6.15],[4.95,7.4],e0.top,e0.foot,[-1.9,9.5],[14,11.2],[30,13.2],[38.6,14.9],[44.4,14.9],[45,15.6],[low.x,low.z]]
+const door=[[6.45,6.87],[7.44,6.87],[7.44,5.25]],rear=[[-5.95,2.25],[-7,1.8],[-8.3,1.72]]
 const arc=[0];for(let k=1;k<wayDown.length;k++)arc.push(arc[k-1]+Math.hypot(wayDown[k][0]-wayDown[k-1][0],wayDown[k][1]-wayDown[k-1][1]))
 const foot=arc.at(-1)
 // How far along that way somebody is; on the lift it goes on up the stairs.
@@ -380,7 +381,7 @@ export const evacMethods={
     const bin=this.binItems.find(b=>b.owner===w.id);w.toBin=!!bin
     // Whoever left something in a cubby goes back up for it.
     const r=w.lane??w.row,g=station.gap(r)
-    w.path=(bin?[...lift?[e0.foot,e0.top,[4.35,7.4],[4.15,6.15],[g,5.85],[g,3.5]]:[],...toCubby(r)]:lift?station.stairs.exit.out:exitRoute(w.x)).map(([x,z])=>({x,z}))
+    w.path=(bin?[...lift?[e0.foot,e0.top,[4.95,7.4],[4.75,6.15],[g,5.85],[g,3.5]]:[],...toCubby(r)]:lift?station.stairs.exit.out:exitRoute(w.x)).map(([x,z])=>({x,z}))
     continue
    }
    prev=w
@@ -415,7 +416,7 @@ export const evacMethods={
  opWalk(dt){const o=this.op;if(this.role==='operator'||!o.path?.length)return;stepWalk(o,dt,1.3);o.y=footAt(o.x,o.z);o.stride=o.path.length?1:0;if(!o.path.length)o.heading=o.face??o.heading},
  opGo(out){
   const c=station.console,lift=this.evac?.site==='lift'||!out&&this.op.z>7.1
-  const way=[[c.x,4.8],...[...door].reverse(),...lift?[wayDown[1],...wayDown.slice(2,6),[-2.3,8.4]]:[[5.2,6.1],[-4.6,6.1]]].map(([x,z])=>({x,z}))
+  const way=[[7.44,4.7],...[...door].reverse(),...lift?[wayDown[1],...wayDown.slice(2,6),[-2.3,8.4]]:[[5.2,6.1],[-4.6,6.1]]].map(([x,z])=>({x,z}))
   this.op.path=out?way:[...way].reverse().slice(1).concat([{x:c.x,z:c.z}]);this.op.face=out?(lift?Math.PI/2:-2.2):Math.PI;this.op.out=out
  },
  // The operator's part when the player has another post. True while there is

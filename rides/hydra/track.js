@@ -52,7 +52,7 @@ export const tableZ=4.4,storageX=[-52.6,-22.6]
 // Where a train stops (s of its middle).
 export const marks={
  br1:sAt(-30.5),       // safety brake: just clear of the transfer section
- br2:sAt(-19.3),       // service brake: waits behind the train in the station
+ br2:sAt(-19.3),       // waits behind the train in the station
  table:sAt(-15.28),    // on the transfer section, for a move
  station:sAt(0),
  lift:228              // held here on the chain while the way over the top is not clear
@@ -65,11 +65,14 @@ export const zones={
  station:[sAt(joints[1]),sAt(9)],entry:[sAt(9),liftFoot],chain:[chainStart,chainEnd]
 }
 export const carHalf=.95
-// PLC blocks. A block is occupied while any car is in it. entry: the roll
+// PLC blocks. A block is occupied while any car is in it. br1 holds the
+// service brake and, after it, the safety brake (in that order on the
+// PanelView in the player's photograph); br2 is the transfer section and the
+// place behind the station where the second train waits. entry: the roll
 // and the turn to the lift, where nothing can stop a train.
 export const blocks=[
- {id:'br1',name:'Safety brake',from:0,to:zones.br1[1]},
- {id:'br2',name:'Service brake',from:zones.br1[1],to:zones.br2[1]},
+ {id:'br1',name:'Brake run',from:0,to:zones.br1[1]},
+ {id:'br2',name:'Transfer track',from:zones.br1[1],to:zones.br2[1]},
  {id:'station',name:'Station',from:zones.station[0],to:zones.station[1]},
  {id:'entry',name:'Jojo roll',from:zones.station[1],to:liftFoot},
  {id:'lift',name:'Lift hill',from:liftFoot,to:chainEnd},
@@ -90,8 +93,8 @@ export const sensors=[
  {id:'PX1',x:-54,z:.6,label:'BRAKE ENTRY'},{id:'PX2',x:-48.2,z:-.6,label:'BRAKE SPEED'},
  {id:'PX3',x:-34.5,z:.6,label:'SAFETY BRAKE A'},{id:'PX4',x:-34.2,z:.6,label:'SAFETY BRAKE B'},
  {id:'PX5',x:-24.5,z:.6,label:'SAFETY STOP A'},{id:'PX6',x:-24.1,z:.6,label:'SAFETY STOP B'},
- {id:'PX7',x:-21.6,z:-.6,label:'TRANSFER ENTRY',table:true},{id:'PX8',x:-14.4,z:.6,label:'SERVICE SLOW',table:true},
- {id:'PX9',x:-12.9,z:.6,label:'SERVICE STOP',table:true},{id:'PX10',x:-9,z:-.6,label:'TRANSFER STOP',table:true},
+ {id:'PX7',x:-21.6,z:-.6,label:'TRANSFER ENTRY',table:true},{id:'PX8',x:-14.4,z:.6,label:'TRANSFER SLOW',table:true},
+ {id:'PX9',x:-12.9,z:.6,label:'WAITING STOP',table:true},{id:'PX10',x:-9,z:-.6,label:'TRANSFER STOP',table:true},
  {id:'PX11',x:-7.6,z:0,label:'STATION ENTRY'},{id:'PX12',x:4.9,z:0,label:'STATION SLOW'},{id:'PX13',x:6.4,z:0,label:'STATION STOP'},
  {id:'PX14',x:8.6,z:0,label:'STATION EXIT'},
  {id:'PX15',s:liftFoot+1,z:.6,label:'LIFT ENTRY'},{id:'PX16',s:chainStart+6,z:-.6,label:'LIFT FOOT'},

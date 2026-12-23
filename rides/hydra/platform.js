@@ -40,36 +40,44 @@ export const station={
  // The current that opens the harnesses comes through contacts beside each
  // car (as the player explained on Iron Menace); where they sit is assumed.
  contact:r=>rowOffset(r)-.13,contactZ:1.3,
- gateZ:-3.35,cornerZ:-5.35,walkZ:-5.95, // load side: gates, end of the lanes, walkway behind
+ gateZ:-3.35,cornerZ:-5.35,walkZ:-6,    // load side: gates, end of the lanes, walkway behind
  waitZ:-3.72,
  // The last of the queue: two lanes under the lower roof, from the stairs
  // at the back of the load side forward along the outer one and back along
  // the inner.
- lanes:[-7,-8.1],laneX:[-6.3,8.6],
+ lanes:[-6.93,-7.88],laneX:[-6.5,8.6],
  // Exit side: one cubby to a row, front row first.
  binSpots:Array.from({length:CARS},(_,r)=>({x:rowOffset(r)-.05,z:4.12})),
  cubbies:Array.from({length:CARS},(_,r)=>({x0:rowOffset(r)-.43,x1:rowOffset(r)+.43,z:4.55,d:.62})),
  exitZ:3.5,exitWalk:6.1,exitSide:7.35,gap,
- stairs:{load:{top:[-2.4,-12.9],way:[],foot:[-6.8,-12.9]},exit:{top:[3.85,8.25],way:[],foot:[-.8,8.25],out:[[-2.4,9.5],[-14,10.8]]}},
+ stairs:{load:{top:[-2.4,-12.9],way:[],foot:[-6.8,-12.9]},exit:{top:[4.45,8.65],way:[],foot:[-.2,8.65],out:[[-2.4,9.5],[-14,10.8]]}},
  // Two attendants at the rear, each with their whole side; with the optional
  // third the load side is split between the front four rows and the rear four.
  crew:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'backUnload',rows:[0,1,2,3,4,5,6,7]},{panel:'frontLoad',rows:[0,1,2,3]}],
  crewOfTwo:[{panel:'backLoad',rows:[0,1,2,3,4,5,6,7]},{panel:'backUnload',rows:[0,1,2,3,4,5,6,7]}],
- // The booth: its rear wall and the track side from the video, the rest an
- // estimate. The panel stands along the track side, so the operator has the
- // train in front, the whole platform through the rear window on the left
- // and the front gate on the right.
- booth:{x0:6.9,x1:10.5,z0:3.2,z1:6.5,door:{x:6.9,z0:5.35,z1:6.25}},
- console:{x:8.75,z:4.3},
- desks:{left:{x0:7.02,x1:8.14,z0:3.35,z1:3.86},console:{x0:8.145,x1:9.355,z0:3.35,z1:3.93},right:{x0:9.36,x1:10.4,z0:3.35,z1:3.86}},
- // The boxes: grey, sloped, on the silver rail behind the train (the
- // player's photograph), the front load one on the rail beside the front
- // gate (assumed). at: the box, spot: where its attendant stands, face: which
- // way, looking to the booth, their near hand on the box.
+ // The booth, 1.8 m along the platform and 2.6 m deep: its walls, window and
+ // roof measured in four frames of the player's front-row video solved
+ // together, its front wall in line with the platform's end, its door in the
+ // side away from the track, next to the rear wall (the player's photograph
+ // shows it standing open there). How it is laid out inside is an estimate:
+ // the panel along the track side, so the operator has the train in front,
+ // the whole platform through the rear window on the left and the front gate
+ // on the right, and a counter with the camera monitor along the front wall.
+ booth:{x0:6.85,x1:8.65,z0:3.15,z1:5.7,door:{x0:7.03,x1:7.86}},
+ // The panel fills the space between the rear wall and the counter (the
+ // player); its middle, where the operator stands at it, and the chair.
+ console:{x:7.525,z:4.24,back:3.55},
+ desks:{console:{x0:6.96,x1:8.1,z0:3.25,z1:3.9},counter:{x0:8.12,x1:8.55,z0:3.29,z1:5.02},chair:{x0:7.7,x1:8.12,z0:4.42,z1:4.86}},
+ // The boxes: small grey consoles with a sloped lid on the silver rail behind
+ // the train, the lid falling away from the track toward the attendant (the
+ // player's photograph); the front load one on the
+ // rail beside the front gate (assumed). at: the middle of the box, y: its
+ // foot over the platform, out: which way across the track its lid falls;
+ // spot: where its attendant stands, face: which way, looking to the booth.
  panels:{
-  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.92,z:-2.62},y:1.06,spot:{x:-6.42,z:-2.62},face:.53,watch:.53,hand:'R',mushroom:true,estop:true,airGates:true},
-  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.92,z:3.02},y:1.06,spot:{x:-6.42,z:3.02},face:2.72,watch:2.72,hand:'L'},
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.05,z:-2.98},y:1.06,spot:{x:7.62,z:-2.72},face:.95,watch:-.9,hand:'L'}
+  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.85,z:-2.62},y:1.07,out:-1,spot:{x:-6.5,z:-3.02},face:.53,watch:.53,hand:'R',mushroom:true,estop:true,airGates:true},
+  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.9,z:3.02},y:1.07,out:1,spot:{x:-6.5,z:3.45},face:2.72,watch:2.72,hand:'L'},
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.05,z:-3.05},y:1.09,out:1,spot:{x:7.62,z:-2.72},face:.95,watch:-.9,hand:'L'}
  },
 }
 export const panelIds=Object.keys(station.panels)
@@ -103,12 +111,12 @@ export function installPlatform(s){
 // forward behind them to the stairs under the roof's edge.
 export function exitRoute(x){
  const e=station.stairs.exit,r=[...Array(CARS).keys()].sort((a,b)=>Math.abs(gap(a)-x)-Math.abs(gap(b)-x))[0],g=gap(r)
- return [[g,station.exitZ],[g,station.exitWalk-.25],[Math.max(g,e.top[0]-.4)===g?g-.3:g+.4,station.exitWalk],...(g<3.2?[[4.15,station.exitWalk+.1]]:[]),[4.35,7.4],e.top,e.foot,...e.out]
+ return [[g,station.exitZ],[g,station.exitWalk-.25],[Math.max(g,e.top[0]-.4)===g?g-.3:g+.4,station.exitWalk],...(g<3.8?[[4.75,station.exitWalk+.1]]:[]),[4.95,7.4],e.top,e.foot,...e.out]
 }
 // From a row's aisle to its cubby.
 export const toCubby=r=>[[station.aisle(r),2.9],[station.binSpots[r].x,station.binSpots[r].z]]
 // Height of the floor under a walker: the deck, the stairs, or the ground.
-const decks=[[station.rear-.13,station.front+.1,-10.4,station.exitSide],[station.front,station.nose,-10.1,-3],[station.booth.x0-.1,station.booth.x1,station.booth.z0,station.booth.z1],[-3.05,2.05,-14.1,-10.2],[3.65,4.9,station.exitSide-.1,8.95]]
+const decks=[[station.rear-.13,station.front+.1,-10.4,station.exitSide],[station.front,station.nose,-10.1,-3],[station.booth.x0-.1,station.booth.x1,station.booth.z0,station.booth.z1],[-3.05,2.05,-14.1,-10.2],[4.25,5.5,station.exitSide-.1,9.35]]
 export const onDeck=(x,z)=>decks.some(d=>x>d[0]&&x<d[1]&&z>d[2]&&z<d[3])
 export function levelAt(x,z){return onDeck(x,z)?P:onStairs(stairs.load,x,z)??onStairs(stairs.exit,x,z)??ground(x,z)}
 // Routes are lists of {x,z}. A person walks them at pace.

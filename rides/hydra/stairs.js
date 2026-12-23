@@ -13,7 +13,7 @@ import {P,frame,ground} from './track.js'
 const up=(n,o)=>({y:0,n,...o}),low=frame(167).p[1],toe=ground(38.6,14.9)
 export const stairs={
  load:{flights:[up(15,{x:-6.45,z:-12.9,dx:1,dz:0,y:.3,h:(P-.3)/15,g:.28,w:1.9})],landings:[]},
- exit:{flights:[up(15,{x:-.41,z:8.25,dx:1,dz:0,y:.42,h:(P-.42)/15,g:.29,w:1.3})],landings:[]},
+ exit:{flights:[up(15,{x:.19,z:8.65,dx:1,dz:0,y:.42,h:(P-.42)/15,g:.29,w:1.3})],landings:[]},
  // Down from the landing at the foot of the lift, on the station's side,
  // toward the station: the slope below comes up to meet it.
  lift:{flights:[up(18,{x:38.8,z:14.9,dx:1,dz:0,y:toe,h:(low-toe)/18,g:.29,w:1.05})],landings:[{x0:43.85,x1:46,z0:14.35,z1:16.2,y:low}]}

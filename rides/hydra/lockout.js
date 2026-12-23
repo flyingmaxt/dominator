@@ -1,6 +1,7 @@
 // Locking the ride out before anybody goes into the restricted area, as the
-// player described it for Iron Menace: a rotary LOCKOUT switch on the right of the operator panel's
-// enclosure in the booth and the same again in the electrical room. The
+// player described it for Iron Menace: a rotary LOCKOUT switch in the booth,
+// here on the rear wall behind the operator, next to the door, and the same
+// again in the electrical room. The
 // switch is turned OFF, a hasp goes through it, everybody who goes out closes
 // a padlock of their own on the hasp and keeps its key. A holder beside each
 // switch has the hasp and the padlocks, hanging open with their keys in them.
@@ -18,10 +19,11 @@ import {room,shift} from './power.js'
 // at: the switch's own place and the holder's, for eyes and hands; turn: which
 // way the switch looks, square to what it is mounted on; spot: where somebody
 // stands for each, and which way they face.
+const wall=station.booth.x0+.1          // the rear wall's inner face
 export const points={
- booth:{name:'BOOTH',
-  switch:{at:{x:station.desks.console.x1,y:P+.985,z:3.41},turn:Math.PI/2,spot:{x:9.69,z:4.05,y:P},face:Math.atan2(-.33,-.64)},
-  holder:{at:{x:station.booth.x1-.08,y:P+.765,z:5.1},spot:{x:station.booth.x1-.57,z:5.1,y:P},face:Math.PI/2}},
+ booth:{name:'BOOTH',boxed:P+2.76,   // on a box of its own: the height its conduit comes from
+  switch:{at:{x:wall+.09,y:P+1.28,z:4.78},turn:Math.PI/2,spot:{x:wall+.5,z:4.8,y:P},face:-Math.PI/2},
+  holder:{at:{x:wall,y:P+1.36,z:5.2},spot:{x:wall+.5,z:5.18,y:P},face:-Math.PI/2}},
  room:{name:'ELECTRICAL ROOM',
   switch:{at:{x:5.68+shift,y:room.floor+1.32,z:room.z1-.09},turn:Math.PI,spot:{x:5.72+shift,z:room.z1-.49,y:room.floor},face:0},
   holder:{at:{x:6.09+shift,y:room.floor+1.4,z:room.z1-.012},spot:{x:6.1+shift,z:room.z1-.49,y:room.floor},face:0}}

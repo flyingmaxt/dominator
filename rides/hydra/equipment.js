@@ -95,7 +95,7 @@ export const equipmentMethods={
   return null
  },
  // Why a train may not be jogged forward (1) or back (-1), or null. Forward:
- // out of storage onto the section, from the service brake onto the section,
+ // out of storage onto the section, from where it waits onto the section,
  // from there into the station. Backward the same the other way.
  jogBlock(dir){
   if(this.stopBlock)return this.stopBlock
@@ -115,8 +115,8 @@ export const equipmentMethods={
    if(b)return w?'TRANSFER TRACK OCCUPIED':null
    return !w?'NO TRAIN ON THE TRANSFER TRACK':st?'STATION OCCUPIED':this.floor>.005?'FLOOR NOT DOWN':null
   }
-  if(w)return b||this.trains.some(t=>t.phase==='br1Hold')?'SERVICE BRAKE OCCUPIED':null
-  return !st?'NO TRAIN TO REVERSE':b?'SERVICE BRAKE OCCUPIED':st.seats.some(x=>x.p)?'TRAIN NOT EMPTY':this.floor>.005?'FLOOR NOT DOWN':null
+  if(w)return b||this.trains.some(t=>t.phase==='br1Hold')?'WAITING POSITION OCCUPIED':null
+  return !st?'NO TRAIN TO REVERSE':b?'WAITING POSITION OCCUPIED':st.seats.some(x=>x.p)?'TRAIN NOT EMPTY':this.floor>.005?'FLOOR NOT DOWN':null
  },
  // -1, 0 or 1: the way the panel is jogging a train just now.
  get jog(){
@@ -155,7 +155,7 @@ export const equipmentMethods={
   }else if(this.tableHome&&!this.trains.some(t=>t.phase==='advance')){
    const b=this.trains.find(t=>t.phase==='br2Hold')
    if(dir>0){if(b)start(b,'table','TRAIN TO TRANSFER TRACK');else if(w)start(w,'station','TRAIN TO STATION')}
-   else if(w)start(w,'br2','TRAIN BACK TO SERVICE BRAKE')
+   else if(w)start(w,'br2','TRAIN BACK TO WAITING POSITION')
    else if(st){st.unlocked=false;start(st,'table','TRAIN BACK TO TRANSFER TRACK')}
   }
  },

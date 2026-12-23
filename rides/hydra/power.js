@@ -13,7 +13,7 @@ import {speeds,storeTravel} from './track.js'
 
 // In the order they go on, from the room's door inward. x: the middle of each
 // one along the room (their fronts face +z); w: width.
-export const shift=3.1                   // the booth stands this much farther forward than Iron Menace's
+export const shift=1.05                  // the booth stands this much farther forward than Iron Menace's
 export const cabinets=[
  {id:'main',x:6.1+shift,w:.8,name:'MAIN DISCONNECT',text:'main disconnect'},
  {id:'plc',x:4.98+shift,w:1.3,name:'RIDE CONTROL · PLC',text:'PLC cabinet'},
@@ -101,7 +101,7 @@ const jobs={
  *store(s,f){
   yield*wait(6);f.at='transfer'
   if(!s.stored){
-   // From the service brake onto the transfer section first.
+   // From where it waits onto the transfer section first.
    if(!s.onTransfer){while(!s.transferLive)yield;yield*hold(s,'forward',()=>s.jogBlock(1),()=>!!s.onTransfer)}
    yield*wait(.8)
    if(s.transfer.select!=='storage'){s.panelTurn();yield*wait(.8)}
