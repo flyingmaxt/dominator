@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>El Toro · Ride crew</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eef3f6;background:#14181d;--accent:#e8892c;--mono:Menlo,Consolas,monospace}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:520px;user-select:none;-webkit-user-select:none}
+button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #29adff;outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 14px;background:#11161b;border-bottom:1px solid #000;flex-wrap:wrap}
+.brand{font:800 19px Georgia,serif;letter-spacing:2px;color:#ff9a3c}.brand small{font:600 10px Arial;letter-spacing:1.6px;color:#b9c4cc;margin-left:8px}
+#clock{font:600 13px var(--mono);color:#ffd377}
+#job{font-size:12px;color:#c9d4dc;border:1px solid #ffffff2a;border-radius:6px;padding:4px 8px}
+.views{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.views button,.tools button{padding:6px 10px;border-radius:6px;background:#222b34;font-size:12px;color:#cfd8df}
+.views button[aria-pressed=true]{background:var(--accent);color:#141414;font-weight:700}
+.tools{display:flex;gap:4px}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}
+#scene{width:100%;height:100%;display:block;cursor:grab}
+#scene.hot{cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:#000c;color:#fff;font-size:12px;padding:4px 7px;border-radius:5px;transform:translate(12px,12px)}
+.hud{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;pointer-events:none}
+.hud div{background:#0b0f13cc;border:1px solid #ffffff22;border-radius:8px;padding:6px 10px;font-size:11px;color:#b6c2cc}
+.hud b{display:block;font:700 18px var(--mono);color:white}
+#status{margin:10px 10px 0;background:#0b0f13d9;border:1px solid #ffffff22;border-radius:10px;padding:10px 13px;pointer-events:none}
+#status h2{margin:0 0 3px;font-size:15px}#status p{margin:0;font-size:13px;color:#cbd6de;line-height:1.4}
+aside{width:min(46vw,560px);background:#171d23;border-left:1px solid #000;display:flex;flex-direction:column;min-height:0;overflow:auto}
+aside h3{margin:10px 12px 6px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#ffcf6d;display:flex;justify-content:space-between;align-items:center}
+aside h3 button{font-size:11px;letter-spacing:0;text-transform:none;color:#cfe;background:#26313b;border-radius:5px;padding:4px 8px}
+#desk{width:calc(100% - 20px);margin:0 10px;aspect-ratio:1.85;display:block;border-radius:6px;cursor:pointer;touch-action:none}
+#opPanel.large{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(98vw,142vh,1500px);max-height:98dvh;overflow:auto;background:#171d23;box-shadow:0 5px 48px #0009;border-radius:10px;z-index:8}
+#keys{font-size:11.5px;color:#9fb0bd;margin:6px 12px;line-height:1.5}
+#keys kbd{font:600 11px var(--mono);background:#26313b;border-radius:4px;padding:1px 5px;color:#e6eef3}
+#log{margin:0 12px 12px;font:12px var(--mono);color:#c7d3dc;max-height:30vh;overflow:auto}
+#log div{padding:2px 0;border-bottom:1px solid #ffffff10}#log .alarm{color:#ff9a8a}
+#att{margin:0 12px}
+#att h3{margin-left:0;margin-right:0}
+#att button:disabled{opacity:.52;cursor:default}
+#att button.current{box-shadow:inset 0 0 0 2px #ffcf6d}
+#att button.near{box-shadow:inset 0 0 0 2px #61cee9}
+#att .sig #post{background:#314352}
+#att .rows button:only-child{grid-column:1/-1}
+#walkHelp{font-size:12px;line-height:1.55;color:#b6c2cc;margin:9px 0}
+#scene{touch-action:none}
+#att .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+#att .rows button{background:#26313b;border-radius:6px;padding:8px 2px;font-size:12px}
+#att .rows button.done{background:#1f5b39}#att .rows button.open{background:#6a2a22}
+#att .sig{display:flex;gap:8px;margin-top:8px}#att .sig button{flex:1;padding:10px;border-radius:7px;font-weight:700}
+#clear{background:#2f8f55}#stopSig{background:#a3342b}#enableBtn{background:#16412f;color:#bce0c6}#enableBtn.lit{opacity:1;background:#42ed86;color:#102015;box-shadow:0 0 12px #45eb8166}#loadStop{background:#a42b24}#facePost{background:#354654}#att .sig{flex-wrap:wrap}#att .sig button{min-width:80px}
+dialog{color:#f4f6f8;background:#1f2831;border:1px solid #ffffff30;border-radius:14px;width:min(94vw,480px);padding:22px 24px;box-shadow:0 20px 90px #0009}
+dialog::backdrop{background:#08111bc4;backdrop-filter:blur(3px)}
+dialog h2{margin:4px 0 14px;font-size:26px}
+dialog p,dialog li{color:#cfd9e1;line-height:1.45}
+.eyebrow{font:700 11px var(--mono);letter-spacing:2px;color:#ffd377}
+[data-job]{display:block;width:100%;text-align:left;border:1px solid #ffffff26;background:#ffffff0a;padding:14px 16px;border-radius:10px;margin-top:8px;font-size:17px}
+[data-job] small{display:block;font-size:12.5px;color:#bfccd8;margin-top:3px}
+[data-job]:hover{border-color:var(--accent)}
+.prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+.prefs label{font-size:12px;font-weight:600;color:#d5dee6}
+select{width:100%;margin-top:4px;background:#111b25;color:#eef4f8;border:1px solid #ffffff30;border-radius:6px;padding:8px;font:inherit}
+dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:7px;padding:11px;width:100%;margin-top:14px}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#0006;font-size:22px;font-weight:700;pointer-events:none}
+@media (max-width:820px){main{flex-direction:column}aside{width:auto;max-height:45vh;border-left:0;border-top:1px solid #000}}
+/* Career screens (shared with the other rides' pages). */
+#career,#review{width:min(95vw,620px);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,28px);background:linear-gradient(140deg,#202f3e,#101922);border:1px solid #ffffff35;color:#e8f1f6}
+#career::backdrop,#review::backdrop{background:#0a152559;backdrop-filter:blur(3px)}
+#career h2,#review h2{font-size:26px;letter-spacing:-.6px;margin:6px 0 4px}
+#career h3,#review h3{font-size:11px;color:#ffcb6d;letter-spacing:1.15px;text-transform:uppercase;margin:20px 0 8px}
+#career p,#review p{font-size:13px;line-height:1.5;color:#c7d6e2;margin:6px 0}
+.card{border:1px solid #ffffff26;background:#ffffff09;border-radius:10px;padding:14px 16px;margin-top:10px}
+.card strong{font-size:17px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px}
+.facts div{background:#ffffff0c;border-radius:7px;padding:8px 10px;font-size:12px;color:#aebfcf}
+.facts b{display:block;font-size:15px;color:white;margin-top:2px}
+.rows div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid #acbfd11f;color:#c6d6e2}
+.rows b{color:white;text-align:right}
+.score{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;text-align:center}
+.score div{background:#ffffff0c;border-radius:7px;padding:8px 2px;font-size:11px;color:#aebfcf}
+.score b{display:block;font-size:20px;color:white}
+#career .go,#review .go,#careerOpen{background:#ffca68;color:#141a21;font-weight:700;border-radius:8px;padding:12px;width:100%;margin-top:12px}
+#careerOpen{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin:0 0 14px;gap:3px}
+#roles #careerOpen small{font-weight:500;color:#3a3020;font-size:12px;margin:0}
+#career .quiet,#review .quiet{background:#314353;color:#e8f1f6;border-radius:8px;padding:9px 12px;margin-top:10px}
+#career input{width:100%;padding:10px;border-radius:7px;border:1px solid #ffffff40;background:#0d1720;color:white;font-size:15px;margin-top:6px}
+.warnline{color:#ffb4a8!important}
+#careerHud{font:600 12px var(--mono);color:#ffd377;border:1px solid #ffd37755;border-radius:6px;padding:5px 9px;white-space:nowrap}
+#careerHud.due{background:#ffca68;color:#141a21}
+#call{margin:8px 12px 0;padding:9px 12px;border-radius:6px;font-size:13px}
+#call{background:#233746;line-height:1.4;color:#e0eefa}
+#caption{position:absolute;top:10px;left:12px;padding:6px 10px;font-size:13px;border-radius:5px;background:#000b;pointer-events:none}
+body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{display:none}
+#resumeNote:empty,#result:empty{display:none}
+@media(max-width:670px){header{gap:6px;padding:5px}.views button,.tools button{padding:5px 7px}.hud{gap:3px}.hud div{padding:4px}}
+#choices{margin:8px 12px 0;display:flex;gap:5px;flex-wrap:wrap}
+#choices button{border:1px solid #668092;color:#e7eff5;background:#304258;padding:8px;border-radius:5px}
+#choices button:hover{border-color:var(--accent)}
+#call div+div{margin-top:5px;opacity:.72}#call b{color:#ffd377;font-size:12px}
+#jobBar{display:flex;gap:6px;margin:8px 12px 0}#jobBar button{flex:1;padding:8px;border-radius:6px;background:#26313b;font-size:12.5px;font-weight:600}
+#jobBar button.lit{background:#ffca68;color:#141a21}
+#choices span{flex-basis:100%;font-size:12px;color:#9fb0bd}
+#report{width:min(95vw,560px);max-height:92vh;overflow:auto}#report h3{font-size:11px;color:#ffcb6d;letter-spacing:1.15px;text-transform:uppercase;margin:18px 0 6px}
+body.immersive header,body.immersive aside,body.immersive #stage>:not(canvas){display:none!important}
+body.immersive{min-height:0}
+
+#desk{aspect-ratio:1.5}
+#faces{display:flex;gap:4px;margin:0 10px 6px}#faces button{flex:1;padding:7px 4px;border-radius:6px;background:#26313b;font-size:12px;font-weight:600;color:#cfd8df}#faces button[aria-pressed=true]{background:var(--accent);color:#141414}
+#seed{background:#121c23;color:#edf1f5;font:inherit;padding:7px;border:1px solid #ffffff30;border-radius:6px;max-width:100%}
+#att .rows{grid-template-columns:repeat(3,1fr)}
+#enableBtn{width:100%;padding:12px;border-radius:7px;font-weight:700}
+#att .rows button.open{background:#6a2a22}#att .rows button[data-empty="1"]{color:#8fa0ad}
+#openSig.lit,#fistSig.lit{box-shadow:0 0 0 3px #ffd995 inset}#att .sig{flex-wrap:wrap}#toDesk{font:inherit;background:#26313b;color:#e6eef3;border:1px solid #ffffff30;border-radius:5px;padding:2px 8px}#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
+#prefs .prefs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#prefsClose{float:right;font-size:14px;color:#ffd377;padding:8px 0}
+</style></head><body>
+<header>
+ <div class="brand">EL TORO<small>INTAMIN WOODEN COASTER · RIDE CREW</small></div>
+ <span id="clock">--:--</span><span id="job">Watching the crew</span><div id="careerHud" hidden></div>
+ <div class="views" id="views"></div>
+ <div class="tools"><button id="settings">Settings</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="reportOpen">Shift report</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
+</header>
+<main>
+ <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
+  <div class="hud"><div>Cycles<b id="cycles">0</b></div><div>Riders<b id="riders">0</b></div><div>Speed mph<b id="speedo">0</b></div><div>Lift ft<b id="height">0</b></div></div>
+  <div id="caption" hidden></div><div id="overlay" hidden>Paused</div>
+ </div>
+ <aside>
+  <div id="status"><h2 id="title">El Toro</h2><p id="hint"></p></div>
+  <div id="call" hidden aria-live="polite"></div>
+  <div id="jobBar" hidden><button id="paOpen">Microphone · P</button><button id="phoneOpen">Phone · Y</button></div>
+  <div id="choices" hidden></div>
+  <div id="opPanel"><h3>In the booth <span><button id="expand">Enlarge</button></span></h3><div id="faces"></div><canvas id="desk" width="1500" height="1000" aria-label="El Toro operator panel and control desk"></canvas>
+   <div id="keys"><button id="toDesk">Back to the panel · G</button> <kbd>U</kbd> harness release, again to lock · <kbd>O</kbd> entrance gates · <kbd>V</kbd> verify · <kbd>Space</kbd> dispatch · <kbd>F</kbd> advance · <kbd>Esc</kbd> or <kbd>Backspace</kbd> E-stop (again to pull out) · control desk: <kbd>I</kbd> auto start · <kbd>X</kbd> ride stop · <kbd>T</kbd> E-stop reset · <kbd>N</kbd> fault reset · <kbd>M</kbd> mode key · <kbd>E</kbd> maint. enable · <kbd>B</kbd> warm up · <kbd>1</kbd> to <kbd>5</kbd> screen pages · <kbd>P</kbd> microphone · <kbd>Y</kbd> phone · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows walk (<kbd>Shift</kbd> faster), drag to look, wheel to zoom · <kbd>[</kbd> <kbd>]</kbd> views</div></div>
+  <div id="att" hidden><div id="walkHelp">Walk with WASD or the arrows (Shift faster, drag to look, wheel to zoom) and press F beside a seat to check it, or click it to walk there. H thumbs up · hold N for ENABLE · O open and close your hand: open the bars · C closed fist: lock them again · X stop · B back to your box · [ and ] change the view. Click a guest waiting at a gate to check their height.</div>
+   <h3>Your box</h3><button id="enableBtn">DISPATCH ENABLE</button>
+   <h3 id="seatTitle"></h3><div class="rows" id="attSeats"></div>
+   <div class="sig"><button id="post">Back to the box · B</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button><button id="openSig">Open hand: open · O</button><button id="fistSig">Closed fist: lock · C</button><button id="turnAway" hidden>Turn guest away · T</button></div></div>
+  <h3>Event log</h3><div id="log"></div>
+ </aside>
+</main>
+<dialog id="roles">
+ <div class="eyebrow">SIX FLAGS GREAT ADVENTURE · EL TORO</div><h2>Choose a post</h2>
+ <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
+ <button data-job="operator">Operator<small>Work the panel and the control desk in the booth: lap bars, entrance gates, verify, dispatch, bringing the next train in, starting and resetting the ride.</small></button>
+ <button data-job="attendant">Rear load attendant<small>Push down every lap bar and pull on every belt in the back nine rows, sort out guests who cannot ride, then thumb up and hold the only ENABLE until the train is gone.</small></button>
+ <button data-job="staff">Watch the crew<small>The simulated crew runs the station; ride along or watch from anywhere.</small></button>
+ <div class="prefs">
+  <label>Start time<select id="startHour"><option value="10.5">10:30 · opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option><option value="21.75">21:45 · last rides</option></select></label>
+  <label>Crowd<select id="crowd"><option value=".6">Light</option><option value="1" selected>Normal</option><option value="1.4">Packed</option></select></label>
+  <label>Attendants<select id="attendants"><option value="4" selected>4 · nine rows each</option><option value="2">2 · a whole side each</option></select></label>
+  <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Gusty</option><option value="storm">Thunderstorms</option></select></label>
+  <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
+  <label>Guest issues<select id="issues"><option value="0">None</option><option value="1" selected>Normal day</option><option value="3">Rough day</option></select></label>
+  <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
+ </div>
+</dialog>
+<dialog id="prefs">
+ <div class="eyebrow">EL TORO · SETTINGS</div><h2>Settings <button id="prefsClose">Back to ride</button></h2>
+ <div class="prefs">
+  <label>Graphics<select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
+  <label>Sound<input type="range" id="volume" value="70"></label>
+  <label>Seat camera<select id="seatChoice"></select></label>
+  <label>Follow and seat train<select id="trainChoice"><option value="0">Train 1</option><option value="1">Train 2</option></select></label>
+  <label><input type="checkbox" id="steady"> Reduced movement</label>
+  <label><input type="checkbox" id="speak"> Read announcements aloud (computer voice)</label>
+ </div>
+ <p>Ride sounds are cut from an on-ride video of El Toro; small ones (switches, gates, belts, the winch) are synthesized. See REALISM.md.</p>
+</dialog>
+<dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
+<dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>
+<dialog id="report"><div id="reportBody"></div><button class="go" id="closeReport">Back to the ride</button></dialog>
+<dialog id="guide">
+ <div class="eyebrow">HOW THE RIDE WORKS</div><h2>El Toro</h2>
+ <p><b>8</b> hides or shows the console, <b>9</b> the event log, <b>0</b> goes full screen with nothing but the ride. Everything still works by key and on the 3D panels. <b>Esc</b> leaves full screen, so the EMERGENCY STOP key there is <b>Backspace</b>.</p>
+ <p>An Intamin wooden coaster of 2006: two trains of six cars, eighteen rows, two across, 36 riders. A cable takes the train up the 181 ft lift, the first drop is 176 ft at 76 degrees, 70 mph at the bottom. The course, its heights and the ground come from a laser survey of the park. Choose <b>Seat POV</b> or <b>Follow</b> to go along.</p>
+ <ol>
+  <li><b>Arrival.</b> The train rolls in from the waiting brake and stops on the station brakes. HARNESS RELEASE (<b>U</b>) lets every lap bar go. Riders get out to the exit side.</li>
+  <li><b>Load.</b> STATION ENTRANCE GATES to OPEN (<b>O</b>) once the train is empty, and back to CLOSE behind the last one. Riders buckle up and pull their bar down.</li>
+  <li><b>Lock and check.</b> HARNESS RELEASE again (<b>U</b>) shuts the valves: from here every bar only goes further down. Four attendants push down each bar and pull on each belt, the empty seats too, and give the booth a thumb up.</li>
+  <li><b>Verify and dispatch.</b> The red button RESTRAINTS ARE IN MINIMUM POSITION FOR LARGEST GUEST (<b>V</b>) takes only when the switches on all 36 seats agree. The rear load attendant holds the one ENABLE. Then STATION DISPATCH flashes (<b>Space</b>).</li>
+  <li><b>Next train.</b> With the station empty and the gates shut, STATION ADVANCE (<b>F</b>) brings in the train waiting right behind it.</li>
+ </ol>
+ <p><b>The cable lift.</b> Tires bring the train to the foot of the lift, where the catch car waits between the rails. It hooks the train, the winch pulls both up at 14 mph, slows them at the top, and lets go once the train rolls over. Then the catch car goes back down for the next one: until it is home, the next train waits at the lift entrance. The screen's <b>Catch Car</b> page shows it.</p>
+ <p><b>The blocks.</b> Station, lift entrance, lift, main track, brakes. The main track has no place to stop a train: if the brakes are not free, the lift holds the train short of the top.</p>
+ <p><b>The control desk.</b> Left of the panel: RIDE STOP (<b>X</b>), E-STOP RESET (<b>T</b>), AUTO START (<b>I</b>), FAULT RESET (<b>N</b>), the BLOCK RESET / MAN / AUTO key (<b>M</b>) and MAINT. ENABLE (<b>E</b>), which arms the HARNESS UNLOCK button of each car. In MAN the blue and amber buttons open brakes and move trains and the catch car, as long as you hold them. After moving anything by hand the key goes to BLOCK RESET and then AUTO.</p>
+ <p><b>Hand signals.</b> Thumb up: all clear. A hand opening and closing at a row: let the bars go. A closed fist toward the booth: lock them again, only after they were opened again, never for the normal lock. There is no radio between the booth and the platform.</p>
+ <p><b>Things go wrong.</b> Guests who are too big for the bar, too short, wear hats or bring bags, change their mind; a bar that stays shut; the winch, a sensor, a brake valve. Maintenance answers the booth phone (<b>Y</b>) and calls when it is fixed. Riders stopped on the track want to hear from you: microphone (<b>P</b>).</p>
+ <p>The panels are rebuilt from photographs of the real ones, the station and trains from on-ride videos and a station photograph, the track from a laser survey. What each lamp shows, legends the photographs do not show clearly, the manual mode, timings and everything out of sight of the pictures are estimates; see REALISM.md for sources and the full list.</p>
+ <button class="go" id="closeGuide">Close</button>
+</dialog>
+<script>/*BUNDLE*/</script>
+</body></html>

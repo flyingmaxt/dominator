@@ -342,6 +342,13 @@ export const platformMethods={
    if(c.player)continue
    this.crewAI(c,st)
   }
+  // Opened again, and nobody (any more) to let out: whoever stands nearest the
+  // booth shows the fist.
+  if(this.reopenedAt!=null&&st&&!st.v&&!this.locked&&this.time-Math.max(this.reopenedAt,...this.crews.map(c=>c.signalAt??0))>4&&this.crews.every(c=>!c.signal&&!c.task)&&!st.seats.some(x=>x.p?.off)&&!this.walkers.some(w=>w.state==='leave'&&w.z>-1.05)){
+   const c=this.crews.filter(c=>!c.player&&!c.action).sort((a,b)=>b.x-a.x)[0];if(c){c.row??=c.own[0];this.thumb(c,'fist')}
+  }
+  // The fist is down as soon as the valves are shut.
+  if(this.locked)for(const c of this.crews)if(c.signal==='fist'&&!c.player&&!c.task)c.signal=null
  },
  // On their way, they stop for a guest crossing just ahead of them.
  letsBy(c,dt){
@@ -489,6 +496,8 @@ export const platformMethods={
  operatorAI(dt){
   const ai=this.ai,d=this.desk
   ai.wait-=dt;if(ai.wait>0)return
+  // Whatever it is, they step over to it first; only the E-STOP is a slap.
+  const at=id=>this.standFor(id)||(ai.wait=.12,false),press=(id,arg)=>at(id)&&this.press(id,arg),turn=(id,v)=>at(id)&&this.turn(id,v)
   ai.wait=.5+this.random()*.5
   if(!d.power)return
   // Somebody on the platform shows a stop with a train moving there.
@@ -496,48 +505,48 @@ export const platformMethods={
   if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>9&&!this.over&&!this.activeFaults.some(f=>f.needsTech||f.cause())){this.press('estop');ai.estopAt=null;ai.wait=2}return}
   if(d.deskStop){this.press('deskStop');return}
   if(this.estopIn)return
-  if(this.latched){this.press('estopReset');ai.wait=1.5;return}
+  if(this.latched){press('estopReset');ai.wait=1.5;return}
   if(this.activeFaults.some(f=>f.needsTech))return
-  if(this.alarms.length||this.activeFaults.length){if(this.alarms.length||this.activeFaults.every(f=>!f.cause()))this.press('faultReset');return}
-  if(d.warmUp){this.turn('warmUp',false);return}
-  if(this.unknown&&!this.run&&d.mode!=='reset'){this.turn('mode','reset');return}
-  if(d.mode!=='auto'){this.turn('mode','auto');return}
-  if(!this.run){if(!this.stopping&&!this.startBlock&&(!this.closed||this.trains.some(t=>t.phase==='stopped'||t.phase==='brakeHold')))this.press('autoStart');return}
+  if(this.alarms.length||this.activeFaults.length){if(this.alarms.length||this.activeFaults.every(f=>!f.cause()))press('faultReset');return}
+  if(d.warmUp){turn('warmUp',false);return}
+  if(this.unknown&&!this.run&&d.mode!=='reset'){turn('mode','reset');return}
+  if(d.mode!=='auto'){turn('mode','auto');return}
+  if(!this.run){if(!this.stopping&&!this.startBlock&&(!this.closed||this.trains.some(t=>t.phase==='stopped'||t.phase==='brakeHold')))press('autoStart');return}
   const st=this.stationTrain
-  if(!st){if(d.gates==='open')this.turn('gates','close');else if(this.canAdvance&&!this.over){this.press('advance');ai.wait=1}return}
+  if(!st){if(d.gates==='open')turn('gates','close');else if(this.canAdvance&&!this.over){press('advance');ai.wait=1}return}
   if(st.v)return
   // A seat that stayed shut after the release: let go of its car at the desk.
   const stuck=!this.locked&&st.unlocked?st.seats.findIndex(x=>x.stuck&&x.lock):-1
-  if(stuck>=0&&(this.crews.some(c=>c.signal==='open'&&this.time-(c.signalAt??0)>1.1)||this.time-(st.releasedAt??this.time)>18)){if(!d.maint)this.turn('maint',true);else this.press('unlockCar',Math.floor(stuck/SEATS/PERCAR));ai.wait=1.5;return}
-  if(d.maint){this.turn('maint',false);return}
+  if(stuck>=0&&(this.crews.some(c=>c.signal==='open'&&this.time-(c.signalAt??0)>1.1)||this.time-(st.releasedAt??this.time)>18)){if(!d.maint)turn('maint',true);else press('unlockCar',Math.floor(stuck/SEATS/PERCAR));ai.wait=1.5;return}
+  if(d.maint){turn('maint',false);return}
   // An attendant's hand at a row: open, or shut again on the fist.
   const ask=this.crews.find(c=>c.signal==='open'),fist=this.crews.find(c=>c.signal==='fist'),q=ask||fist
   if(q&&this.time-(q.signalAt??0)<1.1){ai.wait=.3;return}
-  if(ask&&this.locked&&stuck<0){this.press('release');ai.wait=1.2;return}
-  if(fist&&!ask&&!this.locked){this.press('release');ai.wait=1;return}
+  if(ask&&this.locked&&stuck<0){press('release');ai.wait=1.2;return}
+  if(fist&&!ask&&!this.locked){press('release');ai.wait=1;return}
   const riders=st.seats.some(x=>x.p&&x.p.state==='riding')
   // An empty train still goes when riders wait behind it (and on test runs).
   const send=this.testCycles>0||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
   const waiting=this.lanes.some(l=>l.length)||this.boardingNow()
-  if(this.locked&&!st.unlocked&&(riders||waiting||send)){this.press('release');st.releasedAt=this.time;ai.wait=1.5;return}
+  if(this.locked&&!st.unlocked&&(riders||waiting||send)){press('release');st.releasedAt=this.time;ai.wait=1.5;return}
   if(this.weatherHold&&!this.locked)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
   if(!this.locked){
    if(this.reopenedAt!=null)return                  // waits for the fist
    const off=!riders&&!this.walkers.some(w=>w.state==='leave'&&w.z>-clearZ)&&st.seats.every(x=>!x.dirty&&!x.stuck)
    const free=this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r)&&(st.boarded?.[r]??0)<SEATS)
    const board=off&&free&&!this.weatherHold&&!this.closed&&!this.evac&&!this.visit
-   if(board&&d.gates==='close'){this.turn('gates','open');ai.wait=1;return}
+   if(board&&d.gates==='close'){turn('gates','open');ai.wait=1;return}
    // Shut behind the last one; a moment longer for somebody just walking up.
    const coming=this.walkers.some(w=>w.state==='toLane'&&this.seatsFree(st,w.lane)&&(st.boarded?.[w.lane]??0)<SEATS)&&this.time-(this.boardAt??0)<6
-   if(d.gates==='open'){if(!free&&!coming&&!this.walkers.some(w=>w.state==='board'&&w.z>station.gateZ-.75))this.turn('gates','close');return}
+   if(d.gates==='open'){if(!free&&!coming&&!this.walkers.some(w=>w.state==='board'&&w.z>station.gateZ-.75))turn('gates','close');return}
    const settled=off&&!this.boardingNow()&&this.gatesShut&&st.seats.every(x=>x.cycled)&&st.seats.every(x=>!x.p||x.p.sitT>3)
-   if(settled&&!board&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.press('release');ai.wait=1}
+   if(settled&&!board&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){press('release');ai.wait=1}
    return
   }
-  if(d.gates==='open'){this.turn('gates','close');return}
-  if(st.unlocked&&st.seats.some(x=>!x.cycled)){this.press('release');ai.wait=2;return}
+  if(d.gates==='open'){turn('gates','close');return}
+  if(st.unlocked&&st.seats.some(x=>!x.cycled)){press('release');ai.wait=2;return}
   if(!st.unlocked||!this.crews.every(c=>c.signal==='clear')||!st.seats.every(proven))return
-  if(!this.verified){this.press('verify');ai.wait=.8;return}
-  if(this.dispatchReady)this.press('dispatch')
+  if(!this.verified){press('verify');ai.wait=.8;return}
+  if(this.dispatchReady)press('dispatch')
  }
 }

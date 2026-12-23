@@ -22,6 +22,7 @@ import {installPlatform,platformMethods,station,panelIds} from './platform.js'
 import {guestMethods,emptyStop,proven} from './guests.js'
 import {faultMethods} from './faults.js'
 import {manualMethods} from './manual.js'
+import {installDuty,dutyMethods} from './duty.js'
 export {station,panelIds}
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -56,7 +57,7 @@ export class ElToro{
   Object.assign(this.trains[1],{s:marks.wait,phase:'waitHold'})
   for(const t of this.trains)for(const x of t.seats)Object.assign(x,{h:emptyStop,past:true,sensed:true,buckled:true,belt:1})
   this.opened=true;this.closed=false;this.shutdown=false
-  installPlatform(this)
+  installPlatform(this);installDuty(this)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -329,7 +330,7 @@ export class ElToro{
   for(const t of this.trains)this.trainStep(t,dt)
   this.catchStep(dt)
   if(this.stopping&&!this.trains.some(t=>moving.has(t.phase))){this.run=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null}
-  this.platformStep(dt)
+  this.platformStep(dt);this.logStep();this.operatorStep(dt)
  }
  // The lift takes a train when its catch car is home and the way over the top
  // will be clear.
@@ -430,6 +431,5 @@ export class ElToro{
   if(t.dispatchedAt>0){this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n)}
   this.arrivedPlatform(t)
  }
- tally(){}
 }
-for(const m of [platformMethods,guestMethods,faultMethods,manualMethods])Object.defineProperties(ElToro.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dutyMethods])Object.defineProperties(ElToro.prototype,Object.getOwnPropertyDescriptors(m))

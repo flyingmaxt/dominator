@@ -31,7 +31,7 @@ export function buildStation(world,st,S){
   g.fillStyle=base;g.fillRect(0,0,w,h)
   for(let i=0;i<420;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*120,q=g.createRadialGradient(x,y,0,x,y,r),c=rnd()<.5?hi:lo;q.addColorStop(0,`rgba(${c},${.05+rnd()*.12})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;for(const a of [-w,0,w])for(const b of [-h,0,h])g.fillRect(x-r+a,y-r+b,2*r,2*r)}
   // Trowel marks: short soft arcs with a lit and a dark side.
-  for(let i=0;i<2600;i++){const x=rnd()*w,y=rnd()*h,l=8+rnd()*34,a=rnd()*7;g.lineWidth=1+rnd()*2.4;for(const [o,c] of [[1.4,`rgba(96,68,36,${rnd()*.16})`],[0,`rgba(250,228,180,${rnd()*.2})`]]){g.strokeStyle=c;g.beginPath();g.arc(x+o,y+o,l,a,a+.5+rnd()*.7);g.stroke()}}
+  for(let i=0;i<2600;i++){const x=rnd()*w,y=rnd()*h,l=8+rnd()*34,a=rnd()*7;g.lineWidth=1+rnd()*2.4;for(const [o,c] of [[1.4,`rgba(96,68,36,${rnd()*.07})`],[0,`rgba(250,228,180,${rnd()*.09})`]]){g.strokeStyle=c;g.beginPath();g.arc(x+o,y+o,l,a,a+.5+rnd()*.7);g.stroke()}}
  },true);q.anisotropy=8;return q}
  const stuccoTex=stuccoOf('#d9b88c','172,134,94','240,216,172'),halfTex=stuccoOf('#b9b3a0','134,128,108','212,206,190')
  const worldUV=(g,k)=>{const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++)Math.abs(n.getY(i))>.5?uv.setXY(i,p.getX(i)/k,p.getZ(i)/k):Math.abs(n.getX(i))>.5?uv.setXY(i,p.getZ(i)/k,p.getY(i)/k):uv.setXY(i,p.getX(i)/k,p.getY(i)/k);return g}
@@ -185,11 +185,9 @@ export function buildStation(world,st,S){
   for(const [x,z] of [[-20.3,4.1],[-20.3,5.8],[-17.6,4.1],[-17.6,5.8],[-15.5,-5.1],[-12.9,-5.1]])B(root,brownWood,x,(P-.2+ground(x,z))/2,z,.2,P-.2-ground(x,z),.2)
   railing(root,[[-20.5,P,4.05],[rear-.72,P,4.05]],{pickets:.118});railing(root,[[-20.5,P,5.85],[rear-.72,P,5.85]],{pickets:.118});railing(root,[[-15.62,P,left-sideWall-.05],[-15.62,P,-5.12],[-12.8,P,-5.12]],{pickets:.118})
  }
- // ---- The queue's yard behind the station: runs of rail under a shade roof.
+ // ---- The queue's yard behind the station: a shade roof over the runs (their rails: grounds.js).
  {
-  const {near,far,top,width,runs}=yard,pipe=(x0,z0,x1,z1)=>railing(root,Array.from({length:Math.max(2,Math.round(Math.abs(x1-x0)/6)+1)},(_,i,l)=>{const n=Math.max(2,Math.round(Math.abs(x1-x0)/6)+1)-1,x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;return [x,ground(x,z),z]}),{h:1.02,mid:[.52],post:2.2})
-  for(let i=0;i<=runs;i++){const z=top-width/2+i*width,open=i===0||i===runs?null:i%2?'far':'near';pipe(open==='near'?near-1.1:near+.55,z,open==='far'?far+1.1:far-.55,z)}
-  pipe(near+.55,top+width/2,near+.55,top+(runs-1.5)*width);pipe(far-.55,top-width/2,far-.55,top+(runs-.5)*width)
+  const {near,far,top,width,runs}=yard
   const cx=(near+far)/2,cz=top+(runs-1)*width/2,roof=M(0x7f3a26,.85,.02),w=near-far+2,d=runs*width+1.4
   for(const x of [near+.7,cx+3.6,cx-3.6,far-.7])for(const z of [cz-d/2+.2,cz+d/2-.2]){const y=ground(x,z);beam(root,brownWood,[x,y-.2,z],[x,y+3,z],.2,.2)}
   for(const k of [-1,1]){const y=ground(cx,cz)+3.35,o=B(root,roof,cx,y,cz+k*d/4,w,.08,d/2+.3);o.rotation.x=k*.2}

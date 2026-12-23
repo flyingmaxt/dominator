@@ -78,6 +78,17 @@ export function foliage(){
   }
   crown(cx,cy+R*.2,cz,R,R*.82,R,70,h*.22,tint)
  }
+ // Pitch pine: a tall bare trunk and ragged dark tufts, thicker toward the top;
+ // low: branched down to the ground, as they grow in the open.
+ function pine(x,y,z,h,low=false){
+  const top=new T.Vector3(x+(rnd()-.5)*.05*h,y+h*.97,z+(rnd()-.5)*.05*h),r=Math.max(.1,h*.017),from=low?.1:.42
+  limb(new T.Vector3(x,y-.1,z),top,r,r*.25)
+  const n=low?9:7
+  for(let i=0;i<n;i++){
+   const u=i/(n-1),k=from+(1-from)*u*.97,R=h*(low?.2:.17)*(1-.86*u)*(.85+.3*rnd())+.25,a=i*2.4+rnd(),cx=x+(top.x-x)*k,cz=z+(top.z-z)*k,v=.78+.2*u
+   crown(cx+Math.cos(a)*R*.22,y+h*k,cz+Math.sin(a)*R*.22,R,h*.075+.2,R,low?26:20,h*.1+.55,[.42*v,.62*v,.4*v])
+  }
+ }
  // Low clipped shrub or hedge run.
  function bush(x,y,z,rx,ry,rz,tint=[.66,.88,.46]){
   // Enough cards to cover the ellipsoid about three times over.
@@ -127,5 +138,5 @@ export function foliage(){
   parent.add(trunks)
   return t=>{time.value=t}
  }
- return {tree,bush,crown,build,rnd}
+ return {tree,pine,bush,crown,build,rnd}
 }

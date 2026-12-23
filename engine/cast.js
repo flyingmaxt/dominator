@@ -323,15 +323,15 @@ export function castFor(ride,{world,cam,post,panel}){
  // ---- The operator: hands on the desk, reaching for whatever is pressed.
  const press=V()
  function operator(s,t,hidden,ui){
-  const o=s.op,f=opFig,atDesk=Math.abs(o.x-station.console.x)<.5&&Math.abs(o.z-station.console.z)<.3,id=1010
+  const o=s.op,f=opFig,atDesk=ride.atDesk?.(o)??(Math.abs(o.x-station.console.x)<.5&&Math.abs(o.z-station.console.z)<.3),id=1010
   f.root.visible=!hidden;if(hidden){f.mv=null;return}
   dress(f,undefined,away(o.x,o.y,o.z))
-  const m=motion(f,o.x,o.z,t,atDesk?pi:o.heading,8)
+  const m=motion(f,o.x,o.z,t,atDesk?ride.deskHeading??pi:o.heading,8)
   f.root.position.set(o.x,o.y,o.z);f.root.rotation.y=m.h
   const carrying=s.packWork?.by==='op'
   if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):{}});if(carrying)hangPack(f,'op',false);return}
   // Locking out, or taking it off again.
-  const lock=s.role!=='operator'&&s.lockout.booth.work.op?.step
+  const lock=s.role!=='operator'&&s.lockout?.booth.work.op?.step
   if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
   if(!atDesk){
    if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
@@ -339,7 +339,7 @@ export function castFor(ride,{world,cam,post,panel}){
    return
   }
   f.root.updateWorldMatrix(true,false)
-  const spot=q=>{panel.mount.localToWorld(press.set((q.x-.5)*deskW,(.5-q.y)*deskH,26));return local(f,press.clone())}
+  const spot=q=>{if(ride.controlSpot)press.copy(ride.controlSpot(q));else panel.mount.localToWorld(press.set((q.x-.5)*deskW,(.5-q.y)*deskH,26));return local(f,press.clone())}
   const talking=s.pa&&t-s.pa.at<Math.min(9,s.pa.text.length/16),mic=ride.deskMic
   const both=s.desk.dispatchL&&s.desk.dispatchR,last=s.touched&&t-s.touched.at<.9&&controls.find(q=>q.id===s.touched.id)
   const rest=k=>({hand:V(k*.26,1.0,.3),fdir:V(-k*.25,-.25,1),palm:V(0,-1,.05),elbow:V(k*.7,-.5,-.7),fingers:'relaxed'})
@@ -349,8 +349,8 @@ export function castFor(ride,{world,cam,post,panel}){
   else if(last){const r=reachTo(last);arms[r.k>0?'L':'R']=r.arm}
   else if(talking){const r=mic.clone();local(f,r);arms.L={hand:r.add(V(.02,.07,-.13)),fdir:V(0,-.55,.83),palm:V(-.1,-.8,-.6),elbow:V(.8,-.5,-.5),fingers:{f:.4,t:.4,d:.3,th:.2,tt:.2,ad:.9}}}
   else if(noise(5,Math.floor(t/11))<.4)arms.L={swing:.02,out:.02}
-  // Eyes: the platform to their left, the desk, the lift.
-  const n=Math.floor(t/3.4),look=last||both?0:[1.05,.9,0,.25,1.1,-.45][Math.floor(noise(8,n)*6)],prev=[1.05,.9,0,.25,1.1,-.45][Math.floor(noise(8,n-1)*6)],u=smooth((t/3.4-n)*3.4/.45)
+  // Eyes: the platform to their left (or as the ride has it), the desk, the lift.
+  const n=Math.floor(t/3.4),looks=ride.deskLooks??[1.05,.9,0,.25,1.1,-.45],look=last||both?0:looks[Math.floor(noise(8,n)*6)],prev=looks[Math.floor(noise(8,n-1)*6)],u=smooth((t/3.4-n)*3.4/.45)
   f.transitionTo('desk:'+(both?'both':last?last.id:talking?'mic':arms.L.hand?'rest':'one'),t,id,.22)
   idlePose(f,t,id,{arms,look:last||both||talking?0:prev+(look-prev)*u,nod:last||both||look===0?.3:.03,lean:last||both||talking?.16:.07})
  }
