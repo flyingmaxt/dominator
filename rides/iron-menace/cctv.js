@@ -9,6 +9,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,at,zones} from './track.js'
 import {station} from './platform.js'
 import {keyShape,keyCover,keyTint} from './hardware.js'
+import {refresh} from '../../engine/still.js'
 
 const V=(...a)=>new T.Vector3(...a)
 export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,more=[]}){
@@ -90,7 +91,11 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,mo
  const feeds=cams.map((c,i)=>{
   const target=new T.WebGLRenderTarget(FW,FH,{samples:0});target.texture.colorSpace=T.SRGBColorSpace
   const mesh=new T.Mesh(new T.PlaneGeometry(Wm/2-.002,Hm/2-.002),new T.MeshBasicMaterial({map:target.texture,toneMapped:false}));head.add(mesh)
-  return {...c,target,mesh,drawn:-9,i}
+  // In a headset the pictures come tone mapped and in display values already.
+  const vrTarget=new T.WebGLRenderTarget(FW,FH,{samples:0});vrTarget.isXRRenderTarget=true;vrTarget.texture.colorSpace=T.SRGBColorSpace;vrTarget.texture.internalFormat='RGBA8'
+  const flatMat=mesh.material,vrMat=new T.MeshBasicMaterial({map:vrTarget.texture,toneMapped:false})
+  vrMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=mix(pow(diffuseColor.rgb*.9478672986+.0521327014,vec3(2.4)),diffuseColor.rgb*.0773993808,vec3(lessThanEqual(diffuseColor.rgb,vec3(.04045))));')}
+  return {...c,target,vrTarget,flatMat,vrMat,mesh,drawn:-9,i}
  })
  const osd=document.createElement('canvas');osd.width=1024;osd.height=576
  const osdTex=new T.CanvasTexture(osd);osdTex.colorSpace=T.SRGBColorSpace
@@ -118,8 +123,10 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,mo
   osdTex.needsUpdate=true
  }
  const seen=V(),from=V()
- // slow: milliseconds between pictures in a headset, 0 on the flat screen.
- function update(s,slow=0){
+ // slow: milliseconds between pictures in a headset, 0 on the flat screen;
+ // single: the headset's own way of drawing one.
+ function update(s,slow=0,single=null){
+  for(const f of feeds)f.mesh.material=single?f.vrMat:f.flatMat
   // In an evacuation the PANEL POWER key goes along in the operator's pocket.
   for(const id in keys)keys[id].visible=!s.desk.keys[id]&&!(id==='panelPower'&&s.evac)
   // Only while someone is close enough to read it and looking its way.
@@ -133,12 +140,14 @@ export function boothDesk({g,world,scene,renderer,B,M,canvasTex,booth,sky,cam,mo
   next=now+(slow||(full<0?55:90))
   let f=full<0?feeds[turn++%4]:feeds[full];if(f.i===lost)return
   lens.position.copy(f.eye);lens.lookAt(f.aim);lens.fov=f.fov;lens.updateProjectionMatrix()
-  sky.position.copy(lens.position)
+  sky.position.copy(lens.position);lens.updateMatrixWorld();refresh(scene)
   const xr=renderer.xr.enabled;renderer.xr.enabled=false
   const auto=renderer.shadowMap.autoUpdate,due=renderer.shadowMap.needsUpdate,was=renderer.getRenderTarget(),hide=[head,g.userData.consoleTop].filter(o=>o?.visible)
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false
   for(const o of hide)o.visible=false
-  renderer.setRenderTarget(f.target);renderer.render(scene,lens);renderer.setRenderTarget(was);renderer.xr.enabled=xr
+  if(single)single(lens,f.vrTarget)
+  else{renderer.setRenderTarget(f.target);renderer.render(scene,lens);renderer.setRenderTarget(was)}
+  renderer.xr.enabled=xr
   for(const o of hide)o.visible=true
   renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=due
   sky.position.copy(cam.position)

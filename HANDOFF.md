@@ -2,7 +2,17 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: the station a story up, a light switch in the booth
+## Latest session — Iron Menace: smooth in the headset
+
+From the player: VR works in their Reverb G2 but is choppy. VR is not a priority for them; do not spend much on it. Measured with drawing stubbed out in headless Chromium: script time for a headset frame in the booth 45 ms to 17 ms (platform 22 to 13), the average with its outliers 400 ms to 19 ms, draw calls 1,690 to 853. Not yet measured on the real headset.
+
+- **The worst of it** was the operator's screen: 1280 by 720 points drawn and sent to the graphics card about every second frame, because some number in `hmiStamp` had moved. `panel.update(s,ui,every,may)` now does that five times a second (three in a headset, and only while it is looked at), at once when somebody works it. The flat game gains from this too.
+- **`engine/onepass.js`** (new) draws both eyes in one pass: every draw is two instances, the vertex shader's end moves each to its eye's half, `gl_ClipDistance` cuts at the middle. It extends the shaders on their way to WebGL while a headset is in use (`start`, `stop`) and only for targets marked `isXRRenderTarget`; three.js is unchanged. Without `WEBGL_clip_cull_distance` the old way, once per eye, is used. `single` draws the camera monitor with the same shaders, so that no material has to change programs. `cheaper` leaves out lamps that do not reach a surface and the finest stains.
+- **`engine/still.js`** (new) works out only the places of what moved (`refresh`, once per picture, in the flat game as well; `scene.matrixWorldAutoUpdate` is off). A new `renderer.render(scene, …)` elsewhere needs a `refresh(scene)` first if something was moved for it. `untangle` gives instanced meshes a twin of a material they share with single ones, because three.js otherwise looks up the other program at every change.
+- **`engine/lod.js` `smallest`**: in a headset, what covers less than a few points is not drawn, and things under 10 cm cast no shadow. People move in every second picture, farther ones in every third or fifth (`due` in `cast.js`).
+- **`engine/headset.js`**: the picture starts at 3.6 million points an eye instead of the headset's own size, and is remembered for the next visit (`dominator-vr-points`). The governor has two dials, `size` for the graphics card and `level` for the processor, and picks by measured times. The headset's rate comes from its first 27 pictures, left dark, where the browser does not say. `report()` is shown in Settings under **Headset picture** after a visit; ask the player for that line before tuning further.
+
+## Earlier session — Iron Menace: the station a story up, a light switch in the booth
 
 This supersedes the sections below wherever they give a height. From the player: the station and the maintenance track looked too low; the booth had far too much light (its reflections are fine and stay), so one normal overhead light and a switch by the door.
 

@@ -610,7 +610,12 @@ id('vrHelpClose').onclick=()=>id('vrHelp').close()
 id('vrPicture').onchange=e=>v.vr.setPicture(e.target.value)
 v.vr.use({frame,
  start(){vrButton.classList.remove('ready');vrButton.textContent='Leave VR';id('vrNote').hidden=false;id('tip').hidden=true;document.activeElement?.blur?.()},
- end(){releaseInputs();vrButton.textContent='VR headset';id('vrNote').hidden=true;ui.aim=null;last=performance.now();requestAnimationFrame(frame)}})
+ end(){lastVisit();releaseInputs();vrButton.textContent='VR headset';id('vrNote').hidden=true;ui.aim=null;last=performance.now();requestAnimationFrame(frame)}})
+// How it ran, under the picture's size in Settings.
+function lastVisit(){
+ const q=v.vr.report();if(!q)return
+ id('vrLast').hidden=false;id('vrLast').textContent=`Last time in the headset: ${q.fps} of ${q.of} pictures a second, ${q.wide} points wide for each eye. Each took the game ${q.script.toFixed(1)} ms${q.card?` and the graphics card ${q.card.toFixed(1)} ms`:''}.${q.level||q.size?` Cut back to keep up: picture ${q.size} of 3, detail ${q.level} of 3.`:''}`
+}
 const waiting=()=>document.querySelector('dialog[open]')
 addEventListener('keydown',e=>{
  if(!v.vr.on)return

@@ -110,9 +110,23 @@ export function makePanel(){
   cam.aspect=aspect;cam.position.set(cx,cy-(zoomed?0:d*.07),d);cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();painted=''
  }
  let stamp='',painted='',renderer
- function update(s,ui={}){
+ // A screen like this one refreshes a few times a second, and at once when
+ // somebody works it. every: milliseconds between two pictures; may: false
+ // when it has to wait (a headset's frame that has something else to do).
+ let shown='',asked='',drawn=-1e9
+ function screenOf(s,ui,page,every,may){
+  const now=performance.now(),d=s.desk,ask=JSON.stringify([page,ui.alarmOffset,ui.eventOffset,s.sel,d.power,s.estopText,[...(ui.pressed||[])]])
+  if(!may||ask===asked&&now-drawn<every)return
+  const next=hmiStamp(s,page,ui)+ask;asked=ask;if(next===shown)return
+  shown=next;drawn=now
+  drawHMI(tab.lcd.image.getContext('2d'),tab.lcd.image.width,tab.lcd.image.height,s,page,ui)
+  tab.lcd.needsUpdate=true;fresh++
+ }
+ let fresh=0
+ function update(s,ui={},every=200,may=true){
   const L=lamps(s,s.time),d=s.desk,page=ui.page||0
-  const next=JSON.stringify([L,[...(ui.pressed||[])],d.keys])+hmiStamp(s,page,ui)
+  screenOf(s,ui,page,every,may)
+  const next=JSON.stringify([L,[...(ui.pressed||[])],d.keys,fresh])
   if(next===stamp)return
   stamp=next
   ops.forEach((op,i)=>{
@@ -123,8 +137,6 @@ export function makePanel(){
    op.head.position.z=(id==='estop'?d.estop:down)?op.travel:0
   })
   tab.led.visible=d.power
-  drawHMI(tab.lcd.image.getContext('2d'),tab.lcd.image.width,tab.lcd.image.height,s,page,ui)
-  tab.lcd.needsUpdate=true
  }
  // Reflections follow the desk's own frame where it stands in the booth.
  function tilt(){frame.value.setFromMatrix4(root.matrixWorld);const e=frame.value.elements,n=Math.hypot(e[0],e[1],e[2])||1;frame.value.multiplyScalar(1/n).transpose()}

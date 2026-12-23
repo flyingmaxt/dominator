@@ -31,6 +31,7 @@ import {foliage} from '../../engine/foliage.js'
 import {switchRoom} from './cabinets.js'
 import {room} from './power.js'
 import {fuse} from '../../engine/lod.js'
+import {refresh,untangle} from '../../engine/still.js'
 import {everybody} from '../../engine/appearance.js'
 import {headset,headsetContext} from '../../engine/headset.js'
 import {makeWallPanel,panelAt,pressSpot} from './wallpanels.js'
@@ -91,18 +92,19 @@ export function view(canvas){
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0
  let quality=new URLSearchParams(location.search).get('quality')
  try{quality??=localStorage.getItem('dominator-graphics')}catch{}
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.1,1200)
+ const scene=new T.Scene();scene.matrixWorldAutoUpdate=false     // engine/still.js
+ const cam=new T.PerspectiveCamera(60,1,.1,1200)
  scene.background=new T.Color(0xb9d2e8);scene.fog=new T.FogExp2(0xc3d6e8,.0021)
  scene.environment=environment(renderer)
  const sun=new T.DirectionalLight(0xfff0dc,3.4);sun.castShadow=true;scene.add(sun,sun.target)
- sun.shadow.mapSize.set(2048,2048)
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.getFrustum().least=.1     // in a headset, smaller things cast none
  const fill=new T.HemisphereLight(0xcfe3ff,0x5f6a4c,.45);scene.add(fill)
  const sky=new T.Mesh(new T.SphereGeometry(700,48,24),skyMaterial());sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky)
  const post=pipeline(renderer,scene,cam,{quality})
  const world=new T.Group();scene.add(world)
  // The headset, when there is one: engine/headset.js. lod.level is how much
  // detail there is time for on whichever picture is being drawn.
- const vr=headset(renderer,scene),lod={get level(){return vr.on?Math.min(3,1+vr.level):post.level}}
+ const vr=headset(renderer,scene),lod={get level(){return vr.on?Math.min(3,1+vr.level):post.level},frame:0}
  // Changing graphics cards loses what was only ever drawn there.
  vr.use({restored(){scene.environment=environment(renderer);renderer.shadowMap.needsUpdate=true}})
 
@@ -1294,6 +1296,8 @@ export function view(canvas){
  // ---- The LOCKOUT switches and what hangs on them: lockgear.js.
  const locks=makeLockGear({world,M,canvasTex})
 
+ untangle(scene)
+
  // ---- Camera.
  const debugCam={free:null}
  const look={yaw:0,pitch:0,dist:1}
@@ -1390,7 +1394,7 @@ export function view(canvas){
  let adapt=1
  function draw(s,role,ui={}){
   resize()
-  const now=performance.now(),ms=now-last;last=now
+  const now=performance.now(),ms=now-last;last=now;lod.frame=vr.on?lod.frame+1:0
   const t=s.time
   camera(s,role)
   if(vr.on)vr.follow(cam,mode==='pov'&&!debugCam.free?seatQ:null)
@@ -1486,7 +1490,13 @@ export function view(canvas){
   // Cubbies: guests' bags.
   bags.forEach(m=>{m.visible=false})
   {const n=[0,0,0];for(const b of s.binItems){const r=b.row??0,k=n[r]++;if(k<8)bags[cubbySlots.findIndex((q,i)=>q.row===r&&i%8===k)].visible=true}}
-  panel.update(s,ui);if(!vr.on||vr.turn===1)cctv.update(s,vr.on?150+100*vr.level:0);locks.update(s,cam,ms)
+  // In a headset the slow jobs take turns, one to a picture: shadows, the
+  // monitor, the operator's screen (only while it is being looked at).
+  if(vr.on){
+   const near=mode==='booth'&&focus.copy(panel.mount.getWorldPosition(focus)).sub(cam.position).dot(cam.getWorldDirection(flatN))>.25*focus.length()
+   panel.update(s,ui,near?300:3000,vr.turn===2)
+  }else panel.update(s,ui)
+  if(!vr.on||vr.turn===1)cctv.update(s,vr.on?200+100*vr.level:0,vr.on?vr.single:null);locks.update(s,cam,ms)
   sky.position.copy(cam.position)
   const wide=mode==='offride'||mode==='follow'||mode==='hold'||mode==='lift'
   if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(p[0],Math.max(6,p[1]*.6),p[2]),62)}
@@ -1498,7 +1508,7 @@ export function view(canvas){
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=shadowDue
   // Buttons and engraving nobody could make out from here.
   for(const q of small)q.g.visible=cam.position.distanceTo(q.g.getWorldPosition(focus))<q.within
-  if(vr.on){vr.aim(cam,ui.aim?.text??'',sight(ui.aim?.kind));vr.render()}else post.render(ms,now/1000)
+  if(vr.on){vr.aim(cam,ui.aim?.text??'',sight(ui.aim?.kind));refresh(scene);vr.render()}else{refresh(scene);post.render(ms,now/1000)}
  }
  // Bags in the cubbies, one per stored item.
  const bags=cubbySlots.map((q,i)=>{

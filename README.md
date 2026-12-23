@@ -314,7 +314,7 @@ Iron Menace also runs in a PC headset (SteamVR, Chrome or Edge). Start SteamVR, 
 | V | change the view |
 | End | leave VR |
 
-If it is not sharp or not smooth enough, Settings has **Headset picture**. If nothing shows up, try the browsers' own [test page](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) first: when that does not work either, the browser, SteamVR or the headset's driver is the cause.
+If it is not sharp or not smooth enough, Settings has **Headset picture**; the line under it says how the last visit ran. If nothing shows up, try the browsers' own [test page](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) first: when that does not work either, the browser, SteamVR or the headset's driver is the cause.
 
 ### Posts
 

@@ -116,6 +116,25 @@ export function levelled(mesh,far,shade=far.length){
  return mesh
 }
 
+// While least is not 0, whatever would cover less than that of the view (its
+// radius over its distance from the eye) is not drawn at all: a point or so.
+// In a sun's shadow (frustum.least, metres) small things do not count either.
+// 0 puts three.js's own test back.
+const seen=T.Frustum.prototype.intersectsObject,from=new T.Vector3(),mid=new T.Vector3()
+let least=0
+function covers(o){
+ if(!seen.call(this,o))return false
+ // A body, or many of a kind: by the whole of it.
+ const s=o.boundingSphere===undefined?o.geometry.boundingSphere:o.boundingSphere;if(!s)return true
+ const r=s.radius*o.matrixWorld.getMaxScaleOnAxis()
+ if(this.least&&r<this.least)return false
+ return r>(this.least?.012:least)*mid.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(from)
+}
+export function smallest(k,camera){
+ least=k;if(!k){T.Frustum.prototype.intersectsObject=seen;return}
+ from.setFromMatrixPosition(camera.matrixWorld);T.Frustum.prototype.intersectsObject=covers
+}
+
 // Join the still meshes under a root that share a material and shadow flags.
 // Leaves alone anything marked keep, instanced, hidden, or with several
 // materials; deep=false joins only the root's own meshes,

@@ -5,6 +5,8 @@
 //
 // Written without a headset at hand and tested with a simulated one.
 import * as T from 'three'
+import {onePass} from './onepass.js'
+import {smallest} from './lod.js'
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),RAD=Math.PI/180
 
 // The browser only gives the headset smooth edges if the page's own drawing
@@ -21,13 +23,17 @@ export function headsetContext(canvas,options={}){
  return gl
 }
 
-// level 0 to 3: how far the picture has been cut back to keep up.
-const viewScale=[1,.86,.72,.6]
+// What the headset asks for by itself is more than most cards can fill (some
+// ten million points an eye on a Reverb G2). Adaptive starts with this many an
+// eye, or with what the last visit ended on, and goes down by these steps.
+const POINTS=3.6e6,steps=[1,.86,.74,.64],kept='dominator-vr-points'
+const keep=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}}
 export function headset(renderer,scene,{near=.05,far=1200}={}){
  const hooks={frame(){},start(){},end(){},restored(){}}
  const xr=renderer.xr,rig=new T.Group(),eyes=new T.PerspectiveCamera(60,1,near,far)
  rig.matrixAutoUpdate=false;rig.add(eyes)
- let session=null,on=false,tracked=false,turn=0,pose=null,scale=1,auto=true,level=0,heading=0
+ let session=null,on=false,tracked=false,turn=0,pose=null,scale=1,factor=1,auto=true,level=0,size=0,heading=0
+ const pair=onePass(renderer)
  // ---- The head: how it sits when "straight ahead" was last set.
  const centre={p:V(),yaw:0,set:false,at:0,off:0}
  const head=V(),headQ=new T.Quaternion(),ahead=V(),one=V(1,1,1)
@@ -49,7 +55,7 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
   // later somebody may just be bending down.
   centre.off=centre.set&&now-centre.at<9e4&&Math.abs(head.y-centre.p.y)>.4?centre.off||now:0
   if(!centre.set||centre.off&&now-centre.off>1500){if(!centre.set)centre.at=now;centre.p.copy(head);if(Math.hypot(ahead.x,ahead.z)>.2)centre.yaw=Math.atan2(-ahead.x,-ahead.z);centre.set=true;centre.off=0;card.yaw=0}
-  for(const v of pose.views)v.requestViewportScale?.(auto?viewScale[level]:1)
+  sized()
   return true
  }
  // cam: the ride's camera as it set it for the flat screen. Level, looking
@@ -131,17 +137,54 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
   put(label,0,-.036,.36,.0336)
  }
 
- // ---- Keeping up with the headset: a step back after two slow seconds, a
- // step forward again after half a minute with time to spare.
- let gap=11,last=0,slow=0,easy=0,began=0,ups=0
+ // ---- Keeping up with the headset. Two things can be cut back: the size of
+ // the picture (size, the graphics card's work) and what is in it (level, the
+ // processor's), each 0 to 3. Two slow seconds take one step on whichever is
+ // behind; half a minute with time to spare gives one back.
+ let gap=11,last=0,slow=0,easy=0,began=0,ups=0,want=1000/90,first=[],points=0,fps=0,script=0,card3d=0,rebuilt=0,asked=1
+ const timer={ext:null,q:null,busy:false,n:0}
  function pace(now){
   const d=now-last;last=now;if(!(d>0&&d<120)){gap=11;return}
-  gap=d;if(!auto||now-began<4000)return
-  const want=1000/(session.frameRate||90)
+  gap=d;fps+=(1000/d-fps)*(fps?.02:1);if(now-began<4000)return
   if(d>want*1.4){slow+=d;easy=0}else{slow=Math.max(0,slow-d*2);easy+=d}
-  if(slow>2000&&level<3){level++;slow=easy=0}
-  else if(easy>3e4&&level>0&&ups<3){level--;ups++;easy=0}
+  if(slow>2000){
+   slow=easy=0;const cpu=script/want,gpu=card3d/want
+   const picture=auto&&size<3&&(gpu?gpu>.7||cpu<.45:cpu<.6||level>2),content=level<3&&(cpu>.45||!picture)
+   if(picture)size++;if(content)level++
+   if(!picture&&!content&&auto&&size<3)size++
+  }else if(easy>3e4&&(level||size)&&ups<3){if(level)level--;else size--;ups++;easy=0}
  }
+ // The picture's size: by the headset's own means, or where the browser does
+ // not go along, with a new layer.
+ function sized(){
+  const k=auto?steps[size]:1,layer=session.renderState.baseLayer
+  for(const v of pose.views)v.requestViewportScale?.(k/(layer.size??1))
+  // A new size shows from the next picture on: wait before judging it.
+  if(asked!==k){asked=k;rebuilt=last}
+  if(!pair||k===(layer.size??1)||last-rebuilt<1500)return
+  rebuilt=last;const p=layer.getViewport(pose.views[0])
+  if(p.width<layer.framebufferWidth/2*(k/(layer.size??1)+.04)&&k<(layer.size??1))return
+  try{const next=new XRWebGLLayer(session,renderer.getContext(),{antialias:true,alpha:true,depth:true,stencil:false,framebufferScaleFactor:factor*k});next.size=k;session.updateRenderState({baseLayer:next})}catch{}
+ }
+ // How long the graphics card takes, now and then, where the browser tells.
+ function timed(run){
+  const gl=renderer.getContext(),t=timer
+  if(t.busy&&gl.getQueryParameter(t.q,gl.QUERY_RESULT_AVAILABLE)){t.busy=false;if(!gl.getParameter(t.ext.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(t.q,gl.QUERY_RESULT)/1e6;if(ms>0&&ms<200)card3d+=(ms-card3d)*(card3d?.15:1)}}
+  const go=t.ext&&!t.busy&&++t.n%10===0;if(go){t.q??=gl.createQuery();gl.beginQuery(t.ext.TIME_ELAPSED_EXT,t.q)}
+  const from=performance.now()
+  try{run()}finally{script+=(performance.now()-from-script)*.05;if(go){gl.endQuery(t.ext.TIME_ELAPSED_EXT);t.busy=true}}
+ }
+ // The headset's own rate, from a few pictures with nothing in them, where the
+ // browser does not say. True while that takes.
+ function rating(now){
+  if(session.frameRate>0){want=1000/session.frameRate;return false}
+  if(first.length>26)return false
+  first.push(now);if(first.length<=26)return true
+  const d=first.slice(6).map((t,i)=>t-first[i+5]).sort((x,y)=>x-y)[10],rate=[60,72,75,80,90,120,144].reduce((a,b)=>Math.abs(1000/b-d)<Math.abs(1000/a-d)?b:a)
+  want=1000/(d>25?90:rate);return false
+ }
+ // What the page can tell about the last visit.
+ const report=()=>fps?{fps:Math.round(fps),of:Math.round(1000/want),wide:points,script,card:card3d,size,level}:null
 
  // ---- In and out.
  function blank(){
@@ -152,7 +195,7 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
   renderer.resetState()
  }
  const canvas=renderer.domElement
- canvas.addEventListener('webglcontextrestored',()=>hooks.restored())
+ canvas.addEventListener('webglcontextrestored',()=>{pair?.lost();timer.q=null;timer.busy=false;hooks.restored()})
  // The browser has to draw on the card the headset hangs on. If it must change
  // over for that, everything on the card is lost and has to be made again.
  // three.js only asks once the session runs, when the headset is already
@@ -184,21 +227,39 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
  // The scene's shaders for the headset's picture, made beforehand: a first
  // frame that takes many seconds leaves the headset on a waiting screen.
  async function warm(cam){
-  const t=new T.WebGLRenderTarget(4,4),was=renderer.getRenderTarget();t.texture.colorSpace=T.SRGBColorSpace;t.isXRRenderTarget=true
+  pair?.start();const t=new T.WebGLRenderTarget(4,4),was=renderer.getRenderTarget();t.texture.colorSpace=T.SRGBColorSpace;t.isXRRenderTarget=true
   renderer.setRenderTarget(t);let done;try{done=renderer.compileAsync(scene,cam)}finally{renderer.setRenderTarget(was)}
   await done;t.dispose()
+ }
+ // The share of the headset's own picture size that comes to our number of points.
+ async function fitting(s){
+  try{
+   const gl=renderer.getContext();await gl.makeXRCompatible?.()
+   const full=new XRWebGLLayer(s,gl,{antialias:false,depth:false,stencil:false,alpha:false}),n=full.framebufferWidth/2*full.framebufferHeight
+   return Math.min(1,Math.max(.25,Math.sqrt((+keep(kept)||POINTS)/n)))
+  }catch{return 1}
+ }
+ // Remembered for the next visit: smaller if it had to be, bigger if the card
+ // was half asleep.
+ function stay(){
+  const l=session?.renderState.baseLayer;if(!l||!auto||performance.now()-began<2e4)return
+  const was=l.framebufferWidth/2*l.framebufferHeight/(l.size??1)**2,k=size?steps[size]**2:card3d&&card3d<want*.45&&fps>.93*1000/want?1.35:1
+  keep(kept,Math.round(Math.min(1.2e7,Math.max(1.2e6,was*k))))
  }
  async function enter(){
   if(session)return
   const s=await navigator.xr.requestSession('immersive-vr')
   session=s
   try{
-   tracked=false;xr.enabled=true;xr.setReferenceSpaceType('local');xr.setFramebufferScaleFactor(auto?1:scale);xr.setFoveation(0)
-   s.addEventListener('end',()=>{on=false;session=null;xr.enabled=false;pose=null;for(const q of [card,dot,label])q.m.visible=false;xr.setAnimationLoop(null);hooks.end()})
+   tracked=false;xr.enabled=true;xr.setReferenceSpaceType('local');xr.setFoveation(0)
+   factor=auto?await fitting(s):scale;xr.setFramebufferScaleFactor(factor)
+   s.addEventListener('end',()=>{try{stay()}catch{}pair?.stop();on=false;session=null;xr.enabled=false;pose=null;for(const q of [card,dot,label])q.m.visible=false;xr.setAnimationLoop(null);hooks.end()})
    await plainly(()=>xr.setSession(s))
    xr.getReferenceSpace().addEventListener?.('reset',recentre)
-   centre.set=false;lastEye.set(1e9,0,0);level=0;ups=slow=easy=0;began=last=performance.now();on=true
-   hooks.start();xr.setAnimationLoop((t,f)=>{const now=performance.now();pace(now);hooks.frame(now,f)})
+   s.updateRenderState({depthNear:near,depthFar:far})
+   centre.set=false;lastEye.set(1e9,0,0);level=size=0;ups=slow=easy=fps=script=card3d=rebuilt=0;asked=1;first=[];began=last=performance.now();on=true
+   timer.ext=renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2');pair?.start()
+   hooks.start();xr.setAnimationLoop((t,f)=>{const now=performance.now();if(rating(now)){last=began=now;blank();return}pace(now);timed(()=>hooks.frame(now,f))})
   }catch(e){s.end().catch(()=>{});throw e}
  }
  return {
@@ -206,7 +267,16 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
   use(h){Object.assign(hooks,h)},
   enter,ready,warm,begin,follow,aim,card,recentre,
   leave:()=>session?.end(),
-  render(){renderer.render(scene,eyes)},
+  render(){
+   const layer=session?.renderState.baseLayer;if(!layer)return
+   const p=layer.getViewport(pose.views[0]);points=Math.round(p.width)
+   if(!pair||pose.views.length!==2){renderer.render(scene,eyes);return}
+   eyes.matrixWorld.copy(local);smallest(.0013,eyes);try{pair.render(scene,local,pose,layer)}finally{smallest(0)}
+  },
+  // Another picture during the visit (a monitor's): same shaders, tone mapped
+  // and in display values already, for a target made with feed().
+  single:pair&&((camera,target,least=.016)=>{camera.updateMatrixWorld();smallest(least,camera);try{pair.single(scene,camera,target)}finally{smallest(0)}}),
+  report,
   get on(){return on},
   // Whether the headset has said where it is since it was started.
   get tracked(){return tracked},

@@ -42,6 +42,9 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
   f.root.visible=true;f.used=true
   return f
  }
+ // In a headset, where there is a picture every 11 ms, everybody moves in every
+ // second one, farther off in every third or fifth: some now, the others next.
+ const due=(f,id,d)=>{const n=post.frame,every=d<7?2:d<20?3:5;if(n&&f.moves===id&&(n+Math.abs(Math.round(id)))%every)return false;f.moves=id;return true}
  const lone=role=>{const f=new Person(role);world.add(f.root);return f}
  const crewFigs=station.crew.map((_,i)=>lone(crewVariant('crew')+i%2))
  const opFig=lone(crewVariant('crew')+1),maint=Math.max(crewVariant('maint'),crewVariant('maintenance'))
@@ -182,6 +185,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
  }
  function rider(p,x,k,seat,turned,own,tr,t,distance,visible,busy){
   const size=sizeOf(p),f=riderFig(p.id,seat,size),harness=own.harness
+  if(!due(f,p.id,distance)){f.root.visible=visible;return}
   dress(f,p.id,distance)
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const stuck=riding&&tr.stuckAt!=null&&t-tr.stuckAt>12,worry=stuck?tr.unease||0:0
@@ -446,8 +450,8 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
    for(const f of pool.values())f.used=false
    const place=(p,x,y,z,heading,o)=>{
     if(Math.hypot(x-cam.position.x,z-cam.position.z)>80)return
-    const f=fig(p.id,sizeOf(p))
-    dress(f,p.id,away(x,y,z));react(f,p,t,p.chat?.6:0)
+    const f=fig(p.id,sizeOf(p)),d=away(x,y,z);if(!due(f,p.id,d))return
+    dress(f,p.id,d);react(f,p,t,p.chat?.6:0)
     stand(f,p.id,x,y,z,heading,t,o)
    }
    for(const p of s.line?.people||[]){const q=queuePath.at(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
