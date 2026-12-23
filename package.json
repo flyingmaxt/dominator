@@ -8,6 +8,6 @@
   "type": "module",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node engine-tests.mjs && node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs && node day-tests.mjs && node career-tests.mjs && node possessed-tests.mjs && node iron-menace-tests.mjs && node iron-menace-crew-tests.mjs && node iron-menace-day-tests.mjs && node eltoro-tests.mjs && node hydra-tests.mjs && node hydra-screen-tests.mjs && node hydra-crew-tests.mjs"
+    "test": "node engine-tests.mjs && node verify.mjs && node program-tests.mjs && node flow-tests.mjs && node systems-tests.mjs && node people-tests.mjs && node day-tests.mjs && node career-tests.mjs && node possessed-tests.mjs && node iron-menace-tests.mjs && node iron-menace-crew-tests.mjs && node iron-menace-day-tests.mjs && node eltoro-tests.mjs && node jerseydevil-tests.mjs && node hydra-tests.mjs && node hydra-screen-tests.mjs && node hydra-crew-tests.mjs"
   }
 }

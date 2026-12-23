@@ -1,0 +1,106 @@
+// Jersey Devil Coaster by hand: the touch buttons of the screen's MANUAL and
+// TRANSFER pages, with the RIDE MODE key on MANUAL or TRANSFER and the ride
+// stopped. DOM-free; mixed into the ride like platform.js.
+//
+// The public picture of the panel shows the three positions of the key and
+// that none of the buttons under it are for manual moves, so they have to be on
+// the screen; how those pages are laid out and interlocked is an estimate
+// (REALISM.md). A button drives its stretch's tires as long as it is held.
+// The straight behind the station is the transfer table: with a train on it,
+// it slides to one of the two storage tracks, whose tires push the train into
+// the building.
+import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,onTable,chainStart,crestS,slope,g} from './track.js'
+import {station} from './platform.js'
+const jogs={brakesFwd:['brakes',1],brakesRev:['brakes',-1],turnFwd:['turn',1],turnRev:['turn',-1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
+const moves={toMain:0,toTrack1:1,toTrack2:2}
+export const manualNames={brakesFwd:'BRAKES FORWARD',brakesRev:'BRAKES REVERSE',turnFwd:'TURN FORWARD',turnRev:'TURN REVERSE',preFwd:'PRESTATION FORWARD',preRev:'PRESTATION REVERSE',stationFwd:'STATION FORWARD',stationRev:'STATION REVERSE',blockFwd:'BLOCK BRAKE FORWARD',liftFwd:'LIFT FORWARD',toMain:'TABLE TO MAIN TRACK',toTrack1:'TABLE TO TRACK 1',toTrack2:'TABLE TO TRACK 2',storeIn:'STORAGE TIRES IN',storeOut:'STORAGE TIRES OUT'}
+const parkBack=17.4                      // how far behind the table a stored train stands
+const setOf=t=>t.phase==='station'?'station':t.phase==='pre'?'pre':t.phase==='turn'?'turn':t.phase==='launch'?'lift':t.phase
+export const manualMethods={
+ get manualBlock(){const d=this.desk;return !d.power?'CONTROL POWER OFF':this.stopBlock||(d.mode==='auto'?'NOT IN MANUAL':this.run?'RIDE STILL RUNNING':this.trains.some(t=>['course','course2'].includes(t.phase))?'TRAIN ON THE COURSE':null)},
+ // The train that stands on the table, or on its way between table and track.
+ get tableTrain(){return this.trains.find(t=>!t.stored&&!t.back&&(t.lane>0||Math.abs(xAt(t.s)-onTable)<.35))||null},
+ get tableBlock(){
+  const d=this.desk
+  return this.manualBlock||(d.mode!=='transfer'?'NOT IN TRANSFER':null)||(this.trains.some(t=>t.back>.02&&t.back<parkBack-.02)?'TRAIN ACROSS THE TABLE':null)
+   ||(!this.tableTrain&&this.trains.some(t=>!t.lane&&!t.stored&&['station','pre','turn'].includes(t.phase)&&xAt(t.s)-half<table.x0&&xAt(t.s)+half>table.x1)?'TRAIN NOT ALL ON THE TABLE':null)
+ },
+ // A touch button pressed or let go.
+ manual(id,down=true){
+  if(!(id in manualNames))return false
+  if(!down){delete this.jog[id];return true}
+  this.touched={id:'screen',at:this.time};this.event('button')
+  const why=id in moves?this.tableBlock:id.startsWith('store')?this.manualBlock||(this.desk.mode!=='transfer'?'NOT IN TRANSFER':null)||(!this.table.at?'TABLE NOT AT A STORAGE TRACK':this.table.v?'TABLE MOVING':null):this.manualBlock
+  if(why)return this.refuse(manualNames[id]+' · '+why)
+  if(id==='blockFwd'&&!this.courseFree('course2',this.trainIn('block')))return this.refuse(manualNames[id]+' · COURSE 2 OCCUPIED')
+  if(id==='liftFwd'&&(!this.courseFree('course')||this.occupied('block')))return this.refuse(manualNames[id]+' · COURSE 1 OCCUPIED')
+  if(id==='liftFwd'&&this.liftFault)return this.refuse(manualNames[id]+' · '+this.liftFault)
+  if(id in moves){
+   const n=moves[id];if(this.table.to===n&&this.table.at===n)return false
+   if(n&&this.tableTrain&&this.trains.some(t=>t.stored===n))return this.refuse(manualNames[id]+' · TRACK '+n+' OCCUPIED')
+   this.table.to=n;this.table.locked=false;this.record(manualNames[id]);this.event('tableMove');return true
+  }
+  this.jog[id]=true;this.record(manualNames[id]);return true
+ },
+ // The table on its rails, and the storage tracks' own tires.
+ tableStep(dt){
+  const q=this.table,off=!!this.manualBlock||this.desk.mode!=='transfer'
+  if(off){q.v=0;if(this.manualBlock&&Object.keys(this.jog).length)this.jog={}}
+  const z=q.to?table.lanes[q.to-1]:0,on=this.tableTrain
+  if(!q.locked&&!off){
+   const d=z-q.z,v=Math.sign(d)*Math.min(table.speed,Math.sqrt(.3*Math.abs(d))+.01);q.v=Math.abs(d)<.004?0:v
+   if(q.v){q.z+=q.v*dt;q.at=null}else{q.z=z;q.at=q.to;q.locked=true;this.record('TABLE LOCKED · '+(q.to?'TRACK '+q.to:'MAIN TRACK'));this.event('tableLock')}
+   if(on)on.lane=q.z<1e-6?0:q.z
+   if(on&&q.at===0){on.lane=0}
+  }
+  for(const t of this.trains){
+   if(!t.lane)continue
+   let v=0
+   if(q.at&&Math.abs(t.lane-table.lanes[q.at-1])<.01&&!off)v=this.jog.storeIn?speeds.jog*1.4:this.jog.storeOut?-speeds.jog*1.4:0
+   t.v+=Math.max(-.8*dt,Math.min(.8*dt,v-t.v))
+   if(t.v||v){const b=(t.back||0)+t.v*dt;t.back=Math.max(0,Math.min(parkBack,b));if(b<=0||b>=parkBack){t.v=0;const s=b>0?q.at:0;if((t.stored||0)!==s){t.stored=s||null;this.record(s?'TRAIN '+(t.id+1)+' STORED · TRACK '+s:'TRAIN '+(t.id+1)+' ON TABLE');this.event('brakeClose')}}}
+  }
+ },
+ // By hand along the main track: from one stopping place to the next, never up
+ // to another train, never over an open table.
+ jogStep(t,dt){
+  if(this.desk.mode==='auto'||this.run||['course','course2'].includes(t.phase))return false
+  const set=setOf(t),ease=v=>{t.v+=Math.max(-.9*dt,Math.min(.9*dt,v-t.v))}
+  let v=0
+  if(!this.manualBlock)for(const [k,[q,dir]] of Object.entries(jogs))if(this.jog[k]&&(q===set||q==='station'&&set==='pre'&&dir>0&&xAt(t.s)+half>station.rear-1.4||q==='pre'&&set==='station'&&xAt(t.s)-half<station.rear||q==='turn'&&set==='pre'&&dir<0||q==='pre'&&set==='turn'&&t.s+half>L-14||q==='turn'&&set==='brakes'&&dir>0&&t.s+half>zones.brakes[1]-1.5||q==='lift'&&set==='station'&&xAt(t.s)+half>holds.station-.4))v=dir*speeds.jog*(q==='turn'||q==='block'?1.8:1)
+  const by=Math.sign(v)
+  if(v){
+   const o=this.ahead(t),b=this.behind(t)
+   if(by>0&&o.gap<.9||by<0&&b<.9)v=0
+   const x=xAt(t.s),open=!this.table.locked||this.table.at!==0
+   if(open&&(by>0&&x+half<=table.x1+.1&&x+half>table.x1-1.2||by<0&&x-half>=table.x0-.1&&x-half<table.x0+1.2))v=0
+   if(by<0&&t.phase==='brakes'&&t.s-half<zones.brakes[0]+.3)v=0
+   if(by>0&&t.phase==='station'&&x+half>=holds.station&&!this.jog.liftFwd)v=0
+   if(t.phase==='pre'&&this.desk.mode==='transfer'&&Math.abs(x-onTable)<.03){if(!t.onMark){t.onMark=true;this.record('TRAIN '+(t.id+1)+' ON TABLE')}v=t.v=0}
+   if(v)this.unknown=true
+  }else t.onMark=false
+  ease(v);if(!v&&Math.abs(t.v)<.02)t.v=0
+  t.s+=t.v*dt;if(t.s>=L)t.s-=L;if(t.s<0)t.s+=L
+  this.placePhase(t)
+  return true
+ },
+ behind(t){let d=1e9;for(const o of this.onTrack)if(o!==t)d=Math.min(d,wrap(t.s-o.s));return d-2*half},
+ // The step of the program a train takes up from where it stands.
+ placePhase(t){
+  const n=wrap(t.s+half),x=xAt(t.s)+half
+  let to=t.phase
+  if(t.phase==='launch'||t.phase==='lift'){if(t.s>crestS+1.2&&-g*slope(t.s)>.6){to='course';t.crestAt=this.time;this.event('crest')}else to=n>=chainStart+1.6?'lift':'launch'}
+  else if(t.phase==='block'){if(t.s>marks.block+1.4){to='course2'}}
+  else if(x>holds.station+.3&&x<40)to='launch'
+  else if(x>station.rear&&x<=holds.station+.3)to='station'
+  else if(x>holds.entry-3&&x<=station.rear)to='pre'
+  else if(t.s>marks.brakes+.4||x<=holds.entry-3&&x>-40)to='turn'
+  else to='brakes'
+  if(to===t.phase)return
+  if(to==='station'&&t.phase==='pre')return this.arrive(t)
+  if(to==='launch')this.afterDispatch(t)
+  t.phase=to;t.wait=false
+ },
+ // The key back on AUTO: the block logic takes every train where it stands.
+ findTrains(){for(const t of this.trains){t.wait=false;t.waiting=false};if(this.unknown){this.unknown=false;this.record('BLOCKS SET')}}
+}

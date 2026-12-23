@@ -2,7 +2,17 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — El Toro at Six Flags Great Adventure, the sixth ride
+## Latest session — Jersey Devil Coaster, the seventh ride (being built)
+
+From the player: "lets put off toro for now and build the jersey devil coaster"; the panel picture is public, the screen is that of Stunt Pilot; two 4K videos (front seat, off the ride). Standard as on Hydra and Iron Menace; **the track has to be smooth and the lift dead straight.** Done so far: the track and the whole simulation (`rides/jerseydevil/`, DOM-free, `node jerseydevil-tests.mjs`). Next: the 3D ride, page, sounds, career entry.
+
+- **Frame.** x along the station the way the train leaves (west), y up from the ground, z to a rider's right: **+z is unload (north), -z is load.** Zero is the middle of the station. `s` in meters along the rail; `sAt(x)`/`xAt(s)` convert.
+- **The trains never stop in the station.** Contacts beside the rail open the lap bars car by car between `release.from` and `release.to`; two trains share the platform. A train leaves by itself once every bar is locked and has been up, the operator has pressed OPERATOR ACKNOWLEDGE for it, and the lift is free; otherwise it stops at the end of the platform.
+
+## Parked — El Toro at Six Flags Great Adventure, the sixth ride
+
+**Fix first when it is taken up again (the player: "that lift is NOT straight", "idk why the track is so wobbly too"):** the curve in `rides/eltoro/survey.js` follows the noise of the laser scan. Lay the lift out exactly straight (one heading, no roll, one slope between the pull-up and the crest) and rebuild the rest as designed segments with a much stiffer fit, the way Jersey Devil's was made: plan and heights as piecewise smooth curvature, then a closed quintic spline through it, checked for kinks. After that: locking out, evacuation, opening and closing by checklist, the motor room's cabinets, panels out along the ride.
+
 
 From the player: the game is a theme park operator sim now, not just Dorney; "replicate the ride, track and all track elements incl sensors, drive tires, brakes, and the cable lift system with 100% accuracy, same standards as hydra"; the booth is at the front of the unload side, one ENABLE at the rear of the load side. Sources, measurements and every estimate are in REALISM.md. `index.html` lists the rides by park.
 

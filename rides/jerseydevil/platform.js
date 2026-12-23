@@ -1,0 +1,450 @@
+// Jersey Devil Coaster's platform: guests who step off and onto a train that
+// never stops, the attendants' checks beside the rolling cars and the
+// simulated crew. DOM-free; installed on the simulator by sim.js.
+//
+// From the player's two videos: the deck with the rail level in it, a yellow
+// stripe along both edges and the raised yellow curb on the unload side, the
+// load side to the riders' left with the guests behind a grey railing, the
+// exit through a gap in the right-hand railing and down a ramp along the
+// station, white bollards at the rear end, the green-and-red height stick, the
+// sign "Riders prepare to exit ride vehicle once your restraint has been
+// released", the attendant who lifts each bar at the rear of the unload side,
+// and the operator's booth, a small dark cabin past the middle of the load
+// side. The columns and both edges are solved from the videos and the 2025
+// aerial photograph to about 20 cm; the queue's way up, how the crew divides
+// the work and every timing but the speed of the train are game estimates.
+import {feed} from '../../engine/messages.js'
+import {noteConduct} from '../../engine/conduct.js'
+import {guestIssues,verify,proven,seatName} from './guests.js'
+import {CARS,P,carOffset,xAt,release,holds,half} from './track.js'
+import {stairs,onStairs,ramp,onRamp} from './stairs.js'
+
+export const station={
+ front:16.6,rear:-15.2,P,south:-5.3,north:3.55,
+ edge:{load:-.43,unload:.5},strip:.31,curb:.24,      // the slot the train runs in; the stripe; the curb's height over the deck
+ columns:[-13.9,-7.95,-2,3.95,9.9,15.85],columnZ:[3.4,-4.8],
+ roof:{x0:-15.7,x1:17,z0:-5.35,z1:4,eaves:3.75,ridge:5.35,ridgeZ:-.35},
+ rail:{load:-3,unload:3.25},
+ queueGap:[-11.5,-10.3],exitGap:[-12.9,-8.25],
+ exitDeck:{x0:-13.2,x1:-7.9,z1:5.75},
+ height:{x:-12.4,z:-2.92},sign:{x:-14.7,z:-1.9},
+ bollards:[[-14.85,-1.75],[-14.85,1.55],[16.2,-1.35],[16.2,1.3]],
+ booth:{x0:3.4,x1:5.8,z0:-4.1,z1:-2,floor:P,high:3.3,low:2.95,door:{z0:-3.75,z1:-2.85}},
+ console:{x:4.6,z:-2.88},
+ thumbsOut:true,
+ // Attendants. work: what each one does; home: where they stand between cars.
+ posts:{
+  loadCheck:{side:0,name:'LOAD CHECK',spot:{x:-4.6,z:-1.22},watch:-.9},
+  unload:{side:1,name:'UNLOAD',spot:{x:-13.4,z:1.22},watch:-2.2},
+  unloadCheck:{side:1,name:'UNLOAD CHECK',spot:{x:-2.4,z:1.22},watch:-2.4},
+  grouper:{side:0,name:'GROUPER',spot:{x:-9.75,z:-2.45},watch:-1.9}
+ },
+ crew:[{post:'loadCheck',jobs:['check']},{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check']},{post:'grouper',jobs:['group']}],
+ crewOfTwo:[{post:'loadCheck',jobs:['check','group']},{post:'unload',jobs:['open']}],
+ panels:{}
+}
+export const panelIds=[]
+// The head of the queue, at the opening in the load side's railing.
+export const entry=[-10.9,-3.5]
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const sway=(t,k)=>{const v=Math.sin(t*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
+export const seatX=(t,k)=>xAt(t.s)-(t.back||0)+carOffset(k)
+export {seatName}
+
+export function installPlatform(s){
+ Object.assign(s,{
+  lanes:[[]],walkers:[],binItems:[],lostFound:[],panels:{},
+  crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({post,jobs},i)=>{const {side,spot,watch}=station.posts[post];return {i,post,jobs,side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,player:false,t:0}}),
+  op:{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0},
+  playerCrew:-1,ai:{wait:0}
+ })
+}
+// Off the platform: through the gap in the unload side's railing and down the
+// ramp along the station to the path.
+export const exitRoute=()=>[[-10.6,3.3],[-9.4,4.75],ramp.top,ramp.foot,[13.1,5.4],[13.3,12],[16,24]]
+const decks=[[station.rear,station.front,station.south,station.north],[station.exitDeck.x0,station.exitDeck.x1,station.north-.05,station.exitDeck.z1]]
+export const inBooth=(x,z)=>{const b=station.booth;return x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1}
+export const onDeck=(x,z)=>decks.some(d=>x>=d[0]&&x<=d[1]&&z>=d[2]&&z<=d[3])
+export function levelAt(x,z){return onDeck(x,z)?P:onStairs(stairs.queue,x,z)??onStairs(stairs.crew,x,z)??onRamp(x,z)??0}
+function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
+export function stepWalk(p,dt,pace=1.15){
+ let left=pace*dt
+ while(left>0&&p.path?.length){
+  const q=p.path[0],d=dist(p,q)
+  if(d<1e-3){p.path.shift();continue}
+  p.heading=Math.atan2(q.x-p.x,q.z-p.z)
+  if(left<d){p.x+=(q.x-p.x)*left/d;p.z+=(q.z-p.z)*left/d;break}
+  p.x=q.x;p.z=q.z;left-=d;p.path.shift()
+ }
+ return !p.path?.length
+}
+export const platformMethods={
+ platformStep(dt){
+  this.line?.update(dt,null,1)
+  this.guestStep(dt)
+  for(const t of this.trains)this.seatStep(t,dt)
+  this.crossStep(dt)
+  this.crewStep(dt)
+  if(this.role!=='operator')this.operatorAI(dt)
+ },
+ // Trains in the station, the front one first.
+ get platformTrains(){return this.trains.filter(t=>t.phase==='station').sort((a,b)=>b.s-a.s)},
+ seatX,
+ // ---- One guest at a time goes through the opening, for the car that is just
+ // coming past: the grouper points at it.
+ get nextSeat(){
+  if(this.weatherHold||this.closed||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
+  for(const t of this.platformTrains)for(let k=0;k<CARS;k++){
+   const x=t.seats[k],X=seatX(t,k)
+   if(X<-12.1||X>-8.9||x.p||x.for!=null||x.out||x.dirty||x.lock||x.h>.3||!x.cycled)continue
+   return {t,k,x}
+  }
+  return null
+ },
+ groupStep(dt){
+  this.groupT=(this.groupT??0)+dt
+  if(!this.line||this.closed||this.groupT<.9)return
+  const c=this.crews.find(c=>c.jobs.includes('group'));if(c&&(c.action?.kind==='measure'||c.signal==='stop'))return
+  if(!this.line.ready(1)&&!(this.line.fast.length&&this.line.fast[0].d<=.01))return
+  const q=this.nextSeat;if(!q)return
+  const fast=this.line.fast.length&&this.line.fast[0].d<=.01&&(!this.line.ready(1)||(this.line.served1??0)%4===3)
+  this.line.served1=(this.line.served1??0)+1
+  const p=fast?(this.line.fastServed++,this.line.fast.shift()):this.line.take(1)[0]
+  this.stats.wait+=Math.max(0,this.line.clock-(p.joined??this.line.clock));this.stats.served++
+  const w={...p,x:entry[0]+(fast?.5:0),z:entry[1],heading:0,state:'board',train:q.t.id,seat:q.k,stage:0,joinedAt:this.time}
+  this.prepareGuest(w);this.groupT=0
+  // Nobody under the red of the stick, nobody with a cast, a bag or a drink in
+  // them gets as far as the train; the player at the post has to see it.
+  if(guestIssues[w.issue?.kind]?.lane){
+   const own=c?.player||this.playerCrew>=0&&this.attendants===2
+   if(!own){this.turnAway(w);return}
+  }
+  w.item=this.random()<.07?'phone':null;w.keepsItem=!!w.item
+  q.x.for=w.id;this.walkers.push(w)
+ },
+ // Walk up to a rolling car and step in.
+ boardStep(w,dt){
+  const t=this.trains[w.train],x=t.seats[w.seat],X=seatX(t,w.seat),pace=(w.assistance||w.issue?.kind==='slow'?.72:1.35)*Math.max(.9,Math.min(1.1,(w.pace??1.56)/1.56))
+  // Too late: the car is past where the bars are let go, or the train has left.
+  if(t.phase!=='station'||x.p||!x.lock&&X>release.to+.2||x.lock&&X>-3.2){
+   if(x.for===w.id)x.for=null
+   w.state='return';go(w,[[-8.9,-2.2],[entry[0],-2.6],[entry[0],entry[1]]]);return
+  }
+  const lead=Math.min(.7,t.v*.9)
+  const to=w.stage===0?{x:-10.7,z:-2.35}:w.stage===1?{x:X+lead+.12,z:-1.05}:{x:X+.06,z:-.42},d=dist(w,to),step=pace*dt*(w.stage===2?.62:1)+(w.stage===2?t.v*dt:0)
+  if(d>1e-6){w.heading=w.stage===2?0:Math.atan2(to.x-w.x,to.z-w.z);const k=Math.min(1,step/d);w.x+=(to.x-w.x)*k;w.z+=(to.z-w.z)*k}
+  if(d<step+.12){
+   if(w.stage<2){w.stage++;return}
+   if(x.h>.3)return
+   if(w.issue?.kind==='slow'&&!w.issue.done){w.issue.wait=(w.issue.wait??4.5)-dt;if(w.issue.wait>0)return;w.issue.done=true}
+   x.p=w;x.for=null;w.state='seated';w.sitT=0;this.walkers.splice(this.walkers.indexOf(w),1)
+  }
+ },
+ guestStep(dt){
+  this.groupStep(dt)
+  for(const w of [...this.walkers]){
+   const out=()=>this.walkers.splice(this.walkers.indexOf(w),1)
+   if(w.state==='board'){this.boardStep(w,dt);continue}
+   const arrived=stepWalk(w,dt,this.guestPace(w))
+   if(w.state==='return'&&arrived){out();this.line?.people.unshift({...w,state:undefined,d:0,v:0})}
+   else if((w.state==='leave'||w.state==='away')&&arrived)out()
+  }
+  for(const p of this.walkers)p.heading??=0
+ },
+ boardingNow(){return this.walkers.some(w=>w.state==='board')},
+ // ---- Restraints, car by car.
+ seatStep(t,dt){
+  const here=t.phase==='station'
+  for(let k=0;k<CARS;k++){
+   const x=t.seats[k],p=x.p,stop=this.stopOf(x),X=here?seatX(t,k):0
+   if(here){
+    const zone=X>=release.from&&X<=release.to&&this.desk.power&&!this.fault('contact')
+    // The contacts beside the rail open this car's valve; past them it is shut.
+    if(!x.released){
+     if(zone&&x.lock&&!x.stuck){x.lock=false;x.zoneAt=this.time;if(!x.passed){x.passed=true;x.cycled=false}this.event('unlock')}
+     else if(!zone&&!x.lock){x.lock=true;this.event('valve')}
+    }
+    if(x.stuck&&zone&&!x.stuck.at)x.stuck.at=this.time
+   }
+   let to=x.h
+   if(!x.lock){
+    if(p&&(p.state==='riding'||p.off)){if(x.lift||this.time-(x.zoneAt??this.time)>3.2)to=0}
+    else if(p){p.sitT+=dt;if(p.sitT>1.2)to=Math.max(x.h,stop-p.slack)}
+    else if(x.lift||this.time-(x.zoneAt??this.time)>3.6)to=0
+   }else if(here&&p?.state==='seated'&&!p.off&&!x.leak){p.sitT+=dt;if(p.sitT>1.2)to=Math.max(x.h,stop-p.slack)}
+   if(x.push>0){x.push-=dt;to=Math.max(to,stop)}
+   if(x.lock)to=Math.max(to,x.h)
+   x.h+=Math.max(-dt/.75,Math.min(dt/.62,to-x.h))
+   if(x.leak&&x.lock&&!(x.push>0)&&here&&X>release.to)x.h=Math.max(.77,x.h-.03*dt)
+   x.past=x.h>=verify-1e-6
+   if(here&&!x.lock&&!x.past&&x.h<.35)x.cycled=true
+   const f=this.fault('prox');x.sensed=x.lock&&x.past&&!(f&&f.train===t.id&&f.seat===k&&here)
+   // Riders get out to the right as soon as their bar is up.
+   if(here&&p&&!x.lock&&(p.state==='riding'||p.off)&&x.h<.3){
+    if(p.aidUntil>this.time)continue
+    p.standAt??=this.time+.2+this.random()*.9
+    if(this.time<p.standAt)continue
+    this.getOff(t,k,X)
+   }
+  }
+ },
+ getOff(t,k,X){
+  const x=t.seats[k],p=x.p,off=p.off;p.standAt=null
+  x.p=null;x.for=null;x.checks={};if(x.soiled){x.soiled=false;x.dirty=true}
+  p.state='leave';p.x=X+.05;p.z=.42;p.heading=0;if(p.rode&&(p.id*7919%100)<8)p.shaky=5
+  if(off==='all')p.keepsItem=false
+  else if(off){this.riderStats.removed++;if(guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+420;x.leak=null};feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:'Unload'})}
+  const a=Math.max(-14,Math.min(15,X+.25+.35*sway(p.id,4))),lane=1.35+.75*sway(p.id,5)
+  go(p,[[a,.95],[a+.2,lane],...(a>-7.5?[[-7.2,2.5]]:a<-12.4?[[-12,2.5]]:[]),...exitRoute()])
+  this.walkers.push(p)
+ },
+ // Everybody at their own pace; nobody through the one ahead of them.
+ guestPace(w){
+  let v=w.assistance?.85:1.22*Math.max(.86,Math.min(1.15,(w.pace??1.56)/1.56))
+  if(w.shaky>0&&w.state==='leave'){v*=.66;w.shaky-=1/20}
+  const q=w.path?.[0];if(!q)return v
+  const dx=q.x-w.x,dz=q.z-w.z,n=Math.hypot(dx,dz);if(n<.05)return v
+  for(const o of this.walkers){
+   if(o===w||o.state!==w.state||!o.path?.length)continue
+   const ax=o.x-w.x,az=o.z-w.z,d=Math.hypot(ax,az);if(d>.75||d<.01||(ax*dx+az*dz)<.72*d*n)continue
+   v=Math.min(v,Math.max(.3,1.6*(d-.32)))
+  }
+  return v
+ },
+ turnAway(w){
+  this.riderStats.removed++;w.state='away'
+  const bad=guestIssues[w.issue?.kind];feed(this,'At the opening · '+(bad?.lane?'guest '+bad.say+'; shown the way back.':'guest turned away.'),{who:'Load'})
+  // Back along the railing past the line and down the way they came.
+  go(w,[[-9.6,-3.35],[2.4,-3.35],[2.8,-4.4],[6.4,-4.4],[7,-3.6],[15.9,-3.6],stairs.queue.top,stairs.queue.foot,[27,-4.6]])
+  this.walkers.push(w)
+  if(!bad?.lane)noteConduct(this,'heightRefused','','attendant')
+ },
+ // ---- Somebody starts across the rail to the other side, though the banner
+ // over the load side says not to.
+ crossStep(dt){
+  const o=this.over
+  if(!o){
+   if(!this.issueRate||!this.stationOn)return
+   const w=this.walkers.find(w=>w.state==='board'&&w.issue?.kind==='cross'&&!w.issue.done&&w.stage===1)
+   if(!w)return
+   w.issue.done=true;w.state='over';const x=this.trains[w.train].seats[w.seat];if(x.for===w.id)x.for=null
+   go(w,[[-9.2,-.75]]);this.over={w,t:0};feed(this,'A guest walks up to the rail between two trains to cross to the other side. STOP.',{who:'Load'});this.event('deny');return
+  }
+  o.t+=dt
+  const still=!this.trains.some(t=>t.phase==='station'&&t.v>.02)
+  if(!o.stopped&&still){o.stopped=true;feed(this,'The train stands. The guest is walked back behind the railing.',{who:'Load'})}
+  if(!o.stopped&&o.t>.7)for(const c of this.crews)if(!c.side&&!c.player&&c.signal!=='stop'){c.action=null;this.thumb(c,'stop')}
+  if((o.stopped&&o.t>4||o.t>11)&&!o.back){o.back=true;o.w.state='return';go(o.w,[[-10.6,-2.2],[entry[0],entry[1]]])}
+  if(o.back&&!this.walkers.includes(o.w)){
+   if(!o.stopped)noteConduct(this,'slowStop','guest at the rail with a train rolling','operator')
+   for(const c of this.crews)if(!c.player&&c.signal==='stop'){c.signal=null;c.okAt=this.time}
+   this.over=null
+  }
+ },
+ // ---- After the ride and before it.
+ afterDispatch(t){
+  for(const x of t.seats)if(x.p)x.p.state='riding'
+  if(this.busySince!=null)this.stats.busyIntervals.push(this.time-this.busySince)
+  this.busySince=this.line&&this.line.people.length>=CARS*1.5?this.time:null
+  this.lastDispatch=this.time
+  if(!t.seats.some(x=>x.p)&&this.testCycles>0)this.testCycles--
+ },
+ freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.ack=false;t.told=null},
+ signalsReset(t){for(const c of this.crews)if(c.signal==='clear'&&(!t||c.signalTrain===t.id))c.signal=null},
+ get checkers(){return this.crews.filter(c=>c.jobs.includes('check'))},
+ allClear(t){return this.checkers.every(c=>t.clear?.[c.i])},
+ // What the operator cannot see on the screen but answers for.
+ dispatchChecks(t){
+  if(this.crews.some(c=>['stop','open','fist'].includes(c.signal)))noteConduct(this,'stopIgnored','','operator')
+  else if(!this.allClear(t))noteConduct(this,'noAllClear','','operator')
+  const loose=t.seats.some(x=>x.p?.item&&x.p.keepsItem)
+  if(loose)noteConduct(this,'missedLoose','',this.playerCrew>=0?'attendant':'operator')
+  if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
+  if(this.desk.bypass&&t.seats.some(x=>x.p))noteConduct(this,'bypassRiders','','operator')
+  for(const x of t.seats)if(x.p?.item&&x.p.keepsItem){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
+ },
+ // ---- Crew. They work beside the cars and walk along with them.
+ seatSpot(t,k,side){return {x:seatX(t,k)+.1,z:side?1.12:-1.05}},
+ crewStep(dt){
+  for(const c of this.crews){
+   c.t+=dt
+   if(c.path.length){stepWalk(c,dt,1.5);if(!c.path.length&&c.face!=null)c.heading=c.face}
+   const a=c.action
+   if(a){
+    const t=a.train!=null?this.trains[a.train]:null,was=a.t
+    if(t){const q=this.seatSpot(t,a.k,c.side);c.x+=Math.max(-1.6*dt,Math.min(1.6*dt,q.x-c.x));c.z+=Math.max(-1*dt,Math.min(1*dt,q.z-c.z));c.heading=c.side?Math.PI:0}
+    a.t+=dt
+    if(t&&(a.kind==='check'||a.kind==='open'))this.handsOn(c,a,was,t)
+    if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
+   }
+   if(!c.player)this.crewAI(c)
+  }
+ },
+ walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[[x,z]])},
+ crewAI(c){
+  if(c.action)return
+  this.findTask(c)
+  if(c.task){this.taskStep(c);return}
+  // Off with the signal once the booth has taken it or the train is gone.
+  if(c.signal==='clear'){const t=this.trains[c.signalTrain];if(!t||t.phase!=='station'||t.ack&&this.time-c.signalAt>1.2||this.time-c.signalAt>9&&this.checkNext(c))c.signal=null}
+  if(c.signal==='stop'){if(!this.over&&!c.stopFor)c.signal=null;else{this.stopStep(c);return}}
+  if(c.path.length&&!c.follow)return
+  c.follow=false
+  const at=station.posts[c.post],home=at.spot
+  if(c.jobs.includes('open')){
+   const q=this.openNext(c)
+   if(q){const s=this.seatSpot(q.t,q.k,c.side);if(dist(c,s)>.5){this.walk(c,s.x+.15,s.z,Math.PI);c.follow=true;return}c.path=[];c.action={kind:'open',train:q.t.id,k:q.k,t:0,len:1.35+.35*sway(this.time,q.k)};return}
+  }
+  if(c.jobs.includes('check')&&!(c.signal==='clear'&&this.time-c.signalAt<1.3)){
+   const q=this.checkNext(c)
+   if(q){
+    const s=this.seatSpot(q.t,q.k,c.side);if(c.signal==='clear')c.signal=null
+    if(dist(c,s)>.45){this.walk(c,s.x+q.t.v*.4,s.z,c.side?Math.PI:0);c.follow=true;return}
+    c.path=[];c.action={kind:'check',train:q.t.id,k:q.k,t:0,len:.95*(.8+.45*sway(this.time,q.k))};return
+   }
+   const t=this.platformTrains.find(t=>!t.clear[c.i]&&t.seats.every((x,k)=>x.checks[c.i]))
+   if(t&&c.signal==null){t.clear[c.i]=true;c.signalTrain=t.id;c.face=null;this.thumb(c,'clear');return}
+  }
+  if(c.signal==='clear')return
+  if(c.jobs.includes('group')&&c.jobs.length===1&&this.walkers.some(w=>w.state==='board'&&w.stage===0)&&!c.path.length)c.heading=-1.2
+  if(dist(c,home)>.35)this.walk(c,home.x,home.z,at.watch)
+ },
+ // The next bar to lift: the car that has just come under the contacts.
+ openNext(c){for(const t of [...this.platformTrains].reverse())for(let k=0;k<CARS;k++){const x=t.seats[k],X=seatX(t,k);if(!x.lock&&!x.lift&&X>release.from&&X<release.to-1.5&&!(x.p?.state==='seated'))return {t,k}}return null},
+ // The next bar to check, in the order the cars come; the one across the rail
+ // follows the first.
+ checkNext(c){
+  const second=c.side&&this.checkers.length>1
+  for(const t of this.platformTrains){
+   for(let k=0;k<CARS;k++){
+    const x=t.seats[k],X=seatX(t,k)
+    if(x.checks[c.i]&&!(x.h<verify&&x.lock))continue
+    if(X<release.to+.15||second&&!Object.keys(x.checks).length&&X<-1)break
+    if(x.for!=null||!x.lock||x.p&&x.p.sitT<1.6)break
+    return {t,k}
+   }
+  }
+  return null
+ },
+ thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
+ // Both hands on the bar: a check pushes it down and pulls at it, a lift brings
+ // it up over the rider's head.
+ handsOn(c,a,was,t){
+  const x=t.seats[a.k],u=a.t/a.len,hump=(b,e)=>u<b||u>e?0:Math.sin((u-b)/(e-b)*Math.PI)
+  if(a.kind==='open'){if(u>=.28&&!x.lift){x.lift=true;this.event('lift')}return}
+  x.pull=hump(.12,.95)
+  if(was<=0){a.from=x.h;x.push=x.h<.5?1.1:.5;this.event('tug')}
+  if(u>=1)x.pull=0
+ },
+ finishAction(c,a){
+  if(this.finishTask(c,a)||a.train==null)return
+  const t=this.trains[a.train],x=t.seats[a.k],p=x.p
+  if(a.kind!=='check'||t.phase!=='station')return
+  this.creepSeen(c,t,a.k,a.from)
+  const off=this.settleSeat(c,t,a.k)
+  if(off==='again'){if(!c.player)c.action={kind:'check',train:t.id,k:a.k,t:0,len:1.3};return}
+  if(off){if(!c.player)c.task={kind:'off',train:t.id,k:a.k,id:p.id};return}
+  if(!x.lock)return
+  if(x.h<verify&&!x.leak){if(!c.player&&(a.tries??0)<4)c.action={kind:'check',train:t.id,k:a.k,t:0,len:1,tries:(a.tries??0)+1};else if(c.player)this.tell(seatName(a.k)+' · the bar is still short. Push it again.');return}
+  if(!x.cycled){if(!c.task&&!c.player)c.task={kind:'cycle',train:t.id,k:a.k};else if(c.player)this.tell(seatName(a.k)+' · it has not been up since the last ride, so the screen keeps it yellow. Signal the booth to stop and open it (O).');return}
+  x.checks[c.i]=true;this.event('check')
+  if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.barText(x):'empty, bar down')+'.')
+ },
+ barText(x){const d=x.h-verify;return d<.04?'bar just far enough down':d<.14?'bar down':'bar snug'},
+ // ---- Player attendant: the check on the load side.
+ attendantAction(kind,k,train){
+  const c=this.crews[this.playerCrew];if(!c||c.action)return false
+  const t=this.trains[train??this.platformTrains[0]?.id]
+  if(kind==='check'){
+   if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
+   if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its valve open. Check it once it is past them.');return false}
+   c.path=[];c.action={kind,train:t.id,k,t:0,len:1.05};return true
+  }
+  if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
+  if(kind==='measure'){
+   const w=this.walkers.find(w=>w.id===k&&w.state==='board'&&w.stage<2);if(!w||dist(c,w)>1.7)return false
+   c.action={kind,id:k,t:0,len:1.2};return true
+  }
+  return false
+ },
+ signal(kind){
+  const c=this.crews[this.playerCrew];if(!c)return
+  const near=this.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x,d:dist(c,this.seatSpot(t,k,c.side))}))).sort((a,b)=>a.d-b.d)[0]
+  if(kind==='clear'){
+   if(c.signal==='stop'||c.signal==='open'||c.signal==='fist'){c.okAt=this.time;c.signal=null;this.thumb(c,'clear');c.signalTrain=this.platformTrains[0]?.id??0;return}
+   const t=this.platformTrains.find(t=>!t.clear[c.i]);if(!t)return
+   if(t.seats.some(x=>!x.checks[c.i])&&!t.early){t.early=true;noteConduct(this,'prematureClear','','attendant')}
+   t.clear[c.i]=true;c.signalTrain=t.id
+  }
+  if(kind==='open'||kind==='fist'){
+   if(!near||near.d>1.3){this.tell('Stand beside the car first, so the booth can see which one you mean.');return}
+   c.row=near.k;c.rowTrain=near.t.id
+   if(kind==='fist'&&!near.x.released)this.tell('No fist on a normal lock: it is for a bar that was opened again.')
+   if(kind==='open'&&near.x.p?.issue?.found&&guestIssues[near.x.p.issue.kind]?.off)near.x.p.off=true
+  }
+  this.thumb(c,kind)
+ },
+ // Weather hold: whoever has just sat down gets off again, then the empty
+ // trains keep rolling until the last riders are home.
+ clearPlatform(){
+  const t=this.platformTrains.find(t=>t.seats.some(x=>x.p?.state==='seated'&&!x.p.off))
+  if(t){
+   if(this.stationOn){this.press('stationStop');return true}
+   if(t.v<.01){this.screenSeat(t.id,'all','release');this.ai.wait=1}
+   return true
+  }
+  if(this.trains.some(t=>t.seats.some(x=>x.p)))return false
+  if(this.stationOn&&!this.trains.some(t=>['launch','turn'].includes(t.phase)))this.press('stationStop')
+  return !this.stationOn&&!this.platformTrains.some(t=>t.seats.some(x=>x.released))
+ },
+ // ---- Simulated operator.
+ operatorAI(dt){
+  const ai=this.ai,d=this.desk
+  ai.wait-=dt;if(ai.wait>0)return
+  ai.wait=.35+this.random()*.4
+  // The E-STOP only for somebody at the rail with a train rolling.
+  const front=this.platformTrains[0]
+  if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
+  if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
+  if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
+  if(!d.prosafe){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
+  if(d.lockout){this.turn('lockout',false);return}
+  if(!d.power){if(!this.shutdown)this.turn('power',true);return}
+  if(this.latched){this.press('estopReset');ai.wait=1.2;return}
+  if(this.activeFaults.some(f=>f.needsTech&&f.stop))return
+  if(this.alarms.length){this.press('ack');return}
+  if(d.mode!=='auto'){this.turn('mode','auto');return}
+  if(d.bypass){this.turn('bypass',false);return}
+  if(!d.enable){this.turn('enable',true);return}
+  if(!this.run){if(!this.stopping&&!this.startBlock&&(!this.closed||this.weatherHold||this.trains.some(t=>t.phase!=='station'&&t.phase!=='pre'&&!t.back&&!t.lane)))this.press('rideStart');return}
+  if(!this.liftOn){if(!this.liftFault)this.press('liftStart');ai.wait=1;return}
+  // The end of the day: every train where it can stay, then the ride stops.
+  if(this.closed&&!this.weatherHold){
+   if(this.stationOn&&this.trains.every(t=>['station','pre'].includes(t.phase)||['turn','brakes','block'].includes(t.phase)&&!t.v))this.press('stationStop')
+   else if(!this.stationOn&&this.trains.every(t=>!t.v))this.press('rideStop')
+   return
+  }
+  if(this.weatherHold&&this.clearPlatform())return
+  // A bar at an attendant's open hand; shut again on the fist.
+  const ask=this.crews.find(c=>c.signal==='open'),fist=this.crews.find(c=>c.signal==='fist'),q=ask||fist
+  if(q){
+   if(this.time-(q.signalAt??0)<.9){ai.wait=.3;return}
+   if(this.stationOn){this.press('stationStop');return}
+   if(this.trains[q.rowTrain]?.v>.01)return
+   const x=this.trains[q.rowTrain].seats[q.row]
+   if(ask)this.screenSeat(q.rowTrain,q.row,'release');else if(x.past&&x.cycled)this.screenSeat(q.rowTrain,q.row,'lock');else return
+   ai.wait=1;return
+  }
+  // Bars that are down again over empty seats need nobody's fist.
+  const open=this.platformTrains.find(t=>t.seats.some(x=>x.released))
+  if(open&&!this.crews.some(c=>['off','cycle','stuck'].includes(c.task?.kind)&&c.task.train===open.id)){
+   const k=open.seats.findIndex(x=>x.released&&!x.p&&x.past&&x.cycled);if(k>=0){this.screenSeat(open.id,k,'lock');ai.wait=.25;return}
+  }
+  if(!this.stationOn){
+   if(open||this.over||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return
+   if(this.weatherHold&&!this.trains.some(t=>t.seats.some(x=>x.p)))return
+   if(!this.stationBlock)this.press('stationStart');ai.wait=.8;return
+  }
+  if(front&&!front.ack&&this.ackReady(front)&&this.allClear(front)){this.press('opAck');ai.wait=.4}
+ }
+}

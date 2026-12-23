@@ -1,0 +1,409 @@
+// Jersey Devil Coaster: the ride and its control system. DOM-free; the
+// platform's guests and crew are mixed in from platform.js.
+//
+// The operator's panel is the public picture of it (Irvine Ondrey Engineering
+// for Rocky Mountain Construction), control by control: CONTROL POWER, RIDE
+// MODE, BYPASS MODE and OPERATOR ENABLE keys, PROSAFE KEY, LOCKOUT, the touch
+// screen with ACKNOWLEDGE under it, EMERGENCY STOP RESET / EMERGENCY STOP,
+// RIDE, LIFT and STATION START / STOP, and OPERATOR ACKNOWLEDGE. There is no
+// dispatch button: the trains roll through the station without stopping, and
+// go on up the lift by themselves. What OPERATOR ACKNOWLEDGE stands for, the
+// interlocks and the order of things are a reconstruction from the panel, the
+// sister ride's screen and the videos, not the ride's program (REALISM.md):
+// here the operator confirms, once for every train, that the platform has
+// shown its all clear; a train without that stops at the end of the platform.
+import {record} from '../../engine/messages.js'
+import {noteConduct} from '../../engine/conduct.js'
+import {L,CARS,P,marks,zones,blocks,carS,carOffset,half,wrap,xAt,sAt,holds,gap,speeds,g,slope,drag,crestS,chainStart,chainEnd,sensors,tires,brakes,frame,release} from './track.js'
+import {installPlatform,platformMethods,station,panelIds,seatX} from './platform.js'
+import {guestMethods,emptyStop,proven,seatName} from './guests.js'
+import {faultMethods} from './faults.js'
+import {manualMethods} from './manual.js'
+import {installDuty,dutyMethods} from './duty.js'
+export {station,panelIds}
+export const windLimit=35        // mph, no train sent above (estimate)
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const coast=t=>-g*slope(t.s)-drag.roll-drag.air*t.v*t.v
+// The part of the lap a train covers, tail to nose, against a stretch of it.
+const over=(t,a,b)=>[0,L,-L].some(o=>t.s+half+o>a+1e-3&&t.s-half+o<b-1e-3)
+const running=new Set(['launch','lift','course','course2','block','brakes','turn'])
+const keyNames={power:'CONTROL POWER',mode:'RIDE MODE',bypass:'BYPASS MODE',enable:'OPERATOR ENABLE'}
+
+export class JerseyDevil{
+ constructor({role='operator',faultRate=0,issueRate=0,testCycles=0,attendants=4,seed}={}){
+  this.role=role;this.faultRate=faultRate;this.issueRate=issueRate;this.testCycles=testCycles;this.attendants=attendants
+  this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
+  this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
+  this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
+  this.seedValue=(seed??(Math.random()*4294967296))>>>0
+  this.desk={power:true,mode:'auto',bypass:false,enable:true,prosafe:true,lockout:false,estop:false,screen:'operations',keys:{power:true,mode:true,bypass:false,enable:true}}
+  this.latched=false;this.run=false;this.stopping=null;this.liftOn=false;this.stationOn=false;this.warnAt=null
+  this.faults=[];this.alarms=[]
+  this.lastDispatch=-1e9;this.stepDt=0
+  this.chainV=0;this.chainRun=0                      // speed of the chain and how far it has run
+  this.air=this.airBase=this.airTarget=104
+  this.gremlins={};this.screenBack=0
+  this.jog={};this.unknown=false
+  this.table={at:0,to:0,z:0,v:0,locked:true}          // the transfer table: 0 on the main track, 1 and 2 at the storage tracks
+  this.dropped=[];this.over=null;this.notice=null
+  const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
+  this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},ack:false}))
+  this.opened=true;this.closed=false;this.shutdown=false
+  installPlatform(this);installDuty(this)
+  this.handover(role)
+ }
+ random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
+ event(name){this.events.push(name)}
+ emptySeats(){return Array.from({length:CARS},()=>({p:null,h:emptyStop,lock:true,past:true,sensed:true,cycled:true,checks:{},passed:false,lift:false,released:false,bypass:false,for:null}))}
+ // ---- Trains and blocks.
+ get stationTrain(){return this.platformTrains[0]||null}
+ get onTrack(){return this.trains.filter(t=>!t.lane&&!t.back)}
+ blockOf(id){return blocks.find(b=>b.id===id)}
+ occupied(id){const b=this.blockOf(id);return this.onTrack.some(t=>over(t,b.from,b.to))}
+ trainIn(id){const b=this.blockOf(id);return this.onTrack.find(t=>over(t,b.from,b.to))||null}
+ // The train ahead of t on the lap, and the space between its tail and t's nose.
+ ahead(t){let best=null,d=1e9;for(const o of this.onTrack)if(o!==t){const q=wrap(o.s-t.s);if(q<d){d=q;best=o}}return best?{t:best,gap:d-2*half}:{t:null,gap:1e9}}
+ handover(role){
+  Object.assign(this.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0})
+  this.role=role;this.playerCrew=role==='attendant'?0:-1
+  this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;if(c.player){c.task=null;c.path=[];c.signal=null}})
+  this.ai.wait=0
+ }
+ get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over}
+ get changeSafe(){return this.postFree}
+ get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.trains.some(t=>t.seats.some(x=>x.p))&&!this.trains.some(t=>Math.abs(t.v)>.01))}
+ get activeFaults(){return this.faults.filter(f=>f.active)}
+ // ---- What the PLC senses; the screen shows only this. A switch sees the
+ // flag under each car.
+ onFlag(s){return this.onTrack.some(t=>carS(t.s).some(c=>Math.abs(wrap(c-s+L/2)-L/2)<.3))}
+ get sensed(){
+  const f=this.fault('block')
+  return {
+   blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
+   made:Object.fromEntries(sensors.map(p=>{const on=this.onFlag(p.s);return [p.id,{A:f?.part===p.id&&f.side==='A'?!on:on,B:f?.part===p.id&&f.side==='B'?!on:on}]})),
+   seats:this.stationTrain?this.stationTrain.seats.map(x=>this.seatState(x)):null,
+   train:this.stationTrain?.id??null,ack:!!this.stationTrain?.ack,
+   course:this.courseTime,lastCourse:this.lastCourse,chain:this.chainV,station:this.stationOn,lift:this.liftOn,run:this.run,
+   wind:this.sharedWind??8,air:this.air,mode:this.desk.mode,table:this.table,stored:[1,2].map(n=>this.trains.some(t=>t.stored===n)),prosafe:this.desk.prosafe
+  }
+ }
+ // Yellow, red, green or white, as the legend of the screen has it.
+ seatState(x){return x.bypass?'bypassed':x.sensed&&x.cycled?'locked':!x.cycled&&x.lock?'needs':x.lock&&x.past&&!x.cycled?'needs':'unlocked'}
+ get courseTime(){const t=this.trains.find(t=>t.phase==='course'||t.phase==='course2'||t.phase==='block'&&t.v);return t?.crestAt!=null?this.time-t.crestAt:null}
+ // What turns: a tire runs while a train is on it or on its way to it.
+ tireV(q){
+  const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-q.s+L/2)-L/2)<.8))
+  if(t&&!['lift','course','course2'].includes(t.phase))return t.v
+  if(!this.run||this.latched||this.estopIn)return 0
+  if(q.set==='station'||q.set==='pre')return this.stationOn&&this.warnAt==null?speeds.creep:0
+  if(q.set==='launch')return this.liftOn&&this.trains.some(t=>t.phase==='launch')?speeds.launch:0
+  if(q.set==='turn')return this.trains.some(t=>t.phase==='turn')?speeds.turn:0
+  return this.trains.some(t=>t.phase===q.set)?speeds.brakes:0
+ }
+ brakeShut(b){const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
+ get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe}
+ get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':'PROSAFE KEY OUT'}
+ get stopBlock(){return this.estopIn?this.desk.estop?'EMERGENCY STOP':this.estopWhere:this.latched?'EMERGENCY STOP RESET NEEDED':null}
+ // ---- Why a train would not leave the platform, and what each start waits for.
+ get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||null}
+ get liftBlock(){return !this.liftOn?'LIFT STOPPED':this.liftFault||(this.occupied('lift')&&!this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)||(this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)}
+ restraintsProven(t){return t.seats.every(proven)}
+ ackReady(t){return !!t&&!t.ack&&this.restraintsProven(t)&&!t.seats.some(x=>x.released||x.for!=null)&&!this.desk.estop&&!this.latched}
+ // What holds the front train at the end of the platform.
+ inhibitsOf(t){
+  const out=[],d=this.desk
+  if(!d.power)out.push('CONTROL POWER OFF')
+  if(this.estopIn)out.push(this.stopBlock);else if(this.latched)out.push('EMERGENCY STOP RESET NEEDED')
+  if(!d.enable)out.push('OPERATOR ENABLE OFF')
+  if(this.activeFaults.some(f=>f.stop))out.push(this.activeFaults.find(f=>f.stop).text)
+  if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE STOPPED')
+  if(!this.stationOn)out.push('STATION STOPPED')
+  if(!t){out.push('NO TRAIN IN STATION');return out}
+  const n=t.seats.filter(x=>!x.bypass&&!x.sensed).length,m=t.seats.filter(x=>!x.bypass&&x.sensed&&!x.cycled).length
+  if(n)out.push(n+' LAP BAR'+(n>1?'S':'')+' NOT LOCKED')
+  if(m)out.push(m+' LAP BAR'+(m>1?'S':'')+' NEED TO OPEN')
+  if(t.seats.some(x=>x.released))out.push('LAP BAR RELEASED FROM SCREEN')
+  if(!t.ack)out.push('OPERATOR ACKNOWLEDGE')
+  const lb=this.liftBlock;if(lb)out.push(lb)
+  if((this.sharedWind??0)>windLimit)out.push('HIGH WIND')
+  return out
+ }
+ get inhibits(){return this.inhibitsOf(this.stationTrain)}
+ get startBlock(){const d=this.desk;return this.stopBlock||(!d.enable?'OPERATOR ENABLE OFF':null)||(d.mode!=='auto'?'NOT IN AUTO':null)||(this.activeFaults.find(f=>f.stop)?.text)||(this.alarms.length?'ACKNOWLEDGE NEEDED':null)||(this.unknown?'TRAIN POSITION UNKNOWN':null)||(this.table.at!==0||!this.table.locked?'TRANSFER TABLE NOT HOME':null)||(this.air<85?'LOW AIR':null)}
+ get stationBlock(){return this.stopBlock||(!this.run?'RIDE NOT STARTED':null)||(this.stopping?'RIDE STOPPING':null)||(this.trains.some(t=>t.phase==='station'&&t.seats.some(x=>x.released))?'LAP BAR RELEASED FROM SCREEN':null)}
+ // Lamps: a start button flashes while it can be pressed and is steady while
+ // what it starts runs; a stop button is lit while it holds its part still.
+ get lamps(){
+  if(!this.desk.power)return {}
+  const st=this.stationTrain,auto=this.desk.mode==='auto'
+  return {
+   estopReset:this.latched?this.estopIn?'on':'flash':'off',estop:this.desk.estop?'on':'off',
+   rideStart:this.run?'on':!this.startBlock?'flash':'off',rideStop:!this.run||this.stopping?this.stopping?'flash':'on':'off',
+   liftStart:this.liftOn?'on':this.run&&auto&&!this.liftFault?'flash':'off',liftStop:this.liftOn?'off':'on',
+   stationStart:this.stationOn?'on':!this.stationBlock?'flash':'off',stationStop:this.stationOn?'off':'on',
+   opAck:st?.ack?'on':this.ackReady(st)?'flash':'off',ack:this.alarms.length?'flash':'off',
+   buzzer:this.warnAt!=null||this.alarms.length>0&&this.time-(this.alarmAt??-9)<4
+  }
+ }
+ get ackLate(){const t=this.stationTrain;return !!t&&this.ackReady(t)&&this.nose(t)>holds.station-1.5}
+ nose(t){return xAt(t.s)+half}
+ // ---- The panel.
+ press(id){
+  const d=this.desk;this.touched={id,at:this.time}
+  if(id==='estop'){
+   if(d.estop){d.estop=false;this.record('EMERGENCY STOP PULLED OUT');this.event('button');return true}
+   d.estop=true;this.halt('EMERGENCY STOP',true);return true
+  }
+  this.event('button')
+  if(!d.power)return this.refuse('CONTROL POWER OFF')
+  switch(id){
+   case 'estopReset':
+    if(this.estopIn)return this.refuse('RESET REFUSED · '+this.stopBlock)
+    if(!this.latched)return false
+    this.latched=false;this.record('EMERGENCY STOP RESET');return true
+   case 'ack':return this.acknowledge()
+   case 'rideStart':return this.rideStart()
+   case 'rideStop':return this.rideStop('RIDE STOP')
+   case 'liftStart':return this.liftStart()
+   case 'liftStop':if(!this.liftOn)return false;this.liftOn=false;this.record('LIFT STOP');this.event('liftStop');return true
+   case 'stationStart':return this.stationStart()
+   case 'stationStop':return this.stationStop('STATION STOP')
+   case 'opAck':return this.operatorAck()
+  }
+  return false
+ }
+ turn(id,value){
+  const d=this.desk;this.touched={id,at:this.time}
+  if(id==='mode'){
+   const order=['manual','auto','transfer'],to=value??order[(order.indexOf(d.mode)+1)%3];if(to===d.mode)return false
+   d.mode=to;this.event('keyTurn');this.jog={};this.record('RIDE MODE '+to.toUpperCase())
+   if(to!=='auto'&&this.run)this.rideStop('MODE CHANGED')
+   if(to==='auto')this.findTrains()
+   return true
+  }
+  if(id==='lockout'){
+   d.lockout=value??!d.lockout;this.event('keyTurn')
+   if(d.lockout)this.halt('LOCKOUT · DRIVES OFF',true);else this.record('LOCKOUT OFF')
+   return true
+  }
+  // The trapped key: out of the panel it opens the gates to the track, and
+  // nothing moves until it is back.
+  if(id==='prosafe'){
+   const to=value??!d.prosafe;if(to===d.prosafe)return false
+   if(to&&this.keyAway)return this.refuse('PROSAFE KEY IS OUT WITH MAINTENANCE')
+   d.prosafe=to;this.event(to?'keyIn':'keyOut')
+   if(!to)this.halt('PROSAFE KEY OUT',true);else this.record('PROSAFE KEY IN')
+   return true
+  }
+  if(!(id in keyNames))return false
+  const to=value??!d[id];if(to===d[id])return false
+  d[id]=to;this.event('keyTurn');this.record(keyNames[id]+(to?' ON':' OFF'),id==='bypass'&&to)
+  if(id==='power'&&!to){this.halt('CONTROL POWER OFF',true);this.jog={}}
+  if(id==='enable'&&!to&&this.run)this.rideStop('OPERATOR ENABLE OFF')
+  if(id==='bypass'&&!to)for(const t of this.trains)for(const x of t.seats)x.bypass=false
+  return true
+ }
+ refuse(text){this.denied++;this.record(text);this.event('deny');return false}
+ record(text,alarm=false){record(this,text,alarm)}
+ alarm(text){if(!this.alarms.includes(text))this.alarms.push(text);this.alarmAt=this.time;this.record(text,true);this.event('alarm')}
+ acknowledge(){
+  const had=this.alarms.length;this.alarms.length=0;let reset=0
+  for(const f of this.faults)if(f.active&&!f.cause()&&!f.needsTech){f.active=false;reset++}
+  this.faults=this.faults.filter(f=>f.active)
+  if(had||reset)this.record('ACKNOWLEDGE'+(reset?' · '+reset+' CLEARED':''))
+  return !!(had||reset)
+ }
+ rideStart(){
+  if(this.run&&!this.stopping)return false
+  const why=this.startBlock;if(why)return this.refuse('RIDE START REFUSED · '+why)
+  this.run=true;this.stopping=null;this.record('RIDE START');this.event('rideStart');return true
+ }
+ rideStop(text){if(!this.run||this.stopping)return false;this.stopping={text,at:this.time};if(this.stationOn){this.stationOn=false;this.warnAt=null}this.record(text+' · TRAINS RUN TO THEIR BRAKES');this.event('stationHalt');return true}
+ liftStart(){
+  if(this.liftOn)return false
+  const why=this.stopBlock||(!this.run?'RIDE NOT STARTED':null)||this.liftFault;if(why)return this.refuse('LIFT START REFUSED · '+why)
+  this.liftOn=true;this.record('LIFT START');this.event('liftStart');return true
+ }
+ // The buzzer sounds before the station moves off.
+ stationStart(){
+  if(this.stationOn)return false
+  const why=this.stationBlock;if(why)return this.refuse('STATION START REFUSED · '+why)
+  if(this.crews.some(c=>c.signal==='stop'||c.signal==='open'||c.signal==='fist'))noteConduct(this,'stopIgnored','station started','operator')
+  this.stationOn=true;this.warnAt=this.time;this.record('STATION START');this.event('stationWarn');return true
+ }
+ stationStop(text){if(!this.stationOn)return false;this.stationOn=false;this.warnAt=null;this.record(text);this.event('stationHalt');return true}
+ operatorAck(){
+  const t=this.stationTrain
+  if(!t)return this.refuse('NO TRAIN IN STATION')
+  if(t.ack)return false
+  if(!this.ackReady(t)){const n=t.seats.filter(x=>!proven(x)).length;return this.refuse('NOT TAKEN · '+(n?n+' LAP BAR'+(n>1?'S':'')+' NOT READY':this.stopBlock||'LAP BAR RELEASED FROM SCREEN'))}
+  t.ack=true;this.record('OPERATOR ACKNOWLEDGE · TRAIN '+(t.id+1));this.event('ack');this.dispatchChecks(t);return true
+ }
+ // Everything stops where it is: brakes shut, tires and chain stop. Nothing on
+ // the course can stop a train: it runs on to the next brakes.
+ halt(text,latch){
+  if(latch)this.latched=true
+  this.run=false;this.stopping=null;this.liftOn=false;this.stationOn=false;this.warnAt=null
+  if(this.history[0]?.message!==text)this.record(text,true)
+  this.event('halt')
+ }
+ // ---- One bar from the screen, with the station standing.
+ screenSeat(train,k,what){
+  const t=this.trains[train],x=k==='all'?t:t?.seats[k]
+  if(!x||t.phase!=='station')return this.refuse('NO TRAIN IN STATION')
+  this.touched={id:'screen',at:this.time}
+  if(k==='all')return this.screenAll(t,what)
+  if(what==='bypass'){
+   if(!this.desk.bypass)return this.refuse('BYPASS MODE KEY IS OFF')
+   if(x.p)return this.refuse(seatName(k).toUpperCase()+' · BYPASS REFUSED, SEAT OCCUPIED')
+   x.bypass=!x.bypass;this.record(seatName(k).toUpperCase()+(x.bypass?' BYPASSED':' BYPASS OFF'),x.bypass);return true
+  }
+  if(what==='release'){
+   if(this.stationOn||t.v>.01)return this.refuse('RELEASE REFUSED · STOP THE STATION FIRST')
+   if(x.released)return false
+   if(!this.crews.some(c=>c.signal==='open'&&c.rowTrain===train&&c.row===k))noteConduct(this,'releaseNoSignal',seatName(k),'operator')
+   x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};t.clear={};t.ack=false
+   this.record(seatName(k).toUpperCase()+' LAP BAR RELEASED');this.event('unlock');return true
+  }
+  if(!x.released)return false
+  if(!this.crews.some(c=>c.signal==='fist')&&x.p)noteConduct(this,'lockNoSignal',seatName(k),'operator')
+  x.released=false;x.lock=true;this.record(seatName(k).toUpperCase()+' LAP BAR LOCKED');this.event('valve')
+  for(const c of this.crews)if(c.signal==='fist')c.signal=null
+  return true
+ }
+ // Every bar of the train at once: the platform is cleared for the weather.
+ screenAll(t,what){
+  if(this.stationOn||t.v>.01)return this.refuse('RELEASE REFUSED · STOP THE STATION FIRST')
+  if(what==='release'){
+   for(const x of t.seats){x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};if(x.p)x.p.off??='all'}
+   t.clear={};t.ack=false;this.record('TRAIN '+(t.id+1)+' · ALL LAP BARS RELEASED');this.event('unlock');return true
+  }
+  if(what!=='lock')return false
+  const open=t.seats.filter(x=>x.released);if(!open.length)return false
+  for(const x of open){x.released=false;x.lock=true}
+  this.record('TRAIN '+(t.id+1)+' · ALL LAP BARS LOCKED');this.event('valve');return true
+ }
+ // ---- Every tick.
+ tick(dt){
+  this.time+=dt;this.stepDt=dt
+  this.updateDay?.()
+  this.faultStep(dt);this.serviceStep(dt)
+  this.air=this.airBase*(1+Math.sin(this.time*.21)*.02)
+  if(this.warnAt!=null&&this.time-this.warnAt>1.6)this.warnAt=null
+  const want=this.liftOn&&this.run&&!this.estopIn?this.trains.some(t=>['launch','lift'].includes(t.phase))||(this.stationTrain?.ack&&this.nose(this.stationTrain)>holds.station-4)?speeds.lift:.75:0
+  this.chainV+=clamp(want-this.chainV,-1.4*dt,.9*dt);this.chainRun+=this.chainV*dt
+  this.tableStep?.(dt)
+  // Front to back, so that a train sees where the one ahead has gone.
+  for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
+  for(const t of this.trains)this.unrest(t)
+  if(this.stopping&&!this.trains.some(t=>running.has(t.phase)&&(t.v>.01||['lift','launch'].includes(t.phase)&&this.liftOn&&!t.held))){this.record('RIDE STOPPED · '+this.stopping.text);this.run=false;this.liftOn=false;this.stopping=null;this.event('rideStopped')}
+  this.platformStep(dt);this.logStep();this.operatorStep(dt)
+ }
+ // How long riders have stood somewhere on the way.
+ unrest(t){
+  if(t.v<.05&&t.phase!=='station'&&!t.lane&&t.seats.some(x=>x.p)){t.stuckAt??=this.time;t.unease=clamp((this.time-t.stuckAt-14)/90,0,1)}else{t.stuckAt=null;t.unease=0}
+ }
+ courseFree(id,self){const b=this.blockOf(id);return !this.onTrack.some(t=>t!==self&&over(t,b.from,b.to)&&!(id==='course'&&t.phase==='lift'))}
+ trainStep(t,dt){
+  const go=this.run&&!this.latched&&!this.estopIn,toward=(to,a)=>{t.v+=clamp(to-t.v,-a*dt,a*dt)}
+  const stopAt=(mark,vmax,up,down)=>{const left=mark-t.s;if(left<-.05){toward(0,down*1.6);return !t.v}const to=Math.min(vmax,Math.sqrt(Math.max(0,1.6*down*left)));toward(to,to>t.v?up:t.v>vmax?down*1.6:down*1.2);if(left<Math.max(.02,t.v*dt)&&t.v<.35){t.s=mark;t.v=0;return true}return false}
+  if(this.jogStep(t,dt))return
+  t.braking=false
+  switch(t.phase){
+   // On the station's tires, a slow walk; held at the end of the platform until
+   // everything is in order, and never closer than the gap to the one ahead.
+   case 'station':{
+    const move=go&&this.stationOn&&this.warnAt==null,a=this.ahead(t),front=a.t?.phase!=='station'||a.gap>60,left=holds.station-this.nose(t)
+    if(front&&move&&left<.35){
+     const why=this.inhibitsOf(t)
+     if(!why.length){this.send(t);break}
+     if(!t.waiting){t.waiting=true;t.waitAt=this.time;this.record('TRAIN WAITING AT END OF PLATFORM · '+why[0]);this.event('hold')}
+    }
+    const room=a.t&&(!front||a.t.phase==='launch')?a.gap-gap:1e9
+    const v=move&&left>.03&&room>0?Math.min(speeds.creep,Math.sqrt(2*.3*Math.max(0,Math.min(left,room)))+.02):0
+    toward(v,v<t.v?.55:.3)
+    break
+   }
+   case 'launch':{
+    if(!go||!this.liftOn){toward(0,1);break}
+    toward(speeds.launch,.55)
+    if(t.s+half>=chainStart+1.6){t.phase='lift';this.event('catch')}
+    break
+   }
+   // On the chain. Short of the top it waits while the course is not clear.
+   case 'lift':{
+    const n=t.s+half,hold=(!this.courseFree('course')||this.occupied('block'))&&n>crestS-9&&n<crestS-1
+    if(!go||!this.liftOn||hold){toward(0,2.2);if(hold&&!t.held){t.held=true;this.record('TRAIN HELD ON LIFT · COURSE OCCUPIED')}if(!t.v&&!t.lie){t.lie=true;this.event('rollback')}break}
+    t.held=t.lie=false
+    const want=t.s>crestS-6?speeds.top:speeds.lift
+    toward(Math.min(want,this.chainV+.05),.7)
+    // Over the top its own weight takes it off the chain.
+    if(t.s>crestS+1.2&&-g*slope(t.s)>.6){t.phase='course';t.crestAt=this.time;this.event('crest')}
+    break
+   }
+   case 'course':case 'course2':
+    t.v=Math.max(.6,t.v+coast(t)*dt)
+    if(t.phase==='course'&&t.s+half>=zones.block[0]){t.phase='block';this.event('trim')}
+    if(t.phase==='course2'&&t.s+half>=zones.brakes[0]){t.phase='brakes';this.lastCourse=this.time-t.crestAt;t.crestAt=null;this.event('return')}
+    break
+   // The block brake: slowed on its way through, or stopped there while the
+   // second half is not clear.
+   case 'block':{
+    const free=go&&!this.stopping&&this.courseFree('course2',t)&&!this.occupied('brakes')&&!this.fault('blockBrake')
+    if(!free||t.wait){
+     t.braking=t.v>.1
+     if(stopAt(marks.block,speeds.blockOut,.4,3.4)&&!t.wait){t.wait=true;t.heldAt=this.time;this.record('TRAIN HELD ON BLOCK BRAKE');this.event('brakeClose')}
+     if(t.wait&&free&&this.time-t.heldAt>.8){t.wait=false;this.event('brakeOpen')}
+     break
+    }
+    if(t.v>speeds.blockOut){t.braking=true;toward(speeds.blockOut,2.3)}else toward(speeds.blockOut*.8,.9)
+    if(t.s-half>=zones.block[1]||t.s>zones.block[1]&&slope(t.s)<-.12)t.phase='course2'
+    break
+   }
+   case 'brakes':{
+    const a=this.ahead(t),free=go&&!this.stopping&&!this.brakesHold(a)
+    if(!free||t.wait){
+     t.braking=t.v>.1
+     if(stopAt(marks.brakes,speeds.brakes,.4,4.2)&&!t.wait){t.wait=true;t.heldAt=this.time;this.event('brakeClose')}
+     if(t.wait&&free&&this.time-t.heldAt>.6){t.wait=false;t.phase='turn';this.event('brakeOpen')}
+     break
+    }
+    if(t.v>speeds.brakes){t.braking=true;toward(speeds.brakes,4)}else toward(speeds.turn,.8)
+    if(t.s+half>zones.brakes[1])t.phase='turn'
+    break
+   }
+   // Round the turn on the tires and up to the platform's rear end.
+   case 'turn':{
+    if(!go){toward(0,1.6);break}
+    // Behind the one ahead, should that have stopped in the way.
+    const a=this.ahead(t),room=Math.max(0,a.gap-1.6);if(!room){toward(0,1.6);break}
+    const left=marks.entry-t.s,v=Math.min(Math.sqrt(1.4*room)+(a.t?.v||0)*.8,left>9?speeds.turn:Math.max(speeds.pre*Math.min(1,.35+left/6),.1))
+    if(stopAt(marks.entry,v,.7,.8)){t.phase='pre';this.event('prestation')}
+    break
+   }
+   // Behind the platform; in as soon as the one ahead has made room.
+   case 'pre':{
+    const a=this.ahead(t),x=this.nose(t),move=go&&this.stationOn&&this.warnAt==null&&(a.gap>gap+.15||x>holds.entry+.2&&a.gap>gap)
+    toward(move?speeds.creep:0,.4)
+    if(x>station.rear)this.arrive(t)
+    break
+   }
+  }
+  t.s+=t.v*dt
+  if(t.s>=L){t.s-=L}
+ }
+ arrive(t){
+  t.phase='station';t.waiting=false;this.freshSeats(t);this.rideAftermath(t);this.record('TRAIN '+(t.id+1)+' IN STATION');this.event('arrive')
+  if(t.dispatchedAt>0){this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n)}
+ }
+ // The way round to the platform is free once the train there has moved up.
+ brakesHold(a){const t=a.t;if(!t)return false;if(['turn','pre'].includes(t.phase))return true;return t.phase==='station'&&xAt(t.s)-half<-24}
+ send(t){
+  t.phase='launch';t.dispatchedAt=this.time;t.waiting=false
+  if(this.lastDispatch>0)this.lastInterval=this.time-this.lastDispatch
+  this.dispatches++;this.firstDispatch??=this.time
+  if(t.seats.some(x=>x.p?.item&&x.p.keepsItem)||this.crews.some(c=>['stop','open','fist'].includes(c.signal)))this.dispatchChecks(t)
+  this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
+ }
+}
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dutyMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
