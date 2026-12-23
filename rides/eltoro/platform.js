@@ -43,7 +43,7 @@ export const station={
  // Attendants: each their half of a side. The one at the rear of the load
  // side has the ENABLE.
  posts:{
-  rearLoad:{side:0,name:'REAR LOAD',box:{x:-9.55,z:2.2},spot:{x:-9.42,z:1.72},face:1.85,watch:1.77,hand:'R',enable:true},
+  rearLoad:{side:0,name:'REAR LOAD',at:{x:-9.55,z:2.2},spot:{x:-9.42,z:1.72},face:1.85,watch:1.77,hand:'R',enable:true},
   frontUnload:{side:1,name:'FRONT UNLOAD',spot:{x:6.7,z:-2.72},face:0,watch:-.7},
   frontLoad:{side:0,name:'FRONT LOAD',spot:{x:9.05,z:1.72},face:2.9,watch:2.65},
   rearUnload:{side:1,name:'REAR UNLOAD',spot:{x:-6.6,z:-2.72},face:.4,watch:1.5}
@@ -52,6 +52,8 @@ export const station={
  crewOfTwo:[{post:'rearLoad',rows:Array.from({length:ROWS},(_,r)=>r)},{post:'frontUnload',rows:Array.from({length:ROWS},(_,r)=>r)}]
 }
 export const panelIds=['rearLoad']
+// What engine/cast.js looks up while somebody holds an ENABLE.
+station.panels=Object.fromEntries(panelIds.map(id=>[id,station.posts[id]]))
 // The head of the queue, inside the opening at the rear of the load side.
 export const entry=[-14.6,4.95]
 export const laneDepth=4                  // guests waiting behind a gate: this train's two and the next one's
@@ -344,7 +346,7 @@ export const platformMethods={
   }
   // Opened again, and nobody (any more) to let out: whoever stands nearest the
   // booth shows the fist.
-  if(this.reopenedAt!=null&&st&&!st.v&&!this.locked&&this.time-Math.max(this.reopenedAt,...this.crews.map(c=>c.signalAt??0))>4&&this.crews.every(c=>!c.signal&&!c.task)&&!st.seats.some(x=>x.p?.off)&&!this.walkers.some(w=>w.state==='leave'&&w.z>-1.05)){
+  if(this.reopenedAt!=null&&st&&!st.v&&!this.locked&&this.time-Math.max(this.reopenedAt,...this.crews.map(c=>c.signalAt??0))>4&&this.crews.every(c=>!c.signal&&!c.task)&&!st.seats.some(x=>x.p?.off)&&!this.walkers.some(w=>w.state==='leave'&&w.x<station.front&&w.z>-1.05)){
    const c=this.crews.filter(c=>!c.player&&!c.action).sort((a,b)=>b.x-a.x)[0];if(c){c.row??=c.own[0];this.thumb(c,'fist')}
   }
   // The fist is down as soon as the valves are shut.
@@ -532,7 +534,7 @@ export const platformMethods={
   if(this.weatherHold&&!this.locked)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
   if(!this.locked){
    if(this.reopenedAt!=null)return                  // waits for the fist
-   const off=!riders&&!this.walkers.some(w=>w.state==='leave'&&w.z>-clearZ)&&st.seats.every(x=>!x.dirty&&!x.stuck)
+   const off=!riders&&!this.walkers.some(w=>w.state==='leave'&&w.x<station.front&&w.z>-clearZ)&&st.seats.every(x=>!x.dirty&&!x.stuck)
    const free=this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r)&&(st.boarded?.[r]??0)<SEATS)
    const board=off&&free&&!this.weatherHold&&!this.closed&&!this.evac&&!this.visit
    if(board&&d.gates==='close'){turn('gates','open');ai.wait=1;return}

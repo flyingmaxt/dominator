@@ -10,7 +10,8 @@ export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='
  // An afternoon shift inherits guests already walking from the midway.
  if(hour>10&&crowd>0)for(let n=0;n<1600;n++)s.line.update(.1,null,1)
  s.updateDay=()=>updateDay(s)
- // It takes over a train standing open at the platform.
- if(!testCycles){s.locked=false;for(const x of s.trains[0].seats)x.lock=false;s.trains[0].unlocked=true}
+ // It takes over a running ride with a train standing open at the platform; in
+ // the morning AUTO START is still to be pressed.
+ if(!testCycles){s.run=hour>=11;s.locked=false;for(const x of s.trains[0].seats)x.lock=false;s.trains[0].unlocked=true}
  return s
 }
