@@ -177,7 +177,7 @@ export const guestMethods={
   say(nameOf(k)+' · '+(kind==='big'?q.see+' however hard it is pushed':q.see)+'. '+(c.player?'Signal the booth to open the row: open and close your hand (O).':'The attendant signals the booth to open row '+(rowOf(k)+1)+'.'))
   return true
  },
- stowItem(p){this.binItems.push({id:p.id,item:p.item,row:p.lane??0,owner:p.id});p.item=null;p.keepsItem=false;p.binned=true},
+ stowItem(p){this.binItems.push({id:p.id,item:p.item,row:p.lane??0,owner:p.id,train:this.stationTrain?.id});p.item=null;p.keepsItem=false;p.binned=true},
  tell(text){this.notice={text,at:this.time}},
  // ---- Crew tasks, a stage at a time.
  // off: walk a guest off a locked train. stuck: show the booth the row whose

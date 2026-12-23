@@ -118,8 +118,9 @@ export const carS=s=>Array.from({length:CARS},(_,r)=>s+rowOffset(r))
 export const carBox={back:-.62,front:.36,side:1.24,shins:.72},girth=.22
 export const beforeRow=r=>.66          // where somebody stands in front of a row, from its middle
 // Speeds in m/s, from the video: 11 m out of the station in 8.8 s, about 21 s
-// on the chain, over the top at a walk, the brake run as above.
-export const speeds={chain:3.2,launch:1.35,tyre:1.75,creep:1.3,station:1.5,jog:.5,liftJog:.3}
+// on the chain, over the top at a walk, the brake run as above. Into the station
+// the cubbies, one car length apart, go by every .89 s: 2.05 m/s.
+export const speeds={chain:3.2,launch:1.35,tyre:1.75,creep:1.3,station:2.05,jog:.5,liftJog:.3}
 export const g=9.81
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS
 export const drag={roll:.1,air:.8e-3}  // 52 mph at the foot of the drop, 58 s round to the brakes (53 published, about 50 s in the video)

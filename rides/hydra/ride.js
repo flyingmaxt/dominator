@@ -13,7 +13,7 @@ export const hydra=addRide({
  // The simulated crew's pace with a full line, in seconds per dispatch,
  // measured (hydra-tests.mjs). The published 1,245 riders an hour would be a
  // dispatch about every 93 s.
- targetInterval:95,
+ targetInterval:112,
  minHeight:54,
  page:'Hydra.html'
 })

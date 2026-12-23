@@ -77,8 +77,8 @@ export function makePanel(){
  const mount=new T.Group(),root=new T.Group();mount.add(root)
  const map=texture(W*4,H*4,face)
  const plate=mesh(root,new T.PlaneGeometry(W,H),new T.MeshStandardMaterial({map,roughness:.6,metalness:0,alphaTest:.5}),0,0,0)
- // The desk they are screwed to: light grey sheet steel.
- const steel=new T.MeshStandardMaterial({color:0xc4c6c8,roughness:.5,metalness:.35})
+ // The desk they are screwed to: grey sheet steel.
+ const steel=new T.MeshStandardMaterial({color:0x9b9ea0,roughness:.62,metalness:.2})
  const sheet=pad(root,steel,0,0,-8.9,W+2*margin.x,H+2*margin.y,16,3);sheet.userData.fixed=true
  const screw=new T.CylinderGeometry(2.6,2.8,1.4,12).rotateX(Math.PI/2),dull=new T.MeshStandardMaterial({color:0x9a9da0,roughness:.4,metalness:.7})
  for(const [u,v] of [[.012,.02],[.232,.02],[.012,.5],[.012,.985],[.25,.81],[.735,.81],[.5,.985],[.76,.02],[.988,.02],[.76,.5],[.988,.5],[.76,.985],[.988,.985]])mesh(root,screw,dull,X(u),Y(v),.6)

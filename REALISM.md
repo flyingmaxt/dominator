@@ -409,6 +409,68 @@ Buttons, the refused-command buzzer, the alarm, the air gates, an attendant's tu
 
 Surveyed heights and supports of the course, station interior dimensions, the real queue route, the exit passage and stairs, the HMI's real pages, a playable exit attendant, multiplayer, Iron Menace's real evacuation plan, and evacuations out on the course.
 
+## Hydra the Revenge: what is measured and what is assumed
+
+**Sources.** The player supplied a numbered photograph of the operator panel, a photograph of the crew at the rear of the station, three of the trains, one of the green mushroom button and a 1440p front-row video (Coliwood Studios, 2022, video ID `6I0SS1mSHps`). The player works at the park; what they said about the booth, the enables, the gates and the panels counts as fact. The ground and most of the track's heights come from the public laser scan [USGS 3DEP](https://www.usgs.gov/3d-elevation-program), work unit `PA_Northcentral_B5_2019`; the plan of the track, station, paths and buildings from [OpenStreetMap](https://www.openstreetmap.org/copyright) and Overture Maps (ODbL). Public thumbnails of ride videos (`-muJqfvclKk`, `PoasJvQ5BSI`) helped with the trains and the station's outside.
+
+### Published figures
+
+| | Published | Here |
+| --- | --- | --- |
+| Length | 3,198 ft ([RCDB](https://rcdb.com/2528.htm)) | 953 m (3,127 ft) along the rails, 2.2% short; kept as measured |
+| Height, drop | 95 ft, 105 ft | crest 28.3 m over the station's ground, foot of the drop 2.1 m below it: 30.4 m, 100 ft along the rails |
+| Top speed | 53 mph | 52 mph |
+| Inversions | 7 | 7, in the order [Ultimate Rollercoaster](https://www.ultimaterollercoaster.com/coasters/hydra-the-revenge) gives them |
+| Trains | two of eight rows of four | the same |
+| Duration | 2:35 | about 2:20 from the floor's first move to the stop in the station, without a wait for the train ahead |
+
+The simulated crew sends a full train about every 112 seconds, 980 to 1,030 riders an hour; [RCDB](https://rcdb.com/2528.htm) and other lists print 1,245.
+
+### Measured
+
+- **Ground**, the hillside under the course and the height of the rails wherever the scan reached them, within a few decimetres. Between the scan's points the heights and the banking follow the video.
+- **Station**, from the video frame by frame: platform 2.85 m over the ground, train stop, cubbies, gates, fences, roof arches, brake run, transfer section 13.8 m long, waiting place. The cubbies stand one car length (1.83 m) apart; passing one every 0.89 s gives 2.05 m/s into the station.
+- **The floor**, in the order and with the times of the video: the plates in front of the rows drop in 0.6 s, swing out and down under the platform's edges until 2.7 s, the front gate opens away from the train from 1.1 to 3.6 s and the train rolls at 4.7 s. The two end positions and the arms are visible; the linkage and cylinders between them are worked out from those.
+- **The brake squeeze.** Brakes and drive tires work on a steel box 31 cm wide under the cars, not on fins. The clamp brakes and the tires stand where the video shows them, to within about half a meter.
+- **The booth**, about 1.8 by 2.6 m, one pane in front and matching end windows (the player).
+- **The panel's** layout, sizes and hardware from the photograph. The player wanted it larger to fill the space between the counter and the wall: it stands at 1.42 times the measured size.
+- **The small panels** beside the lift, both brakes and on the transfer section: place, shape and number of buttons are from the video.
+- **Lift** at 3.2 m/s and the train's times along the first half of the course to within a second or two.
+
+### The PanelView
+
+Enlarging the photograph brings out part of the main screen: OK in the oval at the top left, OPERATION with lamps for AUTO MODE, MAN MODE and XFER MODE, PLATFORM and DOWN, a box ending in MUST BE COMPLETED DAILY, STORAGE, TRANSFER, STATION, SAFETY BRAKE, SERVICE BRAKE, LIFT HILL, TRAINS and HARNESS MONITOR with 8 to 1. The line above "must be completed daily" is taken to say safety tests. Colors, message lines and every other screen are a reconstruction. It shows what the ride can sense: no hand signals, belts, loose articles or padlocks, and never lightning.
+
+### Simulator assumptions
+
+- **The panel.** The selector without a legend (number 6) is the floor in MANUAL. Button colors follow Iron Menace's panel, as the player suggested. UNLOADING GATES is closed off, as in the photograph.
+- **The enable boxes.** Buttons and count are the player's; their order, their legends and where exactly the front load box stands are assumed. Letting go of an ENABLE before the train moves stops the dispatch and brings the floor back.
+- **The field panels'** legends, functions and rules, the LOCAL PANELS key on the PanelView, everything inside the boxes, the lift drive, the transfer section's undercarriage and pins. The transfer panel's stand moves along with the section, because the section sweeps over its place.
+- **Supports.** 64 columns. About 20 stand where the scan shows them; the others are spaced like those and moved clear of the trains.
+- **Sensors**, block limits, the place where a stopped lift holds the train and the stopping distances.
+- **Loading gates** swing toward the train, each on a pair of self-closing hinges with a magnet lock at the latch; one switch works all eight. The player says magnets, not air.
+- **The trains.** The far side of the wheel carriers, the anti-rollback dogs, the inner front edge of the seat pan and small print follow the maker's other trains or are left as lines. The battery socket, the strap and the board for evacuations are assumed.
+- **Harness.** An over-the-shoulder harness with a ratchet and a belt. Attendants push the harness down, then tug the belt. Seats 1 and 2 are checked from the load side, 3 and 4 from the exit side.
+- **Crew.** Load on the left, exit to the right (the player's photograph and the video). Two attendants work the rear panels, a third takes the front load panel. Hand signals are Six Flags' as on Iron Menace. Two ENABLEs, the front one if somebody works there.
+- **Overnight** one train stands in the station, the other on the storage track. The electrical room under the booth, its cabinets, the lockout switch on the booth's rear wall, the battery pack's place, the order and times of opening and closing are carried over from Iron Menace.
+- **Evacuations.** Boards, the ways down and the order of the rows are game choices.
+- **The outside.** The way out and its stairs, queue rails, small sheds and the insides of the booth are partly estimates. The light is that of a late July day.
+
+### Sounds
+
+Twelve clips are cut from the player's front-row video, made mono, filtered and leveled. They remain the property of its channel. Times are seconds into the video.
+
+| Clip | Video, seconds | Clip | Video, seconds |
+| --- | --- | --- | --- |
+| Station (loop) | 109.7–115.0 and 121.7–127.7, shuffled so that no word is left | Drop | 55.6–61.8 |
+| Floor and front gate, away | 5.8–10.6 | Train at speed (loop) | 64.2–71.2 |
+| Floor and front gate, back | put together from the parts of the clip above | Brake run | 102.85–105.0 |
+| Train leaving | 10.25–17.0 | Brakes' stop | 107.3–109.0 |
+| Onto the chain | 28.3–32.6 | Drive tires (loop) | 116.2–118.85 |
+| On the lift, with the anti-rollback dogs (loop) | 37.62–44.95 | Next train rolling in | 127.75–138.9 |
+
+Synthesized: buttons, buzzer and alarm, the loading gates' magnets, the harnesses' ratchet and release, hands on a harness and a belt, the empty chain, the transfer track and the electrical room.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

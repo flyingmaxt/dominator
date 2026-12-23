@@ -76,8 +76,8 @@ export const station={
  // foot over the platform, out: which way across the track its lid falls;
  // spot: where its attendant stands, face: which way, looking to the booth.
  panels:{
-  backLoad:{side:0,name:'REAR LOAD',at:{x:-8.15,z:-2.72},y:1.07,out:-1,spot:{x:-7.8,z:-3.12},face:.53,watch:.53,hand:'R',mushroom:true,estop:true,airGates:true},
-  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-8.2,z:3.02},y:1.07,out:1,spot:{x:-7.8,z:3.45},face:2.72,watch:2.72,hand:'L'},
+  backLoad:{side:0,name:'REAR LOAD',at:{x:-8.15,z:-2.72},y:1.07,out:-1,spot:{x:-7.8,z:-3.12},face:.53,watch:1.05,hand:'R',mushroom:true,estop:true,airGates:true},
+  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-8.2,z:3.02},y:1.07,out:1,spot:{x:-7.8,z:3.45},face:2.72,watch:2.05,hand:'L'},
   frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.05,z:-3.05},y:1.09,out:1,spot:{x:7.62,z:-2.72},face:.95,watch:-.9,hand:'L'}
  },
 }
@@ -239,7 +239,7 @@ export const platformMethods={
    else if(w.state==='away'&&arrived)this.walkers.splice(this.walkers.indexOf(w),1)
    else if(w.state==='return'&&arrived){w.state='lane';this.walkers.splice(this.walkers.indexOf(w),1);this.lanes[w.lane].push(w)}
    else if(w.state==='board'&&arrived){
-    if(w.toBin){w.toBin=false;this.binItems.push({id:w.id,item:w.item,row:w.lane,owner:w.id});w.item=null;w.binned=true
+    if(w.toBin){w.toBin=false;this.binItems.push({id:w.id,item:w.item,row:w.lane,owner:w.id,train:st?.id});w.item=null;w.binned=true
      go(w,[...toCubby(w.lane).reverse().slice(1),[station.aisle(w.lane),seatZ(w.seat)]]);continue}
     const t=st;if(!t){continue}
     const x=t.seats[w.lane*SEATS+w.seat]
@@ -269,6 +269,7 @@ export const platformMethods={
     const w=l[0];let seat=-1
     for(let i=SEATS-1;i>=0;i--)if(!used.has(i)){seat=i;break}
     if(seat<0)break
+    this.boardAt=this.time
     l.shift();w.state='board';w.seat=seat;w.lane=r;(st.opened??=Array(CARS).fill(false))[r]=true
     const a=station.aisle(r)
     w.toBin=!!w.item&&!w.keepsItem
@@ -491,7 +492,9 @@ export const platformMethods={
    // evacuated.
    const toBoard=!this.evac&&!this.testing&&st.seats.every(x=>x.p||!x.buckled&&x.h<=.25)&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
    if(!sw&&(toBoard||trial)&&unloaded)return this.reachPanel(c,'backLoad','airGates')
-   if(sw&&!toBoard&&!(trial&&(this.trialAt??=this.time)>this.time-2)&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.75))return this.reachPanel(c,'backLoad','airGates')
+   // With a seat free they stay open a moment for whoever is walking up to a lane.
+   const coming=!trial&&this.time-(this.boardAt??0)<6&&st.seats.some(x=>!x.p&&!x.out&&!x.dirty&&!x.buckled)&&this.walkers.some(w=>w.state==='toLane')
+   if(sw&&!toBoard&&!coming&&!(trial&&(this.trialAt??=this.time)>this.time-2)&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.75))return this.reachPanel(c,'backLoad','airGates')
   }
   if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
   // Released, and an empty seat of theirs is still closed: open it.
@@ -530,7 +533,7 @@ export const platformMethods={
  thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
  // Press an ENABLE and keep it down.
  holdEnable(c,id){if(this.panels[id].enable)return false;c.holding=id;return this.panel(id,'enable',true)},
- seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty)n++}return n},
+ seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty&&!this.walkers.some(w=>w.state==='board'&&w.lane===r&&w.seat===i))n++}return n},
  // Walk to a seat, then act.
  reach(c,kind,k){
   const spot=this.seatSpot(k,c.side)

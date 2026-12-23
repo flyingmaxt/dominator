@@ -175,4 +175,32 @@ const send=s=>{
  const top=F.liftPlace(T.crestS-1,2);assert(at(top.x,top.z,F.treadY(T.crestS-1)),'up the lift to the top')
  const foot=F.liftPlace(163,2);assert(at(foot.x,foot.z,F.landingY),'the landing at its foot')
 }
+// ---- Every column clear of every train: 1.7 m to either side, 2.5 m over the
+// rails, all the way round.
+{
+ const {supports}=await import('./rides/hydra/supports.js'),{cross,sub,dot}=await import('./rides/hydra/course.js')
+ const env=[];for(let s=0;s<T.L;s+=.4){const f=T.frame(s);env.push({s,...f,r:cross(f.t,f.u)})}
+ let n=0
+ for(const q of supports)for(const seg of [...q.legs.map(l=>[[l[0],l[1],l[2]],[l[3],T.ground(l[3],l[4]),l[4]]]),...(q.arms??[]).map(a=>[a.slice(0,3),a.slice(3)])]){
+  const [a,b]=seg,m=Math.ceil(Math.hypot(...sub(b,a))/.3)
+  for(let i=0;i<=m;i++){
+   const p=a.map((v,k)=>v+(b[k]-v)*i/m);n++
+   for(const e of env){const d=sub(p,e.p);if(Math.abs(d[0])>3||Math.abs(d[1])>3||Math.abs(d[2])>3||Math.abs(dot(d,e.t))>.25)continue
+    const up=dot(d,e.u);assert(!(up>0&&up<2.5-q.d/2&&Math.abs(dot(d,e.r))<1.7-q.d/2-.15),'column at '+q.s+' in the way at '+e.s.toFixed(0))}
+  }
+ }
+ assert(supports.length===64&&n>1500,'columns '+supports.length)
+}
+// ---- Both buttons held give one dispatch, however often a second is counted.
+for(const hz of [24,30,50,60,72,75,90,120,144]){
+ const s=newShift({role:'operator',hour:11,crowd:0,...calm});let n=0;s.dispatch=()=>{n++;return true}
+ s.press('dispatchL',true);s.press('dispatchR',true);for(let i=0;i<hz;i++)s.dispatchStep(1/hz)
+ assert.equal(n,1,'dispatches at '+hz+' steps a second')
+}
+// ---- One turn of the LOADING GATES switch for one load, with the lanes full.
+{
+ const s=newShift({role:'staff',hour:13,crowd:1.3,...calm});let opened=0,sent=0
+ run(s,3000,s=>{for(const e of s.events){if(e==='gatesOpen')opened++;if(e==='dispatch')sent++}})
+ assert(sent>=20&&opened<=sent*1.25+2,'gates released '+opened+' times for '+sent+' trains')
+}
 console.log('Hydra tests passed')

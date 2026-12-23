@@ -44,7 +44,7 @@ export function makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger,socketAt:
  }
  // ---- Strap and board, in the car's own axes.
  const strap=new T.Group(),board=new T.Group();strap.matrixAutoUpdate=board.matrixAutoUpdate=false;strap.visible=board.visible=false;world.add(strap,board)
- if(dress)dress(strap,board)
+ if(dress)dress(strap,board,{M,canvasTex})
  else{
   const band=(a,b,w=.05)=>{const p=V(...a),q=V(...b),o=new T.Mesh(new T.BoxGeometry(p.distanceTo(q),.005,w),webM);o.position.copy(p).lerp(q,.5);o.quaternion.setFromUnitVectors(V(1,0,0),q.clone().sub(p).normalize());o.castShadow=true;strap.add(o)}
   // From the rear car's frame, round the track's ties and back.
@@ -66,8 +66,8 @@ export function makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger,socketAt:
  function update(s,{cars,hand,mine,t}){
   const e=s.evac,k=s.packWork
   home.update(!k,t);home.pack.userData.show(1,false,false)
-  strap.visible=!!e?.strap;board.visible=!!e?.board
-  if(e&&cars){strap.matrix.copy(cars[CARS-1].car.matrix);board.matrix.copy(cars[0].car.matrix);strap.matrixWorldNeedsUpdate=board.matrixWorldNeedsUpdate=true}
+  strap.visible=!!e?.strap;const row=e?.board;board.visible=row!=null&&row!==false      // Hydra's goes from row to row
+  if(e&&cars){strap.matrix.copy(cars[CARS-1].car.matrix);board.matrix.copy(cars[Number.isInteger(row)?row:0].car.matrix);strap.matrixWorldNeedsUpdate=board.matrixWorldNeedsUpdate=true}
   held.visible=!!k;if(!k){end.visible=cord.visible=false;cordKey='';return}
   if(mine){
    // Low in front of the player, tipped up to read; it follows their look.

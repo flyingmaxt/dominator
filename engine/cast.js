@@ -11,8 +11,8 @@
 //   which way it is pressed
 //  handrail(f,x,y,z,heading,ahead) -> {k, arm} or null: a hand on the rail
 //   beside a walkway or stairs; climbing(x,z): on the lift's stairs or slope
-//  inRow(p): an evacuated rider still between the seats, rowHeading: how they
-//   face the rail when they have frozen; socketIn(z) -> the battery's socket
+//  inRow(p): an evacuated rider still between the seats, rowHeading(p): how
+//   they face the rail when they have frozen; socketIn(z) -> the battery's socket
 //   in its car
 //  points, lockSteps, outside (lockout.js), charger (evac.js), desk {W,H,
 //   controls}, deskMic, room, cabinets, cabinetSpot, cabinetHandle(id)
@@ -127,7 +127,7 @@ export function castFor(ride,{world,cam,post,panel}){
  function evacuee(p,t){
   const y=p.y??levelAt(p.x,p.z);if(Math.hypot(p.x-cam.position.x,p.z-cam.position.z)>80)return
   const f=fig(p.id,sizeOf(p)),s=f.height/1.75,Y=f.rest[6].y;dress(f,p.id,away(p.x,y,p.z));react(f,p,t,0,p.nerves>0&&p.froze?.9:.35,0)
-  const inRow=ride.inRow(p),held=p.froze&&p.nerves>0,m=motion(f,p.x,p.z,t,held?ride.rowHeading:p.heading??0,inRow?5:7),up=climbing(p.x,p.z);f.root.position.set(p.x,y,p.z);f.root.rotation.y=m.h
+  const inRow=ride.inRow(p),held=p.froze&&p.nerves>0,m=motion(f,p.x,p.z,t,held?ride.rowHeading(p):p.heading??0,inRow?5:7),up=climbing(p.x,p.z);f.root.position.set(p.x,y,p.z);f.root.rotation.y=m.h
   const rail=!inRow&&(up||noise(p.id,51)<.55)?handrail(f,p.x,y,p.z,m.h,.2):null,near=rail?.k,arms={}
   if(rail)arms[near]=rail.arm
   if(inRow){
@@ -430,7 +430,7 @@ export function castFor(ride,{world,cam,post,panel}){
    for(const p of s.line?.people||[]){const q=ride.queueAt(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
    for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
    for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0,s.leaning?.w===p?{lean:.5*smooth((s.time-s.leaning.at)/.7)*(s.leaning.back?1-smooth((s.time-s.leaning.back)/.6):1),arms:{L:{hand:V(.2,1.02,.42),fdir:V(-.3,-.2,1),palm:V(0,-1,0),fingers:'grip'},R:{hand:V(-.16,1.2,.75),fdir:V(0,.05,1),palm:V(.4,-1,0),fingers:'open'}}}:undefined)
-   for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,ride.rowHeading,{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
+   for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,ride.rowHeading(p),{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
    else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
    for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
    stick.visible=false;pack.on=false

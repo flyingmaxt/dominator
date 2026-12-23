@@ -489,8 +489,9 @@ export class IronMenace{
  // ---- Dispatch: two-hand, both ADVANCE & DISPATCH held together.
  dispatchStep(dt){
   const d=this.desk
+  const held=this.twoHand>=.25
   if(d.dispatchL&&d.dispatchR)this.twoHand+=dt;else this.twoHand=0
-  if(this.twoHand<.25||this.twoHand-dt>=.25)return
+  if(held||this.twoHand<.25)return
   if(d.mode==='auto')this.dispatch()
   else this.manualAdvance()
  }

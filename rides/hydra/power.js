@@ -97,7 +97,7 @@ const jobs={
    yield*wait(.8);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!s.stored&&!!s.onTransfer)
   }
   // On the way back past them, the E-stops out there.
-  yield*home(s);yield*tryStop(s,'transfer');yield*wait(5);f.at='brakes';yield*tryStop(s,'br2');yield*wait(7);yield*tryStop(s,'br1')
+  yield*home(s);yield*tryStop(s,'transfer');yield*wait(5);f.at='br2';yield*tryStop(s,'br2');yield*wait(7);f.at='br1';yield*wait(1);yield*tryStop(s,'br1')
   radio(s,'Maintenance','Hydra, train 2 is on the transfer track and the track is locked to the ride. I tried the E-stops on the transfer panel and both brake panels, they are out again. She is yours.')
  },
  *store(s,f){

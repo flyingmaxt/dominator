@@ -351,6 +351,31 @@ RIDE STOP (**X**) stops at the next safe point: a train on the lift runs on to t
 
 Views: Booth, Platform, Transfer panel, Cabinets, Station, Lift, The edge, Lift panel, Brake run, Maintenance bay, Off-ride, Seat POV and Follow. **V** cycles them. Settings chooses the graphics level, the seat and the train. The mouse wheel zooms in on what is under the pointer. The ride's own sounds are short clips cut from the player's two front-row videos; buttons, buzzers and gates are synthesised. See [REALISM.md](REALISM.md#iron-menace-what-is-sourced-and-what-is-assumed) for the sources and for every estimate.
 
+## Hydra the Revenge
+
+[Play Hydra](https://flyingmaxt.github.io/dominator/dist/Hydra.html)
+
+Open `dist/Hydra.html` offline or use the ride selector. Hydra the Revenge is a Bolliger & Mabillard floorless coaster at Dorney Park (2005): 3,198 ft, 95 ft high with a 105 ft drop, seven inversions, two trains of eight rows seating four across. The whole circuit is modeled on the real ground: the JoJo roll straight out of the station, the lift, the drop, the inclined dive loop, the zero-g roll, the two flat spins, the cobra roll between them and the brake run. **Seat POV** and **Follow** ride along.
+
+### Posts
+
+- **Operator.** Work the panel in the booth at the front of the exit side. It is laid out like the photographed one: TRANSFER MODE, DISPATCH READY, MAINTENANCE BYPASS, the floor selector, OPERATION MODE, ACKNOWLEDGE, the closed-off UNLOADING GATES hole, LOCK ALL HARNESSES, two ADVANCE & DISPATCH buttons, PANELVIEW ENABLE and UNLOCK HARNESSES on green; CONTROL ON, CONTROL POWER, EMERGENCY STOP and RESET, RIDE STOP and START, LIFT STOP and START on red; the PanelView 1000 between them (keys **1** to **7** for its screens, touch for all eight). **WASD** or the arrows walk you out of the booth (**Shift** is faster, **G** returns to the desk).
+- **Load attendant.** You have the rear load panel: the green mushroom ENABLE, the LOADING GATES switch and the E-stop. Once the riders are clear of the train, release the gates (**G**) and hold them again when everyone is through. After the lock, push down every harness and tug every belt on seats 1 and 2 (**F** beside a seat, or click it), and close and belt the empty ones. When the ENABLE lights, hold it (**N**) with your thumb up (**H**) until the train has cleared the station. **O**, **C**, **X**, **T** and **B** are the hand signals and the way back, as on Iron Menace.
+- **Watch the crew.** The simulated crew runs the station.
+
+### A cycle
+
+1. The train rolls in over the open floor. In AUTO the front gate shuts and the floor plates swing up from under the platform's edges by themselves; in MANUAL the floor selector (**E**) does that. With the floor up, UNLOCK HARNESSES (**U**).
+2. Riders unbuckle, push the harness up and leave to the cubbies on the exit side. The load attendant releases the magnets of the loading gates; the new riders push the leaves open and store their things in the cubby across the platform.
+3. LOCK ALL HARNESSES (**L**). A harness that has not been up and down since the train came in does not verify (NOT CYCLED). Both attendants check their side, go back to their panels and hold their ENABLEs with a thumb up. The front load panel's ENABLE counts only when somebody works there.
+4. DISPATCH READY lights. Hold both ADVANCE & DISPATCH buttons (**F** and **Space**): the plates drop and swing out under the platform, the front gate opens away from the train and it leaves.
+5. The JoJo roll is taken on the way to the lift. The chain runs up to speed for the train and idles behind it. From the crest to the brakes nothing holds the train any more.
+6. The service brake slows it, the safety brake holds it until the place behind the station is free, and it waits there on its drive tires for the train ahead to leave.
+
+**The small panels along the ride.** The lift, the service brake, the safety brake and the transfer track each have their own box, as in the video. Their E-stops always work. The rest works with the ride stopped in MANUAL and LOCAL PANELS on at the PanelView's BRAKES or LIFT HILL screen (hold PANELVIEW ENABLE, **H**): hold BRAKES OPEN (**Y**) at a brake panel, CHAIN FORWARD (**C**) or REVERSE (**Z**) at the lift panel. For the transfer track turn TRANSFER MODE on (**R**), go to its panel and hold TRACK TO STORAGE (**Y**), TRACK TO RIDE (**Q**), TRAIN FORWARD (**C**) or REVERSE (**Z**).
+
+Guests of every size, guest issues, faults, locking out, evacuations of the lift and the brake run with the one battery pack, the microphone, the phone, the shift report, opening at 9:30 and closing at 21:45 work as on Iron Menace; the guide in the game has Hydra's own steps. There is no headset mode on this page. See [REALISM.md](REALISM.md#hydra-the-revenge-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.

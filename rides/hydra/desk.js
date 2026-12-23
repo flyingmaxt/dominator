@@ -18,7 +18,7 @@ export const W=678,H=365          // the plates' outline, mm
 const c1=.06,c2=.174,c3=.822,c4=.936,r1=.139,r2=.402,r3=.665,r4=.928
 export const controls=[
  // id, kind, x, y (fractions of the desk), label, color, key, hold
- {id:'transferKey',kind:'key',x:c1,y:r1,label:'TRANSFER MODE',pos:[false,true],ends:['OFF','ENABLE'],key:'V'},
+ {id:'transferKey',kind:'key',x:c1,y:r1,label:'TRANSFER MODE',pos:[false,true],ends:['OFF','ENABLE'],key:'R'},
  {id:'ready',kind:'pilot',x:c2,y:r1,label:'DISPATCH\nREADY',color:'green'},
  {id:'bypass',kind:'key',x:c1,y:r2,label:'MAINTENANCE\nBYPASS',pos:[false,true],ends:['OFF','ON'],key:'B'},
  {id:'floor',kind:'sel',x:c2,y:r2,label:'',name:'STATION FLOOR',pos:[0,1],key:'E'},

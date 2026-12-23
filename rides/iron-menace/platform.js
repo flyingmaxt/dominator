@@ -292,7 +292,7 @@ export const platformMethods={
     let seat=big?3:-1
     if(seat<0)for(let i=SEATS-1;i>=0;i--)if(!used.has(i)){seat=i;break}
     if(seat<0)break
-    l.shift();w.state='board';w.seat=seat;w.lane=r;(st.opened??=Array(CARS).fill(false))[r]=true
+    this.boardAt=this.time;l.shift();w.state='board';w.seat=seat;w.lane=r;(st.opened??=Array(CARS).fill(false))[r]=true
     const a=station.aisle(r)
     w.toBin=!!w.item&&!w.keepsItem
     go(w,[[station.gate(r),station.gateZ+.2],[a,station.gateZ+1.05],...(w.toBin?toCubby(r):[[a,seatZ(seat)]])])
@@ -513,7 +513,9 @@ export const platformMethods={
    // evacuated.
    const toBoard=!this.evac&&!this.testing&&st.seats.every(x=>x.p||!x.buckled&&x.h<=.25)&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
    if(!sw&&(toBoard||trial)&&unloaded)return this.reachPanel(c,'backLoad','airGates')
-   if(sw&&!toBoard&&!(trial&&this.gates.some(g=>g<.98))&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
+   // With a seat free they stay open a moment for whoever is walking up to a lane.
+   const coming=!trial&&this.time-(this.boardAt??0)<6&&st.seats.some(x=>!x.p&&!x.out&&!x.dirty&&!x.buckled)&&this.walkers.some(w=>w.state==='toLane')
+   if(sw&&!toBoard&&!coming&&!(trial&&this.gates.some(g=>g<.98))&&!this.walkers.some(w=>w.state==='board'&&w.z<station.gateZ+.6))return this.reachPanel(c,'backLoad','airGates')
   }
   if(gates&&sw&&(this.locked||this.floor<.995))return this.reachPanel(c,'backLoad','airGates')
   // Released, and an empty seat of theirs is still closed: open it.
@@ -552,7 +554,7 @@ export const platformMethods={
  thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
  // Press an ENABLE and keep it down.
  holdEnable(c,id){if(this.panels[id].enable)return false;c.holding=id;return this.panel(id,'enable',true)},
- seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty)n++}return n},
+ seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty&&!this.walkers.some(w=>w.state==='board'&&w.lane===r&&w.seat===i))n++}return n},
  // Walk to a seat, then act.
  reach(c,kind,k){
   const spot=this.seatSpot(k,c.side)

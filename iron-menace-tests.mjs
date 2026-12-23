@@ -1102,7 +1102,7 @@ console.log('iron menace ok')
 {
  await import('./rides/index.js')
  const C=await import('./engine/career.js')
- assert.deepEqual(C.path.slice(-2),['im.att','im.op'])
+ assert.deepEqual(C.path.slice(-4),['im.att','im.op','hy.att','hy.op'])
  assert.equal(C.rideOf('im.op').page,'IronMenace.html')
  const s=newShift({role:'staff',hour:13,crowd:1.4,seed:3})
  assert(run(s,900,s=>s.cycles>=3&&s.postFree),'the post comes free with the train home and empty')

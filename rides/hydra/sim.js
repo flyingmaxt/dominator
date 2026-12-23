@@ -444,8 +444,9 @@ export class Hydra{
  // ---- Dispatch: two-hand, both ADVANCE & DISPATCH held together.
  dispatchStep(dt){
   const d=this.desk
+  const held=this.twoHand>=.25
   if(d.dispatchL&&d.dispatchR)this.twoHand+=dt;else this.twoHand=0
-  if(this.twoHand<.25||this.twoHand-dt>=.25)return
+  if(held||this.twoHand<.25)return
   if(d.mode==='auto')this.dispatch()
   else this.manualAdvance()
  }
@@ -599,7 +600,7 @@ export class Hydra{
      break
     }
     if(!run&&!this.stopping){toward(0,2.5);break}
-    if(stopAt(marks.station,speeds.station,.35,.45))this.arrived(t)
+    if(stopAt(marks.station,speeds.station,.6,.48))this.arrived(t)
     break
    }
    // Between the transfer section and the storage track beside the brakes,

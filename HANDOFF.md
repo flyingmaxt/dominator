@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Iron Menace: smooth in the headset
+## Latest session — Hydra the Revenge, the fifth ride
+
+From the player: build Hydra to Iron Menace's standard or better, from their panel photograph, station and train photographs and front-row video; track, terrain and heights exact; the floor's mechanism exact; magnet gates, not air; the booth small with one pane; three enables (the front one optional); small panels at the lift, both brakes and the transfer track; real sounds. VR is not wanted for it now. Published figures, measurements and every assumption are in REALISM.md.
+
+- **`rides/hydra/`.** DOM-free: `survey.js` (laser scan, map plan), `course.js` (the spline), `track.js` (marks, zones, blocks, brakes, tires, sensors, speeds), `equipment.js` (transfer track, field panels), `sim.js` with its mixins (`platform`, `guests`, `release`, `faults`, `upkeep`, `lockout`, `power`, `duty`, `openclose`, `walk`, `evac`), `footway.js` (decks, stairs, panel places), `stairs.js`, `queue.js`, `day.js`, `shift.js`, `ride.js`. In 3D: `station.js`, `floor.js`, `booth.js`, `boxes.js` (enable boxes), `fieldpanels.js`, `trackwork.js`, `supports.js`, `steel.js`, `grounds.js`, `train.js`, `seat.js`, `fit.js`, `cast.js`, `panel.js`, `hmi.js`, `view.js`; `desk.js` has the panel's controls, `job.js` the checklists, `sound.js` the sounds, `main.js` and `page.html` the page.
+- **The mixins share one prototype**: a method name used in two of them silently wins over the other. Look before adding one.
+- **Frame.** x along the station the way the train leaves, z to a rider's right (exit side), y up from the ground under the station; x=0 under the middle of the roof. `frame(s)` in `course.js` gives place, direction and up along the closed circuit.
+- **Shared with Iron Menace:** `engine/stage.js`, `cast.js`, `shapes.js`, `seatfit.js`, `screen.js`, `ab800t.js`, and `rides/iron-menace/boothdesk.js` (the counter with phone, microphone, clipboard and monitor), `hardware.js`, `cabinets.js`, `enclosure.js`, `lockgear.js`, `evacgear.js` and `panel.js`. A change there has to be looked at on both rides.
+- **Keys.** 8, 9 and 0 belong to `engine/screen.js`, so the PanelView's eighth screen, DAILY TESTS, is by touch only.
+- **Fixed on both rides:** the two-hand dispatch compared sums of time steps and could miss its moment at exactly 60 pictures a second; the load attendant held and released the gates several times for one load when seats were already spoken for.
+- **Tests:** `hydra-tests.mjs`, `hydra-crew-tests.mjs` (`evac`, `day` or `walk` as an argument runs one part). `?debug` puts `sim`, `view`, `startShift` on `window.__hy`.
+
+## Earlier session — Iron Menace: smooth in the headset
 
 From the player: VR works in their Reverb G2 but is choppy. VR is not a priority for them; do not spend much on it. Measured with drawing stubbed out in headless Chromium: script time for a headset frame in the booth 45 ms to 17 ms (platform 22 to 13), the average with its outliers 400 ms to 19 ms, draw calls 1,690 to 853. Not yet measured on the real headset.
 

@@ -50,7 +50,7 @@ export function makeCast({world,cam,post,panel,transfer,crest,cabinet,deskMic}){
    const p=station.panels[id],out=id.startsWith('front')?-1:1,q=pressSpot(p,which)
    return {p:V(p.at.x+out*q.z,P+panelAt(p)+q.y,p.at.z),into:q.down?V(0,-1,0):which==='airGates'?null:V(-out,0,0)}
   },
-  inRow:p=>p.z<2.25,rowHeading:-pi/2,socketIn:z=>V(-.105,.865,z<0?-2.06:2.06),
+  inRow:p=>p.z<2.25,rowHeading:()=>-pi/2,socketIn:z=>V(-.105,.865,z<0?-2.06:2.06),
   benches:[bench(s=>s.crest.enabled,{...crest,off:.68},'crest',s=>s.crest.forward?'forward':s.crest.reverse?'reverse':null),
    bench(s=>s.transfer.enabled,{...transfer,off:.62},'transfer',s=>['move','forward','reverse'].find(k=>s.transfer[k]))]
  },{world,cam,post,panel})

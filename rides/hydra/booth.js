@@ -31,11 +31,11 @@ export const lightSpot={x:b.x0+.45,z:5.35}
 export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
  const {M,B,beam,canvasTex,shell,shady,inside}=S,g=new T.Group();world.add(g);g.userData.keep=true
  const {x0,x1,z0,z1}=b
- // ---- The console: one closed light grey enclosure under the pane, its
+ // ---- The console: one closed grey enclosure under the pane, its
  // sides cut to the panel's own slope and the panel set flush into its top
  // inside a folded rim. Built facing local -z.
  const desk=new T.Group();desk.position.set(con.x,0,con.back);g.add(desk)
- const cab=M(0xd0d2d1,.5,.35,null),shade=M(0x202224,.7,.2,null),metal=M(0xa9adb0,.35,.8,null),pitch=.43
+ const cab=M(0x8b8f91,.62,.2,null),shade=M(0x202224,.7,.2,null),metal=M(0xa9adb0,.35,.8,null),pitch=.43
  // Bigger than the panel's own measured size, to fill its place (the player).
  const big=1.42,wide=(W+2*margin.x)/1000*big+.006,panelH=(H+2*margin.y)*big
  const top=new T.Group();top.position.set(0,P+.98,.02);desk.add(top);top.rotation.x=-(pi/2-pitch)
