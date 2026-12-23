@@ -40,7 +40,8 @@ aside h3 button{font-size:11px;letter-spacing:0;text-transform:none;color:#cfe;b
 #att button.near{box-shadow:inset 0 0 0 2px #61cee9}
 #att .sig #post,#att .sig #openSig,#att .sig #fistSig{background:#314352}
 #att .rows button:only-child{grid-column:1/-1}
-#walkHelp{font-size:12px;line-height:1.55;color:#b6c2cc;margin:9px 0}
+#barDo{display:block;width:calc(100% - 24px);margin:8px 12px 0;padding:10px;border-radius:7px;background:#8a5a12;color:#fff;font-weight:700;touch-action:none}#barDo:disabled{opacity:.7;font-weight:500}
+#walkHelp,#unloadHelp{font-size:12px;line-height:1.55;color:#b6c2cc;margin:9px 0}
 #scene{touch-action:none}
 #att .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 #att .rows button{background:#26313b;border-radius:6px;padding:8px 2px;font-size:12px}
@@ -88,7 +89,7 @@ dialog .go{background:var(--accent);color:#141414;font-weight:700;border-radius:
 #call{margin:8px 12px 0;padding:9px 12px;border-radius:6px;font-size:13px}
 #call{background:#233746;line-height:1.4;color:#e0eefa}
 #caption{position:absolute;top:10px;left:12px;padding:6px 10px;font-size:13px;border-radius:5px;background:#000b;pointer-events:none}
-body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #keys{display:none}
+body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #unloadHelp,body.minimal #keys{display:none}
 #resumeNote:empty,#result:empty{display:none}
 @media(max-width:670px){header{gap:6px;padding:5px}.views button,.tools button{padding:5px 7px}.hud{gap:3px}.hud div{padding:4px}}
 #choices{margin:8px 12px 0;display:flex;gap:5px;flex-wrap:wrap}
@@ -127,9 +128,11 @@ body.immersive{min-height:0}
   <div id="call" hidden aria-live="polite"></div>
   <div id="jobBar" hidden><button id="paOpen">Microphone · P</button><button id="phoneOpen">Phone · Y</button></div>
   <div id="choices" hidden></div>
+  <button id="barDo" hidden></button>
   <div id="opPanel"><h3>In the booth <span><button id="expand">Enlarge</button></span></h3><div id="faces"></div><canvas id="desk" width="1500" height="872" aria-label="Jersey Devil Coaster operator panel"></canvas>
-   <div id="keys"><button id="toDesk">Back to the panel · G</button> <kbd>Space</kbd> operator acknowledge · <kbd>Q</kbd> station stop · <kbd>F</kbd> station start · <kbd>L</kbd> lift start · <kbd>K</kbd> lift stop · <kbd>I</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>Esc</kbd> or <kbd>Backspace</kbd> emergency stop (again to pull out) · <kbd>T</kbd> emergency stop reset · <kbd>N</kbd> acknowledge · <kbd>M</kbd> ride mode · <kbd>E</kbd> operator enable · <kbd>B</kbd> bypass mode · <kbd>J</kbd> prosafe key · <kbd>U</kbd> lockout · <kbd>O</kbd> control power · <kbd>1</kbd> to <kbd>7</kbd> screen pages · <kbd>P</kbd> microphone · <kbd>Y</kbd> phone · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows walk (<kbd>Shift</kbd> faster), drag to look, wheel to zoom · <kbd>[</kbd> <kbd>]</kbd> views</div></div>
+   <div id="keys"><button id="toDesk">Back to the panel · G</button> <kbd>Space</kbd> operator acknowledge: hold it until the lift has the train · <kbd>Q</kbd> station stop · <kbd>F</kbd> station start · <kbd>L</kbd> lift start · <kbd>K</kbd> lift stop · <kbd>I</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>Esc</kbd> or <kbd>Backspace</kbd> emergency stop (again to pull out) · <kbd>T</kbd> emergency stop reset · <kbd>N</kbd> acknowledge · <kbd>M</kbd> ride mode · <kbd>E</kbd> operator enable · <kbd>B</kbd> bypass mode · <kbd>J</kbd> prosafe key · <kbd>U</kbd> lockout · <kbd>O</kbd> control power · <kbd>1</kbd> to <kbd>7</kbd> screen pages · <kbd>P</kbd> microphone · <kbd>Y</kbd> phone · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows walk (<kbd>Shift</kbd> faster), drag to look, wheel to zoom · <kbd>[</kbd> <kbd>]</kbd> views</div></div>
   <div id="att" hidden><div id="walkHelp">Press F to go to the next car, or click one: you walk along with it, push the lap bar down and pull at it. Walk with WASD or the arrows (Shift faster, drag to look, wheel to zoom). H thumbs up · O open and close your hand: open this bar · C closed fist: lock it again · X stop · B back to your spot · [ and ] change the view. Click a guest coming through the opening to check their height.</div>
+   <div id="unloadHelp" hidden>Your box is on the column across from the booth (B walks there, B again back to the train): E ENABLE, Q STATION STOP, or click its buttons. The manual release bar hangs on the railing between the exit and the box (R).</div>
    <h3 id="seatTitle"></h3><div class="rows" id="attSeats"></div>
    <div class="sig"><button id="post">Back to your spot · B</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button><button id="openSig">Open hand: open · O</button><button id="fistSig">Closed fist: lock · C</button></div></div>
   <h3>Event log</h3><div id="log"></div>
@@ -140,6 +143,7 @@ body.immersive{min-height:0}
  <button id="careerOpen">Career · clock in<small id="careerTeaser"></small></button>
  <button data-job="operator">Operator<small>Work the panel in the booth: watch the twelve lap bars of each train on the touchscreen, clear every train to go, stop the rolling station when the crew signals, start and reset the ride.</small></button>
  <button data-job="attendant">Load check attendant<small>Walk along with the rolling train and check every lap bar, sort out guests who cannot ride, stop the station when you have to, and give the booth a thumb up for each train.</small></button>
+ <button data-job="unload">Unload attendant<small>Check the unload side of every car, and work the box across from the booth: ENABLE for each train once both sides are checked, STATION STOP when something is wrong. With two attendants you also lift the lap bars.</small></button>
  <button data-job="staff">Watch the crew<small>The simulated crew runs the station; ride along or watch from anywhere.</small></button>
  <div class="prefs">
   <label>Start time<select id="startHour"><option value="10.5">10:30 · opening</option><option value="12" selected>12:00</option><option value="15">15:00</option><option value="19.5">19:30</option><option value="21.75">21:45 · last rides</option></select></label>
@@ -174,15 +178,16 @@ body.immersive{min-height:0}
   <li><b>The station never stops.</b> The trains roll through it at a slow walk, one behind the other. Riders get off on the right at the rear end; the next twelve come through the opening in the railing on the left and walk to the car they are given.</li>
   <li><b>Lap bars.</b> Contacts at the rear end of the platform open the valve of each bar as its car passes, and shut it again a few cars further on. From there a bar only goes further down. An attendant lifts every bar once: one that has not been up since the last ride stays yellow on the screen.</li>
   <li><b>Checks.</b> Two attendants walk along with the train, push down each bar and pull at it, the empty seats too, and give the booth a thumb up.</li>
-  <li><b>Clear to go.</b> When all twelve cars are green OPERATOR ACKNOWLEDGE flashes (<b>Space</b>). With it pressed, the train leaves by itself at the end of the platform as soon as the lift is clear. Without it, the train stops there, and the ones behind it close up.</li>
+  <li><b>ENABLE.</b> With the thumbs up, the attendant on the unload side presses the green ENABLE on the box across from the booth. The red mushroom under it is a STATION STOP.</li>
+  <li><b>Dispatch.</b> Hold OPERATOR ACKNOWLEDGE (<b>Space</b>) until the lift has the train. You can start holding early, while the train still rolls along the platform: with all bars proven and the ENABLE on it goes through without stopping. With a bar not right, or no dispatch, it stops at the end of the platform and waits, and the ones behind it close up. Let go too early and it stops before the lift. A dispatch is for the front train only: let go and press again for the next one.</li>
  </ol>
  <p><b>The touchscreen.</b> OPERATIONS (<b>1</b>) shows the loop with its pairs of switches, white when clear and yellow when a train is on them, and the twelve cars of the front train: yellow has to be opened, red is unlocked, green is locked, white is bypassed. TRAIN DETAIL (<b>2</b>) lets go of one bar or all of them, with the station stopped.</p>
  <p><b>Starting it.</b> EMERGENCY STOP RESET (<b>T</b>), RIDE START (<b>I</b>), LIFT START (<b>L</b>), STATION START (<b>F</b>): the buzzer sounds before anything on the platform moves. RIDE STOP (<b>X</b>) lets every train run to its next brakes.</p>
  <p><b>The blocks.</b> Station, lift, first half of the course, block brake, second half, final brakes, the turn into the station. A train that cannot go on is held short of the top of the lift, in the block brake or in the final brakes.</p>
  <p><b>Hand signals.</b> Thumb up: all clear. Arms up: stop the station. A hand opening and closing beside a car: let that bar go. A closed fist toward the booth: lock it again, only after it was opened again, never for the normal lock. There is no radio between the booth and the platform.</p>
  <p><b>The PROSAFE KEY.</b> The gates to the track open only with the key from the panel, and with the key out nothing on the ride moves. Maintenance comes to the booth for it (<b>J</b>).</p>
- <p><b>By hand.</b> RIDE MODE (<b>M</b>) on MANUAL or TRANSFER: the buttons are on the screen, pages <b>4</b> and <b>5</b>, and work as long as you hold them. The straight behind the station is the transfer table: it slides a train over to one of the two tracks into the maintenance building.</p>
- <p><b>Things go wrong.</b> Guests who are too big for the bar, too short, wear hats or bring bags, change their mind; a bar that stays shut; the chain, a sensor, a brake valve. Maintenance answers the booth phone (<b>Y</b>) and calls when it is fixed. Riders stopped on the track want to hear from you: microphone (<b>P</b>).</p>
+ <p><b>By hand.</b> RIDE MODE (<b>M</b>) on MANUAL or TRANSFER: the buttons are on the screen, pages <b>4</b> and <b>5</b>, and work as long as you hold them. The straight behind the station is the transfer table: it slides a train over to one of the four storage bays in the maintenance building.</p>
+ <p><b>Things go wrong.</b> Guests who are too big for the bar, too short, wear hats or bring bags, change their mind; a bar that stays shut: when the screen cannot open it either, somebody fetches the manual release bar from the railing on the unload side and works the valve under the car by hand (<b>R</b>); the chain, a sensor, a brake valve. Maintenance answers the booth phone (<b>Y</b>) and calls when it is fixed. Riders stopped on the track want to hear from you: microphone (<b>P</b>).</p>
  <p>The panel is rebuilt from a public picture of the real one, its screen after that of another ride by the same maker, the station and trains from an on-ride and an off-ride video, the track from an aerial photograph and its shadows. Screen pages other than OPERATIONS, interlocks, timings, the booth's inside and everything out of sight of the pictures are estimates; see REALISM.md for sources and the full list.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>

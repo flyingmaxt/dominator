@@ -20,6 +20,8 @@ import {makeTrains} from './train.js'
 import {seatMatrix} from './seat.js'
 import {closedOn} from './fit.js'
 import {makeCast} from './cast.js'
+import {makeUnloadBox} from './unloadbox.js'
+import {makeLever} from './lever.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -57,7 +59,7 @@ export function view(canvas){
  // ---- The ride and what it stands in.
  const st=stage(),{canvasTex}=st
  const tw=trackwork(world,st),stn=buildStation(world,st,tw),land=grounds(world,st,stn)
- const panel=makePanel(),booth=makeBooth({S:stn,world,panel})
+ const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),booth=makeBooth({S:stn,world,panel})
  const trains=makeTrains({world,canvasTex})
  // The crew as in the off-ride video: blue polos, khaki shorts.
  setUniform('crew',{shirt:[38,86,168],tag:[236,236,230]})
@@ -150,7 +152,7 @@ export function view(canvas){
   land.lamps.emissiveIntensity=day<.6?3.2:0
   land.ripple.offset.set(t*.012%1,t*.007%1)
   // The ride's own machinery, the platform.
-  tw.update(s);stn.update(s,Math.min(.1,ms/1000));booth.lampM.emissiveIntensity=day<.6?1.6:.5
+  tw.update(s);stn.update(s,Math.min(.1,ms/1000));box.update(s,1-Math.exp(-ms/45));booth.lampM.emissiveIntensity=day<.6?1.6:.5
   // Trains and riders.
   const detail=[1,1.2,1.5,1.85][lod.level]
   cast.begin()
@@ -168,7 +170,7 @@ export function view(canvas){
    cars.gear.update(cars,tr.s-(tr.back||0),near<60)
   })
   cast.endRiders()
-  cast.draw(s,t,{mode,trains,ui})
+  cast.draw(s,t,{mode,trains,ui});lever.update(s,cast.tool,mode==='booth'||mode==='platform'?cam:null)
   // In the operator's hand while they speak.
   booth.mic.visible=!(s.pa&&t-s.pa.at<1)
   panel.update(s,ui)
@@ -196,8 +198,8 @@ export function view(canvas){
    const d=Math.hypot(proj.x-nx,(proj.y-ny)/cam.aspect);if(d<bd){bd=d;best=hit}
   }
   for(const t of s.platformTrains)for(let k=0;k<CARS;k++){
-   const x=t.seats[k],X=seatX(t,k)+sit,kind=x.dirty&&!x.p?'clean':'check'
-   tryAt(X,RAIL+1.15,0,{kind,k,train:t.id});tryAt(X,RAIL+.7,-.2,{kind,k,train:t.id})
+   const x=t.seats[k],X=seatX(t,k)+sit,kind=x.dirty&&!x.p?'clean':!me.jobs.includes('check')&&!x.lock?'open':'check'
+   tryAt(X,RAIL+1.15,0,{kind,k,train:t.id});tryAt(X,RAIL+.7,me.side?.2:-.2,{kind,k,train:t.id})
   }
   for(const w of s.walkers)if(w.state==='board'&&w.stage<2)tryAt(w.x,P+1.25,w.z,{kind:'measure',k:w.id})
   return best
@@ -228,6 +230,8 @@ export function view(canvas){
   pick(nx,ny,page){return mode==='booth'?panel.pick(nx,ny,cam,page):null},
   pickThing(nx,ny){return mode==='booth'?booth.pick(nx,ny,cam):null},
   pickPlatform,
+  // A button of the unload side's box, for whoever stands at it.
+  pickBox(nx,ny){return mode==='booth'||mode==='platform'?box.pick(nx,ny,cam):null},
   debug:{seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,T}
  }
 }

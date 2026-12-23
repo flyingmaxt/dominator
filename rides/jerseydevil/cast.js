@@ -10,6 +10,9 @@ import {path as queuePath} from './queue.js'
 import {walk} from './trackwork.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
 import {face,controls,screen} from './desk.js'
+import {buttonAt} from './unloadbox.js'
+import {hook,barLength} from './releasebar.js'
+import {valveAt} from './lever.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
 // ---- The handrails a hand can slide along: straight in plan, u meters from
@@ -62,6 +65,6 @@ export function makeCast({world,cam,post,panel,micTop}){
   controlSpot:q=>panel.mount.localToWorld(spot.set((q.u-.5)*face.w*1000,(.5-q.v)*face.h*1000,26)),
   along:u=>.35+.45*u,
   phases:{home:['brakes','turn'],fast:['course','course2'],top:t=>t.phase==='lift'&&t.s>crestS-24,edge:t=>t.phase==='lift'&&t.s>crestS-half},
-  button:()=>null,inRow:()=>false,rowHeading:()=>pi,socketIn:()=>V()
+  bar:{length:barLength,hook,tip:valveAt},button:(_,id)=>buttonAt(id),inRow:()=>false,rowHeading:()=>pi,socketIn:()=>V()
  },{world,cam,post,panel})
 }

@@ -31,7 +31,7 @@ export const dutyMethods={
   if(this.run&&this.delayTold)q.push('open')
   if(this.run&&!this.stationOn&&st?.seats.some(x=>x.p))q.push('stop')
   if(this.platformTrains.some(t=>t.seats.some(x=>x.p?.state==='riding')))q.push('clear')
-  if(st?.ack)q.push('send')
+  if(this.held(this.toSend))q.push('send')
   q.push('rolling')
   return q.map(id=>({id,label:names[id]}))
  },

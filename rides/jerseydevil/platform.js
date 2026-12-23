@@ -13,6 +13,7 @@
 // side. The columns and both edges are solved from the videos and the 2025
 // aerial photograph to about 20 cm; the queue's way up, how the crew divides
 // the work and every timing but the speed of the train are game estimates.
+import {hook} from './releasebar.js'
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {guestIssues,verify,proven,seatName} from './guests.js'
@@ -39,9 +40,12 @@ export const station={
   unloadCheck:{side:1,name:'UNLOAD CHECK',spot:{x:-2.4,z:1.22},watch:-2.4},
   grouper:{side:0,name:'GROUPER',spot:{x:-9.75,z:-2.45},watch:-1.9}
  },
- crew:[{post:'loadCheck',jobs:['check']},{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check']},{post:'grouper',jobs:['group']}],
- crewOfTwo:[{post:'loadCheck',jobs:['check','group']},{post:'unload',jobs:['open']}],
- panels:{}
+ crew:[{post:'loadCheck',jobs:['check']},{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check','enable']},{post:'grouper',jobs:['group']}],
+ crewOfTwo:[{post:'loadCheck',jobs:['check','group']},{post:'unload',jobs:['open','enable']}],
+ panels:{},
+ // The attendant's box on the column across from the booth (the player): y over
+ // the deck, where they stand to press it.
+ box:{x:3.95,z:3.14,y:1.27,spot:{x:3.85,z:2.56},face:0}
 }
 export const panelIds=[]
 // The head of the queue, at the opening in the load side's railing.
@@ -162,7 +166,7 @@ export const platformMethods={
    if(here){
     const zone=X>=release.from&&X<=release.to&&this.desk.power&&!this.fault('contact')
     // The contacts beside the rail open this car's valve; past them it is shut.
-    if(!x.released){
+    if(!x.released&&!x.byHand){
      if(zone&&x.lock&&!x.stuck){x.lock=false;x.zoneAt=this.time;if(!x.passed){x.passed=true;x.cycled=false}this.event('unlock')}
      else if(!zone&&!x.lock){x.lock=true;this.event('valve')}
     }
@@ -197,7 +201,7 @@ export const platformMethods={
   if(off==='all')p.keepsItem=false
   else if(off){this.riderStats.removed++;if(guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+420;x.leak=null};feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:'Unload'})}
   const a=Math.max(-14,Math.min(15,X+.25+.35*sway(p.id,4))),lane=1.35+.75*sway(p.id,5)
-  go(p,[[a,.95],[a+.2,lane],...(a>-7.5?[[-7.2,2.5]]:a<-12.4?[[-12,2.5]]:[]),...exitRoute()])
+  go(p,[[a,.95],[a+.2,lane],...(a>-7.5?[[-7.4,1.9],[-9.1,2.1]]:a<-12.4?[[-12,2.5]]:[]),...exitRoute()])
   this.walkers.push(p)
  },
  // Everybody at their own pace; nobody through the one ahead of them.
@@ -251,7 +255,7 @@ export const platformMethods={
   this.lastDispatch=this.time
   if(!t.seats.some(x=>x.p)&&this.testCycles>0)this.testCycles--
  },
- freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.ack=false;t.told=null},
+ freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.enabled=false;t.told=null},
  signalsReset(t){for(const c of this.crews)if(c.signal==='clear'&&(!t||c.signalTrain===t.id))c.signal=null},
  get checkers(){return this.crews.filter(c=>c.jobs.includes('check'))},
  allClear(t){return this.checkers.every(c=>t.clear?.[c.i])},
@@ -277,6 +281,7 @@ export const platformMethods={
     if(t){const q=this.seatSpot(t,a.k,c.side);c.x+=Math.max(-1.6*dt,Math.min(1.6*dt,q.x-c.x));c.z+=Math.max(-1*dt,Math.min(1*dt,q.z-c.z));c.heading=c.side?Math.PI:0}
     a.t+=dt
     if(t&&(a.kind==='check'||a.kind==='open'))this.handsOn(c,a,was,t)
+    if(a.kind==='panel'&&was<.3&&a.t>=.3)this.boxPress(a.button,true,c)
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
    if(!c.player)this.crewAI(c)
@@ -285,10 +290,21 @@ export const platformMethods={
  walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[[x,z]])},
  crewAI(c){
   if(c.action)return
+  if(c.goal){this.boxStep(c);return}
   this.findTask(c)
   if(c.task){this.taskStep(c);return}
-  // Off with the signal once the booth has taken it or the train is gone.
-  if(c.signal==='clear'){const t=this.trains[c.signalTrain];if(!t||t.phase!=='station'||t.ack&&this.time-c.signalAt>1.2||this.time-c.signalAt>9&&this.checkNext(c))c.signal=null}
+  // The other one on this side presses while whoever has the box is busy.
+  const busy=c.side&&!c.jobs.includes('enable')&&this.crews.find(o=>o.jobs.includes('enable'))?.task,late=busy&&this.enableReady(this.stationTrain)&&this.toEnd(this.stationTrain)<1
+  // At the box: ENABLE for the front train with every thumb up; STATION STOP
+  // when the booth does not see a raised arm.
+  if(c.jobs.includes('enable')||late){
+   const t=this.stationTrain
+   if(this.stationOn&&this.crews.some(o=>o.signal==='stop'&&this.time-(o.signalAt??0)>2.2)){c.goal='stationStop';if(c.signal==='stop')c.signal=null}
+   else if(this.enableReady(t)&&this.allClear(t))c.goal='enable'
+   if(c.goal){c.path=[];this.boxStep(c);return}
+  }
+  // Off with the signal once the train has its ENABLE or is gone.
+  if(c.signal==='clear'){const t=this.trains[c.signalTrain];if(!t||t.phase!=='station'||t.enabled&&this.time-c.signalAt>1.6||this.time-c.signalAt>9&&this.checkNext(c))c.signal=null}
   if(c.signal==='stop'){if(!this.over&&!c.stopFor)c.signal=null;else{this.stopStep(c);return}}
   if(c.path.length&&!c.follow)return
   c.follow=false
@@ -310,6 +326,12 @@ export const platformMethods={
   if(c.signal==='clear')return
   if(c.jobs.includes('group')&&c.jobs.length===1&&this.walkers.some(w=>w.state==='board'&&w.stage===0)&&!c.path.length)c.heading=-1.2
   if(dist(c,home)>.35)this.walk(c,home.x,home.z,at.watch)
+ },
+ boxStep(c){
+  const q=station.box
+  if(c.goal==='enable'?!this.enableReady(this.stationTrain):!this.stationOn){c.goal=null;c.path=[];if(c.stopFor)this.thumb(c,'stop');return}
+  if(dist(c,q.spot)>.1){if(!c.path.length)this.walk(c,q.spot.x,q.spot.z,q.face);return}
+  c.path=[];c.heading=q.face;c.action={kind:'panel',id:'exit',button:c.goal,t:0,len:.8};c.goal=null
  },
  // The next bar to lift: the car that has just come under the contacts.
  openNext(c){for(const t of [...this.platformTrains].reverse())for(let k=0;k<CARS;k++){const x=t.seats[k],X=seatX(t,k);if(!x.lock&&!x.lift&&X>release.from&&X<release.to-1.5&&!(x.p?.state==='seated'))return {t,k}}return null},
@@ -339,6 +361,8 @@ export const platformMethods={
   if(u>=1)x.pull=0
  },
  finishAction(c,a){
+  if(a.kind==='tool'){if(a.job==='take')this.leverTake(c.i);else this.leverHang(c.i);return}
+  if(a.kind==='panel'){this.boxPress(a.button,false);if(c.stopFor&&!c.player)this.thumb(c,'stop');return}
   if(this.finishTask(c,a)||a.train==null)return
   const t=this.trains[a.train],x=t.seats[a.k],p=x.p
   if(a.kind!=='check'||t.phase!=='station')return
@@ -353,7 +377,8 @@ export const platformMethods={
   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.barText(x):'empty, bar down')+'.')
  },
  barText(x){const d=x.h-verify;return d<.04?'bar just far enough down':d<.14?'bar down':'bar snug'},
- // ---- Player attendant: the check on the load side.
+ // ---- Player attendant: the check on the load side, or the unload side with
+ // its box.
  attendantAction(kind,k,train){
   const c=this.crews[this.playerCrew];if(!c||c.action)return false
   const t=this.trains[train??this.platformTrains[0]?.id]
@@ -362,7 +387,14 @@ export const platformMethods={
    if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its valve open. Check it once it is past them.');return false}
    c.path=[];c.action={kind,train:t.id,k,t:0,len:1.05};return true
   }
+  if(kind==='open'){
+   const x=t?.seats[k];if(!x||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
+   if(x.lock||x.lift||x.p?.state==='seated'){this.tell(seatName(k)+' · '+(x.lock?'the bar is locked. The contacts let it go at the rear end of the platform.':'this bar has been up already.'));return false}
+   c.path=[];c.action={kind,train:t.id,k,t:0,len:1.45};return true
+  }
   if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
+  if(kind==='tool'){if(this.leverNear(c.i)?.id!==k)return false;c.path=[];c.heading=Math.atan2(hook.x-c.x,hook.z-c.z);c.action={kind,job:k,t:0,len:.9};return true}
+  if(kind==='box'){if(dist(c,station.box)>1.25)return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action={kind:'panel',id:'exit',button:k,t:0,len:.8};return true}
   if(kind==='measure'){
    const w=this.walkers.find(w=>w.id===k&&w.state==='board'&&w.stage<2);if(!w||dist(c,w)>1.7)return false
    c.action={kind,id:k,t:0,len:1.2};return true
@@ -405,7 +437,8 @@ export const platformMethods={
   ai.wait-=dt;if(ai.wait>0)return
   ai.wait=.35+this.random()*.4
   // The E-STOP only for somebody at the rail with a train rolling.
-  const front=this.platformTrains[0]
+  // Off the button once the train is on the lift, or when the dispatch is lost.
+  if(d.opAck&&!this.hold){this.release('opAck');ai.wait=.25;return}
   if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
   if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
   if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
@@ -434,6 +467,7 @@ export const platformMethods={
    if(this.stationOn){this.press('stationStop');return}
    if(this.trains[q.rowTrain]?.v>.01)return
    const x=this.trains[q.rowTrain].seats[q.row]
+   if(ask&&x.stuck?.bar)return
    if(ask)this.screenSeat(q.rowTrain,q.row,'release');else if(x.past&&x.cycled)this.screenSeat(q.rowTrain,q.row,'lock');else return
    ai.wait=1;return
   }
@@ -443,10 +477,11 @@ export const platformMethods={
    const k=open.seats.findIndex(x=>x.released&&!x.p&&x.past&&x.cycled);if(k>=0){this.screenSeat(open.id,k,'lock');ai.wait=.25;return}
   }
   if(!this.stationOn){
-   if(open||this.over||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return
+   if(open||this.over||this.lever.by!=null||this.platformTrains.some(t=>t.seats.some(x=>x.stuck?.bar))||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return
    if(this.weatherHold&&!this.trains.some(t=>t.seats.some(x=>x.p)))return
    if(!this.stationBlock)this.press('stationStart');ai.wait=.8;return
   }
-  if(front&&!front.ack&&this.ackReady(front)&&this.allClear(front)){this.press('opAck');ai.wait=.4}
+  const next=this.toSend
+  if(next&&!d.opAck&&this.ackReady(next)&&(next.phase==='launch'||this.allClear(next)&&this.toEnd(next)<4.5)){this.press('opAck');ai.wait=.4}
  }
 }

@@ -120,6 +120,35 @@ export function castFor(ride,{world,cam,post,panel}){
   pack.q.setFromAxisAngle(V(0,1,0),f.root.rotation.y+(front?pi:-pi/2));if(front)pack.q.multiply(packTurn.setFromAxisAngle(V(1,0,0),-.38))
   pack.p.add(packUp.set(0,-.175,0).applyQuaternion(pack.q))
  }
+ // ---- A long steel bar (ride.bar: length, tip(s) -> where its far end goes
+ // under a car, hook): at its balance in the right hand on the way, both hands
+ // on it at work. Its place follows the hands; `tool` says where to draw it,
+ // its far end at p and the rest along q's x axis.
+ const tool={on:false,p:V(),q:new T.Quaternion()},toolAxis=V(),toolX=V(1,0,0)
+ const barArm=f=>{const s=f.height/1.75,Y=f.rest[6].y;return {R:{hand:V(-.25*s,Y-.56*s,.05),bar:{r:.0165,slant:.1,free:.5},pinky:V(0,0,-1),palm:V(1,0,0),elbow:V(-.5,0,-1),fingers:'grip'}}}
+ function carryBar(f){
+  f.root.updateWorldMatrix(true,true);tool.on=true
+  const h=f.root.rotation.y;toolAxis.set(-Math.sin(h),-.12,-Math.cos(h)).normalize();tool.q.setFromUnitVectors(toolX,toolAxis)
+  f.root.localToWorld(tool.p.copy(f.gripPoint('R'))).addScaledVector(toolAxis,-ride.bar.length*.52)
+ }
+ function barWork(f,t,id,s,a){
+  f.root.updateWorldMatrix(true,false)
+  const size=f.height/1.75,Y=f.rest[6].y
+  if(a){
+   // Off its hooks, or back on them.
+   const u=a.t/a.len,k=a.job==='take'?smooth(u/.55):1-smooth((u-.45)/.55),h=ride.bar.hook,at=local(f,V(h.x,h.y,h.z)),arms={}
+   for(const [n,d] of [['R',-1],['L',1]])arms[n]={hand:at.clone().add(V(d*.17,0,0)),bar:{r:.0165,slant:.1,free:.6},pinky:V(d,0,0),palm:V(0,-.7,.7),from:V(d*.24*size,Y-.5*size,.08),mix:k,elbow:V(d*.7,-.7,-.3),fingers:'grip',close:smooth(k*2-1)}
+   crouch(f,t,id,.35*k,arms,{nod:.3*k});return
+  }
+  const w=s.lever.work
+  if(!w){f.transitionTo('bar',t,id,.3);idlePose(f,t,id,{arms:barArm(f),look:gaze(t,id,{range:.4}).look});carryBar(f);return}
+  // Its end on the valve arm under the car, both hands leaning on the other.
+  const press=smooth((w.t-.45)/.4),tip=ride.bar.tip(s,w),end=f.root.localToWorld(V(-.02,(.93-.1*press)*size,.36*size)),arms={}
+  toolAxis.subVectors(end,tip).normalize();tool.on=true;tool.p.copy(tip);tool.q.setFromUnitVectors(toolX,toolAxis)
+  const axis=toolAxis.clone().transformDirection(f.root.matrixWorld.clone().invert())
+  for(const [n,d,at] of [['R',-1,.94],['L',1,.76]])arms[n]={hand:local(f,tip.clone().addScaledVector(toolAxis,ride.bar.length*at)),bar:{r:.0165,slant:.12,free:.5},pinky:axis.clone().negate(),palm:V(-d*.55,-.35,.75).normalize(),elbow:V(d*.85,-.3,-.35),fingers:'grip'}
+  f.transitionTo('barWork',t,id,.3);crouch(f,t,id,.34+.12*press,arms,{nod:.42})
+ }
  // The right hand on the pack's RELEASE (down 0 to 1).
  const releaseArm=(f,down)=>{const s=f.height/1.75,Y=f.rest[6].y,dir=V(.34,.1,.93).normalize();return {hand:V(.03+.045,Y-.3*s-.13,.36*s-.13+.02*down).addScaledVector(dir,-.165),fdir:dir,palm:V(.55,-.55,-.2).normalize(),elbow:V(-.8,-.7,-.2),fingers:{f:.32,t:.3,d:.2,th:.2,tt:.1,ad:.8}}}
 
@@ -234,13 +263,15 @@ export function castFor(ride,{world,cam,post,panel}){
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
   if(c.signal==='clear'&&station.thumbsOut)o.toward=turn(m.h,booth)
   const e=gaze(t,id,{range:.4})
-  const carrying=s.packWork?.by===i,out=y!==P
+  const carrying=s.packWork?.by===i,out=y!==P,barIn=!!ride.bar&&s.lever.by===i
   if(m.v>.2&&!a&&!hold&&!c.signal){
-   const arms={...carrying?packArm(f,false):{}};
+   const arms={...carrying?packArm(f,false):barIn?barArm(f):{}};
    if(out){const q=handrail(f,c.x,y,c.z,facing,.2);if(q&&!arms[q.k])arms[q.k]=q.arm}
    f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{look:e.look*.7,lean:out&&Math.abs(c.y-(c.wasY??c.y))>.002?.06:0,arms});c.wasY=c.y
+   if(barIn)carryBar(f)
    if(carrying)hangPack(f,i,false);return
   }
+  if(barIn&&a?.kind!=='panel'||a?.kind==='tool'){barWork(f,t,id,s,a?.kind==='tool'?a:null);if(barIn&&a?.kind==='tool'&&a.t<a.len*.5)carryBar(f);return}
   if(a?.kind==='evac'||carrying||s.evac&&out){evacWork(s,f,c,i,t,a?.kind==='evac'?a:null,carrying,id,trains);return}
   if(press){
    const q=ride.button(press.id,press.button)
@@ -332,8 +363,9 @@ export function castFor(ride,{world,cam,post,panel}){
   dress(f,undefined,away(o.x,o.y,o.z))
   const m=motion(f,o.x,o.z,t,atDesk?ride.deskHeading??pi:o.heading,8)
   f.root.position.set(o.x,o.y,o.z);f.root.rotation.y=m.h
-  const carrying=s.packWork?.by==='op'
-  if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):{}});if(carrying)hangPack(f,'op',false);return}
+  const carrying=s.packWork?.by==='op',barIn=!!ride.bar&&s.lever.by==='op'
+  if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):barIn?barArm(f):{}});if(carrying)hangPack(f,'op',false);if(barIn)carryBar(f);return}
+  if(barIn&&!atDesk){barWork(f,t,id,s);return}
   // Locking out, or taking it off again.
   const lock=s.role!=='operator'&&s.lockout?.booth.work.op?.step
   if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
@@ -416,7 +448,7 @@ export function castFor(ride,{world,cam,post,panel}){
 
  const cheers=[['hair',''],['','hip'],null,null,null,null,null,null]
  return {
-  opFig,crewFigs,pack,
+  opFig,crewFigs,pack,tool,
   get fieldAt(){return fieldAt},
   begin(){measured=0;for(const f of riderPool.values())f.used=false},
   // Seats someone's hands are on, by the train in the station.
@@ -437,7 +469,7 @@ export function castFor(ride,{world,cam,post,panel}){
    for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,ride.rowHeading(p),{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
    else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
    for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
-   stick.visible=false;pack.on=false
+   stick.visible=false;pack.on=tool.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
    s.crews.forEach((c,i)=>attendant(s,c,i,t,trains,Math.max(0,s.playerCrew)===i&&mode==='platform'))
    operator(s,t,eyes,ui)

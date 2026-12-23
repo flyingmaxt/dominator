@@ -52,7 +52,7 @@ export function hmiHit(u,v,view={}){
 // Changes when the picture has to be drawn again.
 export function hmiStamp(s,view){
  const q=s.sensed,t=(view.page||0)===1?detailTrain(s,view):null
- return JSON.stringify([view,q.made,q.blocks,q.seats,q.train,q.ack,q.course==null?null:Math.round(q.course*10),q.lastCourse,Math.round(q.chain*10),q.station,q.lift,q.run,Math.round(q.wind),Math.round(q.air),q.mode,q.table.at,Math.round(q.table.z*20),q.stored,q.prosafe,s.alarms,s.activeFaults.map(f=>f.text),s.inhibits,s.manualBlock,s.tableBlock,Object.keys(s.jog),t&&t.seats.map(x=>[s.seatState(x),x.released,x.sensed]),t?.id,s.desk.bypass,Math.floor(s.time)])
+ return JSON.stringify([view,q.made,q.blocks,q.seats,q.train,q.ack,q.enable,q.course==null?null:Math.round(q.course*10),q.lastCourse,Math.round(q.chain*10),q.station,q.lift,q.run,Math.round(q.wind),Math.round(q.air),q.mode,q.table.at,Math.round(q.table.z*20),q.stored,q.prosafe,s.alarms,s.activeFaults.map(f=>f.text),s.inhibits,s.manualBlock,s.tableBlock,Object.keys(s.jog),t&&t.seats.map(x=>[s.seatState(x),x.released,x.sensed]),t?.id,s.desk.bypass,Math.floor(s.time)])
 }
 const font=(g,px,w='')=>{g.font=w+' '+px+'px Arial, sans-serif'}
 export const colors={needs:yellow,locked:green,unlocked:red,bypassed:white}
@@ -104,7 +104,7 @@ export function drawHMI(g,W,H,s,view){
  }
  if(page===1){
   const t=detailTrain(s,view),n=t?.seats||[]
-  text(t?'TRAIN '+(t.id+1)+' · STATION':'NO TRAIN IN STATION',34,80,17,'#fff','left');if(t)text(t.ack?'OPERATOR ACKNOWLEDGE · TAKEN':'OPERATOR ACKNOWLEDGE · WAITING',766,80,14,t.ack?'#6dff7c':'#ffe07a','right')
+  text(t?'TRAIN '+(t.id+1)+' · STATION':'NO TRAIN IN STATION',34,80,17,'#fff','left');if(t){const on=s.held(t);text('UNLOAD ENABLE · '+(t.enabled?'ON':'WAITING'),470,80,13.5,t.enabled?'#6dff7c':'#ffe07a','right');text('OPERATOR ACKNOWLEDGE · '+(on?'HELD':'WAITING'),766,80,13.5,on?'#6dff7c':'#ffe07a','right')}
   text('REAR',62,132,12,'#8fb4ff');text('FRONT',738,132,12,'#8fb4ff')
   for(let k=0;k<CARS;k++){
    const [x0,y0,x1,y1]=seatBox(k),x=n[k],st=x?s.seatState(x):null

@@ -109,6 +109,8 @@ export const guestMethods={
   const spot=this.seatSpot(t,q.k,c.side),near=()=>{const d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<.3){c.x+=(spot.x-c.x)*.3;return true}if(d<.7&&t.v){c.x+=Math.max(-.05,Math.min(.05,spot.x-c.x))}this.walk(c,spot.x+t.v*.4,spot.z,null);return false}
   const ask=kind=>{c.row=q.k;c.rowTrain=t.id;if(c.signal!==kind)this.thumb(c,kind)}
   if(q.kind==='off'||q.kind==='cycle'||q.kind==='stuck'){
+   // The screen could not let it go either: the release bar.
+   if(q.kind==='stuck'&&(q.bar||x.stuck?.bar)){q.bar??='work';if(!this.leverTask(c,q,t,x,near)){for(const o of this.checkers)delete x.checks[o.i];done()}return}
    if(!near())return
    if(!q.close){
     // Beside the car, opening and closing a hand toward the booth.
@@ -124,6 +126,8 @@ export const guestMethods={
    if(q.kind==='stuck'&&x.p?.state==='riding')return
    x.lift=false
    if(x.h<verify){x.push=.8;return}
+   // Still over the contacts, which shut the valve themselves further on.
+   if(!x.lock&&!x.released){for(const o of this.checkers)delete x.checks[o.i];return done()}
    if(!x.lock&&x.released){ask('fist');return}
    if(!x.lock)return
    for(const o of this.checkers)delete x.checks[o.i]

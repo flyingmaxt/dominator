@@ -4,8 +4,8 @@ import {makeLine} from './queue.js'
 import {startDay,updateDay} from './day.js'
 import {profile} from '../../engine/guests.js'
 import {CARS} from './track.js'
-export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,seed}={}){
- const s=new JerseyDevil({role,faultRate,issueRate,testCycles,attendants,seed})
+export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,post,seed}={}){
+ const s=new JerseyDevil({role,faultRate,issueRate,testCycles,attendants,post,seed})
  s.line=makeLine()
  s.line.random=()=>s.random()
  startDay([s],hour,crowd,weather,{...day,random:()=>s.random()})

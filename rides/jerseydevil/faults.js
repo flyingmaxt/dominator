@@ -67,7 +67,7 @@ export const faultMethods={
   if(id==='stuck'||id==='leak'){
    const t=this.trains.find(t=>t.phase!=='station'&&t.seats.some(x=>x.p));if(!t||t.seats.some(x=>x.stuck||x.leak))return false
    const ks=t.seats.map((x,k)=>k).filter(k=>!t.seats[k].out&&(id!=='stuck'||t.seats[k].p));if(!ks.length)return false
-   t.seats[this.choose(ks)][id]={seen:0};return true
+   t.seats[this.choose(ks)][id]={seen:0,...id==='stuck'&&{hard:this.random()<.5}};return true
   }
   if(id==='screen'){if(this.screenBack>this.time)return false;this.screenBack=this.time+24;this.record('SCREEN RESTART');radio(this,'Booth','The screen has restarted itself. The buttons still work.');return true}
   return false
