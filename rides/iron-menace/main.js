@@ -591,12 +591,16 @@ async function enterVR(){
  vrButton.disabled=true
  try{
   if(!await navigator.xr.isSessionSupported('immersive-vr'))return help('The browser does not see a headset yet.')
+  if(await v.vr.ready())vrWarm=false
   if(!vrWarm){vrButton.textContent='Preparing…';await v.warm();vrWarm=true}
   // Browsers only start a headset straight after a click.
   if(navigator.userActivation&&!navigator.userActivation.isActive){vrButton.classList.add('ready');return}
   vrSeen=false;await v.vr.enter()
   // Some browsers stay on their own loading card in the headset.
-  setTimeout(()=>{if(v.vr.on&&!vrSeen)help('The headset has not shown a single picture of the game yet. If it is stuck on the browser\'s loading card, leave VR (End) and try the last step below.')},15000)
+  setTimeout(()=>{
+   if(v.vr.on&&!vrSeen)help('The headset has not shown a single picture of the game yet. If it is stuck on the browser\'s loading card or says the page isn\'t responding, leave VR (End) and go through the last three steps below.')
+   else if(v.vr.on&&!v.vr.tracked)help('The headset is on, but SteamVR does not know where it is yet: the picture stays dark until it does. Put it on, look around the room, and check that SteamVR shows it as tracking.')
+  },15000)
  }catch(e){if(e.name==='SecurityError'||e.name==='NotAllowedError')vrButton.classList.add('ready');else help('The headset did not start: '+e.message)}
  finally{vrButton.disabled=false;vrButton.textContent=v.vr.on?'Leave VR':vrButton.classList.contains('ready')?'Ready · enter VR':'VR headset'}
 }

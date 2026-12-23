@@ -10,8 +10,13 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),RAD=Math.PI/180
 // The browser only gives the headset smooth edges if the page's own drawing
 // buffer was asked for them. Here the flat picture gets its edges elsewhere,
 // so three.js alone is told so.
+// On a PC with two graphics cards the page may start on the one the headset is
+// not plugged into; once that has shown (ready, below) the next visit starts on
+// the right one. Not for everyone: asking wakes the headset's software up.
+const other='dominator-vr-card',stored=v=>{try{return v===undefined?localStorage.getItem(other):localStorage.setItem(other,v)}catch{return null}}
 export function headsetContext(canvas,options={}){
- const gl=canvas.getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:false,...options});if(!gl)return
+ const xrCompatible=!!navigator.xr&&(stored()==='1'||new URLSearchParams(location.search).has('vr'))
+ const gl=canvas.getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:false,xrCompatible,...options});if(!gl)return
  const real=gl.getContextAttributes.bind(gl);gl.getContextAttributes=()=>({...real(),antialias:true})
  return gl
 }
@@ -19,10 +24,10 @@ export function headsetContext(canvas,options={}){
 // level 0 to 3: how far the picture has been cut back to keep up.
 const viewScale=[1,.86,.72,.6]
 export function headset(renderer,scene,{near=.05,far=1200}={}){
- const hooks={frame(){},start(){},end(){}}
+ const hooks={frame(){},start(){},end(){},restored(){}}
  const xr=renderer.xr,rig=new T.Group(),eyes=new T.PerspectiveCamera(60,1,near,far)
  rig.matrixAutoUpdate=false;rig.add(eyes)
- let session=null,on=false,turn=0,pose=null,scale=1,auto=true,level=0,heading=0
+ let session=null,on=false,tracked=false,turn=0,pose=null,scale=1,auto=true,level=0,heading=0
  // ---- The head: how it sits when "straight ahead" was last set.
  const centre={p:V(),yaw:0,set:false,at:0,off:0}
  const head=V(),headQ=new T.Quaternion(),ahead=V(),one=V(1,1,1)
@@ -32,7 +37,11 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
  function begin(f){
   // What need not happen in every picture goes by turns, never all in one.
   turn=(turn+1)%(3+level)
-  pose=f?.getViewerPose(xr.getReferenceSpace())??null;if(!pose)return false
+  pose=f?.getViewerPose(xr.getReferenceSpace())??null
+  // No picture at all is what a browser calls a page that does not respond:
+  // until the headset knows where it is, it gets a dark one.
+  if(!pose){blank();return false}
+  tracked=true
   const {position:p,orientation:q}=pose.transform
   head.set(p.x,p.y,p.z);headQ.set(q.x,q.y,q.z,q.w);ahead.set(0,0,-1).applyQuaternion(headQ)
   const now=performance.now()
@@ -135,6 +144,43 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
  }
 
  // ---- In and out.
+ function blank(){
+  const layer=session?.renderState.baseLayer;if(!layer)return
+  const gl=renderer.getContext(),state=renderer.state
+  state.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);state.buffers.color.setMask(true);state.buffers.depth.setMask(true)
+  gl.disable(gl.SCISSOR_TEST);gl.clearColor(.02,.03,.04,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  renderer.resetState()
+ }
+ const canvas=renderer.domElement
+ canvas.addEventListener('webglcontextrestored',()=>hooks.restored())
+ // The browser has to draw on the card the headset hangs on. If it must change
+ // over for that, everything on the card is lost and has to be made again.
+ // three.js only asks once the session runs, when the headset is already
+ // waiting for a picture ("This page isn't responding", its issue 30505);
+ // so ask first, before the shaders. True when everything was made again.
+ async function ready(){
+  const gl=renderer.getContext();if(!gl.makeXRCompatible||gl.getContextAttributes().xrCompatible)return false
+  const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,false))])
+  // If it says no, three.js asks once more later and the reason comes up then.
+  const ask=()=>wait(gl.makeXRCompatible().then(()=>true,()=>false),10000)
+  let lost=false,back;const gone=()=>{lost=true},again=new Promise(r=>{back=()=>r(true)})
+  canvas.addEventListener('webglcontextlost',gone);canvas.addEventListener('webglcontextrestored',back)
+  try{
+   await ask();await new Promise(r=>setTimeout(r,60))
+   if(!lost)return false
+   stored('1')
+   if(!await wait(again,8000))throw new Error('the browser changed over to another graphics card and did not come back. Reload the page and try again.')
+   await ask();return true
+  }finally{canvas.removeEventListener('webglcontextlost',gone);canvas.removeEventListener('webglcontextrestored',back)}
+ }
+ // The plain layer every browser has had from the start, the one their own
+ // test page draws to, also where newer kinds (or flags for them) exist.
+ async function plainly(run){
+  const p=globalThis.XRRenderState?.prototype,d=p&&Object.getOwnPropertyDescriptor(p,'layers')
+  if(!d?.configurable)return run()
+  Object.defineProperty(p,'layers',{configurable:true,get(){return undefined}})
+  try{return await run()}finally{Object.defineProperty(p,'layers',d)}
+ }
  // The scene's shaders for the headset's picture, made beforehand: a first
  // frame that takes many seconds leaves the headset on a waiting screen.
  async function warm(cam){
@@ -147,9 +193,9 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
   const s=await navigator.xr.requestSession('immersive-vr')
   session=s
   try{
-   xr.enabled=true;xr.setReferenceSpaceType('local');xr.setFramebufferScaleFactor(auto?1:scale);xr.setFoveation(0)
+   tracked=false;xr.enabled=true;xr.setReferenceSpaceType('local');xr.setFramebufferScaleFactor(auto?1:scale);xr.setFoveation(0)
    s.addEventListener('end',()=>{on=false;session=null;xr.enabled=false;pose=null;for(const q of [card,dot,label])q.m.visible=false;xr.setAnimationLoop(null);hooks.end()})
-   await xr.setSession(s)
+   await plainly(()=>xr.setSession(s))
    xr.getReferenceSpace().addEventListener?.('reset',recentre)
    centre.set=false;lastEye.set(1e9,0,0);level=0;ups=slow=easy=0;began=last=performance.now();on=true
    hooks.start();xr.setAnimationLoop((t,f)=>{const now=performance.now();pace(now);hooks.frame(now,f)})
@@ -158,10 +204,12 @@ export function headset(renderer,scene,{near=.05,far=1200}={}){
  return {
   // frame(now, XRFrame) runs for every picture; start and end as it comes and goes.
   use(h){Object.assign(hooks,h)},
-  enter,warm,begin,follow,aim,card,recentre,
+  enter,ready,warm,begin,follow,aim,card,recentre,
   leave:()=>session?.end(),
   render(){renderer.render(scene,eyes)},
   get on(){return on},
+  // Whether the headset has said where it is since it was started.
+  get tracked(){return tracked},
   get level(){return level},
   get turn(){return turn},
   get heading(){return heading},

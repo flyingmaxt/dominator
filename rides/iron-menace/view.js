@@ -103,6 +103,8 @@ export function view(canvas){
  // The headset, when there is one: engine/headset.js. lod.level is how much
  // detail there is time for on whichever picture is being drawn.
  const vr=headset(renderer,scene),lod={get level(){return vr.on?Math.min(3,1+vr.level):post.level}}
+ // Changing graphics cards loses what was only ever drawn there.
+ vr.use({restored(){scene.environment=environment(renderer);renderer.shadowMap.needsUpdate=true}})
 
  let boothLamp=null
  // The booth's light and its switch, under the sill beside the door.
