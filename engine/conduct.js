@@ -3,7 +3,6 @@
 // 0 is a coaching note, 3 a procedure miss, 8 and more a serious safety event.
 // Only the player's own post is recorded; simulated crew never earn points.
 export const codes={
- barInUse:{points:8,title:'Station started with the release bar at a car'},
  stopIgnored:{points:10,title:'Dispatched against a STOP signal'},
  slowStop:{points:4,title:'Slow response to a STOP signal'},
  missedLoose:{points:8,title:'Dispatched with a loose article or open belt'},

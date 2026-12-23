@@ -7,12 +7,12 @@ import {station,levelAt,seatX,sit} from './platform.js'
 import {stairs,ramp} from './stairs.js'
 import {bodyOf,verify} from './guests.js'
 import {path as queuePath} from './queue.js'
-import {walk} from './outside.js'
+import {walk,strips} from './outside.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
 import {face,controls,screen} from './desk.js'
 import {buttonAt} from './unloadbox.js'
 import {hook,barLength} from './releasebar.js'
-import {valveAt} from './lever.js'
+import {tipAt} from './lever.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
 // ---- The handrails a hand can slide along: straight in plan, u meters from
@@ -21,6 +21,8 @@ const rails=[]
 {
  const add=(x0,z0,x1,z1,top)=>{const l=Math.hypot(x1-x0,z1-z0);rails.push({x:x0,z:z0,ex:(x1-x0)/l,ez:(z1-z0)/l,l,top})}
  for(const st of Object.values(stairs))for(const f of st.flights)for(const e of [-1,1]){const z=f.z+e*(f.w/2+.02),l=(f.n-1)*f.g;if(f.dx>0)add(f.x,z,f.x+l,z,u=>f.y+f.h+f.h*u/f.g+1.02);else add(f.x-l,z,f.x,z,u=>f.y+f.h+f.h*(l-u)/f.g+1.02)}
+ // Along the walkways out on the ride: on their outer edge.
+ for(const {pts} of strips)for(let i=0;i+1<pts.length;i+=3){const a=pts[i],b=pts[Math.min(pts.length-1,i+3)],l=Math.hypot(b[0]-a[0],b[2]-a[2]),n=[-(b[2]-a[2])/l*.52,(b[0]-a[0])/l*.52];add(a[0]+n[0],a[2]+n[1],b[0]+n[0],b[2]+n[1],u=>a[1]+(b[1]-a[1])*u/l+1.09)}
  for(const z of [ramp.z0,ramp.z1])add(ramp.x0,z,ramp.x1,z,u=>P*(1-u/(ramp.x1-ramp.x0))+1.02)
 }
 function handrail(f,x,y,z,heading,ahead){
@@ -56,7 +58,7 @@ export function makeCast({world,cam,post,panel,micTop}){
  }
  const spot=V(),knobs=[...controls,{id:'screen',u:screen.u,v:screen.v}]
  return castFor({
-  station,P,SEATS:1,levelAt,bodyOf,fitOf,fitted,handrail,climbing:()=>false,holdPoints,calls,down:verify-.03,
+  station,P,SEATS:1,levelAt,bodyOf,fitOf,fitted,handrail,climbing:(x,z)=>x>17.4&&x<62&&z>.4&&z<1.5,holdPoints,calls,down:verify-.03,
   charger:null,points:{booth:{}},lockSteps:{},outside:new Set(),cabinets:[],cabinetSpot:()=>null,cabinetHandle:()=>null,room:{floor:0},benches:[],
   queueAt:d=>queuePath.at(d),desk:{W:face.w*1000,H:face.h*1000,controls:knobs},deskMic:micTop,
   // Out of the window at the rail: the bars go up to the right, the lift is to
@@ -65,6 +67,6 @@ export function makeCast({world,cam,post,panel,micTop}){
   controlSpot:q=>panel.mount.localToWorld(spot.set((q.u-.5)*face.w*1000,(.5-q.v)*face.h*1000,26)),
   along:u=>.35+.45*u,
   phases:{home:['brakes','turn'],fast:['course','course2'],top:t=>t.phase==='lift'&&t.s>crestS-24,edge:t=>t.phase==='lift'&&t.s>crestS-half},
-  bar:{length:barLength,hook,tip:valveAt},button:(_,id)=>buttonAt(id),inRow:()=>false,rowHeading:()=>pi,socketIn:()=>V()
+  bar:{length:barLength,hook,tip:tipAt},button:(_,id)=>buttonAt(id),inRow:()=>false,rowHeading:p=>p.heading,socketIn:()=>V()
  },{world,cam,post,panel})
 }

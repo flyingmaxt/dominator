@@ -309,6 +309,58 @@ for(const k of faultKinds.filter(k=>!k.crew)){
  assert(run(s,300,s=>{key||=!s.desk.prosafe;return !s.activeFaults.length&&s.run&&s.stationOn}),k.id+' cleared: '+s.startBlock+s.inhibits);assert.equal(key,!!k.key,k.id+' key')
  const n=s.dispatches;assert(run(s,240,s=>s.dispatches>n+1),k.id+' runs again: '+s.inhibits)
 }
+// ---- Evacuations, the one job of the release bar: maintenance gives up, Park
+// Ops approves, the unload side works the ratchets front car first, everybody
+// comes back along the walkway, and the first train after it goes empty.
+for(const [practice,site,attendants] of [['motor','lift',4],['blockJam','block',4],['brakeJam','brakes',4],['motor','lift',2],['blockJam','block',2],['brakeJam','brakes',2]]){
+ const s=newShift({role:'staff',hour:13,...calm,attendants,practice}),name=practice+' '+attendants
+ assert(run(s,300,s=>s.evac),name+': maintenance gives up');assert.equal(s.evac.site,site);const t=s.evacTrain,{evac}=s,n=evac.n;assert(n>9&&!s.desk.prosafe)
+ let order=[],most=0,who=null,high=0;const at=t.s
+ assert(run(s,420,s=>{
+  const e=evac;if(!s.evac)return true;assert.equal(t.s,at,'the train stays where it is')
+  if(s.lever.by!=null){who=s.lever.by;assert(s.crews[who].side,'the unload side has the bar');assert(e.ok)}
+  if(s.lever.work&&!order.includes(s.lever.work.k))order.push(s.lever.work.k)
+  most=Math.max(most,e.cars.filter(c=>c==='open').length);for(const w of e.file)if(!w.done)high=Math.max(high,w.y)
+  for(let i=1;i<e.file.length;i++)if(!e.file[i-1].done&&!e.file[i].done)assert(e.file[i-1].left<e.file[i].left+1e-6,'single file')
+  assert(e.counted||s.activeFaults.some(f=>f.major));return e.clear&&s.lever.by==null
+ }),name+': everybody off '+s.evac?.cars+' '+s.evac?.out)
+ assert.deepEqual(order,[...order].sort((a,b)=>a-b),'front car first');assert.equal(order.length,n);assert.equal(most,1,'one bar at a time')
+ assert.equal(evac.out,n);assert(t.seats.every(x=>!x.p));assert(high>=T.RAIL,'on foot');const cycles=s.dispatches
+ assert(run(s,300,s=>!s.evac&&!s.activeFaults.length&&s.run&&s.desk.prosafe),name+': repaired '+s.startBlock);const r=s.riders
+ assert(run(s,300,s=>{if(s.testCycles>0&&s.dispatches===cycles)assert(!s.trains.some(t=>t.phase==='station'&&t.seats.some(x=>x.p&&!x.p.rode)),'nobody boards before the empty train');return s.dispatches>cycles}),name+': sends again '+s.inhibits)
+ assert(run(s,500,s=>s.riders>r),name+': riders again '+s.inhibits);assert(!s.conduct.length,name+JSON.stringify(s.conduct));assert.equal(s.shiftReport.evacuated,n)
+}
+// The player in the booth: microphone, phone, key, screen and the head count.
+{
+ const s=newShift({role:'operator',hour:13,...calm,practice:'brakeJam'});assert(run(s,200,s=>s.keyWanted),'maintenance wants the key')
+ s.turn('prosafe',false);assert(run(s,60,s=>s.evacDue));assert.equal(s.evac,null);run(s,20);assert.equal(s.evac,null,'the player has to ask')
+ assert.equal(s.speechList[0].id,'evac');assert(s.phoneList.some(q=>q.id==='evac'));assert(s.announce('evac')!==false);run(s,8)
+ assert(s.phone('evac')!==false&&s.evac);assert(!s.evac.ok&&s.evacBlock);run(s,6);assert(s.evac.ok&&s.evac.told&&!s.evacBlock)
+ for(const t of s.platformTrains)if(t.seats.some(x=>x.p))s.screenSeat(t.id,'all','release')
+ assert(run(s,60,s=>s.lever.by!=null&&s.lever.work),'the crew goes on its own');s.phone('count');assert(!s.evac.counted);assert.equal(s.conduct.at(-1)?.code,'earlyCount')
+ assert(run(s,300,s=>s.evacDone));assert(!s.evac.counted);s.phone('count');assert(s.evac.counted);assert(run(s,200,s=>s.evac?.clear))
+ assert(s.evacList.filter(q=>!q.done).every(q=>['fix','back','station'].includes(q.id)),JSON.stringify(s.evacList))
+}
+// The player on the unload side with the bar in their own hands, step by step;
+// and the operator, once the key is out of the panel.
+for(const [practice,by] of [['motor','me'],['blockJam','me'],['brakeJam','op']]){
+ const s=newShift({role:by==='op'?'operator':'attendant',post:'unloadCheck',hour:13,...calm,practice})
+ if(by==='op'){run(s,200,s=>s.keyWanted);s.turn('prosafe',false);run(s,60,s=>s.evacDue);s.announce('evac');s.phone('evac')}
+ assert(run(s,300,s=>s.evac?.ok));const {evac}=s,t=s.evacTrain,id=by==='op'?'op':s.playerCrew,steps=[];let hold=false
+ if(by==='op'){assert.equal(s.evacNear('op'),null,'not from the booth');Object.assign(s.op,{x:-3.6,y:T.RAIL+.03,z:2})}
+ assert(run(s,500,s=>{
+  const q=s.evacNear(id);if(hold){if(q?.id!=='work'){s.evacUse(id,false);hold=false}return false}
+  if(q&&!['wait','up'].includes(q.id)){steps.push(q.id);assert.equal(s.evacUse(id),null);hold=q.id==='work'}
+  return s.lever.by==null&&steps.includes('hang')&&!s.who(id).action
+ }),practice+' by hand: '+steps);assert.equal(steps.filter(q=>q==='work').length,evac.n,steps+'');assert.equal(evac.out,evac.n);assert(t.seats.every(x=>!x.p&&x.h>.3),'bars down again')
+}
+// Letting go too early leaves the bar down; nothing opens with the key in.
+{
+ const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm,practice:'motor'}),id=s.playerCrew;run(s,300,s=>s.evac?.ok)
+ for(let n=0;n<4&&s.evacNear(id)?.id!=='work';n++){s.evacUse(id);run(s,90,s=>s.evacNear(id))}
+ assert.equal(s.evacNear(id).id,'work');const x=s.evacTrain.seats[0],h=x.h;s.evacUse(id);run(s,.4);s.evacUse(id,false);run(s,2);assert(x.p&&Math.abs(x.h-h)<.02,'still down')
+ s.desk.prosafe=true;assert.match(s.evacUse(id),/PROSAFE/);s.desk.prosafe=false;assert.equal(s.lever.work,null)
+}
 // ---- Weather hold: everybody off, the trains empty; and a bad day for four and for two.
 {
  const s=newShift({role:'staff',hour:13,...calm,weather:'storm',day:{storm:{strikes:[240],clearAfter:400}}});assert(run(s,300,s=>s.weatherHold))

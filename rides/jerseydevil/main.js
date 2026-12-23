@@ -18,6 +18,7 @@ import {soundscape} from './sound.js'
 import {step as walkStep} from './walk.js'
 import {spots} from './outside.js'
 import {fieldPanels} from './equipment.js'
+import {siteName} from './evac.js'
 
 const id=k=>document.getElementById(k),pi=Math.PI
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
@@ -44,12 +45,12 @@ function startShift(job,over={}){
  if(careerMode?.active&&!over.career)careerMode.leave()
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
  sim=newShift({role:job,post,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
-  attendants:over.career?4:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},
+  attendants:over.career?4:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},practice:over.career?null:pick('practice')||null,
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
  afterRole();roles.close();sound.start()
 }
 function afterRole(){
- Object.assign(ui.hmi,{page:0,seat:null,other:false});pending=null;reported=false;expandDesk(false);focusOn('panel');closeMenu()
+ Object.assign(ui.hmi,{page:0,seat:null,other:false});pending=null;led=false;reported=false;expandDesk(false);focusOn('panel');closeMenu()
  v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
  id('job').textContent=jobName[role==='attendant'&&sim.crews[sim.playerCrew]?.side?'unload':role];configureRole()
 }
@@ -83,7 +84,7 @@ const atPanel=()=>role==='operator'?Object.keys(walls).find(k=>{const q=walls[k]
 function goPanel(w){releaseInputs();Object.assign(sim.op,{...walls[w].spot(),heading:spots[w].heading,stride:0,to:null});v.setMode('booth');v.turnTo(spots[w].heading,-.24,.62);syncViews();noteUntil=0}
 function showView(m){
  if(role==='operator'&&m==='booth')return goDesk()
- if(role==='operator'&&walls[m]&&!(atPanel()===m&&v.mode==='booth')){
+ if(role==='operator'&&walls[m]&&!sim.evac&&!(atPanel()===m&&v.mode==='booth')){
   if(sim.mayEnter())return goPanel(m)
   note('To go to the '+walls[m].name.toLowerCase()+' yourself, stop the ride first: RIDE STOP (X), then RIDE MODE off AUTO (M).',4200)
  }
@@ -126,7 +127,7 @@ canvas.addEventListener('pointerdown',e=>{
  drag={x:e.clientX,y:e.clientY}
 })
 canvas.addEventListener('pointermove',e=>{
- if(drag&&!drag.control&&!drag.box&&!drag.panel){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
+ if(drag&&!drag.control&&!drag.box&&!drag.panel){led=false;v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const text=drag?'':under(...ndc(e,canvas)),tip=id('tip')
  canvas.classList.toggle('hot',!!text);tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
@@ -148,17 +149,36 @@ function boxDown(b){
  if(b==='enable'&&!sim.enableReady(sim.stationTrain))note(boxWhy())
 }
 const boxUp=b=>{if(role==='operator')sim.boxPress(b,false)}
-// The release bar: off its hooks, on a car's valve for as long as R is held,
-// back on its hooks.
+// The release bar, for walking riders off: off its hooks, out to the train, on
+// a car's ratchet for as long as R is held, back on its hooks.
 const leverBy=()=>role==='operator'?atDesk()?null:'op':role==='attendant'&&me()?.side?sim.playerCrew:null
 function leverDown(){
- const by=leverBy(),q=by!=null&&sim.leverNear(by);if(!q)return false
- if(q.id==='work'){pending=null;sim.leverWork(by,q.train,q.k)}else if(by==='op')q.id==='take'?sim.leverTake(by):sim.leverHang(by);else sim.attendantAction('tool',q.id)
+ const by=leverBy(),q=by!=null&&sim.evacNear(by);if(!q)return false
+ pending=null;const why=sim.evacUse(by);if(why)note(why,4200)
+ if(q.id!=='work'){const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}}
+ led=true
  return true
 }
-const leverUp=()=>{if(sim.lever.by===leverBy())sim.leverOff()}
+const leverUp=()=>{const by=leverBy();if(by!=null&&sim.lever.by===by)sim.evacUse(by,false)}
+// The player's eyes go along the way there and to the car once at it, until
+// they look around themselves.
+let led=false
+function lead(dt){
+ const by=led?leverBy():null;if(by==null){led=false;return}
+ const c=sim.who(by),going=!!c.path?.length;if(!going&&sim.lever.by!==by&&!c.action){led=false;return}
+ v.lead(c.heading,going?-.16:sim.lever.work?-.88:sim.outThere(c)?-.5:-.3,1-Math.exp(-dt*5))
+}
 id('barDo').onpointerdown=e=>{e.preventDefault();if(!blocked())leverDown()};id('barDo').onpointerup=id('barDo').onpointerleave=id('barDo').onpointercancel=leverUp
-function paintBar(){const by=leverBy(),q=by!=null?sim.leverNear(by):null,b=id('barDo');b.hidden=!q&&!(by!=null&&sim.lever.by===by);if(b.hidden)return;const t=q?q.label+' · R'+(q.id==='work'?', hold':''):'You have the release bar: go to the car on the unload side, or hang it back on the railing';if(b.textContent!==t)b.textContent=t;b.disabled=!q}
+function paintBar(){
+ const s=sim,by=leverBy(),q=by!=null?s.evacNear(by):null,b=id('barDo'),c=by!=null&&s.who(by),mine=by!=null&&(s.lever.by===by||s.evac&&c.path?.length>0);b.hidden=!q&&!mine
+ if(!b.hidden){const t=q?q.label+(q.id==='wait'||q.id==='up'?'':' · R'+(q.id==='work'?', hold':'')):c.path?.length?'On the way':'You have the release bar';if(b.textContent!==t)b.textContent=t;b.disabled=!q||q.id==='wait'}
+ // The evacuation's checklist.
+ const list=s.evac||s.evacDue?s.evacList:[],k=list.map(q=>q.text+q.done).join()
+ if(k===listKey)return
+ listKey=k;id('tasks').hidden=!list.length
+ const now=list.findIndex(q=>!q.done);id('taskList').replaceChildren(...list.map((q,i)=>{const d=document.createElement('div');d.className=q.done?'done':i===now?'now':'';d.textContent=q.text;return d}))
+}
+let listKey=''
 function boxWhy(){
  const s=sim,t=s.stationTrain;if(!t)return 'No train at the platform.'
  if(t.enabled)return 'Train '+(t.id+1)+' has its ENABLE.'
@@ -175,7 +195,7 @@ const logParts=[id('log').previousElementSibling,id('log')]
 const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[panelWrap,id('att')],log:logParts,float:[id('status'),id('choices')],before(){releaseInputs();expandDesk(false)},blocked:()=>careerMode.blocked()})
 // In reach of the panel.
 const atDesk=()=>role!=='operator'||inBooth(sim.op.x,sim.op.z)&&Math.abs(sim.op.z-station.console.z)<.4&&Math.abs(sim.op.x-station.console.x)<.62
-function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0,to:null});v.setMode('booth');syncViews()}
+function goDesk(){if(sim.lever.by==='op')sim.leverHang('op');sim.op.path=[];sim.op.face=null;Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0,to:null});v.setMode('booth');syncViews()}
 id('toDesk').onclick=goDesk
 const nextMode={manual:'auto',auto:'transfer',transfer:'manual'}
 function down(c){
@@ -226,7 +246,7 @@ id('paOpen').onclick=()=>openMenu('pa');id('phoneOpen').onclick=()=>openMenu('ph
 let callKey=''
 function paintMenu(){
  const s=sim,op=role==='operator';id('jobBar').hidden=!op
- id('paOpen').classList.toggle('lit',op&&s.stranded.length>0&&s.time-s.paAt>25);id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'))
+ id('paOpen').classList.toggle('lit',op&&(s.stranded.length>0&&s.time-s.paAt>25||s.speechList[0].id==='evac'));id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'||q.id==='evac'||q.id==='count'&&s.evacDone))
  const said=[s.pa&&{at:s.pa.at,from:'Microphone',text:s.pa.text},...s.radio.slice(0,2).map(q=>({at:q.at,from:q.from==='Booth'?(op?'You, on the phone':'Booth, on the phone'):q.from+', on the phone',text:q.text})),...s.feed.slice(0,1).map(q=>({at:q.at,from:q.who==='Maintenance'?'Maintenance':'Platform',text:q.text}))].filter(q=>q&&s.time-q.at<14).sort((a,b)=>b.at-a.at).slice(0,2)
  const ck=said.map(q=>q.at+q.text).join('|')
  if(ck!==callKey){callKey=ck;const box=id('call');box.hidden=!said.length;box.replaceChildren(...said.map(q=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=q.from+' ';d.append(b,q.text);return d}))}
@@ -256,7 +276,7 @@ addEventListener('keydown',e=>{
  const k=keyName(e),go=arrows[k]||k
  if(k==='Shift'){moves.add(k);return}
  if(role!=='staff'&&['W','A','S','D'].includes(go)){
-  moves.add(go);pending=null;sim.op.to=null;e.preventDefault()
+  moves.add(go);pending=null;led=false;sim.op.to=null;e.preventDefault()
   const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}
   return
  }
@@ -344,6 +364,7 @@ function nearest(){
 let walkNote=0
 function move(dt){
  const op=role==='operator',c=op?sim.op:me();if(!c)return
+ if(op&&c.path?.length)return
  if(!op){
   if(c.action)return
   if(pending){follow();return}
@@ -379,6 +400,30 @@ function paintAttendant(){
  id('clear').classList.toggle('lit',c.signal==='clear');id('stopSig').classList.toggle('lit',c.signal==='stop');id('openSig').classList.toggle('lit',c.signal==='open');id('fistSig').classList.toggle('lit',c.signal==='fist')
 }
 
+// ---- What comes next while riders are walked off a train.
+function evacHint(s,op){
+ const e=s.evac,due=s.evacDue;if(!due&&(!e||e.clear))return null
+ const t=due??s.evacTrain,site=siteName[e?e.site:s.evacSite(t)],off=e?' Riders off the walkway: '+e.out+' of '+e.n+'.':'',title='Evacuation · train '+(t.id+1)+' '+site,by=leverBy(),q=by!=null?s.evacNear(by):null,mine=by!=null&&s.lever.by===by,k=s.evacNext
+ if(due){
+  if(!op)return [title,'Maintenance cannot move that train. The booth asks Park Ops whether its riders can be walked off.']
+  return [title,s.evacTold>s.major.callAt?'Now Park Ops has to approve it: phone (Y).':'Maintenance cannot move that train. Tell the riders what happens next: microphone (P). Then the phone (Y): Park Ops has to approve an evacuation.']
+ }
+ const full=s.platformTrains.find(t=>t.seats.some(x=>x.p&&!x.p.off)),how=mine?q?.id==='work'?'Hold R: the release bar goes on the ratchet under car '+(k+1)+' and the lap bar comes up. Keep holding until it is up.':q?.id==='up'?'The bar of car '+(k+1)+' is up: let go of R.':q?.id==='wait'&&k==null?'The last riders are still on the walkway ahead of you. Stay behind them, then bring the bar back.':q?.id==='wait'?'The guest from car '+(k+1)+' is getting out. Then the empty bar comes down and it is the next car\'s turn.':q?q.label+' (R).':'On the way.':null
+ if(how)return [title,how+off]
+ if(!e.ok)return [title,'Park Ops has the call. Nobody goes out before they approve it.']
+ if(op){
+  if(s.desk.prosafe)return [title,'Turn the PROSAFE KEY out of the panel (J). With it in, the ride has power.']
+  if(full)return [title,'First let everybody off the trains at the platform: TRAIN DETAIL (2)'+(s.platformTrains[0]!==full?', OTHER TRAIN':'')+', RELEASE ALL.']
+  if(s.evacDone&&!e.counted)return [title,'All '+e.n+' are off the walkway. Give Park Ops the head count: phone (Y).']
+  if(e.counted)return [title,'The crew comes off the track with the release bar. Then maintenance starts on the repair.']
+  return [title,(s.lever.by==null?'The unload side\'s attendant goes for the release bar. ':'One lap bar at a time, front car first: '+(k!=null?'car '+(k+1)+' next. ':'')+'The riders come along the walkway to the station. ')+'The key stays out of the panel until everybody is back.'+off]
+ }
+ if(by==null)return [title,'Keep the line behind the railing. The unload side walks the riders off with the release bar.'+off]
+ if(s.evacBlock)return [title,s.evacBlock]
+ if(s.lever.by!=null)return [title,'Another attendant has the release bar.'+off]
+ return [title,k==null?'All bars are open and down again.':q?.id==='take'?'Take the release bar off the railing (R). Then out to the front car.':'You walk the riders off: the release bar hangs on the railing of the unload side. Press R to go and get it.']
+}
+
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
@@ -395,7 +440,8 @@ function status(s){
  const op=role==='operator',d=s.desk,st=s.stationTrain,inh=s.inhibits,crews=s.crews,fault=s.activeFaults[0],sign=k=>crews.find(c=>c.signal===k)
  const go=s.toSend
  let title='Jersey Devil Coaster',hint=''
- if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it out of the panel (J): every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
+ const walk=evacHint(s,op);if(walk)[title,hint]=walk
+ else if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it out of the panel (J): every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
  else if(d.estop){title='Emergency stop';hint=op?'Everything stands where it is; a train out on the course runs on to its next brakes. Pull the button out again (Esc, or click it), then EMERGENCY STOP RESET (T), ACKNOWLEDGE (N) if an alarm stands, and RIDE START (I).':'The operator has the EMERGENCY STOP in.'}
  else if(s.panelStop){const w=walls[s.panelStop].name;title='Emergency stop · '+w.toLowerCase();hint=op?atPanel()===s.panelStop?'The red button here is in. Pull it out (Q, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The red button on the '+w.toLowerCase()+' is in. Go there and pull it out, then EMERGENCY STOP RESET (T).':'Somebody at the '+w.toLowerCase()+' has the EMERGENCY STOP in.'}
  else if(d.lockout){title='Lockout';hint=op?'The LOCKOUT switch is off and takes the power from every drive. Turn it back on (U), then EMERGENCY STOP RESET (T).':'The operator has the ride locked out.'}
@@ -480,7 +526,7 @@ function report(){
  id('reportBody').replaceChildren(el('div','eyebrow','JERSEY DEVIL COASTER · '+clockAt(s,s.time)),el('h2','','Shift report'),grid,
   ...rows('Riders by the hour',r.hourly.map(q=>[hour(q.hour),q.riders+' riders · '+q.cycles+' trains']),'No riders yet'),
   ...rows('Downtime',r.down.map(d=>[clockAt(s,d.at)+' · '+d.why,mmss(d.to-d.at)]),'None'),
-  ...rows('Guests',[['Turned away or taken off',String(r.removed)],['Items handed in',String(r.found)]]),
+  ...rows('Guests',[['Turned away or taken off',String(r.removed)],...r.evacuated?[['Walked off a stopped train',String(r.evacuated)]]:[],['Items handed in',String(r.found)]]),
   ...rows('Notes on the shift',r.conduct.slice(0,8).map(c=>[c.text,clockAt(s,c.at)]),'Nothing to note'))
  id('report').showModal()
 }
@@ -492,7 +538,7 @@ function frame(now){
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  const stop=blocked()
  if(!stop){
-  if(role!=='staff')move(dt)
+  if(role!=='staff'){move(dt);lead(dt)}
   const steps=Math.max(1,Math.ceil(dt*speed*30))
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }

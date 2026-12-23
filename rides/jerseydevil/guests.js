@@ -18,7 +18,7 @@
 // shut, never for the normal lock.
 import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS} from './track.js'
+import {CARS,xAt,carOffset} from './track.js'
 
 export const verify=.84,emptyStop=1.135
 export const proven=x=>x.bypass||x.sensed&&x.cycled
@@ -130,7 +130,7 @@ export const guestMethods={
    for(const o of this.checkers)delete x.checks[o.i]
    return done()
   }
-  if(q.kind==='shut'){if(!x.released||x.h>=verify)return done();if(near()){x.lift=false;x.push=.8}return}
+  if(q.kind==='shut'){if(!x.released||x.h>=verify)return done();if(near()&&!(x.push>0)){if(x.shutAt>q.at)return done();x.lift=false;x.push=.8;x.shutAt=this.time;q.at??=this.time-.01}return}
   if(q.kind==='clean'){
    if(!x?.dirty||x.p)return done()
    if(!near())return
@@ -161,7 +161,7 @@ export const guestMethods={
     c.task={kind:'stuck',train:t.id,k};return
    }
    // Left open after everybody was let off: down again.
-   if(c.jobs.includes('check')&&x.released&&!x.p&&x.h<verify&&x.cycled&&!this.walkers.some(w=>w.state==='board'&&w.seat===k&&w.train===t.id)&&!this.crews.some(o=>o.task?.train===t.id&&o.task.k===k)){c.task={kind:'shut',train:t.id,k};return}
+   if(c.jobs.includes('check')&&x.released&&!x.p&&x.h<verify&&x.cycled&&!(this.time-x.shutAt<14)&&xAt(t.s)+carOffset(k)>-14.4&&!this.walkers.some(w=>w.state==='board'&&w.seat===k&&w.train===t.id)&&!this.crews.some(o=>o.task?.train===t.id&&o.task.k===k)){c.task={kind:'shut',train:t.id,k};return}
    if(x.dirty&&!x.p&&c.jobs.includes('open')&&!this.openNext(c)){c.task={kind:'clean',train:t.id,k};return}
   }
  },

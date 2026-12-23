@@ -11,7 +11,7 @@
 // The other interlocks and the order of things are a reconstruction from the
 // panel, the sister ride's screen and the videos, not the ride's program
 // (REALISM.md).
-import {record} from '../../engine/messages.js'
+import {record,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {L,CARS,P,marks,zones,blocks,carS,carOffset,half,wrap,xAt,sAt,holds,gap,speeds,g,slope,drag,crestS,chainStart,chainEnd,sensors,tires,brakes,frame,release} from './track.js'
 import {installPlatform,platformMethods,station,panelIds,seatX} from './platform.js'
@@ -20,6 +20,7 @@ import {faultMethods} from './faults.js'
 import {manualMethods} from './manual.js'
 import {dispatchMethods} from './dispatch.js'
 import {releaseBarMethods} from './releasebar.js'
+import {evacMethods} from './evac.js'
 import {equipmentMethods,fieldPanels} from './equipment.js'
 import {installDuty,dutyMethods} from './duty.js'
 export {station,panelIds}
@@ -76,7 +77,7 @@ export class JerseyDevil{
   this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;if(c.player){c.task=null;c.path=[];c.signal=null}})
   this.ai.wait=0
  }
- get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over}
+ get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over&&!this.evac&&this.lever.by==null}
  get changeSafe(){return this.postFree}
  get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.trains.some(t=>t.seats.some(x=>x.p))&&!this.trains.some(t=>Math.abs(t.v)>.01))}
  get activeFaults(){return this.faults.filter(f=>f.active)}
@@ -112,7 +113,7 @@ export class JerseyDevil{
  get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OUT':'EMERGENCY STOP · '+fieldPanels[this.panelStop].name}
  get stopBlock(){return this.estopIn?this.desk.estop?'EMERGENCY STOP':this.estopWhere:this.latched?'EMERGENCY STOP RESET NEEDED':null}
  // ---- Why a train would not leave the platform, and what each start waits for.
- get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||null}
+ get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||this.fault('motor')?.text||null}
  get liftBlock(){return !this.liftOn?'LIFT STOPPED':this.liftFault||(this.occupied('lift')&&!this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)||(this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)}
  restraintsProven(t){return t.seats.every(proven)}
  // What holds the front train at the end of the platform.
@@ -303,7 +304,12 @@ export class JerseyDevil{
  }
  // How long riders have stood somewhere on the way.
  unrest(t){
-  if(t.v<.05&&t.phase!=='station'&&!t.lane&&t.seats.some(x=>x.p)){t.stuckAt??=this.time;t.unease=clamp((this.time-t.stuckAt-14)/90,0,1)}else{t.stuckAt=null;t.unease=0}
+  if(t.v<.05&&t.phase!=='station'&&!t.lane&&t.seats.some(x=>x.p)){
+   t.stuckAt??=this.time;t.unease=clamp((this.time-t.stuckAt-14)/90,0,1)
+   // With the crew beside the train somebody is talking to them.
+   if(this.evac?.train===t.id&&this.evac.cars.includes('out'))t.talkedAt=this.time
+   if(this.time-Math.max(t.stuckAt,this.paAt,t.talkedAt??0)>120&&!(t.askedFor>t.stuckAt)){t.askedFor=this.time;noteConduct(this,'noAnnouncement','','operator');feed(this,'Riders on the stopped train are shouting down: nobody has told them what is going on.',{who:'Unload'})}
+  }else{t.stuckAt=null;t.unease=0}
  }
  courseFree(id,self){const b=this.blockOf(id);return !this.onTrack.some(t=>t!==self&&over(t,b.from,b.to)&&!(id==='course'&&t.phase==='lift'))}
  trainStep(t,dt){
@@ -355,7 +361,7 @@ export class JerseyDevil{
    // The block brake: slowed on its way through, or stopped there while the
    // second half is not clear.
    case 'block':{
-    const free=go&&!this.stopping&&this.blockPower&&this.courseFree('course2',t)&&!this.occupied('brakes')&&!this.fault('blockBrake')
+    const free=go&&!this.stopping&&this.blockPower&&this.courseFree('course2',t)&&!this.occupied('brakes')&&!this.fault('blockBrake')&&!this.jams(t,'block')
     if(!free||t.wait){
      t.braking=t.v>.1
      if(stopAt(marks.block,speeds.blockOut,.4,3.4)&&!t.wait){t.wait=true;t.heldAt=this.time;this.record('TRAIN HELD ON BLOCK BRAKE');this.event('brakeClose')}
@@ -367,7 +373,7 @@ export class JerseyDevil{
     break
    }
    case 'brakes':{
-    const a=this.ahead(t),free=go&&!this.stopping&&!this.brakesHold(a)
+    const a=this.ahead(t),free=go&&!this.stopping&&!this.brakesHold(a)&&!this.jams(t,'brakes')
     if(!free||t.wait){
      t.braking=t.v>.1
      if(stopAt(marks.brakes,speeds.brakes,.4,4.2)&&!t.wait){t.wait=true;t.heldAt=this.time;this.event('brakeClose')}
@@ -412,4 +418,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,equipmentMethods,dutyMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))

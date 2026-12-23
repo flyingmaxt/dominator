@@ -13,7 +13,7 @@ import {L,frame,wrap,RAIL,P,sAt,xAt,beam as box,chainStart,chainEnd,crestS,tires
 import {supports} from './supports.js'
 import {steel} from './steel.js'
 import {station} from './platform.js'
-import {walk,liftStairs,beside,floorAt} from './outside.js'
+import {walk,liftStairs,beside,floorAt,spiral} from './outside.js'
 import {enclosure,phoneBox,blackBox,jarLamp,channel,strut,pvc} from './nema.js'
 import {prep,bx,cy,tube} from '../../engine/along.js'
 import {V} from '../../engine/stage.js'
@@ -226,15 +226,17 @@ export function trackwork(world,st){
  }
  // ---- The spiral stairs to the block brake.
  {
-  const s=601,f=frameAt(s),top=f.p.y+walk.top,x=f.p.x-.4,z=f.p.z+walk.out+.98,g=new T.Group();small.add(g)
+  const {s,top,x,z,n,h,step,start}=spiral,f=frameAt(s),g=new T.Group();small.add(g)
   merged([cy(.17,top+1.25,'y',x,(top+1.25)/2,z,20)],columnM,g);B(g,concrete,x,.05,z,1.5,.5,1.5)
-  const n=Math.round(top/.2),h=top/n,step=2*pi/15,tread=new T.Shape([[.16,-.05],[.95,-.2],[.95,.2],[.16,.05]].map(p=>new T.Vector2(...p))),tg=new T.ExtrudeGeometry(tread,{depth:.035,bevelEnabled:false}).rotateX(-pi/2),list=[],start=pi/2-n*step
+  const tread=new T.Shape([[.16,-.05],[.95,-.2],[.95,.2],[.16,.05]].map(p=>new T.Vector2(...p))),tg=new T.ExtrudeGeometry(tread,{depth:.035,bevelEnabled:false}).rotateX(-pi/2),list=[]
   for(let i=1;i<=n;i++)list.push(new T.Matrix4().makeRotationY(-(start+i*step)).setPosition(x,i*h-.035,z))
   many(tg,blackM,list,{tile:400})
   const rail=k=>Array.from({length:Math.ceil(n*2)+1},(_,j)=>{const i=j/2,a=start+i*step;return V(x+Math.cos(a)*.97,Math.max(k,i*h+k),z+Math.sin(a)*.97)})
   for(const [k,r] of [[1.02,.022],[.55,.016]]){const o=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(rail(k)),n*4,r,6),blackM);o.castShadow=true;g.add(o)}
   for(let i=1;i<=n;i+=1.5){const a=start+i*step,q=V(x+Math.cos(a)*.97,i*h-.03,z+Math.sin(a)*.97);beam(g,blackM,q,q.clone().setY(q.y+1.05),.026,.026,{round:true,shadow:false})}
-  for(let i=8;i<n;i+=15)beam(g,columnM,[x,i*h+.6,z],[f.p.x+1.2,i*h+.6,f.p.z+.2],.12,.12,{round:true})
+  // Braces to the track's column, each right under the tread that points there,
+  // out of the way of whoever walks underneath.
+  {const to=[f.p.x+1.2,f.p.z+.2],a=Math.atan2(to[1]-z,to[0]-x),turn=2*pi/step;for(let i=((a-start)/step%turn+turn)%turn;i<n-3;i+=turn)if(i>5)beam(g,columnM,[x,i*h-.14,z],[to[0],i*h-.14,to[1]],.12,.12,{round:true})}
   B(g,blackM,f.p.x-.15,top-.03,z-.6,1.5,.05,1)
  }
  // ---- The transfer table: beams across the pit on wheels, their rails, the

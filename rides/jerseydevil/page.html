@@ -6,7 +6,7 @@ body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-
 button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #29adff;outline-offset:2px}
 [hidden]{display:none!important}
-header{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 14px;background:#11161b;border-bottom:1px solid #000;flex-wrap:wrap}
+header{display:flex;align-items:center;gap:6px 14px;min-height:54px;padding:6px 14px;box-sizing:border-box;background:#11161b;border-bottom:1px solid #000;flex-wrap:wrap}
 .brand{font:800 19px Georgia,serif;letter-spacing:2px;color:#ff9a3c}.brand small{font:600 10px Arial;letter-spacing:1.6px;color:#b9c4cc;margin-left:8px}
 #clock{font:600 13px var(--mono);color:#ffd377}
 #job{font-size:12px;color:#c9d4dc;border:1px solid #ffffff2a;border-radius:6px;padding:4px 8px}
@@ -96,6 +96,9 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #unload
 #choices button{border:1px solid #668092;color:#e7eff5;background:#304258;padding:8px;border-radius:5px}
 #choices button:hover{border-color:var(--accent)}
 #call div+div{margin-top:5px;opacity:.72}#call b{color:#ffd377;font-size:12px}
+#taskList{margin:0 12px;font-size:12.5px;line-height:1.35;color:#c7d3dc}#taskList div{padding:3px 0 3px 20px;position:relative}
+#taskList div::before{content:'';position:absolute;left:2px;top:6px;width:10px;height:10px;border:1.5px solid #7d909e;border-radius:3px;box-sizing:border-box}
+#taskList .done{color:#7f929f}#taskList .done::before{background:#3fae6c;border-color:#3fae6c}#taskList .now{color:#fff;font-weight:700}#taskList .now::before{border-color:#ffca68}
 #jobBar{display:flex;gap:6px;margin:8px 12px 0}#jobBar button{flex:1;padding:8px;border-radius:6px;background:#26313b;font-size:12.5px;font-weight:600}
 #jobBar button.lit{background:#ffca68;color:#141a21}
 #choices span{flex-basis:100%;font-size:12px;color:#9fb0bd}
@@ -129,6 +132,7 @@ body.immersive{min-height:0}
   <div id="jobBar" hidden><button id="paOpen">Microphone · P</button><button id="phoneOpen">Phone · Y</button></div>
   <div id="choices" hidden></div>
   <button id="barDo" hidden></button>
+  <div id="tasks" hidden><h3>Evacuation</h3><div id="taskList"></div></div>
   <div id="opPanel"><h3>In the booth <span><button id="expand">Enlarge</button></span></h3><div id="faces"></div><canvas id="desk" width="1500" height="872" aria-label="Jersey Devil Coaster operator panel"></canvas>
    <div id="keys"><button id="toDesk">Back to the panel · G</button> <kbd>Space</kbd> operator acknowledge: hold it until the lift has the train · <kbd>Q</kbd> station stop · <kbd>F</kbd> station start · <kbd>L</kbd> lift start · <kbd>K</kbd> lift stop · <kbd>I</kbd> ride start · <kbd>X</kbd> ride stop · <kbd>Esc</kbd> or <kbd>Backspace</kbd> emergency stop (again to pull out) · <kbd>T</kbd> emergency stop reset · <kbd>N</kbd> acknowledge · <kbd>M</kbd> ride mode · <kbd>E</kbd> operator enable · <kbd>B</kbd> bypass mode · <kbd>J</kbd> prosafe key · <kbd>U</kbd> lockout · <kbd>O</kbd> control power · <kbd>1</kbd> to <kbd>7</kbd> screen pages · <kbd>P</kbd> microphone · <kbd>Y</kbd> phone · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows walk (<kbd>Shift</kbd> faster), drag to look, wheel to zoom · <kbd>[</kbd> <kbd>]</kbd> views</div></div>
   <div id="att" hidden><div id="walkHelp">Press F to go to the next car, or click one: you walk along with it, bring the lap bar down, push it and pull at it. Walk with WASD or the arrows (Shift faster, drag to look, wheel to zoom). H thumbs up · O open and close your hand: open this bar · C closed fist: lock it again · X stop · B back to your spot · [ and ] change the view. Click a guest coming through the opening to check their height.</div>
@@ -152,6 +156,7 @@ body.immersive{min-height:0}
   <label>Weather<select id="weather"><option value="fair">Fair</option><option value="gusts">Gusty</option><option value="storm">Thunderstorms</option></select></label>
   <label>Equipment faults<select id="risk"><option value="0">None</option><option value="1" selected>Occasional</option><option value="3">Frequent</option></select></label>
   <label>Guest issues<select id="issues"><option value="0">None</option><option value="1" selected>Normal day</option><option value="3">Rough day</option></select></label>
+  <label>Practice<select id="practice"><option value="">None</option><option value="motor">Evacuation on the lift</option><option value="blockJam">Evacuation on the block brake</option><option value="brakeJam">Evacuation behind the final brakes</option></select></label>
   <label>Shift seed<input type="number" id="seed" min="0" max="4294967295" placeholder="Random"></label>
  </div>
 </dialog>
@@ -189,6 +194,7 @@ body.immersive{min-height:0}
  <p><b>By hand.</b> RIDE MODE (<b>M</b>) on MANUAL or TRANSFER: the buttons are on the screen, pages <b>4</b> and <b>5</b>, and work as long as you hold them. The straight behind the station is the transfer table: it slides a train over to one of the four storage bays in the maintenance building.</p>
  <p><b>Panels out on the ride.</b> At the foot of the lift, on the block brake, on the final brakes and on the transfer table. With the ride stopped and RIDE MODE off AUTO, choose that view and you stand at the panel, or walk there through the gates at the ends of the unload side. Every one has an EMERGENCY STOP that has to be pulled out again where it was pushed. The three small ones run a train on to the next block in MANUAL, for as long as you hold the button; the transfer panel does it all in TRANSFER: choose the bay, STORAGE or RUN, hold MOVE TABLE, then hold the train forward or back.</p>
  <p><b>Things go wrong.</b> Guests who are too big for the bar, too short, wear hats or bring bags, change their mind; a bar whose ratchet the contacts do not let go; the chain, a sensor, a brake valve. Maintenance answers the booth phone (<b>Y</b>) and calls when it is fixed. Riders stopped on the track want to hear from you: microphone (<b>P</b>).</p>
+ <p><b>Evacuations.</b> Now and then something breaks that maintenance cannot fix with people on the train: the lift's gearbox, the block brake, the final brakes. Pick one under <b>Practice</b> on the start card. Maintenance comes for the PROSAFE KEY (<b>J</b>), has a look and says so. Then talk to the riders (<b>P</b>), get Park Ops to approve it (<b>Y</b>) and let everybody off the trains at the platform (TRAIN DETAIL, RELEASE ALL). An attendant from the unload side takes the release bar off the railing, walks out to the train and works the ratchet of one car at a time, front car first. The riders come along the walkway: down the lift's stairs, over the transfer table, or down the spiral stairs at the block brake. Call in the head count when the last one is off it. On the unload side the bar is yours: <b>R</b> does it all, one step after the other; hold it while the bar is on a ratchet. This is the only thing the release bar is for.</p>
  <p>The panel is rebuilt from a public picture of the real one, its screen after that of another ride by the same maker, the station and trains from an on-ride and an off-ride video, the track from an aerial photograph and its shadows. Screen pages other than OPERATIONS, interlocks, timings, the booth's inside and everything out of sight of the pictures are estimates; see REALISM.md for sources and the full list.</p>
  <button class="go" id="closeGuide">Close</button>
 </dialog>

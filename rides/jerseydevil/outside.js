@@ -4,8 +4,9 @@
 // Read off the player's back-seat video: every door faces the track, just
 // outside the walkway's handrail, its foot a hand above the top rail. How far
 // along the track each one is, is good to about half a meter.
-import {frame,wrap,sAt,P,RAIL,table,crestS} from './track.js'
+import {frame,wrap,sAt,P,RAIL,L,table,crestS} from './track.js'
 import {station} from './platform.js'
+import {ramp} from './stairs.js'
 // The walkway to a rider's right: from, to (across), how far its floor is
 // below the rail's top; where its handrail runs.
 export const walk={in:.225,out:1.4,top:-.03}
@@ -33,6 +34,40 @@ export function stripLevel(strip,x,z){
   const [ax,ay,az]=strip.pts[i-1],[bx,by,bz]=strip.pts[i],dx=bx-ax,dz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-ax-dx*k,z-az-dz*k)
   if(d<=bd){bd=d;best=ay+(by-ay)*k}
  }
+ return best
+}
+// The spiral stairs down from the block brake: middle, height, treads and how
+// far each turns. The first tread is on the side away from the track, the last
+// beside the landing.
+export const spiral=(()=>{const {p}=frame(601),top=p[1]+walk.top,n=Math.round(top/.2);return {s:601,x:p[0]-.4,z:p[2]+walk.out+.98,top,n,h:top/n,step:8.5*Math.PI/n,start:Math.PI/2,r:.58}})()
+// ---- The ways along the walkways. Behind the final brakes S counts on past
+// the end of the lap, up to the platform.
+export const along=(s,site)=>site==='brakes'&&s<L/2?s+L:s
+export function laneAt(S,out=lane.mid){
+ const x=S-(S>L-20?L:0)-sAt(0)
+ if((S<L/2||S>L-20)&&x>=station.rear&&x<=station.front-.1)return {x,y:P,z:.95}
+ const q=beside(S,out);return {x:q.x,y:floorAt(S),z:q.z}
+}
+const run=(a,b)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/.8));return Array.from({length:n},(_,i)=>laneAt(a+(b-a)*(i+1)/n))}
+// Off a train and to the station: end, where the walkway is left; dir, which
+// way along the track that is.
+export const trails={lift:{end:sAt(15.3),dir:-1},block:{end:601.7,dir:-1},brakes:{end:L+sAt(-14),dir:1}}
+const at=(x,y,z)=>({x,y,z}),ground=[[72.8,-1.8],[71.6,3],[60,7],[15,7.6]].map(([x,z])=>at(x,0,z))
+const down=()=>{const q=spiral;return [at(77.6,q.top,-5.05),...Array.from({length:q.n},(_,j)=>{const i=q.n-j,a=q.start+i*q.step;return at(q.x+Math.cos(a)*q.r,i*q.h,q.z+Math.sin(a)*q.r)}),at(q.x+.1,0,q.z+1.35)]}
+// The way off from S: along the walkway, at the block brake down the stairs.
+export const wayOff=(site,S)=>[...run(S,trails[site].end),...site==='block'?down():[]]
+// From there on to the unload side of the platform, for the crew.
+const home={lift:[at(14.6,P,1.75)],brakes:[at(-13.4,P,1.75)],block:[...ground,at(13.2,0,6.2),at(ramp.foot[0],0,ramp.foot[1]),at(ramp.top[0],P,ramp.top[1]),at(-9.4,P,4.75),at(-10.6,P,3.3),at(-10.4,P,1.75)]}
+export const wayHome=(site,S)=>[...wayOff(site,S),...home[site]]
+export const wayBetween=run
+// Riders from the block brake never come back to the platform.
+export const groundOut=[...ground,at(13.3,0,12),at(16,0,24)]
+// Where on a walkway x, z is, as S, or null beside it.
+export function onLane(site,p){
+ const [a,b]={lift:[sAt(station.rear),liftStairs.to+.4],block:[600.9,627.6],brakes:[838.2,L+sAt(station.front-.1)]}[site];let best=null,bd=.75
+ for(let S=a;S<=b;S+=.5){const q=laneAt(S),d=Math.hypot(q.x-p.x,q.z-p.z,(q.y-(p.y??P))*.5);if(d<bd){bd=d;best=S}}
+ if(best==null)return null
+ for(const k of [.25,.12,.06])for(const S of [best-k,best+k]){const q=laneAt(S),d=Math.hypot(q.x-p.x,q.z-p.z,(q.y-(p.y??P))*.5);if(d<bd){bd=d;best=S}}
  return best
 }
 export const tableLane={x0:table.x1+.1,x1:station.rear+.4,z0:lane.mid-lane.half,z1:lane.mid+lane.half,y:RAIL+walk.top}

@@ -1,6 +1,6 @@
 # Theme Park Operator Sim
 
-Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
+Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro and the Jersey Devil Coaster at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
 
 Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people from Microsoft's Rocketbox avatar library (MIT license). The guide contains optional links to reference material.
 
@@ -377,6 +377,33 @@ Open `dist/ElToro.html` offline or use the ride selector. El Toro is Intamin's w
 In MAN, with the ride stopped, the blue and amber buttons open the brakes and move trains, the catch car and the track switch to the maintenance track, as long as they are held. Afterwards the key goes to BLOCK RESET and then AUTO.
 
 Guests of every size, guest issues, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. Not built here yet: locking out, evacuating a stopped train, and the opening and closing checklists of Iron Menace and Hydra. There is no headset mode on this page. See [REALISM.md](REALISM.md#el-toro-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+
+## Jersey Devil Coaster
+
+[Play the Jersey Devil Coaster](https://flyingmaxt.github.io/dominator/dist/JerseyDevil.html)
+
+Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil Coaster is Rocky Mountain Construction's single-rail Raptor at Six Flags Great Adventure (2021): 3,000 ft of track, 130 ft high, an 87 degree drop, 58 mph, three inversions. Four trains of twelve cars run on it, one rider in each car, and they are unloaded and loaded while they roll through the station. **Seat POV** and **Follow** ride along.
+
+### Posts
+
+- **Operator.** The booth stands on the load side. OPERATOR ACKNOWLEDGE (**Space**, held), STATION START (**F**) and STOP (**Q**), LIFT START (**L**) and STOP (**K**), RIDE START (**I**) and STOP (**X**), EMERGENCY STOP (**Backspace** or **Esc**) and its RESET (**T**), ACKNOWLEDGE (**N**), the RIDE MODE key (**M**), BYPASS MODE (**B**), OPERATOR ENABLE (**E**), CONTROL POWER (**O**), the PROSAFE KEY (**J**), the LOCKOUT (**U**) and the touchscreen (keys **1** to **7**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.
+- **Load check attendant.** Walk along with the train (**F** for the next car, or click it), bring every lap bar down, push it and pull at it, and give a thumb up (**H**).
+- **Unload attendant.** The same on the other side, and the box across from the booth (**B** walks there): ENABLE (**E**) and STATION STOP (**Q**). In an evacuation the release bar is yours (**R**).
+- **Watch the crew.** The simulated crew runs the station, a train about every 48 seconds.
+
+### A cycle
+
+1. A train rolls into the rear of the platform. Contacts beside the rail let the ratchet of each lap bar go by itself, car by car. The attendant lifts the bars and the riders leave to the right.
+2. Twelve riders come through the opening on the left and sit down. The crew brings every bar down and locks it by hand; behind the contacts a bar only goes further down.
+3. Both checks show a thumb. The unload side presses ENABLE for this train.
+4. Hold OPERATOR ACKNOWLEDGE until the lift has the train. You can start early, while it still rolls. With every bar proven it goes through without stopping; otherwise it stops at the end of the platform and waits, and the next one closes up behind it.
+5. The lift, the first half of the course, the block brake, the second half, the final brakes, the turn into the station. A train that cannot go on waits short of the top of the lift, in the block brake or in the final brakes.
+
+**The panels out on the ride.** At the foot of the lift, on the block brake, on the final brakes and on the transfer table. With the ride stopped and RIDE MODE off AUTO, choose that view to stand at the panel, or walk there. On MANUAL a train moves on for as long as a button is held; on TRANSFER the table slides it over to one of the four storage bays.
+
+**Evacuations.** Pick one under **Practice** on the start card, or wait for one. Maintenance takes the PROSAFE KEY and gives up on moving the train; talk to the riders (**P**), get it approved (**Y**), let everybody off at the platform. Then the unload side walks out with the release bar and lets one lap bar go at a time, front car first, and the riders come back along the walkway. That is the only thing the release bar is for.
+
+Guests of every size, guest issues, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. Not built here yet: opening and closing by checklist, locking out with padlocks, and the control cabinets. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
 ## Sources and limits
 

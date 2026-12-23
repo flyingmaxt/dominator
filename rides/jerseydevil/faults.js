@@ -8,6 +8,7 @@
 // is the ride's own record. Work beside the track needs the PROSAFE KEY: out
 // of the panel nothing can move, and it opens the gates to the track.
 import {radio,feed} from '../../engine/messages.js'
+import {majorKinds} from './evac.js'
 import {CARS,RAIL,crestY,frame,sensors,brakes,tires} from './track.js'
 const seatText=k=>'CAR '+(k+1)
 const sets={brakes:'BRAKES',turn:'TURN',pre:'PRESTATION',station:'STATION',launch:'LIFT',block:'BLOCK BRAKE'}
@@ -38,7 +39,7 @@ export const faultKinds=[
  {id:'leak',per:.25,crew:true},
  {id:'screen',per:.1,crew:true}
 ]
-const total=faultKinds.reduce((n,k)=>n+k.per,0)
+const allKinds=[...faultKinds,...majorKinds],total=allKinds.reduce((n,k)=>n+k.per,0)
 export const faultMethods={
  choose(l){return l[Math.min(l.length-1,Math.floor(this.random()*l.length))]},
  fault(id){return this.faults.find(f=>f.id===id&&f.active)},
@@ -53,7 +54,9 @@ export const faultMethods={
  },
  // One kind by name (the tests use it too).
  breakdown(id){
-  const k=faultKinds.find(k=>k.id===id);if(!k)return false
+  const k=allKinds.find(k=>k.id===id);if(!k)return false
+  // What a train cannot be brought home from waits for a train it can happen to.
+  if(k.zone){if(this.due||this.major)return false;this.due=id;return true}
   if(k.crew)return this.crewFault(k.id)
   if(this.fault(k.id)||k.seat&&!this.stationTrain)return false
   k.start?.(this)
@@ -76,7 +79,7 @@ export const faultMethods={
   if(!this.faultRate||!this.run)return
   if(this.random()>=this.faultRate*total*dt/3600)return
   let u=this.random()*total
-  for(const k of faultKinds){u-=k.per;if(u<0){this.breakdown(k.id);return}}
+  for(const k of allKinds){u-=k.per;if(u<0){this.breakdown(k.id);return}}
  },
  // Maintenance is at the booth for the key.
  get keyWanted(){return this.activeFaults.some(f=>f.key&&f.needsTech&&f.here)},
@@ -90,7 +93,8 @@ export const faultMethods={
     radio(this,'Booth','Maintenance to Jersey Devil: '+f.text.toLowerCase()+'.')
    }
    if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is '+(f.key?'at the booth for '+f.text.toLowerCase()+' and needs the PROSAFE KEY to go to the track.':'on site for '+f.text.toLowerCase()+'.'),{who:'Maintenance'})}
-   if(f.key&&f.here&&f.fixAt==null&&!this.desk.prosafe&&!this.trains.some(t=>Math.abs(t.v)>.05)){this.keyAway=true;f.fixAt=this.time+f.work0*.7;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
+   if(f.major&&!f.fixAt)this.majorStep(f)
+   else if(f.key&&f.here&&f.fixAt==null&&!this.desk.prosafe&&!this.trains.some(t=>Math.abs(t.v)>.05)){this.keyAway=true;f.fixAt=this.time+f.work0*.7;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
    if(f.fixAt!=null&&this.time>=f.fixAt){
     f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
     if(f.key&&!this.activeFaults.some(q=>q.key&&q.needsTech&&q.fixAt!=null))this.keyAway=false

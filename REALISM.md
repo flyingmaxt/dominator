@@ -486,6 +486,60 @@ Nine clips are cut from video a, made mono, with the rumble of the camera's hous
 
 Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, belts, the winch in its house, the phone.
 
+## Jersey Devil Coaster: what is measured and what is assumed
+
+**Sources.** The player chose the ride and supplied three videos: the front seat of a whole lap and the ride from outside with trains being loaded, both in 4K, and the back seat ("Jersey Devil back seat on-ride 4K POV 60fps" by CoasterForce, ID `OU5xFYVpNnM`), plus a photograph of the touchscreen of Stunt Pilot, a sister ride. The operator's panel is after a public still of Six Flags' own construction video, episode 8, in Theme Park Review's [Control Panel Enthusiast Thread](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/page/15/). The track's plan comes from New Jersey's public aerial photographs of April 2020 and 2025. Published figures: [Coasterpedia](https://coasterpedia.net/wiki/Jersey_Devil_Coaster), [RCDB](https://rcdb.com/17658.htm).
+
+**What the player said counts as fact:** four storage bays; the lift is dead straight; a manual release bar and no electric pack, used for evacuations only; every restraint's ratchet lets go by itself as it crosses into the station, and the crew locks the bars by hand; the box with a green mushroom ENABLE and a red mushroom STATION STOP stands on the unload side across from the booth; the dispatch can be given early and has to be held until the train engages the lift; without it, or with a restraint not right, the train stops at the end of the station and waits; several trains can be in the station at once; the panels along the ride have chrome enclosures and 800T hardware.
+
+### Published figures
+
+| | Published | Here |
+| --- | --- | --- |
+| Length | 3,000 ft | 2,957 ft |
+| Height | 130 ft | 127 ft, top of the rail over the ground |
+| Drop | 87 degrees | 87 degrees |
+| Top speed | 58 mph | 57 mph |
+| Inversions | 3 | 3 |
+| Trains | four of twelve riders in single file | the same |
+
+### Measured
+
+- **The lap.** One smooth closed curve fitted at once to the rail in both aerial photographs and to the shadows it throws in them, which give the heights. The banking is read from the horizon in the front-seat video. Station, lift and first drop are laid out exactly straight. `jerseydevil-tests.mjs` checks for jumps and kinks.
+- **The columns** stand on the footings seen in the 2025 photograph wherever one belongs to the place.
+- **The trains.** The outside video's camera stands still while a train rolls through the station, so it could be solved from the train itself; seat, lap bar, foot plates and shield are read off those pictures.
+- **The station.** Shed, railings, the opening for the riders, the booth's place and window and the boards are solved from the two 4K videos.
+- **The panel.** Place, color and text of every control are measured in the straightened picture; its size follows from the 30 mm hardware.
+- **The panels along the ride.** Which operators each has, their colors and their order are from the back-seat video. Readable there: EMERGENCY STOP, TRANSFER READY, TABLE LOCKED, NEXT BLOCK, TRAIN REVERSE, STORAGE / RUN, MOVE TABLE.
+
+### Simulator assumptions
+
+- **Legends that cannot be read.** TRAIN FORWARD / NEXT BLOCK under the shrouded button of the lift, block brake and final brakes boxes, and its first word on the transfer panel; BLOCK BRAKE DISCONNECT over the rotary switch at the block brake; BAY 1 to 4 at the transfer panel's left selector.
+- **The panels' places** along the walkways are good to a few meters; the boxes' size is an estimate.
+- **The controls.** Nothing about the ride's program is published. Interlocks, lamps, times and the order of a reset are a reconstruction. The ENABLE is one press for each train. A dispatch let go of too early is lost. In MANUAL and TRANSFER a move lasts as long as its button is held.
+- **The touchscreen.** OPERATIONS follows Stunt Pilot's screen. TRAIN DETAIL, the menu and the pages for MANUAL, TRANSFER and alarms are estimates. They show what the ride can sense: no hand signals or loose articles, and never lightning.
+- **The evacuation.** Only the bar's purpose is the player's. The kinds of fault, the PROSAFE KEY going to maintenance first, the call to Park Ops, the front car first, one car at a time, the way back (down the lift's stairs, over the transfer table, down the spiral stairs at the block brake) and the empty first train afterwards are estimates, as are the bar's size, its hooks on the unload side's railing and the arm it works on.
+- **The booth.** Only its outside and window are in the videos. The panel's place under the window and everything else inside are estimates.
+- **The crew.** Four attendants: a check on each side, one who lifts the bars, one who sends the riders to their cars; with two, one on each side. The Six Flags hand signals are the player's.
+- **Out of sight.** The wheel carriers' castings, the rail's depth, the load side of the cars (drawn as the mirror image of the other), the lift's motor, what is under the deck and inside the maintenance building.
+- **Around it.** Heights of buildings, the queue's exact run and everything more than 60 m from the ride.
+- **Trouble.** Kinds, rates and repair times are game values.
+
+### Sounds
+
+Eleven clips are cut from the player's videos and made mono. They remain the property of their owners. Times are seconds into the video.
+
+| Front seat | Seconds | From outside | Seconds |
+| --- | --- | --- | --- |
+| On the chain (loop) | 25.2–36.8 | Over the top and down the drop | 28.2–32.8 |
+| First drop | 39.6–45.6 | A train passing | 83.6–88.2 |
+| Train at speed (loop) | 52.0–63.0 | A hill | 103.6–106.8 |
+| Block brake | 73.2–77.4 | A train rolling in | 119.2–123.8 |
+| Final brakes | 94.0–99.6 | The station with its people (loop) | 121.6–125.8 |
+| Turn into the station (loop) | 101.6–106.2 | | |
+
+Buttons, keys, the buzzer, the ratchets, the hands on a bar, the drive tires' motors, the empty chain and the transfer table are synthesized.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

@@ -144,7 +144,7 @@ export function buildStation(world,st,S){
  let spun=0
  function update(s,dt=0){
   // Open for whoever goes through; the latch falls in behind them.
-  for(const q of trackGates){const near=s.mayEnter?.()&&Math.abs(s.op.y-P)<.4&&Math.hypot(s.op.x-q.x,s.op.z-.95)<1.15&&!s.table.z;q.open+=((near?1:0)-q.open)*Math.min(1,dt*6);q.g.rotation.y=q.k*q.open*1.5}
+  for(const q of trackGates){const by=o=>Math.abs((o.y??P)-P)<.4&&Math.hypot(o.x-q.x,o.z-.95)<1.15,near=!s.table.z&&(s.mayEnter?.()&&by(s.op)||s.evac&&(s.crews.some(by)||s.evac.file.some(by)));q.open+=((near?1:0)-q.open)*Math.min(1,dt*6);q.g.rotation.y=q.k*q.open*1.5}
 if(s.desk.power&&s.hour>9){spun+=dt*3.2;fans.forEach((f,i)=>f.rotation.y=spun+i)}}
  return {...S,root,glow,update,railM,black,blackS,paintY,slab}
 }

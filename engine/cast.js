@@ -271,8 +271,13 @@ export function castFor(ride,{world,cam,post,panel}){
    if(barIn)carryBar(f)
    if(carrying)hangPack(f,i,false);return
   }
+  // An empty restraint brought down again with one hand, the bar in the other.
+  if(a?.kind==='shut'&&ride.bar){
+   const q=trains[a.train]?.[Math.floor(a.k/SEATS)]?.seats[a.k%SEATS],u=a.t/a.len
+   if(q){const g=seatHands(f,q.seat,q.turned??0,{t:0,len:1},0),b=barArm(f).R;crewPose(f,{seat:a.k,hands:{L:g.hands.L,R:barIn?b.hand:g.hands.R},bars:{L:g.bars.L,R:barIn?{r:.0165,axis:b.pinky.clone().negate(),palm:b.palm,slant:.1}:g.bars.R},reach:smooth(u/.25)*(1-smooth((u-.88)/.12)),look:0},t);if(barIn)carryBar(f);return}
+  }
   if(barIn&&a?.kind!=='panel'||a?.kind==='tool'){barWork(f,t,id,s,a?.kind==='tool'?a:null);if(barIn&&a?.kind==='tool'&&a.t<a.len*.5)carryBar(f);return}
-  if(a?.kind==='evac'||carrying||s.evac&&out){evacWork(s,f,c,i,t,a?.kind==='evac'?a:null,carrying,id,trains);return}
+  if(a?.kind==='evac'||carrying||s.evac&&(out||c.guide)){evacWork(s,f,c,i,t,a?.kind==='evac'?a:null,carrying,id,trains);return}
   if(press){
    const q=ride.button(press.id,press.button)
    f.root.updateWorldMatrix(true,false);o.pressAt=local(f,q.p)

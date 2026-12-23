@@ -4,7 +4,7 @@ import {makeLine} from './queue.js'
 import {startDay,updateDay} from './day.js'
 import {profile} from '../../engine/guests.js'
 import {CARS} from './track.js'
-export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,post,seed}={}){
+export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,post,seed,practice=null}={}){
  const s=new JerseyDevil({role,faultRate,issueRate,testCycles,attendants,post,seed})
  s.line=makeLine()
  s.line.random=()=>s.random()
@@ -22,6 +22,11 @@ export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='
    s.prepareGuest(p);p.issue=null;if(p.oversize){p.oversize=false;p.stop=1}
    const x=t.seats[k];x.p=p;x.h=Math.max(.87,Math.floor(p.stop/.03)*.03);if(t.id)x.cycled=true
   }
+ }
+ // Practice: riders will have to be walked off a train before long.
+ if(practice){
+  s.due=practice
+  if(practice==='motor'&&s.run){const t=s.trains[0];Object.assign(t,{s:44,phase:'lift',v:2,dispatchedAt:0});for(const x of t.seats)if(x.p)Object.assign(x.p,{state:'riding',rode:true})}
  }
  return s
 }

@@ -236,6 +236,8 @@ export function view(canvas){
   pickBox(nx,ny){return mode==='booth'||mode==='platform'?box.pick(nx,ny,cam):null},
   // One of the panels out on the ride, for whoever stands at it: {where,op}.
   // Turned to a heading, level with the eyes at 0.
+  // A step (k, 0 to 1) toward looking that way.
+  lead(yaw,pitch,k){const d=yaw-look.heading;look.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*k;look.pitch+=(pitch-look.tilt)*k},
   turnTo(yaw,pitch=0,dist=1){look.yaw=yaw;look.pitch=pitch+.08;look.dist=dist},
   pickField(nx,ny){return mode==='booth'?fields.pick(nx,ny,cam):null},
   debug:{fields,spots,seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,T}

@@ -73,14 +73,17 @@ export const inBooth=(x,z)=>{const b=station.booth;return x>b.x0&&x<b.x1&&z>b.z0
 export const onDeck=(x,z)=>decks.some(d=>x>=d[0]&&x<=d[1]&&z>=d[2]&&z<=d[3])
 export function levelAt(x,z){return onDeck(x,z)?P:onStairs(stairs.queue,x,z)??onStairs(stairs.crew,x,z)??onRamp(x,z)??0}
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
+// Places out on the ride have their own height, y; up and down stairs people
+// are slower.
 export function stepWalk(p,dt,pace=1.15){
  let left=pace*dt
  while(left>0&&p.path?.length){
-  const q=p.path[0],d=dist(p,q)
-  if(d<1e-3){p.path.shift();continue}
-  p.heading=Math.atan2(q.x-p.x,q.z-p.z)
-  if(left<d){p.x+=(q.x-p.x)*left/d;p.z+=(q.z-p.z)*left/d;break}
-  p.x=q.x;p.z=q.z;left-=d;p.path.shift()
+  const q=p.path[0],flat=dist(p,q),up=q.y==null?0:q.y-(p.y??P),d=Math.hypot(flat,up)
+  if(d<1e-3){if(q.y!=null)p.y=q.y;p.path.shift();continue}
+  if(flat>.01)p.heading=Math.atan2(q.x-p.x,q.z-p.z)
+  const slow=Math.abs(up)>.3*flat?1.8:1
+  if(left<d*slow){const k=left/(d*slow);p.x+=(q.x-p.x)*k;p.z+=(q.z-p.z)*k;if(q.y!=null)p.y=(p.y??P)+up*k;break}
+  p.x=q.x;p.z=q.z;if(q.y!=null)p.y=q.y;left-=d*slow;p.path.shift()
  }
  return !p.path?.length
 }
@@ -91,6 +94,7 @@ export const platformMethods={
   for(const t of this.trains)this.seatStep(t,dt)
   this.crossStep(dt)
   this.crewStep(dt)
+  this.evacStep(dt)
   if(this.role!=='operator')this.operatorAI(dt)
  },
  // Trains in the station, the front one first.
@@ -99,7 +103,7 @@ export const platformMethods={
  // ---- One guest at a time goes through the opening, for the car that is just
  // coming past: the grouper points at it.
  get nextSeat(){
-  if(this.weatherHold||this.closed||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
+  if(this.weatherHold||this.closed||this.evac||this.testCycles>0||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
   for(const t of this.platformTrains)for(let k=0;k<CARS;k++){
    const x=t.seats[k],X=seatX(t,k)
    if(X<-12.1||X>-8.9||x.p||x.for!=null||x.out||x.dirty||x.lock||x.h>.3||!x.cycled)continue
@@ -150,6 +154,7 @@ export const platformMethods={
   this.groupStep(dt)
   for(const w of [...this.walkers]){
    const out=()=>this.walkers.splice(this.walkers.indexOf(w),1)
+   if(w.state==='evac')continue                       // out on the ride: evac.js
    if(w.state==='board'){this.boardStep(w,dt);continue}
    const arrived=stepWalk(w,dt,this.guestPace(w))
    if(w.state==='return'&&arrived){out();this.line?.people.unshift({...w,state:undefined,d:0,v:0})}
@@ -280,13 +285,14 @@ export const platformMethods={
  crewStep(dt){
   for(const c of this.crews){
    c.t+=dt
-   if(c.path.length){stepWalk(c,dt,1.5);if(!c.path.length&&c.face!=null)c.heading=c.face}
+   if(c.path.length){stepWalk(c,dt,c.path[0].y==null?1.5:1.65);if(!c.path.length&&c.face!=null)c.heading=c.face}
    const a=c.action
    if(a){
-    const t=a.train!=null?this.trains[a.train]:null,was=a.t
+    const t=a.train!=null&&a.kind!=='shut'?this.trains[a.train]:null,was=a.t
     if(t){const q=this.seatSpot(t,a.k,c.side);c.x+=Math.max(-1.6*dt,Math.min(1.6*dt,q.x-c.x));c.z+=Math.max(-1*dt,Math.min(1*dt,q.z-c.z));c.heading=c.side?Math.PI:0}
     a.t+=dt
     if(t&&(a.kind==='check'||a.kind==='open'))this.handsOn(c,a,was,t)
+    if(a.kind==='shut'){for(const q of ['x','z'])c[q]+=Math.max(-1.7*dt,Math.min(1.7*dt,a.to[q]-c[q]));c.y=a.to.y;if(was<.4&&a.t>=.4)this.trains[a.train].seats[a.k].push=1}
     if(a.kind==='panel'&&was<.3&&a.t>=.3)this.boxPress(a.button,true,c)
     if(a.t>=a.len){c.action=null;this.finishAction(c,a)}
    }
@@ -295,7 +301,7 @@ export const platformMethods={
  },
  walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[[x,z]])},
  crewAI(c){
-  if(c.action)return
+  if(c.action||this.evacCrew(c))return
   if(c.goal){this.boxStep(c);return}
   this.findTask(c)
   if(c.task){this.taskStep(c);return}
@@ -368,6 +374,8 @@ export const platformMethods={
   if(u>=1)x.pull=0
  },
  finishAction(c,a){
+  if(a.kind==='tool'){if(a.job==='take')this.leverTake(c.i);else this.leverHang(c.i);return}
+  if(a.kind==='shut'){this.evacShut(a.k);return}
   if(a.kind==='panel'){this.boxPress(a.button,false);if(c.stopFor&&!c.player)this.thumb(c,'stop');return}
   if(this.finishTask(c,a)||a.train==null)return
   const t=this.trains[a.train],x=t.seats[a.k],p=x.p
@@ -446,6 +454,7 @@ export const platformMethods={
   if(d.opAck&&!this.hold){this.release('opAck');ai.wait=.25;return}
   if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
   if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
+  if(this.evacOperator())return
   if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
   if(!d.prosafe){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
   if(d.lockout){this.turn('lockout',false);return}
@@ -478,7 +487,7 @@ export const platformMethods={
   // Bars that are down again over empty seats need nobody's fist.
   const open=this.platformTrains.find(t=>t.seats.some(x=>x.released))
   if(open&&!this.crews.some(c=>['off','cycle','stuck'].includes(c.task?.kind)&&c.task.train===open.id)){
-   const k=open.seats.findIndex(x=>x.released&&!x.p&&x.past&&x.cycled);if(k>=0){this.screenSeat(open.id,k,'lock');ai.wait=.25;return}
+   const k=open.seats.findIndex((x,k)=>x.released&&!x.p&&x.cycled&&(x.past||seatX(open,k)<-14.4));if(k>=0){this.screenSeat(open.id,k,'lock');ai.wait=.25;return}
   }
   if(!this.stationOn){
    if(open||this.over||this.crews.some(c=>c.signal==='stop'||c.task?.kind==='off'||c.task?.kind==='cycle'))return

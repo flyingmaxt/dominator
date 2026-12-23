@@ -1,15 +1,12 @@
 // The manual release bar in 3D: a painted steel bar with a flat, bent end and
 // a rubber grip, on two hooks on the unload side's railing, in somebody's
-// hands or on a car's valve arm (releasebar.js; engine/cast.js moves the
+// hands or on a car's ratchet arm (releasebar.js; engine/cast.js moves the
 // hands). Needs the DOM (canvas textures).
 import * as T from 'three'
 import {prep,bx,cy} from '../../engine/along.js'
-import {hook,barLength} from './releasebar.js'
-import {seatX} from './platform.js'
-import {RAIL} from './track.js'
+import {armAt,hook,barLength} from './releasebar.js'
 
-// Where the valve arm of a car stands beside the contacts.
-export const valveAt=(s,w)=>new T.Vector3(seatX(s.trains[w.train],w.k)+.02,RAIL-.045,.385)
+export const tipAt=(s,w)=>{const q=armAt(s,w);return new T.Vector3(q.x,q.y,q.z)}
 export function makeLever(world){
  const orange=new T.MeshStandardMaterial({color:0xd9661a,roughness:.45,metalness:.2}),steel=new T.MeshStandardMaterial({color:0xaeb3b5,roughness:.35,metalness:.8}),rubber=new T.MeshStandardMaterial({color:0x17181a,roughness:.8}),zinc=new T.MeshStandardMaterial({color:0xa7acae,roughness:.45,metalness:.6})
  // From its flat end at the origin along x.
@@ -30,7 +27,7 @@ export function makeLever(world){
    const l=s.lever,mine=cam&&l.by!=null&&l.by===(s.role==='operator'?'op':s.playerCrew)
    if(l.by==null){bar.position.set(x-L/2,y,z);bar.quaternion.copy(home);return}
    if(mine){
-    if(l.work){const p=valveAt(s,l.work),dip=.05*Math.min(1,Math.max(0,(l.work.t-.45)/.4));v.copy(cam.position).add(q3.set(0,-.62-dip,0));v.z-=.22;v.sub(p).normalize();bar.position.copy(p);bar.quaternion.setFromUnitVectors(X,v)}
+    if(l.work){const p=tipAt(s,l.work),dip=.05*Math.min(1,Math.max(0,(l.work.t-.45)/.4));q3.subVectors(p,cam.position).setY(0).normalize().multiplyScalar(.24).setY(-.62-dip);v.copy(cam.position).add(q3);v.sub(p).normalize();bar.position.copy(p);bar.quaternion.setFromUnitVectors(X,v)}
     else{bar.position.copy(v.set(.12,-.34,-.95).applyMatrix4(cam.matrixWorld));bar.quaternion.setFromUnitVectors(X,v.set(.14,-.1,1).normalize().applyQuaternion(cam.quaternion))}
     return
    }
