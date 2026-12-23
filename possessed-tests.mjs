@@ -495,7 +495,7 @@ for(const stop of ['rideStop','estop0','power','manual',null]){
  const C=await import('./engine/career.js')
  const at=C.path.indexOf('po.att')
  assert.deepEqual(C.path.slice(at,at+2),['po.att','po.op'])
- assert(at>C.path.indexOf('dd.op'),'Possessed follows Demon Drop')
+ assert(at>0&&!C.path.some(k=>k.startsWith('dd.')),'Possessed follows the towers')
  assert.equal(C.rideOf('po.op').page,'Possessed.html')
  const s=newShift({role:'staff',hour:13,crowd:1.4,faultRate:0})
  run(s,600)

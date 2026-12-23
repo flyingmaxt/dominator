@@ -81,3 +81,19 @@ const perfect=(post,extra={})=>({post,minutes:30,riders:100,cycles:10,departed:0
  assert(noteConduct(a,'abandoned','', 'operator')===null,'conduct filters by post')
  console.log('Weather hold write-up passed.')
 }
+// A career saved while Demon Drop was still in the game: its certificates and
+// past shifts stay on the record, and a shift planned there is planned again.
+{
+ await import('./rides/index.js')
+ const C=await import('./engine/career.js')
+ const old=C.newCareer('Old hand');C.planShift(old)
+ old.certs['dd.att']=old.certs['dd.op']='2026-06-01'
+ old.plan.rotations=[{post:'dd.op',minutes:30},{post:'dd.att',minutes:30}]
+ old.shifts=[{date:'2026-06-01',kind:'mid',results:[],changes:[],overall:90,safety:100,points:0}]
+ const c=C.restoreCareer(JSON.stringify(old))
+ assert(c&&c.plan===null&&c.shifts.length===1&&c.certs['dd.op'])
+ const p=C.planShift(c);assert(p.rotations.every(r=>C.posts[r.post]&&C.rideOf(r.post).page))
+ assert(C.titleOf(c))
+ const kept=C.newCareer('Now');C.planShift(kept);assert(C.restoreCareer(JSON.stringify(kept)).plan,'a good plan is kept')
+ console.log('Careers with a retired ride load.')
+}

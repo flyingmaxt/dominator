@@ -273,6 +273,8 @@ export function restoreCareer(text){
  try{
   const c=JSON.parse(text)
   if(c?.v!==1||typeof c.certs!=='object'||!Array.isArray(c.shifts)||!c.totals)return null
+  // A shift planned on a ride that has since left the game is planned again.
+  if(c.plan&&!c.plan.rotations?.every(r=>posts[r.post]))c.plan=null
   return c
  }catch{return null}
 }

@@ -145,10 +145,9 @@ console.log('All character variants passed skin weights, signal motion and rider
  console.log('Seat fixtures, moving grip surfaces and belt receiver passed.')
 }
 
-// Exercise the same near/far switch used by the moving tower and cabin.
+// Exercise the same near/far switch used by the moving tower.
 {
  const {wardrobe,dress}=await import('./engine/appearance.js')
- const {cabinHarness}=await import('./rides/demon-drop/cabin.js')
  const car=new Group(),camera={position:V(11,2,0)},outfit=wardrobe(camera,{level:0})
  car.position.x=11;car.rotation.y=1.4
  for(const [i,v] of variants.entries()){
@@ -162,7 +161,7 @@ console.log('All character variants passed skin weights, signal motion and rider
   car.position.y=0;outfit(f,guest,1,3)
   assert.equal(f.mesh.geometry,near)
   assert(f.mesh.morphTargetInfluences.every(Number.isFinite))
-  if(guest)for(const profile of [harness,cabinHarness]){
+  if(guest)for(const profile of [harness]){
    poseRider(f,{p:guest,ticket:i,harness:profile,walk:0,bar:1,turn:0,t:2,lean:0})
    f.root.updateMatrixWorld(true)
    for(const [side,d] of [['L',1],['R',-1]]){
@@ -173,7 +172,7 @@ console.log('All character variants passed skin weights, signal motion and rider
   car.remove(f.root)
  }
 }
-console.log('Dominator and Demon Drop detailed rider grips and car distance passed.')
+console.log('Detailed rider grips and car distance passed.')
 
 // Iron Menace's seats: every size of guest sits on the pan with their legs
 // over its lip, and the vest hangs from the same place on the seat whoever
