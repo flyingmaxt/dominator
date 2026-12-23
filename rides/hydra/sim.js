@@ -35,6 +35,7 @@ import {dutyMethods,installDuty} from './duty.js'
 import {installPower,powerMethods} from './power.js'
 import {installLockout,lockMethods} from './lockout.js'
 import {installDay,dayMethods} from './openclose.js'
+import {ioMethods} from './io.js'
 export {station,panelIds}
 export const ROWS=CARS
 // The floor in front of every row, one beam a side, and the front gate, as
@@ -637,4 +638,4 @@ export class Hydra{
  }
 }
 Object.defineProperties(Hydra.prototype,Object.getOwnPropertyDescriptors(equipmentMethods))
-for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods])Object.defineProperties(Hydra.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,ioMethods])Object.defineProperties(Hydra.prototype,Object.getOwnPropertyDescriptors(m))

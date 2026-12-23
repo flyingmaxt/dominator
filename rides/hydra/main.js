@@ -150,6 +150,7 @@ function under(x,y){
  const b=pickCabinet(x,y);if(b)return {text:cabinetName(b.id),kind:'cabinet'}
  const l=pickLock(x,y);if(l)return {text:lockName(l),kind:'lock'}
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;if(hit)return {text:hitName(hit),kind:'platform'}
+ const c2=v.readCabinet(x,y,sim);if(c2)return {text:c2,kind:'io'}
  const m=v.pickMonitor(x,y);return m?{text:m.label,kind:m.kind==='cctv'?'cctv':'thing'}:{text:''}
 }
 canvas.addEventListener('pointerdown',e=>{

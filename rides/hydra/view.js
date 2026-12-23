@@ -11,6 +11,8 @@ import {refresh,untangle} from '../../engine/still.js'
 import {everybody} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {switchRoom} from '../iron-menace/cabinets.js'
+import {plcCabinet} from '../../engine/plccabinet.js'
+import * as io from './io.js'
 import {makeEvacGear} from '../iron-menace/evacgear.js'
 import {makeLockGear} from '../iron-menace/lockgear.js'
 import {cabinets,room,upTime,lowAir} from './power.js'
@@ -70,7 +72,9 @@ export function view(canvas){
  const tw=trackwork(world,st),stn=buildStation(world,st,tw),land=grounds(world,st,tw)
  const panel=makePanel(),booth=makeBooth({S:stn,world,scene,renderer,panel,sky,cam}),{cctv}=booth
  const boxes=makeBoxes(world),fields=makeFieldPanels(world,tw.section)
- const cabs=switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds}})
+ // The PLC cabinet stands open while maintenance has its fan or a module out.
+ const control={build:size=>plcCabinet({...size,...io,feed:s=>s.supply.main&&s.supply.plc,running:s=>s.supply.ready.plc===1}),ajar:(s,ppl)=>!!s.fault('cabinet')&&ppl.some((p,i)=>i&&p&&(p.y??9)<1&&cabs.inside({x:p.x,y:1,z:p.z}))}
+ const cabs=switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control}})
  const trains=makeTrains({world,canvasTex})
  const cast=makeCast({world,cam,post:lod,panel,cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  const gear=makeEvacGear({world,M,cam,canvasTex,ride:{CARS,charger,socketAt,dress}})
@@ -271,6 +275,7 @@ export function view(canvas){
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
   pick(nx,ny,page){return mode==='booth'?panel.pick(nx,ny,cam,page):null},
+  readCabinet(nx,ny,s){return mode==='power'||mode==='booth'?cabs.read(nx,ny,cam,s):null},
   pickCabinet(nx,ny){return mode==='power'||mode==='booth'?cabs.pick(nx,ny,cam):null},
   pickLock(nx,ny){return ['booth','power','platform'].includes(mode)?locks.pick(nx,ny,cam):null},
   // An operator of the panel out on the ride the player stands at.

@@ -4,14 +4,15 @@
 // stairs. What it does is in power.js; the room itself, its layout and every
 // legend are a reconstruction (see REALISM.md). World coordinates, metres.
 // plant: what the ride's power.js says about it (cabinets, room, upTime,
-// lowAir) and its speeds.
+// lowAir) and its speeds; control, if there is one: what fills the PLC cabinet
+// behind its glazed door (engine/plccabinet.js).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const pi=Math.PI,V=(x,y,z)=>new T.Vector3(x,y,z)
 // Each cabinet's disconnect: on the door's right edge, the main's bigger.
 const handleX=c=>c.x+c.w/2-(c.id==='main'?.2:.15)
-export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds}}){
+export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control}}){
  const base=room.floor+.09,high=1.74,eye=1.26,front=room.front,X=room.x0-1.3   // X: from where it was first laid out
  const root=new T.Group();root.userData.keep=true;world.add(root)
  const inner=new T.Group();inner.userData.keep=true;root.add(inner)
@@ -39,6 +40,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   for(const x of [X+2.7,X+5.4]){B(flat,grey,x,ceil-.035,mz+.05,1.25,.05,.17,{shadow:false});for(const k of [-.04,.04])B(flat,tube,x,ceil-.065,mz+.05+k,1.18,.018,.024,{shadow:false})}
  }
  // ---- The cabinets.
+ const hole=(c=>({x0:c.x-c.w/2+.03,x1:c.x+c.w/2-.37,y0:base+.07,y1:base+high-.17}))(cabinets.find(c=>c.id==='plc'))
  const handles={},lamps=[],lampOn={},where=[]
  const lampM=(on,off)=>{const m=new T.MeshStandardMaterial({color:off,roughness:.35,emissive:on,emissiveIntensity:0});return m}
  const lamp=(key,color,x,y)=>{
@@ -48,9 +50,13 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
  const plate=(t,x,y,w=.3)=>paper(w,.052,(c,W,H)=>{c.fillStyle='#16181a';c.fillRect(0,0,W,H);c.strokeStyle='#e9e9e4';c.lineWidth=2;c.strokeRect(5,5,W-10,H-10);let z=H*.5;c.font='bold '+z+'px Arial';while(c.measureText(t).width>W-24)c.font='bold '+(z-=1)+'px Arial';text(c,t,W/2,H/2+1,z,'#f4f4ef')},x,y,front+.0135)
  const legend=(t,x,y,w=.07)=>paper(w,.022,(c,W,H)=>{c.fillStyle='#f1f1ec';c.fillRect(0,0,W,H);text(c,t,W/2,H/2+1,H*.62)},x,y,front+.0135,{px:2200})
  for(const c of cabinets){
-  const doors=c.w>1?2:1,left=c.x-c.w/2,dw=(c.w-.012)/doors
+  const open=control&&c.id==='plc',doors=open?0:c.w>1?2:1,left=c.x-c.w/2,dw=(c.w-.012)/(doors||1)
   B(flat,dark,c.x,floor+.045,(z0+front)/2+.02,c.w-.03,.09,front-z0-.06)
-  const body=new T.Mesh(new RoundedBoxGeometry(c.w-.008,high,front-z0-.04,2,.006),grey);body.position.set(c.x,base+high/2,(z0+front)/2+.005);body.castShadow=body.receiveShadow=true;flat.add(body)
+  if(open){
+   // Hollow, its opening left of the strip with the disconnect and the lamps.
+   const {x0:a,x1:b,y0:lo,y1:hi}=hole,zb=z0+.045,d=front-zb,zm=(front+zb)/2,r=c.x+c.w/2-.004
+   for(const [x,y,w,h,z,l] of [[(left+.004+a)/2,base+high/2,a-left-.004,high,zm,d],[(b+r)/2,base+high/2,r-b,high,zm+.0065,d+.013],[(a+b)/2,(lo+base)/2,b-a,lo-base,zm,d],[(a+b)/2,(hi+base+high)/2,b-a,base+high-hi,zm+.0065,d+.013],[(a+b)/2,(lo+hi)/2,b-a,hi-lo,zb+.01,.02]])B(flat,grey,x,y,z,w,h,l)
+  }else{const body=new T.Mesh(new RoundedBoxGeometry(c.w-.008,high,front-z0-.04,2,.006),grey);body.position.set(c.x,base+high/2,(z0+front)/2+.005);body.castShadow=body.receiveShadow=true;flat.add(body)}
   for(let i=0;i<doors;i++){
    const x=left+.006+dw*(i+.5),d=new T.Mesh(new RoundedBoxGeometry(dw-.008,high-.05,.026,2,.006),grey);d.position.set(x,base+high/2,front);d.castShadow=d.receiveShadow=true;flat.add(d)
    // Hinges and the quarter turns.
@@ -58,7 +64,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    if(c.id!=='main')for(const y of [.18,high-.18]){const o=new T.Mesh(new T.CylinderGeometry(.012,.012,.01,16).rotateX(pi/2),dark);o.position.set(x+dw/2-.045,base+y,front+.018);flat.add(o)}
   }
   // Louvers low on the door where a drive or the controller has its fans.
-  if(['lift','tires','plc'].includes(c.id))for(const y of doors>1?[.16,1.62]:[.16])for(let k=0;k<5;k++)B(flat,dark,left+dw/2,base+y+k*.014-.03,front+.0135,.2,.005,.003,{shadow:false})
+  if(['lift','tires','plc'].includes(c.id)&&!open)for(const y of doors>1?[.16,1.62]:[.16])for(let k=0;k<5;k++)B(flat,dark,left+dw/2,base+y+k*.014-.03,front+.0135,.2,.005,.003,{shadow:false})
   // Conduits up through the ceiling.
   for(let k=0;k<3;k++)beam(flat,galv,[c.x-.16+k*.16,base+high-.01,z0+.2],[c.x-.16+k*.16,ceil,z0+.2],.05,.05,{round:true})
   plate(c.name,c.x,base+high-.1,Math.min(.42,c.w-.2))
@@ -79,7 +85,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    where.push([c.id,hx,eye,.13])
   }
   // The shock and arc flash label every one of them carries.
-  paper(.13,.09,(q,W,H)=>{q.fillStyle='#fff';q.fillRect(0,0,W,H);q.fillStyle='#e8760d';q.fillRect(0,0,W,H*.34);text(q,'⚠ WARNING',W/2,H*.18,H*.2,'#111');text(q,'ARC FLASH AND',W/2,H*.5,H*.13);text(q,'SHOCK HAZARD',W/2,H*.66,H*.13);text(q,'480 V',W/2,H*.85,H*.16)},left+.14,base+high-.29,front+.0135)
+  paper(.13,.09,(q,W,H)=>{q.fillStyle='#fff';q.fillRect(0,0,W,H);q.fillStyle='#e8760d';q.fillRect(0,0,W,H*.34);text(q,'⚠ WARNING',W/2,H*.18,H*.2,'#111');text(q,'ARC FLASH AND',W/2,H*.5,H*.13);text(q,'SHOCK HAZARD',W/2,H*.66,H*.13);text(q,'480 V',W/2,H*.85,H*.16)},open?c.x+c.w/2-.18:left+.14,open?base+.32:base+high-.29,front+.0135)
  }
  // Pilot lamps with their legends.
  const pilots={main:[['line','L1 L2 L3',0xf2f0e4,3]],plc:[['plcOn','POWER',0xf2f0e4],['plcRun','RUN',0x1fae52],['plcFault','FAULT',0xc9201c]],lift:[['liftOn','POWER',0xf2f0e4],['liftReady','READY',0x1fae52],['liftRun','RUN',0xe8a11a]],tires:[['tiresOn','POWER',0xf2f0e4],['tiresReady','READY',0x1fae52]],air:[['airOn','POWER',0xf2f0e4],['pump','PUMP',0x1fae52],['airLow','LOW AIR',0xc9201c]]}
@@ -99,7 +105,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
  }
  const at=id=>cabinets.find(c=>c.id===id)
  screen('main',.17,.1,at('main').x-.15,eye+.02,1500)
- screen('plc',.52,.62,at('plc').x-.325,eye-.02,900)
+ if(!control)screen('plc',.52,.62,at('plc').x-.325,eye-.02,900)
  screen('lift',.12,.16,at('lift').x-.14,eye+.05,1800)
  screen('tires',.4,.26,at('tires').x-.12,eye-.12,1000)
  // The brake air's gauge.
@@ -164,7 +170,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   // The controller's rack behind its window: a processor, the safety
   // processor and its input and output cards with the ride's own signals.
   const run=r.plc===1,feed=on&&q.plc,sig=run?[s.desk.power,s.run,s.liftRun,!s.estopIn,!s.latched,s.locked,s.floor>.995,s.floor<.005,s.tableHome,s.tableStored,!!s.stationTrain,!!s.waiting,s.frontGate==='open',s.frontGate==='closed',s.airBase>=lowAir,!!s.crest?.enabled,!!s.transfer.enabled,s.desk.mode==='auto',s.desk.mode==='manual',s.desk.mode==='transfer',s.desk.bypass,...s.crews.map(c=>!!s.panels[c.panel].enable),s.panels.backLoad.airGates,s.chainV>.1,...(s.fins??[]).map(f=>f>.5),...s.grips.map(f=>f>.5)]:[]
-  paint('plc',feed+'|'+run+'|'+(run?sig.map(Number).join(''):feed&&flash)+(run&&slow%8<4),(c,W,H)=>{
+  if(!control)paint('plc',feed+'|'+run+'|'+(run?sig.map(Number).join(''):feed&&flash)+(run&&slow%8<4),(c,W,H)=>{
    c.fillStyle='#8c9091';c.fillRect(0,0,W,H);c.fillStyle='#6e7374';for(let y=0;y<H;y+=9)c.fillRect(0,y,W,1)
    const led=(x,y,k,col='#38e06c')=>{c.fillStyle=k?col:'#26302a';c.fillRect(x,y,7,7);if(k){c.fillStyle=col+'44';c.fillRect(x-3,y-3,13,13)}}
    let i=0
@@ -192,6 +198,9 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    names.forEach((n,i)=>{const w=W/6,x=i*w+4;c.fillStyle='#24282b';c.fillRect(x,H*.05,w-8,H*.78);c.fillStyle='#120605';c.fillRect(x+5,H*.13,w-18,H*.17);if(small)text(c,r.tires<1?(flash?'----':''):+speed[i]?speed[i]:'rdy',x+(w-8)/2,H*.22,H*.12,'#ff4a2e');c.fillStyle='#3b4145';c.fillRect(x+7,H*.4,w-22,H*.36);text(c,n,x+(w-8)/2,H*.915,H*.066,'#111')})
   })
  }
+ // The PLC cabinet's contents, made when somebody first comes in.
+ let racks=null
+ const fill=()=>{racks=control.build({width:hole.x1-hole.x0,height:hole.y1-hole.y0,depth:front-z0-.065});racks.root.position.set(hole.x0,hole.y0,z0+.066);racks.root.userData.keep=true;inner.add(racks.root);racks.root.updateMatrixWorld(true)}
  const target=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),-(front+.04)),hit=V()
  return {
   root,inside,
@@ -211,6 +220,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    for(const [k,m] of lamps)m.emissiveIntensity=lampOn[k]?1.5:0
    needle.rotation.z=(225-270*Math.min(160,s.airBase)/160)*pi/180
    if(s.pumping){spin+=ms*.02;wheel.rotation.z=spin;pump.position.y=floor+.0012*Math.sin(s.time*90)}
+   if(control&&here){if(!racks)fill();racks.update(s,ms,control.ajar(s,ppl))}
    displays(s)
    return here
   },
@@ -220,6 +230,11 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    target.setFromCamera(new T.Vector2(nx,ny),cam);if(!target.ray.intersectPlane(plane,hit)||hit.distanceTo(cam.position)>3.2)return null
    let best=null,bd=1;for(const [id,x,y,rad] of where){const d=Math.hypot(hit.x-x,hit.y-y)/rad;if(d<bd){bd=d;best=id}}
    return best?{id:best,kind:'breaker'}:null
+  },
+  // What is behind the PLC cabinet's glass at a point of the picture, in words.
+  read(nx,ny,cam,s){
+   if(!racks||!inside(cam.position))return null
+   target.setFromCamera(new T.Vector2(nx,ny),cam);return racks.label(target.ray,s)
   },
   // Where a hand goes for a switch.
   handle(id){return V(handleX(at(id)),eye,front+.06)}

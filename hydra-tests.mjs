@@ -203,4 +203,22 @@ for(const hz of [24,30,50,60,72,75,90,120,144]){
  run(s,3000,s=>{for(const e of s.events){if(e==='gatesOpen')opened++;if(e==='dispatch')sent++}})
  assert(sent>=20&&opened<=sent*1.25+2,'gates released '+opened+' times for '+sent+' trains')
 }
+// ---- The control cabinet: what every module's lamps follow, through a good
+// hour with breakdowns, and the two controllers agreeing unless a switch is
+// bad.
+{
+ const io=await import('./rides/hydra/io.js')
+ for(const r of io.racks){assert.equal(r.slots.length,13);for(const m of r.slots)if(m.points){assert.equal(m.points.length,16,m.name);for(const [t] of m.points)assert(t.length<=22&&!/BELT|LIGHTNING|LOOSE|HASP|PADLOCK|GUEST|RIDER/.test(t),t)}}
+ const names=io.racks[0].slots.flatMap(m=>(m.points??[]).filter(p=>p[1]).map(p=>p[0]));assert.equal(new Set(names).size,names.length,'a point named twice')
+ const s=newShift({role:'staff',hour:12,crowd:1.2,...calm}),seen=new Map();let n=0
+ run(s,900,s=>{if(n++%4)return;const v=io.readIO(s);v.forEach((r,i)=>r.forEach((m,j)=>m?.forEach((on,k)=>{assert.equal(typeof on,'boolean');const id=i+'.'+j+'.'+k,q=seen.get(id)??[0,0];q[+on]++;seen.set(id,q)})));assert.equal(io.disagreements(s).length,0);for(const q of [...io.relays.map(q=>q.in),...io.cubes.map(q=>q[2]),...io.contactors.map(q=>q[2])])q(s)})
+ // Every block switch, brake, tire, lock, gate and floor point moves in normal running.
+ for(const name of ['BLOCK SWITCHES 1','HARNESSES 1 TO 4','HARNESSES 5 TO 8','BRAKES','HARNESS, GATES'])for(const [i,r] of io.racks.entries())r.slots.forEach((m,j)=>{if(m.name===name)m.points.forEach((p,k)=>{const q=seen.get([i,j,k].join('.'));if(p[1]&&!/^BR[1-4] /.test(p[0]))   // the service brake stays closed under a rolling train
+    assert(q[0]&&q[1],m.name+' '+p[0]+' never changes')})})
+ for(const [kind,tag] of [['block',/^PX/],['clamp',/^BR\d CLOSED/],['floor',/FLOOR UP/],['frontGate',/GATE SHUT/],['pin',/PIN 1/],['prox',/HARNESS/]]){
+  const q=parked({role:'operator'})??newShift({role:'operator',...calm});assert(q.breakdown(kind),kind);let hit=false
+  run(q,20,q=>{const d=io.disagreements(q);if(d.length){assert(d.every(x=>tag.test(x.tag)),kind+': '+d[0].tag);hit=true}return hit})
+  if(!['prox','clamp','block','frontGate'].includes(kind))assert(hit,kind+' shows at the cabinet')
+ }
+}
 console.log('Hydra tests passed')
