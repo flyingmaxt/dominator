@@ -15,6 +15,19 @@ From the player: "rework the guest systems for super realistic human models, the
 - **Control cabinet.** `rides/hydra/io.js` lists every input and output of two racks with what makes it true; `engine/plccabinet.js` draws racks, breakers, relays, wiring and the lamps, and names what is pointed at. `disagreements(s)` is the list of points on which the two controllers differ. IM's cabinets are unchanged.
 - **Cost.** 14 MB of people instead of 20; fewer triangles than before; about 450 to 500 MB of pictures on the graphics card in Hydra's station (300 before).
 
+### Next on Hydra: the brake run and transfer section (measured, not built)
+
+The game still has eight brake units, a box spine, thin crossties and a drive tire set on the slope there. The front-row video, unrolled into a plan from above, shows otherwise. Positions are game x in meters, good to about 0.3 m, about 1 m before x -50:
+
+- **Five brake units, none on the transfer section.** Starts at -55.1 (three lengths of beam), -48.6, -42.1, -32.28 and -27.19 (two each). A length is 1.4 m, one every 1.62 m. The last unit's floor is freshly painted light green, the others are rusty. Middles and half lengths: -52.8/2.33, -47.1/1.52, -40.6/1.52, -30.75/1.52, -25.65/1.52. Service brake: the first three; safety brake: the last two (the split is an assumption).
+- **Crossties every 1.62 m**, deep plates about 0.44 m tall; bolted pairs at -56.7, -43.74, -33.99. Inside a unit only their wings show. The spine is two separate beams (0.155 to 0.38 m either side of the middle, tops 0.6 m below the rails) with an open slot, from about -56.7 to the front joint. Cross beams carrying the walkways about every 3.24 m, one near -29.9.
+- **No drive tires on the slope** (`DT1` goes); trains roll. On the section the sets are at about -18.9 and -13.65, the tires of a pair 0.45 m apart.
+- **Switches in pairs, left/right:** -54.8/-54.2, -43.4/-42.9, -32.5/-32.0, -22.6/-22.4 at the rear joint, -15.8/-15.1; two on a light green bar in the middle at each end of the section (-21.4 to -19.7, -11.5 to -9.5).
+- **Rear joint:** silver lock cylinder on the left, gray gearbox on the right, orange labels; the front joint is its mirror image.
+- **What uses the units, tires and switches by number or place:** `equipment.js` (`ofPanel`, the 1.7 m reach, entry speed over 5.8 m), `hmi.js` (main screen lamps, pages 2 and 3, the -38.6 split), `io.js` (16 points a module; with five units there is room for the UNLOADING GATES switch and its magnet), `trackwork.js`, `hydra-tests.mjs`.
+
+Also open: the exit attendant sliding the cubby doors (`station.js` already reads `s.doors`), the dark blue kiosk at the rear of the exit side, the loading gate leaves against the video, and pressing the brake, lift and transfer panels in the browser.
+
 ## Earlier session — Hydra the Revenge, the fifth ride
 
 From the player: build Hydra to Iron Menace's standard or better, from their panel photograph, station and train photographs and front-row video; track, terrain and heights exact; the floor's mechanism exact; magnet gates, not air; the booth small with one pane; three enables (the front one optional); small panels at the lift, both brakes and the transfer track; real sounds. VR is not wanted for it now. Published figures, measurements and every assumption are in REALISM.md.
