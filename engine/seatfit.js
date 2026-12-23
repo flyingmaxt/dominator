@@ -46,12 +46,14 @@ function outline(f){
 // open: its whole travel; most: how far past its closed place it goes;
 // turnOf(x): its turn for a seat of the sim; more(q,{...}): what else a ride
 // wants to know about a body.
-export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,turnOf,more}){
+// legs(build,scale): a ride whose feet stand on something works them out itself.
+export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,turnOf,more,legs}){
  // Hips against the back and down on the pan; the thighs lie on the pan and
  // its lip; the shins hang from there, as straight down as the lip and the
  // row's beam let them. Someone with short legs slides down in the seat, as
  // far as brings their knees to the lip, their shoulders still on its back.
  function seatLegs(f,scale){
+  if(legs)return legs(build(f),scale)
   let best=null
   for(let slide=0;slide<=.121;slide+=.01){
    const l=legsAt(f,scale,slide),cost=Math.max(0,l.bend-.1)+3*slide

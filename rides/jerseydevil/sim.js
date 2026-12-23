@@ -44,7 +44,7 @@ export class JerseyDevil{
   this.air=this.airBase=this.airTarget=104
   this.gremlins={};this.screenBack=0
   this.jog={};this.unknown=false
-  this.table={at:0,to:0,z:0,v:0,locked:true}          // the transfer table: 0 on the main track, 1 and 2 at the storage tracks
+  this.table={at:0,to:0,z:0,v:0,locked:true}          // the transfer table: 0 on the main track, 1 to 4 at the storage bays
   this.dropped=[];this.over=null;this.notice=null
   const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
   this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},ack:false}))
@@ -84,7 +84,7 @@ export class JerseyDevil{
    seats:this.stationTrain?this.stationTrain.seats.map(x=>this.seatState(x)):null,
    train:this.stationTrain?.id??null,ack:!!this.stationTrain?.ack,
    course:this.courseTime,lastCourse:this.lastCourse,chain:this.chainV,station:this.stationOn,lift:this.liftOn,run:this.run,
-   wind:this.sharedWind??8,air:this.air,mode:this.desk.mode,table:this.table,stored:[1,2].map(n=>this.trains.some(t=>t.stored===n)),prosafe:this.desk.prosafe
+   wind:this.sharedWind??8,air:this.air,mode:this.desk.mode,table:this.table,stored:[1,2,3,4].map(n=>this.trains.some(t=>t.stored===n)),prosafe:this.desk.prosafe
   }
  }
  // Yellow, red, green or white, as the legend of the screen has it.

@@ -21,22 +21,29 @@ import {L,frame,rise,wrap} from './course.js'
 export {L,frame,rise,wrap}
 export const FT=.3048
 export const CARS=12,ROWS=12,SEATS=1
-export const PITCH=1.25                 // car to car, from the 4K side view and the rider count of the video
-export const half=CARS*PITCH/2          // from the train's middle to its nose and its tail
+// Car to car: the 4K platform view gives 1.2 to 1.25 m by the size of the
+// people, and the train's 13 pairs of wheels have to stand on the table.
+export const PITCH=1.2
+export const half=CARS*PITCH/2+.2       // from the train's middle to its nose and its tail
 export const carOffset=c=>(CARS/2-.5-c)*PITCH
 export const carS=s=>Array.from({length:CARS},(_,c)=>s+carOffset(c))
-export const beam={w:.394,h:.61}        // the box rail: 15.5 by 24 in
+// The box rail: 15.5 in wide (published); its depth, its overhanging top and
+// the half width under that from the off-ride video's side views, scaled by
+// the cars.
+export const beam={w:.394,h:.38,lip:.09,web:.158}
 const s0=(()=>{let a=15,b=30;for(let k=0;k<50;k++){const m=(a+b)/2;if(frame(m).p[0]<0)a=m;else b=m}return a})()
 export const sAt=x=>s0+x
 export const xAt=s=>s>L/2?s-L-s0:s-s0   // along the station and the straight behind it
 export const RAIL=frame(sAt(0)).p[1]
 export const P=RAIL+.03                 // the deck: level with the top of the rail
-// ---- The storage tracks. The straight behind the station is a table: it
-// slides north on beams in the pad and lines up with two tracks into the
-// maintenance building.
-export const table={x0:-15.9,x1:-30.2,lanes:[4.1,7.6],speed:.22}
-export const bay={x:-30.6,x1:-51.6,z0:.9,z1:11.4,h:5.6}
-export const onTable=-23.1              // x of a train's middle, all of it on the table
+// ---- The storage bays. The straight behind the station is a table: it slides
+// north on beams in the pad and lines up with one of the four bays of the
+// maintenance building, one for each train (the player; their front-seat video
+// shows the four openings with a rail in each, the back-seat one the building's
+// long wall right beside the walkway of the brake run).
+export const table={x0:-15.9,x1:-30.5,lanes:[3.5,5.6,7.7,9.8],speed:.22}
+export const bay={x:-30.6,x1:-51.6,z0:2,z1:11.15,eaves:4.95,ridge:6.2,door:{w:1.35,y0:2.42,y1:4.27}}
+export const onTable=-23.2              // x of a train's middle, all of it on the table
 // The frame of car c of a train: on the main track, or on the table and the
 // storage tracks (t.lane: how far the table is over; t.back: how far the train
 // is behind its place on the table).
@@ -110,6 +117,7 @@ export const sensors=[
 // the chain and the way home from the front seat.
 export const speeds={creep:.4,launch:2.3,lift:2.6,top:1.6,turn:3.2,pre:1.35,brakes:4.1,blockOut:5.6,jog:.4}
 export const g=9.81
+export const at=s=>{const p=frame(wrap(s)).p;return {x:p[0],y:p[1],z:p[2]}}
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS
 // Fitted to the times of the whole lap in the front-seat video, with the
 // height of the rail as measured.

@@ -65,7 +65,7 @@ export function buildStation(world,st,S){
   const inside=new T.MeshStandardMaterial({map:ribs('#c9bd9f','#8f8468','#e6dcc2'),roughness:.7,envMapIntensity:.7}),seams=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#8d867d';g.fillRect(0,0,w,h);for(let i=0;i<240;i++){g.fillStyle=`rgba(${rnd()<.5?'60,56,52':'190,186,178'},${rnd()*.07})`;g.fillRect(rnd()*w,0,1+rnd()*5,h)}for(const x of [0,128]){g.fillStyle='#4f4a44';g.fillRect(x,0,5,h);g.fillStyle='#c9c4ba';g.fillRect(x+5,0,5,h)}},true),outer=new T.MeshStandardMaterial({map:seams,roughness:.45,metalness:.45})
   for(const k of [-1,1]){
    const e=k<0?roof.z0:roof.z1,w=Math.hypot(e-rz,R-H),len=roof.x1-roof.x0,c=[(roof.x0+roof.x1)/2,(R+H)/2+.08,(e+rz)/2],tilt=k*Math.atan(slope(k))
-   for(const [m,dy,flip] of [[outer,.035,0],[inside,0,pi]]){const g=new T.PlaneGeometry(len,w).rotateX(flip?pi/2:-pi/2),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*len/(flip?2.4:.92),uv.getY(i));const o=new T.Mesh(g,m);o.position.set(c[0],c[1]+dy,c[2]);o.rotation.x=tilt;o.castShadow=!flip;o.receiveShadow=true;root.add(o)}
+   for(const [m,dy,flip] of [[outer,.035,0],[inside,0,pi]]){const g=new T.PlaneGeometry(len,w).rotateX(flip?pi/2:-pi/2),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*len/(flip?2.4:.92),uv.getY(i));const o=new T.Mesh(g,m);o.position.set(c[0],c[1]+dy,c[2]);o.rotation.x=tilt;o.castShadow=!!flip;o.receiveShadow=true;root.add(o)}   // the shadow map draws back faces
    const f=B(root,blackS,c[0],H+.03,e+k*.02,len+.06,.24,.05);void f;B(root,blackS,c[0],H-.02,e+k*.09,len,.13,.12)
    for(const x of [roof.x0,roof.x1]){const o=B(root,blackS,x,c[1]-.02,c[2],.05,.26,w+.04);o.rotation.x=tilt}
   }

@@ -18,7 +18,7 @@ export function makeBooth({S,world,panel}){
  const wallM=S.paint(0x34383d,{roughness:.6,metalness:.15},{seed:12}),trim=M(0xc3c7c9,.5,.2,null),inner=M(0x9ba0a2,.75,.05,null),black=M(0x141517,.5,.15,null),zinc=S.zinc,frame=M(0x222528,.45,.4,null),steel=M(0xb4b8ba,.36,.7,null)
  const rb=(m,x,y,z,w,h,d,r=.008,p=g)=>{const o=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.1,h/2.1,d/2.1)),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
  const {x0,x1,z0,z1,door}=b,t=.07,sill=1,head=2.18,top=z=>b.low+(b.high-b.low)*(z-z0)/(z1-z0)
- const glassM=new T.MeshPhysicalMaterial({color:0xdfeeee,roughness:.04,metalness:0,transparent:true,opacity:.13,envMapIntensity:.55,depthWrite:false,side:T.DoubleSide})
+ const glassM=new T.MeshPhysicalMaterial({color:0x101a1c,roughness:.05,metalness:0,transparent:true,opacity:.09,envMapIntensity:.8,depthWrite:false,side:T.DoubleSide})
  const glass=(w,h,x,y,z,ry)=>{const o=new T.Mesh(new T.PlaneGeometry(w,h),glassM);o.position.set(x,y,z);o.rotation.y=ry;o.userData.keep=true;g.add(o)}
  // ---- Walls: an outline with its openings, dark outside and gray inside.
  const wall=(pts,holes,place)=>{for(const [m,o0,d] of [[wallM,t*.45,t*.55],[inner,0,t*.45]]){const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));s.holes=holes.map(([a,c,e,f])=>new T.Path([[a,e],[c,e],[c,f],[a,f]].map(p=>new T.Vector2(...p))));const q=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false}).translate(0,0,o0);place(q);const o=new T.Mesh(q,m);o.castShadow=o.receiveShadow=true;g.add(o)}}
@@ -52,7 +52,7 @@ export function makeBooth({S,world,panel}){
  }
  // ---- A shelf either side: monitor and log to the left, microphone and
  // telephone to the right as the operator stands.
- const things=[],label=(w,h,x,y,z,ry,draw,rx=0)=>{const t=canvasTex(Math.round(w*1200),Math.round(h*1200),draw),o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(x,y,z);o.rotation.set(rx,ry,0,'YXZ');g.add(o);return o}
+ const things=[],label=(w,h,x,y,z,ry,draw,rx=0)=>{const t=canvasTex(Math.round(w*1200),Math.round(h*1200),draw),o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(x,y,z);o.rotation.set(rx,ry,0,'YXZ');o.receiveShadow=true;g.add(o);return o}
  const xl=x1-t-.36,xr=x0+t+.33,sy=F+.92
  rb(M(0x5b4632,.6,.02,null),(deskAt.x+face.w/2+.03+x1-t)/2,sy,z1-t-.23,x1-t-deskAt.x-face.w/2-.03,.03,.46,.004);rb(M(0x5b4632,.6,.02,null),(x0+t+deskAt.x-face.w/2-.03)/2,sy,z1-t-.23,deskAt.x-face.w/2-.03-x0-t,.03,.46,.004)
  // The telephone and the microphone on the shelf to the operator's left hand.

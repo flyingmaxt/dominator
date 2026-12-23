@@ -127,14 +127,41 @@ for(const id of ['stuck','leak']){
  const hold=(id,sec,until)=>{assert(s.manual(id),last(s));const ok=run(s,sec,until);s.manual(id,false);run(s,1.5);return ok}
  // The train behind goes back round the turn, then the second one at the platform onto the table.
  const [,t]=s.platformTrains,after=s.trains.find(q=>q.phase==='turn'||q.phase==='pre');assert(t&&after)
- assert(!s.manual('toTrack1'));assert.match(last(s),/TABLE/)
+ assert(!s.manual('toBay1'));assert.match(last(s),/TABLE/)
  assert(hold('turnRev',40,s=>nose(after)<-34)||after.phase==='brakes'||nose(after)<-31,'made room '+nose(after))
  hold('stationRev',60,s=>t.phase==='pre');hold('preRev',20,s=>t.onMark);assert.equal(s.tableTrain,t,'on the table '+nose(t)+t.phase)
- assert(s.manual('toTrack1'),last(s));assert(run(s,60,s=>s.table.locked));assert.equal(s.table.at,1);assert(Math.abs(t.lane-T.table.lanes[0])<.001)
+ assert(s.manual('toBay1'),last(s));assert(run(s,60,s=>s.table.locked));assert.equal(s.table.at,1);assert(Math.abs(t.lane-T.table.lanes[0])<.001)
  assert(s.manual('toMain'),last(s));assert(run(s,60,s=>s.table.locked&&s.table.at===0));assert(!t.lane)
- s.manual('toTrack1');run(s,60,s=>s.table.locked);assert(hold('storeIn',90,s=>t.stored===1),'stored '+t.back);s.manual('toMain');assert(run(s,60,s=>s.table.locked&&!s.table.at));assert(t.lane>4&&s.onTrack.length===3)
+ s.manual('toBay1');run(s,60,s=>s.table.locked);assert(hold('storeIn',90,s=>t.stored===1),'stored '+t.back);s.manual('toMain');assert(run(s,60,s=>s.table.locked&&!s.table.at));assert(t.lane===T.table.lanes[0]&&s.onTrack.length===3)
  // Three trains run.
  s.turn('mode','auto');s.press('ack');assert(s.press('rideStart'),last(s));s.handover('staff');const n=s.dispatches;assert(run(s,400,s=>s.dispatches>=n+4),'three trains: '+s.inhibits)
+}
+// ---- For the night all four trains, one in each bay; in the morning they come out again.
+{
+ const s=newShift({role:'staff',hour:13,crowd:0,testCycles:9,...calm});run(s,120);s.handover('operator');s.press('rideStop');assert(run(s,120,s=>!s.run))
+ s.turn('mode','transfer');assert(run(s,60,s=>!s.manualBlock),s.manualBlock)
+ const hold=(ids,sec,until)=>{for(const id of ids)s.manual(id);const ok=run(s,sec,until);for(const id of ids)s.manual(id,false);run(s,1.5);return ok}
+ const home=n=>{assert(s.manual(n?'toBay'+n:'toMain'),last(s));assert(run(s,90,s=>s.table.locked&&s.table.at===n))}
+ for(let n=1;n<=4;n++){
+  // Whichever is nearest to the table: back out of the station, or on from the turn and the brakes.
+  const on=()=>s.tableTrain&&Math.abs(s.tableTrain.v)<.01,st=s.onTrack.filter(t=>t.phase==='station')
+  if(!on()&&s.onTrack.some(t=>t.phase==='pre'||t.phase==='turn')&&st.length)hold(['turnRev'],60,()=>s.onTrack.every(t=>t.phase!=='pre'&&(t.phase!=='turn'||nose(t)<-31)))
+  if(!on()&&s.onTrack.some(t=>t.phase==='station'))hold(['stationRev','preRev'],90,on);else if(!on()){
+   // The last one still waits in the block brake; the final brakes catch it.
+   if(s.onTrack.every(t=>t.phase==='block')){const t=s.onTrack[0];assert(hold(['blockFwd'],30,()=>t.phase==='course2'),last(s));assert(run(s,60,()=>t.phase==='brakes'&&!t.v),'caught by the brakes: '+t.phase+t.s);assert(Math.abs(t.s-T.marks.brakes)<.6)}
+   hold(['brakesFwd','turnFwd','preFwd'],150,on)
+  }
+  assert(on(),'train '+n+' on the table: '+s.onTrack.map(t=>t.phase+nose(t).toFixed(1)));home(n);assert(hold(['storeIn'],90,s=>s.trains.some(t=>t.stored===n)),'in bay '+n);home(0)
+ }
+ assert.equal(s.onTrack.length,0);assert.deepEqual(s.sensed.stored,[true,true,true,true]);assert.deepEqual([...new Set(s.trains.map(t=>T.table.lanes.indexOf(t.lane)))].sort(),[0,1,2,3])
+ for(let n=4;n;n--){
+  home(n);assert(hold(['storeOut'],90,s=>s.tableTrain),'out of bay '+n);home(0);assert(s.tableTrain)
+  // The first up to the end of the platform, the second close behind it; the others stay on the way round.
+  if(n>2)assert(hold(['preFwd','stationFwd'],150,s=>!s.onTrack.some(t=>xAt(t.s)-T.half<T.table.x0+.6)||s.onTrack.length>1&&s.onTrack.every(t=>!t.v)),'into the station '+n)
+  else break
+ }
+ assert.equal(s.onTrack.length,3)
+ s.turn('mode','auto');s.press('ack');assert(s.press('rideStart'),last(s));s.handover('staff');const d=s.dispatches;assert(run(s,400,s=>s.dispatches>=d+4),'runs from the bays: '+s.inhibits)
 }
 // ---- Every fault stops or holds what it should, and maintenance clears it.
 for(const k of faultKinds.filter(k=>!k.crew)){

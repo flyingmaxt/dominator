@@ -48,7 +48,9 @@ export const panelIds=[]
 export const entry=[-10.9,-3.5]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const sway=(t,k)=>{const v=Math.sin(t*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
-export const seatX=(t,k)=>xAt(t.s)-(t.back||0)+carOffset(k)
+// A car's middle, over which its foot plates are, and how far behind it its
+// guest sits (seat.js).
+export const seatX=(t,k)=>xAt(t.s)-(t.back||0)+carOffset(k),sit=-.2
 export {seatName}
 
 export function installPlatform(s){
@@ -131,7 +133,7 @@ export const platformMethods={
    w.state='return';go(w,[[-8.9,-2.2],[entry[0],-2.6],[entry[0],entry[1]]]);return
   }
   const lead=Math.min(.7,t.v*.9)
-  const to=w.stage===0?{x:-10.7,z:-2.35}:w.stage===1?{x:X+lead+.12,z:-1.05}:{x:X+.06,z:-.42},d=dist(w,to),step=pace*dt*(w.stage===2?.62:1)+(w.stage===2?t.v*dt:0)
+  const to=w.stage===0?{x:-10.7,z:-2.35}:w.stage===1?{x:X+lead+.06,z:-1.0}:{x:X+.02,z:-.4},d=dist(w,to),step=pace*dt*(w.stage===2?.62:1)+(w.stage===2?t.v*dt:0)
   if(d>1e-6){w.heading=w.stage===2?0:Math.atan2(to.x-w.x,to.z-w.z);const k=Math.min(1,step/d);w.x+=(to.x-w.x)*k;w.z+=(to.z-w.z)*k}
   if(d<step+.12){
    if(w.stage<2){w.stage++;return}
@@ -264,7 +266,7 @@ export const platformMethods={
   for(const x of t.seats)if(x.p?.item&&x.p.keepsItem){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
  },
  // ---- Crew. They work beside the cars and walk along with them.
- seatSpot(t,k,side){return {x:seatX(t,k)+.1,z:side?1.12:-1.05}},
+ seatSpot(t,k,side){return {x:seatX(t,k)+sit+.04,z:side?1.03:-.93}},
  crewStep(dt){
   for(const c of this.crews){
    c.t+=dt

@@ -19,7 +19,9 @@ const pi=Math.PI,one=V(1,1,1),Z=V(0,0,1)
 export const tireR=.285,walk={in:.225,out:1.4,top:-.03}
 const w=box.w/2
 // The rail's cross-section [up, across], from the left edge of its top round.
-const right=[[0,w],[-.066,w],[-.082,.138],[-.198,.138],[-.214,.17],[-.516,.17],[-.532,w],[-box.h,w]]
+// The top hangs over the sides: the side wheels run on its edges, the lower
+// wheels under it.
+const web=box.web,right=[[0,w],[-box.lip,w],[-box.lip-.004,web],[-box.h+.03,web],[-box.h+.026,web+.014],[-box.h,web+.014]]
 const left=right.map(([a,b])=>[a,-b]).reverse()
 const plain=[...right,...left]
 // On the lift the top has the chain's slot left of the middle and a toothed
@@ -52,10 +54,10 @@ export function trackwork(world,st){
   const busy=s=>{s=wrap(s);return s>sAt(-15)&&s<chainStart+2||[...tires,...brakes].some(t=>{const d=Math.abs(t.s-s);return Math.min(d,L-d)<.9})},joints=[]
   for(let s=chainStart+6;s<L-20;s+=11.4){let k=s;while(busy(k)&&k<s+5)k+=.3;joints.push(k)}
   const onLift=s=>s>chainStart&&s<chainEnd
-  many(prep([bx(.006,.004,.394,0,.001,0),bx(.006,.6,.004,0,-.305,.198),bx(.006,.6,.004,0,-.305,-.198)]),M(0x7a3208,.7,.05,null),joints.map(s=>at(s)),{shadow:false})
+  many(prep([bx(.006,.004,.394,0,.001,0),...[-1,1].flatMap(k=>[bx(.006,box.lip,.004,0,-box.lip/2,k*.198),bx(.006,.29,.004,0,-.24,k*(web+.001))])]),M(0x7a3208,.7,.05,null),joints.map(s=>at(s)),{shadow:false})
   const heads=(z0,z1)=>prep([-1,1].flatMap(k=>[0,1,2,3].flatMap(i=>[z0,z1].map(z=>cy(.017,.018,'y',k*(.1+i*.062),.009,z,6)))))
   many(heads(-.05,.05),grey,joints.filter(s=>!onLift(s)).map(s=>at(s)));many(prep([-1,1].flatMap(k=>[0,1,2,3].map(i=>cy(.017,.018,'y',k*(.1+i*.062),.009,.12,6)))),grey,joints.filter(onLift).map(s=>at(s)))
-  many(prep([-1,1].flatMap(k=>[bx(.62,.22,.012,0,-.365,k*.176),...[-.24,-.14,.14,.24].flatMap(x=>[-.3,-.43].map(y=>cy(.017,.024,'z',x,y,k*.19,6)))])),orangeD,joints.map(s=>at(s)))
+  many(prep([-1,1].flatMap(k=>[bx(.62,.14,.012,0,-.31,k*(web+.006)),...[-.24,-.14,.14,.24].flatMap(x=>[-.27,-.35].map(y=>cy(.017,.02,'z',x,y,k*(web+.016),6)))])),orangeD,joints.map(s=>at(s)))
  }
  // ---- The columns: round bars, bolted flanges, footings, a saddle under the
  // rail.
@@ -85,6 +87,8 @@ export function trackwork(world,st){
   const mats=list.filter(p=>own(p.s)===parent).map(p=>at(p.s));if(!mats.length)continue
   many(frameG(l),M(0x7e8689,.5,.4,null),mats,{parent:parent===small?root:sled});many(bx(2*l,.004,.17,0,.0035,0),hole,mats,{parent:parent===small?root:sled,shadow:false})
  }
+ // Where a brake sits the rail's sides have openings, two and two.
+ many(prep([-1,1].flatMap(k=>[-.24,-.08,.08,.24].map(x=>bx(.14,.12,.003,x,-.235,k*(web+.0005))))),M(0x49543f,1,0,null),brakes.filter(b=>own(b.s)===small).map(b=>at(b.s)),{shadow:false})
  const label=canvasTex(256,64,(g,a,h)=>{g.fillStyle='#b9bcbd';g.fillRect(0,0,a,h);for(let i=0;i<220;i++){g.fillStyle=`rgba(${Math.random()<.5?'70,74,78':'230,232,234'},${Math.random()*.16})`;g.fillRect(Math.random()*a,Math.random()*h,8+Math.random()*50,1)}g.fillStyle='#e8e6df';g.fillRect(176,14,44,34);g.fillStyle='#d9a514';g.fillRect(178,16,14,12);g.fillStyle='#444';for(let y=0;y<4;y++)g.fillRect(196,18+y*6,20,2)})
  const caseM=new T.MeshStandardMaterial({map:label,roughness:.42,metalness:.7})
  // A tire: round shoulders, a V tread as on a motorcycle's.
@@ -213,14 +217,17 @@ export function trackwork(world,st){
  // ---- The transfer table: beams across the pit on wheels, their rails, the
  // rods that push it; the storage tracks in the building behind.
  {
-  const xs=[-17.6,-21.4,-25.2,-29],lo=RAIL-box.h
+  // Its rails run on past the last bay, so that the walkway beside the rail
+  // still stands on them there; a frame of dark steel closes the pit.
+  const xs=[-17.6,-21.4,-25.2,-29],lo=RAIL-box.h,far=table.lanes.at(-1)+1.75,wide=far+2.2,mid=(far-2.2)/2
   for(const x of xs){B(onSled,steelM,x,lo-.14,.35,.26,.26,3);for(const z of [-.85,1.5])merged([cy(.13,.09,'x',x,lo-.38,z,20)],dark,onSled);for(const z of [-.85,1.5])B(onSled,steelM,x,lo-.32,z,.14,.2,.24)
-   B(small,steelM,x,lo-.62,3.6,.3,.22,11.6);B(small,zinc,x,lo-.5,3.6,.08,.03,11.6);for(const z of [-1.9,1.4,5.2,9])beam(small,steelM,[x,0,z],[x,lo-.72,z],.22,.22)
-   if(x===-21.4||x===-25.2)merged([cy(.045,7.4,'z',x+.32,lo-.36,5.6,14)],grey,small)}
+   B(small,steelM,x,lo-.62,mid,.3,.22,wide);B(small,zinc,x,lo-.5,mid,.08,.03,wide);for(const z of [-1.9,1.4,4.55,7.7,far-.35]){beam(small,columnM,[x,.2,z],[x,lo-.72,z],.24,.24,{round:true});B(small,white,x,.12,z,.62,.24,.62);B(small,columnM,x,.255,z,.42,.03,.42)}
+   if(x===-21.4||x===-25.2)merged([cy(.045,9.4,'z',x+.32,lo-.36,6.6,14)],grey,small)}
+  for(const z of [-2.1,far-.12])B(small,steelM,-23.3,lo-.62,z,12.2,.26,.2)
   B(onSled,steelM,-23.3,lo-.14,1.75,12.2,.2,.2);B(onSled,steelM,-23.3,lo-.14,-1.05,12.2,.2,.2)
   const inside=(x0,x1,z)=>{const g=new T.Mesh(sweepX(x0,x1,z),orangeM);g.castShadow=g.receiveShadow=true;g.userData.keep=true;root.add(g);for(let x=x0+1.4;x<x1;x+=3.4){beam(small,columnM,[x,0,z],[x,RAIL-box.h,z],.28,.28,{round:true});B(small,concrete,x,.04,z,.9,.2,.9)}}
   const path=(x0,z)=>s=>({p:V(x0+s,RAIL,z),t:V(1,0,0),n:V(0,1,0),b:V(0,0,1)}),sweepX=(x0,x1,z)=>sweep(0,x1-x0,plain,orangeM,{at:[0,x1-x0],path:path(x0,z),along:3,across:.6}).geometry
-  for(const z of table.lanes)inside(bay.x1+1.2,bay.x+.2,z)
+  for(const z of table.lanes)inside(bay.x1+1.2,bay.x+.06,z)
  }
  const storage=table.lanes.flatMap(z=>[0,1,2,3,4,5,6,7].map(i=>({x:-32+-2.3*i,z})))
  {const list=storage.map(q=>new T.Matrix4().makeTranslation(q.x,RAIL,q.z));many(frameG(.275),M(0x7e8689,.5,.4,null),list);many(bx(.55,.004,.17,0,.0035,0),hole,list,{shadow:false})}

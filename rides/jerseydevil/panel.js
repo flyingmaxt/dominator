@@ -167,7 +167,8 @@ export function makePanel(){
   }
  }
  function settle(){frame.value.setFromMatrix4(root.matrixWorld);const e=frame.value.elements,n=Math.hypot(e[0],e[1],e[2])||1;frame.value.multiplyScalar(1/n).transpose()}
- function shadows(v){root.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=v&&o!==sheet;o.receiveShadow=v}})}
+ function shadows(v){root.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=v&&o!==sheet}})}
+ root.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
  function inStudio(fn){
   const shade=[...own].map(m=>m.aoMapIntensity);for(const m of own)m.aoMapIntensity=0
   side.add(root);root.updateMatrixWorld(true);frame.value.identity()

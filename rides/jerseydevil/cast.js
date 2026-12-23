@@ -1,0 +1,67 @@
+// Jersey Devil Coaster's people: engine/cast.js with this ride's single seats,
+// the railings on its platform and its one panel.
+import * as T from 'three'
+import {castFor} from '../../engine/cast.js'
+import {fitOf,fitted,holdPoints} from './fit.js'
+import {station,levelAt,seatX,sit} from './platform.js'
+import {stairs,ramp} from './stairs.js'
+import {bodyOf,verify} from './guests.js'
+import {path as queuePath} from './queue.js'
+import {walk} from './trackwork.js'
+import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
+import {face,controls,screen} from './desk.js'
+
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
+// ---- The handrails a hand can slide along: straight in plan, u meters from
+// one end, top(u) the height of the rail's middle there.
+const rails=[]
+{
+ const add=(x0,z0,x1,z1,top)=>{const l=Math.hypot(x1-x0,z1-z0);rails.push({x:x0,z:z0,ex:(x1-x0)/l,ez:(z1-z0)/l,l,top})}
+ for(const st of Object.values(stairs))for(const f of st.flights)for(const e of [-1,1]){const z=f.z+e*(f.w/2+.02),l=(f.n-1)*f.g;if(f.dx>0)add(f.x,z,f.x+l,z,u=>f.y+f.h+f.h*u/f.g+1.02);else add(f.x-l,z,f.x,z,u=>f.y+f.h+f.h*(l-u)/f.g+1.02)}
+ for(const z of [ramp.z0,ramp.z1])add(ramp.x0,z,ramp.x1,z,u=>P*(1-u/(ramp.x1-ramp.x0))+1.02)
+}
+function handrail(f,x,y,z,heading,ahead){
+ const sc=f.root.scale,fx=Math.sin(heading),fz=Math.cos(heading),px=x+fx*ahead,pz=z+fz*ahead
+ let best=null
+ for(const r of rails){
+  const dx=px-r.x,dz=pz-r.z,u=dx*r.ex+dz*r.ez;if(u<-.1||u>r.l+.1)continue
+  const along=fx*r.ex+fz*r.ez;if(Math.abs(along)<.85)continue
+  const nx=u*r.ex-dx,nz=u*r.ez-dz,left=nx*fz-nz*fx,off=Math.abs(left);if(off>.62||best&&off>=best.off)continue
+  const top=r.top(u);if(Math.abs(top-1.05-y)>.55)continue
+  best={off,d:left>0?1:-1,top,rise:(r.top(Math.min(r.l,u+.25))-r.top(Math.max(0,u-.25)))/.5*Math.sign(along)}
+ }
+ if(!best)return null
+ const {off,d,top,rise}=best,n=Math.hypot(1,rise),axis=V(0,rise/n,1/n)
+ return {k:d>0?'L':'R',arm:{hand:V(d*off/sc.x,(top-.005-y)/sc.y,ahead/sc.z),bar:{r:.023,slant:.1,free:.7,scale:(sc.x+sc.y+sc.z)/3},pinky:axis.clone().negate(),palm:V(0,-axis.z,axis.y),elbow:V(d*.7,-.7,-.5),fingers:'grip'}}
+}
+// A place on the walkway beside the rail at s, facing it.
+const beside=(s,low=true)=>{const {p,t}=frame(wrap(s)),l=Math.hypot(t[0],t[2]),out=(walk.in+walk.out)/2+.12;return {x:p[0]-t[2]/l*out,y:p[1]+walk.top,z:p[2]+t[0]/l*out,h:Math.atan2(t[2],-t[0]),low}}
+const door={x:station.booth.x0-.62,y:P,z:-3.3,h:pi/2}
+export function makeCast({world,cam,post,panel,micTop}){
+ // Where maintenance works. For what needs the key they wait at the booth's
+ // door until they have it.
+ const part=(f,list)=>list.find(q=>q.id===f.part)
+ const near=(s,set)=>set==='launch'||set==='lift'?{x:21.6,y:0,z:-1.9,h:.35,low:true}
+  :set==='station'?{x:frame(s).p[0],y:P,z:-.95,h:0,low:true}
+  :set==='course'||set==='course2'?beside(601.6):beside(s)
+ const at=place=>(f,s)=>f.key&&!s.keyAway?door:place(f,s)
+ const byPart=(f,rest)=>{const t=part(f,tires),b=part(f,brakes),q=part(f,sensors);return t?near(t.s,t.set):b?near(b.s,b.area):q?near(q.s,q.group):rest}
+ const calls={
+  brakes:at(f=>byPart(f,beside(857.4))),block:at(f=>byPart(f,beside(611))),station:at(f=>byPart(f,{x:-6.4,y:P,z:-.95,h:0,low:true})),
+  lift:at(()=>({x:21.6,y:0,z:-1.9,h:.35,low:true})),table:at(()=>beside(sAt(-23.4))),
+  seat:(f,s)=>{const t=s.trains[f.train];return !t||t.phase!=='station'?door:{x:seatX(t,f.seat)+sit,y:P,z:1.03,h:pi}}
+ }
+ const spot=V(),knobs=[...controls,{id:'screen',u:screen.u,v:screen.v}]
+ return castFor({
+  station,P,SEATS:1,levelAt,bodyOf,fitOf,fitted,handrail,climbing:()=>false,holdPoints,calls,down:verify-.03,
+  charger:null,points:{booth:{}},lockSteps:{},outside:new Set(),cabinets:[],cabinetSpot:()=>null,cabinetHandle:()=>null,room:{floor:0},benches:[],
+  queueAt:d=>queuePath.at(d),desk:{W:face.w*1000,H:face.h*1000,controls:knobs},deskMic:micTop,
+  // Out of the window at the rail: the bars go up to the right, the lift is to
+  // the left.
+  deskHeading:0,deskLooks:[-1.05,-.8,0,-.25,-1.1,.6],atDesk:o=>Math.hypot(o.x-station.console.x,o.z-station.console.z)<.36,
+  controlSpot:q=>panel.mount.localToWorld(spot.set((q.u-.5)*face.w*1000,(.5-q.v)*face.h*1000,26)),
+  along:u=>.35+.45*u,
+  phases:{home:['brakes','turn'],fast:['course','course2'],top:t=>t.phase==='lift'&&t.s>crestS-24,edge:t=>t.phase==='lift'&&t.s>crestS-half},
+  button:()=>null,inRow:()=>false,rowHeading:()=>pi,socketIn:()=>V()
+ },{world,cam,post,panel})
+}

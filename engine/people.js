@@ -715,6 +715,22 @@ export function gaitPose(person,d,v,extra={}){
  person.pose({hips,pitch:.03*amp,yaw:-.075*amp*c,twist:.2*amp*c,sway:.018*Math.cos(mid),roll:.02*amp*Math.cos(mid),lean:.03+.03*amp+(extra.lean||0),
   look:(extra.look||0),nod:extra.nod||0,blink:extra.blink||0,legs,arms:{...arms,...extra.arms}})
 }
+// Small steps to any side with the hips level, dx and dz meters since the last
+// picture in the figure's own axes: each shoe stands still on the floor while
+// the body goes on over it, then catches up.
+export function tread(person,dx,dz){
+ const d=Math.hypot(dx,dz),k=person.root.scale.y||1,s=person.height/1.75,q=person.steps??={u:0,x:1,z:0,on:0},C=.44*s,share=.62
+ if(d>1e-5){const w=Math.min(1,d/.03);q.x+=(dx/d-q.x)*w;q.z+=(dz/d-q.z)*w;q.u=(q.u+d/k/C)%1}
+ q.on+=((d>1e-4?1:0)-q.on)*.2
+ if(q.on<.02)return null
+ const out={};for(const [side,o] of [['L',0],['R',.5]]){
+  const u=(q.u+o)%1,half=share*C/2;let along,up=0
+  if(u<share)along=half-2*half*u/share
+  else{const w=(u-share)/(1-share);along=-half+2*half*w*w*(3-2*w);up=.05*s*Math.sin(Math.PI*w)}
+  out[side]=[q.x*along*q.on,up*q.on,q.z*along*q.on]
+ }
+ return out
+}
 // What a hand does while its owner stands about. d is 1 for the left.
 function gestureArm(person,g,d,t,id){
  const s=person.height/1.75,Y=person.rest[6].y,H=person.rest[0].y,X=Math.abs(person.rest[6].x),sway=.006*Math.sin(t*1.3+id+d)
@@ -771,6 +787,8 @@ export function lookFor(id,p){
 //  clear    thumbs up
 //  release  a raised fist opening and closing
 //  stop     both arms crossed overhead
+// p.tread: how far each shoe is from its place, [x, up, z], while they walk
+// along beside something that rolls (tread below).
 export function crewPose(person,p,t){
  const {reach=0,swing=0,stride=0,sideways=0,signal='',signalT=1}=p
  const s=person.height/1.75,side={L:1,R:-1},atSeat=p.seat>=0
@@ -798,7 +816,8 @@ export function crewPose(person,p,t){
   // Standing, both shoes stay flat on the floor whatever the hips do, one
   // half a step ahead when leaning to a seat.
   const r=person.at('foot.'+k)
-  legs[k]=!stride?{foot:V(d*(.1*s+.02+.025*reach),r.y,r.z+(atSeat?d*.075+.01:.02*d)*reach),knee:V(d*.14,0,1),sole:[0,d*.15]}:
+  const go=p.tread?.[k]
+  legs[k]=!stride?{foot:V(d*(.1*s+.02+.025*reach)+(go?go[0]:0),r.y+(go?go[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(go?go[2]:0)),knee:V(d*.14,0,1),sole:[0,d*.15]}:
    {thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
   const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
   arms[k]={swing:-.16*d*swing*stride,out:.02}

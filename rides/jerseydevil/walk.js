@@ -1,0 +1,65 @@
+// Where the player can walk around Jersey Devil Coaster: the booth and the
+// way out of it behind the load side's railing, both sides of the platform,
+// the exit ramp, and round under the lift to the queue's stairs. DOM-free.
+// Rectangles in plan that touch where one leads to the next, each already
+// leaving room for the walker's shoulders. The slot the trains run in is never
+// crossed: the way to the other side is down and round, as for the real crew.
+import {station,levelAt} from './platform.js'
+import {P,carS,wrap,at} from './track.js'
+const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
+const b=station.booth,rail=station.rail,gone='Only the crew that works on the ride goes past the end of the platform.'
+const list=[
+ // The booth, clear of the panel under its window, and its door.
+ box(b.x0+.3,b.x1-.32,b.z0+.32,-2.72),box(b.x0-.4,b.x0+.34,b.door.z0+.24,b.door.z1-.24),
+ // The load side: from the bollards to the front, past the booth's window.
+ box(-14.9,b.x0-.28,rail.load+.24,-.72),box(b.x0-.3,b.x1+.3,b.z1+.26,-.72),box(b.x1+.28,16.3,rail.load+.24,-.72),
+ // Through the queue's opening, along the back and past the booth to the stairs.
+ box(station.queueGap[0]+.2,station.queueGap[1]-.2,-3.3,-2.7),box(-13.2,b.x0-.26,-5.02,-3.26),box(b.x0-.3,b.x1+.3,-5.02,b.z0-.26),box(b.x1+.26,15.6,-5.02,-3.26),
+ box(15.5,21.9,-5.0,-3.9),
+ // The unload side, the wide part at the exit and the ramp down.
+ box(-14.9,16.3,.78,rail.unload-.24),box(station.exitGap[0]+.24,station.exitGap[1]-.24,2.9,5.5),box(-8.6,12.3,4.3,5.42),
+ // On the ground: from the ramp's foot round under the lift.
+ box(11.9,14.6,4.3,8.4),box(14.5,29.8,6.9,8.4),box(28.3,29.8,-5.1,7),box(21.6,28.4,-5.1,-3.8),
+ // The crew's stairs at the rear.
+ box(-20.4,-14.8,-2.72,-1.98,{no:gone})
+]
+export function areas(){return list}
+export function cars(s){
+ return s.trains.filter(t=>!t.lane&&!t.back).flatMap(t=>carS(t.s).map((c,k)=>{const q=at(wrap(c));return {x:q.x,y:q.y,z:q.z??0,first:!k}})).filter(c=>c.x>-18&&c.x<20&&Math.abs(c.z)<3&&c.y<P+1)
+}
+const CAR=1.2
+const body=.19,side=.4
+const inCar=(list,x,z)=>list.reduce((d,c)=>Math.max(d,Math.min(CAR/2+body-Math.abs(x-c.x)+(c.first&&x>c.x?.75:0),side+body-Math.abs(z-c.z))),0)
+const within=(a,x,z)=>x>=a.x0-1e-9&&x<=a.x1+1e-9&&z>=a.z0-1e-9&&z<=a.z1+1e-9
+export function footing(s,x,z){return areas(s).some(a=>within(a,x,z))?levelAt(x,z):null}
+// One step of dx, dz for me {x,z,y}: straight on, sliding along whatever is in
+// the way, or past it when the way is within reach. Returns why not, if a
+// closed area is what stopped it.
+export function step(s,me,dx,dz,others=[]){
+ const list=areas(s),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)),inside=here.length>0&&here.every(a=>a.no),train=y>P-.6?cars(s):[],deep=inCar(train,me.x,me.z)
+ let why=null
+ const floor=(x,z)=>{
+  const c=inCar(train,x,z);if(c>1e-9&&c>=deep)return null
+  const hits=list.filter(a=>within(a,x,z)),ok=hits.filter(a=>!a.no||inside);if(!ok.length){why??=hits.find(a=>a.no)?.no??null;return null}
+  const h=levelAt(x,z);return Math.abs(h-y)<.5?h:null
+ }
+ const to=(x,z)=>{const h=floor(x,z);if(h==null)return false;me.x=x;me.z=z;me.y=h;return true}
+ const len=Math.hypot(dx,dz);if(!len)return null
+ for(const p of others){
+  const rx=me.x+dx-p.x,rz=me.z+dz-p.z,d=Math.hypot(rx,rz)
+  if(d>=.46||Math.abs((p.y??P)-y)>1||rx*dx+rz*dz>0&&d>Math.hypot(me.x-p.x,me.z-p.z))continue
+  const k=d>.01?.46/d:1,sx=p.x+rx*k-me.x,sz=p.z+rz*k-me.z,q=Math.min(1,len*1.2/(Math.hypot(sx,sz)||1));let tx=sx*q,tz=sz*q
+  if(Math.hypot(tx,tz)<len*.15){tx=-dz;tz=dx}
+  to(me.x+tx,me.z+tz)||to(me.x+dz,me.z-dx);return null
+ }
+ if(to(me.x+dx,me.z+dz))return null
+ const first=why
+ for(const [ax,az] of Math.abs(dx)>Math.abs(dz)?[[dx,0],[0,dz]]:[[0,dz],[dx,0]])if(Math.hypot(ax,az)>.4*len&&to(me.x+ax,me.z+az))return null
+ const ux=dx/len,uz=dz/len
+ for(let k=.05;k<.61;k+=.05)for(const d of [1,-1]){
+  const nx=-uz*d,nz=ux*d;if(floor(me.x+nx*k,me.z+nz*k)==null||floor(me.x+nx*k+ux*.12,me.z+nz*k+uz*.12)==null)continue
+  const q=Math.min(k,len);if(to(me.x+nx*q,me.z+nz*q))return null
+ }
+ for(const [ax,az] of [[dx,0],[0,dz]])if((ax||az)&&to(me.x+ax,me.z+az))return first
+ return first??why
+}

@@ -1,0 +1,172 @@
+// Jersey Devil Coaster's sounds: clips of the ride itself, cut from the
+// player's two videos (the times are in REALISM.md), placed where each comes
+// from, quieter with distance from the camera and panned to its side.
+//
+// Loops: the station with the people in it, the train on the chain, the train
+// at speed from the front seat, the turn into the station. One-shots: over the
+// top and down the drop from the ground, a train passing, a hill, the block
+// brake and the brakes at the end, a train rolling in. The first drop from the
+// seat too. What the videos do not have is synthesized below: buttons, keys
+// and the buzzer, the contacts letting the lap bars go (hydraulic: no
+// clicks), the crew's hands on a bar, the tires' motors, the chain when no
+// train is on it, the transfer table.
+import {at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
+import {station} from './platform.js'
+import room from './audio/room.mp3'
+import lift from './audio/lift.mp3'
+import roar from './audio/roar.mp3'
+import turn from './audio/turn.mp3'
+import rush from './audio/rush.mp3'
+import drop from './audio/drop.mp3'
+import pass from './audio/pass.mp3'
+import hop from './audio/hop.mp3'
+import block from './audio/block.mp3'
+import brakes from './audio/brakes.mp3'
+import home from './audio/home.mp3'
+const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home}
+const looped={room:.7,lift:.6,roar:.9,turn:.6}
+
+export function soundscape(){
+ let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,done={}
+ const loops={},buffers={},playing=new Set()
+ function start(){
+  if(ctx){ctx.resume();return}
+  const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return
+  ctx=new AC();master=ctx.createGain();master.gain.value=volume
+  // Several clips at once stay clear of clipping.
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
+  master.connect(comp).connect(ctx.destination)
+  noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+  const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+  for(const [name,url] of Object.entries(clips)){
+   const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
+   ctx.decodeAudioData(data.buffer).then(buf=>{if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
+  }
+  // Drive tires: gear motors under the platform and along the brakes.
+  {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
+  // The chain in its trough while nothing hangs on it.
+  {const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),l=ctx.createOscillator(),lg=ctx.createGain(),am=ctx.createGain();n.buffer=noise;n.loop=true;f.type='bandpass';f.Q.value=1.6;f.frequency.value=1500;am.gain.value=.5;l.type='sine';lg.gain.value=.45;l.connect(lg).connect(am.gain);chain={...out(),f,l};n.connect(f).connect(am).connect(chain.g);n.start();l.start()}
+ }
+ function out(){
+  const g=ctx.createGain(),p=ctx.createStereoPanner?.();g.gain.value=0
+  if(p)g.connect(p).connect(master);else g.connect(master)
+  return {g,p}
+ }
+ // The clip's end is faded over its start, so it repeats without a seam.
+ function seamless(buf,fade){
+  const sr=buf.sampleRate,a=buf.getChannelData(0)
+  // MP3 pads both ends with silence.
+  let i0=0,i1=a.length-1;while(i0<sr*.12&&Math.abs(a[i0])<.004)i0++;while(i1>a.length-sr*.12&&Math.abs(a[i1])<.004)i1--
+  const m=Math.floor(fade*sr),n=i1-i0-m,o=ctx.createBuffer(1,n,sr),b=o.getChannelData(0)
+  for(let i=0;i<n;i++){b[i]=a[i0+i];if(i<m){const k=i/m*Math.PI/2;b[i]=a[i0+i]*Math.sin(k)+a[i0+n+i]*Math.cos(k)}}
+  return o
+ }
+ function addLoop(name,buf){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;const o=out();src.connect(o.g);src.start(0,Math.random()*buf.duration);loops[name]={...o,src}}
+ const ease=(param,v,tc=.08)=>param.setTargetAtTime(v,ctx.currentTime,tc)
+ // How loud a source at a point sounds from the camera, and from which side.
+ function near(q,ref=10){if(!cam)return .5;const p=cam.position,d=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);return 1/(1+(d/ref)**2)}
+ function side(q){
+  if(!cam)return 0
+  const e=cam.matrixWorld.elements,p=cam.position,x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,d=Math.hypot(x,y,z)
+  return .65*(x*e[0]+y*e[1]+z*e[2])/(d+1.5)
+ }
+ function loop(name,v,q,rate=1){const l=loops[name];if(!l)return;ease(l.g.gain,v,.1);ease(l.src.playbackRate,rate,.12);if(q&&l.p)ease(l.p.pan,side(q),.1)}
+ // Play a clip from where() (a point, or a function that follows the train).
+ function play(name,vol,where,{ref=10,offset=0,rate=1,key=name}={}){
+  const buf=buffers[name];if(!buf||offset>=buf.duration)return
+  for(const c of playing)if(c.key===key)stop(c)
+  const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate
+  const o=out(),c={...o,src,key,vol,ref,where:typeof where==='function'?where:()=>where}
+  const q=c.where();o.g.gain.value=vol*near(q,ref);if(o.p)o.p.pan.value=side(q)
+  src.connect(o.g);src.onended=()=>playing.delete(c);src.start(ctx.currentTime,offset);playing.add(c)
+ }
+ function stop(c,tc=.05){if(!playing.delete(c))return;c.g.gain.cancelScheduledValues(ctx.currentTime);ease(c.g.gain,0,tc);c.src.stop(ctx.currentTime+tc*5)}
+ function burst({freq=1200,q=1.2,dur=.25,vol=.4,type='bandpass',attack=.004,at=0}){
+  const when=ctx.currentTime+at,src=ctx.createBufferSource();src.buffer=noise
+  const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q
+  const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+attack);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
+  src.connect(f).connect(g).connect(master);src.start(when,Math.random()*1.5,dur+.05)
+ }
+ function tone({freq=440,dur=.2,vol=.2,type='sine',at=0}){
+  const when=ctx.currentTime+at,o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,when)
+  const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
+  o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
+ }
+ const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1.1,z:station.console.z+.4},speaker={x:0,y:P+3.4,z:2.6}
+ const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
+ // Where a train is heard from: its car nearest the camera.
+ const follow=t=>()=>{
+  let best=null,d=1e9
+  for(let i=0;i<CARS;i+=3){const q=point(carS(t.s)[i]),e=cam?Math.hypot(q.x-cam.position.x,q.y-cam.position.y,q.z-cam.position.z):0;if(e<d){d=e;best=q}}
+  return best
+ }
+ const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.4,attack:.008,vol:.45*v,at});burst({freq:300,q:1,dur:.09,vol:.28*v,at})}
+ function oneShots(s,events){
+  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
+  for(const e of events){
+   if(e==='arrive'){const t=[...s.platformTrains].pop();if(t)play('home',1.1,follow(t),{ref:9})}
+   if(e==='brakeClose'||e==='brakeOpen'){const t=find('block','brakes','turn');if(t)air(.8*near(follow(t)(),12))}
+   if(e==='halt'){for(const c of playing)if(c.key==='home')stop(c,.15);air(.9*near(deck,12));air(.5*near(deck,12),.18)}
+   if(e==='stationHalt')air(.5*near(deck,10))
+   if(e==='catch'){const v=near(point(chainStart),12);tone({freq:105,dur:.14,vol:.34*v,type:'triangle'});burst({freq:800,q:1.3,dur:.1,vol:.45*v});burst({freq:1500,q:1.5,dur:.05,vol:.25*v,at:.11})}
+   if(e==='rollback'){const t=find('lift');if(t){const v=near(follow(t)(),14);for(const at of [0,.08])burst({freq:950,q:1.5,dur:.06,vol:.4*v,at})}}
+   // The contacts at the platform's rear end: the valves of one bar.
+   if(e==='valve'||e==='unlock'){const v=near({x:-11,y:P+.4,z:.3},9);burst({freq:2300,q:.9,dur:.2,attack:.015,vol:.2*v});tone({freq:150,dur:.05,vol:.08*v,type:'triangle'})}
+   // An attendant's hands: a bar pushed and pulled, or swung up.
+   if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.24*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.17*v,at:.26})}
+   if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
+   if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
+   if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
+   // The buzzer before the station moves off, and with a new alarm.
+   if(e==='stationWarn'){const v=near(speaker,14);for(let i=0;i<3;i++)tone({freq:520,dur:.34,vol:.13*v,type:'square',at:i*.5})}
+   if(e==='rideStart')for(let i=0;i<2;i++)tone({freq:740,dur:.5,vol:.12*near(speaker,18),type:'square',at:i*.75})
+   if(e==='liftStart'||e==='liftStop'){const v=near({x:24.4,y:1,z:-.8},14);tone({freq:70,dur:.35,vol:.3*v,type:'triangle'});air(.4*v,.05)}
+   if(e==='deny')tone({freq:330,dur:.35,vol:.15*near(desk,4),type:'square'})
+   if(e==='alarm')for(let i=0;i<4;i++)tone({freq:465,dur:.24,vol:.11*near(desk,4),type:'square',at:i*.4})
+   if(e==='tableMove'||e==='tableLock'){const v=near(point(onTable),12);tone({freq:90,dur:.12,vol:.3*v,type:'triangle'});burst({freq:700,q:1.4,dur:.1,vol:.35*v})}
+   if(e==='thunder'){burst({freq:90,q:.4,dur:3.2,attack:.25,vol:.5,type:'lowpass'});burst({freq:160,q:.5,dur:1.6,attack:.1,vol:.22,type:'lowpass',at:.7})}
+   if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));burst({freq:1100,q:.8,dur:.09,vol:.25*v});tone({freq:610,dur:.12,vol:.06*v,at:.05})}
+   // The phone: somebody else speaks.
+   if(e==='radio'&&s.radio[0]?.from!=='Booth'){const v=near(desk,3);for(const at of [0,.09,.18,.27])tone({freq:at%.18?1180:940,dur:.08,vol:.1*v,type:'triangle',at})}
+  }
+ }
+ return {
+  start,
+  update(s,{quiet,camera,events=[],volume:vol=.7}={}){
+   if(!ctx)return
+   volume=vol;cam=camera;ease(master.gain,quiet?0:volume,.03)
+   if(sim!==s||quiet)for(const c of playing)stop(c)
+   sim=s;if(quiet)return
+   for(const c of playing){const q=c.where();ease(c.g.gain,c.vol*near(q,c.ref),.05);if(c.p)ease(c.p.pan,side(q),.05)}
+   loop('room',.8*near({x:0,y:P+1.5,z:0},14)+.04,{x:0,y:P+2,z:-4})
+   // On the chain, from the hook to over the top.
+   const up=s.trains.find(t=>t.phase==='lift'&&t.v>.05),uq=up&&follow(up)()
+   loop('lift',up?1.5*near(uq,15)*Math.min(1,up.v/1.6):0,uq,up?.7+.3*Math.min(1.1,up.v/speeds.lift):1)
+   const c=Math.abs(s.chainV),k=Math.min(1,c/speeds.lift),cq=[chainStart+4,(chainStart+crestS)/2,crestS-4].map(point).sort((a,b)=>near(b,8)-near(a,8))[0]
+   ease(chain.g.gain,c>.03?(up?.12:.3)*(.35+.65*k)*near(cq,8):0,.12);ease(chain.f.frequency,900+900*k,.1);ease(chain.l.frequency,2+11*k,.1);if(chain.p)ease(chain.p.pan,side(cq),.1)
+   // Once per lap each: a key per train and lap.
+   const once=(t,name,when)=>{const id=t.id+':'+t.dispatchedAt;if(!when||done[name+t.id]===id)return false;done[name+t.id]=id;return true}
+   const riding=cam&&s.trains.find(t=>{const q=follow(t)();return Math.hypot(q.x-cam.position.x,q.y-cam.position.y,q.z-cam.position.z)<2.6})
+   for(const t of s.trains){
+    const f=t.s+carS(0)[0]
+    if(once(t,'drop',t.phase==='course'&&f>crestS+9&&f<crestS+40))play(riding===t?'rush':'drop',1.8,follow(t),{ref:32,offset:riding===t?1.2:0,key:'drop'+t.id})
+    if(riding!==t){
+     if(once(t,'dive',t.phase==='course'&&f>168&&f<190))play('pass',1.7,follow(t),{ref:28})
+     if(once(t,'stall',t.phase==='course'&&f>352&&f<374))play('hop',1.7,follow(t),{ref:28})
+     if(once(t,'roll',t.phase==='course'&&f>528&&f<548))play('pass',1.5,follow(t),{ref:26})
+     if(once(t,'hills',t.phase==='course2'&&f>718&&f<740))play('hop',1.7,follow(t),{ref:28})
+    }
+    if(once(t,'block',t.phase==='block'&&t.v>speeds.blockOut+.8))play('block',1.4,follow(t),{ref:17})
+    if(once(t,'brakes',t.phase==='brakes'&&t.v>4))play('brakes',1.5,follow(t),{ref:17})
+   }
+   const fast=s.trains.filter(t=>['course','course2'].includes(t.phase)&&t.v>2.5).sort((a,b)=>near(follow(b)(),30)-near(follow(a)(),30))[0],fq=fast&&follow(fast)()
+   loop('roar',fast?2*near(fq,24)*Math.min(1,(fast.v/18)**1.4):0,fq,fast?.72+Math.min(.42,fast.v/62):1)
+   // Rolling on tires: the turn and the way out at a run, the platform at a creep.
+   const slow=s.trains.filter(t=>['launch','turn','block','brakes'].includes(t.phase)&&t.v>.1).sort((a,b)=>near(follow(b)(),11)-near(follow(a)(),11))[0],sq=slow&&follow(slow)()
+   loop('turn',slow?1.1*near(sq,11)*Math.min(1,slow.v/2.4):0,sq,slow?.6+Math.min(.5,slow.v/7):1)
+   const creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??(slow?slow.v:0),mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:sq
+   ease(motor.g.gain,mv>.03&&mq?.16*near(mq,7):0,.15);ease(motor.o.frequency,46+60*Math.min(1,mv/3),.15);ease(motor.o2.frequency,230+520*Math.min(1,mv/3),.15);if(motor.p&&mq)ease(motor.p.pan,side(mq),.1)
+   oneShots(s,events)
+  }
+ }
+}

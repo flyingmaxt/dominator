@@ -5,7 +5,7 @@
 // block, the course time, TRAIN STATUS with its four colors and the row of
 // states along the bottom. The pages behind its two buttons are estimates
 // (REALISM.md). Only what the controls sense is on any of them.
-import {CARS} from './track.js'
+import {CARS,table} from './track.js'
 import {manualNames} from './manual.js'
 
 export const pages=['OPERATIONS','TRAIN DETAIL','MENU','MANUAL','TRANSFER','STATUS','ALARMS']
@@ -37,7 +37,7 @@ const lists={
   {box:[640,300,766,346],label:'OTHER\nTRAIN',other:true,hit:{kind:'train',label:'Screen · other train'}}],
  2:[1,3,4,5,6,0].map((p,i)=>go(p,[120+(i%2)*290,110+Math.floor(i/2)*92,390+(i%2)*290,176+Math.floor(i/2)*92])),
  3:[...nav,...rows.flatMap(([,k],i)=>[hand(k+'Rev',[230,92+i*56,380,136+i*56],'◄  REVERSE'),hand(k+'Fwd',[396,92+i*56,546,136+i*56],'FORWARD  ►')]),hand('blockFwd',[230,316,380,360],'BLOCK BRAKE\nFORWARD ►'),hand('liftFwd',[396,316,546,360],'LIFT\nFORWARD ►')],
- 4:[...nav,hand('toMain',[500,100,642,142],'TABLE TO\nMAIN TRACK'),hand('toTrack1',[500,156,642,198],'TABLE TO\nTRACK 1'),hand('toTrack2',[500,212,642,254],'TABLE TO\nTRACK 2'),hand('storeIn',[656,156,790,198],'STORAGE\nTIRES IN'),hand('storeOut',[656,212,790,254],'STORAGE\nTIRES OUT'),hand('preFwd',[656,100,790,142],'PRESTATION\nFORWARD ►'),hand('preRev',[500,268,642,310],'◄ PRESTATION\nREVERSE')],
+ 4:[...nav,hand('toMain',[500,84,642,122],'TABLE TO\nMAIN TRACK'),...table.lanes.map((_,i)=>hand('toBay'+(i+1),[500,132+i*48,642,170+i*48],'TABLE TO\nBAY '+(i+1))),hand('preFwd',[656,84,790,122],'PRESTATION\nFORWARD ►'),hand('preRev',[656,132,790,170],'◄ PRESTATION\nREVERSE'),hand('storeOut',[656,228,790,266],'STORAGE\nTIRES OUT'),hand('storeIn',[656,276,790,314],'STORAGE\nTIRES IN')],
  5:nav,6:nav
 }
 export const buttonsOf=page=>lists[page]||lists[0]
@@ -78,7 +78,7 @@ export function drawHMI(g,W,H,s,view){
   const [x0,y0,x1,y1]=b.box
   if(b.seat!=null)continue
   if(b.other&&atPlatform(s).length<2)continue
-  const on=b.id&&(s.jog[b.id]||b.id==='toMain'&&q.table.at===0||b.id==='toTrack1'&&q.table.at===1||b.id==='toTrack2'&&q.table.at===2)
+  const on=b.id&&(s.jog[b.id]||b.id==='toMain'&&q.table.at===0||q.table.at&&b.id==='toBay'+q.table.at)
   bevel(x0,y0,x1-x0,y1-y0,on?green:blue,on?'#a8ffb0':'#86a6ff',on?'#07520d':'#0a1e66');lines(b.label,(x0+x1)/2,(y0+y1)/2+.5,b.label.length>18?13:14.5,on?'#062008':'#fff')
  }
  const tag=(t,x,y,w,on,h=22)=>{bevel(x-w/2,y-h/2,w,h,on?yellow:white,'#ffffffc0','#00000070',1.5);text(t,x,y+.5,12.5,ink)}
@@ -88,8 +88,8 @@ export function drawHMI(g,W,H,s,view){
   const sw=(on,x,y,t)=>{bevel(x-7.6,y-8,15.2,16,on?yellow:white,'#ffffffc0','#00000070',1.2);text(t,x,y+.8,10.5,on?'#6d5c00':'#5b646d')}
   for(const [id,x,y,dir] of spots){const m=q.made[id],h=dir==='h'?[-8.4,0]:dir==='b'?[8.4,0]:dir==='v'?[0,-8.8]:[0,8.8];sw(m.A,x+h[0],y+h[1],'A');sw(m.B,x-h[0],y-h[1],'B')}
   for(const [id,[n,x,y,w]] of Object.entries(labels)){const on=q.blocks[id];if(id==='lift'){bevel(x-w/2,y-22,w,44,on?yellow:white,'#ffffffc0','#00000070',1.5);text(n+' -',x,y-8,12.5,ink);text(on?'Occupied':'Clear',x,y+8,12.5,ink)}else tag(n+' - '+(on?'Occupied':'Clear'),x,y,w,on)}
-  // The two storage tracks.
-  for(const n of [0,1]){const x=36+n*36;g.strokeStyle='#1c5cff';g.lineWidth=3;g.beginPath();g.moveTo(x,186);g.lineTo(x,330);g.stroke();for(const y of [200,316]){sw(q.stored[n],x,y-8.8,'A');sw(q.stored[n],x,y+8.8,'B')}text(String(n+1),x,258,12,'#8fb4ff')}
+  // The four storage bays.
+  for(const n of table.lanes.keys()){const x=17+n*23;g.strokeStyle='#1c5cff';g.lineWidth=3;g.beginPath();g.moveTo(x,186);g.lineTo(x,330);g.stroke();for(const y of [200,316]){sw(q.stored[n],x,y-8.8,'A');sw(q.stored[n],x,y+8.8,'B')}text(String(n+1),x,346,12,'#8fb4ff')}
   plate(200,140,392,114);text('TRAIN STATUS',396,157,16,ink)
   for(let k=0;k<CARS;k++){const x=214+(CARS-1-k)*30.6,c=q.seats?colors[q.seats[k]]:'#7d8892';bevel(x,171,27.4,30,c,'#ffffffa0','#00000090');text(String(k+1),x+13.7,186.5,11.5,'#123014')}
   legend(252,217)
@@ -124,17 +124,17 @@ export function drawHMI(g,W,H,s,view){
   return
  }
  if(page===4){
-  plate(24,84,456,232);const z=n=>126+n*62,x0=60,x1=440
-  text('MAINTENANCE BUILDING',356,302,12,ink);for(const [n,t] of [[0,'MAIN TRACK'],[1,'TRACK 1'],[2,'TRACK 2']]){g.strokeStyle='#5b6670';g.lineWidth=7;g.beginPath();g.moveTo(n?250:x0-16,z(n));g.lineTo(x1+16,z(n));g.stroke();text(t,430,z(n)-17,12,ink,'right')}
-  const f=q.table.z<=4.1?q.table.z/4.1:1+(q.table.z-4.1)/3.5,y=z(f),on=s.tableTrain;g.strokeStyle=q.table.locked?'#0b8a1a':'#c98a00';g.lineWidth=11;g.beginPath();g.moveTo(74,y);g.lineTo(228,y);g.stroke();text('TABLE',150,y+20,12,ink)
-  g.fillStyle='#b3141c';if(on)g.fillRect(80,y-9,142,9);for(const n of [1,2])if(q.stored[n-1])g.fillRect(270,z(n)-9,142,9)
-  const home=q.table.locked?q.table.at===0?'HOME · LOCKED':'TRACK '+q.table.at+' · LOCKED':'MOVING';bevel(500,326,290,26,q.table.locked?green:yellow);text('TABLE '+home,645,339.5,14,ink)
+  plate(24,84,456,232);const z=n=>112+n*43.5,x0=60,x1=440,ways=[0,...table.lanes]
+  text('MAINTENANCE BUILDING',356,304,12,ink);for(const n of ways.keys()){const t=n?'BAY '+n:'MAIN TRACK';g.strokeStyle='#5b6670';g.lineWidth=7;g.beginPath();g.moveTo(n?250:x0-16,z(n));g.lineTo(x1+16,z(n));g.stroke();text(t,430,z(n)-17,12,ink,'right')}
+  const k=Math.max(1,ways.findIndex(w=>w>=q.table.z-1e-6)),f=k-1+(q.table.z-ways[k-1])/(ways[k]-ways[k-1]),y=z(f),on=s.tableTrain;g.strokeStyle=q.table.locked?'#0b8a1a':'#c98a00';g.lineWidth=11;g.beginPath();g.moveTo(74,y);g.lineTo(228,y);g.stroke();text('TABLE',150,y+20,12,ink)
+  g.fillStyle='#b3141c';if(on)g.fillRect(80,y-9,142,9);for(const n of [1,2,3,4])if(q.stored[n-1])g.fillRect(270,z(n)-9,142,9)
+  const home=q.table.locked?q.table.at===0?'HOME · LOCKED':'BAY '+q.table.at+' · LOCKED':'MOVING';bevel(500,326,290,26,q.table.locked?green:yellow);text('TABLE '+home,645,339.5,14,ink)
   const why=s.tableBlock;bevel(24,330,456,30,why?red:green);text(why||'TRANSFER ACTIVE',252,345.5,15,why?'#fff':ink);text('PROSAFE KEY '+(q.prosafe?'IN':'OUT'),24,392,14,q.prosafe?'#6dff7c':'#ff8d80','left');text('MODE  '+q.mode.toUpperCase(),24,430,15,'#fff','left')
   return
  }
  if(page===5){
   const line=(i,n,v,ok=true)=>{const x=i<8?40:430,y=84+(i%8)*36;text(n,x,y,14,'#cfe0ff','left');bevel(x+196,y-13,150,26,'#0d1420','#000','#3a4a60');text(v,x+271,y+.5,14,ok?'#7dff8c':'#ff7a6c')}
-  line(0,'RIDE',q.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',q.run);line(1,'LIFT CHAIN',(q.chain/.3048).toFixed(1)+' FT/S',q.lift);line(2,'LIFT DRIVE',s.liftFault?'FAULT':'OK',!s.liftFault);line(3,'STATION TIRES',q.station?'RUNNING':'STOPPED',q.station);line(4,'AIR PRESSURE',Math.round(q.air)+' PSI',q.air>=95);line(5,'WIND',Math.round(q.wind)+' MPH',q.wind<30);line(6,'TRANSFER TABLE',q.table.locked?q.table.at?'TRACK '+q.table.at:'HOME':'MOVING',q.table.locked&&!q.table.at);line(7,'PROSAFE KEY',q.prosafe?'IN':'OUT',q.prosafe)
+  line(0,'RIDE',q.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',q.run);line(1,'LIFT CHAIN',(q.chain/.3048).toFixed(1)+' FT/S',q.lift);line(2,'LIFT DRIVE',s.liftFault?'FAULT':'OK',!s.liftFault);line(3,'STATION TIRES',q.station?'RUNNING':'STOPPED',q.station);line(4,'AIR PRESSURE',Math.round(q.air)+' PSI',q.air>=95);line(5,'WIND',Math.round(q.wind)+' MPH',q.wind<30);line(6,'TRANSFER TABLE',q.table.locked?q.table.at?'BAY '+q.table.at:'HOME':'MOVING',q.table.locked&&!q.table.at);line(7,'PROSAFE KEY',q.prosafe?'IN':'OUT',q.prosafe)
   Object.entries(labels).forEach(([id,[n]],i)=>line(8+i,n.toUpperCase(),q.blocks[id]?'OCCUPIED':'CLEAR'));line(15,'LAST COURSE TIME',(q.lastCourse??0).toFixed(2)+' SEC')
   return
  }

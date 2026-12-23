@@ -6,6 +6,7 @@
 //  station, P, SEATS, levelAt(x,z), bodyOf(p), queueAt(d)
 //  fitOf, fitted (seatfit.js), holdPoints(turn,d,tug) -> {bar, belt}: where a
 //   crew member's hands take the restraint and the belt
+//  down: how far closed (h) a restraint is on a ride when hands can hold it (.9)
 //  phases {home, fast, top}: train phases: rolling in, the drops, over the edge
 //  button(id,which) -> {p, into, down}: an attendant's button in the world and
 //   which way it is pressed
@@ -22,7 +23,7 @@
 // Riders' hands: on the restraint's grips, on a thigh, or up in the air on
 // the drops; who does what, and the crew's small habits, are invented.
 import * as T from 'three'
-import {Person,crewPose,crewVariant,gaitPose,idlePose,gaze,lookSized} from './people.js'
+import {Person,crewPose,tread,crewVariant,gaitPose,idlePose,gaze,lookSized} from './people.js'
 import {poseRider} from './rider-pose.js'
 import {dress,react} from './appearance.js'
 
@@ -77,8 +78,9 @@ export function castFor(ride,{world,cam,post,panel}){
  function motion(f,x,z,t,heading,quick=7){
   const m=f.mv,dt=m?t-m.t:0,d=m?Math.hypot(x-m.x,z-m.z):0
   if(!m||dt<0||dt>.7||d>1.6){f.mv={x,z,t,v:0,h:heading};return {d:0,v:0,h:heading}}
+  const dx=x-m.x,dz=z-m.z
   if(dt>0){m.v+=(d/dt-m.v)*(1-Math.exp(-dt*9));m.x=x;m.z=z;m.t=t;m.h+=turn(m.h,heading)*(1-Math.exp(-dt*quick))}
-  return {d,v:m.v,h:m.h}
+  return {d,dx,dz,v:m.v,h:m.h}
  }
  // Standing or walking on the ground.
  function stand(f,id,x,y,z,heading,t,o={}){
@@ -144,7 +146,7 @@ export function castFor(ride,{world,cam,post,panel}){
 
  // ---- Riders. The hands of rider p in seat k at this moment.
  function handsOf(p,x,k,tr,t,busy){
-  if(busy.has(k)||x.pull>.05||x.h<.9&&tr.phase!=='station')return {L:'lap',R:'lap'}
+  if(busy.has(k)||x.pull>.05||x.h<(ride.down??.9)&&tr.phase!=='station')return {L:'lap',R:'lap'}
   const riding=p.state==='riding'&&tr.phase!=='station',brave=noise(p.id,3)
   if(p.filming)return {L:'grip',R:'grip'}
   // Stopped on the way for long: arms waved at whoever may be watching, hands
@@ -248,7 +250,9 @@ export function castFor(ride,{world,cam,post,panel}){
    crewPose(f,o,t);return
   }
   if(a?.kind==='check'||a?.kind==='open'){
-   const st=s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
+   // At a train that rolls on meanwhile they go along with it, step by step.
+   if(a.train!=null&&m.d){const h=f.root.rotation.y,x=m.dx,z=m.dz;o.tread=tread(f,x*Math.cos(h)-z*Math.sin(h),x*Math.sin(h)+z*Math.cos(h))}
+   const st=a.train!=null?s.trains[a.train]:s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
    if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));if(a.kind==='open'){o.reach=smooth(u/.14)*(1-smooth((u-.84)/.16));o.beltPull=.5*Math.max(0,Math.sin((u-.14)/.24*pi))}else{o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi))}o.look=0;crewPose(f,o,t);return}
   }
   if(a?.kind==='clean'||a?.kind==='belt'){
@@ -416,7 +420,7 @@ export function castFor(ride,{world,cam,post,panel}){
   get fieldAt(){return fieldAt},
   begin(){measured=0;for(const f of riderPool.values())f.used=false},
   // Seats someone's hands are on, by the train in the station.
-  busy(s,tr){const b=new Set();if(tr===s.stationTrain)for(const c of s.crews)if(c.action?.kind==='check')b.add(c.action.k);return b},
+  busy(s,tr){const b=new Set();for(const c of s.crews)if(c.action?.kind==='check'&&(c.action.train!=null?s.trains[c.action.train]:s.stationTrain)===tr)b.add(c.action.k);return b},
   rider,fit,
   endRiders(){for(const [k,f] of riderPool)if(!f.used){f.root.visible=false;f.root.removeFromParent();riderPool.delete(k);freeRiders.push(f)}},
   draw(s,t,{mode,trains,ui,eyes=mode==='booth'}){

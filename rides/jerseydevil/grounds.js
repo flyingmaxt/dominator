@@ -4,7 +4,7 @@
 // line winds through, fences, the entrance with its sign and the red devil on
 // its rock (statue.js), and Nitro in the distance.
 import * as T from 'three'
-import {frame,L,table} from './track.js'
+import {frame,L,table,bay} from './track.js'
 import {supports} from './supports.js'
 import * as land from './scene.js'
 import {turns} from './queue.js'
@@ -128,20 +128,32 @@ export function grounds(world,st,S){
   const t=canvasTex(640,512,(g,w,h)=>{g.fillStyle='#26221e';g.fillRect(0,0,w,h);const q=g.createRadialGradient(w*.5,h*.34,20,w*.5,h*.4,w*.6);q.addColorStop(0,'#8a7f70');q.addColorStop(1,'#26221e');g.fillStyle=q;g.fillRect(0,0,w,h*.62);g.fillStyle='#15120f';for(let i=0;i<40;i++){const x=rnd()*w,b=h*.62,k=60+rnd()*150;g.beginPath();g.moveTo(x-12,b);g.lineTo(x,b-k);g.lineTo(x+12,b);g.fill()}g.fillStyle='#e9e1cf';g.textAlign='center';g.font='bold 44px Georgia';g.fillText('THE LEGEND OF THE',w/2,h*.71);g.fillText('JERSEY DEVIL',w/2,h*.81);g.font='22px Georgia';g.fillText('For close to three hundred years the people of the',w/2,h*.89);g.fillText('Pine Barrens have told of something in these woods.',w/2,h*.95)})
   const g=new T.Group();g.position.set(31.6,0,4.7);g.rotation.y=-pi/2-.35;works.add(g);B(g,timber,0,1.55,-.03,1.42,1.12,.05);const o=new T.Mesh(new T.PlaneGeometry(1.24,.95),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(0,1.55,.002);g.add(o);for(const k of [-.66,.66])B(g,timber,k,1.02,-.03,.12,2.1,.1)
  }
- // ---- The maintenance building behind the transfer table: ribbed galvanized
- // steel, two roller doors for the storage tracks.
+ // ---- The maintenance building behind the transfer table: a gable end of flat
+ // gray panels toward the station with an opening for each of the four trains,
+ // open all day, a rail in every one; ribbed galvanized sheet down the sides, a
+ // pale roof with a white fascia.
  {
-  const b=land.buildings.bay,an=land.buildings.annex,c=(b.z0+b.z1)/2
-  const rib=canvasTex(256,64,(g,w,h)=>{for(let x=0;x<w;x++){const v=168+58*sin(x/w*8*2*pi);g.fillStyle=`rgb(${v-6|0},${v|0},${v-2|0})`;g.fillRect(x,0,1,h)}for(let i=0;i<160;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.08})`;g.fillRect(rnd()*w,rnd()*h,2,10)}},true),silver=new T.MeshStandardMaterial({map:rib,roughness:.34,metalness:.62}),roofM=new T.MeshStandardMaterial({map:rib,color:0xf4f7f8,roughness:.5,metalness:.3}),dark=M(0x15181b,.9,0,null),trim=M(0xdfe3e5,.5,.2,null),doorM=(()=>{const t=canvasTex(64,256,(g,w,h)=>{for(let y=0;y<h;y+=16){const q=g.createLinearGradient(0,y,0,y+16);q.addColorStop(0,'#7f878c');q.addColorStop(.6,'#9aa2a6');q.addColorStop(1,'#565d62');g.fillStyle=q;g.fillRect(0,y,w,16)}});return new T.MeshStandardMaterial({map:t,roughness:.5,metalness:.35})})()
-  const wall=(w,h,x,y,z,ry,shape=null)=>{const g=shape?new T.ShapeGeometry(shape):new T.PlaneGeometry(w,h),p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/1.6,p.getY(i)/2);const m=silver.clone();m.side=T.DoubleSide;const o=new T.Mesh(g,m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=o.receiveShadow=true;works.add(o);return o}
+  const b=land.buildings.bay,an=land.buildings.annex,c=(b.z0+b.z1)/2,door=bay.door
+  const rib=canvasTex(256,64,(g,w,h)=>{for(let x=0;x<w;x++){const v=168+58*sin(x/w*8*2*pi);g.fillStyle=`rgb(${v-6|0},${v|0},${v-2|0})`;g.fillRect(x,0,1,h)}for(let i=0;i<160;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.08})`;g.fillRect(rnd()*w,rnd()*h,2,10)}},true),silver=new T.MeshStandardMaterial({map:rib,roughness:.34,metalness:.62}),roofM=new T.MeshStandardMaterial({map:rib,color:0xf4f7f8,roughness:.5,metalness:.3}),dark=M(0x15181b,.9,0,null),trim=M(0xdfe3e5,.5,.2,null)
+  // The flat panels: joints every meter, a little weather below the roof.
+  const flat=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#8c8f85';g.fillRect(0,0,w,h);for(let i=0;i<700;i++){const v=rnd();g.fillStyle=v<.5?`rgba(70,72,64,${rnd()*.05})`:`rgba(198,200,190,${rnd()*.05})`;g.fillRect(rnd()*w,rnd()*h,2+rnd()*30,20+rnd()*160)}g.fillStyle='rgba(58,60,54,.75)';for(const x of [0,256])g.fillRect(x,0,2.5,h);g.fillStyle='rgba(214,216,206,.35)';for(const x of [3,259])g.fillRect(x,0,2,h)},true),panelM=new T.MeshStandardMaterial({map:flat,roughness:.62,metalness:.12})
+  const wall=(w,h,x,y,z,ry,shape=null,mat=silver)=>{const g=shape?new T.ShapeGeometry(shape):new T.PlaneGeometry(w,h),p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/(mat===silver?1.6:2),p.getY(i)/(mat===silver?2:3));const m=mat.clone();m.side=T.DoubleSide;const o=new T.Mesh(g,m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=o.receiveShadow=true;works.add(o);return o}
   const long=b.x1-b.x0;wall(long,b.eaves,(b.x0+b.x1)/2,b.eaves/2,b.z0,pi);wall(long,b.eaves,(b.x0+b.x1)/2,b.eaves/2,b.z1,0)
   const gable=holes=>{const s=new T.Shape([[b.z0,0],[b.z1,0],[b.z1,b.eaves],[c,b.ridge],[b.z0,b.eaves]].map(p=>new T.Vector2(-p[0],p[1])));for(const [z0,z1,y0,y1] of holes){const q=new T.Path([[z0,y0],[z1,y0],[z1,y1],[z0,y1]].map(p=>new T.Vector2(-p[0],p[1])));s.holes.push(q)}return s}
-  const doors=table.lanes.map(z=>[z-1.15,z+1.15,.55,3.35]);wall(0,0,b.x1,0,0,pi/2,gable(doors));wall(0,0,b.x0,0,0,pi/2,gable([]))
-  for(const [z0,z1,y0,y1] of doors){for(const [z,w,y,h] of [[z0-.06,.12,(y0+y1)/2,y1-y0],[z1+.06,.12,(y0+y1)/2,y1-y0],[(z0+z1)/2,z1-z0+.24,y1+.07,.14]])B(works,trim,b.x1+.03,y,z,.08,h,w);const o=B(works,doorM,b.x1-.2,y1-.22,(z0+z1)/2,.08,.44,z1-z0);void o;B(works,grey,b.x1-.34,y1-.1,(z0+z1)/2,.4,.36,z1-z0)}
+  const doors=table.lanes.map(z=>[z-door.w/2,z+door.w/2,door.y0,door.y1]);wall(0,0,b.x1,0,0,pi/2,gable(doors),panelM);wall(0,0,b.x0,0,0,pi/2,gable([]))
+  // The openings go through a hand's depth of wall; corner and foot trims.
+  for(const [z0,z1,y0,y1] of doors){for(const z of [z0-.02,z1+.02])B(works,dark,b.x1-.1,(y0+y1)/2,z,.2,y1-y0+.08,.04);for(const y of [y0-.02,y1+.02])B(works,dark,b.x1-.1,y,(z0+z1)/2,.2,.04,z1-z0+.04)}
+  for(const z of [b.z0,b.z1])B(works,trim,b.x1+.01,b.eaves/2,z,.09,b.eaves,.09);B(works,M(0x6b6e66,.6,.2,null),b.x1+.02,.12,c,.05,.24,b.z1-b.z0)
+  // A small lamp high on the south side of it.
+  B(works,dark,b.x1+.1,4.62,b.z0+.62,.2,.17,.3);B(works,M(0xdfe6e8,.3,.1,null),b.x1+.11,4.525,b.z0+.62,.15,.02,.22)
   const roof=(z0,y0,z1,y1,x0,x1)=>{const l=hypot(z1-z0,y1-y0),o=new T.Mesh(new T.BoxGeometry(x1-x0,.06,l),roofM);o.position.set((x0+x1)/2,(y0+y1)/2+.05,(z0+z1)/2);o.rotation.x=Math.atan2(y0-y1,z1-z0);const uv=o.geometry.attributes.uv,n=o.geometry.attributes.normal;for(let i=0;i<uv.count;i++)if(Math.abs(n.getY(i))>.5)uv.setXY(i,uv.getX(i)*(x1-x0)/1.6,uv.getY(i));o.castShadow=o.receiveShadow=true;works.add(o)}
-  const pitch=(b.ridge-b.eaves)/(b.z1-c);roof(b.z0-.35,b.eaves-.35*pitch,c,b.ridge,b.x0-.3,b.x1+.35);roof(c,b.ridge,b.z1+.35,b.eaves-.35*pitch,b.x0-.3,b.x1+.35);B(works,trim,(b.x0+b.x1)/2,b.ridge+.1,c,long+.6,.05,.3)
+  const pitch=(b.ridge-b.eaves)/(b.z1-c);roof(b.z0-.42,b.eaves-.42*pitch,c,b.ridge,b.x0-.3,b.x1+.35);roof(c,b.ridge,b.z1+.42,b.eaves-.42*pitch,b.x0-.3,b.x1+.35);
+  // White fascias round the roof's edge, a pale soffit under the overhang.
+  for(const [z,k] of [[b.z0,-1],[b.z1,1]]){B(works,trim,(b.x0+b.x1)/2,b.eaves-.42*pitch,z+k*.43,long+.65,.2,.03);B(works,trim,(b.x0+b.x1)/2,b.eaves-.42*pitch-.08,z+k*.21,long+.6,.02,.44)}
+  for(const x of [b.x0-.31,b.x1+.36])for(const k of [-1,1]){const h=(b.z1-b.z0)/2+.43,o=B(works,trim,x,(b.ridge+b.eaves-.42*pitch)/2,c+k*h/2,.03,.2,hypot(h,h*pitch));o.rotation.x=k*Math.atan(pitch)}
+  B(works,trim,(b.x0+b.x1)/2,b.ridge+.1,c,long+.6,.05,.3)
   // Floor, racks and light inside.
-  B(works,S.concrete,(b.x0+b.x1)/2,.03,c,long-.1,.06,b.z1-b.z0-.1);for(let i=0;i<5;i++)B(works,M(0x3a5f86,.6,.2,null),-34-i*3.6,1.1,b.z1-.5,2.8,2.1,.6);B(works,M(0x9d2a22,.5,.3,null),-47,.55,b.z0+.6,1.6,1,.6);B(works,M(0x5a5f63,.6,.3,null),-41,.5,b.z0+.6,3,.95,.75)
+  B(works,S.concrete,(b.x0+b.x1)/2,.03,c,long-.1,.06,b.z1-b.z0-.1);B(works,dark,b.x0+.1,b.eaves/2,c,.06,b.eaves,b.z1-b.z0-.1);for(let i=0;i<5;i++)B(works,M(0x3a5f86,.6,.2,null),-34-i*3.6,1.1,b.z1-.5,2.8,2.1,.6);B(works,M(0x9d2a22,.5,.3,null),-47,.55,b.z0+.6,1.6,1,.6);B(works,M(0x5a5f63,.6,.3,null),-41,.5,b.z0+.6,3,.95,.75)
   // The lean-to on its north side, with a door.
   wall(an.x1-an.x0,an.low,(an.x0+an.x1)/2,an.low/2,an.z1,0);for(const x of [an.x0,an.x1]){const s=new T.Shape([[b.z1,0],[an.z1,0],[an.z1,an.low],[b.z1,b.eaves-.25]].map(p=>new T.Vector2(-p[0],p[1])));wall(0,0,x,0,0,pi/2,s)}
   roof(b.z1,b.eaves-.2,an.z1+.3,an.low-.05,an.x0-.2,an.x1+.2);B(works,M(0x5f7886,.6,.15,null),an.x1+.03,1.05,13.4,.05,2.1,.95);B(works,trim,an.x1+.02,1.08,13.4,.04,2.2,1.1);B(works,dark,an.x1+.1,2.5,12.6,.2,.16,.3)
@@ -217,14 +229,14 @@ export function grounds(world,st,S){
  {
   let edge=0,n=0;const spots=[]
   for(let i=0;i<9000&&n<470;i++){
-   const x=-120+rnd()*340,z=-68+rnd()*150,d=clear(x,z);if(d<4.2||d>52||inside(water,x,z)||nearTrack(x,z)<6||x>-50&&x<8&&z>11&&z<25||z>46&&x>-30&&x<62&&z<64)continue
+   const x=-120+rnd()*340,z=-68+rnd()*150,d=clear(x,z);if(d<4.2||d>52||inside(water,x,z)||nearTrack(x,z)<6||x>-53&&x<13&&z>-3&&z<25||z>46&&x>-30&&x<62&&z<64)continue
    const gap=d<14?4.6:6.4;if(spots.some(p=>(p[0]-x)**2+(p[1]-z)**2<gap*gap))continue;spots.push([x,z]);n++
    const north=x<8&&z>13&&z<60,h=north?7+rnd()*5:10.5+rnd()*7
    if(d<13&&edge<190){edge++;if(rnd()<.3)flora.pine(x,0,z,h+1.5);else flora.tree(x,0,z,h,floor(rnd()*5))}
    else{const R=h*.36,t=[[.7,.92,.44],[.62,.84,.42],[.8,.96,.46],[.5,.7,.42]][i%4];beam(works,M(0x4f3d2f,.95,0),[x,0,z],[x,h*.6,z],.3,.3,{round:true});flora.crown(x,h*.66,z,R,R*.85,R,56,h*.25,t)}
   }
   // Undergrowth along the edge of the woods.
-  for(let i=0,k=0;i<3000&&k<150;i++){const x=-60+rnd()*250,z=-60+rnd()*100,d=clear(x,z);if(d<2.4||d>11||nearTrack(x,z)<3.4||inside(water,x,z)||x<6&&z>12)continue;k++;const r=.8+rnd()*1.1;flora.bush(x,r*.45,z,r,r*.7,r,[[.6,.86,.4],[.5,.72,.38],[.78,.94,.42]][k%3])}
+  for(let i=0,k=0;i<3000&&k<150;i++){const x=-60+rnd()*250,z=-60+rnd()*100,d=clear(x,z);if(d<2.4||d>11||nearTrack(x,z)<3.4||inside(water,x,z)||x<13&&z>-3)continue;k++;const r=.8+rnd()*1.1;flora.bush(x,r*.45,z,r,r*.7,r,[[.6,.86,.4],[.5,.72,.38],[.78,.94,.42]][k%3])}
  }
  // Beds: ornamental grasses, low shrubs, little conifers.
  for(const [i,bed] of land.beds.entries()){const xs=bed.map(p=>p[0]),zs=bed.map(p=>p[1]),a=min(...xs),b=max(...xs),c=min(...zs),d=max(...zs),want=min(46,round((b-a)*(d-c)/(i===4||i===5?3.6:5)));for(let k=0,t=0;k<want&&t<900;t++){const x=a+rnd()*(b-a),z=c+rnd()*(d-c);if(!inside(bed,x,z)||nearTrack(x,z)<1.6||(i===3&&hypot(x-25.6,z-3.75)<2.1))continue;k++;const q=rnd();if(q<.62){const r=.3+rnd()*.24;flora.crown(x,r*.9,z,r,r*.95,r,18,.34,q<.35?[.86,1,.42]:[.66,.88,.44])}else if(q<.86)flora.bush(x,.26,z,.38+rnd()*.2,.32,.38+rnd()*.2,q<.74?[2,.3,1.1]:[.56,.8,.4]);else{const h=1+rnd()*.7;for(let j=0;j<3;j++)flora.crown(x,h*(.25+.3*j),z,.3-.08*j,h*.2,.3-.08*j,14,.26,[.42,.62,.46])}}}
