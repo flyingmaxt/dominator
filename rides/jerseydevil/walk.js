@@ -11,7 +11,7 @@ import {station,levelAt} from './platform.js'
 import {P,carS,wrap,at} from './track.js'
 import {strips,stripLevel,tableLane} from './outside.js'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
-const b=station.booth,rail=station.rail,gone='Only the crew that works on the ride goes past the end of the platform.'
+const b=station.booth,rail=station.rail,chest=station.chests[0],gone='Only the crew that works on the ride goes past the end of the platform.'
 const list=[
  // The booth, clear of the panel under its window, and its door.
  box(b.x0+.3,b.x1-.32,b.z0+.32,-2.72),box(b.x0-.4,b.x0+.34,b.door.z0+.24,b.door.z1-.24),
@@ -21,7 +21,8 @@ const list=[
  box(station.queueGap[0]+.2,station.queueGap[1]-.2,-3.3,-2.7),box(-13.2,b.x0-.26,-5.02,-3.26),box(b.x0-.3,b.x1+.3,-5.02,b.z0-.26),box(b.x1+.26,15.6,-5.02,-3.26),
  box(15.5,21.9,-5.0,-3.9),
  // The unload side, the wide part at the exit and the ramp down.
- box(-14.9,16.3,.78,rail.unload-.24),box(station.exitGap[0]+.24,station.exitGap[1]-.24,2.9,5.5),box(-8.6,12.3,4.3,5.42),
+ // It narrows beside the white deck box.
+ box(-14.9,chest[0]-.2,.78,rail.unload-.24),box(chest[0]-.25,chest[1]+.25,.78,chest[2]-.2),box(chest[1]+.2,16.3,.78,rail.unload-.24),box(station.exitGap[0]+.24,station.exitGap[1]-.24,2.9,5.5),box(-8.6,12.3,4.3,5.42),
  // On the ground: from the ramp's foot round under the lift.
  box(11.9,14.6,4.3,8.4),box(14.5,29.8,6.9,8.4),box(28.3,29.8,-5.1,7),box(21.6,28.4,-5.1,-3.8),
  // The crew's stairs at the rear.

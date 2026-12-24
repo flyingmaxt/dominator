@@ -388,7 +388,7 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 
 - **Operator.** The booth stands on the load side. OPERATOR ACKNOWLEDGE (**Space**, held), STATION START (**F**) and STOP (**Q**), LIFT START (**L**) and STOP (**K**), RIDE START (**I**) and STOP (**X**), EMERGENCY STOP (**Backspace** or **Esc**) and its RESET (**T**), ACKNOWLEDGE (**N**), the RIDE MODE key (**M**), BYPASS MODE (**B**), OPERATOR ENABLE (**E**), CONTROL POWER (**O**), the PROSAFE KEY (**J**), the LOCKOUT (**U**) and the touchscreen (keys **1** to **7**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.
 - **Load check attendant.** Walk along with the train (**F** for the next car, or click it), bring every lap bar down, push it and pull at it, and give a thumb up (**H**).
-- **Unload attendant.** The same on the other side, and the box across from the booth (**B** walks there): ENABLE (**E**, held until the lift has the train) and STATION STOP (**Q**). In an evacuation the release bar is yours (**R**).
+- **Unload attendant.** The same on the other side, and the panel on the column by the white deck box (**B** walks there, into the yellow square on the floor): the green dispatch ENABLE at the bottom (**E**, held until the lift has the train), STATION STOP (**Q**) and, on top, EMERGENCY STOP (**Backspace** or **Esc**, again to pull it out). In an evacuation the release bar is yours (**R**).
 - **Watch the crew.** The simulated crew runs the station, a train about every 48 seconds.
 
 ### A cycle

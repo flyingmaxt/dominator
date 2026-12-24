@@ -4,8 +4,8 @@
 // platform, and it has to be held until the train is on the lift. With it held
 // and everything in order the train goes through without stopping. With a lap
 // bar not right, or no dispatch, it stops at the end of the platform and waits
-// for one. The attendant on the unload side has a box across from the booth
-// with a green mushroom, ENABLE, and a red one, STATION STOP. ENABLE has to be
+// for one. The attendant on the unload side has a panel on the column one back
+// from the booth: E-STOP, STATION STOP and a green ENABLE. ENABLE has to be
 // held as well: let go of either before the lift has the train and the
 // dispatch is gone.
 //
@@ -60,8 +60,18 @@ export const dispatchMethods={
  // ---- The unload box.
  enableReady(t){return !!t&&!t.enabled&&this.proved(t)&&!this.dispatchBlock},
  get enableLamp(){const t=this.toSend;return !this.desk.power||!t?'off':t.enabled?'on':this.enableReady(t)?'flash':'off'},
+ // Its two red buttons flash all the time the panel has power (the player).
+ get boxStops(){return this.desk.power?'flash':'off'},
  boxPress(id,down=true,by=null){
-  const b=this.box;if(!(id in b)||b[id]===down)return false
+  const b=this.box
+  // The E-STOP stays in until somebody pulls it out again.
+  if(id==='estop'){
+   if(!down)return false
+   b.estop=!b.estop;this.event('button')
+   if(b.estop)this.halt('EMERGENCY STOP · UNLOAD PANEL',true);else this.record('UNLOAD PANEL · EMERGENCY STOP PULLED OUT')
+   return true
+  }
+  if(!(id in b)||b[id]===down)return false
   // Nobody else lets go of it for the attendant who holds it.
   if(!down&&id==='enable'&&!by&&this.crews.some(c=>c.action?.hold&&c.action.t>=.3))return false
   b[id]=down;if(!down){if(id==='enable')this.enableUp();return true}

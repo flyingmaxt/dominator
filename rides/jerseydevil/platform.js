@@ -42,9 +42,12 @@ export const station={
  crew:[{post:'loadCheck',jobs:['check']},{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check','enable']},{post:'grouper',jobs:['group']}],
  crewOfTwo:[{post:'loadCheck',jobs:['check','group']},{post:'unload',jobs:['open','enable']}],
  panels:{},
- // The attendant's box on the column across from the booth (the player): y over
- // the deck, where they stand to press it.
- box:{x:3.95,z:3.14,y:1.27,spot:{x:3.85,z:2.56},face:0}
+ // The attendant's box on the column one back from the booth, behind the white
+ // deck box (the player's two photographs): y over the deck, where they stand
+ // to press it, in the yellow square painted there (half its sides).
+ box:{x:-1.955,z:3.17,y:1.38,spot:{x:-2.1,z:2.6},face:0,square:[.38,.36]},
+ // Deck boxes: x0, x1, z0, z1. Nobody walks through them.
+ chests:[[-1.66,-.36,2.52,3.18]]
 }
 export const panelIds=[]
 // The head of the queue, at the opening in the load side's railing.
@@ -73,6 +76,17 @@ const decks=[[station.rear,station.front,station.south,station.north],[station.e
 export const inBooth=(x,z)=>{const b=station.booth;return x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1}
 export const onDeck=(x,z)=>decks.some(d=>x>=d[0]&&x<=d[1]&&z>=d[2]&&z<=d[3])
 export function levelAt(x,z){return onDeck(x,z)?P:onStairs(stairs.queue,x,z)??onStairs(stairs.crew,x,z)??onRamp(x,z)??0}
+// The corners to go round when a deck box is in the way.
+const room=.3
+const clear=(p,q,[a,b,d,e])=>{let t0=0,t1=1;for(const [u,v,lo,hi] of [[p[0],q[0]-p[0],a,b],[p[1],q[1]-p[1],d,e]]){if(Math.abs(v)<1e-9){if(u<=lo+1e-6||u>=hi-1e-6)return true;continue}const [m,n]=[(lo-u)/v,(hi-u)/v].sort((m,n)=>m-n);t0=Math.max(t0,m);t1=Math.min(t1,n)}return t0>=t1-1e-6}
+export function round(c,x,z){
+ for(const [x0,x1,z0,z1] of station.chests){
+  const q=[x0-room,x1+room,z0-room,z1+room],A=[q[0],q[2]],B=[q[1],q[2]],from=[c.x,c.z],to=[x,z];if(clear(from,to,q))continue
+  const len=w=>[...w,to].reduce(([l,p],n)=>[l+Math.hypot(n[0]-p[0],n[1]-p[1]),n],[0,from])[0]
+  const ways=[[A],[B],[A,B],[B,A]].filter(w=>[...w,to].every((n,i)=>clear(i?w[i-1]:from,n,q))).sort((m,n)=>len(m)-len(n));if(ways.length)return ways[0]
+ }
+ return []
+}
 function go(p,points){p.path=points.map(([x,z])=>({x,z}))}
 // Places out on the ride have their own height, y; up and down stairs people
 // are slower.
@@ -301,7 +315,7 @@ export const platformMethods={
    if(!c.player)this.crewAI(c)
   }
  },
- walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[[x,z]])},
+ walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[...round(c,x,z),[x,z]])},
  crewAI(c){
   if(c.action||this.evacCrew(c))return
   if(c.goal){this.boxStep(c);return}
@@ -416,7 +430,7 @@ export const platformMethods={
  // its box.
  attendantAction(kind,k,train){
   const c=this.crews[this.playerCrew];if(!c)return false
-  if(kind==='box'&&k==='stationStop')this.letGo(c)          // the other hand is quick
+  if(kind==='box'&&k!=='enable')this.letGo(c)               // the other hand is quick
   if(c.action)return false
   const t=this.trains[train??this.platformTrains[0]?.id]
   if(kind==='check'){
@@ -479,6 +493,7 @@ export const platformMethods={
   if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
   if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
   if(this.evacOperator())return
+  if(this.box.estop)return                                 // whoever pushed it pulls it out
   if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
   if(!d.prosafe){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
   if(d.lockout){this.turn('lockout',false);return}

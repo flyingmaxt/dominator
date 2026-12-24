@@ -140,7 +140,7 @@ const controlName=c=>c.kind?c.label+(c.kind==='manual'?' · hold':''):nameOf(con
 
 // ---- The box on the unload side: for the attendant, or the operator who has
 // walked over to it.
-const boxNames={enable:'Unload box · ENABLE',stationStop:'Unload box · STATION STOP'},boxKey={enable:'E',stationStop:'Q'}
+const boxNames={estop:'Unload panel · EMERGENCY STOP',stationStop:'Unload panel · STATION STOP',enable:'Unload panel · dispatch ENABLE'},boxKey={estop:'Escape',stationStop:'Q',enable:'E'}
 const atBox=()=>{const c=role==='operator'?!atDesk()&&sim.op:role==='attendant'&&me();return !!c&&Math.hypot(c.x-station.box.x,c.z-station.box.z)<1.15&&(c.y??P)>P-.4}
 const pickBox=(x,y)=>atBox()?v.pickBox(x,y):null
 function boxDown(b){
@@ -445,6 +445,7 @@ function status(s){
  const walk=evacHint(s,op);if(walk)[title,hint]=walk
  else if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it out of the panel (J): every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
  else if(d.estop){title='Emergency stop';hint=op?'Everything stands where it is; a train out on the course runs on to its next brakes. Pull the button out again (Esc, or click it), then EMERGENCY STOP RESET (T), ACKNOWLEDGE (N) if an alarm stands, and RIDE START (I).':'The operator has the EMERGENCY STOP in.'}
+ else if(s.box.estop){title='Emergency stop · unload panel';hint=op?atBox()?'The top button here is in. Pull it out (Esc or Backspace, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The top button of the unload panel is in. Walk over and pull it out, then EMERGENCY STOP RESET (T).':me()?.side?'You have the EMERGENCY STOP in. When it is safe, pull it out again at your panel (Esc or Backspace, or click it); the booth resets the ride.':'The EMERGENCY STOP of the unload panel is in.'}
  else if(s.panelStop){const w=walls[s.panelStop].name;title='Emergency stop · '+w.toLowerCase();hint=op?atPanel()===s.panelStop?'The red button here is in. Pull it out (Q, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The red button on the '+w.toLowerCase()+' is in. Go there and pull it out, then EMERGENCY STOP RESET (T).':'Somebody at the '+w.toLowerCase()+' has the EMERGENCY STOP in.'}
  else if(d.lockout){title='Lockout';hint=op?'The LOCKOUT switch is off and takes the power from every drive. Turn it back on (U), then EMERGENCY STOP RESET (T).':'The operator has the ride locked out.'}
  else if(!d.prosafe){title='PROSAFE KEY is out';hint=op?s.keyAway?'Maintenance has the key and works inside the fence. It comes back with them.':'Turn the key back in (J), then EMERGENCY STOP RESET (T) and RIDE START (I).':'Nobody can start the ride while the key is out.'}
@@ -494,7 +495,7 @@ function status(s){
   else if(!s.stationOn){}
   else if(c.signal==='stop'){title='You are signalling STOP';hint='When it is sorted out, thumb up (H).'}
   else if(!t){}
-  else if(c.side&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){title='ENABLE train '+(s.toSend.id+1);hint=(c.jobs.includes('check')?'Both sides are checked. ':'The thumb is up. ')+(atBox()?'Hold':'Go to your box on the column across from the booth (B) and hold')+' the green ENABLE (E) until the lift has the train.'}
+  else if(c.side&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){title='ENABLE train '+(s.toSend.id+1);hint=(c.jobs.includes('check')?'Both sides are checked. ':'The thumb is up. ')+(atBox()?'Hold':'Go to your panel on the column by the white deck box (B) and hold')+' the green button at the bottom, ENABLE (E), until the lift has the train.'}
   else if(lifts()){
    const f=s.stationTrain,q=s.openNext(c)
    if(q){title='Lift the bars';hint=seatName(q.k)+' next: press F or click the car, you walk along with it and lift the bar.'}

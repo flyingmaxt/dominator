@@ -53,7 +53,7 @@ export class JerseyDevil{
   this.table={at:0,to:0,z:0,v:0,locked:true}          // the transfer table: 0 on the main track, 1 to 4 at the storage bays
   this.dropped=[];this.over=null;this.notice=null
   this.installEquipment()
-  this.hold=null;this.box={enable:false,stationStop:false};this.lever={by:null,work:null}   // the dispatch being held, and for which train; the unload side's box
+  this.hold=null;this.box={estop:false,stationStop:false,enable:false};this.lever={by:null,work:null}   // the dispatch being held, and for which train; the unload side's box
   const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
   this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},enabled:false}))
   this.opened=true;this.closed=false;this.shutdown=false
@@ -79,7 +79,7 @@ export class JerseyDevil{
   if(role==='staff'){for(const k of Object.keys(fieldPanels))if(this.at(k).estop)this.localPress(k,'estop');if(!this.blockPower)this.localPress('block','disconnect');this.transfer.dest='run'}
   // Whoever holds ENABLE goes on holding it, unless the player takes that post.
   this.crews.forEach((c,i)=>{const own=!c.player;c.player=i===this.playerCrew;if(!(own&&!c.player&&c.action?.hold))c.action=null;if(c.player){c.task=null;c.path=[];c.signal=null}})
-  this.boxPress('enable',false);this.boxPress('stationStop',false)
+  this.boxPress('enable',false);this.boxPress('stationStop',false);if(role!=='operator'&&this.box.estop)this.boxPress('estop')
   this.ai.wait=0
  }
  get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over&&!this.evac&&this.lever.by==null}
@@ -112,8 +112,8 @@ export class JerseyDevil{
   return 0
  }
  brakeShut(b){const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
- get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||!!this.panelStop}
- get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OUT':'EMERGENCY STOP · '+fieldPanels[this.panelStop].name}
+ get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||this.box.estop||!!this.panelStop}
+ get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OUT':'EMERGENCY STOP · '+(this.box.estop?'UNLOAD PANEL':fieldPanels[this.panelStop].name)}
  get stopBlock(){return this.estopIn?this.desk.estop?'EMERGENCY STOP':this.estopWhere:this.latched?'EMERGENCY STOP RESET NEEDED':null}
  // ---- Why a train would not leave the platform, and what each start waits for.
  get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||this.fault('motor')?.text||null}

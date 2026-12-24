@@ -13,6 +13,16 @@ import {prep,bx,cy,extrude,tube} from '../../engine/along.js'
 import {V} from '../../engine/stage.js'
 
 const pi=Math.PI
+// A deck box: thin-walled resin, its body tapering down to a dark foot, a lid
+// that overhangs it all round and falls a little to the edges, a black latch.
+function chest(root,x,y,z,w,d,h=.66){
+ const slab=(w0,d0,y0,w1,d1,y1,r)=>{const v=[],rim=(a,b,c)=>{const o=[];for(const [sx,sz,q] of [[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=4;i++){const t=(q+i/4)*pi/2;o.push([sx*(a/2-r)+Math.cos(t)*r,c,sz*(b/2-r)+Math.sin(t)*r])}return o},A=rim(w0,d0,y0),B=rim(w1,d1,y1),n=A.length;for(let i=0;i<n;i++){const j=(i+1)%n;v.push(...A[i],...B[i],...A[j],...B[i],...B[j],...A[j]);v.push(...B[i],0,y1,0,...B[j])}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(v.length/3*2),2));return g}
+ const g=new T.Group();g.position.set(x,y,z);root.add(g);const put=(m,l)=>{const o=new T.Mesh(prep(l),m);o.castShadow=o.receiveShadow=true;g.add(o)}
+ const resin=new T.MeshStandardMaterial({color:0xcfccc4,roughness:.72}),lid=new T.MeshStandardMaterial({color:0xdcdad3,roughness:.68}),dark=new T.MeshStandardMaterial({color:0x222325,roughness:.8})
+ put(dark,[bx(w-.07,.03,d-.07,0,.015,0)]);put(resin,[slab(w-.07,d-.07,.025,w-.03,d-.03,h-.13,.035),slab(w-.055,d-.055,.12,w-.045,d-.045,.135,.035)])
+ put(lid,[slab(w-.012,d-.012,h-.145,w,d,h-.135,.04),slab(w,d,h-.135,w-.004,d-.004,h-.055,.04),slab(w-.004,d-.004,h-.055,w-.05,d-.05,h-.022,.035),slab(w-.05,d-.05,h-.022,w*.5,d*.4,h,.03)])
+ put(dark,[bx(.075,.05,.014,0,h-.15,-d/2-.002),bx(.03,.03,.02,0,h-.14,-d/2-.006)])
+}
 export const roofTop=P+station.roof.ridge
 export function buildStation(world,st,S){
  const {M,B,beam,canvasTex,batch,rnd,railing,many,zinc,grey,white,yellow,red,dark,steelM,alu,paint}=S
@@ -123,7 +133,9 @@ export function buildStation(world,st,S){
  // White boards on thin posts along the unload side.
  for(const x of [-6.9,-2.2,4.2]){for(const k of [-.55,.55])beam(root,blackS,[x+k,P,3.42],[x+k,P+3.55,3.42],.06,.06);B(root,M(0xe9ecee,.55,.05,null),x,P+3,3.42,1.55,.92,.03)}
  // Bins.
- const binM=M(0x17181a,.55,.1,null);for(const [x,z] of [[-8.6,-2.62],[-13.1,-2.6],[-1.4,2.92],[12.4,2.92]]){B(root,binM,x,P+.45,z,.46,.9,.46);B(root,binM,x,P+.94,z,.5,.09,.5);B(root,M(0x050506,1,0,null),x,P+.84,z+(z<0?.232:-.232),.3,.13,.006,{shadow:false});B(root,M(0xd9dcdd,.5,.1,null),x,P+.5,z+(z<0?.233:-.233),.26,.2,.005,{shadow:false})}
+ const binM=M(0x17181a,.55,.1,null);for(const [x,z] of [[-8.6,-2.62],[-13.1,-2.6],[12.4,2.92]]){B(root,binM,x,P+.45,z,.46,.9,.46);B(root,binM,x,P+.94,z,.5,.09,.5);B(root,M(0x050506,1,0,null),x,P+.84,z+(z<0?.232:-.232),.3,.13,.006,{shadow:false});B(root,M(0xd9dcdd,.5,.1,null),x,P+.5,z+(z<0?.233:-.233),.26,.2,.005,{shadow:false})}
+ // Deck boxes of gray-white resin, the lid's rim over a tapered body.
+ for(const [x0,x1,z0,z1] of station.chests)chest(root,(x0+x1)/2,P,(z0+z1)/2,x1-x0,z1-z0)
  // Bollards, white with a yellow band, on round black feet.
  for(const [x,z] of station.bollards){const o=new T.Mesh(prep([cy(.042,.98,'y',x,P+.51,z,16)]),white);o.castShadow=true;root.add(o);const b=new T.Mesh(cy(.0435,.15,'y',x,P+.84,z,16),paintY);root.add(b);const f=new T.Mesh(prep([cy(.13,.03,'y',x,P+.015,z,22),cy(.06,.04,'y',x,P+.045,z,16)]),dark);root.add(f)}
  // The height stick: red below 48 inches, green above, a blue arm.

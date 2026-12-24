@@ -163,7 +163,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
 }
 {
  // And with four on the platform: checks the unload side, thumb up, ENABLE.
- const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm}),me=s.crews[s.playerCrew];assert.equal(me.post,'unloadCheck');const b=station.booth;assert(station.box.x>b.x0&&station.box.x<b.x1&&station.box.z>3,'across from the booth')
+ const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm}),me=s.crews[s.playerCrew];assert.equal(me.post,'unloadCheck');assert(station.columns.some(x=>Math.abs(x-station.box.x)<.1&&x<station.booth.x0&&x>station.booth.x0-7)&&station.box.z>3,'on the column one back from the booth')
  const sent=s.dispatches;assert(run(s,700,s=>{
   if(s.dispatches>=sent+4)return true
   if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled))s.letGo(me)
@@ -172,6 +172,16 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
   const q=s.checkNext(me);if(q){const p=s.seatSpot(q.t,q.k,1);if(Math.hypot(me.x-p.x,me.z-p.z)>1)s.walk(me,p.x+.2,p.z);else s.attendantAction('check',q.k,q.t.id);return false}
   const t=s.platformTrains.find(t=>!t.clear[me.i]);if(t&&t.seats.every(x=>x.checks[me.i]))s.signal('clear')
   return false}),'four trains: '+[s.dispatches,sent,s.inhibits]);assert(!s.shiftReport.conduct.length,JSON.stringify(s.shiftReport.conduct))
+}
+// The panel's own E-STOP: in, it holds the ride until it is pulled out again,
+// whoever has it; the two red ones flash all the time there is power.
+{
+ const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm}),me=s.crews[s.playerCrew],q=station.box.spot;run(s,60);assert.equal(s.boxStops,'flash')
+ assert(!s.attendantAction('box','estop'),'out of reach');s.walk(me,q.x,q.z,0);assert(run(s,20,()=>!me.path.length));assert(s.attendantAction('box','estop'));assert(run(s,2,s=>s.box.estop&&!me.action));assert(s.estopIn&&s.latched&&!s.run);assert.match(s.stopBlock,/UNLOAD PANEL/)
+ run(s,40);assert(s.latched&&!s.run,'nobody resets it while it is in');assert(s.trains.every(t=>!t.v||['course','course2','brakes','turn','block'].includes(t.phase)))
+ assert(s.attendantAction('box','estop'));assert(run(s,2,s=>!s.box.estop));assert(run(s,90,s=>s.run),'the booth resets and starts again');assert(!s.boxPress('estop',false))
+ // Nobody walks through the deck box in front of it, on the way there or back.
+ const [x0,x1,z0,z1]=station.chests[0];for(const [x,z] of [[6,1.03],[-1,1.03],[2,2.7],[-6,1.03]]){me.x=x;me.z=z;s.walk(me,q.x,q.z,0);for(let i=0;i<900&&me.path.length;i++){s.tick(.02);assert(me.x<x0-.2||me.x>x1+.2||me.z<z0-.2||me.z>z1,'through the deck box: '+[me.x,me.z])}s.walk(me,x,z,0);for(let i=0;i<900&&me.path.length;i++){s.tick(.02);assert(me.x<x0-.2||me.x>x1+.2||me.z<z0-.2||me.z>z1,'back through the deck box: '+[me.x,me.z])}}
 }
 // ---- E-STOP: all of it stands; one on the course runs on to the block brake.
 {
