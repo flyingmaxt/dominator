@@ -25,7 +25,7 @@ const setOf=t=>t.phase==='station'?'station':t.phase==='pre'?'pre':t.phase==='tu
 export const manualMethods={
  get manualBlock(){const d=this.desk;return !d.power?'CONTROL POWER OFF':this.stopBlock||this.supplyBlock||(d.mode==='auto'?'NOT IN MANUAL':this.run?'RIDE STILL RUNNING':this.trains.some(t=>['course','course2'].includes(t.phase))?'TRAIN ON THE COURSE':null)},
  // The train that stands on the table, or on its way between table and track.
- get tableTrain(){return this.trains.find(t=>!t.stored&&!t.back&&(t.lane>0||Math.abs(xAt(t.s)-onTable)<.35))||null},
+ get tableTrain(){return this.trains.find(t=>!t.stored&&!t.back&&(t.lane>0||Math.abs(xAt(t.s)-onTable)<.15))||null},
  get tableBlock(){
   const d=this.desk
   return this.manualBlock||(d.mode!=='transfer'?'NOT IN TRANSFER':null)||(this.trains.some(t=>t.back>.02&&t.back<parkBack-.02)?'TRAIN ACROSS THE TABLE':null)
@@ -80,7 +80,7 @@ export const manualMethods={
    let v=0
    if(q.at&&Math.abs(t.lane-table.lanes[q.at-1])<.01&&!off)v=this.jog.storeIn?speeds.jog*1.4:this.jog.storeOut?-speeds.jog*1.4:0
    t.v+=Math.max(-.8*dt,Math.min(.8*dt,v-t.v))
-   if(t.v||v){const b=(t.back||0)+t.v*dt;t.back=Math.max(0,Math.min(parkBack,b));if(b<=0||b>=parkBack){t.v=0;const s=b>0?q.at:0;if((t.stored||0)!==s){t.stored=s||null;this.record(s?'TRAIN '+(t.id+1)+' STORED · BAY '+s:'TRAIN '+(t.id+1)+' ON TABLE');this.event('brakeClose')}}}
+   if(t.v||v){const b=(t.back||0)+t.v*dt;t.back=Math.max(0,Math.min(parkBack,b));if(b<=0||b>=parkBack){t.v=0;const s=b>0?q.at:0;if((t.stored||0)!==s){t.stored=s||null;if(s)this.trainStored(t);else this.trainOut(t);this.record(s?'TRAIN '+(t.id+1)+' STORED · BAY '+s:'TRAIN '+(t.id+1)+' ON TABLE');this.event('brakeClose')}}}
   }
  },
  // By hand along the main track: from one stopping place to the next, never up

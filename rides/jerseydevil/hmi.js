@@ -116,7 +116,7 @@ export function drawHMI(g,W,H,s,view){
  }
  if(page===1){
   const t=detailTrain(s,view),n=t?.seats||[]
-  text(t?'TRAIN '+(t.id+1)+' · STATION':'NO TRAIN IN STATION',34,80,17,'#fff','left');if(t){const on=s.held(t);text('UNLOAD ENABLE · '+(t.enabled?'HELD':'WAITING'),470,80,13.5,t.enabled?'#6dff7c':'#ffe07a','right');text('OPERATOR ACKNOWLEDGE · '+(on?'HELD':'WAITING'),766,80,13.5,on?'#6dff7c':'#ffe07a','right')}
+  text(t?'TRAIN '+(t.id+1)+' · STATION':'NO TRAIN IN STATION',34,80,17,'#fff','left');if(t){const on=!!t.auth;text('DISPATCH ENABLE · '+(t.enabled?'HELD':on?'DONE':'WAITING'),470,80,13.5,t.enabled||on?'#6dff7c':'#ffe07a','right');text(on?'DISPATCH AUTHORIZED':'OPERATOR ACKNOWLEDGE · '+(t.enabled?'REQUESTED':'WAITING'),766,80,13.5,on?'#6dff7c':'#ffe07a','right')}
   text('REAR',62,132,12,'#8fb4ff');text('FRONT',738,132,12,'#8fb4ff')
   for(let k=0;k<CARS;k++){
    const [x0,y0,x1,y1]=seatBox(k),x=n[k],st=x?s.seatState(x):null

@@ -72,7 +72,8 @@ const stAt=i=>[(-13.6+3.05*(i%8))*mm,(moduleH/2-(i<8?11.5:17)*mm)]
 // Its printed points: where each stands on the door, from the middle.
 const rowAt=i=>moduleH/2-(35+i*5.7)*mm
 
-export function plcCabinet({width,height,depth,racks,relays,cubes,contactors,analog,breakers,feed,running}){
+// bare: without its own glazed door, for a cabinet that brings one.
+export function plcCabinet({width,height,depth,racks,relays,cubes,contactors,analog,breakers,feed,running,bare=false}){
  const root=new T.Group(),solid=builder(),metal=builder(),print=sheet(4096,2560),leds=[],regions=[]
  const lamp=(x,y,z,get,color=colors.ok,size=1.9)=>leds.push({x,y,z,get,color,size})
  const region=(x,y,w,h,label)=>regions.push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,label})
@@ -266,7 +267,7 @@ export function plcCabinet({width,height,depth,racks,relays,cubes,contactors,ana
  dots.userData.keep=true;dots.frustumCulled=false;root.add(dots)
  // ---- The door: glass in a steel frame, hinged on the left.
  const frame=new T.MeshStandardMaterial({color:0xa9aeac,roughness:.5,metalness:.15}),glass=new T.MeshStandardMaterial({color:0xdfe9ea,roughness:.08,metalness:0,transparent:true,opacity:.07,depthWrite:false})
- const door=new T.Group();door.position.set(0,0,depth);door.userData.keep=true;root.add(door)
+ const door=new T.Group();door.position.set(0,0,depth);door.userData.keep=true;if(!bare)root.add(door)
  {
   const b=.034,bar=(x,y,bw,bh)=>{const o=new T.Mesh(new T.BoxGeometry(bw,bh,.024),frame);o.position.set(x,y,0);o.castShadow=o.receiveShadow=true;door.add(o)}
   bar(b/2,height/2,b,height);bar(width-b/2,height/2,b,height);bar(width/2,b/2,width-2*b,b);bar(width/2,height-b/2,width-2*b,b)

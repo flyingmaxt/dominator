@@ -19,6 +19,7 @@
 import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,release} from './track.js'
+import {delays} from './delays.js'
 // How far along the platform the crew goes.
 export const edge={rear:-14.7,front:16.1}
 
@@ -38,13 +39,13 @@ export function bodyOf(w){
 // (game values). see: what the attendant finds; off: the guest has to leave
 // the train; lane: stopped at the opening before boarding.
 export const guestIssues={
+ ...delays,
  big:{rate:.006,off:true,see:'the lap bar will not come down far enough',say:'cannot fit the lap bar'},
  fear:{rate:.0035,off:true,see:'has changed their mind and wants off',say:'does not want to ride'},
  article:{rate:.018,see:'is still wearing a hat and glasses',fix:'Hat and glasses off and into a zipped pocket.'},
  lanyard:{rate:.007,see:'has a lanyard round their neck',fix:'Lanyard off and into a zipped pocket.'},
  gopro:{rate:.004,see:'has a camera strapped to their chest',fix:'Camera off; it waits on the rack by the exit.'},
  cup:{rate:.006,see:'has brought a souvenir cup along',fix:'The cup goes on the rack by the exit.'},
- slow:{rate:.012},
  cross:{rate:.0016},
  short:{rate:.004,lane:true,see:'is in the red of the height stick, under 48 in',say:'is too short to ride'},
  cast:{rate:.0012,lane:true,see:'has an arm in a cast',say:'cannot ride with a cast'},
@@ -76,14 +77,17 @@ export const guestMethods={
   else if(w.heightIn<48)w.heightIn=48
   if(kind==='big')w.heightIn=Math.max(64,w.heightIn??68)
   w.heightIn??=66
-  const b=bodyOf(w);w.kg=b.kg;w.stop=b.stop;w.tall=b.h;w.oversize=kind==='big'
+  if(kind==='stick')w.heightIn=48
+  const b=bodyOf(w);w.kg=b.kg;w.stop=w.trueStop=b.stop;w.tall=b.h;w.oversize=kind==='big'
+  if(kind==='pocket')w.stop=Math.min(w.stop,.77)
+  this.settleTimes(w)
  },
  stopOf(x){return x.p?x.p.stop??1:emptyStop},
  trouble(x){
   const p=x.p;if(!p||p.state!=='seated')return null
   const i=p.issue
   if(i&&guestIssues[i.kind]?.off&&!i.done)return i.kind
-  if(i&&!i.done&&guestIssues[i.kind]?.fix)return i.kind
+  if(i&&!i.done&&(q=>q?.talk||q?.open||!q?.gate&&q?.fix)(guestIssues[i.kind]))return i.kind
   if(p.item&&p.keepsItem)return 'item'
   return null
  },
@@ -92,8 +96,10 @@ export const guestMethods={
  settleSeat(c,t,k){
   const x=t.seats[k],p=x.p,who={who:sideName(c)},kind=this.trouble(x),say=s=>{feed(this,s,who);if(c.player)this.tell(s)}
   if(!kind)return false
-  if(kind==='item'){p.item=null;p.keepsItem=false;say(seatName(k)+' · phone away and the pocket zipped.');return this.settleSeat(c,t,k)}
+  if(kind==='item'){p.item=null;p.keepsItem=false;p.filming=false;say(seatName(k)+' · phone away and the pocket zipped.');return this.settleSeat(c,t,k)}
   const q=guestIssues[kind];p.issue.found=true
+  if(q.talk){say(seatName(k)+' · '+q.see+'. '+q.fix);return {talk:this.seatTalk(p,q)||1.5}}
+  if(q.open){say(seatName(k)+' · '+q.see+'. '+(c.player?'It has to come up again: open and close your hand to the booth (O).':'The attendant signals the booth to stop and open.'));return {open:true}}
   if(!q.off){p.issue.done=true;if(kind==='cup'||kind==='gopro')this.binItems.push(kind);say(seatName(k)+' · '+q.see+'. '+q.fix);return this.settleSeat(c,t,k)}
   if(kind==='big'&&!p.issue.tried){p.issue.tried=true;say(seatName(k)+' · '+q.see+'. One more push with a deep breath.');x.push=.9;return 'again'}
   say(seatName(k)+' · '+(kind==='big'?q.see+', however hard it is pushed':q.see)+'. '+(c.player?'Signal the booth to stop and open: open and close your hand (O).':'The attendant signals the booth to stop and open.'))
@@ -105,6 +111,7 @@ export const guestMethods={
  // been up since the last ride. stuck: one the contacts did not let go. clean:
  // after the ride.
  taskStep(c){
+  if(c.task.kind==='meet')return this.meetStep(c)
   const q=c.task,t=q.train!=null?this.trains[q.train]:null,x=t?.seats[q.k],done=()=>{c.task=null;if(c.signal!=='clear')c.signal=null}
   if(!t||t.phase!=='station')return done()
   const spot=this.seatSpot(t,q.k,c.side),near=()=>{
@@ -119,11 +126,12 @@ export const guestMethods={
     // Beside the car, opening and closing a hand toward the booth.
     if(x.lock){if(q.kind!=='stuck'&&x.p?.id!==q.id&&q.id!=null)return done();ask('open');return}
     if(c.signal==='open')c.signal=null
-    if(q.kind==='off'&&x.p)x.p.off=true
+    if(q.kind==='off'&&!q.stay&&x.p)x.p.off=true
     x.lift=true;q.close=true;q.at=this.time;return
    }
    // Out and clear, or up once: the bar comes down again, then the fist.
-   if(q.kind==='off'&&(x.p?.id===q.id||this.walkers.some(w=>w.id===q.id&&Math.abs(w.z)<1)))return
+   if(q.stay&&x.p&&!x.p.issue?.done&&!x.lock)return
+   if(q.kind==='off'&&!q.stay&&(x.p?.id===q.id||this.walkers.some(w=>w.id===q.id&&Math.abs(w.z)<1)))return
    if(x.lock&&!x.cycled){q.close=false;return}
    if(!x.cycled||this.time-q.at<1.1)return
    if(q.kind==='stuck'&&x.p?.state==='riding'){if(x.lock)q.close=false;return}
@@ -147,6 +155,7 @@ export const guestMethods={
  stopStep(c){if(c.stopFor?.done()){c.stopFor=null;c.signal=null}},
  finishTask(c,a){
   if(a.kind==='clean'){const x=this.trains[a.train].seats[a.k];x.dirty=false;feed(this,seatName(a.k)+' · wiped down and dried. The seat is back in use.',{who:sideName(c)});return true}
+  if(a.kind==='talk')return this.talkOver(c,a)
   if(a.kind==='measure'){
    const w=this.walkers.find(w=>w.id===a.id&&w.state==='board');if(!w)return true
    const bad=guestIssues[w.issue?.kind]?.lane&&!w.issue.done

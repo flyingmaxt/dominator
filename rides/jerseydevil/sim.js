@@ -17,6 +17,7 @@ import {L,CARS,P,marks,zones,blocks,carS,carOffset,half,wrap,xAt,sAt,holds,gap,s
 import {beeper,horn} from './horns.js'
 import {installPlatform,platformMethods,station,panelIds,seatX} from './platform.js'
 import {guestMethods,emptyStop,proven,seatName} from './guests.js'
+import {delayMethods} from './delays.js'
 import {faultMethods} from './faults.js'
 import {manualMethods} from './manual.js'
 import {dispatchMethods} from './dispatch.js'
@@ -28,6 +29,7 @@ import {installLockout,lockMethods} from './lockout.js'
 import {installPower,powerMethods,lowAir} from './power.js'
 import {ioMethods} from './io.js'
 import {installDay,dayMethods} from './openclose.js'
+import {installTrains,trainMethods} from './trains.js'
 export {station,panelIds}
 export const windLimit=35        // mph, no train sent above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -40,7 +42,7 @@ const running=new Set(['launch','lift','course','course2','block','brakes','turn
 const keyNames={power:'CONTROL POWER',mode:'RIDE MODE',bypass:'BYPASS MODE',enable:'OPERATOR ENABLE'}
 
 export class JerseyDevil{
- constructor({role='operator',faultRate=0,issueRate=0,testCycles=0,attendants=4,post,seed}={}){
+ constructor({role='operator',faultRate=0,issueRate=0,testCycles=0,attendants=4,post,seed,running=4}={}){
   this.role=role;this.faultRate=faultRate;this.issueRate=issueRate;this.testCycles=testCycles;this.attendants=attendants
   this.time=0;this.history=[];this.radio=[];this.feed=[];this.events=[];this.conduct=[]
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
@@ -61,9 +63,10 @@ export class JerseyDevil{
   this.doors=[1,2,3,4].map(()=>({open:0,v:0}))         // the bays' roll-up doors: 0 shut, 1 up
   this.dropped=[];this.over=null;this.notice=null
   this.installEquipment()
-  this.hold=null;this.box={estop:false,stationStop:false,enable:false};this.lever={by:null,work:null}   // the dispatch being held, and for which train; the unload side's box
+  this.box={estop:false,stationStop:false,enable:false};this.lever={by:null,work:null}   // the unload side's panel
   const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
   this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},enabled:false}))
+  installTrains(this,running)
   this.closed=false;installDay(this)
   installPlatform(this);installDuty(this);installLockout(this)
   this.handover(role,post)
@@ -103,7 +106,7 @@ export class JerseyDevil{
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    made:Object.fromEntries(sensors.map(p=>{const on=this.onFlag(p.s);return [p.id,{A:f?.part===p.id&&f.side==='A'?!on:on,B:f?.part===p.id&&f.side==='B'?!on:on}]})),
    seats:this.stationTrain?this.stationTrain.seats.map(x=>this.seatState(x)):null,
-   train:this.stationTrain?.id??null,ack:this.held(this.toSend),enable:!!this.toSend?.enabled,
+   train:this.stationTrain?.id??null,ack:!!this.toSend?.auth,enable:!!this.toSend?.enabled,
    course:this.courseTime,lastCourse:this.lastCourse,chain:this.chainV,station:this.stationOn,lift:this.liftOn,run:this.run,
    wind:this.sharedWind??8,air:this.air,mode:this.desk.mode,table:this.table,stored:[1,2,3,4].map(n=>this.trains.some(t=>t.stored===n)),prosafe:this.desk.prosafe
   }
@@ -141,8 +144,7 @@ export class JerseyDevil{
   if(n)out.push(n+' LAP BAR'+(n>1?'S':'')+' NOT LOCKED')
   if(m)out.push(m+' LAP BAR'+(m>1?'S':'')+' NEED TO OPEN')
   if(t.seats.some(x=>x.released))out.push('LAP BAR RELEASED FROM SCREEN')
-  if(!t.enabled)out.push('UNLOAD ENABLE')
-  if(!this.held(t))out.push('OPERATOR ACKNOWLEDGE')
+  if(!t.auth){if(!t.enabled)out.push('DISPATCH ENABLE');out.push('OPERATOR ACKNOWLEDGE')}
   const lb=this.liftBlock;if(lb)out.push(lb)
   if((this.sharedWind??0)>windLimit)out.push('HIGH WIND')
   return out
@@ -160,11 +162,10 @@ export class JerseyDevil{
    rideStart:this.run?'on':!this.startBlock?'flash':'off',rideStop:!this.run||this.stopping?this.stopping?'flash':'on':'off',
    liftStart:this.liftOn?'on':this.run&&auto&&!this.liftFault?'flash':'off',liftStop:this.liftOn?'off':'on',
    stationStart:this.stationOn?'on':!this.stationBlock?'flash':'off',stationStop:this.stationOn?'off':'on',
-   opAck:this.hold?'on':this.ackReady(this.toSend)?'flash':'off',ack:this.alarms.length?'flash':'off',
+   opAck:this.ackReady(this.toSend)?'on':'off',ack:this.alarms.length?'flash':'off',
    buzzer:this.warnAt!=null||this.alarms.length>0&&this.time-(this.alarmAt??-9)<4
   }
  }
- get ackLate(){const t=this.stationTrain;return !!t&&this.ackReady(t)&&this.toEnd(t)<1.5}
  nose(t){return xAt(t.s)+half}
  // ---- The panel.
  press(id){
@@ -295,7 +296,7 @@ export class JerseyDevil{
    if(this.stationOn||t.v>.01)return this.refuse('RELEASE REFUSED · STOP THE STATION FIRST')
    if(x.released)return false
    if(!this.crews.some(c=>c.signal==='open'&&c.rowTrain===train&&c.row===k))noteConduct(this,'releaseNoSignal',seatName(k),'operator')
-   x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};t.clear={};t.enabled=false
+   x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};t.clear={};this.loseDispatch(t,'LAP BAR RELEASED')
    this.record(seatName(k).toUpperCase()+' LAP BAR RELEASED');this.event('unlock');return true
   }
   if(!x.released)return false
@@ -309,7 +310,7 @@ export class JerseyDevil{
   if(this.stationOn||t.v>.01)return this.refuse('RELEASE REFUSED · STOP THE STATION FIRST')
   if(what==='release'){
    for(const x of t.seats){x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};if(x.p)x.p.off??='all'}
-   t.clear={};t.enabled=false;this.record('TRAIN '+(t.id+1)+' · ALL LAP BARS RELEASED');this.event('unlock');return true
+   t.clear={};this.loseDispatch(t);this.record('TRAIN '+(t.id+1)+' · ALL LAP BARS RELEASED');this.event('unlock');return true
   }
   if(what!=='lock')return false
   const open=t.seats.filter(x=>x.released);if(!open.length)return false
@@ -330,7 +331,7 @@ export class JerseyDevil{
   for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
   for(const t of this.trains)this.unrest(t)
   if(this.stopping&&!this.trains.some(t=>running.has(t.phase)&&(t.v>.01||t.phase==='lift'&&this.liftOn&&!t.held))){this.record('RIDE STOPPED · '+this.stopping.text);this.run=false;this.liftOn=false;this.stopping=null;this.event('rideStopped')}
-  this.platformStep(dt);this.lockStep(dt);this.estopTestStep();this.openingStep();this.closingStep();this.logStep();this.operatorStep(dt)
+  this.platformStep(dt);this.lockStep(dt);this.estopTestStep();this.openingStep();this.closingStep();this.wishStep();this.logStep();this.operatorStep(dt)
  }
  // How long riders have stood somewhere on the way.
  unrest(t){
@@ -355,21 +356,19 @@ export class JerseyDevil{
     if(front&&move&&left<.35){
      const why=this.inhibitsOf(t)
      if(!why.length){this.send(t);break}
-     // A bar not right loses it the dispatch; a busy lift does not.
-     const bad=why.find(q=>q!=='LIFT OCCUPIED');if(bad&&this.held(t))this.loseDispatch(bad)
      if(!t.waiting){t.waiting=true;t.waitAt=this.time;this.record('TRAIN WAITING AT END OF PLATFORM · '+why[0]);this.event('hold')}
     }
-    const room=a.t&&(!front||a.t.phase==='launch')?a.gap-gap:1e9
+    const room=a.t&&(!front||['launch','lift'].includes(a.t.phase))?a.gap-gap:1e9
     const v=move&&left>.03&&room>0?Math.min(speeds.creep,Math.sqrt(2*.3*Math.max(0,Math.min(left,room)))+.02):0
     toward(v,v<t.v?.55:.3)
     break
    }
    case 'launch':{
-    // Off the end of the platform for as long as the dispatch is held, until
-    // the chain has it. Its tail is still in the station: STATION STOP counts.
-    if(!go||!this.liftRuns||!this.stationOn||!this.held(t)){toward(0,1);if(!t.v&&!t.short){t.short=true;this.record('TRAIN '+(t.id+1)+' STOPPED BEFORE THE LIFT');this.event('hold')}break}
+    // Off the end of the platform on its authorization, until the chain has it.
+    // Its tail is still in the station: STATION STOP counts, and takes it away.
+    if(!go||!this.liftRuns||!this.stationOn||!t.auth){toward(0,1);if(!t.v&&!t.short){t.short=true;this.record('TRAIN '+(t.id+1)+' STOPPED BEFORE THE LIFT');this.event('hold')}break}
     t.short=false;toward(speeds.launch,.55)
-    if(t.s+half>=chainStart+1.6){t.phase='lift';this.hold=null;t.enabled=false;this.record('TRAIN '+(t.id+1)+' ON LIFT');this.event('catch')}
+    if(t.s+half>=chainStart+1.6){t.phase='lift';t.auth=null;t.enabled=false;this.record('TRAIN '+(t.id+1)+' ON LIFT');this.event('catch')}
     break
    }
    // On the chain. Short of the top it waits while the course is not clear.
@@ -437,7 +436,7 @@ export class JerseyDevil{
   if(t.s>=L){t.s-=L}
  }
  arrive(t){
-  t.phase='station';t.waiting=false;this.freshSeats(t);this.rideAftermath(t);this.record('TRAIN '+(t.id+1)+' IN STATION');this.event('arrive')
+  t.phase='station';t.waiting=false;this.trainHome(t);this.freshSeats(t);this.rideAftermath(t);this.record('TRAIN '+(t.id+1)+' IN STATION');this.event('arrive')
   if(t.dispatchedAt>0){this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n)}
  }
  // The way round to the platform is free once the train there has moved up.
@@ -450,4 +449,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,delayMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods,trainMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))

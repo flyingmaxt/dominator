@@ -202,3 +202,36 @@ console.log('Detailed rider grips and car distance passed.')
  assert(most-least>.1,'the restraint comes down on each body')
  console.log('Iron Menace seat fit, '+(fits.length-1)+' bodies: vest top fixed within '+(worst*1000).toFixed(2)+' mm, lap piece '+least.toFixed(2)+' to '+most.toFixed(2)+' rad passed.')
 }
+
+// Jersey Devil Coaster's saddles: nobody's legs, hips or back go through the
+// seat, small riders included, shoes stand on the plates or the floor pan, and
+// getting on ends exactly in the seat. Hair is left out.
+{
+ const {fitOf}=await import('./rides/jerseydevil/fit.js'),S=await import('./rides/jerseydevil/seat.js'),{solids,plate,floor}=await import('./rides/jerseydevil/seatroom.js'),{climbPose}=await import('./rides/jerseydevil/climb.js')
+ const photo=S.own.clone().invert().multiply(S.seatMatrix()),f=new Person(0),v=V(),limit={foot:.025,shin:.032,thigh:.052,hips:.04,chest:.04,arm:.02};let bodies=0,climbs=0
+ const joint=(f,n)=>{f.root.updateMatrixWorld(true);return f.mesh.skeleton.bones.find(b=>b.name===n).getWorldPosition(V())}
+ const part=n=>/^(hips|spine)$/.test(n)?'hips':/^(chest|shoulder)/.test(n)?'chest':/^thigh/.test(n)?'thigh':/^shin/.test(n)?'shin':/^(foot|toe)/.test(n)?'foot':/^(upperarm|forearm)/.test(n)?'arm':null
+ for(const [i,q] of variants.entries())if(q.role==='guest')for(const tall of i%2?[1.22,1.5,1.75]:[1.4,1.6,2]){
+  f.setVariant(i);const k=tall/f.height;if(k<.78||k>1.2)continue
+  bodies++;const size={variant:i,scale:[k,k,k]},p={id:i},pose=(harness,turn=0,hand='lap')=>poseRider(f,{p,ticket:-1,size,t:1,bar:1,turn,harness,hands:{L:hand,R:hand},walk:0,g:1,look:0,floorOffset:0,standTravel:0,lean:0,moving:false,phase:0})
+  const fit=fitOf(f,size,pose);f.transition=null;f.setVariant(i);f.root.scale.set(k,k,k);pose(fit.harness,fit.turn);f.root.updateMatrixWorld(true)
+  const {position:P,skinIndex:I}=f.mesh.geometry.attributes,B=f.mesh.skeleton.bones,o=f.root.position,low={};let deepest=9
+  for(let n=0;n<P.count;n+=2){
+   const b=part(B[I.getX(n)].name);if(!b)continue
+   f.mesh.applyBoneTransform(n,v.fromBufferAttribute(P,n));v.multiplyScalar(k).add(o).applyMatrix4(photo)
+   for(const s in solids){const d=solids[s](v.x,v.y,Math.abs(v.z));assert(d<limit[b],`body ${i} at ${tall} m: ${b} ${(d*1e3).toFixed(0)} mm into ${s}`)}
+   if(b==='foot')deepest=Math.min(deepest,v.y)
+  }
+  assert(deepest>plate-.05&&deepest<floor+.06,`body ${i} at ${tall} m: shoes at ${deepest.toFixed(3)}`)
+  if(i%5===0){
+   const hips=()=>joint(f,'thigh.L')
+   const seat=hips();for(const side of [1,-1]){f.transition=null;climbPose(f,{harness:fit.harness,size,u:1,side,turn:-.67,t:2,id:i});climbs++;assert(hips().distanceTo(seat)<.06,`body ${i}: gets into the seat, ${hips().distanceTo(seat)}`)}
+   f.root.rotation.set(0,0,0)
+  }
+ }
+ // A thumb up while walking to the panel: the feet take steps, one after the other.
+ const g=new Person(variants.findIndex(v=>v.role!=='guest'));let up={L:0,R:0},both=0
+ for(let n=0;n<60;n++){crewPose(g,{signal:'clear',signalT:2,seat:-1,gait:{d:.05,v:1.5}},4+n/30);const h={L:joint(g,'foot.L').y,R:joint(g,'foot.R').y},rest=g.rest[11].y;for(const s of ['L','R'])up[s]=Math.max(up[s],h[s]-rest);if(Math.min(h.L,h.R)-rest>.06)both++}
+ assert(up.L>.03&&up.R>.03&&both<6,'steps: '+[up.L,up.R,both])
+ assert(bodies>45&&climbs>6);console.log('Jersey Devil seat fit, '+bodies+' bodies: clear of the car, shoes on the plates, '+climbs+' ways in, and the crew walks on its feet.')
+}

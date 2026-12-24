@@ -11,7 +11,8 @@
 //  button(id,which) -> {p, into, down}: an attendant's button in the world and
 //   which way it is pressed
 //  handrail(f,x,y,z,heading,ahead) -> {k, arm} or null: a hand on the rail
-//   beside a walkway or stairs; climbing(x,z): on the lift's stairs or slope
+//   beside a walkway or stairs; climb(f,p,{harness,size,t}): poses who is getting on
+//   or off a car, false for anybody else; climbing(x,z): on the lift's stairs or slope
 //  inRow(p): an evacuated rider still between the seats, rowHeading(p): how
 //   they face the rail when they have frozen; socketIn(z) -> the battery's socket
 //   in its car
@@ -208,12 +209,14 @@ export function castFor(ride,{world,cam,post,panel}){
  function fit(p,t,ahead){
   const size=sizeOf(p),q=fitted(size);if(q||ahead&&measured)return q
   measured++
-  return fitOf(spare,size,harness=>poseRider(spare,{p,ticket:-1,size,t,bar:1,turn:0,harness,hands:{L:'lap',R:'lap'},walk:0,g:1,look:0,floorOffset:0,standTravel:0,lean:0,moving:false,phase:0}))
+  return fitOf(spare,size,(harness,turn=0,h='lap')=>poseRider(spare,{p,ticket:-1,size,t,bar:1,turn,harness,hands:{L:h,R:h},walk:0,g:1,look:0,floorOffset:0,standTravel:0,lean:0,moving:false,phase:0}))
  }
  function rider(p,x,k,seat,turned,own,tr,t,distance,visible,busy){
   const size=sizeOf(p),f=riderFig(p.id,seat,size),harness=own.harness
   if(!due(f,p.id,distance)){f.root.visible=visible;return}
   dress(f,p.id,distance)
+  if(ride.climb?.(f,p,{harness,size,t})){f.root.visible=visible;return}
+  if(f.root.rotation.x){f.root.rotation.x=0;f.transition=null}
   const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const stuck=riding&&tr.stuckAt!=null&&t-tr.stuckAt>12,worry=stuck?tr.unease||0:0
   // Where they look: round at the view and at each other on the lift, down
@@ -264,6 +267,13 @@ export function castFor(ride,{world,cam,post,panel}){
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
   if(c.signal==='clear'&&station.thumbsOut)o.toward=turn(m.h,booth)
+  // A hand up to the booth: seen (c.nodAt, where a ride gives signs from there).
+  const nod=t-(c.nodAt??1e9)
+  if(nod>=0&&nod<2.2&&!c.signal&&!a&&!hold&&m.v<.2){
+   const u=smooth(nod/.45)*smooth((2.2-nod)/.45),s0=f.height/1.75;f.transitionTo('nod',t,id,.25)
+   f.root.rotation.y=motion(f,c.x,c.z,t,booth,9).h
+   return void idlePose(f,t,id,{arms:{R:{hand:V(-.3,1.02+.68*u,.14+.1*u).multiplyScalar(s0),fdir:V(-.05,2*u-1,.25),palm:V(0,.1,1),elbow:V(-.8,-.7,-.25),fingers:'open'}},look:0,nod:-.03})
+  }
   const e=gaze(t,id,{range:.4})
   const carrying=s.packWork?.by===i,out=y!==P,barIn=!!ride.bar&&s.lever.by===i
   if(m.v>.2&&!a&&!hold&&!c.signal){
@@ -273,14 +283,22 @@ export function castFor(ride,{world,cam,post,panel}){
    if(barIn)carryBar(f)
    if(carrying)hangPack(f,i,false);return
   }
+  // Whatever the hands do, feet that go somewhere take steps: ahead as in a
+  // walk, along the train or backwards in small ones.
+  const afoot=()=>{
+   const h=f.root.rotation.y,x=m.dx||0,z=m.dz||0,on=x*Math.sin(h)+z*Math.cos(h),off=x*Math.cos(h)-z*Math.sin(h)
+   if(m.v>.35&&on>.75*Math.hypot(on,off))o.gait={d:m.d,v:m.v};else o.tread=tread(f,off,on)
+   return o
+  }
   // An empty restraint brought down again with one hand, the bar in the other.
   if(a?.kind==='shut'&&ride.bar){
    const q=trains[a.train]?.[Math.floor(a.k/SEATS)]?.seats[a.k%SEATS],u=a.t/a.len
-   if(q){const g=seatHands(f,q.seat,q.turned??0,{t:0,len:1},0),b=barArm(f).R;crewPose(f,{seat:a.k,hands:{L:g.hands.L,R:barIn?b.hand:g.hands.R},bars:{L:g.bars.L,R:barIn?{r:.0165,axis:b.pinky.clone().negate(),palm:b.palm,slant:.1}:g.bars.R},reach:smooth(u/.25)*(1-smooth((u-.88)/.12)),look:0},t);if(barIn)carryBar(f);return}
+   if(q){const g=seatHands(f,q.seat,q.turned??0,{t:0,len:1},0),b=barArm(f).R;crewPose(f,{...afoot(),seat:a.k,hands:{L:g.hands.L,R:barIn?b.hand:g.hands.R},bars:{L:g.bars.L,R:barIn?{r:.0165,axis:b.pinky.clone().negate(),palm:b.palm,slant:.1}:g.bars.R},reach:smooth(u/.25)*(1-smooth((u-.88)/.12)),look:0},t);if(barIn)carryBar(f);return}
   }
   if(barIn&&a?.kind!=='panel'||a?.kind==='tool'){barWork(f,t,id,s,a?.kind==='tool'?a:null);if(barIn&&a?.kind==='tool'&&a.t<a.len*.5)carryBar(f);return}
   if(a?.kind==='evac'||carrying||s.evac&&(out||c.guide)){evacWork(s,f,c,i,t,a?.kind==='evac'?a:null,carrying,id,trains);return}
   if(press){
+   afoot()
    const q=ride.button(press.id,press.button)
    f.root.updateWorldMatrix(true,false);o.pressAt=local(f,q.p)
    if(q.into)o.pressInto=q.into.applyAxisAngle(V(0,1,0),-f.root.rotation.y)
@@ -289,21 +307,26 @@ export function castFor(ride,{world,cam,post,panel}){
   }
   if(a?.kind==='check'||a?.kind==='open'){
    // At a train that rolls on meanwhile they go along with it, step by step.
-   if(a.train!=null&&m.d){const h=f.root.rotation.y,x=m.dx,z=m.dz;o.tread=tread(f,x*Math.cos(h)-z*Math.sin(h),x*Math.sin(h)+z*Math.cos(h))}
+   afoot();delete o.gait
    const st=a.train!=null?s.trains[a.train]:s.stationTrain,k=a.k,q=st&&trains[s.trains.indexOf(st)][Math.floor(k/SEATS)].seats[k%SEATS]
    if(q){const u=a.t/a.len;o.seat=k;Object.assign(o,seatHands(f,q.seat,q.turned??0,a,st.seats?.[k]?.tug||0));if(a.kind==='open'){o.reach=smooth(u/.14)*(1-smooth((u-.84)/.16));o.beltPull=.5*Math.max(0,Math.sin((u-.14)/.24*pi))}else{o.reach=smooth(u/.12)*(1-smooth((u-.93)/.07)*.5);o.beltPull=.6*Math.max(0,Math.sin((u-.58)/.37*pi))}o.look=0;crewPose(f,o,t);return}
   }
   if(a?.kind==='clean'||a?.kind==='belt'){
-   const buckle=a.kind==='belt',w=t*5.2
+   afoot();const buckle=a.kind==='belt',w=t*5.2
    o.seat=0;o.reach=smooth(a.t/.5)*(1-smooth((a.t-a.len+.4)/.4))
    o.hands=buckle?{R:V(-.07+.012*Math.sin(a.t*9),.9+.02*Math.sin(a.t*6),.5),L:V(.08,.89,.5)}:{R:V(-.05+.17*Math.sin(w),1.02+.06*Math.cos(w*.7),.52+.05*Math.cos(w)),L:V(.24,1.2,.42)}
    crewPose(f,o,t);return
   }
   if(a?.kind==='measure'){
    stick.visible=true;stick.position.set(c.x+Math.sin(m.h)*.5,P,c.z+Math.cos(m.h)*.5);stick.rotation.y=m.h
-   o.seat=0;o.reach=.75;o.hands={R:V(-.02,1.16,.5),L:V(.05,1.42,.48)};crewPose(f,o,t);return
+   afoot();o.seat=0;o.reach=.75;o.hands={R:V(-.02,1.16,.5),L:V(.05,1.42,.48)};crewPose(f,o,t);return
   }
-  if(c.signal){o.look=e.look*.3;crewPose(f,o,t);return}
+  // Talking to a guest: one hand explains, the other rests.
+  if(a?.kind==='talk'){
+   afoot();const n=Math.floor(t/1.9+i),w=t*2.1,g=noise(i,n);o.seat=0;o.reach=smooth(a.t/.45)*(1-smooth((a.t-a.len+.45)/.45))*(.62+.2*g)
+   o.hands={R:V(-.17+.12*Math.sin(w)*g,1.1+.1*Math.sin(w*.7+1),.42+.05*Math.cos(w)),L:V(.17,1.0+.03*Math.sin(w*.4),.34)};o.look=e.look*.2;crewPose(f,o,t);return
+  }
+  if(c.signal){afoot();o.look=e.look*.3;crewPose(f,o,t);return}
   idlePose(f,t,id,{gesture:[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clasp'],['','']][Math.floor(noise(i,Math.floor(t/9))*6)],look:e.look*.4})
  }
 
@@ -376,6 +399,9 @@ export function castFor(ride,{world,cam,post,panel}){
   // Locking out, or taking it off again.
   const lock=s.role!=='operator'&&s.lockout?.booth.work.op?.step
   if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
+  // A sign from the booth to the platform: arms crossed, or a thumb up.
+  const q=s.signShown
+  if(q){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:q.kind==='off'?'stop':'clear',signalT:t-q.at,seat:-1,look:0},t)}
   if(!atDesk){
    if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
    else idlePose(f,t,id)
@@ -474,7 +500,7 @@ export function castFor(ride,{world,cam,post,panel}){
    for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
    for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0,s.leaning?.w===p?{lean:.5*smooth((s.time-s.leaning.at)/.7)*(s.leaning.back?1-smooth((s.time-s.leaning.back)/.6):1),arms:{L:{hand:V(.2,1.02,.42),fdir:V(-.3,-.2,1),palm:V(0,-1,0),fingers:'grip'},R:{hand:V(-.16,1.2,.75),fdir:V(0,.05,1),palm:V(.4,-1,0),fingers:'open'}}}:undefined)
    for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,ride.rowHeading(p),{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
-   else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
+   else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.filming?['','phone']:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
    for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
    stick.visible=false;pack.on=tool.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})

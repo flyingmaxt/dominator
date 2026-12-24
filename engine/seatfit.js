@@ -47,7 +47,9 @@ function outline(f){
 // turnOf(x): its turn for a seat of the sim; more(q,{...}): what else a ride
 // wants to know about a body.
 // legs(build,scale): a ride whose feet stand on something works them out itself.
-export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,turnOf,more,legs}){
+// settle(own,{f,size,pose,build,legs}): moves this body's hips, feet and lean
+// (own: its harness, legs: hip, knee, foot) until its skin fits the seat.
+export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,turnOf,more,legs,settle}){
  // Hips against the back and down on the pan; the thighs lie on the pan and
  // its lip; the shins hang from there, as straight down as the lip and the
  // row's beam let them. Someone with short legs slides down in the seat, as
@@ -91,7 +93,7 @@ export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,tur
  const cr=Math.cos(RAKE),sr=Math.sin(RAKE)
  const level=(y,z)=>{const a=y-pan.pivot[0],b=z-pan.pivot[1];return [pan.pivot[0]+a*cr+b*sr,pan.pivot[1]+b*cr-a*sr]}
  // Everything about one body in the seat. f: a figure to measure on;
- // pose(harness) must put it in the seat with its hands down.
+ // pose(harness,turn=0,hands='lap') must put it in the seat.
  const fits=new Map()
  const fitted=size=>fits.get(size.fit??=size.variant+':'+size.scale.map(v=>v.toFixed(2)).join())
  function fitOf(f,size,pose){
@@ -100,13 +102,13 @@ export function seatFit({pan,rake:RAKE,heel=.085,harness,depth,open,most=.23,tur
   const legs=seatLegs(f,size.scale),own={...harness,hip:legs.hip,foot:legs.foot,bend:legs.bend}
   // Lean back from the hips that have slid forward.
   const k=size.scale,rise=(f.at('upperarm.L').y-f.at('thigh.L').y)*k[1];own.slouch=Math.asin(Math.min(.4,legs.slide/(.86*rise)))
-  f.transition=null;pose(own)
+  f.transition=null;settle?.(own,{f,size,pose,build:build(f),legs});pose(own)
   const pts=outline(f),sh=f.joint('upperarm.L',V()),neck=sh.y*k[1]+f.root.position.y-.12;pts.neck=neck
   // Down from the top to the first touch (further on the lap piece would be
   // through the skin and out of it again).
   let lo=-.75,hi=lo;while(hi<most&&depth(pts,hi)<=.012){lo=hi;hi+=.03}
   if(hi>=most)lo=most;else for(let i=0;i<5;i++){const m=(lo+hi)/2;if(depth(pts,m)>.012)hi=m;else lo=m}
-  q={harness:own,legs,turn:lo,shoulder:neck+.12};more?.(q,{f,pts,sh,k})
+  q={harness:own,legs,turn:lo,shoulder:neck+.12};more?.(q,{f,pts,sh,k,pose})
   if(fits.size>600)fits.clear()
   fits.set(size.fit,q);return q
  }

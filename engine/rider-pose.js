@@ -19,7 +19,9 @@ export function tongue(q,side=0){
 // radius), how far they lie askew in the palm (slant), the way the palm faces
 // before the wrist eases (palm), and the elbow's side. rake: how far the seat
 // leans back, slouch: how much further the rider does; the head stays up all
-// the same.
+// the same. sole, [pitch, yaw outward]: feet that stand on something, set flat
+// on it. elbow {lap, grip}: which way each elbow points, [out, up, forward].
+// chin: how far the head comes forward off the seat's headrest.
 const defaultHinge=V(0,1.69,.105)
 const defaultHarness={
  gripCentre:d=>V(.208*d,-.339,.524),
@@ -27,6 +29,7 @@ const defaultHarness={
  bar:{r:.02},
  tongue
 }
+const elbowAt=(harness,on,d)=>{const e=harness.elbow;return e&&V(...e.lap).lerp(V(...e.grip),on).multiply(V(d,1,1))}
 // A rider in seat space: seated with the legs hanging and the hands on the
 // harness, standing and walking on the ramp, or blending between the two while
 // climbing in and out. Hand targets use the same hinge and belt transforms as the
@@ -63,7 +66,7 @@ export function poseRider(fig,o){
    seatFoot.z+=(o.swing+d*(o.kick||0))*(1-w)
    seatFoot.y+=o.swing*o.swing
   }
-  legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w)}
+  legs[k]={foot:seatFoot.clone().lerp(standFoot,w),knee:V(d*(harness.splay??.08),.7*(1-w),1).normalize(),toe:.25*(1-w),sole:harness.sole&&[harness.sole[0]*(1-w),d*(harness.sole[1]*(1-w)+.13*w)]}
   const b=o.slot,attach=b?.thread||0,buckleHand=d===(b?.hand??1)
   const turn=o.turn??(o.bar-1)*1.34,axisX=harness.way===-1?axisBack:axisAcross
   // Stay in contact at the actual angle, including a short ratchet stop
@@ -115,7 +118,7 @@ export function poseRider(fig,o){
   const tuck=smooth((fig.len['upperarm.'+k]-.228)/.035)
   arms[k]={hand:handle,from:rest,lap:down*(1-approach)*(1-settle),rest:settle?{fdir:perch.fdir.clone(),palm:perch.palm.clone()}:{fdir:V(-d*(.24-.14*w),-.3-.7*w,1-.78*w),palm:V(-d*(.18+.82*w),-1+w,-.12-.18*w)},mix:b?.target&&buckleHand?hold:on,
    bar:{r:bar.r+(.011-bar.r)*thin,slant:bar.slant??.12,free:.6*Math.max(0,on*2-1),scale:(size.x+size.y+size.z)/3},close,pinky:harness.gripAxis(d,o.along).applyAxisAngle(axisX,turn),
-   palm:harness.palm?harness.palm(d,turn):V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:V(d*(.72-.43*tuck),-.87,-.55),
+   palm:harness.palm?harness.palm(d,turn):V(-(bar.palm??.62)*d,0,-Math.sqrt(1-(bar.palm??.62)**2)).applyAxisAngle(axisX,turn),elbow:elbowAt(harness,on,d)??V(d*(.72-.43*tuck),-.87,-.55),
    lift:.36*on*smooth((handle.y-shoulderY+.1)/.48),forward:.13*on,fingers}
  }
  // Keep the other hand free to grip when a guest is carrying an item.
@@ -127,6 +130,6 @@ export function poseRider(fig,o){
  const back=((harness.rake||0)+(harness.slouch||0))*(1-w)
  const life=idle(o.t,o.ticket),brace=Math.min(1,Math.abs(o.g-1)||0)
  fig.pose({...life,hips,blink:Math.max(life.blink,o.squint||0),pitch:-(.06+(harness.slouch||0))*(1-w),lean:o.lean,look:o.raise?-.14:o.look||0,
-  neck:.4*back,nod:.42*back+(o.nod||0)+(o.raise?-.08:.04)+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
+  neck:.4*back+(harness.chin||0)*(1-w),nod:.42*back+(o.nod||0)+(o.raise?-.08:.04)+.32*(o.slot?.thread||0)+.028*Math.sin(o.t*.85+o.ticket)+brace*.08,
   shrug:life.shrug+brace*.055,twist:life.twist*(1-brace),legs,arms})
 }

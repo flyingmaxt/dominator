@@ -209,7 +209,7 @@ export function view(canvas){
    const x=t.seats[k],X=seatX(t,k)+sit,kind=x.dirty&&!x.p?'clean':!me.jobs.includes('check')&&!x.lock?'open':'check'
    tryAt(X,RAIL+1.15,0,{kind,k,train:t.id});tryAt(X,RAIL+.7,me.side?.2:-.2,{kind,k,train:t.id})
   }
-  for(const w of s.walkers)if(w.state==='board'&&w.stage<2)tryAt(w.x,P+1.25,w.z,{kind:'measure',k:w.id})
+  for(const w of s.walkers)if(w.state==='gate'||w.state==='board'&&w.stage<2)tryAt(w.x,P+1.25,w.z,{kind:'measure',k:w.id})
   return best
  }
 
@@ -236,9 +236,10 @@ export function view(canvas){
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},
   pick(nx,ny,page){return mode==='booth'?panel.pick(nx,ny,cam,page):null},
-  // In the power room: a cabinet's switch, what is behind the PLC's glass, and
+  // In the power room: a cabinet's switch or door, what is behind the PLC's, and
   // the LOCKOUT with its holder.
   pickCabinet(nx,ny){return mode==='booth'||mode==='power'?cabs.pick(nx,ny,cam):null},
+  cabinetLatch:(id,open)=>cabs.latch(id,open),
   readCabinet(nx,ny,s){return mode==='booth'||mode==='power'?cabs.read(nx,ny,cam,s):null},
   pickLock(nx,ny){return mode==='booth'?plant.locks.pick(nx,ny,cam):null},
   cabinetHandle:id=>cabs.handle(id),

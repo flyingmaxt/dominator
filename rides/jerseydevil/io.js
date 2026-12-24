@@ -67,11 +67,11 @@ export const racks=[
   ]),
   di('BLOCK BRAKE SHUT',inBlock.map(shut)),di('FINAL BRAKES SHUT',final.map(shut)),di('OTHER BRAKES SHUT',rest.map(shut)),
   dq('PERMITS',[
-   ['PERMIT DISPATCH',s=>!!s.hold&&!s.dispatchBlock],['PERMIT LIFT',s=>good(s)&&s.liftRuns],['PERMIT BRAKES',s=>good(s)&&s.airBase>=lowAir],['PERMIT TIRES',working],['PERMIT TABLE',s=>!s.tableBlock],['PERMIT RELEASE',s=>s.contactsLive],['COMPARE OK',s=>s.compareGood]
+   ['PERMIT DISPATCH',s=>s.trains.some(t=>t.auth)&&!s.dispatchBlock],['PERMIT LIFT',s=>good(s)&&s.liftRuns],['PERMIT BRAKES',s=>good(s)&&s.airBase>=lowAir],['PERMIT TIRES',working],['PERMIT TABLE',s=>!s.tableBlock],['PERMIT RELEASE',s=>s.contactsLive],['COMPARE OK',s=>s.compareGood]
   ]),
   dq('LAMPS',[
    lamp('estopReset','E-STOP RESET'),lamp('estop','E-STOP'),lamp('rideStart','RIDE START'),lamp('rideStop','RIDE STOP'),lamp('liftStart','LIFT START'),lamp('liftStop','LIFT STOP'),lamp('stationStart','STATION START'),lamp('stationStop','STATION STOP'),
-   lamp('opAck','OPERATOR ACK.'),lamp('ack','ACKNOWLEDGE'),['UNLOAD ENABLE',s=>s.enableLamp==='on'||s.enableLamp==='flash'&&s.time*2%1<.5],['STATION BEEPER',s=>s.warnAt!=null],['LIFT HORN',s=>s.liftWarnAt!=null]
+   lamp('opAck','OPERATOR ACK.'),lamp('ack','ACKNOWLEDGE'),['DISPATCH ENABLE',s=>s.enableLamp==='on'||s.enableLamp==='flash'&&s.time*2%1<.5],['STATION BEEPER',s=>s.warnAt!=null],['LIFT HORN',s=>s.liftWarnAt!=null]
   ]),
   {type:'1756-IF8',kind:'analog',name:'AIR, WIND, SPEED'},{type:'1756-N2',kind:'blank'}
  ]}

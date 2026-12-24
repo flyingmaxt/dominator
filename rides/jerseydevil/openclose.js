@@ -16,7 +16,7 @@ import {L,sAt,onTable,table} from './track.js'
 import {station} from './platform.js'
 import {lieDark,lowAir,chainLook} from './power.js'
 import {lieLocked} from './lockout.js'
-import {parkBack} from './manual.js'
+import {park} from './trains.js'
 
 export const laps={full:2,crew:1}        // empty laps for each train
 const panelText={desk:'panel',box:'unload panel',transfer:'transfer table',lift:'lift',block:'block brake',brakes:'final brakes'}
@@ -27,7 +27,7 @@ export function installDay(s){s.opening=null;s.shutdown=null;s.estopTest=null}
 export function startOpening(s,dark){
  s.opening={full:dark,chain:0,laps:{},seen:{},verified:{}};s.testCycles=s.lapsLeft
  if(!dark)return
- lieDark(s,(t,n)=>{Object.assign(t,{phase:'pre',s:L+sAt(onTable),v:0,lane:table.lanes[n-1],back:parkBack,stored:n,onMark:null,seats:s.emptySeats(),loaded:false})})
+ lieDark(s,(t,n)=>{Object.assign(park(t,n),{seats:s.emptySeats(),loaded:false})})
  lieLocked(s)
 }
 const away=new Set(['launch','lift','course','course2'])
@@ -38,7 +38,7 @@ export const dayMethods={
  // Round often enough: nobody sends another empty train.
  // One that was stopped before the lift still goes round.
  get lapsOver(){return this.testing&&!this.testCycles&&!this.trains.some(t=>t.phase==='launch')},
- get lapsLeft(){const o=this.opening;return o?this.trains.reduce((n,t)=>n+Math.max(0,laps[o.full?'full':'crew']-(o.laps[t.id]??0)),0):0},
+ get lapsLeft(){const o=this.opening;return o?this.inService.reduce((n,t)=>n+Math.max(0,laps[o.full?'full':'crew']-(o.laps[t.id]??0)),0):0},
  // A train has left with nobody on it.
  lapDone(t){
   const o=this.opening;if(o&&!o.done){o.laps[t.id]=(o.laps[t.id]??0)+1;this.testCycles=this.lapsLeft}
@@ -53,7 +53,7 @@ export const dayMethods={
  // ---- Opening.
  get openingList(){
   const o=this.opening;if(!o)return []
-  const out=4-this.storedTrains,ok=Object.keys(o.verified).length
+  const all=this.inService.length,out=this.inService.filter(t=>!t.stored).length,ok=Object.keys(o.verified).length
   return [
    ...o.full?[
     ['lock','Track walk done, maintenance takes its lock off, PROSAFE KEY back'],
@@ -61,10 +61,10 @@ export const dayMethods={
     ['desk','CONTROL POWER and PROSAFE KEY ON, E-stop reset, alarms acknowledged'],
     ['brakes','Brake test: every brake open and shut'],
     ['lift','Chain run empty in MANUAL while maintenance looks along it'],
-    ['trains','Trains out of the bays, table home and locked · '+out+' of 4']]:[],
+    ['trains','Trains out of the bays, table home and locked · '+out+' of '+all]]:[],
    ['estops','Every E-stop'+(o.estopsLeft?.length?' · left: '+o.estopsLeft.map(k=>panelText[k]).join(', '):'')],
    ['pa','Microphone'],
-   ['bars','Lap bars: all 12 up, down and checked, on every train'+(ok&&ok<4?' · '+ok+' of 4':'')],
+   ['bars','Lap bars: all 12 up, down and checked, on every train'+(ok&&ok<all?' · '+ok+' of '+all:'')],
    ['cycles','Empty laps, '+(o.full?'two for each train':'one for each train')+(this.testCycles?' · '+this.testCycles+' to go':o.cycles?'':' · waiting for the last one')],
    ['ready','Park Ops opens the ride']
   ].map(([id,text])=>({id,text,done:!!o[id]}))
@@ -79,17 +79,17 @@ export const dayMethods={
    if(this.brakeTestAt!=null)o.brakes=true
    if(this.chainAlone)o.chain+=this.stepDt
    if(o.chain>=chainLook)o.lift=true
-   if(this.tableHome&&!this.storedTrains&&!this.trains.some(t=>t.lane||t.back>0))o.trains=true
+   if(this.tableHome&&!this.goingOn&&!this.trains.some(t=>!t.stored&&(t.lane||t.back>0)))o.trains=true
   }
   if(this.desk.estop)o.seen.desk=true;if(this.box.estop)o.seen.box=true;if(this.panelStop)o.seen[this.panelStop]=true
   const need=['desk','box',...o.full?['transfer','lift','block','brakes']:[]]
   o.estopsLeft=need.filter(k=>!o.seen[k]);if(!o.estopsLeft.length&&!this.estopIn)o.estops=true
   for(const t of this.platformTrains)if(!o.verified[t.id]&&t.seats.every(x=>proven(x)&&!x.bypass)&&this.allClear(t))o.verified[t.id]=true
-  if(this.trains.every(t=>o.verified[t.id]))o.bars=true
+  if(this.inService.every(t=>o.verified[t.id]))o.bars=true
   if(!this.testCycles&&!this.trains.some(t=>away.has(t.phase)))o.cycles=true
   if(!o.signed&&this.openingList.every(k=>k.done||k.id==='ready')){
    o.signed=true
-   radio(this,'Maintenance','Jersey Devil, '+(o.full?'course times, lift and brakes look right on all four trains. Maintenance has signed the opening sheet':'maintenance has signed its half of the opening sheet')+'. She is yours.')
+   radio(this,'Maintenance','Jersey Devil, '+(o.full?'course times, lift and brakes look right on '+(this.inService.length>1?'all '+['','','two','three','four'][this.inService.length]+' trains':'the train')+'. Maintenance has signed the opening sheet':'maintenance has signed its half of the opening sheet')+'. She is yours.')
   }
  },
  openRide(){
@@ -159,13 +159,13 @@ export const dayMethods={
    // The first two go round once. Then RIDE STOP: they stop at their brakes,
    // and the platform is free for the other two.
    const first=this.trains.some(t=>!t.stored&&!o.laps[t.id])
-   if(f?.kind==='bring'||!this.tableHome||this.storedTrains&&!first&&this.roomForTrain){
+   if(f?.kind==='bring'||!this.tableHome||this.goingOn&&!first&&this.roomForTrain){
     // With the first past the block brake the second still finds a place there.
     if(this.run){if(!this.stopping&&this.trains.filter(t=>['lift','course','block'].includes(t.phase)).length<2)this.press('rideStop');return true}
     if(!f)this.sendField('bring')
     mode('transfer');return true
    }
-   if(this.storedTrains)return false
+   if(this.goingOn)return false
   }
   if(d.mode!=='auto')return false
   if(!o.pa){this.announce('rolling');ai.wait=3;return true}

@@ -76,7 +76,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  // Without the operator's acknowledge the train stops at the end of the platform.
  const t=s.stationTrain;assert(run(s,60,s=>t.waiting),'waits');run(s,5);assert(!t.v&&nose(t)<=T.holds.station+.01)
  assert(s.inhibitsOf(t).includes('OPERATOR ACKNOWLEDGE'),s.inhibits+'')
- assert(run(s,60,s=>s.ackReady(t)));assert.equal(s.lamps.opAck,'flash');assert(s.press('opAck'));assert(run(s,5,s=>t.phase==='launch'),last(s)+s.inhibitsOf(t))
+ assert(run(s,60,s=>s.ackReady(t)));assert.equal(s.lamps.opAck,'on');assert(s.press('opAck'));s.release('opAck');assert(run(s,40,s=>t.phase==='launch'),last(s)+s.inhibitsOf(t))
  // LIFT STOP holds it on the chain, LIFT START takes it on; the next train keeps its distance.
  assert(run(s,20,s=>t.phase==='lift'&&t.s>60));assert(s.press('liftStop'));run(s,4);assert(!t.v&&t.phase==='lift');assert(s.stationOn)
  assert(s.press('liftStart'));assert(run(s,40,s=>t.phase==='course'))
@@ -100,75 +100,74 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  assert(s.lockRest('booth')&&!s.desk.lockout);assert(s.press('estopReset'));for(const q of [points.booth.switch,points.booth.holder]){assert(footing(s,q.spot.x,q.spot.z)!=null,'stands in the booth');assert(Math.hypot(q.at.x-q.spot.x,q.at.z-q.spot.z)<.6,'in reach')}
  assert(s.press('rideStart'),last(s))
 }
-// ---- The dispatch, from the player: given early or late, held until the lift
-// has the train; two trains at the platform, and it is only ever for the front one.
+// ---- The player's dispatch procedure: DISPATCH ENABLE held with a thumb up,
+// OPERATOR ACKNOWLEDGE lit and pressed, that one train authorized, both let go,
+// and it leaves by itself at the end of the platform.
 {
- // A shift the operator plays, everything else simulated; `ready` waits until
- // the front train is short of the end by `d` with another one behind it.
+ // A shift the operator plays, everything else simulated.
  const shift=()=>newShift({role:'operator',hour:13,crowd:0,testCycles:99,...calm})
  const start=s=>{for(const id of ['rideStart','liftStart','stationStart'])if(!s.lamps[id]||s.lamps[id]!=='on')s.press(id);return s}
+ const tap=s=>{const ok=s.press('opAck');s.release('opAck');return ok}
  const two=(s,d,ok=()=>true)=>run(s,240,s=>{const t=s.stationTrain;if(!s.stationOn&&!s.over)s.press('stationStart');return t&&t.phase==='station'&&s.platformTrains.length>1&&s.toEnd(t)<d&&ok(t)})
- const send=s=>{const t=s.stationTrain;s.press('opAck');assert(run(s,60,s=>t.phase==='lift'),'sent: '+s.inhibitsOf(t));s.release('opAck');return t}
- const go=s=>{assert(run(s,200,s=>s.stationTrain&&s.toEnd(s.stationTrain)<4&&s.ackReady(s.stationTrain)),'ready: '+s.inhibits);return send(s)}
- // Early: it goes through without stopping, and the button may be let go of once the chain has it.
- let s=start(shift());go(s);assert(two(s,2.3,t=>t.enabled),s.inhibits+'')
- let t=s.stationTrain,next=s.platformTrains[1],slow=9;assert(!next.enabled)
- assert(s.press('opAck'),last(s));assert.equal(s.lamps.opAck,'on');assert(s.held(t)&&!s.held(next))
- assert(run(s,60,s=>{if(t.phase!=='lift')slow=Math.min(slow,t.v);return t.phase==='lift'}));assert(slow>T.speeds.creep*.8,'never stops: '+slow);assert(!t.waited)
- // Spent: still held down it does nothing for the train behind, which stops at the end and waits.
- assert(s.desk.opAck&&!s.hold);assert.equal(s.stationTrain,next);assert(run(s,120,s=>next.waiting),'the next one waits');run(s,8);assert(!next.v&&next.phase==='station'&&!s.held(next))
- assert(run(s,60,s=>next.enabled));assert.equal(s.lamps.opAck,'flash');assert(s.inhibitsOf(next).includes('OPERATOR ACKNOWLEDGE'));assert(!s.press('opAck'),'it is down already')
- assert(s.release('opAck'));assert(s.press('opAck'));assert(run(s,30,s=>next.phase==='lift'),'let go and pressed again it leaves');s.release('opAck')
- // Let go of between the platform and the lift: it stops there, and goes on with a new one.
- assert(two(s,3,t=>t.enabled));t=s.stationTrain;s.press('opAck');assert(run(s,60,s=>t.phase==='launch'&&t.v>.4));s.release('opAck');run(s,4)
- assert(!t.v&&t.phase==='launch'&&t.s+half<T.chainStart+1.6,'stopped before the lift');assert(s.history.some(h=>/STOPPED BEFORE THE LIFT/.test(h.message)))
- const behind=s.stationTrain;assert(behind!==t);run(s,60);assert(s.ahead(behind).gap>.5&&behind.phase==='station'&&!behind.v,'the one behind stands clear of it');assert.equal(s.toSend,t)
- assert(s.press('opAck'));assert.equal(s.hold.train,t.id);assert(run(s,20,s=>t.phase==='lift'));assert(!s.hold&&!s.held(behind));s.release('opAck')
- // No dispatch: it stops at the end of the platform and waits, however long.
- assert(run(s,120,s=>behind.waiting));run(s,40);assert(!behind.v&&behind.phase==='station'&&nose(behind)<=T.holds.station+.01);assert(run(s,60,s=>s.ackReady(behind)));send(s)
- // A bar that is not right: an early dispatch is lost at the end of the platform, and needs a new press once it is right.
- assert(two(s,2.3,t=>t.enabled));t=s.stationTrain;assert(s.press('opAck'));const x=t.seats[7];x.cycled=false;run(s,.2);assert(!t.enabled&&!s.hold,'ENABLE and dispatch lost');assert(run(s,60,s=>t.waiting));run(s,5)
- assert(!t.v&&t.phase==='station');s.release('opAck');assert(!s.press('opAck'));assert.match(last(s),/NOT TAKEN/);s.release('opAck');x.cycled=true;assert(run(s,40,s=>t.enabled),'ENABLE again');assert(t.phase==='station'&&!t.v);send(s)
- // The same with a bar that was never right: held from early on, the train still stops and waits.
- assert(two(s,8,t=>!t.enabled||true));t=s.stationTrain;t.seats[3].cycled=false;t.enabled=false;assert(s.press('opAck'));assert(run(s,60,s=>t.waiting));assert(!s.hold);t.seats[3].cycled=true;run(s,20);assert(!t.v&&t.phase==='station','a new press is needed');s.release('opAck');assert(run(s,20,s=>t.enabled));send(s)
- // STATION STOP takes both back; so does the attendant's red mushroom.
+ const asked=t=>t.enabled&&!t.auth
+ const send=s=>{const t=s.stationTrain;assert(tap(s),last(s));assert(run(s,90,s=>t.phase==='lift'),'sent: '+s.inhibitsOf(t));return t}
+ // Early, both hands off at once: it rolls through without stopping.
+ let s=start(shift());assert(run(s,200,s=>s.stationTrain?.enabled));send(s);assert(two(s,9,asked),s.inhibits+'')
+ let t=s.stationTrain,next=s.platformTrains[1],slow=9;const holder=s.crews.find(c=>c.action?.hold)
+ assert(holder&&holder.signal==='clear'&&holder.signalTrain===t.id,'thumb up while holding');assert.equal(s.lamps.opAck,'on');assert.equal(s.enableLamp,'flash');assert(!next.enabled&&!next.auth)
+ assert(tap(s),last(s));assert(t.auth&&!next.auth);assert.equal(s.lamps.opAck,'off');assert.equal(s.enableLamp,'on');assert(!s.desk.opAck)
+ assert(run(s,3,s=>!s.box.enable&&!holder.action),'and off the green one');assert(holder.signal!=='clear'&&t.auth,'the authorization stays');assert(!tap(s)&&/IS AUTHORIZED/.test(last(s)))
+ assert(run(s,90,s=>{if(t.phase!=='lift')slow=Math.min(slow,t.v);return t.phase==='lift'}),s.inhibitsOf(t)+'');assert(slow>T.speeds.creep*.8,'never stops: '+slow);assert(!t.waiting&&!t.auth,'spent')
+ // The one behind has none: it stops at the end and waits for its own, however long.
+ for(const c of s.crews)c.keep=c.jobs,c.jobs=c.jobs.filter(j=>j!=='enable')
+ assert.equal(s.stationTrain,next);assert(run(s,160,s=>next.waiting));run(s,30);assert(!next.v&&next.phase==='station'&&!next.auth&&nose(next)<=T.holds.station+.01)
+ assert.equal(s.lamps.opAck,'off');assert(!tap(s));assert.match(last(s),/DISPATCH ENABLE NOT HELD/);assert(s.inhibitsOf(next).includes('DISPATCH ENABLE')&&s.inhibitsOf(next).includes('OPERATOR ACKNOWLEDGE'))
+ // Let go of before the booth pressed: the request is gone. A tap is not enough.
+ assert(s.boxPress('enable',true));assert.equal(s.lamps.opAck,'on');s.boxPress('enable',false);assert.equal(s.lamps.opAck,'off');assert.match(last(s),/REQUEST CANCELED/);assert(!tap(s)&&!next.auth);run(s,5);assert(!next.v)
+ // OPERATOR ACKNOWLEDGE already down when the request comes does not count: it is a new press.
+ s.press('opAck');assert(s.boxPress('enable',true));run(s,2);assert(!next.auth);s.release('opAck');assert(s.press('opAck')&&next.auth);s.release('opAck');s.boxPress('enable',false)
+ assert(run(s,40,s=>next.phase==='lift'));for(const c of s.crews)c.jobs=c.keep
+ // Authorized with the lift still taken: no interlock is passed, it waits at the end, then goes by itself.
+ assert(two(s,9,asked));t=s.stationTrain;s.liftOn=false;assert(!s.lamps.opAck||s.lamps.opAck==='on');s.liftOn=true;assert(run(s,60,s=>asked(t)||t.auth));if(!t.auth)assert(tap(s));s.liftOn=false
+ assert(run(s,90,s=>t.waiting));run(s,10);assert(!t.v&&t.auth&&t.phase==='station',s.inhibitsOf(t)+'');s.liftOn=true;assert(run(s,60,s=>t.phase==='lift'))
+ // A bar no longer proven takes it away, and it has to be asked for again.
+ assert(two(s,9,asked));t=s.stationTrain;assert(tap(s));const x=t.seats[7];x.cycled=false;run(s,.2);assert(!t.auth&&!t.enabled);assert.match(last(s),/AUTHORIZATION LOST/);assert(run(s,90,s=>t.waiting));run(s,5);assert(!t.v&&t.phase==='station')
+ x.cycled=true;run(s,.2);assert(!t.auth);assert(run(s,60,s=>asked(t)),'asked again');assert(!t.v);send(s)
+ // STATION STOP takes it away, the unload side's too; so do RIDE STOP and an E-stop.
  for(const stop of [s=>s.press('stationStop'),s=>s.boxPress('stationStop',true)]){
-  assert(two(s,5,t=>t.enabled));t=s.stationTrain;s.press('opAck');assert(stop(s));assert(!s.hold&&!t.enabled&&!s.stationOn);run(s,3);assert(s.platformTrains.every(t=>!t.v));s.boxPress('stationStop',false);s.release('opAck')
-  assert(s.press('stationStart'),last(s));assert(run(s,60,s=>t.enabled));send(s)
+  assert(two(s,9,asked));t=s.stationTrain;assert(tap(s));assert(stop(s));assert(!t.auth&&!t.enabled&&!s.stationOn);run(s,3);assert(s.platformTrains.every(t=>!t.v));s.boxPress('stationStop',false)
+  assert(s.press('stationStart'),last(s));assert(run(s,90,s=>asked(t)));send(s)
  }
- // ENABLE let go of while the dispatch is held: before the end of the platform the dispatch is gone,
- // between the platform and the lift the train stops, and it takes both again, ENABLE first.
- {
-  assert(two(s,2.3,t=>t.enabled));t=s.stationTrain;const c=s.crews.find(c=>c.action?.hold);assert(c&&s.box.enable);assert(!s.boxPress('enable',false),'only by whoever holds it')
-  assert(s.press('opAck'));assert(s.letGo(c));assert(!s.box.enable&&!t.enabled&&!s.hold);s.release('opAck');assert(run(s,30,s=>t.enabled),'held again');assert(s.press('opAck'))
-  assert(run(s,60,s=>t.phase==='launch'&&t.v>.4));assert(t.enabled&&s.box.enable&&s.enableLamp==='on');const jobs=s.crews.map(c=>c.jobs);for(const c of s.crews)c.jobs=c.jobs.filter(j=>j!=='enable')
-  s.letGo(s.crews.find(c=>c.action?.hold));assert(!s.hold);run(s,4);assert(!t.v&&t.phase==='launch','stopped before the lift');assert.equal(s.enableLamp,'flash')
-  s.release('opAck');assert(!s.press('opAck'));assert.match(last(s),/UNLOAD ENABLE/);s.release('opAck')
-  s.crews.forEach((c,i)=>c.jobs=jobs[i]);assert(run(s,40,s=>t.enabled));assert(!t.v);assert(s.press('opAck'));assert(run(s,30,s=>t.phase==='lift'));assert(!t.enabled&&!s.hold);s.release('opAck');assert(run(s,3,s=>!s.box.enable),'and off the button')
- }
- // E-STOP with the button held.
- assert(two(s,5,t=>t.enabled));t=s.stationTrain;s.press('opAck');s.press('estop');assert(!s.hold);run(s,3);assert(!t.v&&t.phase==='station')
+ // Stopped between the platform and the lift: it takes both again, for that train before any other.
+ assert(two(s,9,asked));t=s.stationTrain;assert(tap(s));assert(run(s,90,s=>t.phase==='launch'&&t.v>.4));s.press('stationStop');run(s,4)
+ assert(!t.v&&t.phase==='launch'&&t.s+half<T.chainStart+1.6&&!t.auth,'stopped before the lift');assert(s.history.some(h=>/STOPPED BEFORE THE LIFT/.test(h.message)));assert.equal(s.toSend,t)
+ assert(s.press('stationStart'));run(s,6);assert(!t.v);assert(run(s,60,s=>asked(t)));assert(tap(s)&&t.auth);assert(run(s,20,s=>t.phase==='lift'));assert(!t.auth&&s.trains.every(t=>!t.auth))
+ assert(two(s,9,asked));t=s.stationTrain;assert(tap(s));s.press('estop');assert(!t.auth);run(s,3);assert(!t.v&&t.phase==='station')
 }
-// ---- The unload side's box: ENABLE only with a proven front train, only for
-// that one; the crew works it once the thumbs are up, or the player does.
+// ---- The unload panel's DISPATCH ENABLE: only with a proven front train, only
+// for that one; the crew works it once the thumbs are up, at the panel, on foot.
 {
- const s=newShift({role:'operator',hour:13,...calm});assert(!s.boxPress('enable',true));s.press('stationStart');s.boxPress('enable',false);let n=0,far=0
- assert(run(s,400,s=>{const t=s.stationTrain;if(t&&!t.v&&s.stationOn&&s.ackReady(t))s.press('opAck');if(s.desk.opAck&&!s.hold)s.release('opAck')
+ const s=newShift({role:'operator',hour:13,...calm});assert(!s.boxPress('enable',true));s.press('stationStart');s.boxPress('enable',false);let n=0,far=0,late=0,first=null,leaps=0
+ const was=s.crews.map(c=>[c.x,c.z])
+ assert(run(s,500,s=>{const t=s.stationTrain;if(s.ackReady(t)&&s.trains.find(q=>q.enabled)&&s.crews.find(c=>c.action?.hold)?.action.t>2)s.press('opAck');s.release('opAck')
   for(const q of s.platformTrains)if(q.enabled){assert.equal(q,t,'only the front train');assert(s.proved(q)&&s.allClear(q))}
-  for(const c of s.crews)if(c.action?.kind==='panel'){n++;far=Math.max(far,Math.hypot(c.x-station.box.x,c.z-station.box.z));assert.equal(c.post,'unloadCheck')}
-  return s.dispatches>5}),s.inhibits+'');assert(n>50&&far<.75,'pressed at the box: '+[n,far])
- // Nobody presses it: the train stays, whatever the booth does.
+  s.crews.forEach((c,i)=>{if(Math.hypot(c.x-was[i][0],c.z-was[i][1])>.25)leaps++;was[i]=[c.x,c.z]})
+  for(const c of s.crews){if(c.action?.kind==='panel'){n++;far=Math.max(far,Math.hypot(c.x-station.box.x,c.z-station.box.z));assert.equal(c.post,'unloadCheck');if(c.action.t>.6&&!t?.auth&&t?.enabled)assert.equal(c.signal,'clear')}
+   // On the way there, or there, a moment after the own thumb.
+   if(c.post==='unloadCheck'){const due=t&&t.clear?.[c.i]&&!t.auth&&!t.enabled&&s.proved(t)&&s.stationOn&&s.liftOn&&!c.task;if(!due)first=null;else{first??=s.time;if(!c.path.length&&!c.action&&Math.hypot(c.x-station.box.spot.x,c.z-station.box.spot.z)>.3)late=Math.max(late,s.time-first)}}}
+  return s.dispatches>5}),s.inhibits+'');assert(n>50&&far<.75,'pressed at the panel: '+[n,far]);assert(late<2.4,'off to DISPATCH ENABLE right after the thumb: '+late);assert.equal(leaps,0,'on foot')
+ // Nobody holds it: the train stays, whatever the booth does; then the player presses it.
  for(const c of s.crews)c.jobs=c.jobs.filter(j=>j!=='enable')
- assert(run(s,200,s=>{const t=s.stationTrain;return t&&!t.enabled&&t.waiting&&s.proved(t)}));const t=s.stationTrain;assert(!s.press('opAck'));assert.match(last(s),/UNLOAD ENABLE/);s.release('opAck');assert.equal(s.enableLamp,'flash')
- assert(s.boxPress('enable',true));assert.equal(s.enableLamp,'on');assert(!s.boxPress('enable',true));s.boxPress('enable',false);assert.equal(s.enableLamp,'flash');assert(!s.press('opAck'),'a tap is not enough');s.release('opAck');assert(s.boxPress('enable',true));assert(s.press('opAck'));assert(run(s,30,s=>t.phase==='lift'))
+ assert(run(s,300,s=>{const t=s.stationTrain;return t&&!t.enabled&&!t.auth&&t.waiting&&s.proved(t)}));const t=s.stationTrain;assert(!s.press('opAck'));s.release('opAck');assert.equal(s.enableLamp,'flash')
+ assert(s.boxPress('enable',true));assert(!s.boxPress('enable',true));assert(s.press('opAck'));s.release('opAck');assert.equal(s.enableLamp,'on');assert(run(s,60,s=>t.phase==='lift'))
  // Still held down it does nothing for the next train.
- s.release('opAck');assert(run(s,200,s=>{const q=s.stationTrain;return q&&q.waiting&&s.proved(q)}));assert(s.box.enable&&!s.stationTrain.enabled);assert(!s.boxPress('enable',true));s.boxPress('enable',false);assert(s.boxPress('enable',true)&&s.stationTrain.enabled)
+ assert(run(s,300,s=>{const q=s.stationTrain;return q&&q.waiting&&s.proved(q)}));assert(s.box.enable&&!s.stationTrain.enabled&&!s.stationTrain.auth);assert(!s.boxPress('enable',true));s.boxPress('enable',false);assert(s.boxPress('enable',true)&&s.stationTrain.enabled)
 }
 {
  // The player as the unload attendant: lifts the bars, walks to the box, presses.
  const s=newShift({role:'attendant',post:'unload',attendants:2,hour:13,...calm}),me=s.crews[s.playerCrew];assert.equal(me.post,'unload');assert(!s.attendantAction('box','enable'),'out of reach')
  let sent=s.dispatches;assert(run(s,700,s=>{
-  if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled))s.letGo(me)
+  if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled&&!t.auth))s.letGo(me)
   if(me.action||me.path.length)return s.dispatches>=sent+4
   const q=s.openNext(me);if(q){const p=s.seatSpot(q.t,q.k,1);if(Math.hypot(me.x-p.x,me.z-p.z)>1)s.walk(me,p.x+.2,p.z);else s.attendantAction('open',q.k,q.t.id)}
   else if(s.enableReady(s.toSend)&&s.allClear(s.toSend)){if(!s.attendantAction('box','enable'))s.walk(me,station.box.spot.x,station.box.spot.z,0)}
@@ -180,7 +179,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm}),me=s.crews[s.playerCrew];assert.equal(me.post,'unloadCheck');assert(station.columns.some(x=>Math.abs(x-station.box.x)<.1&&x<station.booth.x0&&x>station.booth.x0-7)&&station.box.z>3,'on the column one back from the booth')
  const sent=s.dispatches;assert(run(s,700,s=>{
   if(s.dispatches>=sent+4)return true
-  if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled))s.letGo(me)
+  if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled&&!t.auth))s.letGo(me)
   if(me.action||me.path.length)return false
   if(s.enableReady(s.toSend)&&s.allClear(s.toSend)){if(!s.attendantAction('box','enable'))s.walk(me,station.box.spot.x,station.box.spot.z,0);return false}
   const q=s.checkNext(me);if(q){const p=s.seatSpot(q.t,q.k,1);if(Math.hypot(me.x-p.x,me.z-p.z)>1)s.walk(me,p.x+.2,p.z);else s.attendantAction('check',q.k,q.t.id);return false}
@@ -511,3 +510,100 @@ for(const [seed,crew] of [[3,4],[9,2]]){
  assert([...seen.values()].filter(q=>q[0]&&q[1]).length>150,'points that move '+[...seen.values()].filter(q=>q[0]&&q[1]).length)
 }
 console.log('Jersey Devil Coaster: all tests passed')
+// ---- The transfer table: dead straight and level from joint to joint and past
+// both, so it lies flush with the ride's track and with every storage lane.
+{
+ const {frame,table,sAt,onTable}=T
+ for(let x=table.x1-.2;x<=table.x0+.4;x+=.05){
+  const f=frame((sAt(x)+T.L)%T.L);assert(Math.abs(f.p[2])<.002&&Math.abs(f.p[1]-T.RAIL)<.002,'on the line at '+x+': '+f.p)
+  assert(Math.abs(Math.atan2(f.t[2],f.t[0]))<.0015&&Math.abs(f.t[1])<.0015&&Math.abs(f.u[2])<.0015,'no turn, no slope, no bank at '+x+': '+f.t)
+ }
+ assert(onTable-half+.3>table.x1&&onTable+half-.3<table.x0,'every wheel of a train on it');assert(table.lanes.length===4&&table.lanes.every((z,i)=>!i||z-table.lanes[i-1]>=2))
+ // The train waiting behind the front one at the platform stands clear of the joint.
+ const s=newShift({role:'operator',hour:13,...calm});for(const id of ['rideStart','liftStart','stationStart'])if(s.lamps[id]!=='on')s.press(id);assert(run(s,300,s=>s.platformTrains.length>1&&s.platformTrains.every(t=>!t.v)&&s.stationOn));assert(xAt(s.platformTrains[1].s)-half>table.x0+.2,'clear of the table joint: '+(xAt(s.platformTrains[1].s)-half))
+}
+// ---- Trains off and on again during the day: the booth's sign, nobody loads
+// it, once round empty, into its bay; and any number to start with.
+{
+ const s=newShift({role:'staff',hour:12,seed:4});assert(run(s,60,s=>s.dispatches>0));assert.equal(s.inService.length,4)
+ const t=s.trains[2];assert.equal(s.orderTrain(2),null);assert(s.signShown?.kind==='off'&&s.crews.some(c=>c.nodAt!=null),'arms crossed, and a hand up for seen');let boarded=0,was=new Set(t.seats.map(x=>x.p).filter(Boolean)),n=s.dispatches
+ assert(run(s,1500,s=>{if(!t.lastLoad)for(const x of t.seats)if(x.p?.state==='seated'&&!was.has(x.p))boarded++;else if(x.p)was.add(x.p);return t.stored}),'in its bay: '+s.tableTask);assert.equal(boarded,0,'nobody loads it');assert(t.seats.every(x=>!x.p)&&t.lane>0)
+ assert.equal(s.inService.length,3);n=s.dispatches;assert(run(s,400,s=>s.dispatches>=n+4),'three trains go on');assert.equal(s.trainNote==null||typeof s.trainNote,s.trainNote==null?true:'string')
+ // Told off and kept on after all; the last one has to stay.
+ assert.equal(s.orderTrain(0),null);run(s,2);assert.equal(s.orderTrain(0),null);assert.equal(s.trains[0].duty,'on');assert.equal(s.orderTrain(0),null);assert.equal(s.orderTrain(1),null);assert.match(s.orderTrain(3),/One train has to stay/)
+ assert(run(s,2600,s=>s.trains.filter(t=>t.stored).length===3),'three in their bays');n=s.dispatches;assert(run(s,500,s=>s.dispatches>=n+2),'one train alone')
+ // On again: an empty lap first.
+ assert.equal(s.orderTrain(2),null);assert(run(s,1500,s=>t.phase==='course'),'out on the course');assert(t.seats.every(x=>!x.p),'empty the first time');assert(run(s,900,s=>t.duty==='on'&&t.seats.some(x=>x.p?.state==='seated')),'and then loaded');assert(s.trainLog.length>5)
+}
+for(const n of [1,2,3]){
+ const s=newShift({role:'operator',hour:13,trains:n,...calm});assert.equal(s.inService.length,n);assert.equal(s.trains.filter(t=>t.stored).length,4-n);assert(new Set(s.trains.filter(t=>t.stored).map(t=>t.lane)).size===4-n)
+ const o=newShift({role:'staff',practice:'opening',trains:n,seed:3});assert(run(o,2400,s=>s.opened&&s.dispatches>2),'opens with '+n);assert.equal(o.inService.length,n);assert.equal(o.trains.filter(t=>t.stored).length,4-n)
+}
+// ---- Every lap bar that is pushed down clicks its way along the ratchet, also
+// on an empty seat, and ends in one thud.
+{
+ for(const crowd of [1,0]){
+  const s=newShift({role:'staff',hour:12,seed:5});if(!crowd)s.groupStep=()=>{};let closed=0,silent=0,empty=0;const open=new Map()
+  for(let i=0;i<30*500;i++){
+   s.events.length=0;const h=s.trains.map(t=>t.seats.map(x=>x.h));s.tick(1/30)
+   s.trains.forEach((t,a)=>t.seats.forEach((x,k)=>{const id=a+':'+k,clicks=s.events.filter(e=>e==='ratchet:'+id).length,home=s.events.filter(e=>e==='barHome:'+id).length;let q=open.get(id)
+    if(!q&&t.phase==='station'&&x.lock&&h[a][k]<.1&&x.h>h[a][k]){q={n:0,home:0,at:s.time,p:!!x.p};open.set(id,q)}
+    if(!q)return;q.n+=clicks;q.home+=home;if(s.time-q.at>3){open.delete(id);if(x.h<verify)return;closed++;if(!q.p)empty++;if(q.n<9||q.home<1)silent++}}))
+  }
+  assert(closed>60&&silent===0,[crowd,closed,silent]+'');if(!crowd)assert.equal(empty,closed)
+ }
+}
+// ---- The cabinets' doors: the PLC's any time, a 480 volt one only with its
+// disconnect OFF, one at a time, and nothing is switched on behind an open one.
+{
+ const s=newShift({role:'operator',hour:13,...calm});assert.equal(s.openCabinet,null)
+ assert.equal(s.cabinetDoor('plc'),null);assert.equal(s.openCabinet,'plc');assert(s.run||s.press('rideStart'),'the ride does not mind');assert.match(s.cabinetDoor('lift'),/interlocked/)
+ assert(s.throwSwitch('air',false));assert.equal(s.cabinetDoor('air',true),null);assert.equal(s.openCabinet,'air','the PLC door goes shut first')
+ assert(s.throwSwitch('air',true));assert.equal(s.openCabinet,null);assert.equal(s.cabinetDoor('plc',true),null);s.shutCabinet('plc');assert.equal(s.openCabinet,null)
+}
+// ---- What guests do that costs time (delays.js): each one on its own, and the
+// train goes out in the end.
+{
+ const {delays}=await import('./rides/jerseydevil/delays.js'),seated=(s,ok=()=>true)=>{let q=null;run(s,300,s=>{const t=s.platformTrains.at(-1),k=t?.seats.findIndex((x,k)=>x.p?.state==='seated'&&!Object.keys(x.checks).length&&x.lock&&ok(k))??-1;if(k<0)return false;q={t,k,x:t.seats[k],p:t.seats[k].p};return true});assert(q);return q}
+ const fresh=(role='staff')=>{const s=newShift({role,hour:13,...calm});assert(run(s,90,s=>s.dispatches>1));return s},sent=(s,t)=>assert(run(s,300,s=>t.phase==='lift'),'sent: '+s.inhibitsOf(t))
+ // Talked to at the seat for as long as it takes, then the check counts.
+ for(const kind of ['hair','legs','arms','ask','nervous']){
+  const s=fresh(),q=seated(s);q.p.issue={kind};const flees=delays[kind].flees;if(flees)delays[kind].flees=0;let talk=0
+  assert(run(s,120,s=>{if(s.crews.some(c=>c.action?.kind==='talk'&&c.action.k===q.k))talk+=dt;return Object.keys(q.x.checks).length>0}),kind);assert(talk>=delays[kind].talk[0]-.2,kind+' '+talk);assert(q.p.issue.done);sent(s,q.t);if(flees)delays[kind].flees=flees
+ }
+ {const s=fresh(),q=seated(s);q.p.issue={kind:'nervous'};const was=delays.nervous.flees;delays.nervous.flees=1;assert(run(s,200,s=>s.walkers.some(w=>w===q.p)),'some want off after all');delays.nervous.flees=was;sent(s,q.t)}
+ // A full pocket: open hand, station stopped, up, empty, down, fist. The guest stays on.
+ {
+  const s=fresh(),q=seated(s);q.p.issue={kind:'pocket'};q.p.stop=.77;q.x.h=Math.min(q.x.h,.77);let open=false,fist=false,stood=false,up=false
+  assert(run(s,200,s=>{open||=s.crews.some(c=>c.signal==='open');fist||=s.crews.some(c=>c.signal==='fist');stood||=!s.stationOn;up||=q.x.h<.05&&q.p.issue.found;return q.p.issue.done&&s.proved(q.t)}),'proven again');assert(open&&fist&&stood&&up,[open,fist,stood,up]+'');assert.equal(q.x.p,q.p);assert(q.x.h>=verify);sent(s,q.t);assert.equal(q.x.p,q.p)
+ }
+ // The phone out again after the check: the thumbs do not count any more; with
+ // the train authorized a STOP takes that away, and the procedure starts anew.
+ for(const authorized of [false,true]){
+  const s=fresh(),q=seated(s,k=>k<4);if(authorized)assert(run(s,200,s=>q.t.auth),s.inhibitsOf(q.t)+'');else assert(run(s,200,s=>s.checkers.every(c=>q.x.checks[c.i])))
+  q.p.issue={kind:'again',at:0};run(s,.1);assert(q.p.filming&&!s.allClear(q.t)&&!Object.keys(q.x.checks).length)
+  if(authorized){let arm=false;assert(run(s,12,s=>{arm||=s.crews.some(c=>c.signal==='stop');return !s.stationOn}));assert(arm&&!q.t.auth&&!q.t.enabled,'authorization gone')}
+  assert(run(s,90,s=>!q.p.filming&&s.allClear(q.t)),'phone away, thumbs up again');assert(run(s,60,s=>q.t.auth));sent(s,q.t)
+ }
+ {const s=fresh(),q=seated(s,k=>k<4);assert(run(s,200,s=>s.allClear(q.t)));q.p.issue={kind:'late',at:0};assert(run(s,120,s=>s.walkers.includes(q.p)),'wants off after all');sent(s,q.t);assert.equal(q.x.p,null)}
+ // Held up at the opening: nobody gets past, then the next free car.
+ {
+  const s=fresh();s.line.fast.length=0;const real=s.prepareGuest;let w=null;s.prepareGuest=function(g){real.call(this,g);if(!w){w=g;g.issue={kind:'row'}}};assert(run(s,30,s=>s.atGate));const n=s.walkers.filter(w=>w.state==='board').length
+  let t0=s.time,over=0;assert(run(s,60,s=>{over=Math.max(over,s.walkers.filter(q=>q.state==='board'&&q!==w).length);return !s.atGate}));assert(s.time-t0>=delays.row.gate[0]-.5&&over<=n);assert(run(s,60,s=>w.state==='seated'),'and gets a seat: '+w.state)
+ }
+ // Late to stand up, and back again for something forgotten.
+ {
+  const s=fresh();let a=null;assert(run(s,300,s=>{const t=s.platformTrains.find(t=>t.seats.some(x=>x.p?.state==='riding'&&x.lock));a=t?.seats.filter(x=>x.p?.state==='riding'&&x.lock).at(-1)?.p;return !!a}));a.issue={kind:'back'};let met=false,home=false
+  assert(run(s,120,s=>{met||=s.crews.some(c=>c.action?.kind==='talk'&&c.action.id===a.id);home||=a.state==='back';return home&&a.state==='leave'}),'sent home again: '+a.state);assert(met,'by an attendant');assert(run(s,120,s=>!s.walkers.includes(a)))
+ }
+ // Up the exit ramp, with a companion: the station stands for them to get on,
+ // and again to get off.
+ {
+  const s=fresh();s.rampGuests();const [a,b]=s.ramp.all;let still=true,arm=false,off=0;assert(run(s,400,s=>{arm||=s.crews.some(c=>c.signal==='stop');for(const w of [a,b])if(w.state==='seated'&&!w.ok){w.ok=true;still&&=!s.stationOn}return !s.ramp}),'both sit: '+s.ramp?.state);assert(arm&&still)
+  const t=s.trains.find(t=>t.seats.some(x=>x.p===a)),k=t.seats.findIndex(x=>x.p===a);assert.equal(t.seats[k+1].p,b);sent(s,t)
+  assert(run(s,400,s=>{for(const w of [a,b])if(s.walkers.includes(w)&&!w.out){w.out=true;off++;assert(t.v<.03,'the train stands')}return off===2}),'off again');sent(s,t);assert(s.holdupList.some(q=>/ramp/.test(q.text)))
+ }
+ // A normal day: later and earlier trains, and none that hangs.
+ const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:0,issueRate:1,seed:11});let n=s.dispatches,at=null;const gaps=[];run(s,3600,s=>{if(s.dispatches!==n){n=s.dispatches;if(at!=null)gaps.push(s.time-at);at=s.time}})
+ gaps.sort((a,b)=>a-b);assert(gaps.length>48&&gaps.at(-1)<200,'none hangs: '+gaps.at(-1));assert(gaps.at(-4)-gaps[4]>14,'they vary: '+[gaps[4],gaps.at(-4)])
+}

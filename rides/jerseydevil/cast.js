@@ -8,6 +8,8 @@ import {stairs,ramp} from './stairs.js'
 import {bodyOf,verify} from './guests.js'
 import {path as queuePath} from './queue.js'
 import {walk,strips} from './outside.js'
+import {climbPose} from './climb.js'
+import {climbs} from './platform.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
 import {cabinets,cabinetSpot,room} from './power.js'
 import {spots} from './outside.js'
@@ -79,6 +81,12 @@ export function makeCast({world,cam,post,panel,micTop,cabinet}){
   controlSpot:q=>panel.mount.localToWorld(spot.set((q.u-.5)*face.w*1000,(.5-q.v)*face.h*1000,26)),
   along:u=>.35+.45*u,
   phases:{home:['brakes','turn'],fast:['course','course2'],top:t=>t.phase==='lift'&&t.s>crestS-24,edge:t=>t.phase==='lift'&&t.s>crestS-half},
+  // On and off a car: up from the load side, down to the unload side.
+  climb:(f,p,q)=>{
+   const off=p.outT>0,u=off?1-p.outT/climbs.out:p.state==='seated'?p.sitT/climbs.in:1;if(!(u<1))return false
+   // Whoever came up the exit ramp gets in from the unload side.
+   climbPose(f,{...q,u,side:off||p.ramp?-1:1,turn:off||!p.ramp?-.67:.67,id:p.id});return true
+  },
   bar:{length:barLength,hook,tip:tipAt},button:(_,id)=>buttonAt(id),inRow:()=>false,rowHeading:p=>p.heading,socketIn:()=>V()
  },{world,cam,post,panel})
 }

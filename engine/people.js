@@ -690,6 +690,11 @@ export function gaze(t,id,{range=.6,rest=0,down=0}={}){
 // stride, v is the speed in m/s (both on the ground).
 export function gaitPose(person,d,v,extra={}){
  person.hold(null)
+ const {legs,arms,hips,amp,mid,c}=gait(person,d,v)
+ person.pose({hips,pitch:.03*amp,yaw:-.075*amp*c,twist:.2*amp*c,sway:.018*Math.cos(mid),roll:.02*amp*Math.cos(mid),lean:.03+.03*amp+(extra.lean||0),
+  look:(extra.look||0),nod:extra.nod||0,blink:extra.blink||0,legs,arms:{...arms,...extra.arms}})
+}
+function gait(person,d,v){
  const k=person.root.scale.y||1,s=person.height/1.75,sp=Math.min(2.4,v/k/s),C=s*(.52+.62*Math.min(1.75,sp)),amp=Math.min(1,sp/1.1)
  const u0=person.gait=((person.gait??noise(person.variant,3))+d/k/C)%1
  const share=.62,front=share*C*.44,back=-share*C*.56,ball=.13*s
@@ -712,8 +717,7 @@ export function gaitPose(person,d,v,extra={}){
  }
  const mid=2*Math.PI*(u0-.31),c=Math.cos(2*Math.PI*u0),hips=person.rest[0].clone()
  hips.y+=s*(-.034*amp-.008+.014*amp*Math.cos(2*mid));hips.x+=.022*Math.cos(mid);hips.z+=.01
- person.pose({hips,pitch:.03*amp,yaw:-.075*amp*c,twist:.2*amp*c,sway:.018*Math.cos(mid),roll:.02*amp*Math.cos(mid),lean:.03+.03*amp+(extra.lean||0),
-  look:(extra.look||0),nod:extra.nod||0,blink:extra.blink||0,legs,arms:{...arms,...extra.arms}})
+ return {legs,arms,hips,amp,mid,c}
 }
 // Small steps to any side with the hips level, dx and dz meters since the last
 // picture in the figure's own axes: each shoe stands still on the floor while
@@ -788,7 +792,8 @@ export function lookFor(id,p){
 //  release  a raised fist opening and closing
 //  stop     both arms crossed overhead
 // p.tread: how far each shoe is from its place, [x, up, z], while they walk
-// along beside something that rolls (tread below).
+// along beside something that rolls (tread below). p.gait {d,v}: walking on
+// meanwhile, d and v as gaitPose's, the arms free for the rest.
 export function crewPose(person,p,t){
  const {reach=0,swing=0,stride=0,sideways=0,signal='',signalT=1}=p
  const s=person.height/1.75,side={L:1,R:-1},atSeat=p.seat>=0
@@ -807,8 +812,8 @@ export function crewPose(person,p,t){
   const pad=person.padOf(press),from=person.rest[press==='L'?6:13],arm=person.len['upperarm.'+press]+person.len['forearm.'+press]
   into=Math.max(0,Math.min(.3,(Math.hypot(p.pressAt.x-from.x-side[press]*pad.along*.8,p.pressAt.y-from.y,p.pressAt.z-from.z-.05)-pad.out-arm*.93)/.42))
  }
- const pitch=((atSeat?.12:.23)+.45*bend)*reach+into
- const hips=person.rest[0].clone()
+ const pitch=((atSeat?.12:.23)+.45*bend)*reach+into,go=p.gait&&gait(person,p.gait.d,p.gait.v)
+ const hips=go?go.hips:person.rest[0].clone()
  hips.y-=.012*Math.abs(swing)+(.05+.06*belt+.03*bend)*reach;hips.z-=(.065+.1*bend)*reach
  const legs={},arms={},shoulderY=person.rest[6].y
  for(const k of ['L','R']){
@@ -816,11 +821,11 @@ export function crewPose(person,p,t){
   // Standing, both shoes stay flat on the floor whatever the hips do, one
   // half a step ahead when leaning to a seat.
   const r=person.at('foot.'+k)
-  const go=p.tread?.[k]
-  legs[k]=!stride?{foot:V(d*(.1*s+.02+.025*reach)+(go?go[0]:0),r.y+(go?go[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(go?go[2]:0)),knee:V(d*.14,0,1),sole:[0,d*.15]}:
+  const on=p.tread?.[k]
+  legs[k]=go?go.legs[k]:!stride?{foot:V(d*(.1*s+.02+.025*reach)+(on?on[0]:0),r.y+(on?on[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(on?on[2]:0)),knee:V(d*.14,0,1),sole:[0,d*.15]}:
    {thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
   const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
-  arms[k]={swing:-.16*d*swing*stride,out:.02}
+  arms[k]=go?go.arms[k]:{swing:-.16*d*swing*stride,out:.02}
   if(reach>0){
    // The left hand steadies the padded crossbar. The right drops to the
    // belt and pulls the webbing towards the checker on the second tug.

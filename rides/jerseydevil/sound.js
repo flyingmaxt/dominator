@@ -8,12 +8,13 @@
 // brake and the brakes at the end, a train rolling in. The first drop from the
 // seat too. What the videos do not have is synthesized: the station's beeper
 // and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a lap bar's ratchet go, its
-// teeth as the crew brings it down, the crew's hands on a bar, the tires' motors, the chain when no
+// teeth as the crew brings it down (ratchet.js), the crew's hands on a bar, the tires' motors, the chain when no
 // train is on it, the transfer table.
 import {toSpeakers} from '../../engine/limiter.js'
 import {bay,at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
-import {station} from './platform.js'
+import {station,seatX} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
+import {clickKinds,clickWave,homeWave} from './ratchet.js'
 import {points as lockPoints} from './lockout.js'
 import {room as plant} from './power.js'
 import {lockSound} from '../../engine/lockout.js'
@@ -33,6 +34,7 @@ const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
  let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,pump=null,fan=null,thumpAt=0,done={},beeps=-1
+ const ticks=new Map()
  const loops={},buffers={},playing=new Set()
  function start(){
   if(ctx){ctx.resume();return}
@@ -46,7 +48,7 @@ export function soundscape(){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
    ctx.decodeAudioData(data.buffer).then(buf=>{if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
   }
-  for(const [name,wave] of [['beep',beepWave],['horn',hornWave]]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
+  for(const [name,wave] of [['beep',beepWave],['horn',hornWave],['barHome',homeWave],...Array.from({length:clickKinds},(_,i)=>['click'+i,sr=>clickWave(sr,i)])]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
   // Drive tires: gear motors under the platform and along the brakes.
   {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
   // The chain in its trough while nothing hangs on it.
@@ -88,6 +90,12 @@ export function soundscape(){
   const q=c.where();o.g.gain.value=vol*near(q,ref);if(o.p)o.p.pan.value=side(q)
   src.connect(o.g);src.onended=()=>playing.delete(c);src.start(ctx.currentTime,offset);playing.add(c)
  }
+ // One short sample from a point, any number at once.
+ function hit(name,vol,q,rate=1,at=0){
+  const buf=buffers[name];if(!buf||vol<.004)return
+  const src=ctx.createBufferSource(),o=out();src.buffer=buf;src.playbackRate.value=rate;o.g.gain.value=vol;if(o.p)o.p.pan.value=side(q)
+  src.connect(o.g);src.start(ctx.currentTime+at)
+ }
  function stop(c,tc=.05){if(!playing.delete(c))return;c.g.gain.cancelScheduledValues(ctx.currentTime);ease(c.g.gain,0,tc);c.src.stop(ctx.currentTime+tc*5)}
  function burst({freq=1200,q=1.2,dur=.25,vol=.4,type='bandpass',attack=.004,at=0}){
   const when=ctx.currentTime+at,src=ctx.createBufferSource();src.buffer=noise
@@ -112,7 +120,7 @@ export function soundscape(){
  }
  const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.4,attack:.008,vol:.45*v,at});burst({freq:300,q:1,dur:.09,vol:.28*v,at})}
  function oneShots(s,events){
-  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase));let teeth=0
+  const find=(...ph)=>s.trains.find(t=>ph.includes(t.phase))
   // Out on the track, where whoever has the release bar stands.
   const by=s.lever.by!=null?s.who(s.lever.by):null,out=by&&s.evac&&s.outThere(by)?{x:by.x,y:(by.y??P)+.6,z:by.z}:null
   for(const e of events){
@@ -125,7 +133,14 @@ export function soundscape(){
    // The contacts at the platform's rear end let one bar's ratchet go; its pawls
    // fall back in when the screen locks it; its teeth while a bar comes down.
    if(e==='unlock'||e==='latch'){const v=near(out??{x:e==='latch'?0:-13.5,y:P+.3,z:.3},8);burst({freq:1500,q:2.2,dur:.03,vol:.3*v});burst({freq:620,q:1.6,dur:.05,vol:.24*v,at:.012})}
-   if(e==='ratchet'&&teeth++<4){const v=near(out??{x:-4,y:P+1,z:.2},7);burst({freq:2000+Math.random()*600,q:4.5,dur:.017,vol:.24*v,at:Math.random()*.03});burst({freq:820,q:2,dur:.024,vol:.13*v})}
+   if(e.startsWith('ratchet:')||e.startsWith('barHome:')){
+    const [what,n,k]=e.split(':'),t=s.trains[n],q=t.phase==='station'?{x:seatX(t,+k),y:P+.95,z:.15}:point(carS(t.s)[k]),key=n+':'+k
+    if(what==='barHome'){hit('barHome',.6*near(q,11),q,.95+.1*Math.random(),.03);continue}
+    // One by one, not a buzz: those that would run into the last are left out.
+    const now=ctx.currentTime,at=Math.max(now,(ticks.get(key)??0)+.036);if(at>now+.02)continue
+    ticks.set(key,at)
+    hit('click'+Math.floor(Math.random()*clickKinds),(.72+.2*Math.random())*near(q,11),q,.95+.12*Math.min(1,t.seats[k].h),at-now)
+   }
    // The release bar: steel off its hooks or back on them.
    if(e==='barTake'){const v=near({x:-3.6,y:P+.8,z:3},8);for(const [at,f] of [[0,1],[.05,.8],[.16,1.15]]){tone({freq:1240*f,dur:.16,vol:.07*v,at});tone({freq:2870*f,dur:.09,vol:.05*v,at});burst({freq:2400,q:2,dur:.03,vol:.2*v,at})}}
    // An attendant's hands: a bar pushed and pulled, or swung up.
@@ -133,6 +148,12 @@ export function soundscape(){
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
    if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
+   // A cabinet's door: the swing handle turns its three-point latch out, the
+   // sheet steel gives; shut again on its gasket, then the latch.
+   if(e==='cabinetOpen'||e==='cabinetShut'){
+    const v=near(roomAt,4),shut=e==='cabinetShut',latch=at=>{burst({freq:1900,q:3,dur:.03,vol:.3*v,at});tone({freq:310,dur:.07,vol:.16*v,type:'triangle',at:at+.02});burst({freq:900,q:1.6,dur:.05,vol:.34*v,at:at+.09})}
+    if(shut){burst({freq:150,q:.8,dur:.16,vol:.7*v,at:.62});tone({freq:88,dur:.22,vol:.4*v,type:'triangle',at:.62});latch(.8)}else{latch(0);burst({freq:240,q:.8,dur:.12,vol:.35*v,at:.2});burst({freq:3100,q:9,dur:.3,attack:.12,vol:.035*v,at:.45})}
+   }
    if(e.startsWith('lockout:')){const [,what,where='booth']=e.split(':');lockSound(what,near(lockPoints[where][what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
    // The contactors in the power room.

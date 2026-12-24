@@ -167,7 +167,7 @@ export function trackwork(world,st){
  }
  // ---- Walkways to a rider's right: black sheets on cantilevers, a handrail,
  // cabinets hung on its outside.
- const decks=[[600.6,628.2],[837.6,T0-.05],[T0+.05,T1-.05]]
+ const decks=[[600.6,628.2],[837.6,T0-.012],[T0+.012,T1-.012]]
  for(const [a,b] of decks){
   const parent=a>T0&&a<T1?sled:root,sm=parent===sled?onSled:small,m=root===parent?small:onSled;void m
   parent.add(ribbon(a,b,s=>offs(s,walk.top,walk.in),s=>offs(s,walk.top,walk.out),sheetM,{step:1.1,across:1.175,along:2.4}))

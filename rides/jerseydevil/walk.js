@@ -13,7 +13,7 @@ import {station,levelAt} from './platform.js'
 import {P,carS,wrap,at} from './track.js'
 import {strips,stripLevel,tableLane} from './outside.js'
 import {stairs,pad} from './stairs.js'
-import {room} from './power.js'
+import {room,leaf,turned} from './power.js'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o}),crew=stairs.crew.flights[0]
 const b=station.booth,rail=station.rail,[chest,chest2]=station.chests,L0=station.landing,line=station.line,[g0,g1]=line.queue
 const list=[
@@ -37,8 +37,8 @@ const list=[
  // The crew's stairs at the rear and the pad at their foot.
  box(stairs.crew.foot[0]-.2,-14.7,crew.z-.4,crew.z+.4),box(pad.x0+.3,crew.x-.25,pad.z0+.3,pad.z1-.3),box(crew.x-.4,pad.x1-.1,pad.z0+.3,crew.z-crew.w/2-.32),
  // The power room: its doorway, the aisle in front of the cabinets, round the
- // column of the roof that stands in it, clear of the compressor's end.
- ...[[room.wall-.3,room.x0+.3,room.door.z0+.24,room.door.z1-.24],[room.x0+.24,room.x1-.24,-4.42,-3.44],[room.x0+.24,-14.24,room.z0+.24,-4.3],[-13.56,room.x1-.24,room.z0+.24,-4.3]].map(q=>box(...q,{level:()=>room.floor}))
+ // column of the roof that stands in it, past the shelf up to the compressor.
+ ...[[room.wall-.3,room.x0+.3,room.door.z0+.24,room.door.z1-.24],[room.x0+.24,room.x1-.24,-4.42,-3.44],[room.x0+.24,-14.24,room.z0+.24,-4.3],[-13.56,-12.2,room.z0+.24,-4.3],[-12.3,-11.05,-4.62,-4.3]].map(q=>box(...q,{level:()=>room.floor}))
 ]
 const closed='Trains can run out there. RIDE STOP first, then RIDE MODE off AUTO, or the EMERGENCY STOP in.'
 const outer=strips.map(q=>{const X=q.pts.map(p=>p[0]),Z=q.pts.map(p=>p[2]);return {...box(Math.min(...X)-.3,Math.max(...X)+.3,Math.min(...Z)-.3,Math.max(...Z)+.3),level:(x,z)=>stripLevel(q,x,z)}})
@@ -54,6 +54,9 @@ const body=.19,side=.4
 const inCar=(list,x,z)=>list.reduce((d,c)=>Math.max(d,Math.min(CAR/2+body-Math.abs(x-c.x)+(c.first&&x>c.x?.75:0),side+body-Math.abs(z-c.z))),0)
 const within=(a,x,z)=>x>=a.x0-1e-9&&x<=a.x1+1e-9&&z>=a.z0-1e-9&&z<=a.z1+1e-9&&(!a.level||a.level(x,z)!=null)
 const height=(a,x,z)=>a.level?a.level(x,z):levelAt(x,z)
+// A cabinet's door that stands open in the power room.
+const leafOf=s=>s.openCabinet?leaf(s.openCabinet).map(turned):null
+const atLeaf=([a,b],x,z)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)}
 // What one stands on at x, z; the power room lies under the platform, so there
 // near a height y.
 export function footing(s,x,z,y=P){const l=areas(s).filter(a=>within(a,x,z)).map(a=>height(a,x,z));return l.length?l.reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a):null}
@@ -61,10 +64,11 @@ export function footing(s,x,z,y=P){const l=areas(s).filter(a=>within(a,x,z)).map
 // the way, or past it when the way is within reach. Returns why not, if a
 // closed area is what stopped it.
 export function step(s,me,dx,dz,others=[]){
- const list=areas(s),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)),inside=here.length>0&&here.every(a=>a.no),train=y>P-.6?cars(s):[],deep=inCar(train,me.x,me.z)
+ const list=areas(s),y=me.y??P,here=list.filter(a=>within(a,me.x,me.z)),inside=here.length>0&&here.every(a=>a.no),train=y>P-.6?cars(s):[],deep=inCar(train,me.x,me.z),door=y<1?leafOf(s):null,near=door?atLeaf(door,me.x,me.z):0
  let why=null
  const floor=(x,z)=>{
   const c=inCar(train,x,z);if(c>1e-9&&c>=deep)return null
+  if(door){const d=atLeaf(door,x,z);if(d<body&&d<=near)return null}
   const hits=list.filter(a=>within(a,x,z)),ok=hits.filter(a=>!a.no||inside);if(!ok.length){why??=hits.find(a=>a.no)?.no??null;return null}
   return ok.map(a=>height(a,x,z)).find(h=>Math.abs(h-y)<.5)??null
  }

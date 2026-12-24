@@ -70,7 +70,7 @@ export const zones={
  station:[sAt(-15.2),sAt(18.2)],lift:[sAt(18.2),crestS+half],course:[crestS+half,603],
  block:[603,625.8],course2:[625.8,837.5],brakes:[837.5,865.8],prestation:[865.8,L+sAt(-15.2)]
 }
-export const gap=3.8                    // kept between two trains on the station tires
+export const gap=3.4                    // kept between two trains on the station tires
 export const blocks=[
  {id:'station',name:'Station',from:zones.station[0],to:zones.station[1]},
  {id:'lift',name:'Lift',from:zones.lift[0],to:zones.lift[1]},
