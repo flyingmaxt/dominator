@@ -14,6 +14,8 @@ import {toSpeakers} from '../../engine/limiter.js'
 import {at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
+import {points as lockPoints} from './lockout.js'
+import {lockSound} from '../../engine/lockout.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import roar from './audio/roar.mp3'
@@ -126,6 +128,7 @@ export function soundscape(){
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.24*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.17*v,at:.26})}
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
+   if(e.startsWith('lockout:')){const what=e.split(':')[1];lockSound(what,near(lockPoints.booth[what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
    // The contactors in the cabinet under the booth.
    if(e==='rideStart'){const v=near({x:4.6,y:.8,z:-3},9);for(const [t,k] of [[0,1],[.16,.8]]){burst({freq:900,q:1.6,dur:.05,vol:.4*v*k,at:t});tone({freq:115,dur:.12,vol:.26*v*k,type:'triangle',at:t})}}

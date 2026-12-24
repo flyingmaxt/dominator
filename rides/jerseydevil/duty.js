@@ -68,7 +68,7 @@ export const dutyMethods={
   }
   if(id==='up'){this.reportedDown=false;radio(this,'Booth','Jersey Devil to Park Ops: we are open again.');radio(this,'Park Ops','Jersey Devil open, thank you.');return true}
   const f=this.activeFaults.find(f=>f.needsTech)
-  radio(this,'Maintenance','Jersey Devil, '+(f.key&&f.fixAt==null&&f.here&&this.desk.prosafe?'I need the PROSAFE KEY before I can start.':f.verdict&&f.fixAt==null?'nothing happens before your riders are off that train and your crew is off the track.':f.fixAt==null?'give me a moment to look at it.':'about '+Math.max(5,Math.ceil((f.fixAt-this.time)/5)*5)+' seconds.'));return true
+  radio(this,'Maintenance','Jersey Devil, '+(f.key&&f.fixAt==null&&f.here&&this.desk.prosafe?'I need the PROSAFE KEY before I can start: turn it OFF and I take it.':f.verdict&&f.fixAt==null?'nothing happens before your riders are off that train and your crew is off the track.':f.fixAt==null?'give me a moment to look at it.':'about '+Math.max(5,Math.ceil((f.fixAt-this.time)/5)*5)+' seconds.'));return true
  },
  // The panel is in reach from the operator's spot.
  standFor(){return Math.hypot(this.op.x-station.console.x,this.op.z-station.console.z)<.5},

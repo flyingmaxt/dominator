@@ -9,8 +9,8 @@
 // platform's rear end, or down the spiral stairs at the block brake. Who
 // approves it, who does what, the words and all the timing are estimates, laid
 // out like the evacuation on Iron Menace: maintenance has a look first, Park
-// Ops approves, the PROSAFE KEY is out of the panel the whole time, and the
-// head count goes to Park Ops before maintenance starts on the repair.
+// Ops approves, the PROSAFE KEY is OFF and with maintenance the whole time, the
+// operator's padlock is on the LOCKOUT (lockout.js), and the head count goes to Park Ops before maintenance starts on the repair.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,P,carS} from './track.js'
@@ -58,7 +58,7 @@ export const evacMethods={
  // it once nobody sits on the train and the crew is off the track.
  majorStep(f){
   if(!f.here||this.desk.prosafe||this.trains.some(t=>Math.abs(t.v)>.05))return
-  if(!this.keyAway){this.keyAway=true;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
+  if(!this.keyAway){this.keyAway=true;this.event('keyOut');feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
   f.lookAt??=this.time+9
   if(this.time<f.lookAt||f.fixAt!=null)return
   const t=this.trains[f.train]
@@ -75,7 +75,7 @@ export const evacMethods={
   return true
  },
  // What is still in the way of letting a bar go, in words, or null.
- get evacBlock(){const e=this.evac;return !e?'Nobody has to be walked off.':!e.ok?'Wait for Park Ops to approve the evacuation.':this.desk.prosafe?'The PROSAFE KEY is still in the panel: the ride has power.':null},
+ get evacBlock(){const e=this.evac;return !e?'Nobody has to be walked off.':!e.ok?'Wait for Park Ops to approve the evacuation.':this.desk.prosafe?'The PROSAFE KEY is still ON: the ride has power.':!this.lockedOut()?'The ride is not locked out yet: LOCKOUT OFF, the hasp through it, the operator\'s padlock on the hasp.':null},
  // The next car: the front first.
  get evacNext(){const e=this.evac,k=e?e.cars.findIndex(c=>c!=='off'):-1;return k<0?null:k},
  // Where whoever has the bar stands for car k, as a place along the track.
@@ -252,6 +252,7 @@ export const evacMethods={
    this.askEvac();ai.wait=2;return true
   }
   if(e.clear)return false
+  if(this.lockWanted&&!this.lockedOut()){ai.lockGoal=true;return true}
   // Whoever sits on a train at the platform just walks out.
   const t=this.platformTrains.find(t=>!t.v&&t.seats.some(x=>x.p&&!x.p.off));if(t){this.screenSeat(t.id,'all','release');ai.wait=1.5;return true}
   const up=this.platformTrains.find(t=>t.seats.some(x=>x.released)&&!t.seats.some(x=>x.p||x.released&&x.h>.3));if(up){this.screenSeat(up.id,'all','lock');ai.wait=1;return true}
@@ -266,10 +267,12 @@ export const evacMethods={
    ['told','Tell the riders what happens next (microphone)',e?e.told||this.evacTold>f?.callAt:this.evacTold>f?.callAt],
    ['ask','Park Ops approves the evacuation (phone)',!!e?.ok],
    ['station','Nobody left on the trains at the platform',!this.platformTrains.some(t=>t.seats.some(x=>x.p))],
+   ['lock','LOCKOUT off: hasp, own padlock, key in the pocket',!!e&&(e.counted||this.lockedOut())],
    ['bar','Release bar off its hooks and out to the front car',!!e&&(e.counted||this.lever.by!=null&&(this.lever.work!=null||e.cars.includes('out')||e.file.length>0))],
    ['cars',e?'Riders off, front car first: '+(e.n-this.riding(t))+' of '+e.n:'Riders off, front car first',!!e&&!this.riding(t)&&gone===CARS],
    ['count',e?'Head count '+e.out+' of '+e.n+' to Park Ops (phone)':'Head count to Park Ops',!!e?.counted],
    ['back','Crew off the track, release bar back on its hooks',!!e?.clear&&this.lever.by==null],
+   ['unlock','Own padlock and hasp off, LOCKOUT back ON',!!e?.clear&&this.lockRest('booth')],
    ['fix','Maintenance repairs it and brings the key back',!!e?.clear&&!f?.needsTech]
   ]
   return list.map(([id,text,done])=>({id,text,done:!!done}))

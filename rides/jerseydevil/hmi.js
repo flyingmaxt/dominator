@@ -129,12 +129,12 @@ export function drawHMI(g,W,H,s,view){
   const k=Math.max(1,ways.findIndex(w=>w>=q.table.z-1e-6)),f=k-1+(q.table.z-ways[k-1])/(ways[k]-ways[k-1]),y=z(f),on=s.tableTrain;g.strokeStyle=q.table.locked?'#0b8a1a':'#c98a00';g.lineWidth=11;g.beginPath();g.moveTo(74,y);g.lineTo(228,y);g.stroke();text('TABLE',150,y+20,12,ink)
   g.fillStyle='#b3141c';if(on)g.fillRect(80,y-9,142,9);for(const n of [1,2,3,4])if(q.stored[n-1])g.fillRect(270,z(n)-9,142,9)
   const home=q.table.locked?q.table.at===0?'HOME · LOCKED':'BAY '+q.table.at+' · LOCKED':'MOVING';bevel(500,326,290,26,q.table.locked?green:yellow);text('TABLE '+home,645,339.5,14,ink)
-  const why=s.tableBlock;bevel(24,330,456,30,why?red:green);text(why||'TRANSFER ACTIVE',252,345.5,15,why?'#fff':ink);text('PROSAFE KEY '+(q.prosafe?'IN':'OUT'),24,392,14,q.prosafe?'#6dff7c':'#ff8d80','left');text('MODE  '+q.mode.toUpperCase(),24,430,15,'#fff','left')
+  const why=s.tableBlock;bevel(24,330,456,30,why?red:green);text(why||'TRANSFER ACTIVE',252,345.5,15,why?'#fff':ink);text('PROSAFE KEY '+(q.prosafe?'ON':'OFF'),24,392,14,q.prosafe?'#6dff7c':'#ff8d80','left');text('MODE  '+q.mode.toUpperCase(),24,430,15,'#fff','left')
   return
  }
  if(page===5){
   const line=(i,n,v,ok=true)=>{const x=i<8?40:430,y=84+(i%8)*36;text(n,x,y,14,'#cfe0ff','left');bevel(x+196,y-13,150,26,'#0d1420','#000','#3a4a60');text(v,x+271,y+.5,14,ok?'#7dff8c':'#ff7a6c')}
-  line(0,'RIDE',q.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',q.run);line(1,'LIFT CHAIN',(q.chain/.3048).toFixed(1)+' FT/S',q.lift);line(2,'LIFT DRIVE',s.liftFault?'FAULT':'OK',!s.liftFault);line(3,'STATION TIRES',q.station?'RUNNING':'STOPPED',q.station);line(4,'AIR PRESSURE',Math.round(q.air)+' PSI',q.air>=95);line(5,'WIND',Math.round(q.wind)+' MPH',q.wind<30);line(6,'TRANSFER TABLE',q.table.locked?q.table.at?'BAY '+q.table.at:'HOME':'MOVING',q.table.locked&&!q.table.at);line(7,'PROSAFE KEY',q.prosafe?'IN':'OUT',q.prosafe)
+  line(0,'RIDE',q.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',q.run);line(1,'LIFT CHAIN',(q.chain/.3048).toFixed(1)+' FT/S',q.lift);line(2,'LIFT DRIVE',s.liftFault?'FAULT':'OK',!s.liftFault);line(3,'STATION TIRES',q.station?'RUNNING':'STOPPED',q.station);line(4,'AIR PRESSURE',Math.round(q.air)+' PSI',q.air>=95);line(5,'WIND',Math.round(q.wind)+' MPH',q.wind<30);line(6,'TRANSFER TABLE',q.table.locked?q.table.at?'BAY '+q.table.at:'HOME':'MOVING',q.table.locked&&!q.table.at);line(7,'PROSAFE KEY',q.prosafe?'ON':'OFF',q.prosafe)
   Object.entries(labels).forEach(([id,[n]],i)=>line(8+i,n.toUpperCase(),q.blocks[id]?'OCCUPIED':'CLEAR'));line(15,'LAST COURSE TIME',(q.lastCourse??0).toFixed(2)+' SEC')
   return
  }

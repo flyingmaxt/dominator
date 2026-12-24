@@ -6,7 +6,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {hardwareSet,light,frame} from '../iron-menace/hardware.js'
-import {face as size,plate,small,controls,screen as pv,buzzer,logos,plugs,angles,lamps} from './desk.js'
+import {face as size,plate,small,controls,keyDrop,screen as pv,buzzer,logos,plugs,angles,lamps} from './desk.js'
 import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
 import {drawSign} from './grounds.js'
 
@@ -71,8 +71,8 @@ function printed(k){
    if(c.marks?.length===3){put(c.marks[1],X(c.u),y+14.6*k,5.2);put(c.marks[0],x+13*k,y+20*k,5.2,24*k);put(c.marks[2],x+pw-14*k,y+20*k,5.2,26*k)}
    if(c.kind==='trapped'||c.kind==='lockout'){
     const s=c.kind==='trapped'?[54,52]:[46,47],a=X(c.u)-s[0]/2*k,b=Y(c.v)+4.6*k-s[1]/2*k;g.fillStyle=c.kind==='trapped'?'#f2d02a':'#f0a51c';g.fillRect(a,b,s[0]*k,s[1]*k);g.strokeStyle='#15110a';g.lineWidth=.5*k;g.strokeRect(a,b,s[0]*k,s[1]*k)
-    if(c.kind==='trapped'){g.fillStyle=ink;g.beginPath();const z=(px,py)=>[a+px*k,b+py*k];[[6,4],[3,13],[6.4,12],[4.6,19],[9.6,10],[6.4,10.6],[8.4,4]].forEach((q,i)=>g[i?'lineTo':'moveTo'](...z(...q)));g.fill();g.font='bold '+3.8*k+'px '+wide;g.fillText('OFF',a+22*k,b+4.4*k);g.font='bold '+3.6*k+'px '+wide;g.fillText('Allen-Bradley  ProSafe',a+30*k,b+44*k,40*k);g.beginPath();g.arc(a+6.4*k,b+44*k,2.6*k,0,7);g.fill();g.font=2.4*k+'px Arial';g.fillText('www.ab.com',a+22*k,b+48.6*k);g.fillText('CE',a+42*k,b+48.6*k)}
-    else{g.fillStyle=ink;g.font='bold '+4.4*k+'px '+wide;g.fillText('0',X(c.u),b+3.4*k);g.fillText('I',a+s[0]*k-3*k,Y(c.v)+4.6*k)}
+    if(c.kind==='trapped'){g.fillStyle=ink;g.beginPath();const z=(px,py)=>[a+px*k,b+py*k];[[6,4],[3,13],[6.4,12],[4.6,19],[9.6,10],[6.4,10.6],[8.4,4]].forEach((q,i)=>g[i?'lineTo':'moveTo'](...z(...q)));g.fill();g.font='bold '+3.8*k+'px '+wide;g.fillText('OFF',a+22*k,b+4.4*k);g.font='bold '+5.4*k+'px '+wide;g.fillText('I',a+s[0]*k-4*k,Y(c.v)+4.6*k);g.beginPath();g.arc(a+34*k,b+3.6*k,1.7*k,0,7);g.moveTo(a+35.7*k,b+3.6*k);g.lineTo(a+41*k,b+3.6*k);g.moveTo(a+39.6*k,b+3.6*k);g.lineTo(a+39.6*k,b+5.4*k);g.strokeStyle=ink;g.lineWidth=.8*k;g.stroke();g.font='bold '+3.6*k+'px '+wide;g.fillText('Allen-Bradley  ProSafe',a+30*k,b+44*k,40*k);g.beginPath();g.arc(a+6.4*k,b+44*k,2.6*k,0,7);g.fill();g.font=2.4*k+'px Arial';g.fillText('www.ab.com',a+22*k,b+48.6*k);g.fillText('CE',a+42*k,b+48.6*k)}
+    else{g.fillStyle=ink;g.font='bold '+4.4*k+'px '+wide;g.fillText('I ON',X(c.u),b+3.4*k);g.save();g.translate(a+2.6*k,Y(c.v)+4.6*k);g.rotate(-Math.PI/2);g.fillText('0 OFF',0,0);g.restore()}
    }
    const r=26*k,cy=Y(c.v)+drop*k,s=g.createRadialGradient(X(c.u),cy,r*.45,X(c.u)+.8*k,cy+1.6*k,r);s.addColorStop(0,'#00000098');s.addColorStop(.55,'#00000038');s.addColorStop(1,'#00000000');if(!['trapped','lockout'].includes(c.kind)){g.fillStyle=s;g.fillRect(X(c.u)-r,cy-r,2*r,2*r)}
   }
@@ -109,8 +109,9 @@ function rotary(root,c,x,y){
  const red=new T.MeshStandardMaterial({color:0xb5121a,roughness:.34}),deep=new T.MeshStandardMaterial({color:0x7c0b12,roughness:.4}),steel=new T.MeshStandardMaterial({color:0x8e9092,roughness:.35,metalness:.8})
  mesh(root,lathe([[23,0],[23,3],[22,4],[0,4]]),new T.MeshStandardMaterial({color:0xe59a18,roughness:.5}),x,y).userData.fixed=true
  const head=new T.Group();head.position.set(x,y,0);head.userData.control=c;head.userData.keep=true;root.add(head)
- mesh(head,lathe([[21.4,4],[21.8,9],[21,11.6],[18.6,12.4],[17,11],[0,11]]),deep);pad(head,red,0,0,16,10.5,38,14,2.6);mesh(head,new T.CylinderGeometry(2,2,.6,16).rotateX(Math.PI/2),steel,0,0,23.2);pad(head,steel,0,15.6,18,5,6,11,1)
- return {head}
+ mesh(head,lathe([[21.4,4],[21.8,9],[21,11.6],[18.6,12.4],[17,11],[0,11]]),deep);pad(head,red,0,0,16,10.5,38,14,2.6);mesh(head,new T.CylinderGeometry(2,2,.6,16).rotateX(Math.PI/2),steel,0,0,23.2);
+ // The slide a hasp goes through: pulled up out of the grip for it.
+ const slide=pad(head,steel,0,15.6,18,5,6,11,1);return {head,slide}
 }
 export function makePanel(){
  const own=new Set(),mount=new T.Group(),root=new T.Group();mount.add(root)
@@ -119,8 +120,8 @@ export function makePanel(){
  pad(root,steel,0,0,-3.2,W+3,H+3,6.4,1.4).userData.fixed=true
  const set=hardwareSet(root),ops=[]
  for(const c of controls){
-  const [x,y0]=at(c.u,c.v),y=y0-(['trapped','lockout'].includes(c.kind)?4.6:drop)
-  if(c.kind==='trapped'){ops.push({c,op:trapped(root,c,x,y),own:'trapped',x,y});continue}
+  const [x,y0]=at(c.u,c.v),y=y0-(['trapped','lockout'].includes(c.kind)?keyDrop:drop)
+  if(c.kind==='trapped'){ops.push({c,op:trapped(root,c,x,y),own:'trapped',x,y});continue}      // keyDrop, as in lockgear.js
   if(c.kind==='lockout'){ops.push({c,op:rotary(root,c,x,y),own:'lockout',x,y});continue}
   const q=c.kind==='guarded'?{...c,kind:'pb',color:c.cap,long:1.3}:c.kind==='mushroom'?{...c,kind:'ruby',ring:c.id==='estop'?'E-STOP':null}:{...c,kind:'keyed',tall:true},op=set.add(q,x,y,c.plate);op.head.userData.control=c;ops.push({c,op,x,y,z:op.head.position.z})
  }
@@ -150,12 +151,12 @@ export function makePanel(){
  }
  function update(s,ui={},every=200,may=true){
   const L=lamps(s,s.time),d=s.desk;screenOf(s,ui,every,may)
-  const next=JSON.stringify([L,[...(ui.pressed||[])],d.power,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,fresh]);if(next===stamp)return
+  const next=JSON.stringify([L,[...(ui.pressed||[])],d.power,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,s.keyAway,s.lockout.booth,fresh]);if(next===stamp)return
   stamp=next
   for(const {c,op,own:mine,z} of ops){
    const down=!!ui.pressed?.has(c.id)
-   if(mine==='trapped'){op.head.visible=d.prosafe;continue}
-   if(mine==='lockout'){op.head.rotation.z=angles.lockout[String(d.lockout)];continue}
+   if(mine==='trapped'){op.head.visible=!s.keyAway;op.head.rotation.z=angles.prosafe[String(d.prosafe)];continue}
+   if(mine==='lockout'){op.head.rotation.z=angles.lockout[String(d.lockout)];op.slide.position.z=s.lockout.booth.hasp?28.4:18;continue}
    if(op.sel){
     op.head.rotation.z=angles[c.id][String(d[c.id])]
     // The keys for the mode and the bypass are in only while they are used;

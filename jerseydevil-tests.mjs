@@ -10,9 +10,12 @@ const {faultKinds}=await import('./rides/jerseydevil/faults.js')
 const {controls}=await import('./rides/jerseydevil/desk.js')
 const {step:walkStep,footing}=await import('./rides/jerseydevil/walk.js')
 const {spots}=await import('./rides/jerseydevil/outside.js')
+const {points}=await import('./rides/jerseydevil/lockout.js')
 const dt=.05,calm={faultRate:0,issueRate:0,seed:5}
 const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);if(each&&each(s)){s.events.length=0;return true}s.events.length=0}return false}
 const last=s=>s.history[0]?.message
+// The player's own lock on the LOCKOUT, or off again.
+const lockOut=(s,on=true)=>{for(let k;(k=s.lockNext('booth','op',on));)assert.equal(s.lockDo('booth',k,'op'),null)}
 const {half,xAt}=T,nose=t=>xAt(t.s)+half
 
 // ---- The track.
@@ -83,7 +86,18 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  assert(s.press('rideStop'));assert(run(s,90,s=>!s.run),'stopped');assert.equal(t.phase,'block');assert(Math.abs(t.s-T.marks.block)<.05)
  // Keys.
  s.turn('prosafe',false);assert(!s.press('rideStart'));assert.match(last(s),/PROSAFE/);s.turn('prosafe',true);assert(!s.press('rideStart'));assert(s.press('estopReset'));s.press('ack')
- s.turn('lockout',true);assert(!s.press('estopReset'));s.turn('lockout',false);assert(s.press('estopReset'))
+ s.turn('lockout',true);assert(!s.press('estopReset'));assert.match(last(s),/RESET REFUSED/);s.turn('lockout',false);assert(s.press('estopReset'))
+ // The PROSAFE key turns; it is only gone while maintenance has it.
+ s.turn('prosafe',false);assert(!s.keyAway);s.turn('prosafe',true);s.press('estopReset')
+ // The LOCKOUT with its hasp and padlock, one hand's work after another, and
+ // off again in the opposite order. Only the switch is on the screen or stops
+ // the ride; with the hasp through it it does not turn.
+ const L=s.lockout.booth;assert(s.lockRest('booth'));assert.equal(s.lockOffer,null)
+ assert.match(s.lockDo('booth','hasp','op'),/OFF/);assert.match(s.lockDo('booth','lock','op'),/hasp/);s.turn('lockout',true);assert(s.desk.lockout&&!L.on);assert.match(last(s),/LOCKOUT/)
+ const log=s.history.length,did=[];for(const k of ['take','hasp','lock','key']){assert.equal(s.lockOffer.step,k);did.push(k);assert.equal(s.lockDo('booth',k,'op'),null)}
+ assert(s.lockedOut());assert(!s.turn('lockout',false)&&s.desk.lockout,'the hasp holds it');assert.equal(s.history.length,log,'hasp and lock are nobody\'s input');run(s,6)
+ for(const k of ['keyIn','haspOff','on','hang']){assert.equal(s.lockOffer.step,k);assert.equal(s.lockDo('booth',k,'op'),null);if(k==='keyIn')assert(!s.lockedOut())}
+ assert(s.lockRest('booth')&&!s.desk.lockout);assert(s.press('estopReset'));for(const q of [points.booth.switch,points.booth.holder]){assert(footing(s,q.spot.x,q.spot.z)!=null,'stands in the booth');assert(Math.hypot(q.at.x-q.spot.x,q.at.z-q.spot.z)<.6,'in reach')}
  assert(s.press('rideStart'),last(s))
 }
 // ---- The dispatch, from the player: given early or late, held until the lift
@@ -364,28 +378,29 @@ for(const [practice,site,attendants] of [['motor','lift',4],['blockJam','block',
  const s=newShift({role:'operator',hour:13,...calm,practice:'brakeJam'});assert(run(s,200,s=>s.keyWanted),'maintenance wants the key')
  s.turn('prosafe',false);assert(run(s,60,s=>s.evacDue));assert.equal(s.evac,null);run(s,20);assert.equal(s.evac,null,'the player has to ask')
  assert.equal(s.speechList[0].id,'evac');assert(s.phoneList.some(q=>q.id==='evac'));assert(s.announce('evac')!==false);run(s,8)
- assert(s.phone('evac')!==false&&s.evac);assert(!s.evac.ok&&s.evacBlock);run(s,6);assert(s.evac.ok&&s.evac.told&&!s.evacBlock)
+ assert(s.phone('evac')!==false&&s.evac);assert(!s.evac.ok&&s.evacBlock);run(s,6);assert(s.evac.ok&&s.evac.told)
  for(const t of s.platformTrains)if(t.seats.some(x=>x.p))s.screenSeat(t.id,'all','release')
- assert(run(s,60,s=>s.lever.by!=null&&s.lever.work),'the crew goes on its own');s.phone('count');assert(!s.evac.counted);assert.equal(s.conduct.at(-1)?.code,'earlyCount')
+ assert(!run(s,30,s=>s.lever.work),'no bar before the lock');assert.match(s.evacBlock,/LOCKOUT/);assert.equal(s.lockOffer.step,'off');lockOut(s);assert(s.lockedOut()&&!s.evacBlock);assert(run(s,60,s=>s.lever.by!=null&&s.lever.work),'the crew goes on its own');s.phone('count');assert(!s.evac.counted);assert.equal(s.conduct.at(-1)?.code,'earlyCount')
  assert(run(s,300,s=>s.evacDone));assert(!s.evac.counted);s.phone('count');assert(s.evac.counted);assert(run(s,200,s=>s.evac?.clear))
- assert(s.evacList.filter(q=>!q.done).every(q=>['fix','back','station'].includes(q.id)),JSON.stringify(s.evacList))
+ assert(s.evacList.filter(q=>!q.done).every(q=>['unlock','fix','back','station'].includes(q.id)),JSON.stringify(s.evacList))
+ run(s,6);assert.equal(s.lockOffer.step,'keyIn');lockOut(s,false);assert(s.evacList.find(q=>q.id==='unlock').done)
 }
 // The player on the unload side with the bar in their own hands, step by step;
 // and the operator, once the key is out of the panel.
 for(const [practice,by] of [['motor','me'],['blockJam','me'],['brakeJam','op']]){
  const s=newShift({role:by==='op'?'operator':'attendant',post:'unloadCheck',hour:13,...calm,practice})
- if(by==='op'){run(s,200,s=>s.keyWanted);s.turn('prosafe',false);run(s,60,s=>s.evacDue);s.announce('evac');s.phone('evac')}
+ if(by==='op'){run(s,200,s=>s.keyWanted);s.turn('prosafe',false);run(s,60,s=>s.evacDue);s.announce('evac');s.phone('evac');lockOut(s)}
  assert(run(s,300,s=>s.evac?.ok));const {evac}=s,t=s.evacTrain,id=by==='op'?'op':s.playerCrew,steps=[];let hold=false
  if(by==='op'){assert.equal(s.evacNear('op'),null,'not from the booth');Object.assign(s.op,{x:-3.6,y:T.RAIL+.03,z:2})}
  assert(run(s,500,s=>{
   const q=s.evacNear(id);if(hold){if(q?.id!=='work'){s.evacUse(id,false);hold=false}return false}
-  if(q&&!['wait','up'].includes(q.id)){steps.push(q.id);assert.equal(s.evacUse(id),null);hold=q.id==='work'}
+  if(q&&!['wait','up'].includes(q.id)&&(!s.evacBlock||['fetch','take','back','hang'].includes(q.id))){steps.push(q.id);assert.equal(s.evacUse(id),null);hold=q.id==='work'}
   return s.lever.by==null&&steps.includes('hang')&&!s.who(id).action
  }),practice+' by hand: '+steps);assert.equal(steps.filter(q=>q==='work').length,evac.n,steps+'');assert.equal(evac.out,evac.n);assert(t.seats.every(x=>!x.p&&x.h>.3),'bars down again')
 }
 // Letting go too early leaves the bar down; nothing opens with the key in.
 {
- const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm,practice:'motor'}),id=s.playerCrew;run(s,300,s=>s.evac?.ok)
+ const s=newShift({role:'attendant',post:'unloadCheck',hour:13,...calm,practice:'motor'}),id=s.playerCrew;run(s,300,s=>s.evac?.ok&&!s.evacBlock)
  for(let n=0;n<4&&s.evacNear(id)?.id!=='work';n++){s.evacUse(id);run(s,90,s=>s.evacNear(id))}
  assert.equal(s.evacNear(id).id,'work');const x=s.evacTrain.seats[0],h=x.h;s.evacUse(id);run(s,.4);s.evacUse(id,false);run(s,2);assert(x.p&&Math.abs(x.h-h)<.02,'still down')
  s.desk.prosafe=true;assert.match(s.evacUse(id),/PROSAFE/);s.desk.prosafe=false;assert.equal(s.lever.work,null)

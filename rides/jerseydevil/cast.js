@@ -10,6 +10,7 @@ import {path as queuePath} from './queue.js'
 import {walk,strips} from './outside.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
 import {face,controls,screen} from './desk.js'
+import {points as lockPoints,lockSteps} from './lockout.js'
 import {buttonAt} from './unloadbox.js'
 import {hook,barLength} from './releasebar.js'
 import {tipAt} from './lever.js'
@@ -59,7 +60,7 @@ export function makeCast({world,cam,post,panel,micTop}){
  const spot=V(),knobs=[...controls,{id:'screen',u:screen.u,v:screen.v}]
  return castFor({
   station,P,SEATS:1,levelAt,bodyOf,fitOf,fitted,handrail,climbing:(x,z)=>x>17.4&&x<62&&z>.4&&z<1.5,holdPoints,calls,down:verify-.03,
-  charger:null,points:{booth:{}},lockSteps:{},outside:new Set(),cabinets:[],cabinetSpot:()=>null,cabinetHandle:()=>null,room:{floor:0},benches:[],
+  charger:null,points:lockPoints,lockSteps,outside:new Set(),cabinets:[],cabinetSpot:()=>null,cabinetHandle:()=>null,room:{floor:0},benches:[],
   queueAt:d=>queuePath.at(d),desk:{W:face.w*1000,H:face.h*1000,controls:knobs},deskMic:micTop,
   // Out of the window at the rail: the bars go up to the right, the lift is to
   // the left.

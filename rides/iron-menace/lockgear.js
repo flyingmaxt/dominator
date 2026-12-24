@@ -10,6 +10,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
+export const hooks=[-128,-74,-20,34],haspX=112      // where they hang on the holder
 const pi=Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const flatten=g=>g.index?g.toNonIndexed():g
 const merged=l=>mergeGeometries(l.map(flatten))
@@ -21,8 +22,9 @@ const box=(w,h,d,x,y,z,r=.8)=>new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.01,h
 const lathe=(p,seg=56,from=0,to=2*pi)=>new T.LatheGeometry(p.map(([r,h])=>new T.Vector2(r,h)),seg,from,to).rotateX(pi/2)
 
 // ---- The parts.
-const jaw=19,ringX=-40,ringZ=26,droop=.17     // the hasp's jaw and how it hangs in the switch
-function haspParts(){
+export const jaw=19
+const ringX=-40,ringZ=26,droop=.17     // the hasp's jaw and how it hangs in the switch
+export function haspParts(){
  // Drawn hanging: the jaw's middle at the origin, the tabs below.
  const plate=k=>{
   const s=new T.Shape();s.absarc(0,0,28,-.62,pi+.62);s.bezierCurveTo(-15*k,-31,-13,-36,-12,-50);s.lineTo(12,-50);s.bezierCurveTo(13,-36,15*k,-31,28*Math.cos(-.62),28*Math.sin(-.62))
@@ -37,8 +39,8 @@ function haspParts(){
  const tabs=roundRect(37,49,7,0,-73);for(const x of [-9,9])for(const y of [-58,-72.5,-87])holed(tabs,x,y,4.7)
  return {steel:merged(steel),vinyl:slab(tabs,6.2,1.9,-3.1)}
 }
-const leg=11,hang=38,tall=47,lift=9           // the padlock: half its shackle's width, its reach, the body
-function lockParts(){
+export const leg=11,hang=38,tall=47,lift=9           // the padlock: half its shackle's width, its reach, the body
+export function lockParts(){
  // The top of the shackle's inside at the origin, the body hanging below.
  const path=new T.CurvePath();path.add(new T.LineCurve3(V(-leg,-hang-22,0),V(-leg,3-leg,0)))
  const arc=[];for(let i=0;i<=14;i++){const a=pi-i*pi/14;arc.push(V(Math.cos(a)*leg,3-leg+Math.sin(a)*leg,0))}
@@ -69,12 +71,11 @@ function switchParts(){
  return {yellow:merged(yellow),red:merged(red),screw:merged([lathe([[0,37.6],[3.2,37.6],[4.2,36.8],[4.4,36]],20),box(1,4.6,.4,0,0,37.7,.1),box(4.6,1,.4,0,0,37.7,.1)])}
 }
 
-// lock: the two places (points) and the number of padlocks (hung) from the
-// ride's lockout.js, its electrical room and the desk the switch is on.
-export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
+// ---- What it is all made of, and the holder on the wall.
+const text=(c,t,x,y,size,color='#111',o={})=>{c.save();c.translate(x,y);if(o.turn)c.rotate(o.turn);c.fillStyle=color;c.font=(o.style??'bold ')+size+'px Arial';c.textAlign=o.align??'center';c.textBaseline='middle';if(o.wide){const w=c.measureText(t).width;c.scale(o.wide/w,1)}c.fillText(t,0,0);c.restore()}
+export function lockSkin(M,canvasTex){
  const steel=M(0xc3c7ca,.3,.9,null),bright=M(0xe2e5e7,.16,1,null),brass=M(0xd9b25a,.3,.6,null),yellow=M(0xeebb1c,.42,.02,null),red=M(0x9a2119,.45,.02,null),vinyl=M(0xdb3118,.28,0,null),grey=M(0xb4b9b8,.5,.2,null),glow=M(0xd98a2c,.6,0,null)
  const bodyM=new T.MeshStandardMaterial({color:0xcf1a22,roughness:.4})
- const text=(c,t,x,y,size,color='#111',o={})=>{c.save();c.translate(x,y);if(o.turn)c.rotate(o.turn);c.fillStyle=color;c.font=(o.style??'bold ')+size+'px Arial';c.textAlign=o.align??'center';c.textBaseline='middle';if(o.wide){const w=c.measureText(t).width;c.scale(o.wide/w,1)}c.fillText(t,0,0);c.restore()}
  const label=canvasTex(330,420,(c,w,h)=>{
   c.fillStyle='#cf1a22';c.fillRect(0,0,w,h)
   const mold='#9c1017';[...'SAFETY'].forEach((k,i)=>text(c,k,22,64+i*46,25,mold));[...'LOCKOUT'].forEach((k,i)=>text(c,k,w-22,52+i*42,25,mold));text(c,'Master',w/2,h-26,52,mold,{wide:196})
@@ -91,9 +92,20 @@ export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
   for(const x of hooks){c.beginPath();c.roundRect(X(x-19),Y(51-hang-lift),114,tall*3,14);c.fill();c.lineWidth=18;c.strokeStyle='#c99a0c';c.beginPath();c.arc(X(x),Y(43),33,pi,0);c.lineTo(X(x+11),Y(5));c.moveTo(X(x-11),Y(43));c.lineTo(X(x-11),Y(5));c.stroke()}
   c.lineWidth=27;c.beginPath();c.arc(X(haspX),Y(32),70,0,pi*2);c.stroke();c.beginPath();c.roundRect(X(haspX-18.5),Y(-17),111,147,20);c.fill();c.fillRect(X(haspX-12),Y(6),72,72)
  })
+ return {steel,bright,brass,yellow,red,vinyl,grey,glow,bodyM,labelM,boardM:new T.MeshStandardMaterial({map:board,roughness:.5})}
+}
+const mesh=(g,m,o={})=>{const q=new T.Mesh(g,m);q.castShadow=o.cast??true;q.receiveShadow=true;return q}
+export function holderOn(ho,{yellow,boardM,bright}){
+ ho.add(mesh(box(340,240,3,0,0,1.5,1.4),yellow),mesh(new T.PlaneGeometry(338,238).translate(0,0,3.1),boardM,{cast:false}))
+ ho.add(mesh(merged([...hooks,haspX].map(x=>merged([new T.CylinderGeometry(2.4,2.4,27,10).rotateX(pi/2).translate(x,48.6,16),new T.CylinderGeometry(2.4,2.4,9,10).translate(x,52,29),new T.SphereGeometry(2.4,10,8).translate(x,56.5,29),new T.SphereGeometry(2.4,10,8).translate(x,48.6,29)]))),bright))
+}
+
+// lock: the two places (points) and the number of padlocks (hung) from the
+// ride's lockout.js, its electrical room and the desk the switch is on.
+export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
+ const skin=lockSkin(M,canvasTex),{steel,bright,brass,yellow,red,vinyl,grey,glow,bodyM,labelM}=skin
  const plate=canvasTex(504,156,(c,w,h)=>{c.fillStyle='#fdfdf8';c.fillRect(0,0,w,h);c.fillStyle='#c4161c';c.fillRect(0,0,w,78);text(c,'E STOP LOCKOUT',w/2,41,56,'#fff',{wide:466});c.fillStyle='#111';c.fillRect(38,92,13,50);text(c,'OFF',118,119,46);c.fillRect(268,111,50,13);text(c,'ON',378,119,46);c.strokeStyle='#111';c.lineWidth=4;c.strokeRect(2,2,w-4,h-4)})
  const L=lockParts(),H=haspParts(),W=switchParts(),turned={},places={}
- const mesh=(g,m,o={})=>{const q=new T.Mesh(g,m);q.castShadow=o.cast??true;q.receiveShadow=true;return q}
  // The same set in both places.
  for(const [at,q] of Object.entries(points)){
   const root=new T.Group();root.userData.keep=true;world.add(root)
@@ -107,8 +119,7 @@ export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
    const up=((q.boxed??room.ceil)-q.switch.at.y)*1000
    sw.add(mesh(merged([box(130,186,88,0,-14,-45,4),box(118,174,3,0,-14,-.8,1)]),grey),mesh(new T.CylinderGeometry(13,13,up-79,16).translate(0,79+(up-79)/2,-45),steel))
   }
-  ho.add(mesh(box(340,240,3,0,0,1.5,1.4),yellow),mesh(new T.PlaneGeometry(338,238).translate(0,0,3.1),new T.MeshStandardMaterial({map:board,roughness:.5}),{cast:false}))
-  ho.add(mesh(merged([...hooks,haspX].map(x=>merged([new T.CylinderGeometry(2.4,2.4,27,10).rotateX(pi/2).translate(x,48.6,16),new T.CylinderGeometry(2.4,2.4,9,10).translate(x,52,29),new T.SphereGeometry(2.4,10,8).translate(x,56.5,29),new T.SphereGeometry(2.4,10,8).translate(x,48.6,29)]))),bright))
+  holderOn(ho,skin)
   const hasp=new T.Group();hasp.add(mesh(H.steel,steel),mesh(H.vinyl,vinyl));hasp.matrixAutoUpdate=false;hasp.scale.setScalar(.001);root.add(hasp)
   const set=(g,m,cast=true)=>{const o=new T.InstancedMesh(g,m,hung);o.castShadow=cast;o.receiveShadow=true;o.frustumCulled=false;root.add(o);return o}
   places[at]={root,sw,ho,dial,hasp,body:set(L.body,bodyM),face:set(L.face,labelM,false),shackle:set(L.shackle,bright),key:set(L.key,brass),key0:'',eye:V(q.switch.at.x,q.switch.at.y,q.switch.at.z)}
@@ -176,4 +187,3 @@ export function makeLockGear({world,M,canvasTex,lock:{points,hung,room,desk}}){
  function pick(nx,ny,cam){for(const [x,y] of about){const q=under(nx+x,ny+y*cam.aspect,cam);if(q)return q}return null}
  return {update,pick}
 }
-const hooks=[-128,-74,-20,34],haspX=112

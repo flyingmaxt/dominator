@@ -31,7 +31,8 @@ export const logos={devil:{u:.358,v:.139,w:.21,h:.268},park:{u:.638,v:.158,w:.18
 export const plugs=[[.132,.955],[.894,.92]]
 
 // Where the switches stand (radians, negative to the right).
-export const angles={power:{false:.78,true:-.78},enable:{false:.78,true:-.78},bypass:{false:.78,true:-.78},mode:{manual:.78,auto:0,transfer:-.78},lockout:{false:0,true:-Math.PI/2}}
+export const angles={power:{false:.78,true:-.78},enable:{false:.78,true:-.78},bypass:{false:.78,true:-.78},mode:{manual:.78,auto:0,transfer:-.78},lockout:{false:0,true:Math.PI/2},prosafe:{false:0,true:-Math.PI/2}}
+export const keyDrop=4.6              // the PROSAFE key and the LOCKOUT sit this far below the middle of their plates, mm
 export const nameOf=q=>q.label.replace(/\s+/g,' ')
 // What is lit: s.lamps in sim.js, flashing twice a second.
 export function lamps(s,t){

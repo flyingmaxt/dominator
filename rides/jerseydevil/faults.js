@@ -94,10 +94,10 @@ export const faultMethods={
    }
    if(!f.here&&this.time>=f.hereAt){f.here=true;feed(this,'Maintenance is '+(f.key?'at the booth for '+f.text.toLowerCase()+' and needs the PROSAFE KEY to go to the track.':'on site for '+f.text.toLowerCase()+'.'),{who:'Maintenance'})}
    if(f.major&&!f.fixAt)this.majorStep(f)
-   else if(f.key&&f.here&&f.fixAt==null&&!this.desk.prosafe&&!this.trains.some(t=>Math.abs(t.v)>.05)){this.keyAway=true;f.fixAt=this.time+f.work0*.7;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
+   else if(f.key&&f.here&&f.fixAt==null&&!this.desk.prosafe&&!this.trains.some(t=>Math.abs(t.v)>.05)){this.keyAway=true;this.event('keyOut');f.fixAt=this.time+f.work0*.7;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
    if(f.fixAt!=null&&this.time>=f.fixAt){
     f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
-    if(f.key&&!this.activeFaults.some(q=>q.key&&q.needsTech&&q.fixAt!=null))this.keyAway=false
+    if(f.key&&!this.activeFaults.some(q=>q.key&&q.needsTech&&q.fixAt!=null)&&this.keyAway){this.keyAway=false;this.event('keyIn')}
     radio(this,'Maintenance','Jersey Devil, '+f.text.toLowerCase()+': '+f.work[0].toLowerCase()+f.work.slice(1)+(f.key?' The key is back at the booth.':'')+(this.alarms.includes(f.text)?' ACKNOWLEDGE when you are ready.':''))
     this.record('MAINTENANCE CLEAR · '+f.text)
    }

@@ -16,6 +16,7 @@ import {walk,spots} from './outside.js'
 import {makeFieldPanels} from './fieldpanels.js'
 import {buildStation} from './station.js'
 import {makeBooth} from './booth.js'
+import {makeLocks} from './lockgear.js'
 import {makePanel} from './panel.js'
 import {grounds} from './grounds.js'
 import {makeTrains} from './train.js'
@@ -61,7 +62,7 @@ export function view(canvas){
  // ---- The ride and what it stands in.
  const st=stage(),{canvasTex}=st
  const tw=trackwork(world,st),stn=buildStation(world,st,tw),land=grounds(world,st,stn)
- const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),fields=makeFieldPanels(world,tw.sled),booth=makeBooth({S:stn,world,panel})
+ const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),fields=makeFieldPanels(world,tw.sled),booth=makeBooth({S:stn,world,panel}),locks=makeLocks({world,M:st.M,canvasTex,panel})
  const trains=makeTrains({world,canvasTex})
  // The crew as in the off-ride video: blue polos, khaki shorts.
  setUniform('crew',{shirt:[38,86,168],tag:[236,236,230]})
@@ -174,7 +175,7 @@ export function view(canvas){
   cast.endRiders()
   cast.draw(s,t,{mode,trains,ui});lever.update(s,cast.tool,mode==='booth'||mode==='platform'?cam:null)
   // In the operator's hand while they speak.
-  booth.mic.visible=!(s.pa&&t-s.pa.at<1)
+  booth.mic.visible=!(s.pa&&t-s.pa.at<1);locks.update(s)
   panel.update(s,ui)
   sky.position.copy(cam.position)
   if(mode==='follow'){const {p}=carFrame(s.trains[followTrain],3);followShadow(sun,V(...p),46)}

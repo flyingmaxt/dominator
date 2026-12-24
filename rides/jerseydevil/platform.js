@@ -31,6 +31,7 @@ export const station={
  bollards:[[-14.85,-1.75],[-14.85,1.55],[16.2,-1.35],[16.2,1.3]],
  booth:{x0:3.4,x1:5.8,z0:-4.1,z1:-2,floor:P,high:3.3,low:2.95,door:{z0:-3.75,z1:-2.85}},
  console:{x:4.6,z:-2.88},
+ lockHolder:{x:4.35,y:P+1.38,z:-4.1+.083},     // hasp and padlocks on the booth's back wall
  thumbsOut:true,
  // Attendants. work: what each one does; home: where they stand between cars.
  posts:{
@@ -50,6 +51,8 @@ export const station={
  chests:[[-1.66,-.36,2.52,3.18]]
 }
 export const panelIds=[]
+// The operator panel's middle and its slope.
+export const tilt=.5,panelAt={x:station.console.x,y:station.booth.floor+1.02,z:station.booth.z1-.36}
 // The head of the queue, at the opening in the load side's railing.
 export const entry=[-10.9,-3.5]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -492,11 +495,12 @@ export const platformMethods={
   if(d.opAck&&!this.hold){this.release('opAck');ai.wait=.25;return}
   if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
   if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
+  if(ai.lockGoal!=null)return
   if(this.evacOperator())return
+  if(this.lockWanted!==true&&!this.lockRest('booth')){ai.lockGoal=false;return}
   if(this.box.estop)return                                 // whoever pushed it pulls it out
   if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
   if(!d.prosafe){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
-  if(d.lockout){this.turn('lockout',false);return}
   if(!d.power){if(!this.shutdown)this.turn('power',true);return}
   if(this.latched){this.press('estopReset');ai.wait=1.2;return}
   if(this.activeFaults.some(f=>f.needsTech&&f.stop))return

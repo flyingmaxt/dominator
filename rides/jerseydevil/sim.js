@@ -24,6 +24,7 @@ import {releaseBarMethods} from './releasebar.js'
 import {evacMethods} from './evac.js'
 import {equipmentMethods,fieldPanels} from './equipment.js'
 import {installDuty,dutyMethods} from './duty.js'
+import {installLockout,lockMethods} from './lockout.js'
 export {station,panelIds}
 export const windLimit=35        // mph, no train sent above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -57,7 +58,7 @@ export class JerseyDevil{
   const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
   this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},enabled:false}))
   this.opened=true;this.closed=false;this.shutdown=false
-  installPlatform(this);installDuty(this)
+  installPlatform(this);installDuty(this);installLockout(this)
   this.handover(role,post)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -113,7 +114,7 @@ export class JerseyDevil{
  }
  brakeShut(b){const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
  get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||this.box.estop||!!this.panelStop}
- get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OUT':'EMERGENCY STOP · '+(this.box.estop?'UNLOAD PANEL':fieldPanels[this.panelStop].name)}
+ get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OFF':'EMERGENCY STOP · '+(this.box.estop?'UNLOAD PANEL':fieldPanels[this.panelStop].name)}
  get stopBlock(){return this.estopIn?this.desk.estop?'EMERGENCY STOP':this.estopWhere:this.latched?'EMERGENCY STOP RESET NEEDED':null}
  // ---- Why a train would not leave the platform, and what each start waits for.
  get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||this.fault('motor')?.text||null}
@@ -194,18 +195,16 @@ export class JerseyDevil{
    if(to==='auto')this.findTrains()
    return true
   }
-  if(id==='lockout'){
-   d.lockout=value??!d.lockout;this.event('keyTurn')
-   if(d.lockout)this.halt('LOCKOUT · DRIVES OFF',true);else this.record('LOCKOUT OFF')
-   return true
-  }
-  // The trapped key: out of the panel it opens the gates to the track, and
-  // nothing moves until it is back.
+  // The switch does not turn with the hasp through it (lockout.js).
+  if(id==='lockout'){const off=value??!d.lockout;return off!==d.lockout&&!this.lockDo('booth',off?'off':'on','op')}
+  // The trapped key turns between OFF and ON (the player). Only at OFF does it
+  // come out, for maintenance, who open the gates to the track with it; nothing
+  // moves until it is back and turned ON.
   if(id==='prosafe'){
    const to=value??!d.prosafe;if(to===d.prosafe)return false
    if(to&&this.keyAway)return this.refuse('PROSAFE KEY IS OUT WITH MAINTENANCE')
-   d.prosafe=to;this.event(to?'keyIn':'keyOut')
-   if(!to)this.halt('PROSAFE KEY OUT',true);else this.record('PROSAFE KEY IN')
+   d.prosafe=to;this.event('keyTurn')
+   if(!to)this.halt('PROSAFE KEY OFF',true);else this.record('PROSAFE KEY ON')
    return true
   }
   if(!(id in keyNames))return false
@@ -315,7 +314,7 @@ export class JerseyDevil{
   for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
   for(const t of this.trains)this.unrest(t)
   if(this.stopping&&!this.trains.some(t=>running.has(t.phase)&&(t.v>.01||t.phase==='lift'&&this.liftOn&&!t.held))){this.record('RIDE STOPPED · '+this.stopping.text);this.run=false;this.liftOn=false;this.stopping=null;this.event('rideStopped')}
-  this.platformStep(dt);this.logStep();this.operatorStep(dt)
+  this.platformStep(dt);this.lockStep(dt);this.logStep();this.operatorStep(dt)
  }
  // How long riders have stood somewhere on the way.
  unrest(t){
@@ -435,4 +434,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
