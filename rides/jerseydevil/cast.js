@@ -9,6 +9,10 @@ import {bodyOf,verify} from './guests.js'
 import {path as queuePath} from './queue.js'
 import {walk,strips} from './outside.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
+import {cabinets,cabinetSpot,room} from './power.js'
+import {spots} from './outside.js'
+import {fieldPanels} from './equipment.js'
+import {fieldButton} from './fieldpanels.js'
 import {face,controls,screen} from './desk.js'
 import {points as lockPoints,lockSteps} from './lockout.js'
 import {buttonAt} from './unloadbox.js'
@@ -43,7 +47,7 @@ function handrail(f,x,y,z,heading,ahead){
 // A place on the walkway beside the rail at s, facing it.
 const beside=(s,low=true)=>{const {p,t}=frame(wrap(s)),l=Math.hypot(t[0],t[2]),out=(walk.in+walk.out)/2+.12;return {x:p[0]-t[2]/l*out,y:p[1]+walk.top,z:p[2]+t[0]/l*out,h:Math.atan2(t[2],-t[0]),low}}
 const door={x:5.02,y:P,z:-1.6,h:2.5}
-export function makeCast({world,cam,post,panel,micTop}){
+export function makeCast({world,cam,post,panel,micTop,cabinet}){
  // Where maintenance works. For what needs the key they wait at the booth's
  // door until they have it.
  const part=(f,list)=>list.find(q=>q.id===f.part)
@@ -57,10 +61,17 @@ export function makeCast({world,cam,post,panel,micTop}){
   lift:at(()=>({x:21.6,y:0,z:-1.9,h:.35,low:true})),table:at(()=>beside(sAt(-23.4))),
   seat:(f,s)=>{const t=s.trains[f.train];return !t||t.phase!=='station'?door:{x:seatX(t,f.seat)+sit,y:P,z:1.03,h:pi}}
  }
+ // Maintenance at one of the panels out on the ride.
+ const bench=id=>{
+  const slide=s=>id==='transfer'?s.table.z:0,ops=fieldPanels[id].ops.filter(o=>o.kind!=='pilot').map(o=>o.id)
+  return {on:s=>s.field?.at===id,hidden:()=>false,held:s=>ops.find(k=>s.at(id)[k]===true&&(k==='estop'||k==='forward'||k==='reverse'||k==='move')),
+   at:s=>{const p=spots[id];return {x:p.stand.x,y:p.stand.y,z:p.stand.z+slide(s),h:p.heading}},
+   spot:(s,button)=>{const p=fieldButton(id,button,slide(s));return V(p.x,p.y,p.z)}}
+ }
  const spot=V(),knobs=[...controls,{id:'screen',u:screen.u,v:screen.v}]
  return castFor({
   station,P,SEATS:1,levelAt,bodyOf,fitOf,fitted,handrail,climbing:(x,z)=>x>17.4&&x<62&&z>.4&&z<1.5,holdPoints,calls,down:verify-.03,
-  charger:null,points:lockPoints,lockSteps,outside:new Set(),cabinets:[],cabinetSpot:()=>null,cabinetHandle:()=>null,room:{floor:0},benches:[],
+  charger:null,points:lockPoints,lockSteps,outside:new Set(),cabinets,cabinetSpot,cabinetHandle:cabinet,cabinetHeading:0,room,benches:Object.keys(fieldPanels).map(bench),
   queueAt:d=>queuePath.at(d),desk:{W:face.w*1000,H:face.h*1000,controls:knobs},deskMic:micTop,
   // Out of the window at the rail: the bars go up to the right, the lift is to
   // the left.

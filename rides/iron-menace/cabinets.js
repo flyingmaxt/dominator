@@ -5,16 +5,21 @@
 // legend are a reconstruction (see REALISM.md). World coordinates, metres.
 // plant: what the ride's power.js says about it (cabinets, room, upTime,
 // lowAir) and its speeds; control, if there is one: what fills the PLC cabinet
-// behind its glazed door (engine/plccabinet.js).
+// behind its glazed door (engine/plccabinet.js). Optional: drives, the names and
+// speeds of the six small drives; sheet, the lines of the START-UP sheet; hang,
+// where things are on the wall across. room.turned {x,z}: the ride has the room
+// turned half round, its plan's zero at that place of the world.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const pi=Math.PI,V=(x,y,z)=>new T.Vector3(x,y,z)
 // Each cabinet's disconnect: on the door's right edge, the main's bigger.
 const handleX=c=>c.x+c.w/2-(c.id==='main'?.2:.15)
-export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control}}){
+export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control,drives,sheet,hang:hung}}){
  const base=room.floor+.09,high=1.74,eye=1.26,front=room.front,X=room.x0-1.3   // X: from where it was first laid out
  const root=new T.Group();root.userData.keep=true;world.add(root)
+ const half=room.turned,own=p=>half?{x:half.x-p.x,y:p.y,z:half.z-p.z}:p;if(half){root.position.set(half.x,0,half.z);root.rotation.y=pi}
+ const hang={shelf:X+3.55,danger:X+4.25,sheet:X+5.05,extinguisher:X+6.45,...hung}
  const inner=new T.Group();inner.userData.keep=true;root.add(inner)
  const flat=new T.Group();inner.add(flat)          // everything that stands still
  const {x0,x1,z0,z1,floor,ceil,wall,door}=room,mx=(x0+x1)/2,mz=(z0+z1)/2,lx=x1-x0,lz=z1-z0
@@ -138,11 +143,11 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
  }
  // ---- What hangs on the wall across from the cabinets.
  {
-  const ext=new T.Mesh(new T.CapsuleGeometry(.075,.34,6,20),red);ext.position.set(X+6.45,.62,z1-.1);ext.castShadow=true;flat.add(ext);B(flat,black,X+6.45,.9,z1-.1,.05,.06,.1);beam(flat,black,[X+6.49,.9,z1-.13],[X+6.53,.6,z1-.14],.018,.018,{round:true})
-  paper(.62,.42,(c,W,H)=>{c.fillStyle='#fdfdf9';c.fillRect(0,0,W,H);c.fillStyle='#0d4f8b';c.fillRect(0,0,W,H*.17);text(c,'START-UP',W/2,H*.09,H*.1,'#fff');['1  Track walk done, LOCKOUT switch ON','2  Main disconnect ON','3  PLC, lift, tires and floor, air ON','4  Wait for RUN, READY and 100 PSI','5  PANEL POWER at the desk','Close down in reverse, then lock out here.'].forEach((t,i)=>text(c,t,W*.045,H*(.27+i*.13),H*.062,i===5?'#b3141a':'#1a1a1a','bold','left'))},X+5.05,1.35,z1-.012,{ry:pi,px:1300})
-  paper(.5,.34,(c,W,H)=>{c.fillStyle='#c4161c';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(W*.03,H*.33,W*.94,H*.62);text(c,'DANGER',W/2,H*.17,H*.24,'#fff');text(c,'LOCK OUT AND TAG OUT',W/2,H*.52,H*.105);text(c,'BEFORE ANYBODY GOES',W/2,H*.68,H*.095);text(c,'ON THE TRACK',W/2,H*.81,H*.095)},X+4.25,1.4,z1-.012,{ry:pi,px:1100})
+  const ext=new T.Mesh(new T.CapsuleGeometry(.075,.34,6,20),red);ext.position.set(hang.extinguisher,.62,z1-.1);ext.castShadow=true;flat.add(ext);B(flat,black,hang.extinguisher,.9,z1-.1,.05,.06,.1);beam(flat,black,[hang.extinguisher+.04,.9,z1-.13],[hang.extinguisher+.08,.6,z1-.14],.018,.018,{round:true})
+  paper(.62,.42,(c,W,H)=>{c.fillStyle='#fdfdf9';c.fillRect(0,0,W,H);c.fillStyle='#0d4f8b';c.fillRect(0,0,W,H*.17);text(c,'START-UP',W/2,H*.09,H*.1,'#fff');(sheet??['1  Track walk done, LOCKOUT switch ON','2  Main disconnect ON','3  PLC, lift, tires and floor, air ON','4  Wait for RUN, READY and 100 PSI','5  PANEL POWER at the desk','Close down in reverse, then lock out here.']).forEach((t,i)=>text(c,t,W*.045,H*(.27+i*.13),H*.062,i===5?'#b3141a':'#1a1a1a','bold','left'))},hang.sheet,1.35,z1-.012,{ry:pi,px:1300})
+  paper(.5,.34,(c,W,H)=>{c.fillStyle='#c4161c';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(W*.03,H*.33,W*.94,H*.62);text(c,'DANGER',W/2,H*.17,H*.24,'#fff');text(c,'LOCK OUT AND TAG OUT',W/2,H*.52,H*.105);text(c,'BEFORE ANYBODY GOES',W/2,H*.68,H*.095);text(c,'ON THE TRACK',W/2,H*.81,H*.095)},hang.danger,1.4,z1-.012,{ry:pi,px:1100})
   // A shelf with the log book.
-  B(flat,galv,X+3.55,1.02,z1-.13,.55,.02,.24);const book=B(flat,0x1f3a2a,X+3.5,1.045,z1-.14,.23,.025,.17);book.rotation.y=.12;B(flat,0xf3f1e8,X+3.72,1.034,z1-.13,.15,.004,.21,{shadow:false})
+  B(flat,galv,hang.shelf,1.02,z1-.13,.55,.02,.24);const book=B(flat,0x1f3a2a,hang.shelf-.05,1.045,z1-.14,.23,.025,.17);book.rotation.y=.12;B(flat,0xf3f1e8,hang.shelf+.17,1.034,z1-.13,.15,.004,.21,{shadow:false})
  }
  fuse(flat)
  // ---- The door, opening out beside the stairs.
@@ -158,7 +163,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   B(root,new T.MeshStandardMaterial({color:0xfff3d6,emissive:0xffe2a8,emissiveIntensity:1.3}),wall+.05,2.04,(door.z0+door.z1)/2,.08,.09,.2,{shadow:false})
  }
  // ---- Drawing.
- const inside=p=>p.x>x0-.1&&p.x<wall+.1&&p.z>z0-.1&&p.z<z1+.1&&p.y<ceil+.05
+ const inPlan=p=>p.x>x0-.1&&p.x<wall+.1&&p.z>z0-.1&&p.z<z1+.1&&p.y<ceil+.05,inside=p=>inPlan(own(p))
  let open=0,spin=0
  const turned={}
  function paint(id,key,draw){const q=screens[id];if(q.key===key)return;q.key=key;draw(q.g,q.w,q.h);q.t.needsUpdate=true}
@@ -169,7 +174,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   paint('main',on+'|'+amps,(c,W,H)=>{lcd(c,W,H,true);text(c,'480 V',W*.06,H*.27,H*.3,'#8fe0ff','bold','left');text(c,'60.0 Hz',W*.94,H*.27,H*.17,'#8fe0ff','bold','right');text(c,(on?amps:0)+' A',W*.06,H*.7,H*.3,'#8fe0ff','bold','left');text(c,on?'ON LINE':'OPEN',W*.94,H*.7,H*.17,on?'#7dffa9':'#ffb27d','bold','right')})
   // The controller's rack behind its window: a processor, the safety
   // processor and its input and output cards with the ride's own signals.
-  const run=r.plc===1,feed=on&&q.plc,sig=run?[s.desk.power,s.run,s.liftRun,!s.estopIn,!s.latched,s.locked,s.floor>.995,s.floor<.005,s.tableHome,s.tableStored,!!s.stationTrain,!!s.waiting,s.frontGate==='open',s.frontGate==='closed',s.airBase>=lowAir,!!s.crest?.enabled,!!s.transfer.enabled,s.desk.mode==='auto',s.desk.mode==='manual',s.desk.mode==='transfer',s.desk.bypass,...s.crews.map(c=>!!s.panels[c.panel].enable),s.panels.backLoad.airGates,s.chainV>.1,...(s.fins??[]).map(f=>f>.5),...s.grips.map(f=>f>.5)]:[]
+  const run=r.plc===1,feed=on&&q.plc,sig=run&&!control?[s.desk.power,s.run,s.liftRun,!s.estopIn,!s.latched,s.locked,s.floor>.995,s.floor<.005,s.tableHome,s.tableStored,!!s.stationTrain,!!s.waiting,s.frontGate==='open',s.frontGate==='closed',s.airBase>=lowAir,!!s.crest?.enabled,!!s.transfer.enabled,s.desk.mode==='auto',s.desk.mode==='manual',s.desk.mode==='transfer',s.desk.bypass,...s.crews.map(c=>!!s.panels[c.panel].enable),s.panels.backLoad.airGates,s.chainV>.1,...(s.fins??[]).map(f=>f>.5),...s.grips.map(f=>f>.5)]:[]
   if(!control)paint('plc',feed+'|'+run+'|'+(run?sig.map(Number).join(''):feed&&flash)+(run&&slow%8<4),(c,W,H)=>{
    c.fillStyle='#8c9091';c.fillRect(0,0,W,H);c.fillStyle='#6e7374';for(let y=0;y<H;y+=9)c.fillRect(0,y,W,1)
    const led=(x,y,k,col='#38e06c')=>{c.fillStyle=k?col:'#26302a';c.fillRect(x,y,7,7);if(k){c.fillStyle=col+'44';c.fillRect(x-3,y-3,13,13)}}
@@ -191,8 +196,8 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   })
   const vfd=on&&q.lift,bus=Math.round(r.lift>=1?648:648*(1-Math.exp(-r.lift*3.2))),hz=(60*Math.abs(s.chainV)/(speeds.release??speeds.chain)).toFixed(1)
   paint('lift',vfd+'|'+bus+'|'+hz+(r.lift<1&&flash),(c,W,H)=>{lcd(c,W,H,vfd);if(!vfd)return;const l=(t,y,z,k='#d7efff')=>text(c,t,W*.08,H*y,H*z,k,'bold','left');l('LIFT CHAIN',.12,.09,'#8fc6e6');l(hz+' Hz',.34,.17);l('DC '+bus+' V',.56,.1);l(r.lift<1?'CHARGING':s.crest?.isolated?'ISOLATED':+hz>0?'RUNNING':'READY',.82,.115,r.lift<1?'#ffd36b':'#7dffa9')})
-  const small=on&&q.tires,names=['DT1','DT2','TABLE','DT3','DT4','FLOOR'],rolling=s.trains.find(t=>['advance','depart','shunt','br2'].includes(t.phase)&&Math.abs(t.v)>.01)
-  const speed=[rolling&&rolling.phase!=='br2'?rolling.v:0,rolling?rolling.v:0,s.table.moving?1:0,rolling?.phase==='br2'?rolling.v:0,rolling?.phase==='br2'?rolling.v:0,s.floor!==s.floorCmd?1.2:0].map(v=>(Math.abs(v)*18).toFixed(1))
+  const small=on&&q.tires,names=drives?.names??['DT1','DT2','TABLE','DT3','DT4','FLOOR'],rolling=!drives&&s.trains.find(t=>['advance','depart','shunt','br2'].includes(t.phase)&&Math.abs(t.v)>.01)
+  const speed=(drives?drives.speed(s):[rolling&&rolling.phase!=='br2'?rolling.v:0,rolling?rolling.v:0,s.table.moving?1:0,rolling?.phase==='br2'?rolling.v:0,rolling?.phase==='br2'?rolling.v:0,s.floor!==s.floorCmd?1.2:0]).map(v=>(Math.abs(v)*18).toFixed(1))
   paint('tires',small+'|'+(r.tires<1&&flash)+'|'+(r.tires>=1)+speed,(c,W,H)=>{
    c.fillStyle='#8c9091';c.fillRect(0,0,W,H)
    names.forEach((n,i)=>{const w=W/6,x=i*w+4;c.fillStyle='#24282b';c.fillRect(x,H*.05,w-8,H*.78);c.fillStyle='#120605';c.fillRect(x+5,H*.13,w-18,H*.17);if(small)text(c,r.tires<1?(flash?'----':''):+speed[i]?speed[i]:'rdy',x+(w-8)/2,H*.22,H*.12,'#ff4a2e');c.fillStyle='#3b4145';c.fillRect(x+7,H*.4,w-22,H*.36);text(c,n,x+(w-8)/2,H*.915,H*.066,'#111')})
@@ -201,14 +206,14 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
  // The PLC cabinet's contents, made when somebody first comes in.
  let racks=null
  const fill=()=>{racks=control.build({width:hole.x1-hole.x0,height:hole.y1-hole.y0,depth:front-z0-.065});racks.root.position.set(hole.x0,hole.y0,z0+.066);racks.root.userData.keep=true;inner.add(racks.root);racks.root.updateMatrixWorld(true)}
- const target=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),-(front+.04)),hit=V()
+ const target=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),-(front+.04)),hit=V(),eyeAt=V(),back=half&&new T.Matrix4().makeRotationY(pi).setPosition(half.x,0,half.z).invert()
  return {
   root,inside,
   // ppl: whoever is near enough to go through the door ({x,y,z}).
   update(s,cam,ms,ppl){
-   const near=ppl.some(p=>p&&(p.y??9)<1&&Math.hypot(p.x-wall,p.z-(door.z0+door.z1)/2)<1.35)
+   const near=ppl.some(p=>{if(!p||(p.y??9)>=1)return false;const q=own(p);return Math.hypot(q.x-wall,q.z-(door.z0+door.z1)/2)<1.35}),see=own(cam.position)
    open+=((near?1:0)-open)*(1-Math.exp(-ms/300));leaf.rotation.y=1.6*open*open*(3-2*open)
-   const here=inside(cam.position);inner.visible=here||open>.02&&cam.position.y<4&&Math.hypot(cam.position.x-wall,cam.position.z-5.3)<14
+   const here=inside(cam.position);inner.visible=here||open>.02&&see.y<4&&Math.hypot(see.x-wall,see.z-5.3)<14
    if(!inner.visible)return here
    const q=s.supply,r=q.ready,on=q.main,flash=Math.floor(s.time*2.5)%2===0
    for(const [id,h] of Object.entries(handles)){
@@ -227,7 +232,8 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   // The switch under a point of the picture.
   pick(nx,ny,cam){
    if(!inside(cam.position))return null
-   target.setFromCamera(new T.Vector2(nx,ny),cam);if(!target.ray.intersectPlane(plane,hit)||hit.distanceTo(cam.position)>3.2)return null
+   target.setFromCamera(new T.Vector2(nx,ny),cam);if(back)target.ray.applyMatrix4(back)
+   if(!target.ray.intersectPlane(plane,hit)||hit.distanceTo(eyeAt.copy(own(cam.position)))>3.2)return null
    let best=null,bd=1;for(const [id,x,y,rad] of where){const d=Math.hypot(hit.x-x,hit.y-y)/rad;if(d<bd){bd=d;best=id}}
    return best?{id:best,kind:'breaker'}:null
   },
@@ -237,6 +243,6 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
    target.setFromCamera(new T.Vector2(nx,ny),cam);return racks.label(target.ray,s)
   },
   // Where a hand goes for a switch.
-  handle(id){return V(handleX(at(id)),eye,front+.06)}
+  handle(id){const q=own({x:handleX(at(id)),z:front+.06});return V(q.x,eye,q.z)}
  }
 }

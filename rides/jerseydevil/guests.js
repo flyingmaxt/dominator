@@ -109,7 +109,8 @@ export const guestMethods={
   if(!t||t.phase!=='station')return done()
   const spot=this.seatSpot(t,q.k,c.side),near=()=>{
    // A car that is not at the platform yet, or no longer: they wait at its edge.
-   const x=Math.max(edge.rear,Math.min(edge.front,spot.x));if(x!==spot.x){this.walk(c,x,spot.z,null);return false}
+   // One that stands just past it is within reach.
+   const x=Math.max(edge.rear,Math.min(edge.front,spot.x));if(x!==spot.x){if(Math.abs(x-spot.x)<.6&&!t.v&&Math.hypot(c.x-x,c.z-spot.z)<.15)return true;this.walk(c,x,spot.z,null);return false}
    const d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<.3){c.x+=(spot.x-c.x)*.3;return true}if(d<.7&&t.v){c.x+=Math.max(-.05,Math.min(.05,spot.x-c.x))}this.walk(c,spot.x+t.v*.4,spot.z,null);return false}
   const ask=kind=>{c.row=q.k;c.rowTrain=t.id;if(c.signal!==kind)this.thumb(c,kind)}
   if(q.kind==='off'||q.kind==='cycle'||q.kind==='stuck'){

@@ -144,24 +144,24 @@ export function makePanel(){
   cam.aspect=aspect;cam.position.set(cx,cy-(z?0:d*.07),d);cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();painted=''
  }
  function screenOf(s,ui,every,may){
-  const view=ui.hmi||{page:0},t=performance.now(),ask=JSON.stringify([view,s.desk.power,[...(ui.pressed||[])]])
+  const view=ui.hmi||{page:0},t=performance.now(),ask=JSON.stringify([view,s.desk.power,s.time<s.screenBack,[...(ui.pressed||[])]])
   if(!may||ask===asked&&t-drawn<every)return
   const next=hmiStamp(s,view)+ask;asked=ask;if(next===shown)return
   shown=next;drawn=t;drawHMI(tab.lcd.image.getContext('2d'),tab.lcd.image.width,tab.lcd.image.height,s,view);tab.lcd.needsUpdate=true;fresh++
  }
  function update(s,ui={},every=200,may=true){
   const L=lamps(s,s.time),d=s.desk;screenOf(s,ui,every,may)
-  const next=JSON.stringify([L,[...(ui.pressed||[])],d.power,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,s.keyAway,s.lockout.booth,fresh]);if(next===stamp)return
+  const next=JSON.stringify([L,[...(ui.pressed||[])],d.powerKey,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,s.keyAway,s.lockout.booth,fresh]);if(next===stamp)return
   stamp=next
   for(const {c,op,own:mine,z} of ops){
    const down=!!ui.pressed?.has(c.id)
    if(mine==='trapped'){op.head.visible=!s.keyAway;op.head.rotation.z=angles.prosafe[String(d.prosafe)];continue}
    if(mine==='lockout'){op.head.rotation.z=angles.lockout[String(d.lockout)];op.slide.position.z=s.lockout.booth.hasp?28.4:18;continue}
    if(op.sel){
-    op.head.rotation.z=angles[c.id][String(d[c.id])]
+    const at=c.id==='power'?d.powerKey:d[c.id];op.head.rotation.z=angles[c.id][String(at)]
     // The keys for the mode and the bypass are in only while they are used;
     // the power key stays in while the panel is on.
-    for(const o of op.key||[])o.visible=down||(c.id==='mode'?d.mode!=='auto':!!d[c.id])
+    for(const o of op.key||[])o.visible=down||(c.id==='mode'?d.mode!=='auto':!!at)
     continue
    }
    light(op,!!L[c.id]);op.head.position.z=z+((c.id==='estop'?d.estop:down)?op.travel:0)

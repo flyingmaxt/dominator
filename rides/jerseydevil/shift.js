@@ -2,6 +2,7 @@
 import {JerseyDevil} from './sim.js'
 import {makeLine} from './queue.js'
 import {startDay,updateDay} from './day.js'
+import {startOpening} from './openclose.js'
 import {profile} from '../../engine/guests.js'
 import {CARS} from './track.js'
 export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,post,seed,practice=null}={}){
@@ -10,8 +11,13 @@ export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='
  s.line.random=()=>s.random()
  startDay([s],hour,crowd,weather,{...day,random:()=>s.random()})
  // An afternoon shift inherits guests already walking from the midway.
- if(hour>10&&crowd>0)for(let n=0;n<1900;n++)s.line.update(.1,null,1)
+ const opening=hour<(day.openHour??10)&&!practice
+ if(hour>10&&crowd>0&&!opening)for(let n=0;n<1900;n++)s.line.update(.1,null,1)
  s.updateDay=()=>updateDay(s)
+ // Before the park opens the ride still has to be opened: from the dark
+ // cabinets up, or, for an attendant, from where maintenance and the booth hand
+ // it over.
+ if(opening){startOpening(s,role!=='attendant');return s}
  // It takes over a running ride whose station the last shift has just stopped,
  // with riders on every train; in the morning the trains stand empty, and
  // RIDE START and LIFT START are still to be pressed too.

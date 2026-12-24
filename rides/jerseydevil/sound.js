@@ -15,6 +15,7 @@ import {bay,at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
 import {points as lockPoints} from './lockout.js'
+import {room as plant} from './power.js'
 import {lockSound} from '../../engine/lockout.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
@@ -31,7 +32,7 @@ const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home}
 const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
- let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,done={},beeps=-1
+ let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,pump=null,fan=null,thumpAt=0,done={},beeps=-1
  const loops={},buffers={},playing=new Set()
  function start(){
   if(ctx){ctx.resume();return}
@@ -50,6 +51,9 @@ export function soundscape(){
   {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
   // The chain in its trough while nothing hangs on it.
   {const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),l=ctx.createOscillator(),lg=ctx.createGain(),am=ctx.createGain();n.buffer=noise;n.loop=true;f.type='bandpass';f.Q.value=1.6;f.frequency.value=1500;am.gain.value=.5;l.type='sine';lg.gain.value=.45;l.connect(lg).connect(am.gain);chain={...out(),f,l};n.connect(f).connect(am).connect(chain.g);n.start();l.start()}
+  // The power room: the compressor's motor, and the drives' fans.
+  {const o=ctx.createOscillator(),q=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=59;q.type='lowpass';q.frequency.value=260;pump=out();o.connect(q).connect(pump.g);o.start()
+   const n=ctx.createBufferSource(),w=ctx.createBiquadFilter();n.buffer=noise;n.loop=true;w.type='bandpass';w.frequency.value=620;w.Q.value=.6;fan=out();n.connect(w).connect(fan.g);n.start()}
  }
  function out(){
   const g=ctx.createGain(),p=ctx.createStereoPanner?.();g.gain.value=0
@@ -96,7 +100,7 @@ export function soundscape(){
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
- const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1.1,z:station.console.z+.4},speaker={x:0,y:P+3.4,z:2.6}
+ const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1.1,z:station.console.z+.4},speaker={x:0,y:P+3.4,z:2.6},roomAt={x:(plant.x0+plant.x1)/2,y:1.2,z:plant.z1-.7}
  // The beeper hangs in the roof by the booth, the horn on the lift's first column.
  const beepAt={x:3.95,y:P+2.9,z:-1.7},hornAt={x:22.6,y:P+2.6,z:-1.2}
  const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
@@ -128,10 +132,11 @@ export function soundscape(){
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.24*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.17*v,at:.26})}
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
-   if(e.startsWith('lockout:')){const what=e.split(':')[1];lockSound(what,near(lockPoints.booth[what==='take'?'holder':'switch'].at,3),{burst,tone})}
+   if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
+   if(e.startsWith('lockout:')){const [,what,where='booth']=e.split(':');lockSound(what,near(lockPoints[where][what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
-   // The contactors in the cabinet under the booth.
-   if(e==='rideStart'){const v=near({x:4.6,y:.8,z:-3},9);for(const [t,k] of [[0,1],[.16,.8]]){burst({freq:900,q:1.6,dur:.05,vol:.4*v*k,at:t});tone({freq:115,dur:.12,vol:.26*v*k,type:'triangle',at:t})}}
+   // The contactors in the power room.
+   if(e==='rideStart'){const v=near(roomAt,9);for(const [t,k] of [[0,1],[.16,.8]]){burst({freq:900,q:1.6,dur:.05,vol:.4*v*k,at:t});tone({freq:115,dur:.12,vol:.26*v*k,type:'triangle',at:t})}}
    // The horn first; then the brake of the lift's drive lets go and the chain moves.
    if(e==='liftStart')play('horn',.9,hornAt,{ref:26})
    if(e==='liftStop')for(const c of playing)if(c.key==='horn')stop(c,.03)
@@ -185,6 +190,7 @@ export function soundscape(){
    loop('turn',slow?1.1*near(sq,11)*Math.min(1,slow.v/2.4):0,sq,slow?.6+Math.min(.5,slow.v/7):1)
    const driven=slow&&slow.phase==='launch'?slow:s.trains.find(t=>t.phase==='pre'&&t.v>.03),creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??driven?.v??0,mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:driven&&follow(driven)()
    ease(motor.g.gain,mv>.03&&mq?.16*near(mq,7):0,.15);ease(motor.o.frequency,46+60*Math.min(1,mv/3),.15);ease(motor.o2.frequency,230+520*Math.min(1,mv/3),.15);if(motor.p&&mq)ease(motor.p.pan,side(mq),.1)
+   {const v=near(roomAt,3.2);ease(pump.g.gain,s.pumping?.5*v:0,.12);if(s.pumping&&v>.02&&(s.time>=thumpAt||thumpAt-s.time>1)){thumpAt=s.time+.085;tone({freq:88,dur:.05,vol:.3*v,type:'triangle'});burst({freq:900,q:.8,dur:.03,vol:.1*v})}ease(fan.g.gain,s.supply.ready.lift>0?.07*v:0,.3)}
    oneShots(s,events)
    // The beeper: on its own time as long as the station is starting.
    const n=s.stationOn&&s.startedAt!=null?Math.floor((s.time-s.startedAt)/beeper.every):-1

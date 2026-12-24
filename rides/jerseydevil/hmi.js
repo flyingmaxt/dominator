@@ -5,10 +5,11 @@
 // block, the course time, TRAIN STATUS with its four colors and the row of
 // states along the bottom. The pages behind its two buttons are estimates
 // (REALISM.md). Only what the controls sense is on any of them.
-import {CARS,table} from './track.js'
+import {CARS,table,brakes} from './track.js'
 import {manualNames} from './manual.js'
+import {chainLook} from './power.js'
 
-export const pages=['OPERATIONS','TRAIN DETAIL','MENU','MANUAL','TRANSFER','STATUS','ALARMS']
+export const pages=['OPERATIONS','TRAIN DETAIL','MENU','MANUAL','TRANSFER','STATUS','ALARMS','DAILY TESTS']
 export const W0=800,H0=500
 const blue='#1746d6',white='#e4e8ee',yellow='#ffe536',green='#17bf22',red='#e5201d',panel='#b7c1cb',ink='#1d2228'
 // The loop as it runs on the screen, and where each pair of switches stands.
@@ -35,10 +36,11 @@ const lists={
   ...[['release','RELEASE'],['lock','LOCK'],['bypass','BYPASS']].map(([act,label],i)=>({box:[34+i*98,300,124+i*98,346],label,act,hit:{kind:'act',act,label:'Screen · '+label}})),
   ...[['release','RELEASE\nALL'],['lock','LOCK\nALL']].map(([act,label],i)=>({box:[358+i*98,300,448+i*98,346],label,act,all:true,hit:{kind:'act',act,all:true,label:'Screen · '+label.replace('\n',' ')}})),
   {box:[640,300,766,346],label:'OTHER\nTRAIN',other:true,hit:{kind:'train',label:'Screen · other train'}}],
- 2:[1,3,4,5,6,0].map((p,i)=>go(p,[120+(i%2)*290,110+Math.floor(i/2)*92,390+(i%2)*290,176+Math.floor(i/2)*92])),
+ 2:[1,3,4,5,6,7,0].map((p,i)=>go(p,[120+(i%2)*290,110+Math.floor(i/2)*92,390+(i%2)*290,176+Math.floor(i/2)*92])),
  3:[...nav,...rows.flatMap(([,k],i)=>[...i>1?[hand(k+'Rev',[230,92+i*56,380,136+i*56],'◄  REVERSE')]:[],hand(k+'Fwd',[396,92+i*56,546,136+i*56],'FORWARD  ►')]),hand('blockFwd',[230,316,380,360],'BLOCK BRAKE\nFORWARD ►'),hand('liftFwd',[396,316,546,360],'LIFT\nFORWARD ►')],
  4:[...nav,hand('toMain',[500,84,642,122],'TABLE TO\nMAIN TRACK'),...table.lanes.map((_,i)=>hand('toBay'+(i+1),[500,132+i*48,642,170+i*48],'TABLE TO\nBAY '+(i+1))),hand('preFwd',[656,84,790,122],'PRESTATION\nFORWARD ►'),hand('preRev',[656,132,790,170],'◄ PRESTATION\nREVERSE'),hand('storeOut',[656,228,790,266],'STORAGE\nTIRES OUT'),hand('storeIn',[656,276,790,314],'STORAGE\nTIRES IN')],
- 5:nav,6:nav
+ 5:nav,6:nav,
+ 7:[...nav,{box:[34,84,204,132],label:'START\nBRAKE TEST',test:true,hit:{kind:'test',label:'Screen · START BRAKE TEST'}}]
 }
 export const buttonsOf=page=>lists[page]||lists[0]
 // The trains at the platform, the front one first, and the one the page is on.
@@ -52,14 +54,24 @@ export function hmiHit(u,v,view={}){
 // Changes when the picture has to be drawn again.
 export function hmiStamp(s,view){
  const q=s.sensed,t=(view.page||0)===1?detailTrain(s,view):null
- return JSON.stringify([view,q.made,q.blocks,q.seats,q.train,q.ack,q.enable,q.course==null?null:Math.round(q.course*10),q.lastCourse,Math.round(q.chain*10),q.station,q.lift,q.run,Math.round(q.wind),Math.round(q.air),q.mode,q.table.at,Math.round(q.table.z*20),q.stored,q.prosafe,s.alarms,s.activeFaults.map(f=>f.text),s.inhibits,s.manualBlock,s.tableBlock,Object.keys(s.jog),t&&t.seats.map(x=>[s.seatState(x),x.released,x.sensed]),t?.id,s.desk.bypass,Math.floor(s.time)])
+ return JSON.stringify([view,q.made,q.blocks,q.seats,q.train,q.ack,q.enable,q.course==null?null:Math.round(q.course*10),q.lastCourse,Math.round(q.chain*10),q.station,q.lift,q.run,Math.round(q.wind),Math.round(q.air),q.mode,q.table.at,Math.round(q.table.z*20),q.stored,q.prosafe,s.alarms,s.activeFaults.map(f=>f.text),s.inhibits,s.manualBlock,s.tableBlock,Object.keys(s.jog),t&&t.seats.map(x=>[s.seatState(x),x.released,x.sensed]),t?.id,s.desk.bypass,s.brakeTest?.n,Math.floor(s.time)])
 }
+// The touchscreen after a cold start or a restart of its own.
+function starting(g,W,H,left){
+ g.setTransform(W/W0,0,0,H/H0,0,0);g.textAlign='center';g.textBaseline='middle';g.fillStyle='#e4e8ee'
+ font(g,17);g.fillText(left>13?'STARTING':left>5?'LOADING APPLICATION':'CONNECTING TO THE CONTROLLER',W0/2,H0/2-26)
+ g.strokeStyle='#8d98a3';g.lineWidth=1.5;g.strokeRect(W0/2-130,H0/2,260,16);g.fillStyle=blue;g.fillRect(W0/2-127,H0/2+3,254*Math.max(0,Math.min(1,1-left/20)),10)
+}
+// The brakes by where they are, for the page DAILY TESTS.
+const groups=[['BLOCK BRAKE','BB'],['FINAL BRAKES','FB'],['TURN','TB'],['PRESTATION','PB'],['STATION','SB']].map(([n,k])=>[n,brakes.map((b,i)=>b.id.startsWith(k)?i:-1).filter(i=>i>=0)])
+const stops=[['OPERATOR PANEL','desk'],['UNLOAD PANEL','box'],['LIFT PANEL','lift'],['BLOCK BRAKE PANEL','block'],['FINAL BRAKES PANEL','brakes'],['TRANSFER PANEL','transfer']]
 const font=(g,px,w='')=>{g.font=w+' '+px+'px Arial, sans-serif'}
 export const colors={needs:yellow,locked:green,unlocked:red,bypassed:white}
 export function drawHMI(g,W,H,s,view){
  const page=view.page||0
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#030305';g.fillRect(0,0,W,H)
  if(!s.desk.power)return
+ if(s.time<s.screenBack){starting(g,W,H,s.screenBack-s.time);return}
  g.setTransform(W/W0,0,0,H/H0,0,0);g.textBaseline='middle'
  const q=s.sensed
  const text=(t,x,y,px=13,color='#fff',align='center',w='')=>{font(g,px,w);g.textAlign=align;g.fillStyle=color;g.fillText(t,x,y)}
@@ -68,7 +80,7 @@ export function drawHMI(g,W,H,s,view){
  const lines=(t,x,y,px,color,gap=px*1.14)=>{const l=t.split('\n');l.forEach((q,i)=>text(q,x,y+(i-(l.length-1)/2)*gap,px,color))}
  // A state in its frame: a small caption over a wide field.
  const state=(cap,val,x,y,w,fill,color='#12161a')=>{bevel(x,y,w,20,'#cfd6dd');text(cap,x+w/2,y+10.5,11,ink);bevel(x,y+20,w,46,'#8d98a3','#00000070','#ffffff90');bevel(x+4,y+24,w-8,38,fill,'#ffffffa0','#00000060');const px=Math.min(19,(w-14)/Math.max(4,val.length)*1.72);text(val,x+w/2,y+43.5,px,color)}
- const now=()=>{const d=new Date(2026,6,18);d.setSeconds((s.startHour??15)*3600+s.time);const p=n=>String(n).padStart(2,'0'),h=d.getHours();return p(h%12||12)+':'+p(d.getMinutes())+':'+p(d.getSeconds())+(h<12?' AM':' PM')+' 07/18/26'}
+ const now=(at=s.time)=>{const d=new Date(2026,6,18);d.setSeconds((s.startHour??15)*3600+at);const p=n=>String(n).padStart(2,'0'),h=d.getHours();return p(h%12||12)+':'+p(d.getMinutes())+':'+p(d.getSeconds())+(h<12?' AM':' PM')+' 07/18/26'}
  bevel(6,6,578,32,blue,'#7fa2ff','#0a1e66');text(pages[page],295,22.5,18);bevel(588,6,206,32,blue,'#7fa2ff','#0a1e66');text(now(),691,22.5,14.5)
  // What stands in the way, as a red strip under the title.
  const bad=[...new Set([...s.alarms,...s.activeFaults.map(f=>f.text)])]
@@ -136,6 +148,15 @@ export function drawHMI(g,W,H,s,view){
   const line=(i,n,v,ok=true)=>{const x=i<8?40:430,y=84+(i%8)*36;text(n,x,y,14,'#cfe0ff','left');bevel(x+196,y-13,150,26,'#0d1420','#000','#3a4a60');text(v,x+271,y+.5,14,ok?'#7dff8c':'#ff7a6c')}
   line(0,'RIDE',q.run?s.stopping?'STOPPING':'RUNNING':'STOPPED',q.run);line(1,'LIFT CHAIN',(q.chain/.3048).toFixed(1)+' FT/S',q.lift);line(2,'LIFT DRIVE',s.liftFault?'FAULT':'OK',!s.liftFault);line(3,'STATION TIRES',q.station?'RUNNING':'STOPPED',q.station);line(4,'AIR PRESSURE',Math.round(q.air)+' PSI',q.air>=95);line(5,'WIND',Math.round(q.wind)+' MPH',q.wind<30);line(6,'TRANSFER TABLE',q.table.locked?q.table.at?'BAY '+q.table.at:'HOME':'MOVING',q.table.locked&&!q.table.at);line(7,'PROSAFE KEY',q.prosafe?'ON':'OFF',q.prosafe)
   Object.entries(labels).forEach(([id,[n]],i)=>line(8+i,n.toUpperCase(),q.blocks[id]?'OCCUPIED':'CLEAR'));line(15,'LAST COURSE TIME',(q.lastCourse??0).toFixed(2)+' SEC')
+  return
+ }
+ if(page===7){
+  const t=s.brakeTest,o=s.opening,why=s.brakeTestBlock,cell=(x,y,w,t,fill,k=ink)=>{bevel(x,y,w,24,fill,'#ffffffb0','#00000080',1.5);text(t,x+w/2,y+12.5,12,k)}
+  text(t?'TESTING':s.brakeTestAt!=null?'PASSED '+now(s.brakeTestAt).slice(0,11):o?'NOT DONE TODAY':'PASSED THIS MORNING',226,98,15,t?'#ffe07a':s.brakeTestAt!=null||!o?'#6dff7c':'#ff8d80','left');if(!t)text(why?'WAITS FOR: '+why:'READY TO START',226,122,12.5,why?'#ffe07a':'#6dff7c','left')
+  groups.forEach(([n,list],i)=>{const y=150+i*30,done=t?list.filter(k=>k<t.n).length:s.brakeTestAt!=null||!o?list.length:0,on=t&&list.includes(t.n);text(n,34,y+12.5,13.5,'#cfe0ff','left');cell(178,y,190,done+' OF '+list.length+(on?' · OPEN':''),done===list.length?green:on?yellow:white)})
+  text('E-STOP CIRCUITS',420,136,14,'#8fb4ff','left');stops.forEach(([n,k],i)=>{const y=150+i*30,ok=!o||o.done||!!o.seen[k];text(n,420,y+12.5,13.5,'#cfe0ff','left');cell(620,y,150,ok?'TESTED':'NOT TESTED',ok?green:white)})
+  const sec=Math.min(chainLook,o?.full?o.chain:chainLook);text('LIFT CHAIN, RUN EMPTY',34,362,14,'#8fb4ff','left');cell(226,350,142,sec>=chainLook?'DONE':Math.floor(sec)+' OF '+chainLook+' SEC',sec>=chainLook?green:sec?yellow:white)
+  text('MODE  '+q.mode.toUpperCase(),34,430,15,'#fff','left')
   return
  }
  text('ACTIVE',34,70,14,'#8fb4ff','left')

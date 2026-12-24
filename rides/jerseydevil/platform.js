@@ -146,7 +146,7 @@ export const platformMethods={
  // ---- One guest at a time goes through the opening, for the car that is just
  // coming past: the grouper points at it.
  get nextSeat(){
-  if(this.weatherHold||this.closed||this.evac||this.testCycles>0||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
+  if(this.weatherHold||this.closed||this.evac||this.testing||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
   for(const t of this.platformTrains)for(let k=0;k<CARS;k++){
    const x=t.seats[k],X=seatX(t,k)
    if(X<-12.1||X>-8.9||x.p||x.for!=null||x.out||x.dirty||x.lock||x.h>.3||!x.cycled)continue
@@ -207,12 +207,16 @@ export const platformMethods={
  },
  boardingNow(){return this.walkers.some(w=>w.state==='board')},
  // ---- Restraints, car by car.
+ // The contacts have power, except while a train is pushed back out of the
+ // station or stands there in TRANSFER (an estimate: it goes to its bay with
+ // every bar down).
+ get contactsLive(){const j=this.jog;return this.desk.power&&!this.fault('contact')&&!(j.stationRev||j.preRev||this.desk.mode==='transfer'&&!j.stationFwd&&!j.preFwd)},
  seatStep(t,dt){
   const here=t.phase==='station'
   for(let k=0;k<CARS;k++){
    const x=t.seats[k],p=x.p,stop=this.stopOf(x),X=here?seatX(t,k):0
    if(here){
-    const zone=X>=release.from&&X<=release.to&&this.desk.power&&!this.fault('contact')
+    const zone=X>=release.from&&X<=release.to&&this.contactsLive
     // The contacts beside the rail let go the ratchet of this one car as it
     // comes past; behind them it catches again.
     if(!x.released){
@@ -307,7 +311,7 @@ export const platformMethods={
   if(this.busySince!=null)this.stats.busyIntervals.push(this.time-this.busySince)
   this.busySince=this.line&&this.line.people.length>=CARS*1.5?this.time:null
   this.lastDispatch=this.time
-  if(!t.seats.some(x=>x.p)&&this.testCycles>0)this.testCycles--
+  if(!t.seats.some(x=>x.p))this.lapDone(t)
  },
  freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.enabled=false;t.told=null},
  signalsReset(t){for(const c of this.crews)if(c.signal==='clear'&&(!t||c.signalTrain===t.id))c.signal=null},
@@ -347,6 +351,7 @@ export const platformMethods={
  walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[...round(c,x,z),[x,z]])},
  crewAI(c){
   if(c.action||this.evacCrew(c))return
+  if(this.estopTest&&c===this.boxCrew){this.estopTestCrew(c);return}
   if(c.goal){this.boxStep(c);return}
   this.findTask(c)
   if(c.task){this.taskStep(c);return}
@@ -395,7 +400,7 @@ export const platformMethods={
  // go through without stopping, and one of them only.
  enableDue(c){
   const t=this.toSend
-  if(!this.enableReady(t)||!this.allClear(t)||!this.liftOn||this.crews.some(o=>o!==c&&(o.goal==='enable'||o.action?.hold)))return false
+  if(!this.enableReady(t)||!this.allClear(t)||!this.liftOn||this.lapsOver||this.crews.some(o=>o!==c&&(o.goal==='enable'||o.action?.hold)))return false
   return t.phase==='launch'||this.toEnd(t)<holdFrom+dist(c,station.box.spot)/1.5*speeds.creep
  },
  // Holding it: off once the lift has the train, when it was lost, or for the
@@ -418,7 +423,7 @@ export const platformMethods={
    for(let k=0;k<CARS;k++){
     const x=t.seats[k],X=seatX(t,k)
     if(x.checks[c.i]&&!(x.h<verify&&x.lock))continue
-    if(X<release.to+.15||second&&!Object.keys(x.checks).length&&X<-1)break
+    if(X<release.to+.15&&(this.contactsLive||!this.shutdown)||second&&!Object.keys(x.checks).length&&X<-1)break
     // Never on somebody who has yet to get off after their ride.
     if(x.for!=null||!x.lock||x.stuck||x.p&&(x.p.state==='riding'||x.p.sitT<1.6))break
     return {t,k}
@@ -450,7 +455,7 @@ export const platformMethods={
   if(off){if(!c.player)c.task={kind:'off',train:t.id,k:a.k,id:p.id};return}
   if(!x.lock)return
   if(x.h<verify&&!x.leak){if(!c.player&&(a.tries??0)<4)c.action={kind:'check',train:t.id,k:a.k,t:0,len:1,tries:(a.tries??0)+1};else if(c.player)this.tell(seatName(a.k)+' · the bar is still short. Push it again.');return}
-  if(!x.cycled){if(!c.task&&!c.player)c.task={kind:'cycle',train:t.id,k:a.k};else if(c.player)this.tell(seatName(a.k)+' · it has not been up since the last ride, so the screen keeps it yellow. Signal the booth to stop and open it (O).');return}
+  if(!x.cycled&&!this.shutdown){if(!c.task&&!c.player)c.task={kind:'cycle',train:t.id,k:a.k};else if(c.player)this.tell(seatName(a.k)+' · it has not been up since the last ride, so the screen keeps it yellow. Signal the booth to stop and open it (O).');return}
   x.checks[c.i]=true;this.event('check')
   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.barText(x):'empty, bar down')+'.')
  },
@@ -524,13 +529,17 @@ export const platformMethods={
   if(ai.lockGoal!=null)return
   if(this.evacOperator())return
   if(this.lockWanted!==true&&!this.lockRest('booth')){ai.lockGoal=false;return}
-  if(this.box.estop)return                                 // whoever pushed it pulls it out
+  if(this.box.estop||!this.lockout.room.on&&d.power)return // whoever pushed it pulls it out; the lock is maintenance's
+  if(this.closingAI())return
   if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
-  if(!d.prosafe){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
-  if(!d.power){if(!this.shutdown)this.turn('power',true);return}
+  if(!d.prosafe&&!this.keyAway){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
+  if(!d.power){if(this.lockRest('room')||this.opening)this.darkAI();return}
+  if(!d.prosafe)return
+  if(this.panelStop)return
   if(this.latched){this.press('estopReset');ai.wait=1.2;return}
   if(this.activeFaults.some(f=>f.needsTech&&f.stop))return
   if(this.alarms.length){this.press('ack');return}
+  if(this.openingAI())return
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(d.bypass){this.turn('bypass',false);return}
   if(!d.enable){this.turn('enable',true);return}
@@ -564,6 +573,6 @@ export const platformMethods={
    if(!this.stationBlock)this.press('stationStart');ai.wait=.8;return
   }
   const next=this.toSend
-  if(next&&!d.opAck&&this.ackReady(next)&&(next.phase==='launch'||this.allClear(next)&&this.toEnd(next)<4.5)){this.press('opAck');ai.wait=.4}
+  if(next&&!d.opAck&&!this.lapsOver&&this.ackReady(next)&&(next.phase==='launch'||this.allClear(next)&&this.toEnd(next)<4.5)){this.press('opAck');ai.wait=.4}
  }
 }

@@ -20,6 +20,7 @@ import {points as lockPoints,lockSteps} from './lockout.js'
 import {spots} from './outside.js'
 import {fieldPanels} from './equipment.js'
 import {siteName} from './evac.js'
+import {cabinets,cabinetSpot,lowAir,chainLook,room as plant,jobNames} from './power.js'
 
 const id=k=>document.getElementById(k),pi=Math.PI
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
@@ -85,6 +86,12 @@ const atPanel=()=>role==='operator'?Object.keys(walls).find(k=>{const q=walls[k]
 function goPanel(w){releaseInputs();Object.assign(sim.op,{...walls[w].spot(),heading:spots[w].heading,stride:0,to:null});v.setMode('booth');v.turnTo(spots[w].heading,-.24,.62);syncViews();noteUntil=0}
 function showView(m){
  if(role==='operator'&&m==='booth')return goDesk()
+ // The power room: with the ride stopped the operator stands there, in front of
+ // the next switch.
+ if(role==='operator'&&m==='power'&&!sim.evac&&!(below()&&v.mode==='booth')){
+  if(!sim.run){releaseInputs();hand=null;Object.assign(sim.op,{...cabinetSpot(sim.nextSwitch?.id??'plc'),heading:0,stride:0,to:null,path:[]});v.setMode('booth');v.turnTo(0,-.16);syncViews();noteUntil=0;return}
+  note('To go down to the power room yourself, stop the ride first: RIDE STOP (X).',4200)
+ }
  if(role==='operator'&&walls[m]&&!sim.evac&&!(atPanel()===m&&v.mode==='booth')){
   if(sim.mayEnter())return goPanel(m)
   note('To go to the '+walls[m].name.toLowerCase()+' yourself, stop the ride first: RIDE STOP (X), then RIDE MODE off AUTO (M).',4200)
@@ -101,30 +108,35 @@ function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b
 let drag=null
 const ndc=(e,el)=>{const r=el.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1]}
 const blocked=()=>paused||!!document.querySelector('dialog[open]')
-// ---- The LOCKOUT with its hasp and padlocks (lockout.js): a step to the panel
-// or to the holder on the wall behind, then the next thing a hand does there.
+// ---- The LOCKOUT with its hasp and padlocks (lockout.js), in the booth or in
+// the power room: a step to the switch or to the holder, then the next thing a
+// hand does there. The cabinets' switches down there work the same way.
 const inside=()=>role==='operator'&&inBooth(sim.op.x,sim.op.z)
+const below=()=>role==='operator'&&sim.inCabinets(sim.op)
+const place=()=>role==='operator'?sim.lockPlace:null
 let hand=null
+function reach(spot,face,job){closeMenu();pending=null;sim.op.path=[{x:spot.x,z:spot.z}];sim.op.face=face;hand={...job,t:0};if(v.mode!=='booth'){v.setMode('booth');syncViews()}}
 function lockGo(step){
- if(!inside())return note('The LOCKOUT is in the booth.')
- const q=lockPoints.booth[lockSteps[step].where];closeMenu();pending=null
- sim.op.path=[{x:q.spot.x,z:q.spot.z}];sim.op.face=q.face;hand={step,at:q.at,t:0}
- if(v.mode!=='booth'){v.setMode('booth');syncViews()}
+ const where=place();if(!where)return note('The LOCKOUT is in the booth.')
+ const q=lockPoints[where][lockSteps[step].where];reach(q.spot,q.face,{step,where,at:q.at})
 }
-const lockTouch=what=>lockGo(sim.lockTouch('booth',what,'op'))
+const lockTouch=what=>lockGo(sim.lockTouch(place()??'booth',what,'op'))
+function cabinetGo(id){if(!hand&&below())reach(cabinetSpot(id),0,{cabinet:id,where:'room',at:v.cabinetHandle(id)})}
+const cabinetName=k=>cabinets.find(c=>c.id===k).name+' · '+(sim.supply[k]?'ON, switch off':'OFF, switch on')+(sim.nextSwitch?.id===k?' (F)':'')
 function lockName(what){
- const q=sim.lockout.booth,h=q.hands.op,mine=q.locks.some(l=>l.who==='op'),t=lockSteps[sim.lockTouch('booth',what,'op')].label
+ const at=place()??'booth',q=sim.lockout[at],h=q.hands.op,mine=q.locks.some(l=>l.who==='op'),t=lockSteps[sim.lockTouch(at,what,'op')].label,key=at==='booth'?' (U)':' (R)'
  if(what==='holder')return 'Lockout station · '+(h?'hang it back':mine?'your padlock is on the hasp':q.hasp?'take a padlock':'take the hasp and a padlock')
- return 'LOCKOUT · '+(q.on?'ON · '+(sim.run?'turning it OFF stops the ride':'turn it OFF'):'OFF · '+t[0].toLowerCase()+t.slice(1))+' (U)'
+ return 'LOCKOUT · '+(q.on?'ON · '+(sim.run?'turning it OFF stops the ride':'turn it OFF'):'OFF · '+t[0].toLowerCase()+t.slice(1))+key
 }
 // The eyes turn to where the hands go, then the hands do it.
 function lockHand(dt){
  if(!hand)return
- if(!inside()){hand=null;return}
+ if(place()!==hand.where){hand=null;return}
  const o=sim.op;if(o.path?.length)return
  hand.t+=dt;const dx=hand.at.x-o.x,dy=hand.at.y-o.y-1.66,dz=hand.at.z-o.z-.03
  v.lead(Math.atan2(dx,dz),Math.atan2(dy,Math.hypot(dx,dz)),1-Math.exp(-8*dt));if(hand.t<.45)return
- const {step}=hand;hand=null;const why=sim.lockDo('booth',step,'op');if(why)note(why,4200)
+ const {step,where,cabinet}=hand;hand=null;if(cabinet){sim.throwSwitch(cabinet);return}
+ const why=sim.lockDo(where,step,'op');if(why)note(why,4200)
 }
 // Works whatever is at x, y of the picture (-1 to 1). False: nothing to press.
 function touch(x,y){
@@ -134,6 +146,10 @@ function touch(x,y){
   const c=v.pick(x,y,ui.hmi);if(c&&(atDesk()||c.id==='lockout')){down(c);drag={control:c};return true}
   const q=v.pickThing(x,y);if(q?.kind==='holder'){lockTouch('holder');return true}
   if(q&&atDesk()){openMenu(q.kind==='mic'?'pa':'phone');return true}
+ }
+ if(below()){
+  const l=v.pickLock(x,y);if(l){lockTouch(l.what);return true}
+  const c=v.pickCabinet(x,y);if(c){cabinetGo(c.id);return true}
  }
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null
  if(hit){request(hit);return true}
@@ -147,6 +163,8 @@ function under(x,y){
   const q=v.pickThing(x,y);if(q?.kind==='holder')return lockName('holder')
   if(q&&atDesk())return q.kind==='mic'?'Microphone (P)':'Phone (Y)'
  }
+ if(below()){const l=v.pickLock(x,y);if(l)return lockName(l.what);const c=v.pickCabinet(x,y);if(c)return cabinetName(c.id)}
+ const read=v.readCabinet(x,y,sim);if(read)return read
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;return hit?hitName(hit):''
 }
 canvas.addEventListener('pointerdown',e=>{
@@ -181,9 +199,9 @@ function boxDown(b){
 const boxUp=b=>{if(role==='operator')sim.boxPress(b,false);else if(b==='enable'&&role==='attendant')sim.letGo(me())}
 // The release bar, for walking riders off: off its hooks, out to the train, on
 // a car's ratchet for as long as R is held, back on its hooks.
-const leverBy=()=>role==='operator'?inside()?null:'op':role==='attendant'&&me()?.side?sim.playerCrew:null
+const leverBy=()=>role==='operator'?place()?null:'op':role==='attendant'&&me()?.side?sim.playerCrew:null
 function leverDown(){
- const l=inside()&&!hand&&sim.lockOffer;if(l){lockGo(l.step);return true}
+ const l=!hand&&place()&&sim.lockOffer;if(l){lockGo(l.step);return true}
  const by=leverBy(),q=by!=null&&sim.evacNear(by);if(!q)return false
  pending=null;const why=sim.evacUse(by);if(why)note(why,4200)
  if(q.id!=='work'){const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}}
@@ -199,15 +217,15 @@ function lead(dt){
  const c=sim.who(by),going=!!c.path?.length;if(!going&&sim.lever.by!==by&&!c.action){led=false;return}
  v.lead(c.heading,going?-.16:sim.lever.work?-.88:sim.outThere(c)?-.5:-.3,1-Math.exp(-dt*5))
 }
-id('barDo').onpointerdown=e=>{e.preventDefault();if(!blocked())leverDown()};id('barDo').onpointerup=id('barDo').onpointerleave=id('barDo').onpointercancel=leverUp
+id('barDo').onpointerdown=e=>{e.preventDefault();if(!blocked()&&!leverDown()&&below()&&sim.nextSwitch)cabinetGo(sim.nextSwitch.id)};id('barDo').onpointerup=id('barDo').onpointerleave=id('barDo').onpointercancel=leverUp
 function paintBar(){
- const s=sim,by=leverBy(),q=by!=null?s.evacNear(by):null,b=id('barDo'),c=by!=null&&s.who(by),mine=by!=null&&(s.lever.by===by||s.evac&&c.path?.length>0),l=inside()?hand?lockSteps[hand.step]:s.lockOffer:null;b.hidden=!q&&!mine&&!l
- if(l){const t=l.label+(hand?'':' · R');if(b.textContent!==t)b.textContent=t;b.disabled=!!hand}else
+ const s=sim,by=leverBy(),q=by!=null?s.evacNear(by):null,b=id('barDo'),c=by!=null&&s.who(by),mine=by!=null&&(s.lever.by===by||s.evac&&c.path?.length>0),l=place()?hand?hand.cabinet?{label:cabinetName(hand.cabinet)}:lockSteps[hand.step]:s.lockOffer??(below()&&s.nextSwitch?{...s.nextSwitch,key:' · F'}:null):null;b.hidden=!q&&!mine&&!l
+ if(l){const t=l.label+(hand?'':l.key??' · R');if(b.textContent!==t)b.textContent=t;b.disabled=!!hand}else
  if(!b.hidden){const t=q?q.label+(q.id==='wait'||q.id==='up'?'':' · R'+(q.id==='work'?', hold':'')):c.path?.length?'On the way':'You have the release bar';if(b.textContent!==t)b.textContent=t;b.disabled=!q||q.id==='wait'}
- // The evacuation's checklist.
- const list=s.evac||s.evacDue?s.evacList:[],k=list.map(q=>q.text+q.done).join()
+ // The checklist: of an evacuation, of the morning, of the evening.
+ const kind=s.evac||s.evacDue?'Evacuation':s.opening&&!s.opened?'Opening':s.shutdown&&!s.shut?'Closing':'',list=kind==='Evacuation'?s.evacList:kind==='Opening'?s.openingList:kind?s.closingList:[],k=kind+list.map(q=>q.text+q.done).join()
  if(k===listKey)return
- listKey=k;id('tasks').hidden=!list.length
+ listKey=k;id('tasks').hidden=!list.length;id('taskTitle').textContent=kind
  const now=list.findIndex(q=>!q.done);id('taskList').replaceChildren(...list.map((q,i)=>{const d=document.createElement('div');d.className=q.done?'done':i===now?'now':'';d.textContent=q.text;return d}))
 }
 let listKey=''
@@ -233,8 +251,10 @@ const nextMode={manual:'auto',auto:'transfer',transfer:'manual'}
 function down(c){
  if(blocked())return
  const s=sim,h=ui.hmi
- if(c.kind==='page'){Object.assign(h,{page:c.page,seat:null});return}
+ if(c.kind==='page'&&s.time>=s.screenBack){Object.assign(h,{page:c.page,seat:null});return}
  if(role!=='operator')return
+ if(c.kind&&s.time<s.screenBack)return note('The touchscreen is still starting.')
+ if(c.kind==='test'){if(!s.startBrakeTest())note(s.brakeTest?'The brake test is running.':(s.history[0]?.message??'')+'. RIDE MODE on MANUAL (M), and no train on any brake.');return}
  if(c.id==='lockout')return lockTouch('switch')
  if(!atDesk())return note('You are away from the panel. Walk back, or press G.')
  if(c.kind==='train'){h.other=!h.other;h.seat=null;return}
@@ -279,7 +299,7 @@ id('paOpen').onclick=()=>openMenu('pa');id('phoneOpen').onclick=()=>openMenu('ph
 let callKey=''
 function paintMenu(){
  const s=sim,op=role==='operator';id('jobBar').hidden=!op
- id('paOpen').classList.toggle('lit',op&&(s.stranded.length>0&&s.time-s.paAt>25||s.speechList[0].id==='evac'));id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'||q.id==='evac'||q.id==='count'&&s.evacDone))
+ id('paOpen').classList.toggle('lit',op&&(s.stranded.length>0&&s.time-s.paAt>25||s.speechList[0].id==='evac'));id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'||q.id==='evac'||q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evacDone))
  const said=[s.pa&&{at:s.pa.at,from:'Microphone',text:s.pa.text},...s.radio.slice(0,2).map(q=>({at:q.at,from:q.from==='Booth'?(op?'You, on the phone':'Booth, on the phone'):q.from+', on the phone',text:q.text})),...s.feed.slice(0,1).map(q=>({at:q.at,from:q.who==='Maintenance'?'Maintenance':'Platform',text:q.text}))].filter(q=>q&&s.time-q.at<14).sort((a,b)=>b.at-a.at).slice(0,2)
  const ck=said.map(q=>q.at+q.text).join('|')
  if(ck!==callKey){callKey=ck;const box=id('call');box.hidden=!said.length;box.replaceChildren(...said.map(q=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=q.from+' ';d.append(b,q.text);return d}))}
@@ -332,6 +352,7 @@ addEventListener('keydown',e=>{
  }
  if(e.key==='Escape'&&screen.ownsEscape())return
  if(k==='R'&&leverDown())return
+ if(k==='F'&&below()){const n=sim.nextSwitch;if(n)cabinetGo(n.id);return}
  {const w=!atDesk()&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k);if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}}
  {const b=atBox()&&Object.keys(boxKey).find(b=>boxKey[b]===k);if(b){e.preventDefault();boxDown(b);heldBox=b;return}}
  const c=role==='operator'&&controls.find(c=>keyOf[c.id]===k)
@@ -458,6 +479,50 @@ function evacHint(s,op){
  return [title,k==null?'All bars are open and down again.':q?.id==='take'?'Take the release bar off the railing (R). Then out to the front car.':'You walk the riders off: the release bar hangs on the railing of the unload side. Press R to go and get it.']
 }
 
+// ---- What comes next in the morning and in the evening: [title, hint], or null
+// while the ride's own hints say it.
+function dayHint(s,op){
+ const o=s.opened?null:s.opening,z=s.shut?null:s.shutdown,d=s.desk,f=s.field,back=atDesk()?'':'Back to the booth (G). ',call='phone (Y)',down='Down there: the staff stairs at the rear end of the load platform, the door beside their foot, or the view Power room. '
+ const next=()=>{const n=s.nextSwitch;return n?n.label+' (F, or click its handle).':''},busy=f&&'Maintenance is '+jobNames[f.kind]+'.'+(f.why?' They wait for: '+f.why.toLowerCase()+'.':'')
+ const clearStop=()=>s.panelStop||s.box.estop?null:!d.powerKey?'CONTROL POWER ON (O).':s.time<s.screenBack?'The touchscreen is starting, about '+Math.ceil(s.screenBack-s.time)+' s.':!d.prosafe?'PROSAFE KEY ON (J).':d.estop?'Pull the EMERGENCY STOP out again (Esc).':d.lockout?'LOCKOUT switch ON (U).':s.latched?'EMERGENCY STOP RESET (T).':s.alarms.length?'ACKNOWLEDGE (N).':null
+ const first=l=>l.find(q=>!q.done)
+ if(o){
+  const q=first(s.openingList),t='Opening · '+({lock:'track walk',power:'cabinets',desk:'the panel',brakes:'brake test',lift:'the lift',trains:'trains out of the bays',estops:'E-stops',pa:'microphone',bars:'lap bars',cycles:'empty laps',ready:'ready for guests'})[q.id]
+  if(!op){if(s.run&&d.mode==='auto'&&!s.estopIn&&!s.latched)return null;return [t,s.estopTest&&me()?.jobs.includes('enable')?'Try the E-stop on your panel: the top button in, then out again (B walks there, Esc or click it).':'Nobody boards before Park Ops opens the ride. '+(busy||'The booth and maintenance are getting it ready.')]}
+  if(o.full){
+   if(q.id==='lock')return [t,'Maintenance is on its track walk; the ride is locked out in the power room and the PROSAFE KEY is with them. They call as soon as their lock is off.']
+   if(q.id==='power')return [t,busy||(below()?s.nextSwitch?'From the door inward. '+next():(s.supplyReady?'All are up. ':'The controller and the drives are starting. ')+'Brake air '+Math.round(s.airBase)+' psi of '+lowAir+'.':s.nextSwitch?down+'Or '+call+': maintenance switches them on.':'The controller and the drives are starting. Brake air '+Math.round(s.airBase)+' psi of '+lowAir+'.')]
+   const no=clearStop();if(no)return [t,back+no]
+   if(s.panelStop&&f)return [t,busy+' The E-stop there is in: wait until it is out again, then EMERGENCY STOP RESET (T).']
+   if(q.id==='brakes')return [t,s.brakeTest?'Every brake opens and shuts once, one after the other.':d.mode!=='manual'?'RIDE MODE to MANUAL (M).':'On the screen: MENU (3), DAILY TESTS, START BRAKE TEST.']
+   if(q.id==='lift')return [t,d.mode!=='manual'?'RIDE MODE to MANUAL (M).':busy||'The chain runs empty for '+chainLook+' s at full speed: on the screen page MANUAL (4) hold LIFT FORWARD. Or '+call+': maintenance runs it from the lift panel, looks along it and tries the E-stops out there.']
+   if(d.mode==='transfer'||f?.kind==='bring')return [t,busy||(!s.storedTrains&&s.tableHome?'All four are out and the table is home. RIDE MODE to AUTO (M).':s.roomForTrain?'Bring a train out: at the transfer panel or on the screen page TRANSFER (5), or '+call+': maintenance does it.':'The platform is full. RIDE MODE to AUTO (M), RIDE START (I), and send the first two round.')]
+   if(d.mode==='manual')return [t,busy||(s.storedTrains||!s.tableHome?'RIDE MODE to TRANSFER (M) to bring the trains out of their bays.':'RIDE MODE to AUTO (M).')]
+   if(s.storedTrains&&!s.run&&s.roomForTrain)return [t,'RIDE MODE to TRANSFER (M), then the next trains come out of their bays.']
+   if(s.storedTrains&&s.run&&s.roomForTrain&&s.trains.every(t=>t.stored||o.laps[t.id]))return [t,'The first trains have been round and the platform is free: RIDE STOP (X), then RIDE MODE to TRANSFER (M) for the other '+s.storedTrains+'.']
+  }
+  if(o.signed)return [t,back+'Everything is ticked and maintenance has signed. Call Park Ops: '+call+', Ready for guests.']
+  if(s.estopTest)return [t,'The attendant tries the E-stop on the unload panel. Then EMERGENCY STOP RESET (T) and RIDE START (I).']
+  if(s.run&&!s.latched&&!s.estopIn&&(s.lapsOver||!s.testCycles)){
+   if(q.id==='estops')return [t,'Left: '+o.estopsLeft.map(k=>({desk:'the EMERGENCY STOP here (Esc, and again to pull it out)',box:'the one on the unload panel (button under the list)'})[k]??'the '+walls[k].name.toLowerCase()).join(', ')+'.']
+   if(q.id==='pa')return [t,'Try the microphone (P).']
+  }
+  return null
+ }
+ if(z){
+  const q=first(s.closingList),t='Closing · '+({stop:'last trains home',store:'trains into the bays',bars:'lap bars down',desk:'the panel off',cabinets:'cabinets off',lock:'lock out',ops:'last call'})[q.id]
+  if(!op)return [t,busy||'The booth and maintenance put the ride away.']
+  if(q.id==='stop')return [t,'RIDE STOP (X). Every train runs on to its next brakes.']
+  if(q.id==='store')return [t,d.mode!=='transfer'?'RIDE MODE to TRANSFER (M).':busy||'Every train into its bay: at the transfer panel, or on the screen page TRANSFER (5). Or '+call+': maintenance puts them away.']
+  if(q.id==='bars')return [t,'The crew brings the last bars down.']
+  if(q.id==='desk')return [t,back+(d.mode!=='auto'?'RIDE MODE to AUTO (M).':d.bypass?'BYPASS MODE OFF (B).':d.prosafe?'PROSAFE KEY OFF (J).':'CONTROL POWER OFF (O).')]
+  if(q.id==='cabinets')return [t,busy||(below()?'From the far end back to the door. '+next():down+'Or '+call+': maintenance does it.')]
+  if(q.id==='lock')return [t,busy||(below()?(s.lockOffer?.label??'Lock the main out')+' (R, or click it).':down+'The LOCKOUT is on the wall across from the cabinets.')]
+  return [t,back+'Everything is off and locked. Call Park Ops: '+call+', Ride closed for the night.']
+ }
+ return null
+}
+
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
@@ -474,7 +539,7 @@ function status(s){
  const op=role==='operator',d=s.desk,st=s.stationTrain,inh=s.inhibits,crews=s.crews,fault=s.activeFaults[0],sign=k=>crews.find(c=>c.signal===k)
  const go=s.toSend
  let title='Jersey Devil Coaster',hint=''
- const walk=evacHint(s,op);if(walk)[title,hint]=walk
+ const walk=evacHint(s,op)??dayHint(s,op);if(walk)[title,hint]=walk
  else if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it OFF (J), then they can take it: every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
  else if(d.estop){title='Emergency stop';hint=op?'Everything stands where it is; a train out on the course runs on to its next brakes. Pull the button out again (Esc, or click it), then EMERGENCY STOP RESET (T), ACKNOWLEDGE (N) if an alarm stands, and RIDE START (I).':'The operator has the EMERGENCY STOP in.'}
  else if(s.box.estop){title='Emergency stop · unload panel';hint=op?atBox()?'The top button here is in. Pull it out (Esc or Backspace, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The top button of the unload panel is in. Walk over and pull it out, then EMERGENCY STOP RESET (T).':me()?.side?'You have the EMERGENCY STOP in. When it is safe, pull it out again at your panel (Esc or Backspace, or click it); the booth resets the ride.':'The EMERGENCY STOP of the unload panel is in.'}
@@ -511,7 +576,8 @@ function status(s){
   title=st.seats.some(x=>x.p?.state==='riding')?'Riders get off':s.walkers.some(w=>w.state==='board')?'Riders get on':'Train '+(st.id+1)+' in the station'
   hint='The trains keep rolling at a slow walk. The contacts at the rear end open each lap bar as its car passes.'+(op?' '+n+' of 12 bars are not green on the screen yet.':'')
  }
- if(role==='attendant'&&s.run&&!s.estopIn&&!s.latched&&!fault){
+ if(!walk&&s.testCycles&&s.run&&d.mode==='auto')hint='Empty laps, nobody boards: '+s.testCycles+' to go. '+hint
+ if(role==='attendant'&&s.run&&!s.estopIn&&!s.latched&&!fault&&!s.estopTest){
   const c=me(),t=myTrain(),left=t?t.seats.map((x,k)=>k).filter(k=>!t.seats[k].checks[c.i]):[],next=s.checkNext(c)
   let trouble=null;for(const q of s.platformTrains)q.seats.forEach((x,k)=>{const i=x.p?.issue;if(i?.found&&guestIssues[i.kind]?.off)trouble??={t:q,k,x}})
   const reopened=s.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x}))).find(q=>q.x.released)
@@ -540,9 +606,9 @@ function status(s){
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
  const there=op&&!atDesk()&&atPanel()
  if(there)hint=walls[there].name+': '+(there==='transfer'?d.mode==='transfer'?'bay B, STORAGE / RUN V, then hold MOVE TABLE (M); F and R hold the tires forward and back. ':'its buttons work with RIDE MODE on TRANSFER. ':d.mode==='manual'?'hold F to run the train to the next block. ':'its button works with RIDE MODE on MANUAL. ')+'Q is its EMERGENCY STOP, G goes back to the booth. '+(s.estopIn?hint:'')
- else if(op&&!atDesk())hint='Away from the panel (G goes back). '+hint
+ else if(op&&!atDesk()&&!walk)hint='Away from the panel (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
- if(s.dayDone){title='Shift complete';hint='The last riders are off and the ride is closed. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;report()}}
+ if(s.dayDone){title='Shift complete';hint='The ride is closed for the night. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;report()}}
  id('title').textContent=title;id('hint').textContent=hint
  const away=s.trains.find(t=>['course','course2','block'].includes(t.phase))??s.trains.find(t=>t.phase==='lift')
  id('caption').hidden=!away
@@ -570,6 +636,7 @@ function report(){
   ...rows('Notes on the shift',r.conduct.slice(0,8).map(c=>[c.text,clockAt(s,c.at)]),'Nothing to note'))
  id('report').showModal()
 }
+id('boxStop').onclick=()=>{if(!sim.testEstops())note('Only with CONTROL POWER ON, no E-stop in and nobody on a train.')}
 id('reportOpen').onclick=report;id('closeReport').onclick=()=>id('report').close()
 
 // ---- Loop.
@@ -588,7 +655,7 @@ function frame(now){
  v.draw(sim,role,ui)
  if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
- paintMenu();paintBar();status(sim)
+ paintMenu();paintBar();status(sim);id('boxStop').hidden=!(role==='operator'&&sim.opening&&!sim.opened&&!sim.opening.seen.box&&!sim.estopTest&&sim.desk.power)
  requestAnimationFrame(frame)
 }
 focusOn('panel');syncViews();configureRole()

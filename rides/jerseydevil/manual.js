@@ -20,10 +20,10 @@ import {station} from './platform.js'
 const jogs={brakesFwd:['brakes',1],turnFwd:['turn',1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
 const moves={toMain:0,toBay1:1,toBay2:2,toBay3:3,toBay4:4}
 export const manualNames={brakesFwd:'BRAKES FORWARD',turnFwd:'TURN FORWARD',preFwd:'PRESTATION FORWARD',preRev:'PRESTATION REVERSE',stationFwd:'STATION FORWARD',stationRev:'STATION REVERSE',blockFwd:'BLOCK BRAKE FORWARD',liftFwd:'LIFT FORWARD',toMain:'TABLE TO MAIN TRACK',toBay1:'TABLE TO BAY 1',toBay2:'TABLE TO BAY 2',toBay3:'TABLE TO BAY 3',toBay4:'TABLE TO BAY 4',storeIn:'STORAGE TIRES IN',storeOut:'STORAGE TIRES OUT'}
-const parkBack=17.4                      // how far behind the table a stored train stands
+export const parkBack=17.4                      // how far behind the table a stored train stands
 const setOf=t=>t.phase==='station'?'station':t.phase==='pre'?'pre':t.phase==='turn'?'turn':t.phase==='launch'?'lift':t.phase
 export const manualMethods={
- get manualBlock(){const d=this.desk;return !d.power?'CONTROL POWER OFF':this.stopBlock||(d.mode==='auto'?'NOT IN MANUAL':this.run?'RIDE STILL RUNNING':this.trains.some(t=>['course','course2'].includes(t.phase))?'TRAIN ON THE COURSE':null)},
+ get manualBlock(){const d=this.desk;return !d.power?'CONTROL POWER OFF':this.stopBlock||this.supplyBlock||(d.mode==='auto'?'NOT IN MANUAL':this.run?'RIDE STILL RUNNING':this.trains.some(t=>['course','course2'].includes(t.phase))?'TRAIN ON THE COURSE':null)},
  // The train that stands on the table, or on its way between table and track.
  get tableTrain(){return this.trains.find(t=>!t.stored&&!t.back&&(t.lane>0||Math.abs(xAt(t.s)-onTable)<.35))||null},
  get tableBlock(){
@@ -55,7 +55,7 @@ export const manualMethods={
  },
  // The bays' doors: up for the table and for whatever stands in the opening.
  doorStep(dt){
-  const q=this.table,live=this.supply?.main!==false&&this.desk.power&&!this.desk.lockout
+  const q=this.table,live=this.supply.ready.tires===1&&this.desk.power&&!this.desk.lockout&&this.lockout.room.on
   this.doors.forEach((d,i)=>{
    const across=this.trains.some(t=>t.lane&&Math.abs(t.lane-table.lanes[i])<.01&&t.back>.02&&t.back<parkBack-.02),want=across||this.desk.mode==='transfer'&&(q.to===i+1||q.at===i+1)
    const v=!live||d.open===(want?1:0)?0:want?1:-1;if(v&&!d.v)this.event('bayDoor');if(!v&&d.v)this.event('bayDoorStop')

@@ -9,6 +9,7 @@
 import * as T from 'three'
 import {P} from './track.js'
 import {station} from './platform.js'
+import {room} from './power.js'
 import {prep,bx,cy} from '../../engine/along.js'
 import {V} from '../../engine/stage.js'
 
@@ -22,7 +23,7 @@ export function makeShed(root,S,{black,blackS}){
  const tie={y:P+3.655,d:.29}
  {
   const h=P+3.51,posts=[],feet=[];for(const x of columns)for(const z of columnZ){posts.push(new T.Matrix4().makeTranslation(x,h/2,z));feet.push(new T.Matrix4().makeTranslation(x,P,z))}
-  lay(black,posts,flange(.24,.3,h));lay(blackS,feet,prep([bx(.4,.025,.46,0,.012,0),...[-.14,.14].flatMap(a=>[-.18,.18].map(b=>cy(.016,.06,'y',a,.04,b,6)))]));lay(S.concrete,feet.map(m=>m.clone().setPosition(m.elements[12],0,m.elements[14])),bx(.9,.5,.9,0,0,0))
+  lay(black,posts,flange(.24,.3,h));lay(blackS,feet,prep([bx(.4,.025,.46,0,.012,0),...[-.14,.14].flatMap(a=>[-.18,.18].map(b=>cy(.016,.06,'y',a,.04,b,6)))]));lay(S.concrete,feet.map(m=>{const x=m.elements[12],z=m.elements[14],inside=x>room.wall&&x<room.x1&&z>room.z0&&z<room.z1;return m.clone().setPosition(x,inside?room.floor-.249:0,z)}),bx(.9,.5,.9,0,0,0))
  }
  for(const x of columns){
   // The tie runs out past the columns to a plate at either end, where the

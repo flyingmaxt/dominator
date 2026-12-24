@@ -16,7 +16,9 @@
 //   they face the rail when they have frozen; socketIn(z) -> the battery's socket
 //   in its car
 //  points, lockSteps, outside (lockout.js), charger (evac.js), desk {W,H,
-//   controls}, deskMic, room, cabinets, cabinetSpot, cabinetHandle(id)
+//   controls}, deskMic, room, cabinets, cabinetSpot, cabinetHandle(id),
+//   cabinetHeading (which way one faces at the cabinets: pi unless given; the
+//   LOCKOUT is on the wall behind)
 //  benches: panels maintenance works at: {on(s), hidden(o), at(s) -> {x,y,z,h},
 //   held(s) -> button or null, spot(s,button) -> world point, near}
 //  calls {place: (fault,s) -> {x,y,z,h,stand,low}}
@@ -398,27 +400,27 @@ export function castFor(ride,{world,cam,post,panel}){
 
  // ---- Maintenance in the electrical room, at a panel, and on a call.
  let fieldAt=null
- const cabinetIds=new Set(cabinets.map(c=>c.id))
+ const cabinetIds=new Set(cabinets.map(c=>c.id)),front=ride.cabinetHeading??pi,right=front?1:-1
  function panelTech(s,t,o){
   // In the electrical room at the LOCKOUT switch and its holder.
   if(s.roomTech){
-   const q=s.roomTech,mine=s.op.y<1&&Math.hypot(s.op.x-q.x,s.op.z-q.z)<.6,x=q.x-(mine?.66:0);fieldAt=null
+   const q=s.roomTech,mine=s.op.y<1&&Math.hypot(s.op.x-q.x,s.op.z-q.z)<.6,x=q.x-(mine?.66*right:0);fieldAt=null
    dress(techFig,undefined,away(x,room.floor,q.z));techFig.root.visible=true;techFig.root.position.set(x,room.floor,q.z)
-   const m=motion(techFig,x,q.z,t,0,8);techFig.root.rotation.y=m.h
+   const m=motion(techFig,x,q.z,t,pi-front,8);techFig.root.rotation.y=m.h
    if(m.v>.2){techFig.transitionTo('walk',t,1020,.3);return gaitPose(techFig,m.d,m.v,{})}
    return q.at?crewPose(techFig,lockHand(techFig,q.at),t):idlePose(techFig,t,1020)
   }
   // At the cabinets under the station: along the row, a hand on each switch.
   if(s.field?.at&&cabinetIds.has(s.field.at)){
    const to=cabinetSpot(s.field.at),mine=s.op.y<1&&Math.hypot(s.op.x-to.x,s.op.z-to.z)<.6
-   to.x+=.12;if(mine)to.x+=.62
+   to.x+=.12*right;if(mine)to.x+=.62*right
    if(!fieldAt||fieldAt.t>t||t-fieldAt.t>1)fieldAt={...to,t}
    const far=to.x-fieldAt.x,dt=t-fieldAt.t;fieldAt.t=t;if(Math.abs(far)>.02)fieldAt.x+=Math.sign(far)*Math.min(Math.abs(far),1.3*dt)
    dress(techFig,undefined,away(fieldAt.x,fieldAt.y,fieldAt.z));techFig.root.visible=true;techFig.root.position.set(fieldAt.x,fieldAt.y,fieldAt.z)
-   const m=motion(techFig,fieldAt.x,fieldAt.z,t,Math.abs(far)>.1?Math.sign(far)*pi/2:pi,8);techFig.root.rotation.y=m.h
+   const m=motion(techFig,fieldAt.x,fieldAt.z,t,Math.abs(far)>.1?Math.sign(far)*pi/2:front,8);techFig.root.rotation.y=m.h
    if(m.v>.2){techFig.transitionTo('walk',t,1020,.3);return gaitPose(techFig,m.d,m.v,{})}
    if(!s.field.press)return idlePose(techFig,t,1020)
-   const q=ride.cabinetHandle(s.field.press);return crewPose(techFig,{pressAt:V(fieldAt.x-q.x,q.y-fieldAt.y,fieldAt.z-q.z),reach:0,seat:-1},t)
+   const q=ride.cabinetHandle(s.field.press);return crewPose(techFig,{pressAt:V((fieldAt.x-q.x)*right,q.y-fieldAt.y,(fieldAt.z-q.z)*right),reach:0,seat:-1},t)
   }
   fieldAt=null;techFig.root.visible=false
   const q=ride.benches.find(q=>q.on(s));if(!q||q.hidden(o))return

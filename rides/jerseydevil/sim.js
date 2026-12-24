@@ -25,6 +25,9 @@ import {evacMethods} from './evac.js'
 import {equipmentMethods,fieldPanels} from './equipment.js'
 import {installDuty,dutyMethods} from './duty.js'
 import {installLockout,lockMethods} from './lockout.js'
+import {installPower,powerMethods,lowAir} from './power.js'
+import {ioMethods} from './io.js'
+import {installDay,dayMethods} from './openclose.js'
 export {station,panelIds}
 export const windLimit=35        // mph, no train sent above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -43,9 +46,12 @@ export class JerseyDevil{
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
-  this.desk={power:true,mode:'auto',bypass:false,enable:true,prosafe:true,lockout:false,estop:false,opAck:false,screen:'operations',keys:{power:true,mode:true,bypass:false,enable:true}}
+  // powerKey: where the CONTROL POWER switch stands; power: whether the panel
+  // is alive, which takes the PLC too (power.js).
+  this.desk={power:true,powerKey:true,mode:'auto',bypass:false,enable:true,prosafe:true,lockout:false,estop:false,opAck:false,screen:'operations',keys:{power:true,mode:true,bypass:false,enable:true}}
   this.latched=false;this.run=false;this.stopping=null;this.liftOn=false;this.stationOn=false;this.warnAt=null;this.liftWarnAt=null;this.startedAt=null
   this.faults=[];this.alarms=[]
+  installPower(this)
   this.lastDispatch=-1e9;this.stepDt=0
   this.chainV=0;this.chainRun=0                      // speed of the chain and how far it has run
   this.air=this.airBase=this.airTarget=104
@@ -58,7 +64,7 @@ export class JerseyDevil{
   this.hold=null;this.box={estop:false,stationStop:false,enable:false};this.lever={by:null,work:null}   // the dispatch being held, and for which train; the unload side's box
   const at=[sAt(8.3)-half,marks.entry,marks.brakes,marks.block],phase=['station','pre','brakes','block']
   this.trains=at.map((s,i)=>({id:i,s,v:0,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},enabled:false}))
-  this.opened=true;this.closed=false;this.shutdown=false
+  this.closed=false;installDay(this)
   installPlatform(this);installDuty(this);installLockout(this)
   this.handover(role,post)
  }
@@ -84,9 +90,9 @@ export class JerseyDevil{
   this.boxPress('enable',false);this.boxPress('stationStop',false);if(role!=='operator'&&this.box.estop)this.boxPress('estop')
   this.ai.wait=0
  }
- get postFree(){return !this.estopIn&&!this.latched&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over&&!this.evac&&this.lever.by==null}
+ get postFree(){return !this.estopIn&&!this.latched&&this.opened&&!this.shutdown&&!this.crews.some(c=>c.task)&&!this.over&&!this.evac&&this.lever.by==null}
  get changeSafe(){return this.postFree}
- get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.trains.some(t=>t.seats.some(x=>x.p))&&!this.trains.some(t=>Math.abs(t.v)>.01))}
+ get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.trains.some(t=>t.seats.some(x=>x.p))&&!this.trains.some(t=>Math.abs(t.v)>.01)&&(this.shut||this.role==='attendant'&&this.shutdown&&!this.run))}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  // ---- What the PLC senses; the screen shows only this. A switch sees the
  // long plates under the cars, so it stays made while a train is over it.
@@ -113,12 +119,12 @@ export class JerseyDevil{
   if(q.set==='station'||q.set==='pre')return this.stationOn&&this.warnAt==null?speeds.creep:0
   return 0
  }
- brakeShut(b){const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
- get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||this.box.estop||!!this.panelStop}
- get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.desk.prosafe?'PROSAFE KEY OFF':'EMERGENCY STOP · '+(this.box.estop?'UNLOAD PANEL':fieldPanels[this.panelStop].name)}
+ brakeShut(b){if(this.brakeTest)return this.inTest(b)?0:1;const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
+ get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||this.box.estop||!this.lockout.room.on||!!this.panelStop}
+ get estopWhere(){return this.desk.estop?'OPERATOR PANEL':this.desk.lockout?'LOCKOUT':!this.lockout.room.on?'LOCKOUT · POWER ROOM':!this.desk.prosafe?'PROSAFE KEY OFF':'EMERGENCY STOP · '+(this.box.estop?'UNLOAD PANEL':fieldPanels[this.panelStop].name)}
  get stopBlock(){return this.estopIn?this.desk.estop?'EMERGENCY STOP':this.estopWhere:this.latched?'EMERGENCY STOP RESET NEEDED':null}
  // ---- Why a train would not leave the platform, and what each start waits for.
- get liftFault(){return this.fault('chain')?.text||this.fault('drive')?.text||this.fault('motor')?.text||null}
+ get liftFault(){return this.supply.ready.lift<1?'LIFT DRIVE HAS NO SUPPLY':this.fault('chain')?.text||this.fault('drive')?.text||this.fault('motor')?.text||null}
  get liftBlock(){return !this.liftOn?'LIFT STOPPED':this.liftFault||(this.occupied('lift')&&!this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)||(this.trains.some(t=>t.phase==='launch')?'LIFT OCCUPIED':null)}
  restraintsProven(t){return t.seats.every(proven)}
  // What holds the front train at the end of the platform.
@@ -142,7 +148,7 @@ export class JerseyDevil{
   return out
  }
  get inhibits(){return this.inhibitsOf(this.stationTrain)}
- get startBlock(){const d=this.desk;return this.stopBlock||(!d.enable?'OPERATOR ENABLE OFF':null)||(d.mode!=='auto'?'NOT IN AUTO':null)||(!this.blockPower?'BLOCK BRAKE DISCONNECT OFF':null)||(this.activeFaults.find(f=>f.stop)?.text)||(this.alarms.length?'ACKNOWLEDGE NEEDED':null)||(this.unknown?'TRAIN POSITION UNKNOWN':null)||(this.table.at!==0||!this.table.locked?'TRANSFER TABLE NOT HOME':null)||(this.air<85?'LOW AIR':null)}
+ get startBlock(){const d=this.desk;return this.stopBlock||(!d.enable?'OPERATOR ENABLE OFF':null)||(d.mode!=='auto'?'NOT IN AUTO':null)||(this.supply.ready.tires<1?'TIRE DRIVES HAVE NO SUPPLY':null)||(!this.blockPower?'BLOCK BRAKE DISCONNECT OFF':null)||(this.activeFaults.find(f=>f.stop)?.text)||(this.alarms.length?'ACKNOWLEDGE NEEDED':null)||(this.unknown?'TRAIN POSITION UNKNOWN':null)||(this.table.at!==0||!this.table.locked?'TRANSFER TABLE NOT HOME':null)||(this.air<lowAir?'LOW AIR':null)}
  get stationBlock(){return this.stopBlock||(!this.run?'RIDE NOT STARTED':null)||(this.stopping?'RIDE STOPPING':null)||(this.trains.some(t=>t.phase==='station'&&t.seats.some(x=>x.released))?'LAP BAR RELEASED FROM SCREEN':null)}
  // Lamps: a start button flashes while it can be pressed and is steady while
  // what it starts runs; a stop button is lit while it holds its part still.
@@ -209,15 +215,22 @@ export class JerseyDevil{
    return true
   }
   if(!(id in keyNames))return false
+  if(id==='power'){
+   const to=value??!d.powerKey;if(to===d.powerKey)return false
+   d.powerKey=to;this.event('keyTurn')
+   if(!to&&d.power){this.record('CONTROL POWER OFF');d.power=false;this.halt('CONTROL POWER OFF',true);this.jog={}}
+   if(to&&this.supply.ready.plc===1)this.powerOn()
+   return true
+  }
   const to=value??!d[id];if(to===d[id])return false
   d[id]=to;this.event('keyTurn');this.record(keyNames[id]+(to?' ON':' OFF'),id==='bypass'&&to)
-  if(id==='power'&&!to){this.halt('CONTROL POWER OFF',true);this.jog={}}
   if(id==='enable'&&!to&&this.run)this.rideStop('OPERATOR ENABLE OFF')
   if(id==='bypass'&&!to)for(const t of this.trains)for(const x of t.seats)x.bypass=false
   return true
  }
  refuse(text){this.denied++;this.record(text);this.event('deny');return false}
- record(text,alarm=false){record(this,text,alarm)}
+ // The controller's log: nothing without the controller.
+ record(text,alarm=false){if(this.supply.ready.plc===1)record(this,text,alarm)}
  alarm(text){if(!this.alarms.includes(text))this.alarms.push(text);this.alarmAt=this.time;this.record(text,true);this.event('alarm')}
  acknowledge(){
   const had=this.alarms.length;this.alarms.length=0;let reset=0
@@ -244,6 +257,8 @@ export class JerseyDevil{
  // speed at which the station's tires bring the train, takes it at that, and
  // pulls away once the last car is off the last tire; over the top it idles again.
  get chainTarget(){
+  // By hand it runs at the lift's own speed with nothing on it, else slowly.
+  if(this.jog.liftFwd)return this.manualWhy('liftFwd')?0:this.trains.some(t=>t.phase==='launch'||t.phase==='lift')?speeds.jog:speeds.lift
   if(!this.liftRuns||!this.run||this.estopIn)return 0
   const t=this.trains.find(t=>t.phase==='lift')
   if(t)return t.held?0:t.s-half<tailOff?speeds.launch:t.s>crestS-6?speeds.top:speeds.lift
@@ -304,7 +319,7 @@ export class JerseyDevil{
  // ---- Every tick.
  tick(dt){
   this.time+=dt;this.stepDt=dt
-  this.updateDay?.()
+  this.updateDay?.();this.supplyStep(dt);this.fieldStep(dt);this.brakeTestStep(dt)
   this.faultStep(dt);this.serviceStep(dt)
   this.air=this.airBase*(1+Math.sin(this.time*.21)*.02)
   if(this.warnAt!=null&&this.time-this.warnAt>beeper.lead)this.warnAt=null
@@ -315,7 +330,7 @@ export class JerseyDevil{
   for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
   for(const t of this.trains)this.unrest(t)
   if(this.stopping&&!this.trains.some(t=>running.has(t.phase)&&(t.v>.01||t.phase==='lift'&&this.liftOn&&!t.held))){this.record('RIDE STOPPED · '+this.stopping.text);this.run=false;this.liftOn=false;this.stopping=null;this.event('rideStopped')}
-  this.platformStep(dt);this.lockStep(dt);this.logStep();this.operatorStep(dt)
+  this.platformStep(dt);this.lockStep(dt);this.estopTestStep();this.openingStep();this.closingStep();this.logStep();this.operatorStep(dt)
  }
  // How long riders have stood somewhere on the way.
  unrest(t){
@@ -435,4 +450,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))

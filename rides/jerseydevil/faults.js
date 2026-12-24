@@ -9,6 +9,7 @@
 // of the panel nothing can move, and it opens the gates to the track.
 import {radio,feed} from '../../engine/messages.js'
 import {majorKinds} from './evac.js'
+import {lowAir} from './power.js'
 import {CARS,RAIL,crestY,frame,sensors,brakes,tires} from './track.js'
 const seatText=k=>'CAR '+(k+1)
 const sets={brakes:'BRAKES',turn:'TURN',pre:'PRESTATION',station:'STATION',launch:'LIFT',block:'BLOCK BRAKE'}
@@ -107,8 +108,8 @@ export const faultMethods={
   for(const f of this.activeFaults)if(!f.needsTech&&!f.cause()&&!this.alarms.includes(f.text)){f.active=false;this.record('CLEARED · '+f.text)}
   if(this.faults.some(f=>!f.active))this.faults=this.faults.filter(f=>f.active)
   // Brake air bleeds away without the compressor; too low, and the ride stops.
-  this.airBase+=Math.max(-.8*dt,Math.min(1.1*dt,this.airTarget-this.airBase))
-  if(this.airBase<85&&this.run&&!this.stopping&&this.airTarget<85){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
+  const on=this.compressor;this.airBase+=Math.max((on?-.8:-.25)*dt,Math.min(1.5*dt,(on?this.airTarget:0)-this.airBase))
+  if(this.airBase<lowAir&&this.run&&!this.stopping){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
   // Seats taken out of use: looked at between trains.
   for(const t of this.trains)t.seats.forEach((x,k)=>{
    if(!x.out)return

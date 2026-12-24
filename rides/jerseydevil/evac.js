@@ -13,7 +13,7 @@
 // operator's padlock is on the LOCKOUT (lockout.js), and the head count goes to Park Ops before maintenance starts on the repair.
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {CARS,P,carS} from './track.js'
+import {CARS,P,carS,marks} from './track.js'
 import {levelAt,onDeck,seatName,exitRoute,pass,station,stepWalk,through} from './platform.js'
 import {hook} from './releasebar.js'
 import {along,laneAt,liftStairs,onLane,trails,wayBetween,wayHome,wayOff,groundOut} from './outside.js'
@@ -37,7 +37,8 @@ export const evacMethods={
  evacSite(t){
   if(t.lane||t.back||Math.abs(t.v)>.01||this.table.at&&['brakes','turn','pre'].includes(t.phase))return null
   if(t.phase==='launch'||t.phase==='lift')return carS(t.s)[0]+behind<liftStairs.to+.35?'lift':null
-  return t.phase==='block'?'block':['brakes','turn','pre'].includes(t.phase)?'brakes':null
+  // The walkway beside the block brake ends just past where a train waits.
+  return t.phase==='block'?carS(t.s)[0]<627.3?'block':null:['brakes','turn','pre'].includes(t.phase)?'brakes':null
  },
  riding(t){return t.seats.filter(x=>x.p).length},
  get major(){return this.activeFaults.find(f=>f.major)??null},
@@ -47,13 +48,13 @@ export const evacMethods={
  // ---- The fault itself, once a train with riders is where it bites.
  dueStep(){
   const k=majorKinds.find(k=>k.id===this.due);if(!k||!this.run||this.stopping||this.time<7)return
-  const t=this.trains.find(t=>this.riding(t)&&(k.zone==='lift'?t.phase==='lift'&&t.s>50&&carS(t.s)[0]<liftStairs.to-2.5:t.phase===k.zone&&t.wait&&!t.v));if(!t)return
+  const t=this.trains.find(t=>this.riding(t)&&(k.zone==='lift'?t.phase==='lift'&&t.s>50&&carS(t.s)[0]<liftStairs.to-2.5:t.phase===k.zone&&t.wait&&!t.v&&this.evacSite(t)));if(!t)return
   this.due=null
   this.addFault({...k,major:true,key:true,needsTech:true,train:t.id,cause:()=>false})
  },
  // A brake that is about to jam lets the next train with riders in and no
- // more out.
- jams(t,zone){const k=majorKinds.find(k=>k.id===this.due);return k?.zone===zone&&this.riding(t)>0||this.major?.zone===zone&&this.major.train===t.id&&this.major.needsTech},
+ // more out; one that is already rolling out of it goes.
+ jams(t,zone){const k=majorKinds.find(k=>k.id===this.due);return k?.zone===zone&&this.riding(t)>0&&t.s<marks[zone]+.1||this.major?.zone===zone&&this.major.train===t.id&&this.major.needsTech},
  // Maintenance with the key: has a look, says it is no use, and only starts on
  // it once nobody sits on the train and the crew is off the track.
  majorStep(f){

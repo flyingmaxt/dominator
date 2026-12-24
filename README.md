@@ -401,9 +401,11 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 
 **The panels out on the ride.** At the foot of the lift, on the block brake, on the final brakes and on the transfer table. With the ride stopped and RIDE MODE off AUTO, choose that view to stand at the panel, or walk there. On MANUAL a train moves on for as long as a button is held; on TRANSFER the table slides it over to one of the four storage bays, whose roll-up door goes up for it.
 
+**Opening and closing.** Start at 9:30 and the ride is dark: four trains in their bays, the cabinets off, maintenance's lock on the LOCKOUT in the power room. The list on the right leads through the cabinets, the panel, the brake test, the chain, the trains out over the transfer table, the E-stops, the microphone, the lap bars and two empty laps for each train; maintenance does its part when you phone (**Y**), and Park Ops opens the ride. Start at 21:45, or play to the end of the day, for the same in reverse. The power room is under the platform, down the staff-only stairs at the rear end of the load side; **F** throws the next switch there, **R** does the next step of locking out.
+
 **Evacuations.** Pick one under **Practice** on the start card, or wait for one. Maintenance takes the PROSAFE KEY and gives up on moving the train; talk to the riders (**P**), get it approved (**Y**), let everybody off at the platform and lock the ride out with your own padlock (**U**, then **R**). Then the unload side walks out with the release bar and lets one lap bar go at a time, front car first, and the riders come back along the walkway. That is the only thing the release bar is for.
 
-Guests of every size, guest issues, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. Not built here yet: opening and closing by checklist, locking out with padlocks, and the control cabinets. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+Guests of every size, guest issues, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
 ## Sources and limits
 

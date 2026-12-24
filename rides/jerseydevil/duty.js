@@ -19,6 +19,8 @@ export const speeches={
  send:'Hold on, sit back and enjoy your ride on the Jersey Devil Coaster.'
 }
 const names={stay:'Stay seated',evac:'Walking you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',rolling:'Moving train',clear:'Welcome back',stop:'Train stopped',send:'Send-off'}
+const askFor={cabinetsOn:'switch the cabinets on for me, please.',cabinetsOff:'switch the cabinets off and lock out in the power room, please.',look:'go round the brakes and look along the lift, please.',bring:'bring the trains out of the bays, please.',store:'put the trains away, please.'}
+const answer={look:'On my way out. RIDE MODE on MANUAL, please. You will see each E-stop come in, and I run the chain empty from the lift panel.',bring:'On my way. With the ride stopped give me RIDE MODE on TRANSFER.',store:'On my way. With the ride stopped give me RIDE MODE on TRANSFER.'}
 export function installDuty(s){Object.assign(s,{pa:null,paAt:-1e9,paCount:0,downtime:[],down:null,hourly:{},calls:0,reportedDown:false,delayTold:false,wasUp:false,evac:null,due:null,evacTold:-1e9,evacuated:0,evacLog:[]})}
 export const dutyMethods={
  // Trains standing with riders where they cannot get off.
@@ -29,7 +31,7 @@ export const dutyMethods={
   if(this.evacDue&&!(this.evacTold>this.major.callAt)||this.evac&&!this.evac.told)q.push('evac')
   if(this.stranded.length)q.push('stay')
   if(this.weatherHold)q.push('weather')
-  else if(!this.run&&!this.closed)q.push('delay')
+  else if(!this.run&&!this.closed&&this.opened)q.push('delay')
   if(this.run&&this.delayTold)q.push('open')
   if(this.run&&!this.stationOn&&st?.seats.some(x=>x.p))q.push('stop')
   if(this.platformTrains.some(t=>t.seats.some(x=>x.p?.state==='riding')))q.push('clear')
@@ -39,7 +41,7 @@ export const dutyMethods={
  },
  announce(id=this.speechList[0].id){
   const text=speeches[id];if(!text)return false
-  this.pa={id,text,at:this.time};this.paCount++;this.event('pa')
+  this.pa={id,text,at:this.time};this.paCount++;this.event('pa');if(!this.opened)this.opening.pa=true
   if(id==='stay'||id==='evac')this.paAt=this.time
   if(id==='evac'){this.evacTold=this.time;if(this.evac)this.evac.told=true}
   if(id==='delay')this.delayTold=true
@@ -54,11 +56,34 @@ export const dutyMethods={
   if(this.down&&!this.down.told)q.push(['down','Report the ride down'])
   if(!this.down&&this.reportedDown)q.push(['up','Report the ride open'])
   if(f)q.push(['eta','Ask maintenance how long'])
-  return q.map(([id,label])=>({id,label}))
+  return [...this.dayCalls,...q].map(([id,label])=>({id,label}))
+ },
+ // Opening and closing: what maintenance can take over, and the call that opens
+ // or closes the ride.
+ get dayCalls(){
+  const q=[],o=this.opened?null:this.opening,z=this.shutdown?.done?null:this.shutdown,c=z&&Object.fromEntries(this.closingList.map(k=>[k.id,k.done]))
+  if(o?.signed)q.push(['ready','Ready for guests'])
+  if(this.readyToClose)q.push(['closed','Ride closed for the night'])
+  if(this.field&&this.field.kind!=='lockOff')q.push(['mine','Maintenance: leave it to me'])
+  else if(!this.field){
+   if(o?.full&&o.lock&&!o.power)q.push(['do:cabinetsOn','Maintenance: switch the cabinets on'])
+   if(o?.full&&o.desk&&!(o.lift&&['lift','block','brakes'].every(k=>o.seen[k])))q.push(['do:look','Maintenance: check the brakes and the lift'])
+   if(o?.full&&o.desk&&(this.storedTrains||!this.tableHome))q.push(['do:bring','Maintenance: bring the trains out'])
+   if(z&&this.desk.power&&!c.store)q.push(['do:store','Maintenance: put the trains away'])
+   if(z&&!this.desk.powerKey&&!(c.cabinets&&c.lock))q.push(['do:cabinetsOff','Maintenance: cabinets off, lock out'])
+  }
+  return q
  },
  phone(id){
   if(!this.phoneList.some(q=>q.id===id))return false
   this.calls++
+  if(id==='ready')return this.openRide()
+  if(id==='closed')return this.closeRide()
+  if(id==='mine'){this.cancelField();radio(this,'Booth','Jersey Devil to Maintenance: leave it, I have it.');radio(this,'Maintenance','All right, it is yours.');return true}
+  if(id.startsWith('do:')){
+   const kind=id.slice(3);if(!this.sendField(kind))return false
+   radio(this,'Booth','Jersey Devil to Maintenance: '+askFor[kind]);radio(this,'Maintenance',answer[kind]??'On my way down there.');return true
+  }
   if(id==='evac')return this.askEvac()
   if(id==='count'){this.reportCount();return true}
   if(id==='down'){
@@ -75,6 +100,7 @@ export const dutyMethods={
  operatorStep(){},
  // ---- The log.
  logStep(){
+  if(!this.opened)return
   if(this.run)this.wasUp=true
   if(!this.run&&this.wasUp&&!this.down&&!this.closed)this.down={at:this.time,why:this.activeFaults[0]?.text||this.history.find(h=>/^RIDE STOPPED|EMERGENCY STOP$|LOCKOUT|PROSAFE/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
   if(this.run&&this.down){this.downtime.push({...this.down,to:this.time});this.down=null}

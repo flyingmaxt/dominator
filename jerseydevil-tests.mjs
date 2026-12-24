@@ -67,7 +67,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
 // ---- The panel, control by control, as in the picture.
 {
  const ids=controls.map(q=>q.id);assert.deepEqual([...ids].sort(),['ack','bypass','enable','estop','estopReset','liftStart','liftStop','lockout','mode','opAck','power','prosafe','rideStart','rideStop','stationStart','stationStop'])
- const s=newShift({role:'operator',hour:9,crowd:0,testCycles:4,...calm})
+ const s=newShift({role:'operator',hour:10.5,crowd:0,testCycles:4,...calm})
  assert(!s.run);assert(!s.press('stationStart'));assert.match(last(s),/RIDE NOT STARTED/);assert(!s.press('liftStart'))
  s.turn('enable',false);assert(!s.press('rideStart'));assert.match(last(s),/OPERATOR ENABLE/);s.turn('enable',true)
  assert(s.press('rideStart'),last(s));assert.equal(s.lamps.rideStart,'on');assert.equal(s.lamps.liftStart,'flash')
@@ -333,7 +333,7 @@ for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
 // gates to the lift's foot, over the table to the final brakes; whoever stands
 // on the table rides along with it.
 {
- const s=newShift({role:'operator',hour:9,crowd:0,testCycles:4,...calm}),o=s.op,go=(x,z,n=400)=>{let why=null;for(let i=0;i<n&&Math.hypot(x-o.x,z-o.z)>.05;i++){const d=Math.hypot(x-o.x,z-o.z),k=Math.min(.05,d)/d;why??=walkStep(s,o,(x-o.x)*k,(z-o.z)*k)}return why}
+ const s=newShift({role:'operator',hour:10.5,crowd:0,testCycles:4,...calm}),o=s.op,go=(x,z,n=400)=>{let why=null;for(let i=0;i<n&&Math.hypot(x-o.x,z-o.z)>.05;i++){const d=Math.hypot(x-o.x,z-o.z),k=Math.min(.05,d)/d;why??=walkStep(s,o,(x-o.x)*k,(z-o.z)*k)}return why}
  Object.assign(o,{x:10,z:2,y:T.P});go(16,.95);assert.match(go(18.5,.95)??'',/Trains can run/);assert(o.x<16.4)
  assert(s.turn('mode','manual')||s.desk.mode==='manual');assert(s.mayEnter());go(spots.lift.stand.x,.95);assert(Math.hypot(o.x-spots.lift.stand.x,o.z-spots.lift.stand.z)<.2&&o.y===T.P)
  for(const [k,q] of Object.entries(spots)){const h=footing(s,q.stand.x,q.stand.z);assert(h!=null&&Math.abs(h-q.stand.y)<.12,k+' stands on '+h+', not '+q.stand.y)}
@@ -449,9 +449,65 @@ for(const [seed,crew] of [[3,4],[9,2]]){
  })
  assert(ok,'trains go on the player\'s thumb: '+s.dispatches+' '+s.inhibits);assert(done>3);assert(!s.conduct.length,JSON.stringify(s.conduct))
 }
-// ---- The park day ends: the last riders home, every train where it can stay.
+// ---- The park day ends: the last riders home, every train in its bay, the
+// cabinets off and locked out, Park Ops told.
 {
- const s=newShift({role:'staff',hour:21.9,crowd:.6,...calm});assert(run(s,1800,s=>s.closed&&!s.run),'closes for the day '+s.closed)
- assert(s.hour>22&&s.closing&&s.dayDone);assert(s.trains.every(t=>!t.v&&['station','pre','turn','brakes','block'].includes(t.phase)),s.trains.map(t=>t.phase)+'')
+ const s=newShift({role:'staff',hour:21.9,crowd:.6,...calm});assert(run(s,1800,s=>s.shutdown),'closes for the day '+s.closed);assert(s.hour>22&&s.closing&&!s.dayDone);assert(!s.trains.some(t=>t.seats.some(x=>x.p)))
+ assert(run(s,5400,s=>s.dayDone),'put away '+s.closingList.filter(q=>!q.done).map(q=>q.id));assert(s.trains.every(t=>!t.v&&t.stored===t.id+1)&&s.tableHome&&s.barsDown)
+ assert(!s.supply.main&&!s.desk.powerKey&&!s.desk.prosafe&&s.lockedOut('maintenance','room')&&s.radio[0].text.startsWith('Jersey Devil closed'))
+}
+// ---- The morning by the crew itself: out of the dark, every line ticked by what
+// the ride does, nobody aboard before Park Ops has opened it.
+{
+ const s=newShift({role:'staff',hour:9.5,...calm}),order=[];assert(s.trains.every((t,i)=>t.stored===i+1)&&!s.supply.main&&!s.desk.power&&s.keyAway&&s.lockedOut('maintenance','room'))
+ assert(!s.throwSwitch('main',true),'not with their lock on')
+ let aboard=0;assert(run(s,1800,s=>{for(const q of s.openingList)if(q.done&&!order.includes(q.id))order.push(q.id);if(!s.opened&&s.trains.some(t=>t.seats.some(x=>x.p)))aboard++;return s.opened}),'opens '+s.openingList.filter(q=>!q.done).map(q=>q.id))
+ assert.equal(aboard,0);assert.equal(order[0],'lock');assert.equal(order.slice(0,5).sort().join(),'brakes,desk,lift,lock,power');assert.equal(order.at(-1),'ready');assert.equal(order.length,11)
+ assert.equal(Object.values(s.opening.laps).join(),'2,2,2,2');assert.equal(Object.keys(s.opening.seen).length,6,'every E-stop');assert(!s.storedTrains&&s.tableHome&&s.airBase>=100)
+ assert(run(s,420,s=>s.riders>=12),'then the first guests ride')
+}
+// ---- The same by a player as far as the panel goes, the crew takes over after.
+{
+ const {buttonsOf,hmiHit}=await import('./rides/jerseydevil/hmi.js'),{room,cabinets,cabinetSpot}=await import('./rides/jerseydevil/power.js')
+ const s=newShift({role:'operator',hour:9.5,...calm}),o=s.opening,d=s.desk
+ assert(run(s,60,()=>o.lock)&&!s.keyAway);for(const c of cabinets){const q=cabinetSpot(c.id),h=footing(s,q.x,q.z,0);assert(Math.abs(h-room.floor)<.01,c.id+' '+h)}
+ for(const q of [points.room.switch,points.room.holder])assert.equal(footing(s,q.spot.x,q.spot.z,0),room.floor,'stands in the power room')
+ {const me={x:-20.4,z:-3.05,y:0},way=[[-20.6,-4.6],[-15.4,-4.55],[-14.7,-4.2],[-13.2,-3.9],[-9.6,-3.8]];for(const [x,z] of way)for(let i=0;i<400&&Math.hypot(x-me.x,z-me.z)>.03;i++){const d=Math.hypot(x-me.x,z-me.z);walkStep(s,me,(x-me.x)/d*Math.min(.05,d),(z-me.z)/d*Math.min(.05,d))}assert(s.inCabinets(me)&&me.x>-9.8,'on foot from the stairs into the room '+JSON.stringify(me))}
+ Object.assign(s.op,cabinetSpot('main'));assert(s.inCabinets(s.op)&&s.lockPlace==='room');for(const c of cabinets){assert.equal(s.nextSwitch.id,c.id);assert(s.throwSwitch(c.id))}assert.equal(s.nextSwitch,null)
+ s.turn('power',true);assert(d.powerKey&&!d.power,'dead before the PLC runs');assert(run(s,20,()=>d.power)&&s.latched&&s.screenBack>s.time+15);assert(run(s,200,()=>o.power))
+ Object.assign(s.op,station.console);s.turn('prosafe',true);s.press('estopReset');s.press('ack');run(s,.2);assert(o.desk,s.alarms+'')
+ const hit=buttonsOf(7).find(b=>b.test).box;assert.equal(hmiHit((hit[0]+hit[2])/1600,(hit[1]+hit[3])/1000,{page:7}).kind,'test')
+ s.turn('mode','auto');assert(!s.startBrakeTest(),'only in MANUAL');s.turn('mode','manual');assert(s.startBrakeTest(),last(s));let open=0;run(s,20,()=>{if(T.brakes.some(b=>!s.brakeShut(b)))open++;return !s.brakeTest});assert(o.brakes||run(s,1,()=>o.brakes));assert(open>50,'they open '+open)
+ assert(s.manual('liftFwd',true));assert(run(s,60,()=>o.lift));s.manual('liftFwd',false)
+ assert(s.phoneList.some(q=>q.id==='do:look')&&s.phone('do:look'));assert(!s.phoneList.some(q=>q.id==='do:bring'),'one job at a time');run(s,120,()=>{if(s.latched&&!s.estopIn)s.press('estopReset');return !s.field});s.press('estopReset');s.press('ack')
+ assert(['lift','block','brakes'].every(k=>o.seen[k]));s.turn('mode','transfer');assert(s.phone('do:bring'));assert(run(s,500,()=>{if(s.latched&&!s.estopIn)s.press('estopReset');return !s.field}));assert.equal(s.storedTrains,2);assert(s.tableHome)
+ s.handover('staff');s.role='staff';assert(run(s,1500,s=>s.opened),'the crew finishes it '+s.openingList.filter(q=>!q.done).map(q=>q.id))
+}
+// ---- A closing with a train left before the lift, and a brake that is to jam
+// while a train already rolls out of it.
+{
+ const s=newShift({role:'staff',hour:12,...calm});assert(run(s,400,s=>s.trains.some(t=>t.phase==='launch'&&t.s>33)&&s.trains.some(t=>['course2','brakes'].includes(t.phase))))
+ s.handover('operator');s.role='operator';s.press('rideStop');s.press('liftStop');s.press('stationStop');run(s,40);for(const t of s.trains)for(const x of t.seats)x.p=null
+ assert(s.trains.some(t=>t.phase==='launch'));s.closing=s.closed=true;assert(run(s,60,()=>s.shutdown));s.handover('staff');s.role='staff';assert(run(s,2400,s=>s.dayDone),'put away '+s.trains.map(t=>t.phase+t.s.toFixed(1))+s.closingList.filter(q=>!q.done).map(q=>q.id));assert.equal(s.storedTrains,4)
+ const q=newShift({role:'staff',hour:12,...calm}),there=q=>q.trains.find(t=>t.phase==='block'&&t.s>T.marks.block+2&&q.riding(t));assert(run(q,400,there));q.due='blockJam';const t=there(q);assert(run(q,20,()=>t.phase==='course2'),'it goes');assert.equal(q.due,'blockJam')
+}
+// ---- The power room while the ride runs: no drive, brake or panel without its
+// cabinet, and its LOCKOUT stops everything.
+{
+ const q=k=>{const s=newShift({role:'operator',hour:12,...calm});run(s,30);assert(s.run);s.throwSwitch(k,false);run(s,1);return s}
+ let s=q('lift');assert(!s.run&&s.alarms.some(t=>/LIFT DRIVE/.test(t)));assert(!s.press('liftStart'));s=q('tires');assert(!s.run);s=q('plc');assert(!s.desk.power&&!s.run);assert(!s.press('rideStart'))
+ s=q('air');assert(s.run,'the receiver lasts a while');assert(run(s,400,s=>!s.run),'then low air stops it')
+ s=newShift({role:'operator',hour:12,...calm});run(s,30);for(let k,n=0;n<5&&(k=s.lockNext('room','op',true));n++)assert.equal(s.lockDo('room',k,'op'),null);run(s,.2);assert(!s.run&&s.latched&&s.lockedOut('op','room')&&!s.lockedOut());assert(!s.press('estopReset'));s.throwSwitch('main',false);assert(!s.throwSwitch('main',true),'own lock')
+}
+// ---- What is wired to the PLC (io.js): sixteen points a module, only what a
+// sensor or a contact gives, each switch on both sides, both agreeing.
+{
+ const io=await import('./rides/jerseydevil/io.js'),s=newShift({role:'staff',hour:12,crowd:1,faultRate:0,issueRate:1,seed:5}),seen=new Map();let n=0,was=[]
+ for(const r of io.racks){assert.equal(r.slots.length,13);for(const m of r.slots)if(m.points){assert.equal(m.points.length,16,m.name);for(const [t] of m.points)assert(t.length<=22&&!/BELT|LIGHTNING|LOOSE|HASP|PADLOCK|GUEST|RIDER/.test(t),t)}}
+ for(const r of io.racks){const names=r.slots.flatMap(m=>(m.points??[]).filter(p=>p[1]).map(p=>p[0]));assert.equal(new Set(names).size,names.length,'a point named twice')}
+ run(s,900,s=>{if(n++%4)return;io.readIO(s).forEach((r,i)=>r.forEach((m,j)=>m?.forEach((on,k)=>{assert.equal(typeof on,'boolean');const id=i+'.'+j+'.'+k,q=seen.get(id)??[0,0];q[+on]++;seen.set(id,q)})));
+  // Two contacts of one switch may close a moment apart.
+  const d=io.disagreements(s).map(q=>q.tag);assert(!d.some(q=>was.includes(q)),d+'');was=d})
+ assert([...seen.values()].filter(q=>q[0]&&q[1]).length>150,'points that move '+[...seen.values()].filter(q=>q[0]&&q[1]).length)
 }
 console.log('Jersey Devil Coaster: all tests passed')
