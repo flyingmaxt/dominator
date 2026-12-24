@@ -55,7 +55,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
   for(const id of ['course','course2','block','brakes'])assert(s.onTrack.filter(t=>t.phase===id).length<2,'two trains in '+id)
   if(s.platformTrains.length>1)two++
   if(s.lastCourse)course=s.lastCourse
-  for(const c of s.crews)assert(Math.abs(c.z)>.9&&Math.sign(c.z)===(c.side?1:-1),c.post+' at '+c.x+','+c.z)
+  for(const c of s.crews)assert(Math.abs(c.z)>(Math.abs(c.x-station.line.x)<5?.58:.9)&&Math.sign(c.z)===(c.side?1:-1),c.post+' at '+c.x+','+c.z)
   for(const w of s.walkers)assert(!(w.x>station.booth.x0&&w.x<station.booth.x1&&w.z>station.booth.z0&&w.z<station.booth.z1),'guest in the booth')
  })
  assert(top*2.23694>55.5&&top*2.23694<59,'published 58 mph: '+top*2.23694)
@@ -268,7 +268,7 @@ for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
  if(!s.tableTrain){hold('preFwd',12,s=>t.onMark);if(!t.onMark)hold('preRev',20,s=>t.onMark)}assert.equal(s.tableTrain,t,'on the table '+nose(t)+t.phase)
  assert(s.manual('toBay1'),last(s));assert(run(s,60,s=>s.table.locked));assert.equal(s.table.at,1);assert(Math.abs(t.lane-T.table.lanes[0])<.001)
  assert(s.manual('toMain'),last(s));assert(run(s,60,s=>s.table.locked&&s.table.at===0));assert(!t.lane)
- s.manual('toBay1');run(s,60,s=>s.table.locked);assert(hold('storeIn',90,s=>t.stored===1),'stored '+t.back);s.manual('toMain');assert(run(s,60,s=>s.table.locked&&!s.table.at));assert(t.lane===T.table.lanes[0]&&s.onTrack.length===3)
+ assert(s.doors.every(d=>!d.open));s.manual('toBay1');run(s,60,s=>s.table.locked);assert(s.doors[0].open===1&&s.doors.slice(1).every(d=>!d.open),'only the door of bay 1 goes up');assert(hold('storeIn',90,s=>t.stored===1),'stored '+t.back);s.manual('toMain');assert(run(s,60,s=>s.table.locked&&!s.table.at));run(s,9);assert(s.doors.every(d=>!d.open),'the door comes down again');assert(t.lane===T.table.lanes[0]&&s.onTrack.length===3)
  // Three trains run.
  s.turn('mode','auto');s.press('ack');assert(s.press('rideStart'),last(s));s.handover('staff');const n=s.dispatches;assert(run(s,400,s=>s.dispatches>=n+4),'three trains: '+s.inhibits)
 }

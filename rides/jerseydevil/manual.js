@@ -11,9 +11,11 @@
 // by little and the train rolls on by its weight. There is no way back up.
 // The straight behind the station is the transfer table: with a train on it,
 // it slides to one of the four storage bays, whose tires push the train into
-// the building.
+// the building. Every bay has a roll-up door on its front (the player): it
+// goes up for the bay the table is sent to and down again behind it; that its
+// tires wait for the switch at the top is an estimate.
 import {tableLane} from './outside.js'
-import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,onTable,chainStart,crestS,slope,g,freeRun} from './track.js'
+import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,bay,onTable,chainStart,crestS,slope,g,freeRun} from './track.js'
 import {station} from './platform.js'
 const jogs={brakesFwd:['brakes',1],turnFwd:['turn',1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
 const moves={toMain:0,toBay1:1,toBay2:2,toBay3:3,toBay4:4}
@@ -32,7 +34,7 @@ export const manualMethods={
  // Why one of the moves cannot be made now.
  moveWhy(n){return this.tableBlock||(n&&this.tableTrain&&this.trains.some(t=>t.stored===n)?'BAY '+n+' OCCUPIED':null)},
  manualWhy(id){
-  const why=id in moves?this.tableBlock:id.startsWith('store')?this.manualBlock||(this.desk.mode!=='transfer'?'NOT IN TRANSFER':null)||(!this.table.at?'TABLE NOT AT A BAY':this.table.v?'TABLE MOVING':null):this.manualBlock
+  const why=id in moves?this.tableBlock:id.startsWith('store')?this.manualBlock||(this.desk.mode!=='transfer'?'NOT IN TRANSFER':null)||(!this.table.at?'TABLE NOT AT A BAY':this.table.v?'TABLE MOVING':this.doors[this.table.at-1].open<1?'BAY '+this.table.at+' DOOR NOT OPEN':null):this.manualBlock
   if(why)return why
   if(id in moves)return this.moveWhy(moves[id])
   if(id==='blockFwd')return !this.blockPower?'BLOCK BRAKE DISCONNECT OFF':!this.courseFree('course2',this.trainIn('block'))?'COURSE 2 OCCUPIED':this.occupied('brakes')?'BRAKES OCCUPIED':null
@@ -50,6 +52,15 @@ export const manualMethods={
    this.table.to=n;this.table.locked=false;this.table.byPanel=false;this.record(manualNames[id]);this.event('tableMove');return true
   }
   this.jog[id]=true;this.record(manualNames[id]);return true
+ },
+ // The bays' doors: up for the table and for whatever stands in the opening.
+ doorStep(dt){
+  const q=this.table,live=this.supply?.main!==false&&this.desk.power&&!this.desk.lockout
+  this.doors.forEach((d,i)=>{
+   const across=this.trains.some(t=>t.lane&&Math.abs(t.lane-table.lanes[i])<.01&&t.back>.02&&t.back<parkBack-.02),want=across||this.desk.mode==='transfer'&&(q.to===i+1||q.at===i+1)
+   const v=!live||d.open===(want?1:0)?0:want?1:-1;if(v&&!d.v)this.event('bayDoor');if(!v&&d.v)this.event('bayDoorStop')
+   d.v=v;d.open=Math.max(0,Math.min(1,d.open+v*dt/bay.door.up))
+  })
  },
  // The table on its rails, and the bays' own tires.
  tableStep(dt){

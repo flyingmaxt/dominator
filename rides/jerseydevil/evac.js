@@ -14,7 +14,7 @@
 import {radio,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,P,carS} from './track.js'
-import {onDeck,seatName,exitRoute,station,stepWalk} from './platform.js'
+import {levelAt,onDeck,seatName,exitRoute,pass,station,stepWalk,through} from './platform.js'
 import {hook} from './releasebar.js'
 import {along,laneAt,liftStairs,onLane,trails,wayBetween,wayHome,wayOff,groundOut} from './outside.js'
 
@@ -85,14 +85,14 @@ export const evacMethods={
  evacGo(c,S){
   const site=this.evac.site,from=onLane(site,c);c.face=null;c.out=true
   if(from!=null&&(c.y!=null&&Math.abs(c.y-P)>.05||Math.abs(from-S)<3)){c.path=wayBetween(from,S);return}
-  const back=wayHome(site,S).reverse(),q=back[0];c.path=[...Math.abs(c.x-q.x)>2.5?[{x:c.x,y:P,z:q.z}]:[],...back]
+  const back=wayHome(site,S).reverse(),q=back[0];c.path=through(c,[...Math.abs(c.x-q.x)>2.5?[{x:c.x,y:P,z:q.z}]:[],...back])
  },
  evacBack(c,to,face=null){
   const site=this.evac?.site??this.lastSite,from=onLane(site,c),off=c.y!=null&&Math.abs(c.y-P)>.05,way=from!=null&&(off||dist(c,to)>2)?wayHome(site,from):[],q=way.at(-1)??c
-  c.path=[...way,...Math.abs(q.x-to.x)>1.2?[{x:to.x,y:P,z:q.z}]:[],{x:to.x,y:P,z:to.z}];c.face=face
+  c.path=through(c,[...way,...Math.abs(q.x-to.x)>1.2?[{x:to.x,y:P,z:q.z}]:[],{x:to.x,y:P,z:to.z}]);c.face=face
  },
  // Outside of the platform.
- outThere(c){return c.y!=null&&Math.abs(c.y-P)>.05||!onDeck(c.x,c.z)},
+ outThere(c){return c.y!=null&&Math.abs(c.y-levelAt(c.x,c.z))>.05||!onDeck(c.x,c.z)},
  // ---- What somebody can do with the bar where they are: for the player's
  // hand (by a crew number or 'op'). {id,k,label}
  evacNear(by){
@@ -229,7 +229,7 @@ export const evacMethods={
    if(!w.path.length){
     w.done=true;e.out++;this.evacuated=(this.evacuated??0)+1;w.state='leave';w.rode=false
     if(e.site==='block'){w.y=0;w.path=groundOut.map(q=>({...q}))}
-    else{w.y=undefined;w.path=[...e.site==='lift'?[[14.3,1.85],[-7.4,1.9],[-9.1,2.1]]:[[-12.9,2]],...exitRoute()].map(([x,z])=>({x,z}))}
+    else{w.y=undefined;w.path=[...e.site==='lift'?[[14.3,1.85],...pass({x:14.3},{x:-7.4},true),[-7.4,1.9],[-9.1,2.1]]:[[-12.9,2]],...exitRoute()].map(([x,z])=>({x,z}))}
     continue
    }
    prev=w

@@ -11,7 +11,7 @@
 // teeth as the crew brings it down, the crew's hands on a bar, the tires' motors, the chain when no
 // train is on it, the transfer table.
 import {toSpeakers} from '../../engine/limiter.js'
-import {at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
+import {bay,at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
 import {points as lockPoints} from './lockout.js'
@@ -139,6 +139,9 @@ export function soundscape(){
    if(e==='deny')tone({freq:330,dur:.35,vol:.15*near(desk,4),type:'square'})
    if(e==='alarm')for(let i=0;i<4;i++)tone({freq:465,dur:.24,vol:.11*near(desk,4),type:'square',at:i*.4})
    if(e==='tableMove'||e==='tableLock'){const v=near(point(onTable),12);tone({freq:90,dur:.12,vol:.3*v,type:'triangle'});burst({freq:700,q:1.4,dur:.1,vol:.35*v})}
+   // A roll-up door: the motor over it, slats running into the guides.
+   if(e==='bayDoor'){const v=near({x:bay.x,y:3.6,z:6.6},13);for(let i=0;i<30;i++)burst({freq:1500+300*(i%3),q:1.1,dur:.12,vol:.16*v,at:i*bay.door.up/30});tone({freq:104,dur:bay.door.up,vol:.1*v,type:'sawtooth'})}
+   if(e==='bayDoorStop'){const v=near({x:bay.x,y:3.6,z:6.6},13);tone({freq:82,dur:.2,vol:.3*v,type:'triangle'});burst({freq:500,q:1,dur:.16,vol:.35*v})}
    if(e==='thunder'){burst({freq:90,q:.4,dur:3.2,attack:.25,vol:.5,type:'lowpass'});burst({freq:160,q:.5,dur:1.6,attack:.1,vol:.22,type:'lowpass',at:.7})}
    if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));burst({freq:1100,q:.8,dur:.09,vol:.25*v});tone({freq:610,dur:.12,vol:.06*v,at:.05})}
    // The phone: somebody else speaks.

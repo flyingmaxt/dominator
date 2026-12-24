@@ -125,7 +125,7 @@ export function drawHMI(g,W,H,s,view){
  }
  if(page===4){
   plate(24,84,456,232);const z=n=>112+n*43.5,x0=60,x1=440,ways=[0,...table.lanes]
-  text('MAINTENANCE BUILDING',356,304,12,ink);for(const n of ways.keys()){const t=n?'BAY '+n:'MAIN TRACK';g.strokeStyle='#5b6670';g.lineWidth=7;g.beginPath();g.moveTo(n?250:x0-16,z(n));g.lineTo(x1+16,z(n));g.stroke();text(t,430,z(n)-17,12,ink,'right')}
+  text('MAINTENANCE BUILDING',356,304,12,ink);for(const n of ways.keys()){const t=n?'BAY '+n:'MAIN TRACK';g.strokeStyle='#5b6670';g.lineWidth=7;g.beginPath();g.moveTo(n?250:x0-16,z(n));g.lineTo(x1+16,z(n));g.stroke();text(t,430,z(n)-17,12,ink,'right');if(n){const d=s.doors[n-1].open;text(d===1?'DOOR UP':d?'DOOR MOVING':'DOOR DOWN',254,z(n)-17,10.5,d===1?'#0b6a16':'#5b6670','left')}}
   const k=Math.max(1,ways.findIndex(w=>w>=q.table.z-1e-6)),f=k-1+(q.table.z-ways[k-1])/(ways[k]-ways[k-1]),y=z(f),on=s.tableTrain;g.strokeStyle=q.table.locked?'#0b8a1a':'#c98a00';g.lineWidth=11;g.beginPath();g.moveTo(74,y);g.lineTo(228,y);g.stroke();text('TABLE',150,y+20,12,ink)
   g.fillStyle='#b3141c';if(on)g.fillRect(80,y-9,142,9);for(const n of [1,2,3,4])if(q.stored[n-1])g.fillRect(270,z(n)-9,142,9)
   const home=q.table.locked?q.table.at===0?'HOME · LOCKED':'BAY '+q.table.at+' · LOCKED':'MOVING';bevel(500,326,290,26,q.table.locked?green:yellow);text('TABLE '+home,645,339.5,14,ink)

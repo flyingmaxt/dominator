@@ -10,8 +10,10 @@
 // sign "Riders prepare to exit ride vehicle once your restraint has been
 // released", the attendant who lifts each bar at the rear of the unload side,
 // and the operator's booth, a small dark cabin past the middle of the load
-// side. The columns and both edges are solved from the videos and the 2025
-// aerial photograph to about 20 cm; the queue's way up, how the crew divides
+// side with its door on the front end, behind the line of bollards, rails and
+// a gate that crosses the platform there. The columns and both edges are solved
+// from the videos and the 2025 aerial photograph to about 20 cm, the rest
+// against the columns; the queue's way up, how the crew divides
 // the work and every timing but the speed of the train are game estimates.
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
@@ -23,15 +25,22 @@ export const station={
  front:16.6,rear:-15.2,P,south:-5.3,north:3.55,
  edge:{load:-.43,unload:.5},strip:.31,curb:.24,      // the slot the train runs in; the stripe; the curb's height over the deck
  columns:[-13.9,-7.95,-2,3.95,9.9,15.85],columnZ:[3.4,-4.8],
- roof:{x0:-15.7,x1:17,z0:-5.35,z1:4,eaves:3.75,ridge:5.35,ridgeZ:-.35},
- rail:{load:-3,unload:3.25},
+ roof:{x0:-15.7,x1:17,z0:-5.35,z1:4,eaves:3.93,ridge:5.33,ridgeZ:-.7},
+ rail:{load:-3,unload:3.38,side:-1.77,far:-3.3},     // the queue's; the exit side's; either side of the pen in front of the booth
+ // The line across the platform just past the booth: the middle of it, the
+ // gate on the unload side and its hinge post; the gate from the pen to the queue.
+ line:{x:6.2,z0:2.15,z1:3.23,post:[6.06,3.23],queue:[7.3,8.1]},
  queueGap:[-11.5,-10.3],exitGap:[-12.9,-8.25],
  exitDeck:{x0:-13.2,x1:-7.9,z1:5.75},
- height:{x:-12.4,z:-2.92},sign:{x:-14.7,z:-1.9},
- bollards:[[-14.85,-1.75],[-14.85,1.55],[16.2,-1.35],[16.2,1.3]],
- booth:{x0:3.4,x1:5.8,z0:-4.1,z1:-2,floor:P,high:3.3,low:2.95,door:{z0:-3.75,z1:-2.85}},
- console:{x:4.6,z:-2.88},
- lockHolder:{x:4.35,y:P+1.38,z:-4.1+.083},     // hasp and padlocks on the booth's back wall
+ height:{x:-12.4,z:-2.92},sticks:[{x:-12.4,z:-2.92},{x:-8.12,z:3.12}],
+ bins:[[-11.75,-2.72],[-8.32,3.02]],coolers:[[6.14,-3.13,P+.15],[-8.4,5.45,P]],
+ bollards:[[-14.85,-1.75],[-14.85,1.55],[6.3,-.82],[6.33,1.19]],
+ // Heights of the booth are over the deck; its floor and the landing outside
+ // its door lie a step up.
+ booth:{x0:3.4,x1:5.56,z0:-4.1,z1:-2,floor:P+.15,high:3.05,low:2.77,door:{z0:-3.49,z1:-2.76}},
+ landing:{x0:5.56,x1:6.33,z0:-3.3,z1:-2},
+ console:{x:4.48,z:-2.88},
+ lockHolder:{x:4.2,y:P+1.53,z:-4.1+.083},     // hasp and padlocks on the booth's back wall
  thumbsOut:true,
  // Attendants. work: what each one does; home: where they stand between cars.
  posts:{
@@ -48,7 +57,7 @@ export const station={
  // to press it, in the yellow square painted there (half its sides).
  box:{x:-1.955,z:3.17,y:1.38,spot:{x:-2.1,z:2.6},face:0,square:[.38,.36]},
  // Deck boxes: x0, x1, z0, z1. Nobody walks through them.
- chests:[[-1.66,-.36,2.52,3.18]]
+ chests:[[-1.66,-.36,2.52,3.18],[2.05,3.3,-2.7,-2.05]]
 }
 export const panelIds=[]
 // The operator panel's middle and its slope.
@@ -78,11 +87,27 @@ export const exitRoute=()=>[[-10.6,3.3],[-9.4,4.75],ramp.top,ramp.foot,[13.1,5.4
 const decks=[[station.rear,station.front,station.south,station.north],[station.exitDeck.x0,station.exitDeck.x1,station.north-.05,station.exitDeck.z1]]
 export const inBooth=(x,z)=>{const b=station.booth;return x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1}
 export const onDeck=(x,z)=>decks.some(d=>x>=d[0]&&x<=d[1]&&z>=d[2]&&z<=d[3])
-export function levelAt(x,z){return onDeck(x,z)?P:onStairs(stairs.queue,x,z)??onStairs(stairs.crew,x,z)??onRamp(x,z)??0}
+const onLanding=(x,z)=>{const q=station.landing;return x>=q.x0&&x<=q.x1&&z>=q.z0&&z<=q.z1}
+export function levelAt(x,z){return inBooth(x,z)||onLanding(x,z)?station.booth.floor:onDeck(x,z)?P:onStairs(stairs.queue,x,z)??onStairs(stairs.crew,x,z)??onRamp(x,z)??0}
+// Past the line just beyond the booth: between a bollard and the rail for the
+// crew, guests by the gate on the unload side. The points on either side of it.
+export function pass(a,b,guest=false){
+ const {x,z0,z1}=station.line;if((a.x-x)*(b.x-x)>=0)return []
+ const k=b.x>x?1:-1,z=guest?(z0+z1)/2:a.z<0?-.6:.84,far=Math.abs(a.x-x),on=[x+k*.6,z]
+ if(far<.61&&Math.abs(a.z-z)<.12)return [on]
+ return [...!guest&&far>1.51?[[x-k*1.5,a.z<0?-.98:1]]:[],[x-k*.6,z],on]
+}
+// The same for a whole way of {x,y,z} on the platform.
+export function through(from,way,guest=false){
+ const out=[],up=q=>q.y!=null&&Math.abs(q.y-P)>.2;let p=from
+ for(const q of way){if(!up(p)&&!up(q)&&onDeck(p.x,p.z)&&onDeck(q.x,q.z))for(const [x,z] of pass(p,q,guest))out.push({x,y:P,z});out.push(q);p=q}
+ return out
+}
 // The corners to go round when a deck box is in the way.
 const room=.3
 const clear=(p,q,[a,b,d,e])=>{let t0=0,t1=1;for(const [u,v,lo,hi] of [[p[0],q[0]-p[0],a,b],[p[1],q[1]-p[1],d,e]]){if(Math.abs(v)<1e-9){if(u<=lo+1e-6||u>=hi-1e-6)return true;continue}const [m,n]=[(lo-u)/v,(hi-u)/v].sort((m,n)=>m-n);t0=Math.max(t0,m);t1=Math.min(t1,n)}return t0>=t1-1e-6}
 export function round(c,x,z){
+ const line=pass(c,{x,z}),on=line.at(-1);if(on)return [...line.length>1?round(c,...line[0]):[],...line,...round({x:on[0],z:on[1]},x,z)]
  for(const [x0,x1,z0,z1] of station.chests){
   const q=[x0-room,x1+room,z0-room,z1+room],A=[q[0],q[2]],B=[q[1],q[2]],from=[c.x,c.z],to=[x,z];if(clear(from,to,q))continue
   const len=w=>[...w,to].reduce(([l,p],n)=>[l+Math.hypot(n[0]-p[0],n[1]-p[1]),n],[0,from])[0]
@@ -230,7 +255,7 @@ export const platformMethods={
   if(off==='all')p.keepsItem=false
   else if(off){this.riderStats.removed++;if(guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+420;x.leak=null};feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:'Unload'})}
   const a=Math.max(-14,Math.min(15,X+.25+.35*sway(p.id,4))),lane=1.35+.75*sway(p.id,5)
-  go(p,[[a,.95],[a+.2,lane],...(a>-7.5?[[-7.4,1.9],[-9.1,2.1]]:a<-12.4?[[-12,2.5]]:[]),...exitRoute()])
+  go(p,[[a,.95],[a+.2,lane],...pass({x:a+.2},{x:-7.4},true),...(a>-7.5?[[-7.4,1.9],[-9.1,2.1]]:a<-12.4?[[-12,2.5]]:[]),...exitRoute()])
   this.walkers.push(p)
  },
  // Everybody at their own pace; nobody through the one ahead of them.
@@ -250,7 +275,7 @@ export const platformMethods={
   this.riderStats.removed++;w.state='away'
   const bad=guestIssues[w.issue?.kind];feed(this,'At the opening · '+(bad?.lane?'guest '+bad.say+'; shown the way back.':'guest turned away.'),{who:'Load'})
   // Back along the railing past the line and down the way they came.
-  go(w,[[-9.6,-3.35],[2.4,-3.35],[2.8,-4.4],[6.4,-4.4],[7,-3.6],[15.9,-3.6],stairs.queue.top,stairs.queue.foot,[27,-4.6]])
+  go(w,[[-9.6,-3.35],[2.4,-3.35],[2.8,-4.4],[6,-4.4],[7,-3.8],[15.9,-3.8],stairs.queue.top,stairs.queue.foot,[27,-4.6]])
   this.walkers.push(w)
   if(!bad?.lane)noteConduct(this,'heightRefused','','attendant')
  },
@@ -299,7 +324,8 @@ export const platformMethods={
   for(const x of t.seats)if(x.p?.item&&x.p.keepsItem){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
  },
  // ---- Crew. They work beside the cars and walk along with them.
- seatSpot(t,k,side){return {x:seatX(t,k)+sit+.04,z:side?1.03:-.93}},
+ // Beside the bollards at the line they go in close to the cars.
+ seatSpot(t,k,side){const x=seatX(t,k)+sit+.04,n=Math.max(0,Math.min(1,1.6-Math.abs(x-station.line.x-.1)/.6));return {x,z:side?1.03-.19*n:-.93+.33*n}},
  crewStep(dt){
   for(const c of this.crews){
    c.t+=dt

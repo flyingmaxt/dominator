@@ -153,7 +153,7 @@ export function view(canvas){
   stn.glow.emissiveIntensity=day<.6?2.6:1.1
   for(const l of evening)l.intensity=(1-day)*11
   land.lamps.emissiveIntensity=day<.6?3.2:0
-  land.ripple.offset.set(t*.012%1,t*.007%1)
+  land.ripple.offset.set(t*.012%1,t*.007%1);land.doors.update(s)
   // The ride's own machinery, the platform.
   tw.update(s);stn.update(s,Math.min(.1,ms/1000));box.update(s,1-Math.exp(-ms/45));fields.update(s,1-Math.exp(-ms/45));booth.lampM.emissiveIntensity=day<.6?1.6:.5
   // Trains and riders.

@@ -52,6 +52,7 @@ export class JerseyDevil{
   this.gremlins={};this.screenBack=0
   this.jog={};this.unknown=false
   this.table={at:0,to:0,z:0,v:0,locked:true}          // the transfer table: 0 on the main track, 1 to 4 at the storage bays
+  this.doors=[1,2,3,4].map(()=>({open:0,v:0}))         // the bays' roll-up doors: 0 shut, 1 up
   this.dropped=[];this.over=null;this.notice=null
   this.installEquipment()
   this.hold=null;this.box={estop:false,stationStop:false,enable:false};this.lever={by:null,work:null}   // the dispatch being held, and for which train; the unload side's box
@@ -309,7 +310,7 @@ export class JerseyDevil{
   if(this.warnAt!=null&&this.time-this.warnAt>beeper.lead)this.warnAt=null
   if(this.liftWarnAt!=null&&(!this.liftOn||this.time-this.liftWarnAt>horn.lead)){if(this.liftOn)this.event('liftMove');this.liftWarnAt=null}
   this.chainV+=clamp(this.chainTarget-this.chainV,-1.4*dt,.9*dt);this.chainRun+=this.chainV*dt
-  this.tableStep?.(dt);this.leverStep(dt);this.dispatchStep()
+  this.doorStep(dt);this.tableStep?.(dt);this.leverStep(dt);this.dispatchStep()
   // Front to back, so that a train sees where the one ahead has gone.
   for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
   for(const t of this.trains)this.unrest(t)

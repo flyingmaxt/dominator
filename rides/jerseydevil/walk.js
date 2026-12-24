@@ -1,6 +1,7 @@
-// Where the player can walk around Jersey Devil Coaster: the booth and the
-// way out of it behind the load side's railing, both sides of the platform,
-// the exit ramp, and round under the lift to the queue's stairs. DOM-free.
+// Where the player can walk around Jersey Devil Coaster: the booth, the
+// landing outside its door and from there the platform or the pen in front with
+// its gate to the queue; both sides of the platform, the exit ramp, round under
+// the lift to the queue's stairs, the crew's stairs at the rear. DOM-free.
 // Rectangles in plan that touch where one leads to the next, each already
 // leaving room for the walker's shoulders. The slot the trains run in is never
 // crossed: the way to the other side is down and round, as for the real crew.
@@ -10,23 +11,29 @@
 import {station,levelAt} from './platform.js'
 import {P,carS,wrap,at} from './track.js'
 import {strips,stripLevel,tableLane} from './outside.js'
-const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
-const b=station.booth,rail=station.rail,chest=station.chests[0],gone='Only the crew that works on the ride goes past the end of the platform.'
+import {stairs,pad} from './stairs.js'
+const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o}),crew=stairs.crew.flights[0]
+const b=station.booth,rail=station.rail,[chest,chest2]=station.chests,L0=station.landing,line=station.line,[g0,g1]=line.queue
 const list=[
- // The booth, clear of the panel under its window, and its door.
- box(b.x0+.3,b.x1-.32,b.z0+.32,-2.72),box(b.x0-.4,b.x0+.34,b.door.z0+.24,b.door.z1-.24),
- // The load side: from the bollards to the front, past the booth's window.
- box(-14.9,b.x0-.28,rail.load+.24,-.72),box(b.x0-.3,b.x1+.3,b.z1+.26,-.72),box(b.x1+.28,16.3,rail.load+.24,-.72),
+ // The booth, clear of the panel under its window, its door and the landing;
+ // off it between the corner of the booth and the rail to the platform.
+ box(b.x0+.3,b.x1-.3,b.z0+.32,-2.72),box(b.x1-.4,b.x1+.4,b.door.z0+.2,b.door.z1-.2),box(L0.x0+.2,L0.x1-.2,-3.0,L0.z1-.16),box(L0.x0+.2,L0.x0+.36,-3.0,-.72),
+ // The load side: from the rear to the deck box beside the booth, past both,
+ // and round the bollard at the line close to the cars.
+ box(-14.9,chest2[0]-.2,rail.load+.24,-.72),box(chest2[0]-.25,b.x0-.1,chest2[3]+.2,-.72),box(b.x0-.3,6.06,b.z1+.26,-.72),box(5.7,6.06,-1,-.5),box(6,6.62,-.6,-.5),box(6.56,6.9,-1.5,-.5),box(6.56,16.1,rail.side+.22,-.72),
+ // The pen in front of the booth and its gate to the queue.
+ box(L0.x1-.34,L0.x1+.4,-2.72,rail.side-.22),box(L0.x1+.3,16.05,rail.far+.22,rail.side-.22),box(g0+.24,g1-.24,rail.far-.3,rail.far+.3),
  // Through the queue's opening, along the back and past the booth to the stairs.
- box(station.queueGap[0]+.2,station.queueGap[1]-.2,-3.3,-2.7),box(-13.2,b.x0-.26,-5.02,-3.26),box(b.x0-.3,b.x1+.3,-5.02,b.z0-.26),box(b.x1+.26,15.6,-5.02,-3.26),
+ box(station.queueGap[0]+.2,station.queueGap[1]-.2,-3.3,-2.7),box(-13.2,b.x0-.26,-5.02,-3.26),box(b.x0-.3,b.x1+.3,-5.02,b.z0-.26),box(b.x1+.26,15.6,-5.02,rail.far-.22),
  box(15.5,21.9,-5.0,-3.9),
  // The unload side, the wide part at the exit and the ramp down.
- // It narrows beside the white deck box.
- box(-14.9,chest[0]-.2,.78,rail.unload-.24),box(chest[0]-.25,chest[1]+.25,.78,chest[2]-.2),box(chest[1]+.2,16.3,.78,rail.unload-.24),box(station.exitGap[0]+.24,station.exitGap[1]-.24,2.9,5.5),box(-8.6,12.3,4.3,5.42),
+ // It narrows beside the white deck box; past the line between the bollard and
+ // the rail, or through the gate.
+ box(-14.9,chest[0]-.2,.78,rail.unload-.32),box(chest[0]-.25,chest[1]+.25,.78,chest[2]-.2),box(chest[1]+.2,6.02,.78,rail.unload-.32),box(5.9,6.7,.78,.97),box(5.9,6.7,line.z0+.24,line.z1-.24),box(6.5,16.1,.78,rail.unload-.32),box(station.exitGap[0]+.24,station.exitGap[1]-.24,2.9,5.5),box(-8.6,12.3,4.3,5.42),
  // On the ground: from the ramp's foot round under the lift.
  box(11.9,14.6,4.3,8.4),box(14.5,29.8,6.9,8.4),box(28.3,29.8,-5.1,7),box(21.6,28.4,-5.1,-3.8),
- // The crew's stairs at the rear.
- box(-20.4,-14.8,-2.72,-1.98,{no:gone})
+ // The crew's stairs at the rear and the pad at their foot.
+ box(stairs.crew.foot[0]-.2,-14.7,crew.z-.4,crew.z+.4),box(pad.x0+.3,crew.x-.25,pad.z0+.3,pad.z1-.3),box(crew.x-.4,pad.x1-.1,pad.z0+.3,crew.z-crew.w/2-.32)
 ]
 const closed='Trains can run out there. RIDE STOP first, then RIDE MODE off AUTO, or the EMERGENCY STOP in.'
 const outer=strips.map(q=>{const X=q.pts.map(p=>p[0]),Z=q.pts.map(p=>p[2]);return {...box(Math.min(...X)-.3,Math.max(...X)+.3,Math.min(...Z)-.3,Math.max(...Z)+.3),level:(x,z)=>stripLevel(q,x,z)}})

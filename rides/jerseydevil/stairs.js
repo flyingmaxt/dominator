@@ -1,15 +1,19 @@
 // The ways up to and down from Jersey Devil Coaster's platform, DOM-free:
 // view.js builds them from here, and whoever walks on them stands where the
-// treads are. The yellow-nosed crew stairs at the rear of the load side and
-// the ramp along the unload side are in the player's videos; the queue's
-// stairs at the front end are an estimate.
+// treads are. The crew's stairs off the rear end of the load side are in the
+// player's aerial and night pictures: seventeen treads down away from the
+// station to a concrete pad. The ramp along the unload side is in their
+// videos; the queue's stairs at the front end are an estimate.
 import {P} from './track.js'
 const flight=(x,z,dx,w,n=16,g=.29)=>({flights:[{x,z,dx,dz:0,y:0,n,h:P/n,g,w}],landings:[]})
 // A flight: its lowest riser at x,z, climbing along dx from y in n risers of h.
 export const stairs={
  queue:{...flight(16.6+16*.29,-4.45,-1,1.5),top:[16.4,-4.45],foot:[21.7,-4.45]},
- crew:{...flight(-15.2-16*.29,-2.35,1,1.05),top:[-15,-2.35],foot:[-20.3,-2.35]}
+ crew:{...flight(-15.2-17*.285,-3.05,1,1.25,17,.285),top:[-15,-3.05],foot:[-20.4,-3.05]}
 }
+// The concrete pad at the foot of the crew's stairs, and along their south side
+// to the platform's end.
+export const pad={x0:-21.6,x1:-15.2,z0:-5.4,z1:-2.3}
 export function onStairs(st,x,z){
  for(const f of st.flights){
   const a=(x-f.x)*f.dx,b=Math.abs(z-f.z)

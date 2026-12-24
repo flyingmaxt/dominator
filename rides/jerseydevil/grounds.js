@@ -4,6 +4,7 @@
 // line winds through, fences, the entrance with its sign and the red devil on
 // its rock (statue.js), and Nitro in the distance.
 import * as T from 'three'
+import {makeBayDoors} from './baydoors.js'
 import {frame,L,table,bay} from './track.js'
 import {supports} from './supports.js'
 import * as land from './scene.js'
@@ -129,9 +130,9 @@ export function grounds(world,st,S){
   const g=new T.Group();g.position.set(31.6,0,4.7);g.rotation.y=-pi/2-.35;works.add(g);B(g,timber,0,1.55,-.03,1.42,1.12,.05);const o=new T.Mesh(new T.PlaneGeometry(1.24,.95),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(0,1.55,.002);g.add(o);for(const k of [-.66,.66])B(g,timber,k,1.02,-.03,.12,2.1,.1)
  }
  // ---- The maintenance building behind the transfer table: a gable end of flat
- // gray panels toward the station with an opening for each of the four trains,
- // open all day, a rail in every one; ribbed galvanized sheet down the sides, a
- // pale roof with a white fascia.
+ // gray panels toward the station with an opening for each of the four trains, a
+ // rail in every one and a roll-up door in front (baydoors.js); ribbed
+ // galvanized sheet down the sides, a pale roof with a white fascia.
  {
   const b=land.buildings.bay,an=land.buildings.annex,c=(b.z0+b.z1)/2,door=bay.door
   const rib=canvasTex(256,64,(g,w,h)=>{for(let x=0;x<w;x++){const v=168+58*sin(x/w*8*2*pi);g.fillStyle=`rgb(${v-6|0},${v|0},${v-2|0})`;g.fillRect(x,0,1,h)}for(let i=0;i<160;i++){g.fillStyle=`rgba(255,255,255,${rnd()*.08})`;g.fillRect(rnd()*w,rnd()*h,2,10)}},true),silver=new T.MeshStandardMaterial({map:rib,roughness:.34,metalness:.62}),roofM=new T.MeshStandardMaterial({map:rib,color:0xf4f7f8,roughness:.5,metalness:.3}),dark=M(0x15181b,.9,0,null),trim=M(0xdfe3e5,.5,.2,null)
@@ -158,6 +159,7 @@ export function grounds(world,st,S){
   wall(an.x1-an.x0,an.low,(an.x0+an.x1)/2,an.low/2,an.z1,0);for(const x of [an.x0,an.x1]){const s=new T.Shape([[b.z1,0],[an.z1,0],[an.z1,an.low],[b.z1,b.eaves-.25]].map(p=>new T.Vector2(-p[0],p[1])));wall(0,0,x,0,0,pi/2,s)}
   roof(b.z1,b.eaves-.2,an.z1+.3,an.low-.05,an.x0-.2,an.x1+.2);B(works,M(0x5f7886,.6,.15,null),an.x1+.03,1.05,13.4,.05,2.1,.95);B(works,trim,an.x1+.02,1.08,13.4,.04,2.2,1.1);B(works,dark,an.x1+.1,2.5,12.6,.2,.16,.3)
  }
+ const doors=makeBayDoors(works,S)
  // The dark flat-roofed building past the pavilion.
  {const f=land.buildings.flat,x=(f.x0+f.x1)/2,z=(f.z0+f.z1)/2,w=f.x1-f.x0,d=f.z1-f.z0;B(works,M(0x4a3b30,.92,.02),x,f.h/2,z,w,f.h,d);B(works,M(0x7a7063,.95,.02),x,f.h+.06,z,w+.5,.16,d+.5);B(works,M(0xb9bcbc,.5,.4,null),x+2,f.h+.6,z+3,1.8,1,1.4);B(works,M(0x9a9d9d,.5,.4,null),x-3,f.h+.4,z-2,1.1,.6,1.1);for(const q of [-4,0,4])B(works,M(0x2c2723,.7,.05,null),x+q,1.1,f.z0-.02,1.1,2.2,.06)}
  const roofed=(x,z,w,d,turn,eave,ridge,wall,roof)=>{
@@ -255,7 +257,7 @@ export function grounds(world,st,S){
  }
  const wind=flora.build(world,{tile:60})
  batch(works)
- return {wind,ripple,lamps}
+ return {wind,ripple,lamps,doors}
 }
 // The sign, 1024 x 840: a red-edged black shield in flames, the name in bone
 // letters, the devil's face for the V.

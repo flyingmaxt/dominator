@@ -42,7 +42,9 @@ export const P=RAIL+.03                 // the deck: level with the top of the r
 // shows the four openings with a rail in each, the back-seat one the building's
 // long wall right beside the walkway of the brake run).
 export const table={x0:-15.9,x1:-30.5,lanes:[3.5,5.6,7.7,9.8],speed:.22}
-export const bay={x:-30.6,x1:-51.6,z0:2,z1:11.15,eaves:4.95,ridge:6.2,door:{w:1.35,y0:2.42,y1:4.27}}
+// Every opening has a roll-up door of its own on the front (the player): up is
+// how long it takes to go all the way.
+export const bay={x:-30.6,x1:-51.6,z0:2,z1:11.15,eaves:4.95,ridge:6.2,door:{w:1.35,y0:2.42,y1:4.27,up:7}}
 export const onTable=-23.2              // x of a train's middle, all of it on the table
 // The frame of car c of a train: on the main track, or on the table and the
 // storage tracks (t.lane: how far the table is over; t.back: how far the train

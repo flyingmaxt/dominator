@@ -42,7 +42,7 @@ function handrail(f,x,y,z,heading,ahead){
 }
 // A place on the walkway beside the rail at s, facing it.
 const beside=(s,low=true)=>{const {p,t}=frame(wrap(s)),l=Math.hypot(t[0],t[2]),out=(walk.in+walk.out)/2+.12;return {x:p[0]-t[2]/l*out,y:p[1]+walk.top,z:p[2]+t[0]/l*out,h:Math.atan2(t[2],-t[0]),low}}
-const door={x:station.booth.x0-.62,y:P,z:-3.3,h:pi/2}
+const door={x:5.02,y:P,z:-1.6,h:2.5}
 export function makeCast({world,cam,post,panel,micTop}){
  // Where maintenance works. For what needs the key they wait at the booth's
  // door until they have it.
