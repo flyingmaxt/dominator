@@ -6,12 +6,14 @@
 // at speed from the front seat, the turn into the station. One-shots: over the
 // top and down the drop from the ground, a train passing, a hill, the block
 // brake and the brakes at the end, a train rolling in. The first drop from the
-// seat too. What the videos do not have is synthesized below: buttons, keys
-// and the buzzer, the contacts letting a lap bar's ratchet go, its
+// seat too. What the videos do not have is synthesized: the station's beeper
+// and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a lap bar's ratchet go, its
 // teeth as the crew brings it down, the crew's hands on a bar, the tires' motors, the chain when no
 // train is on it, the transfer table.
+import {toSpeakers} from '../../engine/limiter.js'
 import {at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station} from './platform.js'
+import {beeper,beepWave,hornWave} from './horns.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import roar from './audio/roar.mp3'
@@ -27,21 +29,21 @@ const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home}
 const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
- let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,done={}
+ let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,done={},beeps=-1
  const loops={},buffers={},playing=new Set()
  function start(){
   if(ctx){ctx.resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return
   ctx=new AC();master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
-  master.connect(comp).connect(ctx.destination)
+  toSpeakers(ctx,master)
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
    ctx.decodeAudioData(data.buffer).then(buf=>{if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
   }
+  for(const [name,wave] of [['beep',beepWave],['horn',hornWave]]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
   // Drive tires: gear motors under the platform and along the brakes.
   {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
   // The chain in its trough while nothing hangs on it.
@@ -93,6 +95,8 @@ export function soundscape(){
   o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
  }
  const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1.1,z:station.console.z+.4},speaker={x:0,y:P+3.4,z:2.6}
+ // The beeper hangs in the roof by the booth, the horn on the lift's first column.
+ const beepAt={x:3.95,y:P+2.9,z:-1.7},hornAt={x:22.6,y:P+2.6,z:-1.2}
  const point=s=>{const p=at(s);return {x:p.x,y:p.y+.8,z:p.z||0}}
  // Where a train is heard from: its car nearest the camera.
  const follow=t=>()=>{
@@ -123,10 +127,12 @@ export function soundscape(){
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
-   // The buzzer before the station moves off, and with a new alarm.
-   if(e==='stationWarn'){const v=near(speaker,14);for(let i=0;i<3;i++)tone({freq:520,dur:.34,vol:.13*v,type:'square',at:i*.5})}
-   if(e==='rideStart')for(let i=0;i<2;i++)tone({freq:740,dur:.5,vol:.12*near(speaker,18),type:'square',at:i*.75})
-   if(e==='liftStart'||e==='liftStop'){const v=near({x:24.4,y:1,z:-.8},14);tone({freq:70,dur:.35,vol:.3*v,type:'triangle'});air(.4*v,.05)}
+   // The contactors in the cabinet under the booth.
+   if(e==='rideStart'){const v=near({x:4.6,y:.8,z:-3},9);for(const [t,k] of [[0,1],[.16,.8]]){burst({freq:900,q:1.6,dur:.05,vol:.4*v*k,at:t});tone({freq:115,dur:.12,vol:.26*v*k,type:'triangle',at:t})}}
+   // The horn first; then the brake of the lift's drive lets go and the chain moves.
+   if(e==='liftStart')play('horn',.9,hornAt,{ref:26})
+   if(e==='liftStop')for(const c of playing)if(c.key==='horn')stop(c,.03)
+   if(e==='liftMove'||e==='liftStop'){const v=near({x:24.4,y:1,z:-.8},14);tone({freq:70,dur:.35,vol:.3*v,type:'triangle'});air(.4*v,.05)}
    if(e==='deny')tone({freq:330,dur:.35,vol:.15*near(desk,4),type:'square'})
    if(e==='alarm')for(let i=0;i<4;i++)tone({freq:465,dur:.24,vol:.11*near(desk,4),type:'square',at:i*.4})
    if(e==='tableMove'||e==='tableLock'){const v=near(point(onTable),12);tone({freq:90,dur:.12,vol:.3*v,type:'triangle'});burst({freq:700,q:1.4,dur:.1,vol:.35*v})}
@@ -167,12 +173,16 @@ export function soundscape(){
    }
    const fast=s.trains.filter(t=>['course','course2'].includes(t.phase)&&t.v>2.5).sort((a,b)=>near(follow(b)(),30)-near(follow(a)(),30))[0],fq=fast&&follow(fast)()
    loop('roar',fast?2*near(fq,24)*Math.min(1,(fast.v/18)**1.4):0,fq,fast?.72+Math.min(.42,fast.v/62):1)
-   // Rolling on tires: the turn and the way out at a run, the platform at a creep.
+   // Rolling out of the brakes and round the turn; the tires' motors only where
+   // there are any: on the transfer table, in the station and up to the chain.
    const slow=s.trains.filter(t=>['launch','turn','block','brakes'].includes(t.phase)&&t.v>.1).sort((a,b)=>near(follow(b)(),11)-near(follow(a)(),11))[0],sq=slow&&follow(slow)()
    loop('turn',slow?1.1*near(sq,11)*Math.min(1,slow.v/2.4):0,sq,slow?.6+Math.min(.5,slow.v/7):1)
-   const creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??(slow?slow.v:0),mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:sq
+   const driven=slow&&slow.phase==='launch'?slow:s.trains.find(t=>t.phase==='pre'&&t.v>.03),creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??driven?.v??0,mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:driven&&follow(driven)()
    ease(motor.g.gain,mv>.03&&mq?.16*near(mq,7):0,.15);ease(motor.o.frequency,46+60*Math.min(1,mv/3),.15);ease(motor.o2.frequency,230+520*Math.min(1,mv/3),.15);if(motor.p&&mq)ease(motor.p.pan,side(mq),.1)
    oneShots(s,events)
+   // The beeper: on its own time as long as the station is starting.
+   const n=s.stationOn&&s.startedAt!=null?Math.floor((s.time-s.startedAt)/beeper.every):-1
+   if(n!==beeps){if(n>=0&&n<beeper.times)play('beep',.5,beepAt,{ref:13});beeps=n}
   }
  }
 }

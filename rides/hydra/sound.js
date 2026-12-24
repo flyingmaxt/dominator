@@ -12,6 +12,7 @@
 // below: buttons, buzzer and alarm, the loading gates' magnets, the harnesses'
 // ratchet teeth, their release, hands on a harness and a belt, the transfer
 // track and the electrical room.
+import {toSpeakers} from '../../engine/limiter.js'
 import {at,carS,marks,zones,joints,speeds,tableZ,P,crestS,CARS,totalLength} from './track.js'
 import {station} from './platform.js'
 import {room as plant} from './power.js'
@@ -44,8 +45,7 @@ export function soundscape(){
   ctx=new AC()
   master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
-  master.connect(comp).connect(ctx.destination)
+  toSpeakers(ctx,master)
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){

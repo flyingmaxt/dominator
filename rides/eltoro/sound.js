@@ -10,6 +10,7 @@
 // and the next train coming in. What the video does not have is synthesized
 // below: buttons and keys, the gates, the lap bars' release (they are
 // hydraulic: no clicks), belts, the winch in its house.
+import {toSpeakers} from '../../engine/limiter.js'
 import {at,carS,marks,crestS,liftFoot,P,CARS,speeds,L} from './track.js'
 import {station} from './platform.js'
 import room from './audio/room.mp3'
@@ -33,8 +34,7 @@ export function soundscape(winch){
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return
   ctx=new AC();master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
-  master.connect(comp).connect(ctx.destination)
+  toSpeakers(ctx,master)
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){

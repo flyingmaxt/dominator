@@ -58,15 +58,15 @@ export const crestS=(()=>{let b=90;for(let s=85;s<105;s+=.05)if(frame(s).p[1]>fr
 export const crestY=frame(crestS).p[1]
 export const chainEnd=crestS-.6
 export const holds={
- station:14.4,                          // x of the nose: the end of the platform
+ station:17.4,                          // x of the nose: past the front of the platform, its last car across from the booth (the back-seat video, 8 to 11 s)
  entry:-16.4                            // x of the nose: behind the platform
 }
 // The stretch of the platform where the contacts beside the rail let the
 // restraints go, car by car, and where the bar has to be down again.
 export const release={from:-14.1,to:-6.3}
 export const zones={
- station:[sAt(-15.2),sAt(17.2)],lift:[sAt(17.2),crestS+half],course:[crestS+half,603],
- block:[603,625.6],course2:[625.6,839.5],brakes:[839.5,861.5],prestation:[861.5,L+sAt(-15.2)]
+ station:[sAt(-15.2),sAt(18.2)],lift:[sAt(18.2),crestS+half],course:[crestS+half,603],
+ block:[603,625.8],course2:[625.8,837.5],brakes:[837.5,865.8],prestation:[865.8,L+sAt(-15.2)]
 }
 export const gap=3.8                    // kept between two trains on the station tires
 export const blocks=[
@@ -81,41 +81,48 @@ export const blocks=[
 // Where a held train stands (s of its middle).
 export const marks={
  station:sAt(holds.station)-half,entry:L+sAt(holds.entry)-half,
- block:zones.block[1]-1.2-half,brakes:zones.brakes[1]-1.2-half
+ block:zones.block[1]-1.2-half,brakes:zones.brakes[1]-1.2-half,
+ turn:wrap(sAt(-31))-half             // on the three brakes before the transfer table
 }
-// ---- On the rail, as in the front-seat video. The drive tires are motorcycle
-// tires that stand in slots in its top, all the way from the final brakes to
-// the foot of the lift; between them, in slots of their own, the brakes: long
-// aluminum boxes that come up against the plate under each car.
-const run=(a,b,step)=>{const n=Math.round((b-a)/step);return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)}
+// ---- On the rail, each one counted and placed in the front-seat video (block
+// brake 74.2 to 76.7 s, final brakes 93.9 to 101.9 s, transfer table 107.4 to
+// 119 s, station 119 to 134 s). Only eleven drive tires turn the whole ride:
+// motorcycle tires in slots in the rail's top, four on the transfer table and
+// seven in the station, far enough apart that every train always stands on one
+// or two. From the final brakes round the turn it rolls downhill by itself. The
+// brakes are long aluminum boxes that come up against the plate under each car.
+const run=(a,n,step)=>Array.from({length:n},(_,i)=>a+i*step),onRail=(l,id,more)=>l.map((s,i)=>({id:id+(i+1),s:wrap(s),...more}))
 export const tires=[
- ...run(841,860.5,2.4).map((s,i)=>({id:'B'+(i+1),s,set:'brakes'})),
- ...run(863.6,888.4,2.25).map((s,i)=>({id:'U'+(i+1),s,set:'turn'})),
- ...run(-31.6,-17,1.85).map((x,i)=>({id:'P'+(i+1),s:wrap(sAt(x)),set:'pre'})),
- ...run(-14.6,16.4,1.55).map((x,i)=>({id:'S'+(i+1),s:sAt(x),set:'station'})),
- ...run(18,20.6,1.3).map((x,i)=>({id:'L'+(i+1),s:sAt(x),set:'launch'})),
- ...run(605,624.6,2.45).map((s,i)=>({id:'K'+(i+1),s,set:'block'}))
+ ...onRail([-28.95,-27.05,-20.5,-19.06].map(sAt),'P',{set:'pre'}),
+ ...onRail([-13.3,-10.25,-3.95,-1.05,3.6,10.7,17.1].map(sAt),'S',{set:'station'})
 ]
+// Where the turn's free run begins and ends: a train is held as long as one of
+// its cars is over the final brakes, and again by the three before the table.
+export const freeRun=[865.4,wrap(sAt(-33.5))]
 export const brakes=[
- ...run(604.2,618.6,2.4).map((s,i)=>({id:'BB'+(i+1),s,area:'block'})),
- ...run(840.2,857,2.4).map((s,i)=>({id:'FB'+(i+1),s,area:'brakes'})),
- ...run(864.75,887.25,2.25).map((s,i)=>({id:'TB'+(i+1),s,area:'turn'})),
- ...run(-30.68,-19.7,1.83).map((x,i)=>({id:'PB'+(i+1),s:wrap(sAt(x)),area:'prestation'}))
+ ...onRail([...run(604.3,7,1.45),...run(615.6,3,1.45),...run(622.1,3,1.45)],'BB',{area:'block'}),
+ ...onRail([...run(838.3,6,1.45),...run(847.5,4,1.45),854.85,...run(860.2,4,1.5)],'FB',{area:'brakes'}),
+ ...onRail(run(sAt(-32.95),3,.95),'TB',{area:'turn'}),
+ ...onRail([-25.96,-24.4,-17.2].map(sAt),'PB',{area:'prestation'}),
+ ...onRail([-8.3,2.5].map(sAt),'SB',{area:'station'})
 ]
 // Proximity switches in pairs, A and B, for the two controllers. group: the
 // block they report for on the screen.
 export const sensors=[
- ['ST1',sAt(-14.9),'station'],['ST2',sAt(-6.3),'station'],['ST3',sAt(3.2),'station'],['ST4',sAt(11.2),'station'],['ST5',sAt(14.4),'station'],
- ['LF1',sAt(18.6),'lift'],['LF2',47,'lift'],['LF3',68,'lift'],['LF4',crestS-9,'lift'],['LF5',crestS-1.5,'lift'],['LF6',crestS+3.5,'lift'],
+ ['ST1',sAt(-14.75),'station'],['ST2',sAt(-7.5),'station'],['ST3',sAt(-5.3),'station'],['ST4',sAt(9.9),'station'],['ST5',sAt(16.3),'station'],
+ ['LF1',sAt(18.9),'lift'],['LF2',47,'lift'],['LF3',68,'lift'],['LF4',crestS-9,'lift'],['LF5',crestS-1.5,'lift'],['LF6',crestS+3.5,'lift'],
  ['CR1',crestS+16,'course'],['CR2',597.5,'course'],
- ['BB1',603.4,'block'],['BB2',611,'block'],['BB3',618,'block'],['BB4',624.4,'block'],
+ ['BB1',602.6,'block'],['BB2',614.4,'block'],['BB3',620.3,'block'],['BB4',625.9,'block'],
  ['CR3',633,'course2'],['CR4',834,'course2'],
- ['BR1',839.9,'brakes'],['BR2',847.5,'brakes'],['BR3',854.5,'brakes'],['BR4',860.3,'brakes'],
- ['PS1',864.6,'prestation'],['PS2',876,'prestation'],['PS3',887,'prestation'],['PS4',wrap(sAt(-29.8)),'prestation'],['PS5',wrap(sAt(-23)),'prestation'],['PS6',wrap(sAt(-16.4)),'prestation']
+ ['BR1',837.2,'brakes'],['BR2',846.55,'brakes'],['BR3',857.4,'brakes'],['BR4',865.7,'brakes'],
+ ['PS1',867.5,'prestation'],['PS2',876,'prestation'],['PS3',wrap(sAt(-30.54)),'prestation'],['PS4',wrap(sAt(-30.05)),'prestation'],['PS5',wrap(sAt(-23.4)),'prestation'],['PS6',wrap(sAt(-16.25)),'prestation']
 ].map(([id,s,group])=>({id,s,group}))
 // Speeds in m/s: through the station from the video (a car every 3.0 to 3.3 s),
-// the chain and the way home from the front seat.
-export const speeds={creep:.4,launch:2.3,lift:2.6,top:1.6,turn:3.2,pre:1.35,brakes:4.1,blockOut:5.6,jog:.4}
+// the chain and the way home from the front seat. The tires bring a train to
+// the chain at 1.2 m/s, and the chain takes it at that; it comes up to its full
+// speed once the last car is off the last tire (front seat 11 to 26 s, back
+// seat 11 to 26 s). With no train near it only turns over slowly (the player).
+export const speeds={creep:.4,idle:.25,launch:1.2,lift:2.6,top:1.6,turn:3.2,pre:1.35,brakes:4.1,blockOut:5.6,jog:.4}
 export const g=9.81
 export const at=s=>{const p=frame(wrap(s)).p;return {x:p[0],y:p[1],z:p[2]}}
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS

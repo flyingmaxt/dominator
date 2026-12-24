@@ -36,7 +36,7 @@ const lists={
   ...[['release','RELEASE\nALL'],['lock','LOCK\nALL']].map(([act,label],i)=>({box:[358+i*98,300,448+i*98,346],label,act,all:true,hit:{kind:'act',act,all:true,label:'Screen · '+label.replace('\n',' ')}})),
   {box:[640,300,766,346],label:'OTHER\nTRAIN',other:true,hit:{kind:'train',label:'Screen · other train'}}],
  2:[1,3,4,5,6,0].map((p,i)=>go(p,[120+(i%2)*290,110+Math.floor(i/2)*92,390+(i%2)*290,176+Math.floor(i/2)*92])),
- 3:[...nav,...rows.flatMap(([,k],i)=>[hand(k+'Rev',[230,92+i*56,380,136+i*56],'◄  REVERSE'),hand(k+'Fwd',[396,92+i*56,546,136+i*56],'FORWARD  ►')]),hand('blockFwd',[230,316,380,360],'BLOCK BRAKE\nFORWARD ►'),hand('liftFwd',[396,316,546,360],'LIFT\nFORWARD ►')],
+ 3:[...nav,...rows.flatMap(([,k],i)=>[...i>1?[hand(k+'Rev',[230,92+i*56,380,136+i*56],'◄  REVERSE')]:[],hand(k+'Fwd',[396,92+i*56,546,136+i*56],'FORWARD  ►')]),hand('blockFwd',[230,316,380,360],'BLOCK BRAKE\nFORWARD ►'),hand('liftFwd',[396,316,546,360],'LIFT\nFORWARD ►')],
  4:[...nav,hand('toMain',[500,84,642,122],'TABLE TO\nMAIN TRACK'),...table.lanes.map((_,i)=>hand('toBay'+(i+1),[500,132+i*48,642,170+i*48],'TABLE TO\nBAY '+(i+1))),hand('preFwd',[656,84,790,122],'PRESTATION\nFORWARD ►'),hand('preRev',[656,132,790,170],'◄ PRESTATION\nREVERSE'),hand('storeOut',[656,228,790,266],'STORAGE\nTIRES OUT'),hand('storeIn',[656,276,790,314],'STORAGE\nTIRES IN')],
  5:nav,6:nav
 }
@@ -120,7 +120,7 @@ export function drawHMI(g,W,H,s,view){
   rows.forEach(([n],i)=>text(n,40,114+i*56,16,'#fff','left'));text('BLOCK / LIFT',40,338,16,'#fff','left')
   const why=s.manualBlock;bevel(560,92,230,44,why?red:green);text(why||'MANUAL ACTIVE',675,114.5,Math.min(15,230/(why||'MANUAL ACTIVE').length*1.55),why?'#fff':ink)
   for(const [i,id] of ['brakes','prestation','station','lift','block'].entries()){const y=160+i*30;text(labels[id][0],560,y,13.5,'#fff','left');tag(q.blocks[id]?'Occupied':'Clear',738,y,96,q.blocks[id])}
-  text('Tires run as long as the button is held.',40,392,13,'#9fb0c0','left');text('MODE  '+q.mode.toUpperCase(),40,430,15,'#fff','left')
+  text('Tires run, brakes let the train roll, as long as the button is held.',40,392,13,'#9fb0c0','left');text('MODE  '+q.mode.toUpperCase(),40,430,15,'#fff','left')
   return
  }
  if(page===4){

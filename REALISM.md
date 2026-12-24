@@ -490,7 +490,7 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 
 **Sources.** The player chose the ride and supplied three videos: the front seat of a whole lap and the ride from outside with trains being loaded, both in 4K, and the back seat ("Jersey Devil back seat on-ride 4K POV 60fps" by CoasterForce, ID `OU5xFYVpNnM`), plus a photograph of the touchscreen of Stunt Pilot, a sister ride. The operator's panel is after a public still of Six Flags' own construction video, episode 8, in Theme Park Review's [Control Panel Enthusiast Thread](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/page/15/). The track's plan comes from New Jersey's public aerial photographs of April 2020 and 2025. Published figures: [Coasterpedia](https://coasterpedia.net/wiki/Jersey_Devil_Coaster), [RCDB](https://rcdb.com/17658.htm).
 
-**What the player said counts as fact:** four storage bays; the lift is dead straight; a manual release bar and no electric pack, used for evacuations only; every restraint's ratchet lets go by itself as it crosses into the station, and the crew locks the bars by hand; the box with a green mushroom ENABLE and a red mushroom STATION STOP stands on the unload side across from the booth; the dispatch can be given early and has to be held until the train engages the lift; the unload side's ENABLE is held as well, and letting go of either drops the dispatch; without it, or with a restraint not right, the train stops at the end of the station and waits; several trains can be in the station at once; the panels along the ride have chrome enclosures and 800T hardware.
+**What the player said counts as fact:** four storage bays; the lift is dead straight; a manual release bar and no electric pack, used for evacuations only; every restraint's ratchet lets go by itself as it crosses into the station, and the crew locks the bars by hand; the box with a green mushroom ENABLE and a red mushroom STATION STOP stands on the unload side across from the booth; the dispatch can be given early and has to be held until the train engages the lift; the unload side's ENABLE is held as well, and letting go of either drops the dispatch; without it, or with a restraint not right, the train stops at the end of the station and waits; several trains can be in the station at once; the panels along the ride have chrome enclosures and 800T hardware; the station has few drive tires; the lift chain idles slowly while the lift is empty and speeds up only for a dispatch.
 
 ### Published figures
 
@@ -509,6 +509,9 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 - **The columns** stand on the footings seen in the 2025 photograph wherever one belongs to the place.
 - **The trains.** The outside video's camera stands still while a train rolls through the station, so it could be solved from the train itself; seat, lap bar, foot plates and shield are read off those pictures.
 - **The station.** Shed, railings, the opening for the riders, the booth's place and window and the boards are solved from the two 4K videos.
+- **Drive tires and brakes.** Counted and placed on the rail in the front-seat video, with the camera solved from the platform (near ones good to 0.5 m, the two at the front end to 1 m). The whole ride has eleven drive tires: four on the transfer table and seven in the station, where two brakes sit between them. The block brake, the final brakes and the three before the transfer table are brakes only. In the turn there is nothing on the rail: the train rolls down through it. The tires' motors are on a rider's right.
+- **Where a train waits and how it leaves.** In the back-seat video the last car waits across from the booth's far corner, which puts the nose 0.8 m past the front of the platform. The tires bring it up to 1.2 m/s, the chain takes it at that and speeds up to 2.6 m/s once the last car is off the last tire.
+- **The beeper at the station's start** is on the back-seat video's sound: 1.01 kHz, 0.4 s on, every 0.91 s, fourteen times; the train moves 1.1 s after the first.
 - **The panel.** Place, color and text of every control are measured in the straightened picture; its size follows from the 30 mm hardware.
 - **The panels along the ride.** Which operators each has, their colors and their order are from the back-seat video. Readable there: EMERGENCY STOP, TRANSFER READY, TABLE LOCKED, NEXT BLOCK, TRAIN REVERSE, STORAGE / RUN, MOVE TABLE.
 
@@ -519,6 +522,9 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 - **The controls.** Nothing about the ride's program is published. Interlocks, lamps, times and the order of a reset are a reconstruction. That ENABLE too is held until the lift has the train, takes only once every bar is proven and needs a new press for each train is an estimate. A dispatch let go of too early is lost. In MANUAL and TRANSFER a move lasts as long as its button is held.
 - **The touchscreen.** OPERATIONS follows Stunt Pilot's screen. TRAIN DETAIL, the menu and the pages for MANUAL, TRANSFER and alarms are estimates. They show what the ride can sense: no hand signals or loose articles, and never lightning.
 - **The evacuation.** Only the bar's purpose is the player's. The kinds of fault, the PROSAFE KEY going to maintenance first, the call to Park Ops, the front car first, one car at a time, the way back (down the lift's stairs, over the transfer table, down the spiral stairs at the block brake) and the empty first train afterwards are estimates, as are the bar's size, its hooks on the unload side's railing and the arm it works on.
+- **By hand without tires.** On the block brake, the final brakes and before the transfer table FORWARD opens the brakes little by little and the train rolls on; there is no way back up from there.
+- **The empty chain's speed** (0.25 m/s) is after Iron Menace's.
+- **The horn before the lift starts.** The videos have no lift start in them. The horn and its 2.2 s before the chain moves are made up after common industrial start-up horns.
 - **The booth.** Only its outside and window are in the videos. The panel's place under the window and everything else inside are estimates.
 - **The crew.** Four attendants: a check on each side, one who lifts the bars, one who sends the riders to their cars; with two, one on each side. The Six Flags hand signals are the player's.
 - **Out of sight.** The wheel carriers' castings, the rail's depth, the load side of the cars (drawn as the mirror image of the other), the lift's motor, what is under the deck and inside the maintenance building.
@@ -527,7 +533,7 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 
 ### Sounds
 
-Eleven clips are cut from the player's videos and made mono. They remain the property of their owners. Times are seconds into the video.
+Ten clips are cut from the player's videos and made mono. They remain the property of their owners. Times are seconds into the video.
 
 | Front seat | Seconds | From outside | Seconds |
 | --- | --- | --- | --- |
@@ -535,10 +541,10 @@ Eleven clips are cut from the player's videos and made mono. They remain the pro
 | First drop | 39.6–45.6 | A train passing | 83.6–88.2 |
 | Train at speed (loop) | 52.0–63.0 | A hill | 103.6–106.8 |
 | Block brake | 73.2–77.4 | A train rolling in | 119.2–123.8 |
-| Final brakes | 94.0–99.6 | The station with its people (loop) | 121.6–125.8 |
+| Final brakes | 94.0–99.6 | | |
 | Turn into the station (loop) | 101.6–106.2 | | |
 
-Buttons, keys, the buzzer, the ratchets, the hands on a bar, the drive tires' motors, the empty chain and the transfer table are synthesized.
+The station's room tone is noise shaped after the quiet moments of the outside video (118 to 151 s), without anybody talking in it; the clip of a train rolling in has the voices taken out. Buttons, keys, the beeper and the lift's horn (`horns.js`), the ratchets, the hands on a bar, the drive tires' motors, the empty chain and the transfer table are synthesized.
 
 ## Progress against the 110-item roadmap
 

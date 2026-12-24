@@ -12,6 +12,7 @@
 // player): locking, unlocking and lowering them make no sound. What the
 // videos do not have is synthesised below: buttons, buzzer and alarm, the air
 // gates, an attendant's hands on a vest and a belt, and the transfer track.
+import {toSpeakers} from '../../engine/limiter.js'
 import {lipS,at,carS,marks,zones,joints,speeds,P} from './track.js'
 import {transferTravel,storeTravel} from './equipment.js'
 import {station} from './platform.js'
@@ -47,8 +48,7 @@ export function soundscape(){
   ctx=new AC()
   master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.2
-  master.connect(comp).connect(ctx.destination)
+  toSpeakers(ctx,master)
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){

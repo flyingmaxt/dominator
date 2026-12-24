@@ -13,7 +13,8 @@
 // (REALISM.md).
 import {record,feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {L,CARS,P,marks,zones,blocks,carS,carOffset,half,wrap,xAt,sAt,holds,gap,speeds,g,slope,drag,crestS,chainStart,chainEnd,sensors,tires,brakes,frame,release} from './track.js'
+import {L,CARS,P,marks,zones,blocks,carS,carOffset,half,wrap,xAt,sAt,holds,gap,speeds,g,slope,drag,crestS,chainStart,chainEnd,sensors,tires,brakes,frame,release,freeRun} from './track.js'
+import {beeper,horn} from './horns.js'
 import {installPlatform,platformMethods,station,panelIds,seatX} from './platform.js'
 import {guestMethods,emptyStop,proven,seatName} from './guests.js'
 import {faultMethods} from './faults.js'
@@ -29,6 +30,8 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const coast=t=>-g*slope(t.s)-drag.roll-drag.air*t.v*t.v
 // The part of the lap a train covers, tail to nose, against a stretch of it.
 const over=(t,a,b)=>[0,L,-L].some(o=>t.s+half+o>a+1e-3&&t.s-half+o<b-1e-3)
+// A train's tail past the last of the station's tires: the chain has it alone.
+const tailOff=tires.at(-1).s+.2
 const running=new Set(['launch','lift','course','course2','block','brakes','turn'])
 const keyNames={power:'CONTROL POWER',mode:'RIDE MODE',bypass:'BYPASS MODE',enable:'OPERATOR ENABLE'}
 
@@ -40,7 +43,7 @@ export class JerseyDevil{
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
   this.desk={power:true,mode:'auto',bypass:false,enable:true,prosafe:true,lockout:false,estop:false,opAck:false,screen:'operations',keys:{power:true,mode:true,bypass:false,enable:true}}
-  this.latched=false;this.run=false;this.stopping=null;this.liftOn=false;this.stationOn=false;this.warnAt=null
+  this.latched=false;this.run=false;this.stopping=null;this.liftOn=false;this.stationOn=false;this.warnAt=null;this.liftWarnAt=null;this.startedAt=null
   this.faults=[];this.alarms=[]
   this.lastDispatch=-1e9;this.stepDt=0
   this.chainV=0;this.chainRun=0                      // speed of the chain and how far it has run
@@ -104,11 +107,9 @@ export class JerseyDevil{
  tireV(q){
   const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-q.s+L/2)-L/2)<.8))
   if(t&&!['lift','course','course2'].includes(t.phase))return t.v
-  if(!this.run||this.latched||this.estopIn||q.set==='block'&&!this.blockPower)return 0
+  if(!this.run||this.latched||this.estopIn)return 0
   if(q.set==='station'||q.set==='pre')return this.stationOn&&this.warnAt==null?speeds.creep:0
-  if(q.set==='launch')return this.liftOn&&this.trains.some(t=>t.phase==='launch'&&t.v>.05)?speeds.launch:0
-  if(q.set==='turn')return this.trains.some(t=>t.phase==='turn')?speeds.turn:0
-  return this.trains.some(t=>t.phase===q.set)?speeds.brakes:0
+  return 0
  }
  brakeShut(b){const t=this.onTrack.find(t=>carS(t.s).some(c=>Math.abs(wrap(c-b.s+L/2)-L/2)<1));return t?t.v<.05||t.braking?1:0:this.run?0:1}
  get estopIn(){return this.desk.estop||this.desk.lockout||!this.desk.prosafe||!!this.panelStop}
@@ -234,14 +235,26 @@ export class JerseyDevil{
  liftStart(){
   if(this.liftOn)return false
   const why=this.stopBlock||(!this.run?'RIDE NOT STARTED':null)||this.liftFault;if(why)return this.refuse('LIFT START REFUSED · '+why)
-  this.liftOn=true;this.record('LIFT START');this.event('liftStart');return true
+  this.liftOn=true;this.liftWarnAt=this.time;this.record('LIFT START');this.event('liftStart');return true
  }
- // The buzzer sounds before the station moves off.
+ // The beeper sounds before the station moves off and while it starts (the
+ // back-seat video); before the chain moves, a horn.
+ // The lift's drive has a variable speed, as on Iron Menace (the player): the
+ // chain only creeps while the lift is empty. For a dispatch it comes up to the
+ // speed at which the station's tires bring the train, takes it at that, and
+ // pulls away once the last car is off the last tire; over the top it idles again.
+ get chainTarget(){
+  if(!this.liftRuns||!this.run||this.estopIn)return 0
+  const t=this.trains.find(t=>t.phase==='lift')
+  if(t)return t.held?0:t.s-half<tailOff?speeds.launch:t.s>crestS-6?speeds.top:speeds.lift
+  return this.trains.some(t=>t.phase==='launch')?speeds.launch:speeds.idle
+ }
+ get liftRuns(){return this.liftOn&&this.liftWarnAt==null}
  stationStart(){
   if(this.stationOn)return false
   const why=this.stationBlock;if(why)return this.refuse('STATION START REFUSED · '+why)
   if(this.crews.some(c=>c.signal==='stop'||c.signal==='open'||c.signal==='fist'))noteConduct(this,'stopIgnored','station started','operator')
-  this.stationOn=true;this.warnAt=this.time;this.record('STATION START');this.event('stationWarn');return true
+  this.stationOn=true;this.warnAt=this.startedAt=this.time;this.record('STATION START');this.event('stationWarn');return true
  }
  stationStop(text){if(!this.stationOn)return false;this.stationOn=false;this.warnAt=null;this.clearDispatch();this.record(text);this.event('stationHalt');return true}
  // Everything stops where it is: brakes shut, tires and chain stop. Nothing on
@@ -294,9 +307,9 @@ export class JerseyDevil{
   this.updateDay?.()
   this.faultStep(dt);this.serviceStep(dt)
   this.air=this.airBase*(1+Math.sin(this.time*.21)*.02)
-  if(this.warnAt!=null&&this.time-this.warnAt>1.6)this.warnAt=null
-  const want=this.liftOn&&this.run&&!this.estopIn?this.trains.some(t=>['launch','lift'].includes(t.phase))||(this.held(this.stationTrain)&&this.toEnd(this.stationTrain)<4)?speeds.lift:.75:0
-  this.chainV+=clamp(want-this.chainV,-1.4*dt,.9*dt);this.chainRun+=this.chainV*dt
+  if(this.warnAt!=null&&this.time-this.warnAt>beeper.lead)this.warnAt=null
+  if(this.liftWarnAt!=null&&(!this.liftOn||this.time-this.liftWarnAt>horn.lead)){if(this.liftOn)this.event('liftMove');this.liftWarnAt=null}
+  this.chainV+=clamp(this.chainTarget-this.chainV,-1.4*dt,.9*dt);this.chainRun+=this.chainV*dt
   this.tableStep?.(dt);this.leverStep(dt);this.dispatchStep()
   // Front to back, so that a train sees where the one ahead has gone.
   for(const t of [...this.onTrack].sort((a,b)=>b.s-a.s))this.trainStep(t,dt)
@@ -339,7 +352,7 @@ export class JerseyDevil{
    case 'launch':{
     // Off the end of the platform for as long as the dispatch is held, until
     // the chain has it. Its tail is still in the station: STATION STOP counts.
-    if(!go||!this.liftOn||!this.stationOn||!this.held(t)){toward(0,1);if(!t.v&&!t.short){t.short=true;this.record('TRAIN '+(t.id+1)+' STOPPED BEFORE THE LIFT');this.event('hold')}break}
+    if(!go||!this.liftRuns||!this.stationOn||!this.held(t)){toward(0,1);if(!t.v&&!t.short){t.short=true;this.record('TRAIN '+(t.id+1)+' STOPPED BEFORE THE LIFT');this.event('hold')}break}
     t.short=false;toward(speeds.launch,.55)
     if(t.s+half>=chainStart+1.6){t.phase='lift';this.hold=null;t.enabled=false;this.record('TRAIN '+(t.id+1)+' ON LIFT');this.event('catch')}
     break
@@ -347,10 +360,9 @@ export class JerseyDevil{
    // On the chain. Short of the top it waits while the course is not clear.
    case 'lift':{
     const n=t.s+half,hold=(!this.courseFree('course')||this.occupied('block'))&&n>crestS-9&&n<crestS-1
-    if(!go||!this.liftOn||hold){toward(0,2.2);if(hold&&!t.held){t.held=true;this.record('TRAIN HELD ON LIFT · COURSE OCCUPIED')}if(!t.v&&!t.lie){t.lie=true;this.event('rollback')}break}
+    if(!go||!this.liftRuns||hold){toward(0,2.2);if(hold&&!t.held){t.held=true;this.record('TRAIN HELD ON LIFT · COURSE OCCUPIED')}if(!t.v&&!t.lie){t.lie=true;this.event('rollback')}break}
     t.held=t.lie=false
-    const want=t.s>crestS-6?speeds.top:speeds.lift
-    toward(Math.min(want,this.chainV+.05),.7)
+    toward(this.chainV,1)
     // Over the top its own weight takes it off the chain.
     if(t.s>crestS+1.2&&-g*slope(t.s)>.6){t.phase='course';t.crestAt=this.time;this.event('crest')}
     break
@@ -386,12 +398,15 @@ export class JerseyDevil{
     if(t.s+half>zones.brakes[1])t.phase='turn'
     break
    }
-   // Round the turn on the tires and up to the platform's rear end.
+   // Off the final brakes it rolls down through the turn by its own weight;
+   // nothing there drives or stops it. Three brakes before the transfer table
+   // slow it to the pace of the table's tires, or hold it.
    case 'turn':{
-    if(!go){toward(0,1.6);break}
+    if(t.s-half>freeRun[0]&&t.s+half<freeRun[1]){toward(speeds.turn,.8);break}
+    if(!go){t.braking=t.v>.05;toward(0,1.6);break}
     // Behind the one ahead, should that have stopped in the way.
-    const a=this.ahead(t),room=Math.max(0,a.gap-1.6);if(!room){toward(0,1.6);break}
-    const left=marks.entry-t.s,v=Math.min(Math.sqrt(1.4*room)+(a.t?.v||0)*.8,left>9?speeds.turn:Math.max(speeds.pre*Math.min(1,.35+left/6),.1))
+    const a=this.ahead(t),room=Math.max(0,a.gap-1.6);if(!room){t.braking=t.v>.05;toward(0,1.6);break}
+    const left=marks.entry-t.s,v=Math.min(Math.sqrt(1.4*room)+(a.t?.v||0)*.8,left>18?speeds.turn:Math.max(speeds.pre*Math.min(1,.35+left/6),.1))
     if(stopAt(marks.entry,v,.7,.8)){t.phase='pre';this.event('prestation')}
     break
    }

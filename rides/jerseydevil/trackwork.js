@@ -19,7 +19,7 @@ import {prep,bx,cy,tube} from '../../engine/along.js'
 import {V} from '../../engine/stage.js'
 
 const pi=Math.PI,one=V(1,1,1),Z=V(0,0,1)
-export const tireR=.285
+export const tireR=.285,tireUp=.093
 export {walk}
 const w=box.w/2
 // The rail's cross-section [up, across], from the left edge of its top round.
@@ -90,21 +90,28 @@ export function trackwork(world,st){
  const hole=M(0x07080a,1,0,null)
  for(const [list,l] of [[places.filter(p=>p.tire),.275],[places.filter(p=>!p.tire),.36]])for(const parent of [small,onSled]){
   const mats=list.filter(p=>own(p.s)===parent).map(p=>at(p.s));if(!mats.length)continue
-  many(frameG(l),M(0x7e8689,.5,.4,null),mats,{parent:parent===small?root:sled});many(bx(2*l,.004,.17,0,.0035,0),hole,mats,{parent:parent===small?root:sled,shadow:false})
+  many(frameG(l),M(0xaeb2b4,.42,.45,null),mats,{parent:parent===small?root:sled});many(bx(2*l,.004,.17,0,.0035,0),hole,mats,{parent:parent===small?root:sled,shadow:false})
  }
+ // A flat grey bar with bolts along the rail's top, to the right of the tires,
+ // for as long as the platform's contacts let the restraints go.
+ B(small,M(0x9a9ea0,.55,.45,null),-10.15,RAIL+.007,.124,7.9,.014,.042);B(small,hole,-10.15,RAIL+.002,.097,7.9,.004,.012);many(cy(.012,.012,'y',0,.02,.124,6),M(0x6d7174,.5,.5,null),Array.from({length:8},(_,i)=>new T.Matrix4().makeTranslation(-13.8+i*1.05,RAIL,0)),{shadow:false})
  // Where a brake sits the rail's sides have openings, two and two.
  many(prep([-1,1].flatMap(k=>[-.24,-.08,.08,.24].map(x=>bx(.14,.12,.003,x,-.235,k*(web+.0005))))),M(0x49543f,1,0,null),brakes.filter(b=>own(b.s)===small).map(b=>at(b.s)),{shadow:false})
  const label=canvasTex(256,64,(g,a,h)=>{g.fillStyle='#b9bcbd';g.fillRect(0,0,a,h);for(let i=0;i<220;i++){g.fillStyle=`rgba(${Math.random()<.5?'70,74,78':'230,232,234'},${Math.random()*.16})`;g.fillRect(Math.random()*a,Math.random()*h,8+Math.random()*50,1)}g.fillStyle='#e8e6df';g.fillRect(176,14,44,34);g.fillStyle='#d9a514';g.fillRect(178,16,14,12);g.fillStyle='#444';for(let y=0;y<4;y++)g.fillRect(196,18+y*6,20,2)})
  const caseM=new T.MeshStandardMaterial({map:label,roughness:.42,metalness:.7})
  // A tire: round shoulders, a V tread as on a motorcycle's.
- const treadTex=canvasTex(64,1024,(g,a,h)=>{g.fillStyle='#17181a';g.fillRect(0,0,a,h);g.strokeStyle='#050506';g.lineWidth=5;for(let i=0;i<17;i++){const y=(i+.5)*h/17;for(const k of [-1,1])for(const o of [-h,0,h]){g.beginPath();g.moveTo(a/2+k*3,y+o);g.quadraticCurveTo(a/2+k*14,y+o+16,a/2+k*27,y+o+20);g.stroke()}}g.strokeStyle='#33363a';g.lineWidth=1;for(let i=0;i<90;i++){g.beginPath();g.moveTo(0,i*11.4);g.lineTo(8,i*11.4);g.moveTo(a-8,i*11.4);g.lineTo(a,i*11.4);g.stroke()}},true)
+ const treadTex=canvasTex(64,1024,(g,a,h)=>{g.fillStyle='#3b3d3f';g.fillRect(0,0,a,h);g.strokeStyle='#0b0b0c';g.lineWidth=5;for(let i=0;i<17;i++){const y=(i+.5)*h/17;for(const k of [-1,1])for(const o of [-h,0,h]){g.beginPath();g.moveTo(a/2+k*3,y+o);g.quadraticCurveTo(a/2+k*14,y+o+16,a/2+k*27,y+o+20);g.stroke()}}g.strokeStyle='#5a5d60';g.lineWidth=1;for(let i=0;i<90;i++){g.beginPath();g.moveTo(0,i*11.4);g.lineTo(8,i*11.4);g.moveTo(a-8,i*11.4);g.lineTo(a,i*11.4);g.stroke()}},true)
  const tireG=(()=>{const n=9,seg=40,pos=[],uv=[],idx=[];for(let i=0;i<=seg;i++){const a=i/seg*2*pi;for(let j=0;j<=n;j++){const u=j/n*2-1,r=tireR-.058*Math.abs(u)**2.6;pos.push(Math.cos(a)*r,Math.sin(a)*r,u*.062);uv.push(j/n,i/seg)}}for(let i=0;i<seg;i++)for(let j=0;j<n;j++){const o=i*(n+1)+j;idx.push(o,o+n+1,o+1,o+1,o+n+1,o+n+2)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g})()
  const treadM=new T.MeshStandardMaterial({map:treadTex,roughness:.82,side:T.DoubleSide}),caseG=bx(.62,.1,.112,0,0,0)
- const wheels=tires.map(t=>{const f=frameAt(t.s);return {t,p:f.p.clone().addScaledVector(f.n,.07-tireR),q:turnOf(f),spin:0,moves:own(t.s)===onSled}}),pads=brakes.map(b=>{const f=frameAt(b.s);return {b,p:f.p.clone(),n:f.n,q:turnOf(f),up:-1,moves:own(b.s)===onSled}})
+ const wheels=tires.map(t=>{const f=frameAt(t.s);return {t,p:f.p.clone().addScaledVector(f.n,tireUp-tireR).addScaledVector(f.b,.016),q:turnOf(f),spin:0,moves:own(t.s)===onSled}}),pads=brakes.map(b=>{const f=frameAt(b.s);return {b,p:f.p.clone(),n:f.n,q:turnOf(f),up:-1,moves:own(b.s)===onSled}})
  const wheelMesh=new T.InstancedMesh(tireG,treadM,wheels.length+16),padMesh=new T.InstancedMesh(caseG,caseM,pads.length);for(const o of [wheelMesh,padMesh]){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.userData.keep=true;root.add(o)}
- // Their motors under the rail, to a rider's left.
- {const motor=prep([bx(.2,.2,.12,0,-.32,-.25),cy(.075,.26,'z',0,-.32,-.44,16),cy(.085,.06,'z',0,-.32,-.58,16),bx(.09,.07,.1,0,-.22,-.44)]);for(const [parent,to] of [[small,root],[onSled,sled]])many(motor,M(0x59626b,.5,.35,null),tires.filter(t=>own(t.s)===parent&&t.set!=='station').map(t=>at(t.s)),{parent:to})
-  const under=prep([bx(.24,.24,.14,0,-.34,.25),cy(.08,.3,'y',0,-.62,.25,16),cy(.09,.06,'y',0,-.8,.25,16)]);many(under,M(0x59626b,.5,.35,null),tires.filter(t=>t.set==='station').map(t=>at(t.s)))}
+ // Their motors under the rail, to a rider's right; the chain that drives the
+ // tire is on its left (the front-seat video, 119 to 134 s).
+ {const drives=tires.map(t=>({s:t.s,p:own(t.s)})),ring=tireR-.045
+  const gear=prep([bx(.27,.27,.13,0,-.34,.31),cy(.105,.05,'z',0,-.34,.395,20),bx(.06,.1,.09,.15,-.3,.3)]),motor=prep([cy(.088,.3,'z',0,-.34,.57,20),cy(.096,.05,'z',0,-.34,.74,20),bx(.1,.06,.13,0,-.235,.55),tube([[0,-.21,.6],[.12,-.24,.66],[.2,-.5,.66]],.009,{seg:5,n:12})])
+  const links=prep([cy(ring,.014,'z',0,tireUp-tireR,-.068,40),...Array.from({length:40},(_,i)=>{const a=i/40*2*pi;return cy(.0075,.026,'z',Math.cos(a)*(ring+.006),tireUp-tireR+Math.sin(a)*(ring+.006),-.068,6)})])
+  for(const [parent,to] of [[small,root],[onSled,sled]]){const m=drives.filter(d=>d.p===parent).map(d=>at(d.s));if(!m.length)continue
+   many(gear,M(0xe4e5e2,.5,.2,null),m,{parent:to});many(motor,M(0x8b9196,.45,.4,null),m,{parent:to});many(links,M(0x33373a,.4,.75,null),m,{parent:to,shadow:false})}}
  // ---- Position switches: pairs of square heads on a bracket on the rail.
  const leds=[]
  {
@@ -265,7 +272,7 @@ export function trackwork(world,st){
   let turned=moved||!drawn;drawn=true
   wheels.forEach(q=>{const v=s.tireV(q.t);if(v){q.spin-=v*dt/tireR;turned=true}})
   const jog=s.jog?.storeIn?1:s.jog?.storeOut?-1:0;if(jog){spinS+=jog*.55*dt/tireR;turned=true}
-  if(turned){wheels.forEach((q,i)=>{pos.copy(q.p);if(q.moves)pos.z+=z;m4.compose(pos,q4.copy(q.q).multiply(q5.setFromAxisAngle(Z,q.spin)),one);wheelMesh.setMatrixAt(i,m4)});storage.forEach((q,i)=>{m4.compose(pos.set(q.x,RAIL+.07-tireR,q.z),q5.setFromAxisAngle(Z,spinS),one);wheelMesh.setMatrixAt(wheels.length+i,m4)});wheelMesh.instanceMatrix.needsUpdate=true}
+  if(turned){wheels.forEach((q,i)=>{pos.copy(q.p);if(q.moves)pos.z+=z;m4.compose(pos,q4.copy(q.q).multiply(q5.setFromAxisAngle(Z,q.spin)),one);wheelMesh.setMatrixAt(i,m4)});storage.forEach((q,i)=>{m4.compose(pos.set(q.x,RAIL+tireUp-tireR,q.z),q5.setFromAxisAngle(Z,spinS),one);wheelMesh.setMatrixAt(wheels.length+i,m4)});wheelMesh.instanceMatrix.needsUpdate=true}
   // The brakes: up against the plate under the cars, or down in their slots.
   let shifted=moved;pads.forEach((q,i)=>{const c=s.brakeShut(q.b),u=q.up<0?c:q.up+Math.max(-dt*5,Math.min(dt*5,c-q.up));if(u!==q.up||moved&&q.moves){q.up=u;pos.copy(q.p).addScaledVector(q.n,.022+.03*u);if(q.moves)pos.z+=z;padMesh.setMatrixAt(i,m4.compose(pos,q.q,one));shifted=true}})
   if(shifted)padMesh.instanceMatrix.needsUpdate=true

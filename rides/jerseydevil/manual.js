@@ -6,15 +6,18 @@
 // that none of the buttons under it are for manual moves, so they have to be on
 // the screen; how those pages are laid out and interlocked is an estimate
 // (REALISM.md). A button drives its stretch's tires as long as it is held.
+// Only the station, the transfer table and the bays have tires: on the block
+// brake, the final brakes and before the table FORWARD opens the brakes little
+// by little and the train rolls on by its weight. There is no way back up.
 // The straight behind the station is the transfer table: with a train on it,
 // it slides to one of the four storage bays, whose tires push the train into
 // the building.
 import {tableLane} from './outside.js'
-import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,onTable,chainStart,crestS,slope,g} from './track.js'
+import {marks,zones,half,L,wrap,sAt,xAt,holds,speeds,table,onTable,chainStart,crestS,slope,g,freeRun} from './track.js'
 import {station} from './platform.js'
-const jogs={brakesFwd:['brakes',1],brakesRev:['brakes',-1],turnFwd:['turn',1],turnRev:['turn',-1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
+const jogs={brakesFwd:['brakes',1],turnFwd:['turn',1],preFwd:['pre',1],preRev:['pre',-1],stationFwd:['station',1],stationRev:['station',-1],blockFwd:['block',1],liftFwd:['lift',1]}
 const moves={toMain:0,toBay1:1,toBay2:2,toBay3:3,toBay4:4}
-export const manualNames={brakesFwd:'BRAKES FORWARD',brakesRev:'BRAKES REVERSE',turnFwd:'TURN FORWARD',turnRev:'TURN REVERSE',preFwd:'PRESTATION FORWARD',preRev:'PRESTATION REVERSE',stationFwd:'STATION FORWARD',stationRev:'STATION REVERSE',blockFwd:'BLOCK BRAKE FORWARD',liftFwd:'LIFT FORWARD',toMain:'TABLE TO MAIN TRACK',toBay1:'TABLE TO BAY 1',toBay2:'TABLE TO BAY 2',toBay3:'TABLE TO BAY 3',toBay4:'TABLE TO BAY 4',storeIn:'STORAGE TIRES IN',storeOut:'STORAGE TIRES OUT'}
+export const manualNames={brakesFwd:'BRAKES FORWARD',turnFwd:'TURN FORWARD',preFwd:'PRESTATION FORWARD',preRev:'PRESTATION REVERSE',stationFwd:'STATION FORWARD',stationRev:'STATION REVERSE',blockFwd:'BLOCK BRAKE FORWARD',liftFwd:'LIFT FORWARD',toMain:'TABLE TO MAIN TRACK',toBay1:'TABLE TO BAY 1',toBay2:'TABLE TO BAY 2',toBay3:'TABLE TO BAY 3',toBay4:'TABLE TO BAY 4',storeIn:'STORAGE TIRES IN',storeOut:'STORAGE TIRES OUT'}
 const parkBack=17.4                      // how far behind the table a stored train stands
 const setOf=t=>t.phase==='station'?'station':t.phase==='pre'?'pre':t.phase==='turn'?'turn':t.phase==='launch'?'lift':t.phase
 export const manualMethods={
@@ -77,14 +80,23 @@ export const manualMethods={
   if(['block','brakes'].includes(t.phase)&&(t.v>1.2||t.caught)){t.caught=t.v>0;if(t.v)return false}
   const set=setOf(t),ease=v=>{t.v+=Math.max(-.9*dt,Math.min(.9*dt,v-t.v))}
   let v=0
-  if(!this.manualBlock)for(const [k,[q,dir]] of Object.entries(jogs))if(this.jog[k]&&(q===set||q==='station'&&set==='pre'&&dir>0&&xAt(t.s)+half>station.rear-1.4||q==='pre'&&set==='station'&&xAt(t.s)-half<station.rear||q==='turn'&&set==='pre'&&dir<0||q==='pre'&&set==='turn'&&t.s+half>L-14||q==='turn'&&set==='brakes'&&dir>0&&t.s+half>zones.brakes[1]-1.5||q==='lift'&&set==='station'&&xAt(t.s)+half>holds.station-.4))v=dir*speeds.jog*(q==='turn'||q==='block'?1.8:1)
+  // Rolling down through the turn there is nothing to stop it before the three
+  // brakes at the table.
+  const rolls=set==='turn'&&t.s-half>freeRun[0]
+  if(rolls&&t.s<marks.turn-.02&&(t.v>.05||t.s+half<freeRun[1])){
+   const left=marks.turn-t.s,o=this.ahead(t).gap-.6;t.v+=Math.max(-2.4*dt,Math.min(.8*dt,Math.min(speeds.turn,Math.sqrt(2*1.5*Math.max(0,Math.min(left,o)))+.02)-t.v))
+   t.s+=t.v*dt;if(marks.turn-t.s<.03){t.v=0;t.s=marks.turn;this.event('brakeClose')}
+   this.unknown=true;return true
+  }
+  if(!this.manualBlock)for(const [k,[q,dir]] of Object.entries(jogs))if(this.jog[k]&&(q===set&&!(q==='turn'&&t.s-half<=freeRun[0])||q==='brakes'&&set==='turn'&&t.s-half<=freeRun[0]||q==='station'&&set==='pre'&&dir>0&&xAt(t.s)+half>station.rear-1.4||q==='pre'&&set==='station'&&xAt(t.s)-half<station.rear||q==='pre'&&set==='turn'&&t.s+half>wrap(sAt(-29.4))||q==='lift'&&set==='station'&&xAt(t.s)+half>holds.station-.4))v=dir*speeds.jog*(q==='turn'||q==='brakes'||q==='block'?1.8:1)
   const by=Math.sign(v)
   if(v){
    const o=this.ahead(t),b=this.behind(t)
    if(by>0&&o.gap<.6||by<0&&b<.6)v=0
    const x=xAt(t.s),open=!this.table.locked||this.table.at!==0
    if(open&&(by>0&&x+half<=table.x1+.1&&x+half>table.x1-1.2||by<0&&x-half>=table.x0-.1&&x-half<table.x0+1.2))v=0
-   if(by<0&&t.phase==='brakes'&&t.s-half<zones.brakes[0]+.3)v=0
+   // Pushed back, it stays on the table's tires.
+   if(by<0&&t.phase==='pre'&&x+half<table.x1+2)v=0
    if(by>0&&t.phase==='station'&&x+half>=holds.station&&!this.jog.liftFwd)v=0
    // It stops by itself in the middle of the table; pressed again, it goes on.
    if(t.phase==='pre'&&this.desk.mode==='transfer'&&Math.abs(x-onTable)<.03){if(t.onMark!=='go'){if(!t.onMark){t.onMark='held';this.record('TRAIN '+(t.id+1)+' ON TABLE')}v=t.v=0}}else t.onMark=null

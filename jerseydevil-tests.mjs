@@ -33,8 +33,11 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  for(let s=52;s<90;s+=.25){const f=frame(s);assert(Math.abs(f.p[2])<.002&&Math.abs(f.u[2])<.002&&Math.abs(f.t[1]-lift[1])<.0008,'straight lift at '+s+': '+[f.p[2],f.u[2],f.t[1]-lift[1]])}
  for(let x=-28.6;x<14;x+=.25){const f=frame(T.sAt(x));assert(Math.abs(f.p[2])<.004&&Math.abs(f.p[1]-T.RAIL)<.004,'level station at '+x)}
  for(const l of [T.sensors,T.brakes,T.tires])for(const q of l)assert(q.s>=0&&q.s<L,q.id)
- // Every stretch between the final brakes and the lift has a tire within reach of the train.
- for(let s=842;s<L+37;s+=1)assert(T.tires.some(q=>Math.abs(q.s-s)<half||Math.abs(q.s+L-s)<half),'tires at '+s)
+ // Seven tires in the station and four on the transfer table, as in the front-seat video, and a
+ // train always has one under it from the table to the lift's chain. None on the brakes and in the turn.
+ assert.deepEqual(['station','pre'].map(k=>T.tires.filter(q=>q.set===k).length),[7,4]);assert.equal(T.tires.length,11)
+ for(let x=-29;x<T.xAt(T.chainStart)-half;x+=.5)assert(T.tires.some(q=>Math.abs(T.xAt(q.s)-x)<half-.2),'tires at '+x)
+ for(const s of [T.marks.block,T.marks.brakes,T.marks.turn])assert(T.brakes.filter(b=>Math.abs(b.s-s)<half).length>2,'brakes under a train held at '+s)
 }
 // ---- Four trains for an hour: rolling loading, the published pace, never close.
 {
@@ -54,7 +57,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  })
  assert(top*2.23694>55.5&&top*2.23694<59,'published 58 mph: '+top*2.23694)
  assert(least>1.4,'kept apart '+least)
- assert(s.cycles>=71&&s.cycles<=78,'trains an hour '+s.cycles);assert(s.riders>720,'riders '+s.riders)
+ assert(s.cycles>=67&&s.cycles<=75,'trains an hour '+s.cycles);assert(s.riders>720,'riders '+s.riders)
  assert(two>20000,'two trains at the platform at once');assert(stand*dt<200,'the station keeps rolling: stood '+stand*dt+' s')
  assert(held*dt<60);assert(Math.abs(course-54)<2,'from the top to the final brakes in the video 54 s: '+course)
 }
@@ -232,11 +235,13 @@ for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
  const s=newShift({role:'staff',hour:13,crowd:0,testCycles:9,...calm});run(s,120);s.handover('operator');assert(s.press('rideStop')||!s.run);assert(run(s,120,s=>!s.run))
  s.turn('mode','transfer');assert(run(s,60,s=>!s.manualBlock),s.manualBlock)
  const hold=(id,sec,until)=>{assert(s.manual(id),last(s));const ok=run(s,sec,until);s.manual(id,false);run(s,1.5);return ok}
- // The train behind goes back round the turn, then the second one at the platform onto the table.
- const [,t]=s.platformTrains,after=s.trains.find(q=>q.phase==='turn'||q.phase==='pre');assert(t&&after)
- assert(!s.manual('toBay1'));assert.match(last(s),/TABLE/)
- assert(hold('turnRev',40,s=>nose(after)<-34)||after.phase==='brakes'||nose(after)<-31,'made room '+nose(after))
- hold('stationRev',60,s=>t.phase==='pre');hold('preRev',20,s=>t.onMark);assert.equal(s.tableTrain,t,'on the table '+nose(t)+t.phase)
+ // The one behind the platform stands on the table already; if there is none, the
+ // last at the platform backs onto it. Nothing can push a train back up the turn.
+ assert(!s.manual('turnRev')&&!s.manual('brakesRev'))
+ const back=s.trains.find(q=>q.phase==='pre'),t=back||s.platformTrains.at(-1);assert(t)
+ if(!s.tableTrain){assert(!s.manual('toBay1'));assert.match(last(s),/TABLE/)}
+ if(!back)hold('stationRev',90,s=>t.phase==='pre')
+ if(!s.tableTrain){hold('preFwd',12,s=>t.onMark);if(!t.onMark)hold('preRev',20,s=>t.onMark)}assert.equal(s.tableTrain,t,'on the table '+nose(t)+t.phase)
  assert(s.manual('toBay1'),last(s));assert(run(s,60,s=>s.table.locked));assert.equal(s.table.at,1);assert(Math.abs(t.lane-T.table.lanes[0])<.001)
  assert(s.manual('toMain'),last(s));assert(run(s,60,s=>s.table.locked&&s.table.at===0));assert(!t.lane)
  s.manual('toBay1');run(s,60,s=>s.table.locked);assert(hold('storeIn',90,s=>t.stored===1),'stored '+t.back);s.manual('toMain');assert(run(s,60,s=>s.table.locked&&!s.table.at));assert(t.lane===T.table.lanes[0]&&s.onTrack.length===3)
@@ -252,7 +257,7 @@ for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
  for(let n=1;n<=4;n++){
   // Whichever is nearest to the table: back out of the station, or on from the turn and the brakes.
   const on=()=>s.tableTrain&&Math.abs(s.tableTrain.v)<.01,st=s.onTrack.filter(t=>t.phase==='station')
-  if(!on()&&s.onTrack.some(t=>t.phase==='pre'||t.phase==='turn')&&st.length)hold(['turnRev'],60,()=>s.onTrack.every(t=>t.phase!=='pre'&&(t.phase!=='turn'||nose(t)<-31)))
+  if(!on()&&s.onTrack.some(t=>t.phase==='pre')){hold(['preFwd'],12,on);if(!on())hold(['preRev'],30,on)}
   if(!on()&&s.onTrack.some(t=>t.phase==='station'))hold(['stationRev','preRev'],90,on);else if(!on()){
    // The last one still waits in the block brake; the final brakes catch it.
    if(s.onTrack.every(t=>t.phase==='block')){const t=s.onTrack[0];assert(hold(['blockFwd'],30,()=>t.phase==='course2'),last(s));assert(run(s,60,()=>t.phase==='brakes'&&!t.v),'caught by the brakes: '+t.phase+t.s);assert(Math.abs(t.s-T.marks.brakes)<.6)}
@@ -291,7 +296,7 @@ for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
  const b=s.trains.find(t=>t.phase==='block');if(b){assert(!s.localPress('block','forward'));assert.match(last(s),/DISCONNECT OFF/);s.localPress('block','forward',false)}
  s.localPress('block','disconnect');assert(s.blockPower)
  // The one next to the table onto it, off to bay 3 while MOVE TABLE is held, in, and the table home.
- const next=s.trains.find(q=>q.phase==='turn'||q.phase==='pre');if(!s.tableTrain){const back=s.platformTrains.at(-1);if(next)s.manual('turnRev'),run(s,40,()=>nose(next)<-34||next.phase==='brakes'),s.manual('turnRev',false);assert(hold('transfer','reverse',90,s=>s.tableTrain&&!s.tableTrain.v&&s.tableTrain===back),last(s))}
+ const next=s.trains.find(q=>q.phase==='pre');if(!s.tableTrain){const back=next||s.platformTrains.at(-1);assert(next&&hold('transfer','forward',12,s=>s.tableTrain&&!s.tableTrain.v)||hold('transfer','reverse',90,s=>s.tableTrain&&!s.tableTrain.v&&s.tableTrain===back),last(s))}
  const t=s.tableTrain;assert(t);s.localPress('transfer','bay');s.localPress('transfer','bay');assert.equal(s.transfer.bay,3);assert.equal(s.transferLamps.move,'on');s.localPress('transfer','dest');assert.deepEqual(s.transferLamps,{ready:true,locked:true,move:'flash'})
  assert(s.localPress('transfer','move'),last(s));run(s,6);assert(s.table.z>.5&&!s.transferLamps.locked);s.localPress('transfer','move',false);const z=s.table.z;run(s,3);assert.equal(s.table.z,z,'stands when let go');assert(!s.localPress('transfer','forward'));s.localPress('transfer','forward',false)
  assert(hold('transfer','move',90,s=>s.table.locked));assert.equal(s.table.at,3);assert(hold('transfer','reverse',90,()=>t.stored===3));s.localPress('transfer','dest');assert(hold('transfer','move',90,s=>s.table.locked&&!s.table.at))
