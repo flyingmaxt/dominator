@@ -387,15 +387,16 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 ### Posts
 
 - **Operator.** The booth stands on the load side; its door is at the front end, off the platform. OPERATOR ACKNOWLEDGE (**Space**, when it flashes), STATION START (**F**) and STOP (**Q**), LIFT START (**L**) and STOP (**K**), RIDE START (**I**) and STOP (**X**), EMERGENCY STOP (**Backspace** or **Esc**) and its RESET (**T**), ACKNOWLEDGE (**N**), the RIDE MODE key (**M**), BYPASS MODE (**B**), OPERATOR ENABLE (**E**), CONTROL POWER (**O**), the PROSAFE KEY (**J**, turns between OFF and ON), the LOCKOUT (**U**; its hasp and padlock hang on the wall behind you, **R** or a click does one step after another) and the touchscreen (keys **1** to **7**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.
-- **Load check attendant.** Walk along with the train (**F** for the next car, or click it), bring every lap bar down, push it and pull at it, and give a thumb up (**H**).
+- **Load check attendant.** Walk along with the train (**F** for the next car, or click it), bring every lap bar down, push it and pull at it, and give a thumb up (**H**). With three attendants nobody checks on this side, and you are the one at the opening in the railing: you see to the guests who cannot come through as they are, and can lift bars in between.
 - **Unload attendant.** The same on the other side, and the panel on the column by the white deck box (**B** walks there, into the yellow square on the floor): the green DISPATCH ENABLE at the bottom (**E**, held with a thumb up until the booth has acknowledged), STATION STOP (**Q**) and, on top, EMERGENCY STOP (**Backspace** or **Esc**, again to pull it out). In an evacuation the release bar is yours (**R**).
+- **Two, three or four attendants.** Four: a check on each side. Three: two stay where the bars are let go, and one on the unload side brings every bar down, checks it and holds DISPATCH ENABLE. Two: one on each side.
 - **Watch the crew.** The simulated crew runs the station, a train about every 50 seconds when nobody holds it up.
 
 ### A cycle
 
 1. A train rolls into the rear of the platform. Contacts beside the rail let the ratchet of each lap bar go by itself, car by car. The attendant lifts the bars and the riders leave to the right.
 2. Twelve riders come through the opening on the left and sit down. The crew brings every bar down and locks it by hand; behind the contacts a bar only goes further down.
-3. Both checks show a thumb. With every bar proven the unload attendant walks to the unload panel and holds DISPATCH ENABLE with a thumb up; that makes OPERATOR ACKNOWLEDGE flash in the booth. Let go too early and the request is canceled.
+3. Both checks show a thumb (with three attendants there is one). With every bar proven the unload attendant walks to the unload panel and holds DISPATCH ENABLE with a thumb up; that makes OPERATOR ACKNOWLEDGE flash in the booth. Let go too early and the request is canceled.
 4. Press OPERATOR ACKNOWLEDGE while it flashes. That one train is now authorized, and both of you let go; both lamps stay lit until it has cleared the station. It rolls on and leaves by itself at the end of the platform, once every interlock allows it. Without an authorization it stops there and waits for the same two buttons, and the next one closes up behind it. This order is the player's best interpretation of how a Raptor is dispatched, not a verified manufacturer's procedure.
 5. The lift, the first half of the course, the block brake, the second half, the final brakes, the turn into the station. A train that cannot go on waits short of the top of the lift, in the block brake or in the final brakes.
 

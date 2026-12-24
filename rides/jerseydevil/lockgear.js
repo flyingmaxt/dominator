@@ -15,15 +15,15 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),q=controls.find(c=>c.id==='lockout')
 const sx=(q.u-.5)*face.w*1000,sy=(.5-q.v)*face.h*1000-keyDrop
 // ---- The hasp: its jaw through the slide, which stands at the handle's left
 // end at OFF, its tabs down the panel and over the edge.
-const low=.213,ring=V(sx,sy-16,25),down=V(0,-Math.cos(low),-Math.sin(low))
-const haspAt=new T.Matrix4().makeBasis(V(1,0,0),down.clone().negate(),V(1,0,0).cross(down.clone().negate())).setPosition(ring)
+const low=.168,ring=V(sx,sy-16,25),reach=(face.h*500+15+ring.y)/Math.cos(low),longer=new T.Matrix4().makeScale(1,reach/87,1),down=V(0,-Math.cos(low),-Math.sin(low))
+const haspAt=new T.Matrix4().makeBasis(V(1,0,0),down.clone().negate(),V(1,0,0).cross(down.clone().negate())).setPosition(ring).multiply(longer)
 // ---- A lock: straight down, in the panel's own directions, its shackle
 // through one of the two holes at the end of a tab. The shackle passes the hole
 // where its bend is square to the tab.
 const across=V(0,-Math.cos(tilt),Math.sin(tilt)),up=V(0,Math.sin(tilt),Math.cos(tilt)),normal=V(0,-Math.sin(low),Math.cos(low))
 const bend=Math.atan2(normal.dot(up),normal.dot(across)),hold=V(-leg*Math.sin(bend),3-leg+leg*Math.cos(bend))
 const lockAt=(n,key)=>{
- const side=n%2?-1:1,hole=ring.clone().addScaledVector(down,87).add(V(side*9,0,0)),lean=side*.035
+ const side=n%2?-1:1,hole=ring.clone().addScaledVector(down,reach).add(V(side*9,0,0)),lean=side*.035
  const y=up.clone().applyAxisAngle(across,-lean),z=V().crossVectors(across,y),m=new T.Matrix4().makeBasis(across,y,z)
  // With its key still in, a hand holds it tipped up.
  if(key)m.multiply(new T.Matrix4().makeRotationZ(.3))
@@ -42,7 +42,7 @@ export function makeLocks({world,M,canvasTex,panel}){
   return {hasp,body:many(L.body,bodyM,true),face:many(L.face,labelM,false),shackle:many(L.shackle,bright,true),key:many(L.key,brass,true)}
  }
  const home=set(ho),used=set(on)
- home.hasp.matrix.makeTranslation(haspX,51-jaw,12);used.hasp.matrix.copy(haspAt)
+ home.hasp.matrix.makeTranslation(haspX,51-jaw,12).multiply(longer);used.hasp.matrix.copy(haspAt)
  const put=(g,list)=>{
   let keys=0
   list.forEach(({at,open,key},n)=>{

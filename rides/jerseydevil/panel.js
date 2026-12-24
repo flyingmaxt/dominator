@@ -10,7 +10,7 @@ import {face as size,plate,small,controls,keyDrop,screen as pv,buzzer,logos,plug
 import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
 import {drawSign} from './grounds.js'
 
-const W=size.w*1000,H=size.h*1000,at=(u,v)=>[(u-.5)*W,(.5-v)*H],drop=8
+const W=size.w*1000,H=size.h*1000,at=(u,v)=>[(u-.5)*W,(.5-v)*H],grow=W/760,drop=8*grow      // grow: labels in step with their plates
 const seeded=n=>()=>(n=n*16807%2147483647)/2147483647
 function texture(w,h,paint){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
@@ -65,10 +65,10 @@ function printed(k){
   for(const c of controls){
    const key=['key','key3','trapped','lockout'].includes(c.kind),pw=(key?plate.w:small.w)*w,ph=(key?plate.h:small.h)*h,x=X(c.u)-pw/2,y=Y(c.v)-ph/2
    g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.roundRect(x+.5*k,y+.9*k,pw,ph,3*k);g.fill();g.fillStyle=fill[c.plate];g.beginPath();g.roundRect(x+.4*k,y+.4*k,pw-.8*k,ph-.8*k,3*k);g.fill();g.strokeStyle='#15110a';g.lineWidth=.9*k;g.stroke()
-   const put=(t,px,py,s,lim=pw-4*k)=>{g.fillStyle=ink;g.font='bold '+s*k+'px '+wide;g.fillText(t,px,py,lim)}
-   c.label.split('\n').forEach((t,i)=>put(t,X(c.u),y+(6.6+i*7.4)*k,6.6))
-   if(c.marks?.length===2){const m=y+(c.label.includes('\n')?21:15)*k;put(c.marks[0],x+11*k,m,5.4);put(c.marks[1],x+pw-11*k,m,5.4)}
-   if(c.marks?.length===3){put(c.marks[1],X(c.u),y+14.6*k,5.2);put(c.marks[0],x+13*k,y+20*k,5.2,24*k);put(c.marks[2],x+pw-14*k,y+20*k,5.2,26*k)}
+   const e=k*grow,put=(t,px,py,s,lim=pw-4*k)=>{g.fillStyle=ink;g.font='bold '+s*e+'px '+wide;g.fillText(t,px,py,lim)}
+   c.label.split('\n').forEach((t,i)=>put(t,X(c.u),y+(6.6+i*7.4)*e,6.6))
+   if(c.marks?.length===2){const m=y+(c.label.includes('\n')?21:15)*e;put(c.marks[0],x+11*e,m,5.4);put(c.marks[1],x+pw-11*e,m,5.4)}
+   if(c.marks?.length===3){put(c.marks[1],X(c.u),y+14.6*e,5.2);put(c.marks[0],x+13*e,y+20*e,5.2,24*e);put(c.marks[2],x+pw-14*e,y+20*e,5.2,26*e)}
    if(c.kind==='trapped'||c.kind==='lockout'){
     const s=c.kind==='trapped'?[54,52]:[46,47],a=X(c.u)-s[0]/2*k,b=Y(c.v)+4.6*k-s[1]/2*k;g.fillStyle=c.kind==='trapped'?'#f2d02a':'#f0a51c';g.fillRect(a,b,s[0]*k,s[1]*k);g.strokeStyle='#15110a';g.lineWidth=.5*k;g.strokeRect(a,b,s[0]*k,s[1]*k)
     if(c.kind==='trapped'){g.fillStyle=ink;g.beginPath();const z=(px,py)=>[a+px*k,b+py*k];[[6,4],[3,13],[6.4,12],[4.6,19],[9.6,10],[6.4,10.6],[8.4,4]].forEach((q,i)=>g[i?'lineTo':'moveTo'](...z(...q)));g.fill();g.font='bold '+3.8*k+'px '+wide;g.fillText('OFF',a+22*k,b+4.4*k);g.font='bold '+5.4*k+'px '+wide;g.fillText('I',a+s[0]*k-4*k,Y(c.v)+4.6*k);g.beginPath();g.arc(a+34*k,b+3.6*k,1.7*k,0,7);g.moveTo(a+35.7*k,b+3.6*k);g.lineTo(a+41*k,b+3.6*k);g.moveTo(a+39.6*k,b+3.6*k);g.lineTo(a+39.6*k,b+5.4*k);g.strokeStyle=ink;g.lineWidth=.8*k;g.stroke();g.font='bold '+3.6*k+'px '+wide;g.fillText('Allen-Bradley  ProSafe',a+30*k,b+44*k,40*k);g.beginPath();g.arc(a+6.4*k,b+44*k,2.6*k,0,7);g.fill();g.font=2.4*k+'px Arial';g.fillText('www.ab.com',a+22*k,b+48.6*k);g.fillText('CE',a+42*k,b+48.6*k)}

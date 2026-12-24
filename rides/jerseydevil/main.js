@@ -32,7 +32,7 @@ const sound=soundscape()
 const debug=new URLSearchParams(location.search).has('debug')
 // What the course is doing at each place along it.
 const elements=[[104,'over the top'],[152,'first drop · 87 degrees'],[236,'dive loop'],[318,'airtime hill'],[392,'zero-g stall'],[486,'the far turnaround'],[600,'zero-g roll'],[700,'the banked turnaround'],[1e9,'the last hills']]
-const jobName={operator:'Operator',attendant:'Load check attendant',unload:'Unload attendant',staff:'Watching the crew'}
+const jobName={operator:'Operator',attendant:'Load check attendant',grouper:'Load attendant',unload:'Unload attendant',staff:'Watching the crew'}
 // The panel's controls have no keys printed on them; these are the game's.
 const keyOf={opAck:'Space',estop:'Escape',rideStart:'I',rideStop:'X',liftStart:'L',liftStop:'K',stationStart:'F',stationStop:'Q',estopReset:'T',ack:'N',mode:'M',enable:'E',bypass:'B',power:'O',prosafe:'J',lockout:'U'}
 const keys=new Set(['mode','enable','bypass','power','prosafe','lockout'])
@@ -42,7 +42,7 @@ let reported=false // the report of a finished day has been shown
 // ---- Shift selection.
 function startShift(job,over={}){
  releaseInputs()
- const post=job==='unload'?!over.career&&id('attendants').value==='2'?'unload':'unloadCheck':'loadCheck';if(job==='unload')job='attendant'
+ const crew=over.career?'4':id('attendants').value,post=job==='unload'?crew==='2'?'unload':'unloadCheck':crew==='3'?'grouper':'loadCheck';if(job==='unload')job='attendant'
  const pick=k=>id(k).value
  if(careerMode?.active&&!over.career)careerMode.leave()
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
@@ -54,7 +54,7 @@ function startShift(job,over={}){
 function afterRole(){
  Object.assign(ui.hmi,{page:0,seat:null,other:false});pending=null;led=false;reported=false;expandDesk(false);focusOn('panel');closeMenu()
  v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
- id('job').textContent=jobName[role==='attendant'&&sim.crews[sim.playerCrew]?.side?'unload':role];configureRole()
+ id('job').textContent=jobName[role!=='attendant'?role:me()?.side?'unload':me()?.post==='grouper'?'grouper':role];configureRole()
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 roles.oncancel=e=>{if(!started)e.preventDefault()}
@@ -446,11 +446,12 @@ function act(hit){
 // back to the train.
 function goPost(){const c=me(),q=c&&station.posts[c.post],b=station.box;if(!c)return;pending=null;if(c.side&&!atBox())sim.walk(c,b.spot.x,b.spot.z,b.face);else sim.walk(c,q.spot.x,q.spot.z,q.watch)}
 // The train the player still has cars to check on, the front one first.
+// Without checks to do: on the unload side at the contacts, or at the opening.
 const lifts=()=>!me()?.jobs.includes('check')
 const myTrain=()=>{const c=me();if(lifts())return sim.platformTrains.at(-1)??null;return sim.platformTrains.find(t=>!t.clear[c.i])??sim.platformTrains[0]??null}
 function nearest(){
  const c=me();if(!c)return null
- if(c.jobs.includes('open')){const n=sim.openNext(c);if(n)return {kind:'open',k:n.k,train:n.t.id};if(!c.jobs.includes('check'))return null}
+ if(c.jobs.includes('open')||lifts()){const n=sim.openNext(c);if(n)return {kind:'open',k:n.k,train:n.t.id};if(!c.jobs.includes('check'))return null}
  let best=null,bd=1.15
  for(const t of sim.platformTrains)t.seats.forEach((x,k)=>{
   const kind=x.dirty&&!x.p?'clean':'check';if(kind==='check'&&(x.checks[c.i]||!x.lock))return
@@ -668,10 +669,11 @@ function status(s){
   else if(!s.stationOn){}
   else if(c.signal==='stop'){title='You are signalling STOP';hint=s.ramp?.state==='on'||s.rampSoon?'The guest from the ramp takes their time. When they are done, thumb up (H).':'When it is sorted out, thumb up (H).'}
   else if(!t){}
-  else if(c.side&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){title='DISPATCH ENABLE · train '+(s.toSend.id+1);hint=(c.jobs.includes('check')?'Both sides are checked. ':'The thumb is up. ')+(atBox()?'Hold':'Go to your panel on the column by the white deck box (B) and hold')+' the green button at the bottom, DISPATCH ENABLE (E), until the booth has acknowledged and the lamp stays lit.'}
+  else if(c.side&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){title='DISPATCH ENABLE · train '+(s.toSend.id+1);hint=(c.jobs.includes('check')?s.checkers.length>1?'Both sides are checked. ':'Every bar is checked. ':'The thumb is up. ')+(atBox()?'Hold':'Go to your panel on the column by the white deck box (B) and hold')+' the green button at the bottom, DISPATCH ENABLE (E), until the booth has acknowledged and the lamp stays lit.'}
   else if(lifts()){
    const f=s.stationTrain,q=s.openNext(c)
-   if(q){title='Lift the bars';hint=seatName(q.k)+' next: press F or click the car, you walk along with it and lift the bar.'}
+   if(!c.side){title='At the opening';hint='Guests come through here one by one. Whoever is too short, has a cast, a bag or a drink with them stops with you: click them to sort it out.'+(q?' In between, lift a bar the contacts let go: '+seatName(q.k)+' (F, or click the car).':'')+' The bars are brought down and checked on the unload side.'}
+   else if(q){title='Lift the bars';hint=seatName(q.k)+' next: press F or click the car, you walk along with it and lift the bar.'}
    else{title=f?.auth?'Train '+(f.id+1)+' authorized':'Unload side';hint=f?.auth?'It leaves by itself at the end of the platform.':f&&!f.enabled&&s.proved(f)?'All twelve bars of train '+(f.id+1)+' are proven. Wait for the thumb from the load side, then DISPATCH ENABLE.':'Lift every bar the contacts let go. DISPATCH ENABLE flashes on your panel once the front train is ready.'}
   }
   else if(next){title='Check your cars';hint=left.length+' left on train '+(t.id+1)+' · '+seatName(next.k)+' next. Press F or click the car: you walk along with it, push the bar down and pull at it. Empty seats too.'}

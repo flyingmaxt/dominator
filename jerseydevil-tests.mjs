@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict'
 const T=await import('./rides/jerseydevil/track.js')
 const {newShift}=await import('./rides/jerseydevil/shift.js')
-const {station,levelAt,exitRoute,seatX,onDeck}=await import('./rides/jerseydevil/platform.js')
+const {station,levelAt,exitRoute,seatX,onDeck,panelAt,tilt}=await import('./rides/jerseydevil/platform.js')
 const {path}=await import('./rides/jerseydevil/queue.js')
 const {verify}=await import('./rides/jerseydevil/guests.js')
 const {faultKinds}=await import('./rides/jerseydevil/faults.js')
-const {controls}=await import('./rides/jerseydevil/desk.js')
+const {controls,face}=await import('./rides/jerseydevil/desk.js')
 const {step:walkStep,footing}=await import('./rides/jerseydevil/walk.js')
 const {spots}=await import('./rides/jerseydevil/outside.js')
 const {points}=await import('./rides/jerseydevil/lockout.js')
@@ -188,6 +188,32 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
   const t=s.platformTrains.find(t=>!t.clear[me.i]);if(t&&t.seats.every(x=>x.checks[me.i]))s.signal('clear')
   return false}),'four trains: '+[s.dispatches,sent,s.inhibits]);assert(!s.shiftReport.conduct.length,JSON.stringify(s.shiftReport.conduct))
 }
+// ---- A crew of three: two at the contacts, and one on the unload side who
+// brings every bar down, checks it and holds DISPATCH ENABLE, with the pace of
+// a crew of four. The player as that one, and as the one at the opening.
+{
+ const s=newShift({role:'staff',hour:13,attendants:3,...calm}),one=s.checkers;assert.deepEqual(s.crews.map(c=>c.post),['unload','unloadCheck','grouper']);assert(one.length===1&&one[0].side===1&&s.boxCrew===one[0])
+ let held=0,by=new Set();assert(run(s,900,s=>{for(const c of s.crews){if(c.action?.kind==='check')by.add(c.post);if(c.action?.hold&&c!==one[0])held++}for(const t of s.trains)if(t.enabled)assert(t.clear[one[0].i]&&t.seats.every(x=>x.checks[one[0].i]),'enabled before its check');return s.dispatches>=14}),'trains '+s.dispatches)
+ assert.deepEqual([...by],['unloadCheck']);assert.equal(held,0,'the one who checks presses');const four=newShift({role:'staff',hour:13,...calm});run(four,s.time);assert(four.dispatches-s.dispatches<=1,'keeps up with four: '+[four.dispatches,s.dispatches])
+}
+{
+ const s=newShift({role:'attendant',post:'unloadCheck',attendants:3,hour:13,...calm}),me=s.crews[s.playerCrew];assert.equal(me.post,'unloadCheck');const sent=s.dispatches
+ assert(run(s,700,s=>{
+  if(s.dispatches>=sent+4)return true
+  if(me.action?.hold&&me.action.t>.5&&!s.trains.some(t=>t.enabled&&!t.auth))s.letGo(me)
+  if(me.action||me.path.length)return false
+  if(s.enableReady(s.toSend)&&s.allClear(s.toSend)){if(!s.attendantAction('box','enable'))s.walk(me,station.box.spot.x,station.box.spot.z,0);return false}
+  const q=s.checkNext(me);if(q){const p=s.seatSpot(q.t,q.k,1);if(Math.hypot(me.x-p.x,me.z-p.z)>1)s.walk(me,p.x+.2,p.z);else s.attendantAction('check',q.k,q.t.id);return false}
+  const t=s.platformTrains.find(t=>!t.clear[me.i]);if(t&&t.seats.every(x=>x.checks[me.i]))s.signal('clear')
+  return false}),'four trains: '+[s.dispatches,sent,s.inhibits]);assert(!s.shiftReport.conduct.length,JSON.stringify(s.shiftReport.conduct))
+ // Nobody else brings the bars down for them: without the player no train goes.
+ const q=newShift({role:'attendant',post:'unloadCheck',attendants:3,hour:13,...calm}),n=q.dispatches;run(q,240);assert(q.dispatches<=n+1,'waits for the one who checks: '+[n,q.dispatches])
+}
+{
+ const s=newShift({role:'attendant',post:'grouper',attendants:3,hour:13,...calm}),me=s.crews[s.playerCrew];assert(me.post==='grouper'&&!me.side);const n=s.dispatches;assert(run(s,400,s=>s.dispatches>=n+4),'the other two do the rest')
+ const q=s.prepareGuest;let w=null;s.prepareGuest=function(g){q.call(this,g);if(!w){w=g;g.issue={kind:'short'}}};assert(run(s,90,()=>w&&w.state==='board'&&w.stage<2),'comes past the player');s.walk(me,w.x+.6,-2.5,0)
+ let ok=false;assert(run(s,25,s=>{if(!me.action&&!ok){const g=s.walkers.find(g=>g===w);if(g)Object.assign(me,{x:g.x+.5,z:g.z});ok=s.attendantAction('measure',w.id)}return ok&&!me.action}),'measured');assert(run(s,30,()=>!s.walkers.includes(w)||['return','away'].includes(w.state)),'sent back: '+w.state)
+}
 // The panel's own E-STOP: in, it holds the ride until it is pulled out again,
 // whoever has it; the two red ones flash all the time there is power.
 {
@@ -234,10 +260,20 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
   });assert(now<2);return false})
  assert(n>90&&shut>90,[n,shut]+'')
 }
+// ---- The booth as in the player's photograph: the panel in the corner at the
+// operator's right hand, its back edge at the wall just under the sill.
+{
+ const b=station.booth,w={x0:b.x0+b.wall,z1:b.z1-b.wall},dy=face.h/2*Math.sin(tilt),dz=face.h/2*Math.cos(tilt),sill=levelAt(0,1)+b.sill,q=panelAt
+ assert(q.y+dy<sill-.03&&q.y+dy>sill-.1,'just under the sill');assert(q.z+dz<w.z1&&q.z+dz>w.z1-.06,'against the wall');assert(q.x-face.w/2>w.x0+.02&&q.x-face.w/2<w.x0+.2,'in the corner on the right')
+ assert(b.x1-b.wall-q.x-face.w/2>.55,'room beside the door');assert(q.y-dy>b.floor+.65&&q.y-dy<b.floor+.8);const s=newShift({role:'operator',hour:13,...calm});assert(footing(s,station.console.x,station.console.z)===b.floor)
+ // On foot out of the door, down the landing and back to the panel.
+ const me={...station.console,y:b.floor};for(const [x,z] of [[5.2,-2.93],[6,-2.88],[5.85,-1.4],[5.85,-2.9],[5.2,-2.93],[station.console.x,station.console.z]])for(let i=0;i<200&&Math.hypot(x-me.x,z-me.z)>.03;i++){const d=Math.hypot(x-me.x,z-me.z);walkStep(s,me,(x-me.x)/d*Math.min(.05,d),(z-me.z)/d*Math.min(.05,d))}
+ assert(Math.hypot(me.x-station.console.x,me.z-station.console.z)<.05,'back at the panel '+JSON.stringify(me))
+}
 // ---- A bar the contacts do not let go, and one whose ratchet slips; for a
 // crew of four and of two. The screen opens the first; the release bar is for
 // evacuations and stays on its hooks.
-for(const [id,crew] of [['stuck',4],['stuck',2],['leak',4]]){
+for(const [id,crew] of [['stuck',4],['stuck',3],['stuck',2],['leak',4]]){
  const s=newShift({role:'staff',hour:13,attendants:crew,...calm});assert(run(s,300,s=>s.trains.some(t=>t.phase==='course'&&t.seats.some(x=>x.p))))
  assert(s.breakdown(id));let open=false,fist=false;const n=s.cycles
  assert(run(s,500,s=>{open||=s.crews.some(c=>c.signal==='open');fist||=s.crews.some(c=>c.signal==='fist');assert.equal(s.lever.by,null);return s.cycles>=n+4}),id+' goes on: '+s.inhibits)
@@ -356,7 +392,7 @@ for(const k of faultKinds.filter(k=>!k.crew)){
 // ---- Evacuations, the one job of the release bar: maintenance gives up, Park
 // Ops approves, the unload side works the ratchets front car first, everybody
 // comes back along the walkway, and the first train after it goes empty.
-for(const [practice,site,attendants] of [['motor','lift',4],['blockJam','block',4],['brakeJam','brakes',4],['motor','lift',2],['blockJam','block',2],['brakeJam','brakes',2]]){
+for(const [practice,site,attendants] of [['motor','lift',4],['blockJam','block',4],['brakeJam','brakes',4],['motor','lift',3],['blockJam','block',3],['brakeJam','brakes',3],['motor','lift',2],['blockJam','block',2],['brakeJam','brakes',2]]){
  const s=newShift({role:'staff',hour:13,...calm,attendants,practice}),name=practice+' '+attendants
  assert(run(s,300,s=>s.evac),name+': maintenance gives up');assert.equal(s.evac.site,site);const t=s.evacTrain,{evac}=s,n=evac.n;assert(n>9&&!s.desk.prosafe)
  let order=[],most=0,who=null,high=0;const at=t.s
@@ -411,10 +447,10 @@ for(const [practice,by] of [['motor','me'],['blockJam','me'],['brakeJam','op']])
  const s=newShift({role:'staff',hour:13,...calm,weather:'storm',day:{storm:{strikes:[240],clearAfter:400}}});assert(run(s,300,s=>s.weatherHold))
  assert(run(s,320,s=>!s.trains.some(t=>t.seats.some(x=>x.p))),'everybody is off');assert(run(s,300,s=>!s.weatherHold));const n=s.riders;assert(run(s,400,s=>s.riders>n),'and running again')
 }
-for(const [seed,crew] of [[3,4],[9,2]]){
+for(const [seed,crew] of [[3,4],[5,3],[9,2]]){
  const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:3,issueRate:4,seed,attendants:crew});let at=0,n=0
  run(s,2400,s=>{if(s.dispatches!==n){n=s.dispatches;at=s.time}assert(s.time-at<300,'stuck since '+at+': '+s.inhibits+' '+s.crews.map(c=>c.task?.kind));return false})
- assert(s.dispatches>28,'trains '+s.dispatches)
+ assert(s.dispatches>(crew===3?22:28),'trains '+s.dispatches)      // one person sorts out every bar of a crew of three
 }
 // ---- The crew stays at the platform, waits there for a car that has to be
 // wiped down, and nobody pushes a bar on somebody who has yet to get off.

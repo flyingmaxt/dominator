@@ -19,7 +19,7 @@ const b=station.booth,rail=station.rail,[chest,chest2]=station.chests,L0=station
 const list=[
  // The booth, clear of the panel under its window, its door and the landing;
  // off it between the corner of the booth and the rail to the platform.
- box(b.x0+.3,b.x1-.3,b.z0+.32,-2.72),box(b.x1-.4,b.x1+.4,b.door.z0+.2,b.door.z1-.2),box(L0.x0+.2,L0.x1-.2,-3.0,L0.z1-.16),box(L0.x0+.2,L0.x0+.36,-3.0,-.72),
+ box(b.x0+.3,b.x1-.3,b.z0+.32,-2.8),box(b.x1-.4,b.x1+.4,b.door.z0+.2,b.door.z1-.2),box(L0.x0+.2,L0.x1-.2,-3.0,L0.z1-.16),box(L0.x0+.2,L0.x0+.36,-3.0,-.72),
  // The load side: from the rear to the deck box beside the booth, past both,
  // and round the bollard at the line close to the cars.
  box(-14.9,chest2[0]-.2,rail.load+.24,-.72),box(chest2[0]-.25,b.x0-.1,chest2[3]+.2,-.72),box(b.x0-.3,6.06,b.z1+.26,-.72),box(5.7,6.06,-1,-.5),box(6,6.62,-.6,-.5),box(6.56,6.9,-1.5,-.5),box(6.56,16.1,rail.side+.22,-.72),

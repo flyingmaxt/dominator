@@ -4,8 +4,9 @@
 // DOM-free: the tests hold the list against the photograph, panel.js builds it.
 //
 // u, v: the middle of the control's plate as a share of the face, from its top
-// left corner. The size of the face follows from the 30 mm controls on it.
-export const face={w:.76,h:.44}
+// left corner. The size of the face is from the player's photograph of the booth
+// while it was built, against the door in it.
+export const face={w:.95,h:.55}
 export const plate={w:.0874,h:.1534},small={w:.0785,h:.146}      // the key switches' and the buttons' plates, as shares of the face
 export const controls=[
  {id:'power',u:.1715,v:.131,kind:'key',label:'CONTROL POWER',marks:['OFF','ON'],plate:'yellow'},

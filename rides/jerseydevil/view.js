@@ -108,7 +108,7 @@ export function view(canvas){
   if(mode==='booth'){
    // The operator's own eyes, at the panel, in the booth or out on foot.
    const o=s.op,d=station.console,off=smooth((Math.hypot(o.x-d.x,o.z-d.z)-.12)/1.3)
-   aim(V(o.x,o.y+1.66,o.z+.07*(1-off)),-.2*(1-off),-.52+.44*off,80)
+   aim(V(o.x,o.y+1.66,o.z+.07*(1-off)),0,-.6+.52*off,80)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64,me.z),me.side?pi:0,-.3,76)
   }else if(mode==='station')aim(V(station.rear+1.1,P+2.35,2.55),pi/2+.22,-.2,74)

@@ -15,6 +15,7 @@
 // from the videos and the 2025 aerial photograph to about 20 cm, the rest
 // against the columns; the queue's way up, how the crew divides
 // the work and every timing but the speed of the train are game estimates.
+import {face} from './desk.js'
 import {feed} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {edge,guestIssues,verify,proven,seatName} from './guests.js'
@@ -40,10 +41,12 @@ export const station={
  bollards:[[-14.85,-1.75],[-14.85,1.55],[6.3,-.82],[6.33,1.19]],
  // Heights of the booth are over the deck; its floor and the landing outside
  // its door lie a step up.
- booth:{x0:3.4,x1:5.56,z0:-4.1,z1:-2,floor:P+.15,high:3.05,low:2.77,door:{z0:-3.49,z1:-2.76}},
+ // sill, head: of every window. Its size, the windows, the door and the panel's
+ // place inside are solved from the player's photograph of it being built.
+ booth:{x0:3.66,x1:5.56,z0:-3.43,z1:-2,wall:.07,floor:P+.15,sill:1.19,head:2.28,high:2.86,low:2.64,door:{z0:-3.23,z1:-2.52}},
  landing:{x0:5.56,x1:6.33,z0:-3.3,z1:-2},
- console:{x:4.48,z:-2.88},
- lockHolder:{x:4.2,y:P+1.53,z:-4.1+.083},     // hasp and padlocks on the booth's back wall
+ console:{x:4.355,z:-2.93},
+ lockHolder:{x:4.02,y:P+1.53,z:-3.43+.083},     // hasp and padlocks on the booth's back wall
  thumbsOut:true,holdHigh:true,
  // Attendants. work: what each one does; home: where they stand between cars.
  posts:{
@@ -53,6 +56,9 @@ export const station={
   grouper:{side:0,name:'GROUPER',spot:{x:-9.75,z:-2.45},watch:-1.9}
  },
  crew:[{post:'loadCheck',jobs:['check']},{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check','enable']},{post:'grouper',jobs:['group']}],
+ // Three: the two at the contacts as with four, and one on the unload side who
+ // brings every bar down, checks it and works the panel (the player).
+ crewOfThree:[{post:'unload',jobs:['open']},{post:'unloadCheck',jobs:['check','enable']},{post:'grouper',jobs:['group']}],
  crewOfTwo:[{post:'loadCheck',jobs:['check','group']},{post:'unload',jobs:['open','enable']}],
  panels:{},
  // The attendant's box on the column one back from the booth, behind the white
@@ -65,8 +71,10 @@ export const station={
  chests:[[-1.66,-.36,2.52,3.18],[2.05,3.3,-2.7,-2.05]]
 }
 export const panelIds=[]
-// The operator panel's middle and its slope.
-export const tilt=.5,panelAt={x:station.console.x,y:station.booth.floor+1.02,z:station.booth.z1-.36}
+// The operator panel's middle and its slope: its back edge against the wall just
+// under the window's sill, in the corner at the operator's right hand; to the
+// left it leaves two thirds of a meter to the front wall.
+export const tilt=.48,panelAt={x:station.console.x,y:P+station.booth.sill-.055-face.h/2*Math.sin(tilt),z:station.booth.z1-station.booth.wall-.035-face.h/2*Math.cos(tilt)}
 // The head of the queue, at the opening in the load side's railing.
 export const entry=[-10.9,-3.5]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -82,7 +90,7 @@ export {seatName}
 export function installPlatform(s){
  Object.assign(s,{
   lanes:[[]],walkers:[],binItems:[],lostFound:[],panels:{},
-  crews:(s.attendants===2?station.crewOfTwo:station.crew).map(({post,jobs},i)=>{const {side,spot,watch}=station.posts[post];return {i,post,jobs,side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,player:false,t:0}}),
+  crews:({2:station.crewOfTwo,3:station.crewOfThree}[s.attendants]??station.crew).map(({post,jobs},i)=>{const {side,spot,watch}=station.posts[post];return {i,post,jobs,side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,player:false,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:0,stride:0},
   playerCrew:-1,ai:{wait:0}
  })
