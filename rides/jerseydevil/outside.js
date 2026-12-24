@@ -10,22 +10,42 @@ import {ramp} from './stairs.js'
 // The walkway to a rider's right: from, to (across), how far its floor is
 // below the rail's top; where its handrail runs.
 export const walk={in:.225,out:1.4,top:-.03}
-export const liftStairs={from:sAt(17.3),to:crestS-4.4}   // the lift's own stairs begin where the platform ends
-export const box={w:.61,h:.61,d:.203,up:1.455,out:1.66}   // the four enclosures: 24 x 24 x 8 in; middle of the door over the floor, its face from the rail
+// It is narrower at the head of the final brakes, where the track comes down
+// close by outside it.
+export const outAt=s=>walk.out-.35*Math.max(0,Math.min(1,(846.6-s)/.7))*(s>830?1:0)
+// The lift's own stairs lie lower: level plates on from the platform, then
+// treads with their noses `drop` below the rail's top, square to the rail, up
+// to the crest. in, out: the treads' ends; rail: the handrail; high: its
+// height straight up from the noses. Solved from the front-seat video.
+export const liftWay={drop:.55,in:.375,out:1.14,rail:1.265,mid:.77,high:1.075,post:1.63,tread:.263}
+export const liftStairs={from:sAt(17.3),to:crestS-1.4}
+const nose=s=>{const {p,u}=frame(s);return {x:p[0]-u[0]*liftWay.drop,y:p[1]-u[1]*liftWay.drop}}
+// Where the plates end and the treads begin.
+export const liftFoot=(()=>{let a=sAt(station.front),b=50;for(let i=0;i<40;i++){const m=(a+b)/2;nose(m).y<P?a=m:b=m}return a})()
+export const onLift=s=>s>sAt(station.front-.05)&&s<crestS
+export const box={w:.61,h:.61,d:.203,up:1.455,out:1.66,lift:1.525}   // the four enclosures: 24 x 24 x 8 in; middle of the door over the floor, its face from the rail, at the lift
 export const panelAt={lift:sAt(17.9),block:604.3,brakes:857.4,transfer:wrap(sAt(-20.2))}
 // A point beside the rail at s: out to the rider's right, up from the rail.
 export function beside(s,out,up=0){
  const {p,t,u}=frame(wrap(s)),b=[t[1]*u[2]-t[2]*u[1],t[2]*u[0]-t[0]*u[2],t[0]*u[1]-t[1]*u[0]]
  return {x:p[0]+b[0]*out+u[0]*up,y:p[1]+b[1]*out+u[1]*up,z:p[2]+b[2]*out+u[2]*up,heading:Math.atan2(b[0],b[2])}
 }
-export const floorAt=s=>s<liftStairs.to&&s>sAt(-15)?Math.max(P,beside(s,.8,-.1).y):beside(s,.8,walk.top).y
+// The floor beside the rail at s, straight down from there: on the lift the
+// middle of a tread.
+export function floorAt(s){
+ if(s>=crestS||s<sAt(-15))return beside(s,.8,walk.top).y
+ const {p,u}=frame(s);if(s<=sAt(station.front))return P
+ let k=s;for(let i=0;i<9;i++)k+=(p[0]-nose(k).x)*u[1]
+ return Math.max(P,nose(k).y-.125*Math.abs(u[0]))
+}
 // Door: the middle of its face, heading: the way somebody at it looks; stand:
 // their feet.
-export const spots=Object.fromEntries(Object.entries(panelAt).map(([k,s])=>{const y=floorAt(s),d=beside(s,box.out),q=beside(s,.95);return [k,{s,heading:d.heading,door:{x:d.x,y:y+box.up,z:d.z},stand:{x:q.x,y,z:q.z}}]}))
+export const spots=Object.fromEntries(Object.entries(panelAt).map(([k,s])=>{const y=floorAt(s),d=beside(s,k==='lift'?box.lift:box.out),q=beside(s,k==='lift'?.8:.95);return [k,{s,heading:d.heading,door:{x:d.x,y:y+box.up,z:d.z},stand:{x:q.x,y,z:q.z}}]}))
 // ---- The walkways as places to walk on: a line along each with half its
 // width to either side, clear of the train.
 const lane={mid:.93,half:.29}
-const strip=(id,a,b)=>{const n=Math.ceil((b-a)/.8),pts=Array.from({length:n+1},(_,i)=>{const s=a+(b-a)*i/n,q=beside(s,lane.mid);return [q.x,floorAt(s),q.z]});return {id,pts}}
+const midAt=s=>onLift(s)?liftWay.mid:lane.mid-(walk.out-outAt(wrap(s)))*.45
+const strip=(id,a,b)=>{const n=Math.ceil((b-a)/.8),lift=id==='lift',pts=Array.from({length:n+1},(_,i)=>{const s=a+(b-a)*i/n,q=beside(s,midAt(s));return [q.x,floorAt(s),q.z]});return {id,pts,rail:lift?{off:liftWay.rail-liftWay.mid,up:1.15}:{off:.52,up:1.09}}}
 export const strips=[strip('lift',sAt(station.front-.4),liftStairs.to),strip('block',601.2,627.6),strip('brakes',838.2,wrap(sAt(table.x1))-.1)]
 // The height of a strip's floor at x, z, or null beside it.
 export function stripLevel(strip,x,z){
@@ -43,10 +63,10 @@ export const spiral=(()=>{const {p}=frame(601),top=p[1]+walk.top,n=Math.round(to
 // ---- The ways along the walkways. Behind the final brakes S counts on past
 // the end of the lap, up to the platform.
 export const along=(s,site)=>site==='brakes'&&s<L/2?s+L:s
-export function laneAt(S,out=lane.mid){
+export function laneAt(S,out=null){
  const x=S-(S>L-20?L:0)-sAt(0)
  if((S<L/2||S>L-20)&&x>=station.rear&&x<=station.front-.1)return {x,y:P,z:.95}
- const q=beside(S,out);return {x:q.x,y:floorAt(S),z:q.z}
+ const q=beside(S,out??midAt(S));return {x:q.x,y:floorAt(S),z:q.z}
 }
 const run=(a,b)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/.8));return Array.from({length:n},(_,i)=>laneAt(a+(b-a)*(i+1)/n))}
 // Off a train and to the station: end, where the walkway is left; dir, which

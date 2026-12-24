@@ -865,6 +865,15 @@ export function crewPose(person,p,t){
   // J1QJ0syxH4E). Palm in, knuckles away from the body.
   if(signal==='clear'){
    const u=smooth(signalT/.5),arc=Math.sin(u*Math.PI),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k],rise=1.13
+   // All the way up: a straight arm beside the head.
+   if(p.high){
+    const up=1.4,tip=up-.72
+    const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x+d*.05*s,shoulderY+.07*s+len*.965*Math.sin(up),len*.965*Math.cos(up)),u)
+    hand.x+=d*.07*s*arc;hand.z+=.42*s*arc
+    arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(-d*.08,Math.sin(tip),Math.cos(tip)),palm:V(-d,-.05,-.1),lift:.34*u,forward:.05*u,
+     elbow:V(d*(.6+.4*u),-.4*(1-u),-.5+.35*u),fingers:blendHands('relaxed','thumbsup',smooth((u-.1)*1.6))}
+    continue
+   }
    // Or stretched out at whoever is to see it, thumb up: p.toward is the way
    // there, 0 straight ahead, to the left positive.
    if(p.toward!=null){

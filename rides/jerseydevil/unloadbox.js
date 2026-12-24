@@ -48,7 +48,7 @@ export function makeUnloadBox(world){
  const set=hardwareSet(root),made={estop:set.add({id:'estop',kind:'ruby',ring:'E-STOP'},0,at.estop,'yellow'),stationStop:set.add({id:'stationStop',kind:'ruby'},0,at.stationStop,'grey'),enable:set.add({id:'enable',kind:'dome'},over.enable,at.enable,'grey')};set.finish()
  // The square on the floor: brushed-on yellow paint, worn where people stand.
  {
-  const {x,z}=q.spot,[a,b]=q.square,n=512,f=document.createElement('canvas');f.width=n;f.height=Math.round(n*b/a);const p=f.getContext('2d'),w=n*.052/(2*a);p.strokeStyle='#e3b81c';p.lineWidth=w;p.lineJoin='miter';p.strokeRect(w/2+2,w/2+2,n-w-4,f.height-w-4)
+  const {x,z,a,b}=q.square,n=512,f=document.createElement('canvas');f.width=n;f.height=Math.round(n*b/a);const p=f.getContext('2d'),w=n*.052/(2*a);p.strokeStyle='#e3b81c';p.lineWidth=w;p.lineJoin='miter';p.strokeRect(w/2+2,w/2+2,n-w-4,f.height-w-4)
   p.globalCompositeOperation='destination-out';let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647
   for(let i=0;i<1500;i++){p.fillStyle=`rgba(0,0,0,${rnd()*.5})`;p.beginPath();p.arc(rnd()*n,rnd()*f.height,rnd()*2.6,0,7);p.fill()}
   for(let i=0;i<70;i++){p.strokeStyle=`rgba(0,0,0,${.15+rnd()*.4})`;p.lineWidth=.6+rnd()*2;const u=rnd()*n,v=rnd()*f.height;p.beginPath();p.moveTo(u,v);p.lineTo(u+rnd()*70-35,v+rnd()*24-12);p.stroke()}

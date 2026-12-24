@@ -162,7 +162,7 @@ export class JerseyDevil{
    rideStart:this.run?'on':!this.startBlock?'flash':'off',rideStop:!this.run||this.stopping?this.stopping?'flash':'on':'off',
    liftStart:this.liftOn?'on':this.run&&auto&&!this.liftFault?'flash':'off',liftStop:this.liftOn?'off':'on',
    stationStart:this.stationOn?'on':!this.stationBlock?'flash':'off',stationStop:this.stationOn?'off':'on',
-   opAck:this.ackReady(this.toSend)?'on':'off',ack:this.alarms.length?'flash':'off',
+   opAck:this.ackLamp,ack:this.alarms.length?'flash':'off',
    buzzer:this.warnAt!=null||this.alarms.length>0&&this.time-(this.alarmAt??-9)<4
   }
  }

@@ -24,7 +24,9 @@ import {stairs,onStairs,ramp,onRamp} from './stairs.js'
 
 export const station={
  front:16.6,rear:-15.2,P,south:-5.3,north:3.55,
- edge:{load:-.43,unload:.5},strip:.31,curb:.24,      // the slot the train runs in; the stripe; the curb's height over the deck
+ // The slot the train runs in; the stripes; the edge board on the unload side,
+ // its height over the deck and its thickness.
+ edge:{load:-.352,unload:.47},strip:{load:.26,unload:.155},curb:.18,board:.036,
  columns:[-13.9,-7.95,-2,3.95,9.9,15.85],columnZ:[3.4,-4.8],
  roof:{x0:-15.7,x1:17,z0:-5.35,z1:4,eaves:3.93,ridge:5.33,ridgeZ:-.7},
  rail:{load:-3,unload:3.38,side:-1.77,far:-3.3},     // the queue's; the exit side's; either side of the pen in front of the booth
@@ -42,7 +44,7 @@ export const station={
  landing:{x0:5.56,x1:6.33,z0:-3.3,z1:-2},
  console:{x:4.48,z:-2.88},
  lockHolder:{x:4.2,y:P+1.53,z:-4.1+.083},     // hasp and padlocks on the booth's back wall
- thumbsOut:true,
+ thumbsOut:true,holdHigh:true,
  // Attendants. work: what each one does; home: where they stand between cars.
  posts:{
   loadCheck:{side:0,name:'LOAD CHECK',spot:{x:-4.6,z:-1.22},watch:-.9},
@@ -55,8 +57,10 @@ export const station={
  panels:{},
  // The attendant's box on the column one back from the booth, behind the white
  // deck box (the player's two photographs): y over the deck, where they stand
- // to press it, in the yellow square painted there (half its sides).
- box:{x:-1.955,z:3.17,y:1.38,spot:{x:-2.1,z:2.6},face:0,square:[.38,.36]},
+ // to press it, in the yellow square painted there (half its sides): facing
+ // the front of the station, the box beside their right hand, the left arm
+ // straight up with the thumb (the player).
+ box:{x:-1.955,z:3.17,y:1.38,spot:{x:-2.33,z:2.66},face:Math.PI/2,square:{x:-2.1,z:2.6,a:.38,b:.36}},
  // Deck boxes: x0, x1, z0, z1. Nobody walks through them.
  chests:[[-1.66,-.36,2.52,3.18],[2.05,3.3,-2.7,-2.05]]
 }
@@ -145,7 +149,7 @@ export const platformMethods={
   if(this.role!=='operator')this.operatorAI(dt)
  },
  // Trains in the station, the front one first.
- get platformTrains(){return this.trains.filter(t=>t.phase==='station').sort((a,b)=>b.s-a.s)},
+ get platformTrains(){return this.trains.filter(t=>t.phase==='station').sort((a,b)=>xAt(b.s)-xAt(a.s))},
  seatX,
  // ---- One guest at a time goes through the opening, for the car that is just
  // coming past: the grouper points at it.
@@ -334,7 +338,7 @@ export const platformMethods={
   this.lastDispatch=this.time
   if(!t.seats.some(x=>x.p))this.lapDone(t)
  },
- freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.enabled=false;t.auth=null;t.told=null},
+ freshSeats(t){for(const x of t.seats)Object.assign(x,{checks:{},passed:false,lift:false,released:false,cycled:false,zoneAt:null,for:null});t.clear={};t.enabled=false;t.auth=null;t.leaving=false;t.told=null},
  signalsReset(t){for(const c of this.crews)if(c.signal==='clear'&&(!t||c.signalTrain===t.id))c.signal=null},
  get checkers(){return this.crews.filter(c=>c.jobs.includes('check'))},
  allClear(t){return this.checkers.every(c=>t.clear?.[c.i])},

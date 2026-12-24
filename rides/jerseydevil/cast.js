@@ -7,7 +7,7 @@ import {station,levelAt,seatX,sit} from './platform.js'
 import {stairs,ramp} from './stairs.js'
 import {bodyOf,verify} from './guests.js'
 import {path as queuePath} from './queue.js'
-import {walk,strips} from './outside.js'
+import {walk,outAt,strips} from './outside.js'
 import {climbPose} from './climb.js'
 import {climbs} from './platform.js'
 import {P,frame,sAt,wrap,crestS,brakes,tires,sensors,half} from './track.js'
@@ -29,7 +29,7 @@ const rails=[]
  const add=(x0,z0,x1,z1,top)=>{const l=Math.hypot(x1-x0,z1-z0);rails.push({x:x0,z:z0,ex:(x1-x0)/l,ez:(z1-z0)/l,l,top})}
  for(const st of Object.values(stairs))for(const f of st.flights)for(const e of [-1,1]){const z=f.z+e*(f.w/2+.02),l=(f.n-1)*f.g;if(f.dx>0)add(f.x,z,f.x+l,z,u=>f.y+f.h+f.h*u/f.g+1.02);else add(f.x-l,z,f.x,z,u=>f.y+f.h+f.h*(l-u)/f.g+1.02)}
  // Along the walkways out on the ride: on their outer edge.
- for(const {pts} of strips)for(let i=0;i+1<pts.length;i+=3){const a=pts[i],b=pts[Math.min(pts.length-1,i+3)],l=Math.hypot(b[0]-a[0],b[2]-a[2]),n=[-(b[2]-a[2])/l*.52,(b[0]-a[0])/l*.52];add(a[0]+n[0],a[2]+n[1],b[0]+n[0],b[2]+n[1],u=>a[1]+(b[1]-a[1])*u/l+1.09)}
+ for(const {pts,rail} of strips)for(let i=0;i+1<pts.length;i+=3){const a=pts[i],b=pts[Math.min(pts.length-1,i+3)],l=Math.hypot(b[0]-a[0],b[2]-a[2]),n=[-(b[2]-a[2])/l*rail.off,(b[0]-a[0])/l*rail.off];add(a[0]+n[0],a[2]+n[1],b[0]+n[0],b[2]+n[1],u=>a[1]+(b[1]-a[1])*u/l+rail.up)}
  for(const z of [ramp.z0,ramp.z1])add(ramp.x0,z,ramp.x1,z,u=>P*(1-u/(ramp.x1-ramp.x0))+1.02)
 }
 function handrail(f,x,y,z,heading,ahead){
@@ -47,7 +47,7 @@ function handrail(f,x,y,z,heading,ahead){
  return {k:d>0?'L':'R',arm:{hand:V(d*off/sc.x,(top-.005-y)/sc.y,ahead/sc.z),bar:{r:.023,slant:.1,free:.7,scale:(sc.x+sc.y+sc.z)/3},pinky:axis.clone().negate(),palm:V(0,-axis.z,axis.y),elbow:V(d*.7,-.7,-.5),fingers:'grip'}}
 }
 // A place on the walkway beside the rail at s, facing it.
-const beside=(s,low=true)=>{const {p,t}=frame(wrap(s)),l=Math.hypot(t[0],t[2]),out=(walk.in+walk.out)/2+.12;return {x:p[0]-t[2]/l*out,y:p[1]+walk.top,z:p[2]+t[0]/l*out,h:Math.atan2(t[2],-t[0]),low}}
+const beside=(s,low=true)=>{const {p,t}=frame(wrap(s)),l=Math.hypot(t[0],t[2]),out=(walk.in+outAt(wrap(s)))/2+.12;return {x:p[0]-t[2]/l*out,y:p[1]+walk.top,z:p[2]+t[0]/l*out,h:Math.atan2(t[2],-t[0]),low}}
 const door={x:5.02,y:P,z:-1.6,h:2.5}
 export function makeCast({world,cam,post,panel,micTop,cabinet}){
  // Where maintenance works. For what needs the key they wait at the booth's

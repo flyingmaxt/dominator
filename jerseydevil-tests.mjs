@@ -76,7 +76,7 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  // Without the operator's acknowledge the train stops at the end of the platform.
  const t=s.stationTrain;assert(run(s,60,s=>t.waiting),'waits');run(s,5);assert(!t.v&&nose(t)<=T.holds.station+.01)
  assert(s.inhibitsOf(t).includes('OPERATOR ACKNOWLEDGE'),s.inhibits+'')
- assert(run(s,60,s=>s.ackReady(t)));assert.equal(s.lamps.opAck,'on');assert(s.press('opAck'));s.release('opAck');assert(run(s,40,s=>t.phase==='launch'),last(s)+s.inhibitsOf(t))
+ assert(run(s,60,s=>s.ackReady(t)));assert.equal(s.lamps.opAck,'flash');assert(s.press('opAck'));s.release('opAck');assert(run(s,40,s=>t.phase==='launch'),last(s)+s.inhibitsOf(t))
  // LIFT STOP holds it on the chain, LIFT START takes it on; the next train keeps its distance.
  assert(run(s,20,s=>t.phase==='lift'&&t.s>60));assert(s.press('liftStop'));run(s,4);assert(!t.v&&t.phase==='lift');assert(s.stationOn)
  assert(s.press('liftStart'));assert(run(s,40,s=>t.phase==='course'))
@@ -114,21 +114,23 @@ const {half,xAt}=T,nose=t=>xAt(t.s)+half
  // Early, both hands off at once: it rolls through without stopping.
  let s=start(shift());assert(run(s,200,s=>s.stationTrain?.enabled));send(s);assert(two(s,9,asked),s.inhibits+'')
  let t=s.stationTrain,next=s.platformTrains[1],slow=9;const holder=s.crews.find(c=>c.action?.hold)
- assert(holder&&holder.signal==='clear'&&holder.signalTrain===t.id,'thumb up while holding');assert.equal(s.lamps.opAck,'on');assert.equal(s.enableLamp,'flash');assert(!next.enabled&&!next.auth)
- assert(tap(s),last(s));assert(t.auth&&!next.auth);assert.equal(s.lamps.opAck,'off');assert.equal(s.enableLamp,'on');assert(!s.desk.opAck)
+ assert(holder&&holder.signal==='clear'&&holder.signalTrain===t.id,'thumb up while holding');assert.equal(s.lamps.opAck,'flash');assert.equal(s.enableLamp,'flash');assert(!next.enabled&&!next.auth)
+ assert(tap(s),last(s));assert(t.auth&&!next.auth);assert.equal(s.lamps.opAck,'on');assert.equal(s.enableLamp,'on');assert(!s.desk.opAck)
  assert(run(s,3,s=>!s.box.enable&&!holder.action),'and off the green one');assert(holder.signal!=='clear'&&t.auth,'the authorization stays');assert(!tap(s)&&/IS AUTHORIZED/.test(last(s)))
  assert(run(s,90,s=>{if(t.phase!=='lift')slow=Math.min(slow,t.v);return t.phase==='lift'}),s.inhibitsOf(t)+'');assert(slow>T.speeds.creep*.8,'never stops: '+slow);assert(!t.waiting&&!t.auth,'spent')
+ // Both lamps stay lit by themselves until its tail is off the platform, and only then can the next one be asked for.
+ const tail=()=>nose(t)-2*half;assert(tail()<station.front);assert(run(s,30,s=>{if(!t.leaving)return true;assert.equal(s.lamps.opAck,'on');assert.equal(s.enableLamp,'on');assert(!next.enabled&&!s.boxPress('enable',true));s.boxPress('enable',false);return false}));assert(tail()>station.front&&tail()<station.front+1);assert(s.lamps.opAck!=='on'&&s.enableLamp!=='on')
  // The one behind has none: it stops at the end and waits for its own, however long.
  for(const c of s.crews)c.keep=c.jobs,c.jobs=c.jobs.filter(j=>j!=='enable')
  assert.equal(s.stationTrain,next);assert(run(s,160,s=>next.waiting));run(s,30);assert(!next.v&&next.phase==='station'&&!next.auth&&nose(next)<=T.holds.station+.01)
  assert.equal(s.lamps.opAck,'off');assert(!tap(s));assert.match(last(s),/DISPATCH ENABLE NOT HELD/);assert(s.inhibitsOf(next).includes('DISPATCH ENABLE')&&s.inhibitsOf(next).includes('OPERATOR ACKNOWLEDGE'))
  // Let go of before the booth pressed: the request is gone. A tap is not enough.
- assert(s.boxPress('enable',true));assert.equal(s.lamps.opAck,'on');s.boxPress('enable',false);assert.equal(s.lamps.opAck,'off');assert.match(last(s),/REQUEST CANCELED/);assert(!tap(s)&&!next.auth);run(s,5);assert(!next.v)
+ assert(s.boxPress('enable',true));assert.equal(s.lamps.opAck,'flash');s.boxPress('enable',false);assert.equal(s.lamps.opAck,'off');assert.match(last(s),/REQUEST CANCELED/);assert(!tap(s)&&!next.auth);run(s,5);assert(!next.v)
  // OPERATOR ACKNOWLEDGE already down when the request comes does not count: it is a new press.
  s.press('opAck');assert(s.boxPress('enable',true));run(s,2);assert(!next.auth);s.release('opAck');assert(s.press('opAck')&&next.auth);s.release('opAck');s.boxPress('enable',false)
  assert(run(s,40,s=>next.phase==='lift'));for(const c of s.crews)c.jobs=c.keep
  // Authorized with the lift still taken: no interlock is passed, it waits at the end, then goes by itself.
- assert(two(s,9,asked));t=s.stationTrain;s.liftOn=false;assert(!s.lamps.opAck||s.lamps.opAck==='on');s.liftOn=true;assert(run(s,60,s=>asked(t)||t.auth));if(!t.auth)assert(tap(s));s.liftOn=false
+ assert(two(s,9,asked));t=s.stationTrain;s.liftOn=false;assert.equal(s.lamps.opAck,'flash');s.liftOn=true;assert(run(s,60,s=>asked(t)||t.auth));if(!t.auth)assert(tap(s));s.liftOn=false
  assert(run(s,90,s=>t.waiting));run(s,10);assert(!t.v&&t.auth&&t.phase==='station',s.inhibitsOf(t)+'');s.liftOn=true;assert(run(s,60,s=>t.phase==='lift'))
  // A bar no longer proven takes it away, and it has to be asked for again.
  assert(two(s,9,asked));t=s.stationTrain;assert(tap(s));const x=t.seats[7];x.cycled=false;run(s,.2);assert(!t.auth&&!t.enabled);assert.match(last(s),/AUTHORIZATION LOST/);assert(run(s,90,s=>t.waiting));run(s,5);assert(!t.v&&t.phase==='station')

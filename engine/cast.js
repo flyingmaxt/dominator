@@ -266,7 +266,9 @@ export function castFor(ride,{world,cam,post,panel}){
   const m=motion(f,c.x,c.z,t,facing,9)
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
   const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
-  if(c.signal==='clear'&&station.thumbsOut)o.toward=turn(m.h,booth)
+  // Holding a button for it, they give the thumb straight up instead where the
+  // ride wants that (station.holdHigh).
+  if(c.signal==='clear'&&station.thumbsOut){if(press&&station.holdHigh)o.high=true;else o.toward=turn(m.h,booth)}
   // A hand up to the booth: seen (c.nodAt, where a ride gives signs from there).
   const nod=t-(c.nodAt??1e9)
   if(nod>=0&&nod<2.2&&!c.signal&&!a&&!hold&&m.v<.2){

@@ -639,7 +639,7 @@ function status(s){
  else if(s.proved(st)&&s.stationOn){
   const all=s.allClear(st)
   title=!all?'Bars down, checks going on':st.enabled?'Dispatch request · train '+(st.id+1):'All checked'
-  hint=op?!all?'All twelve are green, but wait for the thumbs.':st.enabled?'The unload side holds DISPATCH ENABLE with a thumb up and OPERATOR ACKNOWLEDGE is lit: press it (Space) to authorize train '+(st.id+1)+'. Then both let go.':'The unload side goes to DISPATCH ENABLE. While it is held, OPERATOR ACKNOWLEDGE is lit.':st.enabled?'The booth acknowledges it, then both let go.':'Waiting for DISPATCH ENABLE on the unload side.'
+  hint=op?!all?'All twelve are green, but wait for the thumbs.':st.enabled?'The unload side holds DISPATCH ENABLE with a thumb up and OPERATOR ACKNOWLEDGE flashes: press it (Space) to authorize train '+(st.id+1)+'. Then both let go.':'The unload side goes to DISPATCH ENABLE. While it is held, OPERATOR ACKNOWLEDGE flashes.':st.enabled?'The booth acknowledges it, then both let go.':'Waiting for DISPATCH ENABLE on the unload side.'
  }
  else if(st.waiting){title='Train waiting at the end of the platform';hint=(inh[0]?sentence(inh[0])+'. ':'')+(op?'It stands there until everything is in order.':'')}
  else{

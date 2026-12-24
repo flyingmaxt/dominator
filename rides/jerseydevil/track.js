@@ -35,7 +35,9 @@ const s0=(()=>{let a=15,b=30;for(let k=0;k<50;k++){const m=(a+b)/2;if(frame(m).p
 export const sAt=x=>s0+x
 export const xAt=s=>s>L/2?s-L-s0:s-s0   // along the station and the straight behind it
 export const RAIL=frame(sAt(0)).p[1]
-export const P=RAIL+.03                 // the deck: level with the top of the rail
+// The deck: the rail stands 12 cm out of it (the shadow of the roof's end
+// across deck, rail and edge board in the front-seat video, REALISM.md).
+export const P=RAIL-.12
 // ---- The storage bays. The straight behind the station is a table: it slides
 // north on beams in the pad and lines up with one of the four bays of the
 // maintenance building, one for each train (the player; their front-seat video

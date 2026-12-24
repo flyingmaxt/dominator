@@ -6,9 +6,10 @@
 // 1. The checks are done and the train is in order. The attendant on the unload
 //    side holds DISPATCH ENABLE (the green button at the bottom of their panel)
 //    with a thumb up to the booth.
-// 2. While it is held, OPERATOR ACKNOWLEDGE is lit on the panel in the booth.
+// 2. While it is held, OPERATOR ACKNOWLEDGE flashes on the panel in the booth.
 // 3. The operator presses it: that one train is authorized.
-// 4. Both let go. The authorization stays with the train.
+// 4. Both let go. The authorization stays with the train, and both lamps stay
+//    lit, with nobody at them, until it has cleared the station (the player).
 // 5. The train rolls on and leaves by itself at the end of the platform, as far
 //    as every interlock allows; with the lift taken it waits there for that.
 // 6. Without an authorization it stops there and waits for the same procedure.
@@ -20,12 +21,12 @@
 // E-stop, also for a train on its way to the lift.
 //
 // Estimates: that those stops take it away; that ENABLE takes only once all
-// twelve bars are proven; and the lamps: ENABLE flashes when the front train is
-// ready and stays lit once it is authorized, OPERATOR ACKNOWLEDGE is lit only
-// while a request waits for it.
+// twelve bars are proven, and for the next train once the last one has cleared
+// the station and both lamps are off.
 // DOM-free; mixed into the ride like platform.js.
 import {noteConduct} from '../../engine/conduct.js'
-import {holds} from './track.js'
+import {holds,half} from './track.js'
+import {station} from './platform.js'
 
 export const dispatchMethods={
  // The train the two buttons are for: one that lost its authorization on the
@@ -34,7 +35,11 @@ export const dispatchMethods={
  get dispatchBlock(){return this.stopBlock||(!this.run?'RIDE NOT STARTED':this.stopping?'RIDE STOPPING':!this.stationOn?'STATION STOPPED':null)},
  proved(t){return this.restraintsProven(t)&&!t.seats.some(x=>x.released||x.for!=null)},
  inOrder(t){return t.phase==='launch'?this.liftOn:this.proved(t)},
- // ---- OPERATOR ACKNOWLEDGE.
+ // The train both lamps stay lit for: authorized, and its tail not past the end
+ // of the platform yet.
+ get leaving(){return this.trains.find(t=>t.leaving)??null},
+ // ---- OPERATOR ACKNOWLEDGE: flashes while a request waits for it.
+ get ackLamp(){return this.leaving?'on':this.ackReady(this.toSend)?'flash':'off'},
  ackReady(t){return !!t&&!!t.enabled&&!t.auth&&!this.dispatchBlock&&this.inOrder(t)},
  dispatchDown(){
   if(this.desk.opAck)return false
@@ -42,13 +47,14 @@ export const dispatchMethods={
   const t=this.toSend
   const why=!t?'NO TRAIN IN STATION':t.auth?'TRAIN '+(t.id+1)+' IS AUTHORIZED':this.dispatchBlock||(!t.enabled?'DISPATCH ENABLE NOT HELD':!this.inOrder(t)?t.phase==='launch'?'LIFT STOPPED':this.inhibitsOf(t)[0]:null)
   if(why)return this.refuse('NOT ACKNOWLEDGED · '+why)
-  t.auth={at:this.time}
+  t.auth={at:this.time};t.leaving=true
   if(!this.allClear(t))noteConduct(this,'noAllClear','','operator')
   this.record('DISPATCH AUTHORIZED · TRAIN '+(t.id+1));this.event('ack');return true
  },
  dispatchUp(){if(!this.desk.opAck)return false;this.desk.opAck=false;return true},
  // Request and authorization of one train gone, with the reason for the log.
  loseDispatch(t,text){
+  if(t.phase!=='lift')t.leaving=false
   if(!t.enabled&&!t.auth)return
   this.record((t.auth?'DISPATCH AUTHORIZATION LOST':'DISPATCH REQUEST CANCELED')+' · TRAIN '+(t.id+1)+(text?' · '+text:''));t.enabled=false;t.auth=null
  },
@@ -56,11 +62,12 @@ export const dispatchMethods={
  // Every tick, before the trains move.
  dispatchStep(){
   for(const t of this.platformTrains)if((t.enabled||t.auth)&&!this.proved(t))this.loseDispatch(t,'NOT IN ORDER')
+  for(const t of this.trains)if(t.leaving&&t.phase!=='station'&&this.nose(t)-2*half>station.front)t.leaving=false
   if(this.desk.opAck&&this.time-(this.touched?.at??-9)>.5)this.touched={id:'opAck',at:this.time}
  },
  // ---- The unload panel: DISPATCH ENABLE.
- enableReady(t){return !!t&&!t.enabled&&!t.auth&&!this.dispatchBlock&&this.inOrder(t)},
- get enableLamp(){const t=this.toSend;return !this.desk.power||!t?'off':t.auth?'on':t.enabled||this.enableReady(t)?'flash':'off'},
+ enableReady(t){return !!t&&!t.enabled&&!t.auth&&!this.leaving&&!this.dispatchBlock&&this.inOrder(t)},
+ get enableLamp(){const t=this.toSend;return !this.desk.power?'off':this.leaving?'on':t&&(t.enabled||this.enableReady(t))?'flash':'off'},
  // Its two red buttons flash all the time the panel has power (the player).
  get boxStops(){return this.desk.power?'flash':'off'},
  boxPress(id,down=true,by=null){

@@ -1,5 +1,5 @@
 // Jersey Devil Coaster's station in three.js: the open steel shed over a
-// concrete deck with the rail level in it, yellow stripes and the curb along
+// concrete deck with the rail standing in it, yellow stripes and the edge board along
 // the unload side, the contacts that open the bars, railings, stairs and ramp,
 // the bottle rack, the boards, bollards, height stick and signs. platform.js
 // holds the sizes, solved from the player's two videos. Not seen in them, so
@@ -9,7 +9,7 @@ import * as T from 'three'
 import {P,RAIL,release} from './track.js'
 import {station} from './platform.js'
 import {stairs,ramp,pad} from './stairs.js'
-import {prep,bx} from '../../engine/along.js'
+import {prep,bx,cy} from '../../engine/along.js'
 import {makeShed} from './shed.js'
 import {deckGear} from './deckgear.js'
 
@@ -18,7 +18,7 @@ export const roofTop=P+station.roof.ridge
 export function buildStation(world,st,S){
  const {M,B,beam,canvasTex,batch,rnd,railing,many,zinc,grey,white,yellow,red,dark,steelM,alu,paint}=S
  const root=new T.Group();world.add(root)
- const {front,rear,south,north,edge,strip,curb,columns,columnZ,roof,booth,exitDeck:ex}=station
+ const {front,rear,south,north,edge,strip,curb,board,columns,columnZ,roof,booth,exitDeck:ex}=station
  const black=paint(0x24282d,{roughness:.46,metalness:.3},{seed:5}),blackS=M(0x24282d,.48,.3,null),railM=M(0x596067,.42,.45,null)
  const worldUV=(g,k)=>{const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++)Math.abs(n.getY(i))>.5?uv.setXY(i,p.getX(i)/k,p.getZ(i)/k):Math.abs(n.getX(i))>.5?uv.setXY(i,p.getZ(i)/k,p.getY(i)/k):uv.setXY(i,p.getX(i)/k,p.getY(i)/k);return g}
  const add=(list,m,{shadow=true,uv=0}={})=>{const g=prep(list),o=new T.Mesh(uv?worldUV(g,uv):g,m);o.castShadow=shadow;o.receiveShadow=true;root.add(o);return o}
@@ -30,18 +30,24 @@ export function buildStation(world,st,S){
  add([box(rear-.02,front+.02,P-.52,P-.02,south-.05,south),box(rear-.02,ex.x0,P-.52,P-.02,north,north+.05),box(ex.x1,front+.02,P-.52,P-.02,north,north+.05),box(ex.x0,ex.x1,P-.5,P-.02,ex.z1,ex.z1+.05),box(ex.x0-.05,ex.x0,P-.5,P-.02,north,ex.z1),box(rear-.05,rear,P-.52,P-.02,south,edge.load),box(rear-.05,rear,P-.52,P-.02,edge.unload,north),box(front,front+.05,P-.52,P-.02,south,edge.load),box(front,front+.05,P-.52,P-.02,edge.unload,north),box(rear,front,P-.62,P-.205,edge.load-.12,edge.load-.02),box(rear,front,P-.62,P-.205,edge.unload+.02,edge.unload+.12)],black)
  // Beams and posts below it, footings.
  for(const x of columns)for(const [z0,z1] of [[south+.05,edge.load-.1],[edge.unload+.1,north]]){add([box(x-.1,x+.1,P-.62,P-.21,z0,z1)],black);const z=z0<0?edge.load-.35:edge.unload+.35;beam(root,black,[x,0,z],[x,P-.6,z],.2,.2);B(root,S.concrete,x,.06,z,.6,.24,.6)}
- // Yellow stripes along both edges; the curb on the unload side with its
- // white cap.
- const stripeTex=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#e8bd12';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){const v=rnd();g.fillStyle=v<.6?`rgba(120,96,30,${rnd()*.12})`:`rgba(255,232,140,${rnd()*.16})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*8,1+rnd()*2)}for(let i=0;i<26;i++){g.fillStyle=`rgba(60,54,46,${.06+rnd()*.12})`;g.beginPath();g.ellipse(rnd()*w,rnd()*h,4+rnd()*16,2+rnd()*6,rnd()*3,0,7);g.fill()}},true),stripe=new T.MeshStandardMaterial({map:stripeTex,roughness:.6}),paintY=M(0xf0c210,.42,.05,null)
- const wideStrip=.42;add([box(rear,front,P,P+.004,edge.load-wideStrip,edge.load)],stripe,{shadow:false,uv:1.1});add([box(rear,front,P,P+.004,edge.unload+.06,edge.unload+.06+strip)],stripe,{shadow:false,uv:1.1})
+ // Yellow stripes along both edges. On the unload side a board stands on the
+ // deck's edge: yellow and bolted on toward the platform, a white cap, bare
+ // weathered brown toward the train.
+ const stripeTex=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#e8bd12';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){const v=rnd();g.fillStyle=v<.6?`rgba(120,96,30,${rnd()*.12})`:`rgba(255,232,140,${rnd()*.16})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*8,1+rnd()*2)}for(let i=0;i<26;i++){g.fillStyle=`rgba(60,54,46,${.06+rnd()*.12})`;g.beginPath();g.ellipse(rnd()*w,rnd()*h,4+rnd()*16,2+rnd()*6,rnd()*3,0,7);g.fill()}},true),stripe=new T.MeshStandardMaterial({map:stripeTex,roughness:.6}),paintY=M(0xf0c210,.42,.05,null),bare=paint(0x6f6154,{roughness:.86,metalness:.06},{seed:23,grain:3}),capY=P+curb,ze=edge.unload
+ add([box(rear,front,P,P+.004,edge.load-strip.load,edge.load)],stripe,{shadow:false,uv:1.1});add([box(rear,front,P,P+.004,ze,ze+strip.unload)],stripe,{shadow:false,uv:1.1})
  add([box(rear,front,P-.16,P,edge.load,edge.load+.012)],paintY,{shadow:false})
- add([box(rear,front,P-.05,P+curb-.012,edge.unload-.012,edge.unload+.05)],paintY);add([box(rear,front,P+curb-.012,P+curb,edge.unload-.016,edge.unload+.054)],white)
- // ---- The contacts: a white channel beside the rail with a row of yellow
- // shoes under a bar, where the arm under each car lifts its ratchet's pawls.
+ add([box(rear,front,P-.2,capY-.004,ze-board,ze-.004)],bare);add([box(rear,front,P-.01,capY-.004,ze-.004,ze)],paintY);add([box(rear,front,capY-.004,capY,ze-board-.003,ze+.002)],white)
+ {const bolt=[],inner=[];for(let x=rear+.35;x<front;x+=.92)for(const y of [P+.045,P+.14]){bolt.push(new T.Matrix4().makeTranslation(x,y,ze));if(y>P+.1)inner.push(new T.Matrix4().makeTranslation(x+.46,y-.012,ze-board))}
+  many(prep([cy(.0085,.007,'z',0,0,.002,8)]),zinc,bolt,{parent:root,shadow:false});many(prep([cy(.0095,.02,'z',0,0,-.008,8)]),zinc,inner,{parent:root,shadow:false})}
+ // ---- The contacts, all on the train's side of that board: a row of yellow
+ // plates end to end, each sprung on a black clip at its joint, over a brown
+ // ledge with a pale angle along its lip.
  {
-  const z=.345,y=RAIL-.07;add([box(rear+.1,front-.1,y-.09,y-.075,z-.06,z+.07),box(rear+.1,front-.1,y-.09,y+.03,z+.058,z+.07)],white);add([box(rear+.1,front-.1,y+.01,y+.045,z-.012,z+.012)],alu)
-  const shoe=prep([bx(.12,.05,.075,0,y-.035,z),bx(.05,.03,.05,0,y-.005,z)]),live=[],spare=[];for(let x=rear+.3;x<front-.2;x+=.31)(x>release.from-.5&&x<release.to+.6?live:spare).push(new T.Matrix4().makeTranslation(x,0,0));many(shoe,paintY,live,{parent:root,shadow:false});many(prep([bx(.05,.05,.05,0,y-.04,z)]),dark,spare,{parent:root,shadow:false})
-  for(let x=rear+.6;x<front;x+=1.98)B(root,blackS,x,y-.2,z+.02,.08,.22,.12)
+  const z=ze-board,top=RAIL-.03,plate=prep([bx(.302,.118,.007,0,top-.059,z-.036),bx(.302,.012,.02,0,top-.006,z-.03)]),clip=prep([bx(.052,.05,.032,0,top+.008,z-.017),bx(.034,.022,.05,0,top+.002,z-.026),cy(.007,.04,'x',0,top+.02,z-.022,8)]),plates=[],clips=[]
+  for(let x=rear+.3;x<front-.2;x+=.31){plates.push(new T.Matrix4().makeRotationX(0).setPosition(x,0,0));clips.push(new T.Matrix4().makeTranslation(x+.155,0,0))}
+  many(plate,paintY,plates,{parent:root});many(clip,dark,clips,{parent:root,shadow:false})
+  add([box(rear+.1,front-.1,top-.15,top-.142,z-.098,z)],bare);add([box(rear+.1,front-.1,top-.15,top-.112,z-.104,z-.098),box(rear+.1,front-.1,top-.115,top-.112,z-.104,z-.085)],alu,{shadow:false})
+  for(let x=rear+.6;x<front;x+=1.98)B(root,blackS,x,top-.25,z-.045,.08,.2,.09)
  }
  // The pit under the rail: brackets that carry it off the deck beams.
  for(const x of columns)B(root,black,x,RAIL-.72,.03,.26,.2,1.1)

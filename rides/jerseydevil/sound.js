@@ -1,5 +1,5 @@
 // Jersey Devil Coaster's sounds: clips of the ride itself, cut from the
-// player's two videos (the times are in REALISM.md), placed where each comes
+// player's videos (the times are in REALISM.md), placed where each comes
 // from, quieter with distance from the camera and panned to its side.
 //
 // Loops: the station with the people in it, the train on the chain, the train
@@ -7,14 +7,15 @@
 // top and down the drop from the ground, a train passing, a hill, the block
 // brake and the brakes at the end, a train rolling in. The first drop from the
 // seat too. What the videos do not have is synthesized: the station's beeper
-// and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a lap bar's ratchet go, its
-// teeth as the crew brings it down (ratchet.js), the crew's hands on a bar, the tires' motors, the chain when no
-// train is on it, the transfer table.
+// and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a
+// lap bar's ratchet go, the crew's hands on a bar, the tires' motors, the chain
+// when no train is on it, the transfer table. The ratchet's teeth as the crew
+// brings a bar down are real (ratchet.js).
 import {toSpeakers} from '../../engine/limiter.js'
 import {bay,at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
 import {station,seatX} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
-import {clickKinds,clickWave,homeWave} from './ratchet.js'
+import {clickKinds,pieces} from './ratchet.js'
 import {points as lockPoints} from './lockout.js'
 import {room as plant} from './power.js'
 import {lockSound} from '../../engine/lockout.js'
@@ -29,7 +30,8 @@ import hop from './audio/hop.mp3'
 import block from './audio/block.mp3'
 import brakes from './audio/brakes.mp3'
 import home from './audio/home.mp3'
-const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home}
+import ratchet from './audio/ratchet.wav'
+const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home,ratchet}
 const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
@@ -46,9 +48,9 @@ export function soundscape(){
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-   ctx.decodeAudioData(data.buffer).then(buf=>{if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
+   ctx.decodeAudioData(data.buffer).then(buf=>{if(name==='ratchet')for(const [part,from,long] of pieces)buffers[part]=cut(buf,from,long);else if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
   }
-  for(const [name,wave] of [['beep',beepWave],['horn',hornWave],['barHome',homeWave],...Array.from({length:clickKinds},(_,i)=>['click'+i,sr=>clickWave(sr,i)])]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
+  for(const [name,wave] of [['beep',beepWave],['horn',hornWave]]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
   // Drive tires: gear motors under the platform and along the brakes.
   {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
   // The chain in its trough while nothing hangs on it.
@@ -56,6 +58,10 @@ export function soundscape(){
   // The power room: the compressor's motor, and the drives' fans.
   {const o=ctx.createOscillator(),q=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=59;q.type='lowpass';q.frequency.value=260;pump=out();o.connect(q).connect(pump.g);o.start()
    const n=ctx.createBufferSource(),w=ctx.createBiquadFilter();n.buffer=noise;n.loop=true;w.type='bandpass';w.frequency.value=620;w.Q.value=.6;fan=out();n.connect(w).connect(fan.g);n.start()}
+ }
+ // One piece of a recording as a sample of its own.
+ function cut(buf,from,long){
+  const sr=buf.sampleRate,b=ctx.createBuffer(1,Math.round(long*sr),sr);b.copyToChannel(buf.getChannelData(0).subarray(Math.round(from*sr),Math.round(from*sr)+b.length),0);return b
  }
  function out(){
   const g=ctx.createGain(),p=ctx.createStereoPanner?.();g.gain.value=0
@@ -137,7 +143,7 @@ export function soundscape(){
     const [what,n,k]=e.split(':'),t=s.trains[n],q=t.phase==='station'?{x:seatX(t,+k),y:P+.95,z:.15}:point(carS(t.s)[k]),key=n+':'+k
     if(what==='barHome'){hit('barHome',.6*near(q,11),q,.95+.1*Math.random(),.03);continue}
     // One by one, not a buzz: those that would run into the last are left out.
-    const now=ctx.currentTime,at=Math.max(now,(ticks.get(key)??0)+.036);if(at>now+.02)continue
+    const now=ctx.currentTime,at=Math.max(now,(ticks.get(key)??0)+.024);if(at>now+.02)continue
     ticks.set(key,at)
     hit('click'+Math.floor(Math.random()*clickKinds),(.72+.2*Math.random())*near(q,11),q,.95+.12*Math.min(1,t.seats[k].h),at-now)
    }

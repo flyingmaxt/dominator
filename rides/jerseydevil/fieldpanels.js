@@ -11,7 +11,7 @@ import {hardwareSet,light} from '../iron-menace/hardware.js'
 import {pickOn} from '../iron-menace/enclosure.js'
 import {prep,bx,cy,tube} from '../../engine/along.js'
 import {fieldPanels} from './equipment.js'
-import {box,spots,walk} from './outside.js'
+import {box,spots,walk,liftWay} from './outside.js'
 import {enclosure,channel,strut,pvc,gasket} from './nema.js'
 
 const pi=Math.PI,W=box.w*1000,H=box.h*1000,onDoor=(u,v)=>[(u-.5)*W,(.5-v)*H]
@@ -58,7 +58,7 @@ function makeOne(id){
  // ---- What carries it: a strut post up its back and one short one, a strut
  // under it, two conduits down behind the handrail, a brace, threaded rods
  // clamped to the rail in front.
- const foot=-box.h/2,floor=-box.up,back=-box.d-.024,rail=1.09-box.up,ahead=box.out-walk.out-.05
+ const foot=-box.h/2,floor=-box.up,back=-box.d-.024,rail=(id==='lift'?liftWay.high:1.09)-box.up,ahead=id==='lift'?box.lift-liftWay.rail:box.out-walk.out-.05
  channel(g,floor-.42,box.h/2-.01,.2,back);channel(g,floor-.42,foot+.05,-.2,back);channel(g,-.33,.33,foot-.024,-.13,{along:'x'})
  for(const x of [-.105,.012]){mesh([cy(.049,-foot+floor<0?1.62:1.6,'y',x,foot-.03-.8,-.1,22),cy(.056,.075,'y',x,foot-.05,-.1,22),cy(.056,.09,'y',x,foot-.86,-.1,22)],pvc());mesh([tube([[x,foot-1.6,-.1],[x,foot-1.78,-.08],[x,foot-1.88,.06],[x,foot-1.9,.45]],.049,{seg:14,n:18})],pvc())}
  // The brace leans from the post's foot to the box, flat and slotted.

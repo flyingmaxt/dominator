@@ -5,7 +5,7 @@
 // block, the course time, TRAIN STATUS with its four colors and the row of
 // states along the bottom. The pages behind its two buttons are estimates
 // (REALISM.md). Only what the controls sense is on any of them.
-import {CARS,table,brakes} from './track.js'
+import {xAt,CARS,table,brakes} from './track.js'
 import {manualNames} from './manual.js'
 import {chainLook} from './power.js'
 
@@ -44,7 +44,7 @@ const lists={
 }
 export const buttonsOf=page=>lists[page]||lists[0]
 // The trains at the platform, the front one first, and the one the page is on.
-export const atPlatform=s=>s.trains.filter(t=>t.phase==='station'&&!t.lane).sort((a,b)=>b.s-a.s)
+export const atPlatform=s=>s.trains.filter(t=>t.phase==='station'&&!t.lane).sort((a,b)=>xAt(b.s)-xAt(a.s))
 export const detailTrain=(s,view)=>{const l=atPlatform(s);return l[view.other?1:0]||l[0]||null}
 // What is touched at u, v (0 to 1 across and down).
 export function hmiHit(u,v,view={}){
