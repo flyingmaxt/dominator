@@ -451,6 +451,8 @@ const lifts=()=>!me()?.jobs.includes('check')
 const myTrain=()=>{const c=me();if(lifts())return sim.platformTrains.at(-1)??null;return sim.platformTrains.find(t=>!t.clear[c.i])??sim.platformTrains[0]??null}
 function nearest(){
  const c=me();if(!c)return null
+ // A bar the booth has let go comes first: nothing rolls until it is shut.
+ for(const t of sim.platformTrains){const k=t.seats.findIndex(x=>x.released&&(sim.handWork(c,x)!=='check'||x.h<verify&&!x.p?.off));if(k>=0)return {kind:sim.handWork(c,t.seats[k]),k,train:t.id}}
  if(c.jobs.includes('open')||lifts()){const n=sim.openNext(c);if(n)return {kind:'open',k:n.k,train:n.t.id};if(!c.jobs.includes('check'))return null}
  let best=null,bd=1.15
  for(const t of sim.platformTrains)t.seats.forEach((x,k)=>{
@@ -486,7 +488,7 @@ function configureRole(){
  id('opPanel').hidden=role!=='operator';id('att').hidden=!att;id('unloadHelp').hidden=!att||!me().side
  if(!att)return
  const seats=id('attSeats');seats.replaceChildren()
- for(let k=0;k<CARS;k++){const b=document.createElement('button');b.textContent='Car '+(k+1);b.onclick=()=>{const t=myTrain(),x=t?.seats[k];if(t)request({kind:x.dirty&&!x.p?'clean':lifts()&&!x.lock?'open':'check',k,train:t.id})};seats.append(b)}
+ for(let k=0;k<CARS;k++){const b=document.createElement('button');b.textContent='Car '+(k+1);b.onclick=()=>{const t=myTrain(),x=t?.seats[k];if(t)request({kind:sim.handWork(me(),x),k,train:t.id})};seats.append(b)}
 }
 id('post').onclick=goPost
 id('clear').onclick=()=>sim.signal('clear')
@@ -662,10 +664,10 @@ function status(s){
   }
   else if(c.action)hint=({check:'Pushing the lap bar down, then pulling at it.',open:'Lifting the lap bar.',panel:'At the box.',clean:'Cleaning the seat.',measure:'Against the height stick.',talk:'Talking to the guest until it is sorted out.'})[c.action.kind]
   else if(s.over){title='Somebody at the rail';hint='A guest wants to cross with a train rolling. Arms up: STOP (X).'}
-  else if(trouble){title=(guestIssues[trouble.x.p.issue.kind].open?'Up again · ':'Take the guest off · ')+seatName(trouble.k);hint=trouble.x.lock?'Walk along beside car '+(trouble.k+1)+' and open and close your hand to the booth (O): it stops the station and lets the bar go.':guestIssues[trouble.x.p.issue.kind].open?'The bar is up; the guest empties the pocket.':'The bar is open; the guest is getting out.'}
+  else if(trouble){title=(guestIssues[trouble.x.p.issue.kind].open?'Up again · ':'Take the guest off · ')+seatName(trouble.k);hint=trouble.x.lock?'Walk along beside car '+(trouble.k+1)+' and open and close your hand to the booth (O): it stops the station and lets the bar go.':guestIssues[trouble.x.p.issue.kind].open?trouble.x.h>.3?'The booth has let it go: lift the bar (F).':'The bar is up; the guest empties the pocket.':'The bar is open; the guest is getting out.'}
   else if(s.atGate&&c.jobs.includes('group')){title='Guest at the opening';hint='They '+guestIssues[s.atGate.w.issue.kind].see.replace(/^is /,'are ').replace(/^does /,'do ').replace(/^wants /,'want ').replace(/^comes /,'come ').replace(' lets ',' let ')+', and nobody gets past them. Click them to sort it out.'}
   else if(c.side&&c.signal!=='stop'&&s.rampSoon){title='Guest from the ramp';hint='They need the train to stand. Arms up: STOP (X), and the thumb (H) when they are '+(s.ramp?.state==='car'?'in their seat.':'off the train.')}
-  else if(reopened){title=seatName(reopened.k)+' is open';hint=c.signal==='fist'?'Closed fist held up to the booth: wait for the lock, then check the bar again.':'Once the seat is clear, stand beside it and point a closed fist at the booth (C).'}
+  else if(reopened){title=seatName(reopened.k)+' is open';hint=c.signal==='fist'?'Closed fist held up to the booth: wait for the lock, then check the bar again.':!reopened.x.cycled?'Lift the bar all the way once (F).':reopened.x.p?.off?'The guest is getting out.':reopened.x.h<verify?'Bring the bar down (F), then point a closed fist at the booth (C).':'The bar is down: stand beside the car and point a closed fist at the booth (C).'}
   else if(!s.stationOn){}
   else if(c.signal==='stop'){title='You are signalling STOP';hint=s.ramp?.state==='on'||s.rampSoon?'The guest from the ramp takes their time. When they are done, thumb up (H).':'When it is sorted out, thumb up (H).'}
   else if(!t){}

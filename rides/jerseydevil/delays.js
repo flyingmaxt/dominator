@@ -113,7 +113,7 @@ export const delayMethods={
  // ---- A lap bar on a full pocket: once it is up again, out with it.
  pocketStep(){
   for(const t of this.platformTrains)t.seats.forEach((x,k)=>{
-   const p=x.p,i=p?.issue;if(i?.kind!=='pocket'||i.done||x.lock||x.h>.3||p.state!=='seated'||!i.found)return
+   const p=x.p,i=p?.issue;if(i?.kind!=='pocket'||i.done||x.h>.3||p.state!=='seated'||!i.found)return
    i.up??=this.time;if(this.time-i.up<2.6)return
    i.done=true;p.stop=p.trueStop;feed(this,seatName(k)+' · the pocket is empty now. The bar comes down again.',{who:'Load'})
   })

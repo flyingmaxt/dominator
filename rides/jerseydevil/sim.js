@@ -296,13 +296,14 @@ export class JerseyDevil{
    if(this.stationOn||t.v>.01)return this.refuse('RELEASE REFUSED · STOP THE STATION FIRST')
    if(x.released)return false
    if(!this.crews.some(c=>c.signal==='open'&&c.rowTrain===train&&c.row===k))noteConduct(this,'releaseNoSignal',seatName(k),'operator')
-   x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};t.clear={};this.loseDispatch(t,'LAP BAR RELEASED')
+   for(const c of this.crews)if(c.player&&c.signal==='open'&&c.rowTrain===train&&c.row===k)c.signal=null
+   x.held=false;x.released=x.passed=true;x.lock=false;x.stuck=null;x.cycled=false;x.zoneAt=this.time;x.checks={};t.clear={};this.loseDispatch(t,'LAP BAR RELEASED')
    this.record(seatName(k).toUpperCase()+' LAP BAR RELEASED');this.event('unlock');return true
   }
   if(!x.released)return false
   if(!this.crews.some(c=>c.signal==='fist')&&x.p)noteConduct(this,'lockNoSignal',seatName(k),'operator')
   x.released=false;x.lock=true;this.record(seatName(k).toUpperCase()+' LAP BAR LOCKED');this.event('latch')
-  for(const c of this.crews)if(c.signal==='fist')c.signal=null
+  for(const c of this.crews)if(c.signal==='fist'&&c.rowTrain===train&&c.row===k)c.signal=null
   return true
  }
  // Every bar of the train at once: the platform is cleared for the weather.

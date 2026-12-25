@@ -206,7 +206,7 @@ export function view(canvas){
    const d=Math.hypot(proj.x-nx,(proj.y-ny)/cam.aspect);if(d<bd){bd=d;best=hit}
   }
   for(const t of s.platformTrains)for(let k=0;k<CARS;k++){
-   const x=t.seats[k],X=seatX(t,k)+sit,kind=x.dirty&&!x.p?'clean':!me.jobs.includes('check')&&!x.lock?'open':'check'
+   const x=t.seats[k],X=seatX(t,k)+sit,kind=s.handWork(me,x)
    tryAt(X,RAIL+1.15,0,{kind,k,train:t.id});tryAt(X,RAIL+.7,me.side?.2:-.2,{kind,k,train:t.id})
   }
   for(const w of s.walkers)if(w.state==='gate'||w.state==='board'&&w.stage<2)tryAt(w.x,P+1.25,w.z,{kind:'measure',k:w.id})

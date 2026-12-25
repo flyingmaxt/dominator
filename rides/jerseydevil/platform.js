@@ -252,7 +252,7 @@ export const platformMethods={
     // Nobody closes their own: the crew brings every bar down by hand, and up
     // again when one has to open once more.
     else if(p){p.sitT+=dt;if(x.lift&&!(x.push>0))to=0}
-    else if(x.lift||this.time-(x.zoneAt??this.time)>3.6)to=0
+    else if((x.lift||this.time-(x.zoneAt??this.time)>3.6)&&!(x.released&&x.held))to=0
    }else if(here&&p?.state==='seated'&&!p.off)p.sitT+=dt
    if(x.push>0){x.push-=dt;to=Math.max(to,stop)}
    // On its ratchet a bar goes down only, and rests in the last tooth it passed.
@@ -476,10 +476,10 @@ export const platformMethods={
  // it up over the rider's head.
  handsOn(c,a,was,t){
   const x=t.seats[a.k],u=a.t/a.len,hump=(b,e)=>u<b||u>e?0:Math.sin((u-b)/(e-b)*Math.PI)
-  if(a.kind==='open'){if(u>=.28&&!x.lift){x.lift=true;this.event('lift')}return}
+  if(a.kind==='open'){if(u>=.28&&!x.lift){x.lift=true;x.held=false;this.event('lift')}return}
   x.pull=hump(.12,.95)
   // Up: brought down over the shoulders into the lap; down already: pushed and pulled at.
-  if(was<=0){a.from=x.h;a.down=x.h<.5;x.push=a.down?1.25:.5;if(!a.down)this.event('tug')}
+  if(was<=0){if(x.released){x.lift=false;x.held=true}a.from=x.h;a.down=x.h<.5;x.push=a.down?1.25:.5;if(!a.down)this.event('tug')}
   if(u>=1)x.pull=0
  },
  finishAction(c,a){
@@ -495,13 +495,21 @@ export const platformMethods={
   if(off?.open){if(!c.player)c.task={kind:'off',stay:true,train:t.id,k:a.k,id:p.id};return}
   if(off==='again'){if(!c.player)c.action={kind:'check',train:t.id,k:a.k,t:0,len:1.3};return}
   if(off){if(!c.player)c.task={kind:'off',train:t.id,k:a.k,id:p.id};return}
-  if(!x.lock)return
+  if(!x.lock){if(c.player&&x.released)this.tell(seatName(a.k)+' · bar down. Point a closed fist at the booth (C) to have it locked.');return}
   if(x.h<verify&&!x.leak){if(!c.player&&(a.tries??0)<4)c.action={kind:'check',train:t.id,k:a.k,t:0,len:1,tries:(a.tries??0)+1};else if(c.player)this.tell(seatName(a.k)+' · the bar is still short. Push it again.');return}
   if(!x.cycled&&!this.shutdown){if(!c.task&&!c.player)c.task={kind:'cycle',train:t.id,k:a.k};else if(c.player)this.tell(seatName(a.k)+' · it has not been up since the last ride, so the screen keeps it yellow. Signal the booth to stop and open it (O).');return}
   x.checks[c.i]=true;this.event('check')
   if(c.player&&this.notice?.at!==this.time)this.tell(seatName(a.k)+' · '+(p?this.barText(x):'empty, bar down')+'.')
  },
  barText(x){const d=x.h-verify;return d<.04?'bar just far enough down':d<.14?'bar down':'bar snug'},
+ // What there is to do at a car: a bar the booth has let go comes up once, then
+ // down again by hand before the fist.
+ handWork(c,x){
+  if(x.dirty&&!x.p)return 'clean'
+  if(x.released)return !x.cycled||x.h>.3&&this.emptying(x)?'open':'check'
+  return !c.jobs.includes('check')&&!x.lock?'open':'check'
+ },
+ emptying(x){const i=x.p?.issue;return !!i?.found&&!i.done&&!!guestIssues[i.kind]?.open},
  // ---- Player attendant: the check on the load side, or the unload side with
  // its box.
  attendantAction(kind,k,train){
@@ -511,13 +519,15 @@ export const platformMethods={
   const t=this.trains[train??this.platformTrains[0]?.id]
   if(kind==='check'){
    if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
-   if(!t.seats[k].lock){this.tell(seatName(k)+' · the contacts still hold its ratchet open. Bring the bar down once the car is past them.');return false}
+   const x=t.seats[k]
+   if(x.released&&(x.p?.off||this.emptying(x))){this.tell(seatName(k)+(x.p.off?' · the guest is still getting out.':' · the guest is still emptying the pocket.'));return false}
+   if(!x.lock&&!x.released){this.tell(seatName(k)+' · the contacts still hold its ratchet open. Bring the bar down once the car is past them.');return false}
    if(t.seats[k].p?.state==='riding'){this.tell(seatName(k)+' · this guest has not got off yet: the bar did not let go. It has to be opened first.');return false}
    c.path=[];c.action={kind,train:t.id,k,t:0,len:t.seats[k].h<.5?1.8:1.05};return true
   }
   if(kind==='open'){
    const x=t?.seats[k];if(!x||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
-   if(x.lock||x.lift||x.p?.state==='seated'){this.tell(seatName(k)+' · '+(x.lock?'the bar is locked. The contacts let it go at the rear end of the platform.':'this bar has been up already.'));return false}
+   if(x.lock||(x.released?x.h<.05:x.lift||x.p?.state==='seated')){this.tell(seatName(k)+' · '+(x.lock?'the bar is locked. The contacts let it go at the rear end of the platform.':'this bar has been up already.'));return false}
    c.path=[];c.action={kind,train:t.id,k,t:0,len:1.45};return true
   }
   if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
@@ -531,7 +541,7 @@ export const platformMethods={
  },
  signal(kind){
   const c=this.crews[this.playerCrew];if(!c)return
-  const near=this.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x,d:dist(c,this.seatSpot(t,k,c.side))}))).sort((a,b)=>a.d-b.d)[0]
+  const cars=this.platformTrains.flatMap(t=>t.seats.map((x,k)=>({t,k,x,d:dist(c,this.seatSpot(t,k,c.side))}))).sort((a,b)=>a.d-b.d);let near=cars[0]
   if(kind==='clear'){
    if(c.signal==='stop'||c.signal==='open'||c.signal==='fist'){c.okAt=this.time;c.signal=null;this.thumb(c,'clear');c.signalTrain=this.platformTrains[0]?.id??0;return}
    const t=this.platformTrains.find(t=>!t.clear[c.i]);if(!t)return
@@ -539,9 +549,14 @@ export const platformMethods={
    t.clear[c.i]=true;c.signalTrain=t.id
   }
   if(kind==='open'||kind==='fist'){
-   if(!near||near.d>1.3){this.tell('Stand beside the car first, so the booth can see which one you mean.');return}
+   // The fist is for the open bar beside them, even with a shut one a step nearer.
+   if(kind==='fist'){
+    near=cars.find(q=>q.x.released&&q.d<1.9)
+    if(!near){this.tell(c.signal==='open'?'The booth has not let that bar go yet.':cars.some(q=>q.x.released)?'Stand beside the open car first, so the booth can see which one you mean.':'No fist on a normal lock: it is for a bar that was opened again.');return}
+   }
+   if(!near||near.d>1.3&&kind==='open'){this.tell('Stand beside the car first, so the booth can see which one you mean.');return}
+   if(kind==='open'&&near.x.released){this.tell(seatName(near.k)+' · the booth has let this bar go already.');return}
    c.row=near.k;c.rowTrain=near.t.id
-   if(kind==='fist'&&!near.x.released)this.tell('No fist on a normal lock: it is for a bar that was opened again.')
    if(kind==='open'&&near.x.p?.issue?.found&&guestIssues[near.x.p.issue.kind]?.off)near.x.p.off=true
   }
   this.thumb(c,kind)
@@ -603,7 +618,12 @@ export const platformMethods={
    if(this.stationOn){this.press('stationStop');return}
    if(this.trains[q.rowTrain]?.v>.01)return
    const x=this.trains[q.rowTrain].seats[q.row]
-   if(ask)this.screenSeat(q.rowTrain,q.row,'release');else if(x.past&&x.cycled)this.screenSeat(q.rowTrain,q.row,'lock');else return
+   if(ask)this.screenSeat(q.rowTrain,q.row,'release')
+   else if(!x.released)q.signal=null
+   // On its ratchet a bar still goes down by hand, so the fist counts wherever
+   // the bar is, once a guest who gets off is out of the seat.
+   else if(!x.p?.off&&(q.player||x.past&&x.cycled))this.screenSeat(q.rowTrain,q.row,'lock')
+   else return
    ai.wait=1;return
   }
   // Bars that are down again over empty seats need nobody's fist.

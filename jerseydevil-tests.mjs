@@ -599,6 +599,36 @@ for(const n of [1,2,3]){
  assert(s.throwSwitch('air',false));assert.equal(s.cabinetDoor('air',true),null);assert.equal(s.openCabinet,'air','the PLC door goes shut first')
  assert(s.throwSwitch('air',true));assert.equal(s.openCabinet,null);assert.equal(s.cabinetDoor('plc',true),null);s.shutCabinet('plc');assert.equal(s.openCabinet,null)
 }
+// ---- The player signals an open bar and a closed fist: the booth lets the bar
+// go, locks it on the fist whether it is up or down again, and the train leaves.
+{
+ for(const n of [2,3,4])for(const first of ['bar','fist'])for(const kind of ['pocket','big',null]){
+  const name=[n,first,kind]+'',s=newShift({role:'attendant',post:n===2?'unload':'unloadCheck',attendants:n,hour:13,...calm}),c=s.crews[s.playerCrew];let q=null
+  assert(run(s,90,s=>{const t=s.platformTrains.at(-1),k=t?.seats.findIndex((x,k)=>x.lock&&x.p?.state==='seated'&&x.p.sitT>2&&x.h<.5)??-1;if(k>=0)q={t,k,x:t.seats[k],p:t.seats[k].p};return k>=0}),name)
+  const at=k=>Object.assign(c,s.seatSpot(q.t,k,c.side)),stay=(T,ok)=>run(s,T,s=>{at(q.k);return ok?.()}),act=kind=>{at(q.k);assert(s.attendantAction(kind,q.k,q.t.id),name+' '+kind+' '+s.notice?.text);assert(stay(15,()=>!c.action),name)}
+  // No fist on a normal lock, and the station goes on.
+  at(q.k);s.signal('fist');assert.equal(c.signal??null,null);assert.match(s.notice.text,/normal lock/)
+  if(kind)q.p.issue={kind,found:true};s.signal('open');assert(stay(40,()=>q.x.released),name);assert.equal(c.signal,null)
+  assert(stay(25,()=>q.x.h<.05&&(kind==='pocket'?q.p.issue.done:!kind||q.x.p!==q.p)),name+' up')
+  if(q.x.released){
+   if(first==='bar'){act('check');stay(5);assert(q.x.h>=verify,name+' stays down')}
+   // The next car a step nearer does not matter.
+   if(q.x.released){Object.assign(c,s.seatSpot(q.t,q.k?q.k-1:1,c.side));c.x+=(s.seatSpot(q.t,q.k,c.side).x-c.x)*.3;s.signal('fist');assert.equal(c.signal,'fist',s.notice?.text);assert.equal(c.row,q.k)}
+  }
+  assert(stay(12,()=>!q.x.released&&q.x.lock),name+' locked on the fist');assert.equal(c.signal??null,null)
+  act('check');assert(q.x.h>=verify&&q.x.checks[c.i]&&q.x.sensed,name+' '+s.notice.text)
+  assert(run(s,30,s=>s.stationOn),name+' rolls again: '+s.stationBlock)
+  // The rest of the shift as always, until that train is on the lift.
+  assert(run(s,400,s=>{
+   if(c.action?.hold&&c.action.t>.5&&!s.trains.some(t=>t.enabled&&!t.auth))s.letGo(c)
+   if(q.t.phase==='lift')return true
+   if(c.action||c.path.length)return false
+   if(c.jobs.includes('enable')&&s.enableReady(s.toSend)&&s.allClear(s.toSend)){if(!s.attendantAction('box','enable'))s.walk(c,station.box.spot.x,station.box.spot.z,0);return false}
+   const o=c.jobs.includes('open')&&s.openNext(c),m=o||s.checkNext(c);if(m){const p=s.seatSpot(m.t,m.k,1);if(Math.hypot(c.x-p.x,c.z-p.z)>1)s.walk(c,p.x+.2,p.z);else s.attendantAction(o?'open':'check',m.k,m.t.id);return false}
+   const t=s.platformTrains.find(t=>!t.clear[c.i]);if(t&&t.seats.every(x=>x.checks[c.i]))s.signal('clear')
+   return false}),name+' leaves: '+[s.inhibitsOf(q.t),s.notice?.text])
+ }
+}
 // ---- What guests do that costs time (delays.js): each one on its own, and the
 // train goes out in the end.
 {
