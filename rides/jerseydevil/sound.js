@@ -6,7 +6,7 @@
 // at speed from the front seat, the turn into the station. One-shots: over the
 // top and down the drop from the ground, a train passing, a hill, the block
 // brake and the brakes at the end, a train rolling in. The first drop from the
-// seat too. Optional effects (muted by default): the station's beeper
+// seat too. Effects (muted in recorded-only mode): the station's beeper
 // and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a
 // lap bar's ratchet go, the crew's hands on a bar, the tires' motors, the chain
 // when no train is on it, the transfer table. The ratchet's teeth as the crew
@@ -35,14 +35,18 @@ const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home,ratchet}
 const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
- let natural=true,filter,reflection,effects
+ let natural=false,filter,reflection,effects
  let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,pump=null,fan=null,thumpAt=0,done={},beeps=-1
  const ticks=new Map()
  const loops={},buffers={},playing=new Set()
+ // Browsers can suspend or interrupt audio when the device locks or the tab loses focus.
+ function resume(){
+  if(ctx&&(ctx.state==='suspended'||ctx.state==='interrupted'))ctx.resume().catch(()=>{})
+ }
  function start(){
-  if(ctx){ctx.resume();return}
+  if(ctx){resume();return}
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return
-  ctx=new AC();master=ctx.createGain();master.gain.value=volume
+  ctx=new AC();resume();master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
   toSpeakers(ctx,master)
   // The booth window cuts the top end. Early roof reflections use only
@@ -56,7 +60,7 @@ export function soundscape(){
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){
    const data=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-   ctx.decodeAudioData(data.buffer).then(buf=>{if(name==='ratchet')for(const [part,from,long] of pieces)buffers[part]=cut(buf,from,long);else if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(()=>{})
+   ctx.decodeAudioData(data.buffer).then(buf=>{if(name==='ratchet')for(const [part,from,long] of pieces)buffers[part]=cut(buf,from,long);else if(looped[name])addLoop(name,seamless(buf,looped[name]));else buffers[name]=buf}).catch(err=>console.warn('Jersey Devil audio clip failed to decode',name,err))
   }
   for(const [name,wave] of [['beep',beepWave],['horn',hornWave]]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
   // Drive tires: gear motors under the platform and along the brakes.
@@ -191,8 +195,8 @@ export function soundscape(){
   }
  }
  return {
-  start,
-  update(s,{quiet,camera,events=[],volume:vol=.7,recordedOnly=true}={}){
+  start,resume,
+  update(s,{quiet,camera,events=[],volume:vol=.7,recordedOnly=false}={}){
    if(!ctx)return
    natural=recordedOnly;effects.gain.value=natural?0:1
    const pos=camera?.position,booth=pos&&inBooth(pos.x,pos.z)&&pos.y>P
@@ -229,9 +233,16 @@ export function soundscape(){
    loop('roar',fast?2*near(fq,24)*Math.min(1,(fast.v/18)**1.4):0,fq,fast?.72+Math.min(.42,fast.v/62):1)
    // Rolling out of the brakes and round the turn; the tires' motors only where
    // there are any: on the transfer table, in the station and up to the chain.
-   const slow=s.trains.filter(t=>['launch','turn','block','brakes'].includes(t.phase)&&t.v>.1).sort((a,b)=>near(follow(b)(),11)-near(follow(a)(),11))[0],sq=slow&&follow(slow)()
-   loop('turn',slow?1.1*near(sq,11)*Math.min(1,slow.v/2.4):0,sq,slow?.6+Math.min(.5,slow.v/7):1)
-   const driven=slow&&slow.phase==='launch'?slow:s.trains.find(t=>t.phase==='pre'&&t.v>.03),creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??driven?.v??0,mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:driven&&follow(driven)()
+   // Keep the recorded rolling sound through pre-station and the moving platform.
+   // Compare audible level so a distant train cannot mask a nearby one at creep.
+   let slow=null,sq=null,rolling=0
+   for(const t of s.trains){
+    if(!['launch','turn','block','brakes','pre','station'].includes(t.phase)||Math.abs(t.v)<=.03)continue
+    const q=follow(t)(),level=near(q,11)*Math.min(1,Math.abs(t.v)/2.4)**.65
+    if(level>rolling){slow=t;sq=q;rolling=level}
+   }
+   loop('turn',1.1*rolling,sq,slow?.68+Math.min(.42,Math.abs(slow.v)/7):1)
+   const driven=s.trains.find(t=>t.phase==='launch'&&t.v>.03)||s.trains.find(t=>t.phase==='pre'&&t.v>.03),creep=s.platformTrains.find(t=>t.v>.03),mv=creep?.v??driven?.v??0,mq=creep?{x:Math.max(station.rear,Math.min(station.front,cam?cam.position.x:0)),y:P-.6,z:0}:driven&&follow(driven)()
    ease(motor.g.gain,mv>.03&&mq?.16*near(mq,7):0,.15);ease(motor.o.frequency,46+60*Math.min(1,mv/3),.15);ease(motor.o2.frequency,230+520*Math.min(1,mv/3),.15);if(motor.p&&mq)ease(motor.p.pan,side(mq),.1)
    {const v=near(roomAt,3.2);ease(pump.g.gain,s.pumping?.5*v:0,.12);if(s.pumping&&v>.02&&(s.time>=thumpAt||thumpAt-s.time>1)){thumpAt=s.time+.085;tone({freq:88,dur:.05,vol:.3*v,type:'triangle'});burst({freq:900,q:.8,dur:.03,vol:.1*v})}ease(fan.g.gain,s.supply.ready.lift>0?.07*v:0,.3)}
    oneShots(s,events)

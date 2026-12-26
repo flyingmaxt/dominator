@@ -154,7 +154,7 @@ body.immersive{min-height:0}
  <div class="brand">JERSEY DEVIL COASTER<small>RMC RAPTOR · RIDE CREW</small></div>
  <span id="clock">--:--</span><span id="job">Watching the crew</span><div id="careerHud" hidden></div>
  <div class="views" id="views"></div>
- <div class="tools"><button id="settings">Settings</button><button id="speed" title="Simulation speed">1×</button><button id="pause">Pause</button><button id="workOpen">Service</button><button id="reportOpen">Shift report</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
+ <div class="tools"><button id="settings">Settings</button><button id="speed" title="Simulation speed · sound at 1×">1×</button><button id="pause">Pause</button><button id="workOpen">Service</button><button id="reportOpen">Shift report</button><button id="help">Guide</button><button id="newShift">New shift</button></div>
 </header>
 <main>
  <div id="stage"><canvas id="scene"></canvas><div id="tip" hidden></div>
@@ -205,12 +205,12 @@ body.immersive{min-height:0}
   <label>Seat camera<select id="seatChoice"></select></label>
   <label>Follow and seat train<select id="trainChoice"><option value="0">Train 1</option><option value="1">Train 2</option><option value="2">Train 3</option><option value="3">Train 4</option></select></label>
   <label><input type="checkbox" id="steady"> Reduced movement</label>
-  <label><input type="checkbox" id="recorded" checked> Recorded ride audio only</label>
-  <label><input type="checkbox" id="speak" disabled> Read announcements aloud (computer voice)</label>
+  <label><input type="checkbox" id="recorded"> Recorded ride audio only</label>
+  <label><input type="checkbox" id="speak"> Read announcements aloud (computer voice)</label>
  </div>
  <label>Shift relief<select id="relief"></select></label>
  <p id="reliefWhy" hidden></p>
- <p>Recorded mode uses Jersey Devil recordings, including the ratchets. Unrecorded sounds stay silent. Uncheck to add synthesized room tone, switches, beeper, horn, alarms and machinery.</p>
+ <p>The default mix combines Jersey Devil recordings with simulated station ambience, switches, warnings and machinery. Recorded-only mode keeps train and ratchet recordings. Sound pauses with the game and during fast-forward.</p>
 </dialog>
 <dialog id="career" aria-labelledby="careerTitle"><div id="careerBody"></div></dialog>
 <dialog id="review" aria-labelledby="reviewTitle"><div id="reviewBody"></div></dialog>

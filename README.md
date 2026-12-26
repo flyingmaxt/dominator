@@ -389,7 +389,7 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 - **Settings → Shift relief** requests a different post during free play. Finish the current check or dispatch while you wait. Select the same menu to cancel. **B** walks an unload attendant to the marked square for ENABLE.
 - **Touchscreen → Menu → Status** opens the I/O monitor and train times. **Alarms** opens the event history. Tap ACK beside one event to acknowledge it. The blue physical ACKNOWLEDGE button handles the whole list.
 - **Practice → Service · empty station** starts an empty morning. Choose the booth operator and follow the isolation prompts. Open **Service** to inspect an assembly for 45 simulated seconds or replace it in three simulated minutes. The work runs while the game is unpaused. A **Temporary shift** starts clean and leaves your saved equipment unchanged.
-- **Settings → Recorded ride audio only** starts enabled. The simulator leaves unrecorded cues silent. Turn it off to enable the optional synthesized sounds.
+- **Settings → Recorded ride audio only** leaves just the train and restraint recordings. The default mix adds station ambience, machinery, alarms and controls. Return to 1× and close dialogs to hear the ride.
 
 ### Posts
 

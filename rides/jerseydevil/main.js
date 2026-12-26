@@ -30,6 +30,9 @@ let sim=newShift({role:'staff',hour:12,crowd:1}),role='staff',paused=false,speed
 // trains at the platform it shows.
 const ui={pressed:new Set(),hmi:{page:0,seat:null,target:null,canSwap:false,slot:0,history:0,pending:[]}}
 const sound=soundscape()
+// A fresh user gesture may be needed after the OS interrupts Web Audio.
+for(const name of ['pointerdown','keydown','touchend'])window.addEventListener(name,sound.resume,{capture:true,passive:true})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sound.resume()})
 const debug=new URLSearchParams(location.search).has('debug')
 // What the course is doing at each place along it.
 const elements=[[104,'over the top'],[152,'first drop · 87 degrees'],[236,'dive loop'],[318,'airtime hill'],[392,'zero-g stall'],[486,'the far turnaround'],[600,'zero-g roll'],[700,'the banked turnaround'],[1e9,'the last hills']]
@@ -71,7 +74,7 @@ const careerMode=careerScreens({
 id('help').onclick=()=>{releaseInputs();id('guide').showModal()}
 id('closeGuide').onclick=()=>id('guide').close()
 id('pause').onclick=()=>{releaseInputs();paused=!paused;id('overlay').hidden=!paused;id('pause').textContent=paused?'Resume':'Pause'}
-id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'}
+id('speed').onclick=()=>{speed=speed===1?4:speed===4?10:1;id('speed').textContent=speed+'×'+(speed===1?'':' · muted')}
 let relief=null
 const postNames={loadCheck:'Load checks',unload:'Unload',unloadCheck:'Unload checks',grouper:'Grouper',operator:'Booth',staff:'Watch crew'}
 id('settings').onclick=()=>{
