@@ -29,7 +29,7 @@ const turning=(s,set)=>tires.some(q=>q.set===set&&Math.abs(s.tireV(q))>.02)
 const good=s=>!s.estopIn&&!s.latched,working=s=>good(s)&&s.supply.ready.tires===1
 // The panel's lamps, worked out once a moment for all of them.
 const now={};const lampsOf=s=>{if(now.s!==s||now.at!==s.time)Object.assign(now,{s,at:s.time,v:s.lamps});return now.v}
-const lamp=(id,name)=>['LAMP '+name,s=>{const v=lampsOf(s)[id];return v==='on'||v==='flash'&&s.time*2%1<.5}]
+const lamp=(id,name)=>['LAMP '+name,s=>{const v=lampsOf(s)[id];return v==='on'||v==='flash'&&Math.floor(s.time*2)%2===0}]
 const net=(type,name)=>({type,kind:'net',name})
 const di=(name,points)=>({type:'1756-IB16',kind:'in',name,points:fill(points)})
 const ds=(name,points)=>({type:'1756-IB16S',kind:'in',name,points:fill(points)})
@@ -71,7 +71,7 @@ export const racks=[
   ]),
   dq('LAMPS',[
    lamp('estopReset','E-STOP RESET'),lamp('estop','E-STOP'),lamp('rideStart','RIDE START'),lamp('rideStop','RIDE STOP'),lamp('liftStart','LIFT START'),lamp('liftStop','LIFT STOP'),lamp('stationStart','STATION START'),lamp('stationStop','STATION STOP'),
-   lamp('opAck','OPERATOR ACK.'),lamp('ack','ACKNOWLEDGE'),['DISPATCH ENABLE',s=>s.enableLamp==='on'||s.enableLamp==='flash'&&s.time*2%1<.5],['STATION BEEPER',s=>s.warnAt!=null],['LIFT HORN',s=>s.liftWarnAt!=null]
+   lamp('opAck','OPERATOR ACK.'),lamp('ack','ACKNOWLEDGE'),['DISPATCH ENABLE',s=>s.enableLamp==='on'||s.enableLamp==='flash'&&Math.floor(s.time*2)%2===0],['STATION BEEPER',s=>s.warnAt!=null],['LIFT HORN',s=>s.liftWarnAt!=null]
   ]),
   {type:'1756-IF8',kind:'analog',name:'AIR, WIND, SPEED'},{type:'1756-N2',kind:'blank'}
  ]}

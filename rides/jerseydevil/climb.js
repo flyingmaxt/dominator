@@ -6,11 +6,12 @@
 // out to the side they use.
 import * as T from 'three'
 import {K,RAKE,own as carAxes,at0,seatMatrix,toSeat} from './seat.js'
+import {P,RAIL} from './track.js'
 import {plate} from './seatroom.js'
 
 const V=(...a)=>new T.Vector3(...a),clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
-// The platform, .03 m over the top of the rail; where they stand beside a car.
-const deck=(.03-at0.y)/K
+// The platform, .12 m below the top of the rail; where they stand beside a car.
+const deck=(P-RAIL-at0.y)/K
 export const beside={x:.6,z:.8}
 const origin=[.3,deck],photo=carAxes.clone().invert().multiply(seatMatrix())
 // Along a line of points, [u, x, y, z], smoothly and never past one of them.
@@ -46,11 +47,11 @@ export function climbPose(f,{harness,size,u,side:s,turn,t,id}){
  // The near hand on the tube first, then both; down on the thighs at the end.
  const size1=f.height/1.75,shoulder=f.rest[6].y
  for(const [n,d] of [['L',1],['R',-1]]){
-  const first=d===s,m=smooth((u-(first?.1:.3))/.16)*(1-smooth((u-(first?.8:.76))/.16)),lap=smooth((u-.84)/.14)
+  const first=d===s,m=smooth((u-(first?.055:.265))/.18)*(1-smooth((u-(first?.8:.76))/.16)),lap=smooth((u-.84)/.14)
   const hang=hip.clone().add(V(d*.24*size1,shoulder-f.rest[0].y-.49*size1,.08).applyAxisAngle(V(0,1,0),face))
-  arms[n]={hand:at([.762,.8,s*d*.085]),bar:{r:.0205,slant:.1,free:.7,scale:(k.x+k.y+k.z)/3},pinky:V(d,0,0),palm:V(0,-.8,.6),from:hang,mix:m,lap,close:smooth(m*2-1),elbow:V(d*.7,-.8,-.3),fingers:m>.5?'grip':'relaxed',
+  arms[n]={hand:at([.762,.778,s*d*(.077+.017*Math.sin(id*2.37))]),bar:{r:.0205,slant:.1,free:.7,scale:(k.x+k.y+k.z)/3},pinky:V(d,0,0),palm:V(0,-.8,.6),from:hang,mix:m,lap,close:smooth(m*2-1),elbow:V(d*.7,-.8,-.3),fingers:m>.5?'grip':'relaxed',
    rest:{fdir:V(-d*.1,-1,.22),palm:V(-d,0,-.3)}}
  }
  f.transitionTo('climb',t,id,.12)
- f.pose({hips:hip,pitch:mix(.05,-(.06+(harness.slouch||0))-RAKE,sit)+stoop*.35,lean:stoop,yaw:face,nod:.12+.2*stoop,neck:.4*(RAKE+(harness.slouch||0))*sit,look:0,legs,arms})
+ f.pose({hips:hip,pitch:mix(.05,-(.06+(harness.slouch||0))-RAKE,sit)+stoop*.35,lean:stoop,yaw:face,nod:.12+.2*stoop,neck:.4*(RAKE+(harness.slouch||0))*sit,look:.24*s*Math.sin(Math.PI*u)*Math.cos(Math.PI*u),legs,arms})
 }

@@ -4,7 +4,7 @@
 // Published (park, RCDB, Rocky Mountain Construction): 3,000 ft of single box
 // rail, 130 ft high, a 122 ft drop at 87 degrees, 58 mph, three inversions,
 // four trains of 12 riders in single file, loaded while they roll through the
-// station. Measured: this lap is 2,957 ft long, 127 ft at the top of the rail,
+// station. Measured: this lap is 2,961 ft long, 127 ft at the top of the rail,
 // and its fastest place 57 mph (survey.js; REALISM.md).
 //
 // Where things stand comes from New Jersey's aerial photographs of 2020 and

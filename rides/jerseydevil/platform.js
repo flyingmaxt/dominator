@@ -145,6 +145,10 @@ export function stepWalk(p,dt,pace=1.15){
  }
  return !p.path?.length
 }
+export function atEnable(c){
+ const q=station.box.square
+ return !!c&&Math.abs(c.x-q.x)<=q.a&&Math.abs(c.z-q.z)<=q.b&&Math.abs((c.y??P)-P)<.4
+}
 export const platformMethods={
  platformStep(dt){
   this.line?.update(dt,null,1)
@@ -165,7 +169,7 @@ export const platformMethods={
   if(this.weatherHold||this.closed||this.evac||this.testing||!this.stationOn&&this.platformTrains.some(t=>t.seats.some(x=>x.released)))return null
   for(const t of this.platformTrains)if(!this.noLoad(t))for(let k=0;k<CARS;k++){
    const x=t.seats[k],X=seatX(t,k)
-   if(X<-12.1||X>-8.9||x.p||x.for!=null||x.out||x.dirty||x.lock||x.h>.3||!x.cycled)continue
+   if(X<-12.1||X>-8.9||x.bypass||x.p||x.for!=null||x.out||x.dirty||x.lock||x.h>.3||!x.cycled)continue
    return {t,k,x}
   }
   return null
@@ -188,7 +192,8 @@ export const platformMethods={
    const own=c?.player||this.playerCrew>=0&&this.attendants===2
    if(!own){this.turnAway(w);return}
   }
-  w.item=this.random()<.07?'phone':null;w.keepsItem=!!w.item
+  w.item=this.random()<.07&&this.issueRate>0?'phone':null;w.keepsItem=!!w.item
+  if(w.issue?.kind==='refuses'){w.filming=true;w.keepsItem=true;w.item='phone'}
   if(this.gateTalk(w,c))return
   q.x.for=w.id;this.walkers.push(w)
  },
@@ -196,7 +201,7 @@ export const platformMethods={
  boardStep(w,dt){
   const t=this.trains[w.train],x=t.seats[w.seat],X=seatX(t,w.seat),pace=(w.assistance||['slow','careful'].includes(w.issue?.kind)?.72:1.35)*Math.max(.9,Math.min(1.1,(w.pace??1.56)/1.56))
   // Too late: the car is past where the bars are let go, or the train has left.
-  if(t.phase!=='station'||x.p||!x.lock&&X>release.to+.2||x.lock&&X>-3.2){
+  if(t.phase!=='station'||x.bypass||x.out||x.dirty||x.p||!x.lock&&X>release.to+.2||x.lock&&X>-3.2){
    if(x.for===w.id)x.for=null
    w.state='return';go(w,[[-8.9,-2.2],[entry[0],-2.6],[entry[0],entry[1]]]);return
   }
@@ -209,7 +214,7 @@ export const platformMethods={
    if(lost&&this.stepWait(w,dt))return
    if(w.stage<2){w.stage++;return}
    if(x.h>.3||this.stepWait(w,dt))return
-   x.p=w;x.for=null;w.state='seated';w.sitT=0;this.walkers.splice(this.walkers.indexOf(w),1)
+   x.p=w;x.for=null;w.state='seated';w.sitT=0;w.settle=Math.max(climbs.in,w.settle);this.walkers.splice(this.walkers.indexOf(w),1)
   }
  },
  guestStep(dt){
@@ -364,6 +369,7 @@ export const platformMethods={
  seatSpot(t,k,side){const x=seatX(t,k)+sit+.04,n=Math.max(0,Math.min(1,1.6-Math.abs(x-station.line.x-.1)/.6));return {x,z:side?1.03-.19*n:-.93+.33*n}},
  crewStep(dt){
   for(const c of this.crews){
+   if((c.signal==='open'||c.signal==='fist')&&this.trains[c.rowTrain]?.phase!=='station')c.signal=null
    c.t+=dt
    if(c.path.length){stepWalk(c,dt,c.path[0].y==null?1.5:1.65);if(!c.path.length&&c.face!=null)c.heading=c.face}
    const a=c.action
@@ -477,10 +483,13 @@ export const platformMethods={
  handsOn(c,a,was,t){
   const x=t.seats[a.k],u=a.t/a.len,hump=(b,e)=>u<b||u>e?0:Math.sin((u-b)/(e-b)*Math.PI)
   if(a.kind==='open'){if(u>=.28&&!x.lift){x.lift=true;x.held=false;this.event('lift')}return}
-  x.pull=hump(.12,.95)
+  // The grip seats, unloads, then pulls against the pawl. Never move the
+  // sensed lock with a purely visual compliance check.
+  x.pull=a.down?hump(.68,.99):.45*hump(.08,.37)+hump(.42,.92)
+  x.tug=x.pull
   // Up: brought down over the shoulders into the lap; down already: pushed and pulled at.
   if(was<=0){if(x.released){x.lift=false;x.held=true}a.from=x.h;a.down=x.h<.5;x.push=a.down?1.25:.5;if(!a.down)this.event('tug')}
-  if(u>=1)x.pull=0
+  if(u>=1)x.pull=x.tug=0
  },
  finishAction(c,a){
   if(a.kind==='tool'){if(a.job==='take')this.leverTake(c.i);else this.leverHang(c.i);return}
@@ -518,8 +527,9 @@ export const platformMethods={
   if(c.action)return false
   const t=this.trains[train??this.platformTrains[0]?.id]
   if(kind==='check'){
-   if(!t||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
+   if(!t||!t.seats[k]||t.phase!=='station'||dist(c,this.seatSpot(t,k,c.side))>1.3)return false
    const x=t.seats[k]
+   if(x.for!=null||x.p?.state==='seated'&&x.p.sitT<climbs.in){this.tell(seatName(k)+' · wait for the rider to sit fully.');return false}
    if(x.released&&(x.p?.off||this.emptying(x))){this.tell(seatName(k)+(x.p.off?' · the guest is still getting out.':' · the guest is still emptying the pocket.'));return false}
    if(!x.lock&&!x.released){this.tell(seatName(k)+' · the contacts still hold its ratchet open. Bring the bar down once the car is past them.');return false}
    if(t.seats[k].p?.state==='riding'){this.tell(seatName(k)+' · this guest has not got off yet: the bar did not let go. It has to be opened first.');return false}
@@ -531,7 +541,7 @@ export const platformMethods={
    c.path=[];c.action={kind,train:t.id,k,t:0,len:1.45};return true
   }
   if(kind==='clean'){const x=t?.seats[k];if(!x?.dirty||x.p||dist(c,this.seatSpot(t,k,c.side))>1.3)return false;c.action={kind,train:t.id,k,t:0,len:11};return true}
-  if(kind==='box'){if(dist(c,station.box)>1.25)return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action=this.pressOf(k);return true}
+  if(kind==='box'){if(dist(c,station.box)>1.25||k==='enable'&&!atEnable(c))return false;c.path=[];c.heading=Math.atan2(station.box.x-c.x,station.box.z-c.z);c.action=this.pressOf(k);return true}
   if(kind==='measure'){
    const g=this.atGate?.w;if(g?.id===k){if(dist(c,g)>1.9)return false;c.action={kind:'talk',id:k,t:0,len:this.atGate.len};this.tell('Guest at the opening · '+guestIssues[g.issue.kind].fix);return true}
    const w=this.walkers.find(w=>w.id===k&&w.state==='board'&&w.stage<2);if(!w||dist(c,w)>1.7)return false

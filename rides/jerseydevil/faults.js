@@ -8,6 +8,7 @@
 // is the ride's own record. Work beside the track needs the PROSAFE KEY: out
 // of the panel nothing can move, and it opens the gates to the track.
 import {radio,feed} from '../../engine/messages.js'
+import {repair,logService} from './machinery.js'
 import {majorKinds} from './evac.js'
 import {lowAir} from './power.js'
 import {CARS,RAIL,crestY,frame,sensors,brakes,tires} from './track.js'
@@ -78,7 +79,11 @@ export const faultMethods={
  },
  faultStep(dt){
   if(!this.faultRate||!this.run)return
-  if(this.random()>=this.faultRate*total*dt/3600)return
+  // Worn assemblies fail more often. A reset leaves residual wear.
+  const extra=Object.values(this.plant.units).map(u=>[u.fault,u.wear**2*(1+.2*u.repairs)])
+  let r=this.random()*3600/(this.faultRate*dt)
+  for(const [id,hazard] of extra){r-=hazard;if(r<0){this.breakdown(id);return}}
+  if(r>=total)return
   let u=this.random()*total
   for(const k of allKinds){u-=k.per;if(u<0){this.breakdown(k.id);return}}
  },
@@ -90,6 +95,7 @@ export const faultMethods={
    if(!f.needsTech)continue
    if(f.callAt==null){
     const [a,b]=f.fix
+    logService(this,'Call · '+f.text)
     f.callAt=this.time;f.work0=a+(b-a)*this.random();f.hereAt=this.time+Math.min(9,f.work0*.3);f.fixAt=f.key?null:this.time+f.work0
     radio(this,'Booth','Maintenance to Jersey Devil: '+f.text.toLowerCase()+'.')
    }
@@ -97,7 +103,7 @@ export const faultMethods={
    if(f.major&&!f.fixAt)this.majorStep(f)
    else if(f.key&&f.here&&f.fixAt==null&&!this.desk.prosafe&&!this.trains.some(t=>Math.abs(t.v)>.05)){this.keyAway=true;this.event('keyOut');f.fixAt=this.time+f.work0*.7;feed(this,'Maintenance has the PROSAFE KEY and is on the way to the track.',{who:'Maintenance'})}
    if(f.fixAt!=null&&this.time>=f.fixAt){
-    f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
+    f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this);repair(this,f)
     if(f.key&&!this.activeFaults.some(q=>q.key&&q.needsTech&&q.fixAt!=null)&&this.keyAway){this.keyAway=false;this.event('keyIn')}
     radio(this,'Maintenance','Jersey Devil, '+f.text.toLowerCase()+': '+f.work[0].toLowerCase()+f.work.slice(1)+(f.key?' The key is back at the booth.':'')+(this.alarms.includes(f.text)?' ACKNOWLEDGE when you are ready.':''))
     this.record('MAINTENANCE CLEAR · '+f.text)

@@ -123,7 +123,11 @@ export function view(canvas){
    cam.fov=60;cam.position.set(c.x+Math.sin(a)*r,31+look.pitch*80,c.z+Math.cos(a)*r);cam.position.y=Math.max(cam.position.y,1.7);cam.lookAt(c)
   }else if(mode==='pov'){
    const t=s.trains[followTrain],m=carMatrix(t,seatPick).clone(),eye=riderEye.clone().applyMatrix4(seatMatrix()).applyMatrix4(m)
-   const dir=X.clone().applyAxisAngle(Y,look.yaw).applyAxisAngle(Z,look.pitch-.1)
+   // The pitch of the chain dogs drives the small motion of the head
+   // against the seat. It dies away when the chain stops.
+   const bump=steady?0:t.phase==='lift'?Math.min(1,t.v/1.5)*Math.sin(2*pi*t.s/.39):0
+   eye.addScaledVector(Y,bump*.002)
+   const dir=X.clone().applyAxisAngle(Y,look.yaw).applyAxisAngle(Z,look.pitch-.1+.002*bump)
    cam.position.copy(eye);cam.up.copy(Y);cam.lookAt(eye.add(dir));cam.fov=84*look.dist**.3;cam.updateProjectionMatrix();return
   }else{
    // Behind the train and above it, on the way it has just come. Dragging

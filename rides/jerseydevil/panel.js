@@ -7,7 +7,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {hardwareSet,light,frame} from '../iron-menace/hardware.js'
 import {face as size,plate,small,controls,keyDrop,screen as pv,buzzer,logos,plugs,angles,lamps} from './desk.js'
-import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
+import {syncDetail,hmiHit,drawHMI,hmiStamp} from './hmi.js'
 import {drawSign} from './grounds.js'
 
 const W=size.w*1000,H=size.h*1000,at=(u,v)=>[(u-.5)*W,(.5-v)*H],grow=W/760,drop=8*grow      // grow: labels in step with their plates
@@ -61,6 +61,7 @@ function printed(k){
    g.textAlign='left';g.fillStyle='#3a1d12';g.font='900 11px '+wide;g.fillText('ROCKY',44,-5,25);g.fillStyle='#12141a';g.fillText('MOUNTAIN',71,-7,30);g.font='900 4.6px '+wide;g.fillText('CONSTRUCTION',71,1,30);g.restore()
   }
   // The plates.
+  const wear=seeded(803)
   const fill={yellow:'#f0c60c',red:'#d2201b',green:'#4f9a26'},ink='#1a1508'
   for(const c of controls){
    const key=['key','key3','trapped','lockout'].includes(c.kind),pw=(key?plate.w:small.w)*w,ph=(key?plate.h:small.h)*h,x=X(c.u)-pw/2,y=Y(c.v)-ph/2
@@ -74,6 +75,14 @@ function printed(k){
     if(c.kind==='trapped'){g.fillStyle=ink;g.beginPath();const z=(px,py)=>[a+px*k,b+py*k];[[6,4],[3,13],[6.4,12],[4.6,19],[9.6,10],[6.4,10.6],[8.4,4]].forEach((q,i)=>g[i?'lineTo':'moveTo'](...z(...q)));g.fill();g.font='bold '+3.8*k+'px '+wide;g.fillText('OFF',a+22*k,b+4.4*k);g.font='bold '+5.4*k+'px '+wide;g.fillText('I',a+s[0]*k-4*k,Y(c.v)+4.6*k);g.beginPath();g.arc(a+34*k,b+3.6*k,1.7*k,0,7);g.moveTo(a+35.7*k,b+3.6*k);g.lineTo(a+41*k,b+3.6*k);g.moveTo(a+39.6*k,b+3.6*k);g.lineTo(a+39.6*k,b+5.4*k);g.strokeStyle=ink;g.lineWidth=.8*k;g.stroke();g.font='bold '+3.6*k+'px '+wide;g.fillText('Allen-Bradley  ProSafe',a+30*k,b+44*k,40*k);g.beginPath();g.arc(a+6.4*k,b+44*k,2.6*k,0,7);g.fill();g.font=2.4*k+'px Arial';g.fillText('www.ab.com',a+22*k,b+48.6*k);g.fillText('CE',a+42*k,b+48.6*k)}
     else{g.fillStyle=ink;g.font='bold '+4.4*k+'px '+wide;g.fillText('I ON',X(c.u),b+3.4*k);g.save();g.translate(a+2.6*k,Y(c.v)+4.6*k);g.rotate(-Math.PI/2);g.fillText('0 OFF',0,0);g.restore()}
    }
+   // Fine abrasions on the legend plates and circular witness marks.
+   g.save();g.beginPath();g.rect(x+2*k,y+2*k,pw-4*k,ph-4*k);g.clip()
+   for(let i=0;i<48;i++){
+    const a=x+wear()*pw,b=y+wear()*ph
+    g.strokeStyle=i%3?'#24191022':'#fffbea42';g.lineWidth=.16*k
+    g.beginPath();g.moveTo(a,b);g.lineTo(a+wear()*5*k,b+(wear()-.5)*3*k);g.stroke()
+   }
+   g.restore()
    const r=26*k,cy=Y(c.v)+drop*k,s=g.createRadialGradient(X(c.u),cy,r*.45,X(c.u)+.8*k,cy+1.6*k,r);s.addColorStop(0,'#00000098');s.addColorStop(.55,'#00000038');s.addColorStop(1,'#00000000');if(!['trapped','lockout'].includes(c.kind)){g.fillStyle=s;g.fillRect(X(c.u)-r,cy-r,2*r,2*r)}
   }
  })
@@ -118,7 +127,20 @@ export function makePanel(){
  const steel=new T.MeshStandardMaterial({color:0xb6b8ba,roughness:.38,metalness:.75}),blackM=new T.MeshStandardMaterial({color:0x121315,roughness:.42}),screw=new T.MeshStandardMaterial({color:0xc4c3c0,roughness:.3,metalness:.8})
  const sheet=mesh(root,new T.PlaneGeometry(W,H),new T.MeshPhysicalMaterial({map:printed(4),roughness:.3,clearcoat:.25,clearcoatRoughness:.2}),0,0,.15)
  pad(root,steel,0,0,-3.2,W+3,H+3,6.4,1.4).userData.fixed=true
- const set=hardwareSet(root),ops=[]
+ const set=hardwareSet(root),ops=[],seals=[],ridges=[]
+ // Molded panel gasket, fine retaining-ring ridges, and a steel seat
+ // around each keyed or momentary operator. Measurements here are mm.
+ for(const c of controls){
+  if(c.kind==='trapped'||c.kind==='lockout')continue
+  const [x,y]=at(c.u,c.v)
+  seals.push(lathe([[16,.1],[20.4,.3],[20.6,1.2],[19.8,1.95],[16,2]]).translate(x,y-drop,0))
+  for(let n=0;n<60;n++){
+   const a=n*Math.PI/30
+   ridges.push(new T.BoxGeometry(.7,.45,2.8).translate(19.2,0,3.2).rotateZ(a).translate(x,y-drop,0))
+  }
+ }
+ mesh(root,mergeGeometries(seals),blackM).userData.fixed=true
+ mesh(root,mergeGeometries(ridges),steel).userData.fixed=true
  for(const c of controls){
   const [x,y0]=at(c.u,c.v),y=y0-(['trapped','lockout'].includes(c.kind)?keyDrop:drop)
   if(c.kind==='trapped'){ops.push({c,op:trapped(root,c,x,y),own:'trapped',x,y});continue}      // keyDrop, as in lockgear.js
@@ -130,6 +152,12 @@ export function makePanel(){
  {const [x,y]=at(buzzer.u,buzzer.v);mesh(root,lathe([[14.5,0],[14.5,2],[13.4,3],[13,12],[11.6,14],[0,14.4]]),blackM,x,y).userData.fixed=true;const t=texture(128,128,(g,w,h)=>{g.fillStyle='#141517';g.fillRect(0,0,w,h);g.fillStyle='#d8d8d4';g.font='italic bold 44px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('UNIT',w/2,h/2)});mesh(root,new T.CircleGeometry(10.5,28),new T.MeshStandardMaterial({map:t,roughness:.5}),x,y,14.6)}
  for(const [u,v] of plugs){const [x,y]=at(u,v);mesh(root,mergeGeometries([lathe([[16.4,0],[16.4,1.6],[15.6,2.6],[0,3]]).toNonIndexed()]),blackM,x,y).userData.fixed=true;mesh(root,new T.BoxGeometry(2.4,20,.6),new T.MeshStandardMaterial({color:0x050506}),x,y,3)}
  {const list=[];for(const [u,v] of [[.026,.055],[.5,.05],[.974,.055],[.03,.54],[.972,.5],[.026,.95],[.5,.985],[.974,.95]]){const [x,y]=at(u,v);list.push(lathe([[3.6,0],[3.4,1.4],[2.4,2.1],[0,2.4]],18).translate(x,y,0))}mesh(root,mergeGeometries(list),screw).userData.fixed=true}
+ const slots=[]
+ for(const [u,v] of [[.026,.055],[.5,.05],[.974,.055],[.03,.54],[.972,.5],[.026,.95],[.5,.985],[.974,.95]]){
+  const [x,y]=at(u,v)
+  for(const a of [0,Math.PI/2])slots.push(new T.BoxGeometry(3.9,.65,.5).rotateZ(a+u*19).translate(x,y,2.47))
+ }
+ mesh(root,mergeGeometries(slots),blackM).userData.fixed=true
  const tab=makeScreen(root)
  root.traverse(o=>{const m=o.material;if(m?.isMeshStandardMaterial&&!m.envMap&&!m.transparent)own.add(m)})
  // The side panel's own studio, the whole panel or the screen alone.
@@ -149,22 +177,31 @@ export function makePanel(){
   const next=hmiStamp(s,view)+ask;asked=ask;if(next===shown)return
   shown=next;drawn=t;drawHMI(tab.lcd.image.getContext('2d'),tab.lcd.image.width,tab.lcd.image.height,s,view);tab.lcd.needsUpdate=true;fresh++
  }
+ let lastUpdate=0,animating=false
  function update(s,ui={},every=200,may=true){
+  if(ui.hmi)syncDetail(s,ui.hmi)
   const L=lamps(s,s.time),d=s.desk;screenOf(s,ui,every,may)
-  const next=JSON.stringify([L,[...(ui.pressed||[])],d.powerKey,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,s.keyAway,s.lockout.booth,fresh]);if(next===stamp)return
-  stamp=next
+  const next=JSON.stringify([L,s.time-s.touched?.at<.105?s.touched.id:null,[...(ui.pressed||[])],d.powerKey,d.enable,d.bypass,d.mode,d.lockout,d.prosafe,d.estop,s.keyAway,s.lockout.booth,fresh]);const now=performance.now(),dt=Math.min(.05,(now-lastUpdate)/1000);lastUpdate=now
+  if(next===stamp&&!animating)return
+  stamp=next;animating=false
+  const approach=(a,b,rate)=>{
+   if(Math.abs(a-b)<.002)return b
+   animating=true;painted=''
+   return a+(b-a)*(1-Math.exp(-dt*rate))
+  }
   for(const {c,op,own:mine,z} of ops){
    const down=!!ui.pressed?.has(c.id)
    if(mine==='trapped'){op.head.visible=!s.keyAway;op.head.rotation.z=angles.prosafe[String(d.prosafe)];continue}
    if(mine==='lockout'){op.head.rotation.z=angles.lockout[String(d.lockout)];op.slide.position.z=s.lockout.booth.hasp?28.4:18;continue}
    if(op.sel){
-    const at=c.id==='power'?d.powerKey:d[c.id];op.head.rotation.z=angles[c.id][String(at)]
+    const at=c.id==='power'?d.powerKey:d[c.id];op.head.rotation.z=approach(op.head.rotation.z,angles[c.id][String(at)],22)
     // The keys for the mode and the bypass are in only while they are used;
     // the power key stays in while the panel is on.
     for(const o of op.key||[])o.visible=down||(c.id==='mode'?d.mode!=='auto':!!at)
     continue
    }
-   light(op,!!L[c.id]);op.head.position.z=z+((c.id==='estop'?d.estop:down)?op.travel:0)
+   const pressed=c.id==='estop'?d.estop:down||s.touched?.id===c.id&&s.time-s.touched.at<.105
+   light(op,!!L[c.id]);op.head.position.z=approach(op.head.position.z,z+(pressed?op.travel:0),pressed?75:36)
   }
  }
  function settle(){frame.value.setFromMatrix4(root.matrixWorld);const e=frame.value.elements,n=Math.hypot(e[0],e[1],e[2])||1;frame.value.multiplyScalar(1/n).transpose()}

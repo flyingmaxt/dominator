@@ -16,17 +16,21 @@ import {release} from './track.js'
 import {ramp} from './stairs.js'
 
 export const delays={
+ hood:{rate:.004,talk:[5,11],see:'has a hood caught under a strap',fix:'The rider leans forward and frees the fabric.'},
+ reach:{rate:.003,talk:[6,12],see:'reaches back for a friend',fix:'Both riders face forward and keep hands clear.'},
+ refuses:{rate:.003,talk:[9,23],flees:.45,see:'argues about putting a phone away',fix:'The attendant explains the loose article rule.'},
+ hesitate:{rate:.005,step:[2,6],see:'hesitates at the moving footplate'},
  row:{rate:.006,gate:[6,16],see:'wants the front car and lets the others go by',fix:'It is whichever car comes next.'},
  party:{rate:.008,gate:[4,11],see:'does not want to ride without the rest of the group',fix:'They sit one behind the other anyway.'},
  stick:{rate:.004,gate:[7,13],see:'is right on the line of the height stick',fix:'Hat off, heels down, measured again: 48 in, just tall enough.'},
- film:{rate:.009,gate:[3,8],see:'comes up filming',fix:'The phone goes into a zipped pocket first.'},
- slow:{rate:.018,step:[3,8]},
+ film:{rate:.006,gate:[3,8],see:'comes up filming',fix:'The phone goes into a zipped pocket first.'},
+ slow:{rate:.013,step:[3,8]},
  careful:{rate:.012,step:[5,11]},
  shoe:{rate:.006,step:[6,13],see:'loses a shoe getting in'},
  wrong:{rate:.009,step:[1.2,2.8],see:'walks to the wrong car'},
- hair:{rate:.009,talk:[7,14],see:'has long hair hanging loose',fix:'It gets tied back first.'},
+ hair:{rate:.005,talk:[7,14],see:'has long hair hanging loose',fix:'It gets tied back first.'},
  legs:{rate:.011,talk:[5,10],see:'sits too far forward, knees off the pads',fix:'All the way back, feet on the plates.'},
- arms:{rate:.012,talk:[4,9],see:'holds the lap bar up with both hands',fix:'Hands up, breathe out, and down it goes.'},
+ arms:{rate:.009,talk:[4,9],see:'holds the lap bar up with both hands',fix:'Hands up, breathe out, and down it goes.'},
  ask:{rate:.007,talk:[7,15],see:'does not understand what to do',fix:'Shown by hand, step by step.'},
  nervous:{rate:.008,talk:[12,30],see:'is scared and wants to know how it all works',fix:'The attendant explains it.',flees:.28},
  pocket:{rate:.006,open:true,see:'has something thick in a front pocket, and the lap bar stops short on it'},
@@ -87,6 +91,7 @@ export const delayMethods={
    return true
   }
   const t=this.trains[a.train],p=t.seats[a.k].p,i=p?.issue
+  if(i?.kind==='refuses'){p.filming=false;p.keepsItem=false;p.item=null}
   if(i&&!i.done&&delays[i.kind]?.flees&&this.random()<delays[i.kind].flees)p.issue={kind:'fear'}
   else if(i&&delays[i.kind]?.talk)i.done=true
   if(t.phase==='station')c.action={kind:'check',train:t.id,k:a.k,t:0,len:1.1}
@@ -170,20 +175,20 @@ export const delayMethods={
    if(this.weatherHold||this.noMoreRiders)return
    for(const t of this.platformTrains)if(!this.noLoad(t))for(let k=1;k<11;k++){
     const X=this.seatX(t,k),pair=[t.seats[k],t.seats[k+1]]
-    if(X<-15.4||X>-13.2||pair.some(x=>x.for!=null||x.out||x.dirty||x.p?.state==='seated'||x.p?.ramp))continue
+    if(X<-15.4||X>-13.2||pair.some(x=>x.bypass||x.for!=null||x.out||x.dirty||x.p?.state==='seated'||x.p?.ramp))continue
     r.all.forEach((w,i)=>{w.train=t.id;w.seat=k+i;pair[i].for=w.id});Object.assign(r,{state:'car',t,k});return
    }
    return
   }
   const {t,k}=r,X=this.seatX(t,k)-.6
   if(r.state==='car'){
-   if(t.phase!=='station'||[k,k+1].some(q=>t.seats[q].p&&X>-7.5||t.seats[q].h>.3&&t.seats[q].lock&&X>-7.5)){this.rampFree();r.state='wait';return}
+   if(t.phase!=='station'||[k,k+1].some(q=>t.seats[q].bypass||t.seats[q].p&&X>-7.5||t.seats[q].h>.3&&t.seats[q].lock&&X>-7.5)){this.rampFree();r.state='wait';return}
    if(X<mark-.35)return
    if(t.v>.02||this.stationOn){this.rampStop('getting on');return}
    r.state='on';r.at=this.time
   }
   if(r.state==='on'){
-   if(t.phase!=='station'||r.all.some(w=>w.state==='ramp'&&(t.seats[w.seat].p||t.seats[w.seat].h>.3&&t.seats[w.seat].lock))){this.rampFree();r.all=r.all.filter(w=>w.state==='ramp');if(r.all.length<2){for(const w of r.all){w.state='leave';this.wayOut(w)}this.ramp=null}else r.state='wait';return}
+   if(t.phase!=='station'||r.all.some(w=>w.state==='ramp'&&(t.seats[w.seat].bypass||t.seats[w.seat].p||t.seats[w.seat].h>.3&&t.seats[w.seat].lock))){this.rampFree();r.all=r.all.filter(w=>w.state==='ramp');if(r.all.length<2){for(const w of r.all){w.state='leave';this.wayOut(w)}this.ramp=null}else r.state='wait';return}
    // One after the other, slowly, and a hand to hold.
    r.all.forEach((w,i)=>{
     if(w.state!=='ramp')return

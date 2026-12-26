@@ -93,6 +93,11 @@ export function seatKit(){
  both(k,'pad',crisp(cut([...edge,[.05,.33],[.03,.46],[-.02,.6],[-.06,.7]],.212,.253),20))
  {const c=new T.CatmullRomCurve3(edge.map(([x,y])=>V(x,y,0)),false,'centripetal'),rings=[];for(let i=0;i<=34;i++){const t=i/34,p=c.getPoint(t),g=c.getTangent(t),e=Math.sqrt(clamp(Math.min(t,1-t)*16+.3)),nx=-g.y,ny=g.x;rings.push(chaikin([[-.036,.205],[.004,.205],[.013,.214],[.013,.256],[.004,.269],[-.036,.269]],2).map(([o,z])=>[p.x+nx*o*e,p.y+ny*o*e,.237+(z-.237)*e]))}
  both(k,'foam',loft(rings))}
+ // Rolled perimeter and molded piping on the side bolster.
+ both(k,'seam',pipe(edge.map(([x,y])=>[x,y,.268]),.0036,24,7))
+ both(k,'redDark',pipe(rows.slice(1,-1).map(([y,x,w])=>[x+.013,y,w]),.0055,22,7))
+ for(const [z,r,len,paint] of [[.257,.044,.022,'iron'],[.27,.035,.009,'plate'],[.277,.022,.009,'clamp'],[.284,.012,.01,'bolt']])
+  both(k,paint,rod(r,len,'z',-.03,.915,z,paint==='bolt'?6:20))
  // The wing's inner side: two flat pads that meet in a crease.
  both(k,'pad',patch((u,v)=>{const x0=mix(-.03,.07,v),x1=mix(.105,.24,v),y0=mix(.79,.36,v);return u<.5?[mix(x0,x1*.8,u*2),y0-u*.04*(1-v),mix(.208,.19,u*2)]:[mix(x1*.8,Math.min(.27,x1+.05),u*2-1),y0-.02-(u-.5)*.09*(1-v),mix(.19,.212,u*2-1)]},8,6))
  both(k,'bolt',rod(.009,.012,'z',-.082,.76,.258,8));both(k,'bolt',rod(.009,.012,'z',-.01,.615,.266,8))
@@ -135,6 +140,10 @@ export function restraintKit(){
  two('plate',put(cut([[-.045,.01],[.0,-.012],[.018,.0],[.012,.085],[-.03,.092],[-.048,.05]],.4,.409)))
  for(const [x,y,r] of [[-.02,-.028,.014],[.03,.022,.012]]){two('bolt',put(rod(r,.018,'z',x,y,.412,6)));two('bolt',put(rod(r*1.5,.004,'z',x,y,.409,16)))}
  two('iron',put(rod(.026,.125,'y',.088,.045,.372,16)));two('plate',put(rod(.02,.03,'y',.088,-.03,.372,14)));two('molded',put(new T.BoxGeometry(.06,.034,.04).translate(.05,.05,.372)))
+ // Cylinder end fittings move with the bar. The short ribbed boot covers the rod.
+ for(let i=0;i<6;i++)two('rubbed',put(rod(.027,.004,'y',.088,.053+i*.008,.372,14)))
+ two('bolt',put(rod(.014,.027,'y',.088,.116,.372,6)))
+ two('iron',put(pipe([[.088,.128,.372],[.064,.154,.372],[.025,.155,.373],[-.027,.117,.383]],.0045,12,7)))
  // The thicker tube to the pad, a cap on its end.
  two('tube',pipe([[.392,1.205,.374],[.36,1.31,.382],[.326,1.42,.39],[.262,1.568,.404]],.0265,20,14))
  two('molded',pipe([[.268,1.553,.403],[.258,1.578,.405],[.25,1.596,.406]],t=>.034*Math.sqrt(clamp(Math.min(t,1-t)*9+.45)),8,16))
@@ -142,6 +151,8 @@ export function restraintKit(){
  two('molded',loft([[.262,1.575,.405,.024,.026],[.254,1.584,.36,.021,.024],[.25,1.58,.32,.02,.024],[.256,1.552,.24,.021,.026],[.255,1.53,.19,.026,.034],[.235,1.51,.15,.036,.055]].map(([x,y,z,a,b])=>Array.from({length:16},(_,i)=>{const q=i/16*2*pi,c=Math.cos(q),s=Math.sin(q);return [x+Math.sign(c)*Math.abs(c)**.75*a,y+Math.sign(s)*Math.abs(s)**.75*b,z]}))))
  add('molded',loft([[-.182,.42],[-.174,.72],[-.152,.95],[-.11,1.05],[-.05,1],[0,.97],[.05,1],[.11,1.05],[.152,.95],[.174,.72],[.182,.42]].map(([z,q])=>{const m=1-smooth((Math.abs(z)-.03)/.09),t=.05*q,h=.078*q;return chaikin([[t*.9,-h*.7],[t,-h*.2],[t,h*.3],[t*.7,h*.85],[0,h],[-t*(.8+.25*m),h*(.72+.2*m)],[-t*(1+.25*m),h*.1],[-t,-h*.6],[-t*.5,-h]],2).map(([x,y])=>[mid[0]+x,mid[1]+y,z])})))
  for(const z of [-.052,.052])add('seam',new T.BoxGeometry(.004,.1,.003).translate(mid[0]+.0475,mid[1],z))
+ // Bonded edge at the ends of the thigh pad.
+ two('seam',pipe([[.172,1.46,.148],[.167,1.53,.148],[.201,1.575,.148],[.246,1.56,.148],[.261,1.51,.148],[.252,1.448,.148],[.208,1.427,.148],[.172,1.46,.148]],.003,24,6))
  // The loop to hold.
  add('tube',pipe([[.165,1.55,.082],[.118,1.62,.08],[.08,1.71,.074],[.066,1.775,.063],[.071,1.813,.036],[.076,1.823,0],[.071,1.813,-.036],[.066,1.775,-.063],[.08,1.71,-.074],[.118,1.62,-.08],[.165,1.55,-.082]],.0125,46,10))
  return k

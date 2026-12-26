@@ -6,7 +6,11 @@ import {startOpening} from './openclose.js'
 import {profile} from '../../engine/guests.js'
 import {CARS} from './track.js'
 export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='fair',faultRate=0,issueRate=0,day={},attendants=4,post,seed,practice=null,trains=4}={}){
+ const workshop=practice==='service'
+ if(workshop){hour=10.5;crowd=0;faultRate=issueRate=0;weather='fair';practice=null}
  const s=new JerseyDevil({role,faultRate,issueRate,testCycles,attendants,post,seed,running:trains})
+ s.servicePractice=workshop
+ s.date=day.date??new Date().toLocaleDateString('sv-SE')
  s.line=makeLine()
  s.line.random=()=>s.random()
  startDay([s],hour,crowd,weather,{...day,random:()=>s.random()})
@@ -25,7 +29,7 @@ export function newShift({role='operator',hour=11,testCycles=0,crowd=1,weather='
   s.run=s.liftOn=true
   if(crowd>0)for(const t of s.trains)if(!t.stored)for(let k=0;k<CARS;k++){
    const id=s.line.nextId++,p={id,party:++s.line.party,joined:0,...profile(id,s.line.party),v:0,d:0,sitT:9,state:t.id?'riding':'seated',rode:t.id>0}
-   s.prepareGuest(p);p.issue=null;if(p.oversize){p.oversize=false;p.stop=1}
+   s.prepareGuest(p,true)
    const x=t.seats[k];x.p=p;x.h=Math.max(.87,Math.floor(p.stop/.03)*.03);if(t.id)x.cycled=true
   }
  }

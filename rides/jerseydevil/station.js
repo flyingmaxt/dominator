@@ -112,10 +112,33 @@ export function buildStation(world,st,S){
   for(const z of [ramp.z0+.02,ramp.z1-.02]){beam(root,black,[ramp.x0,P-.24,z],[ramp.x1-1,.02,z],.24,.07);const n=6,pts=[];for(let i=0;i<=n;i++){const x=ramp.x0+(ramp.x1-ramp.x0)*i/n;pts.push([x,z,P*(1-i/n)])}rail(pts,coal,{post:1.65})}
   for(const x of [-5,-1.4,2.2,5.8]){const y=P*(1-(x-ramp.x0)/(ramp.x1-ramp.x0));for(const z of [ramp.z0+.15,ramp.z1-.15])beam(root,black,[x,0,z],[x,y-.3,z],.14,.14)}
  }
+ // A pair of conduits below the eaves, junction boxes and galvanized
+ // anchors. Batch all fixed parts with the rest of the shed.
+ const hardware=[],clips=[],duct=[],plates=[]
+ for(const z of columnZ){
+  const d=z>0?-1:1
+  for(const h of [3.11,3.18])duct.push(cy(.017,columns.at(-1)-columns[0],'x',.975,P+h,z+d*.182,10))
+  for(const x of columns){
+   const side=z+d*.178
+   plates.push(bx(.205,.26,.06,x,P+3.13,side))
+   hardware.push(bx(.19,.23,.014,x,P+3.13,side+.038*d))
+   for(const a of [-.072,.072])for(const h of [3.04,3.22])clips.push(cy(.007,.022,'z',x+a,P+h,side+.05*d,6))
+   for(const a of [-.08,.08])for(const h of [3.45,3.61])clips.push(cy(.016,.032,'z',x+a,P+h,z+d*.154,6))
+   duct.push(cy(.013,2.96,'y',x+.061,P+1.525,side,9))
+   for(const h of [.24,1.35,2.6])hardware.push(bx(.065,.023,.047,x+.061,P+h,side))
+  }
+ }
+ for(let x=rear+1.9;x<front;x+=2.98){
+  plates.push(box(x-.007,x+.007,P-.003,P+.001,south,edge.load-strip.load),box(x-.007,x+.007,P-.003,P+.001,ze+strip.unload,north))
+ }
+ add(hardware,railM);add(clips,zinc);add(duct,medium);add(plates,blackS)
  deckGear(root,S,{coal,silver,blackS,paintY,railM,add})
  batch(root)
- let spun=0
+ let spun=0,wet=0
  function update(s,dt=0){
+  wet+=((s.weatherHold?1:0)-wet)*(1-Math.exp(-dt*(s.weatherHold?.6:.03)))
+  slab.roughness=.88-.37*wet;slab.color.setScalar(1-.23*wet)
+  stripe.roughness=.6-.32*wet;stripe.color.setScalar(1-.12*wet)
   // Open for whoever goes through; the latch falls in behind them.
   for(const q of gates){const by=o=>Math.abs((o.y??P)-P)<.3&&Math.hypot(o.x-q.x,o.z-q.z)<1.1,near=by(s.op)||s.crews.some(by)||s.walkers.some(w=>(w.state==='evac'||w.state==='leave')&&by(w));q.open+=((near?1:0)-q.open)*Math.min(1,dt*6);q.g.rotation.y=q.shut+q.swing*q.open}
   if(s.desk.power&&s.hour>9){spun+=dt*3.2;fans.forEach((f,i)=>f.rotation.y=spun+i)}}

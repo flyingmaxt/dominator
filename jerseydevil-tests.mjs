@@ -387,6 +387,7 @@ for(const k of faultKinds.filter(k=>!k.crew)){
  const s=newShift({role:'staff',hour:13,...calm});run(s,60)
  assert(s.breakdown(k.id),k.id);assert(s.activeFaults.length);let key=false
  assert(run(s,300,s=>{key||=!s.desk.prosafe;return !s.activeFaults.length&&s.run&&s.stationOn}),k.id+' cleared: '+s.startBlock+s.inhibits);assert.equal(key,!!k.key,k.id+' key')
+ if(k.fix)assert(s.plant.log.some(l=>/cleared after [0-9]+ s/.test(l)),k.id+' logged with elapsed time')
  const n=s.dispatches;assert(run(s,240,s=>s.dispatches>n+1),k.id+' runs again: '+s.inhibits)
 }
 // ---- Evacuations, the one job of the release bar: maintenance gives up, Park
@@ -547,7 +548,6 @@ for(const [seed,crew] of [[3,4],[5,3],[9,2]]){
   const d=io.disagreements(s).map(q=>q.tag);assert(!d.some(q=>was.includes(q)),d+'');was=d})
  assert([...seen.values()].filter(q=>q[0]&&q[1]).length>150,'points that move '+[...seen.values()].filter(q=>q[0]&&q[1]).length)
 }
-console.log('Jersey Devil Coaster: all tests passed')
 // ---- The transfer table: dead straight and level from joint to joint and past
 // both, so it lies flush with the ride's track and with every storage lane.
 {
@@ -575,7 +575,7 @@ console.log('Jersey Devil Coaster: all tests passed')
 }
 for(const n of [1,2,3]){
  const s=newShift({role:'operator',hour:13,trains:n,...calm});assert.equal(s.inService.length,n);assert.equal(s.trains.filter(t=>t.stored).length,4-n);assert(new Set(s.trains.filter(t=>t.stored).map(t=>t.lane)).size===4-n)
- const o=newShift({role:'staff',practice:'opening',trains:n,seed:3});assert(run(o,2400,s=>s.opened&&s.dispatches>2),'opens with '+n);assert.equal(o.inService.length,n);assert.equal(o.trains.filter(t=>t.stored).length,4-n)
+ const o=newShift({role:'staff',hour:9.5,trains:n,seed:3});assert(!o.opened);assert(run(o,2400,s=>s.opened&&s.dispatches>2),'opens with '+n);assert.equal(o.inService.length,n);assert.equal(o.trains.filter(t=>t.stored).length,4-n)
 }
 // ---- Every lap bar that is pushed down clicks its way along the ratchet, also
 // on an empty seat, and ends in one thud.
@@ -675,3 +675,82 @@ for(const n of [1,2,3]){
  const s=newShift({role:'staff',hour:13,crowd:1.2,faultRate:0,issueRate:1,seed:11});let n=s.dispatches,at=null;const gaps=[];run(s,3600,s=>{if(s.dispatches!==n){n=s.dispatches;if(at!=null)gaps.push(s.time-at);at=s.time}})
  gaps.sort((a,b)=>a-b);assert(gaps.length>48&&gaps.at(-1)<200,'none hangs: '+gaps.at(-1));assert(gaps.at(-4)-gaps[4]>14,'they vary: '+[gaps[4],gaps.at(-4)])
 }
+// ---- Platform selections, boarding exclusions and the crew's hand signals.
+{
+ const {syncDetail,hmiHit}=await import('./rides/jerseydevil/hmi.js')
+ const s=newShift({hour:12,seed:8,issueRate:4}),v={page:1},t=syncDetail(s,v)
+ assert(s.trains.every(t=>t.seats.every(x=>x.p.heightIn>=48&&!x.p.issue)))
+ assert.equal(hmiHit(700/800,323/500,v),null)
+ const other=s.trains[1];other.phase='station';syncDetail(s,v)
+ assert.equal(hmiHit(700/800,323/500,v).kind,'train')
+ v.seat=4;assert.equal(syncDetail(s,v,true),other);assert.equal(v.seat,null)
+ v.seat=7;t.phase='launch';assert.equal(syncDetail(s,v),other);assert.equal(v.seat,7)
+ other.visit=1;syncDetail(s,v);assert.equal(v.seat,null)
+ v.seat=3;s.turn('power',false);syncDetail(s,v);assert.equal(v.seat,null)
+}
+{
+ const s=newShift({hour:12,...calm})
+ s.screenSeat(0,1,'release');Object.assign(s.crews[0],{signal:'fist',rowTrain:0,row:0})
+ assert(s.screenSeat(0,1,'lock'));assert(s.conduct.some(q=>q.code==='lockNoSignal'))
+ assert.equal(s.crews[0].signal,'fist')
+ s.time=100;Object.assign(s.trains[0],{phase:'course',crestAt:93});Object.assign(s.trains[3],{phase:'block',crestAt:65})
+ assert.equal(s.timedTrain.id,3);assert.equal(s.courseTime,35)
+ s.alarm('FIRST TRIP');s.alarm('SECOND TRIP');assert(s.acknowledge('SECOND TRIP'))
+ assert.deepEqual(s.alarms,['FIRST TRIP']);assert.equal(s.alarmLog[0].ack,100)
+ assert(s.alarmLog[1].first);assert(!s.alarmLog[0].first)
+}
+{
+ const s=newShift({hour:13,...calm,crowd:1.4}),{proven}=await import('./rides/jerseydevil/guests.js')
+ let selected
+ s.press('stationStart')
+ assert(run(s,240,s=>{
+  if(s.ackLamp==='flash'){s.press('opAck');s.release('opAck')}
+  if(!selected&&s.nextSeat){
+   const q=selected=s.nextSeat;s.turn('bypass',true)
+   q.x.for=123;assert(!s.screenSeat(q.t.id,q.k,'bypass'));q.x.for=null
+   assert(s.screenSeat(q.t.id,q.k,'bypass'));assert.notEqual(s.nextSeat?.x,q.x)
+   assert(!proven({...q.x,p:{}}))
+  }
+  if(selected){assert.equal(selected.x.p,null);assert.equal(selected.x.for,null);return selected.t.phase==='launch'}
+ }),'bypassed car leaves empty')
+}
+// ---- Load, wheel temperature, air, wear and interrupted work.
+{
+ const {newPlant,coast,trim,assign,workBlock}=await import('./rides/jerseydevil/machinery.js')
+ const s=newShift({practice:'service',...calm}),t=s.trains[0]
+ const train={...t,s:145,v:18,wheelC:34}
+ const warm=coast(s,train),empty=train.mass
+ train.wheelC=12;assert(coast(s,train)<warm)
+ train.seats=train.seats.map(x=>({...x,p:{kg:82}}));coast(s,train);assert.equal(train.mass,empty+12*82)
+ const low={...train};trim(s,train,10,3,.1);trim({airBase:91},low,10,3,.1);assert(low.v>train.v&&low.v<18)
+ assert(!assign(s,'drive',true));s.turn('prosafe',false);lockOut(s)
+ assert.equal(workBlock(s),null)
+ const u=s.plant.units.chain;u.wear=.81;assert(assign(s,'chain',true));assert(!assign(s,'air',false))
+ run(s,30);lockOut(s,false);run(s,.2);assert.equal(s.plant.job,null);assert.equal(u.wear,.81)
+ lockOut(s);assert(assign(s,'chain',false));run(s,46);assert.equal(u.wear,.81);assert.match(s.plant.log[0],/inspection.*replacement advised/);assert(u.checked);assert.equal(u.since,0)
+ assert(assign(s,'chain',true));run(s,181);assert.equal(u.wear,0)
+ const p=newPlant(JSON.parse(JSON.stringify(s.plant)));assert.equal(p.job,null);assert.equal(p.units.chain.checked,u.checked);assert.match(p.log[0],/replaced/)
+ assert(Object.values(p.units).every(u=>Number.isFinite(u.wear)))
+}
+// ---- The marked spot, changing posts and preservation across shifts.
+{
+ const s=newShift({role:'attendant',post:'unloadCheck',...calm})
+ const c=s.crews[s.playerCrew],q=station.box
+ Object.assign(c,{x:q.x,z:q.z-.17})
+ assert(!s.attendantAction('box','enable'),'outside the painted square')
+ Object.assign(c,q.spot);assert(s.attendantAction('box','enable'))
+ assert(s.reliefBlock);s.letGo(c);assert.equal(s.reliefBlock,null)
+ s.handover('attendant','grouper');assert.equal(s.crews[s.playerCrew].post,'grouper')
+ s.handover('operator');assert.equal(s.playerCrew,-1)
+ const {savePlant,loadPlant}=await import('./rides/jerseydevil/service.js')
+ const orig=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),store=new Map()
+ try{
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}})
+  loadPlant(s,true);s.plant.units.drive.wear=.6;savePlant(s)
+  const practice=newShift({practice:'service',...calm});loadPlant(practice,false);savePlant(practice,true)
+  assert.equal(practice.plant.units.drive.wear,0)
+  loadPlant(practice,true);assert.equal(practice.plant.units.drive.wear,.6)
+  assert(!practice.plant.job&&!practice.run&&practice.servicePractice)
+ }finally{if(orig)Object.defineProperty(globalThis,'localStorage',orig);else delete globalThis.localStorage}
+}
+console.log('Jersey Devil Coaster: all tests passed')

@@ -2,18 +2,18 @@
 // player's videos (the times are in REALISM.md), placed where each comes
 // from, quieter with distance from the camera and panned to its side.
 //
-// Loops: the station with the people in it, the train on the chain, the train
+// Loops: optional synthesized station ambience, the train on the chain, the train
 // at speed from the front seat, the turn into the station. One-shots: over the
 // top and down the drop from the ground, a train passing, a hill, the block
 // brake and the brakes at the end, a train rolling in. The first drop from the
-// seat too. What the videos do not have is synthesized: the station's beeper
+// seat too. Optional effects (muted by default): the station's beeper
 // and the lift's horn (horns.js), and below buttons, keys, the panel's buzzer, the contacts letting a
 // lap bar's ratchet go, the crew's hands on a bar, the tires' motors, the chain
 // when no train is on it, the transfer table. The ratchet's teeth as the crew
 // brings a bar down are real (ratchet.js).
 import {toSpeakers} from '../../engine/limiter.js'
 import {bay,at,carS,crestS,chainStart,onTable,speeds,P,CARS} from './track.js'
-import {station,seatX} from './platform.js'
+import {station,seatX,inBooth} from './platform.js'
 import {beeper,beepWave,hornWave} from './horns.js'
 import {clickKinds,pieces} from './ratchet.js'
 import {points as lockPoints} from './lockout.js'
@@ -35,6 +35,7 @@ const clips={room,lift,roar,turn,rush,drop,pass,hop,block,brakes,home,ratchet}
 const looped={room:.7,lift:.6,roar:.9,turn:.6}
 
 export function soundscape(){
+ let natural=true,filter,reflection,effects
  let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,pump=null,fan=null,thumpAt=0,done={},beeps=-1
  const ticks=new Map()
  const loops={},buffers={},playing=new Set()
@@ -44,6 +45,13 @@ export function soundscape(){
   ctx=new AC();master=ctx.createGain();master.gain.value=volume
   // Several clips at once stay clear of clipping.
   toSpeakers(ctx,master)
+  // The booth window cuts the top end. Early roof reflections use only
+  // recorded material. Keep optional synthesized cues on an independent bus.
+  filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=20000;filter.Q.value=-3;filter.connect(master)
+  effects=ctx.createGain();effects.gain.value=0;effects.connect(master)
+  reflection=ctx.createGain();reflection.gain.value=0;reflection.connect(master)
+  const echo=ctx.createDelay(.1);echo.delayTime.value=.036;filter.connect(echo);echo.connect(reflection)
+
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
   const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
   for(const [name,url] of Object.entries(clips)){
@@ -52,20 +60,20 @@ export function soundscape(){
   }
   for(const [name,wave] of [['beep',beepWave],['horn',hornWave]]){const a=wave(ctx.sampleRate);buffers[name]=ctx.createBuffer(1,a.length,ctx.sampleRate);buffers[name].copyToChannel(a,0)}
   // Drive tires: gear motors under the platform and along the brakes.
-  {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
+  {const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),h=ctx.createGain();o.type='sawtooth';o2.type='triangle';f.type='lowpass';f.frequency.value=620;h.gain.value=.4;motor={...out(effects),o,o2};o.connect(f);o2.connect(h).connect(f);f.connect(motor.g);o.start();o2.start()}
   // The chain in its trough while nothing hangs on it.
-  {const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),l=ctx.createOscillator(),lg=ctx.createGain(),am=ctx.createGain();n.buffer=noise;n.loop=true;f.type='bandpass';f.Q.value=1.6;f.frequency.value=1500;am.gain.value=.5;l.type='sine';lg.gain.value=.45;l.connect(lg).connect(am.gain);chain={...out(),f,l};n.connect(f).connect(am).connect(chain.g);n.start();l.start()}
+  {const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),l=ctx.createOscillator(),lg=ctx.createGain(),am=ctx.createGain();n.buffer=noise;n.loop=true;f.type='bandpass';f.Q.value=1.6;f.frequency.value=1500;am.gain.value=.5;l.type='sine';lg.gain.value=.45;l.connect(lg).connect(am.gain);chain={...out(effects),f,l};n.connect(f).connect(am).connect(chain.g);n.start();l.start()}
   // The power room: the compressor's motor, and the drives' fans.
-  {const o=ctx.createOscillator(),q=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=59;q.type='lowpass';q.frequency.value=260;pump=out();o.connect(q).connect(pump.g);o.start()
-   const n=ctx.createBufferSource(),w=ctx.createBiquadFilter();n.buffer=noise;n.loop=true;w.type='bandpass';w.frequency.value=620;w.Q.value=.6;fan=out();n.connect(w).connect(fan.g);n.start()}
+  {const o=ctx.createOscillator(),q=ctx.createBiquadFilter();o.type='sawtooth';o.frequency.value=59;q.type='lowpass';q.frequency.value=260;pump=out(effects);o.connect(q).connect(pump.g);o.start()
+   const n=ctx.createBufferSource(),w=ctx.createBiquadFilter();n.buffer=noise;n.loop=true;w.type='bandpass';w.frequency.value=620;w.Q.value=.6;fan=out(effects);n.connect(w).connect(fan.g);n.start()}
  }
  // One piece of a recording as a sample of its own.
  function cut(buf,from,long){
   const sr=buf.sampleRate,b=ctx.createBuffer(1,Math.round(long*sr),sr);b.copyToChannel(buf.getChannelData(0).subarray(Math.round(from*sr),Math.round(from*sr)+b.length),0);return b
  }
- function out(){
+ function out(dest=filter){
   const g=ctx.createGain(),p=ctx.createStereoPanner?.();g.gain.value=0
-  if(p)g.connect(p).connect(master);else g.connect(master)
+  if(p)g.connect(p).connect(dest);else g.connect(dest)
   return {g,p}
  }
  // The clip's end is faded over its start, so it repeats without a seam.
@@ -77,7 +85,7 @@ export function soundscape(){
   for(let i=0;i<n;i++){b[i]=a[i0+i];if(i<m){const k=i/m*Math.PI/2;b[i]=a[i0+i]*Math.sin(k)+a[i0+n+i]*Math.cos(k)}}
   return o
  }
- function addLoop(name,buf){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;const o=out();src.connect(o.g);src.start(0,Math.random()*buf.duration);loops[name]={...o,src}}
+ function addLoop(name,buf){const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;const o=out(name==='room'?effects:filter);src.connect(o.g);src.start(0,Math.random()*buf.duration);loops[name]={...o,src}}
  const ease=(param,v,tc=.08)=>param.setTargetAtTime(v,ctx.currentTime,tc)
  // How loud a source at a point sounds from the camera, and from which side.
  function near(q,ref=10){if(!cam)return .5;const p=cam.position,d=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);return 1/(1+(d/ref)**2)}
@@ -92,7 +100,7 @@ export function soundscape(){
   const buf=buffers[name];if(!buf||offset>=buf.duration)return
   for(const c of playing)if(c.key===key)stop(c)
   const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate
-  const o=out(),c={...o,src,key,vol,ref,where:typeof where==='function'?where:()=>where}
+  const o=out(name==='beep'||name==='horn'?effects:filter),c={...o,src,key,vol,ref,where:typeof where==='function'?where:()=>where}
   const q=c.where();o.g.gain.value=vol*near(q,ref);if(o.p)o.p.pan.value=side(q)
   src.connect(o.g);src.onended=()=>playing.delete(c);src.start(ctx.currentTime,offset);playing.add(c)
  }
@@ -104,15 +112,17 @@ export function soundscape(){
  }
  function stop(c,tc=.05){if(!playing.delete(c))return;c.g.gain.cancelScheduledValues(ctx.currentTime);ease(c.g.gain,0,tc);c.src.stop(ctx.currentTime+tc*5)}
  function burst({freq=1200,q=1.2,dur=.25,vol=.4,type='bandpass',attack=.004,at=0}){
+  if(natural)return
   const when=ctx.currentTime+at,src=ctx.createBufferSource();src.buffer=noise
   const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+attack);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
-  src.connect(f).connect(g).connect(master);src.start(when,Math.random()*1.5,dur+.05)
+  src.connect(f).connect(g).connect(effects);src.start(when,Math.random()*1.5,dur+.05)
  }
  function tone({freq=440,dur=.2,vol=.2,type='sine',at=0}){
+  if(natural)return
   const when=ctx.currentTime+at,o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,when)
   const g=ctx.createGain();g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.006);g.gain.exponentialRampToValueAtTime(.0001,when+dur)
-  o.connect(g).connect(master);o.start(when);o.stop(when+dur+.05)
+  o.connect(g).connect(effects);o.start(when);o.stop(when+dur+.05)
  }
  const deck={x:0,y:P+1,z:0},desk={x:station.console.x,y:P+1.1,z:station.console.z+.4},speaker={x:0,y:P+3.4,z:2.6},roomAt={x:(plant.x0+plant.x1)/2,y:1.2,z:plant.z1-.7}
  // The beeper hangs in the roof by the booth, the horn on the lift's first column.
@@ -121,7 +131,7 @@ export function soundscape(){
  // Where a train is heard from: its car nearest the camera.
  const follow=t=>()=>{
   let best=null,d=1e9
-  for(let i=0;i<CARS;i+=3){const q=point(carS(t.s)[i]),e=cam?Math.hypot(q.x-cam.position.x,q.y-cam.position.y,q.z-cam.position.z):0;if(e<d){d=e;best=q}}
+  for(const pos of carS(t.s)){const q=point(pos),e=cam?Math.hypot(q.x-cam.position.x,q.y-cam.position.y,q.z-cam.position.z):0;if(e<d){d=e;best=q}}
   return best
  }
  const air=(v,at=0)=>{burst({freq:3600,q:.5,dur:.4,attack:.008,vol:.45*v,at});burst({freq:300,q:1,dur:.09,vol:.28*v,at})}
@@ -182,13 +192,19 @@ export function soundscape(){
  }
  return {
   start,
-  update(s,{quiet,camera,events=[],volume:vol=.7}={}){
+  update(s,{quiet,camera,events=[],volume:vol=.7,recordedOnly=true}={}){
    if(!ctx)return
+   natural=recordedOnly;effects.gain.value=natural?0:1
+   const pos=camera?.position,booth=pos&&inBooth(pos.x,pos.z)&&pos.y>P
+   const roof=pos&&pos.x>station.rear&&pos.x<station.front&&pos.y>P&&pos.y<P+4&&Math.abs(pos.z)<5
+   ease(filter.frequency,booth?4800:19000,.12)
+   ease(reflection.gain,roof?(booth?.045:.095):0,.12)
    volume=vol;cam=camera;ease(master.gain,quiet?0:volume,.03)
    if(sim!==s||quiet)for(const c of playing)stop(c)
+   if(sim!==s){done={};ticks.clear();beeps=-1}
    sim=s;if(quiet)return
    for(const c of playing){const q=c.where();ease(c.g.gain,c.vol*near(q,c.ref),.05);if(c.p)ease(c.p.pan,side(q),.05)}
-   loop('room',.8*near({x:0,y:P+1.5,z:0},14)+.04,{x:0,y:P+2,z:-4})
+   loop('room',(.32+.48*Math.min(1,(s.line?.people.length??0)/55))*near({x:0,y:P+1.5,z:0},14)+.04,{x:0,y:P+2,z:-4})
    // On the chain, from the hook to over the top.
    const up=s.trains.find(t=>t.phase==='lift'&&t.v>.05),uq=up&&follow(up)()
    loop('lift',up?1.5*near(uq,15)*Math.min(1,up.v/1.6):0,uq,up?.7+.3*Math.min(1.1,up.v/speeds.lift):1)
@@ -201,10 +217,10 @@ export function soundscape(){
     const f=t.s+carS(0)[0]
     if(once(t,'drop',t.phase==='course'&&f>crestS+9&&f<crestS+40))play(riding===t?'rush':'drop',1.8,follow(t),{ref:32,offset:riding===t?1.2:0,key:'drop'+t.id})
     if(riding!==t){
-     if(once(t,'dive',t.phase==='course'&&f>168&&f<190))play('pass',1.7,follow(t),{ref:28})
-     if(once(t,'stall',t.phase==='course'&&f>352&&f<374))play('hop',1.7,follow(t),{ref:28})
-     if(once(t,'roll',t.phase==='course'&&f>528&&f<548))play('pass',1.5,follow(t),{ref:26})
-     if(once(t,'hills',t.phase==='course2'&&f>718&&f<740))play('hop',1.7,follow(t),{ref:28})
+     if(once(t,'dive',t.phase==='course'&&f>168&&f<190))play('pass',1.7,follow(t),{ref:28,key:'pass'+t.id})
+     if(once(t,'stall',t.phase==='course'&&f>352&&f<374))play('hop',1.7,follow(t),{ref:28,key:'pass'+t.id})
+     if(once(t,'roll',t.phase==='course'&&f>528&&f<548))play('pass',1.5,follow(t),{ref:26,key:'pass'+t.id})
+     if(once(t,'hills',t.phase==='course2'&&f>718&&f<740))play('hop',1.7,follow(t),{ref:28,key:'pass'+t.id})
     }
     if(once(t,'block',t.phase==='block'&&t.v>speeds.blockOut+.8))play('block',1.4,follow(t),{ref:17})
     if(once(t,'brakes',t.phase==='brakes'&&t.v>4))play('brakes',1.5,follow(t),{ref:17})

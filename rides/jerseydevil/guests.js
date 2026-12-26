@@ -24,7 +24,7 @@ import {delays} from './delays.js'
 export const edge={rear:-14.7,front:16.1}
 
 export const verify=.84,emptyStop=1.135
-export const proven=x=>x.bypass||x.sensed&&x.cycled
+export const proven=x=>x.bypass?!x.p:x.sensed&&x.cycled
 export const heightLimits={min:48}            // in; as published
 const inch=.0254
 const trait=(id,k)=>{const a=Math.sin((id+31)*53.17+k*91.33)*18743;return a-Math.floor(a)}
@@ -70,8 +70,9 @@ export const seatName=k=>'Car '+(k+1)
 const sideName=c=>c.side?'Unload':'Load'
 
 export const guestMethods={
- prepareGuest(w){
+ prepareGuest(w,screened=false){
   w.issue=drawIssue(()=>this.random(),this.issueRate)
+  if(screened)w.issue=null
   const kind=w.issue?.kind
   if(kind==='short')w.heightIn=44+Math.floor(this.random()*4)
   else if(w.heightIn<48)w.heightIn=48

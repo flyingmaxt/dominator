@@ -384,6 +384,13 @@ Guests of every size, guest issues, faults, storms, the microphone (**P**), the 
 
 Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil Coaster is Rocky Mountain Construction's single-rail Raptor at Six Flags Great Adventure (2021): 3,000 ft of track, 130 ft high, an 87 degree drop, 58 mph, three inversions. Four trains of twelve cars run on it, one rider in each car, and they are unloaded and loaded while they roll through the station. **Seat POV** and **Follow** ride along.
 
+### New controls and practice
+
+- **Settings → Shift relief** requests a different post during free play. Finish the current check or dispatch while you wait. Select the same menu to cancel. **B** walks an unload attendant to the marked square for ENABLE.
+- **Touchscreen → Menu → Status** opens the I/O monitor and train times. **Alarms** opens the event history. Tap ACK beside one event to acknowledge it. The blue physical ACKNOWLEDGE button handles the whole list.
+- **Practice → Service · empty station** starts an empty morning. Choose the booth operator and follow the isolation prompts. Open **Service** to inspect an assembly for 45 simulated seconds or replace it in three simulated minutes. The work runs while the game is unpaused. A **Temporary shift** starts clean and leaves your saved equipment unchanged.
+- **Settings → Recorded ride audio only** starts enabled. The simulator leaves unrecorded cues silent. Turn it off to enable the optional synthesized sounds.
+
 ### Posts
 
 - **Operator.** The booth stands on the load side; its door is at the front end, off the platform. OPERATOR ACKNOWLEDGE (**Space**, when it flashes), STATION START (**F**) and STOP (**Q**), LIFT START (**L**) and STOP (**K**), RIDE START (**I**) and STOP (**X**), EMERGENCY STOP (**Backspace** or **Esc**) and its RESET (**T**), ACKNOWLEDGE (**N**), the RIDE MODE key (**M**), BYPASS MODE (**B**), OPERATOR ENABLE (**E**), CONTROL POWER (**O**), the PROSAFE KEY (**J**, turns between OFF and ON), the LOCKOUT (**U**; its hasp and padlock hang on the wall behind you, **R** or a click does one step after another) and the touchscreen (keys **1** to **7**, or touch). **WASD** or the arrows walk you around, **G** returns to the panel.

@@ -81,9 +81,15 @@ function bodyKit(last){
  two('fold',sheet([kb,fb,ft,kt]));two('red',sheet([kt,ft,inn,back]));two('red',sheet([ft,fb,gb,gi,inn]))
  two('hole',sheet([[.4,.078,.527],[.425,.084,.508],[.432,.099,.5],[.41,.1,.516]],.008))
  {const n=V(...gb).sub(V(...fb)).cross(V(...gi).sub(V(...fb))).normalize();if(n.z<0)n.negate();for(const [a,b] of [[.2,.26],[.2,.62],[.3,.9],[.52,.92]]){const p=V(...fb).lerp(V(...gb),a).lerp(V(...ft).lerp(V(...inn),mix(a,.75,.3)).lerp(V(...gi),a*.6),b);two('bolt',bolt(p.x+n.x*.006,p.y+n.y*.006,p.z+n.z*.006,n.x,n.y,n.z))}}
+ // Bare edges on the fold, the anti-slip plate and its countersunk screws.
+ two('rubbed',pipe([[.12,.173,.533],[.26,.084,.533],[.402,-.016,.533]],.0024,6,6))
+ for(const x of [.422,.75])for(const z of [.365,.518])two('bolt',rod(.006,.004,'y',x,-.006,z,8))
  // The plate for the foot, its edges turned up a finger's width.
  two('red',box(.375,.01,.2,.592,-.012,.44));two('fold',box(.375,.03,.006,.592,-.004,.538));two('fold',box(.006,.03,.2,.778,-.004,.44))
- for(let i=0;i<6;i++)two('iron',box(.022,.004,.15,.452+i*.052,-.005,.435))
+ for(let i=0;i<6;i++){
+  two('tread',box(.022,.004,.15,.452+i*.052,-.005,.435))
+  two('rubbed',box(.002,.001,.113,.445+i*.052,-.0029,.435))
+ }
  two('red',sheet([[.53,-.012,.342],[.778,-.012,.342],[.764,.19,.336],[.545,.168,.342]]))
  // ---- Inside: the floor under the saddle, the black frame down to the
  // carrier, the bar to the next one.
@@ -91,7 +97,10 @@ function bodyKit(last){
  add('iron',loft([[-.13,.05,.3,.27],[.02,-.01,.33,.29],[.2,-.05,.26,.27],[.34,-.05,.17,.24]].map(([x,b,t,w])=>[[t,-w],[t,w],[b,w*.72],[b,-w*.72]].map(([y,z])=>[x,y,z]))))
  add('iron',loft([[-.16,-.12,.0,.1],[.3,-.13,-.02,.085],[.8,-.13,-.04,.06],[1.12,-.12,-.045,.05]].map(([x,b,t,w])=>chaikin([[t,-w],[t,w],[b,w],[b,-w]],1).map(([y,z])=>[x,y,z]))))
  add('iron',rod(.034,.15,'z',1.2,-.09,0,16));add('plate',rod(.017,.19,'z',1.2,-.09,0,10));add('iron',box(.12,.05,.05,1.14,-.085,0))
- add('iron',box(.11,.1,.2,-.03,-.03,0));two('copper',box(.09,.055,.012,.02,.06,.262));two('iron',box(.13,.09,.03,.02,.06,.245))
+ add('iron',box(.11,.1,.2,-.03,-.03,0));two('copper',box(.09,.055,.012,.02,.06,.262))
+ two('tube',pipe([[.02,.056,.246],[.12,.032,.247],[.157,.072,.244],[.15,.17,.24],[.125,.202,.3]],.008,12,7))
+ for(const x of [-.011,.05])two('bolt',rod(.006,.005,'z',x,.06,.269,6))
+ two('iron',box(.13,.09,.03,.02,.06,.245))
  // Air bags of the brake shoes and the hook for the chain, under the spine.
  add('iron',box(.09,.09,.03,.33,-.17,0));add('rubbed',crisp(cut([[.29,-.2],[.38,-.2],[.4,-.27],[.375,-.29],[.35,-.25],[.3,-.24]],-.013,.013)))
  if(last)add('iron',box(.02,.14,.24,-.215,.0,0))
@@ -122,14 +131,14 @@ export function makeTrains({world,canvasTex}){
   local[1].push({c,r:guide.r,dir:s,m:new T.Matrix4().makeRotationX(-pi/2).setPosition(x0+e*guide.x,guide.y,s*guideZ),q:V(guide.r,guide.r,guide.w)})}
  // ---- The straps of a train: ribbons in one mesh, taut from the headrest
  // over the shoulders to the bar, the first hand's breadth in a stiff sleeve.
- const N=20,ring=4,per=(N+1)*ring,strapM=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.02}),reach=new T.Sphere(V(),12)
+ const N=26,ring=8,per=(N+1)*ring,strapM=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.02}),reach=new T.Sphere(V(),12)
  function strapG(){
   const g=new T.BufferGeometry(),n=CARS*2*per,idx=[],col=[]
   for(const a of ['position','normal'])g.setAttribute(a,new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage))
-  for(let q=0;q<CARS*2;q++)for(let i=0;i<=N;i++){for(let j=0;j<ring;j++){const v=i<6?.022:.012;col.push(v,v,v*1.1)}if(i<N)for(let j=0;j<ring;j++){const a=q*per+i*ring+j,b=q*per+i*ring+(j+1)%ring;idx.push(a,b,a+ring,b,b+ring,a+ring)}}
+  for(let q=0;q<CARS*2;q++)for(let i=0;i<=N;i++){for(let j=0;j<ring;j++){const v=i<6?.03:j===1||j===4?.056:j===2||j===3?.016:.024;col.push(v,v,v*1.1)}if(i<N)for(let j=0;j<ring;j++){const a=q*per+i*ring+j,b=q*per+i*ring+(j+1)%ring;idx.push(a,b,a+ring,b,b+ring,a+ring)}}
   g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.boundingSphere=reach;return g
  }
- const corner=[[-1,1],[1,1],[1,-1],[-1,-1]],P=V(),Q=V(),tan=V(),nrm=V(),sideV=V(),half=seatM.clone()
+ const corner=[[-1,.7],[-.9,1],[-.82,1],[.82,1],[.9,1],[1,.7],[1,-1],[-1,-1]],P=V(),Q=V(),tan=V(),nrm=V(),sideV=V(),half=seatM.clone()
  // Both straps of a seat for a turn of its bar, in the car's axes.
  function layStraps(pos,nor,turn,trunk){
   const c=Math.cos(turn),s=Math.sin(turn);let v=0

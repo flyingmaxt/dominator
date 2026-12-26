@@ -471,6 +471,8 @@ Synthesized: buttons, buzzer and alarm, the loading gates' magnets, the harnesse
 - **Crew.** Two attendants on each side, half a side each; with two, one a side. The Six Flags hand signals are the player's. Blue shirts and khaki shorts are assumed.
 - **Guests.** The switchbacks behind the station, the arch's exact place, the plaza's sails and parasols, the stairs out and the fences' exact runs are estimates.
 - **Trouble.** Kinds, rates and repair times are game values.
+- **Running model.** A reference load of 70 kg per rider and an assumed tare of 340 kg per car preserve the video fit near full load. The slope calculation weights each car separately. Wind uses an assumed fixed direction and 26% exposure. Rolling resistance changes with wheel temperature and weather holds. Normal trim force builds with a 0.13 s time constant and varies with pressure and load. The model retains separate stop envelopes and a minimum rolling speed on the free-running sections. It cannot predict a real stall or rollback.
+- **Service and diagnostics.** Wear, load current, temperature, inspection and replacement intervals, shift relief rules and the new touchscreen pages are reconstructions for gameplay. The I/O display reads the same logical rack points as the cabinets. The yellow-square reach limit represents where the attendant stands. There is no evidence of a floor switch. The small hardware details, deck joints, rain response and chain vibration are visual approximations.
 
 ### Sounds
 
@@ -490,13 +492,13 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 
 **Sources.** The player chose the ride and supplied three videos: the front seat of a whole lap and the ride from outside with trains being loaded, both in 4K, and the back seat ("Jersey Devil back seat on-ride 4K POV 60fps" by CoasterForce, ID `OU5xFYVpNnM`), plus a photograph of the touchscreen of Stunt Pilot, a sister ride. The operator's panel is after a public still of Six Flags' own construction video, episode 8, in Theme Park Review's [Control Panel Enthusiast Thread](https://themeparkreview.com/forum/topic/36235-the-control-panel-enthusiast-thread/page/15/). The track's plan comes from New Jersey's public aerial photographs of April 2020 and 2025. Published figures: [Coasterpedia](https://coasterpedia.net/wiki/Jersey_Devil_Coaster), [RCDB](https://rcdb.com/17658.htm).
 
-**What the player said counts as fact:** four storage bays; the lift is dead straight; a manual release bar and no electric pack, used for evacuations only; every restraint's ratchet lets go by itself as it crosses into the station, and the crew locks the bars by hand; the unload panel is on the steel column one back from the booth, by the white deck box, from top to bottom E-STOP, STATION STOP and the green dispatch ENABLE, with a yellow square on the floor under it for whoever holds the button; its two red buttons flash all the time, the green one when the train is ready; the dispatch can be given early and has to be held until the train engages the lift; the unload side's ENABLE is held as well, and letting go of either drops the dispatch; without it, or with a restraint not right, the train stops at the end of the station and waits; several trains can be in the station at once; the panels along the ride have chrome enclosures and 800T hardware; the station has few drive tires; the lift chain idles slowly while the lift is empty and speeds up only for a dispatch.
+**What the player said counts as fact:** four storage bays; the lift is dead straight; a manual release bar and no electric pack, used for evacuations only; every restraint's ratchet lets go by itself as it crosses into the station, and the crew locks the bars by hand; the unload panel is on the steel column one back from the booth, by the white deck box, from top to bottom E-STOP, STATION STOP and the green dispatch ENABLE, with a yellow square on the floor under it for whoever holds the button; its two red buttons flash all the time, the green one when the train is ready; the unload side holds ENABLE until the booth acknowledges that train, then both may release their buttons and the authorization stays with the train as described below; without it, or with a restraint not right, the train stops at the end of the station and waits; several trains can be in the station at once; the panels along the ride have chrome enclosures and 800T hardware; the station has few drive tires; the lift chain idles slowly while the lift is empty and speeds up only for a dispatch.
 
 ### Published figures
 
 | | Published | Here |
 | --- | --- | --- |
-| Length | 3,000 ft | 2,957 ft |
+| Length | 3,000 ft | 2,961 ft |
 | Height | 130 ft | 127 ft, top of the rail over the ground |
 | Drop | 87 degrees | 87 degrees |
 | Top speed | 58 mph | 57 mph |
@@ -541,6 +543,8 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 - **Out of sight.** The wheel carriers' castings, the rail's depth, the load side of the cars (drawn as the mirror image of the other), the lift's motor, what is under the deck and inside the maintenance building.
 - **Around it.** Heights of buildings, the queue's exact run and everything more than 60 m from the ride.
 - **Trouble.** Kinds, rates and repair times are game values.
+- **Running model.** A reference load of 70 kg per rider and an assumed tare of 340 kg per car preserve the video fit near full load. The slope calculation weights each car separately. Wind uses an assumed fixed direction and 26% exposure. Rolling resistance changes with wheel temperature and weather holds. Normal trim force builds with a 0.13 s time constant and varies with pressure and load. The model retains separate stop envelopes and a minimum rolling speed on the free-running sections. It cannot predict a real stall or rollback.
+- **Service and diagnostics.** Wear, load current, temperature, inspection and replacement intervals, shift relief rules and the new touchscreen pages are reconstructions for gameplay. The I/O display reads the same logical rack points as the cabinets. The yellow-square reach limit represents where the attendant stands. There is no evidence of a floor switch. The small hardware details, deck joints, rain response and chain vibration are visual approximations.
 
 ### Sounds
 
@@ -555,7 +559,7 @@ Ten clips are cut from the player's videos and made mono. They remain the proper
 | Final brakes | 94.0–99.6 | | |
 | Turn into the station (loop) | 101.6–106.2 | | |
 
-The station's room tone is noise shaped after the quiet moments of the outside video (118 to 151 s), without anybody talking in it; the clip of a train rolling in has the voices taken out. Buttons, keys, the beeper and the lift's horn (`horns.js`), the hands on a bar, the drive tires' motors, the empty chain and the transfer table are synthesized.
+Recorded-only mode uses the existing ride clips and ratchet samples with distance, stereo placement, booth filtering and short reflections under the roof. It leaves missing cues silent. Optional effects restore the following sounds. The station's room tone is noise shaped after the quiet moments of the outside video (118 to 151 s), without anybody talking in it; the clip of a train rolling in has the voices taken out. Buttons, keys, the beeper and the lift's horn (`horns.js`), the hands on a bar, the drive tires' motors, the empty chain and the transfer table are synthesized.
 
 **The lap bars' ratchet** is the real one (`audio/ratchet.wav`, `ratchet.js`), from the 360 degree video the player sent: nine single clicks as a lap bar is pushed down, at 13.07 to 13.34 s, and the last knock at 13.47 s. The background (voices, music, the station's rumble) was measured right before them and taken out of each click. The game plays one of the nine for each tooth, no closer than 36 ms, then the knock of the bar at rest, at the seat it comes from, on empty seats too.
 
