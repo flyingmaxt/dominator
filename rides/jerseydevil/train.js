@@ -103,6 +103,12 @@ function bodyKit(last){
  two('iron',box(.13,.09,.03,.02,.06,.245))
  // Air bags of the brake shoes and the hook for the chain, under the spine.
  add('iron',box(.09,.09,.03,.33,-.17,0));add('rubbed',crisp(cut([[.29,-.2],[.38,-.2],[.4,-.27],[.375,-.29],[.35,-.25],[.3,-.24]],-.013,.013)))
+ // The two dogs for the rack of the lift behind it, the plate the brakes in
+ // the rail take hold of, the flag for the switches, the cable round the joint.
+ add('iron',box(.09,.05,.17,.53,-.145,0));add('plate',rod(.008,.19,'z',.53,-.16,0,10));for(const z of [.05,-.05])add('rubbed',crisp(cut([[.5,-.15],[.55,-.15],[.565,-.2],[.62,-.245],[.6,-.262],[.53,-.225]],z-.008,z+.008)))
+ for(const x of [.7,1.0])add('iron',box(.035,.05,.06,x,-.145,0));add('plate',box(.42,.012,.1,.85,-.175,0));for(const x of [.7,1.0])two('bolt',bolt(x,-.183,.032,0,-1,0))
+ two('iron',box(.03,.03,.12,.72,-.135,.09));two('plate',box(.09,.09,.006,.72,-.165,.152));two('bolt',rod(.006,.006,'z',.72,-.14,.158,6))
+ two('rubbed',pipe([[1.08,-.085,.05],[1.12,-.14,.075],[1.2,-.16,.08],[1.28,-.14,.075],[1.32,-.09,.05]],.006,14,6))
  if(last)add('iron',box(.02,.14,.24,-.215,.0,0))
  return k
 }
@@ -178,14 +184,16 @@ export function makeTrains({world,canvasTex}){
   }
   let was=null;const n3=new T.Matrix3()
   const move=(src,dst,k,at,n,w)=>{const e=rel[k].elements;for(let i=0;i<n;i++){const x=src[3*i],y=src[3*i+1],z=src[3*i+2],j=3*(at+i);dst[j]=e[0]*x+e[4]*y+e[8]*z+w*e[12];dst[j+1]=e[1]*x+e[5]*y+e[9]*z+w*e[13];dst[j+2]=e[2]*x+e[6]*y+e[10]*z+w*e[14]}}
-  cars.gear={group,update(list,s,near=true){
-   const key=list.reduce((a,q)=>{const e=q.car.matrix.elements;return a+e[12]*3+e[13]*7+e[14]*11},s),still=key===was
+  cars.gear={group,update(list,s,near=true,spin=null){
+   // spin: how far each car's wheels were turned by hand in the storage building.
+   const own=spin?spin.reduce((a,b)=>a+b,0):0
+   const key=list.reduce((a,q)=>{const e=q.car.matrix.elements;return a+e[12]*3+e[13]*7+e[14]*11},s)+own*13,still=key===was
    if(!still){
     was=key;c0.setFromMatrixPosition(list[5].car.matrix);group.position.copy(c0)
     list.forEach((q,c)=>{const r=rel[c].copy(q.car.matrix);r.elements[12]-=c0.x;r.elements[13]-=c0.y;r.elements[14]-=c0.z;if(c)bodies.setMatrixAt(c-1,r);else front.matrix.copy(r)})
     cars.rel=rel.map(r=>r.clone())
     bodies.instanceMatrix.needsUpdate=true
-    local.forEach((l,w)=>{l.forEach((q,i)=>{turned.makeRotationZ(q.dir*s/q.r);size.makeScale(q.q.x,q.q.y,q.q.z);rims[w].setMatrixAt(i,m.copy(rel[q.c]).multiply(q.m).multiply(turned).multiply(size))});rims[w].instanceMatrix.needsUpdate=true})
+    local.forEach((l,w)=>{l.forEach((q,i)=>{turned.makeRotationZ(q.dir*(s/q.r+(spin?.[q.c]??0)));size.makeScale(q.q.x,q.q.y,q.q.z);rims[w].setMatrixAt(i,m.copy(rel[q.c]).multiply(q.m).multiply(turned).multiply(size))});rims[w].instanceMatrix.needsUpdate=true})
     const a=labRest.attributes,b=labG.attributes,n=a.position.count/CARS;for(let c=0;c<CARS;c++){move(a.position.array.subarray(c*n*3),b.position.array,c,c*n,n,1);move(a.normal.array.subarray(c*n*3),b.normal.array,c,c*n,n,0)}
     b.position.needsUpdate=b.normal.needsUpdate=true
    }else if(cars.rel)cars.rel.forEach((r,c)=>rel[c].copy(r))

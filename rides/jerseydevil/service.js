@@ -3,21 +3,25 @@
 import {newPlant,workBlock,assign} from './machinery.js'
 const key='jerseydevil-service-v1'
 const id=k=>document.getElementById(k)
+export const savedPlant=()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 export function loadPlant(s,keep){
  s.keepPlant=keep
  if(keep)try{s.plant=newPlant(JSON.parse(localStorage.getItem(key)))}catch{s.noStorage=true}
 }
 export function savePlant(s,force=false){
  if(!s.keepPlant||!force&&s.time-(s.savedAt??0)<60&&s.savedRevision===s.plant.revision)return
- const {units,log,revision}=s.plant
+ const {units,log,revision,care}=s.plant
+ // What is still wrong with the ride is so tomorrow. A shift without faults
+ // leaves it as it was.
+ const open=s.wrench&&s.faultRate?s.defects.filter(d=>!d.done&&d.kind.w>0).map(d=>({id:d.id,p:d.p,item:d.item,level:+d.level.toFixed(2)})):s.plant.open
  s.savedAt=s.time;s.savedRevision=revision
  // A reload cancels unfinished work. Never credit it as completed.
  const pending=s.plant.job
  const savedLog=pending?[pending.unit.name+' · shift ended before completion',...log].slice(0,50):log
- try{localStorage.setItem(key,JSON.stringify({units,log:savedLog}))}catch{s.noStorage=true}
+ try{localStorage.setItem(key,JSON.stringify({units,log:savedLog,care,open}))}catch{s.noStorage=true}
 }
 export function service(s){
- const p=s.plant,job=p.job,why=s.role!=='operator'?'Only the booth operator assigns work':workBlock(s)
+ const p=s.plant,job=p.job,why=s.role!=='operator'?s.role==='maintenance'?'What you repair yourself is in the history below':'Only the booth operator assigns work':workBlock(s)
  const node=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n}
  id('workState').textContent=job?job.unit.name+' · '+(job.replace?'Replacement':'Inspection')+' · '+Math.ceil(job.left)+' s left. Resume to continue.':why||'Equipment isolated. Select a work order.'
  id('parts').replaceChildren()

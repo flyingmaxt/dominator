@@ -33,7 +33,8 @@ export const equipmentMethods={
  get blockPower(){return this.local.block.disconnect},
  // Nobody is out there while the ride can send a train.
  get outsideBlock(){return this.run?'THE RIDE IS RUNNING':this.trains.some(t=>['course','course2'].includes(t.phase)&&t.v)?'A TRAIN IS ON THE COURSE':this.desk.mode==='auto'&&!this.estopIn?'RIDE MODE IS ON AUTO':null},
- mayEnter(){return !this.outsideBlock},
+ // The gates open with the PROSAFE KEY: whoever has it on them may go out.
+ mayEnter(){return this.keyMine||!this.outsideBlock},
  // Which touch buttons one of a panel's own stands for just now.
  jogsAt(where,id){return where!=='transfer'?jogsOf[where]:this.table.at?[id==='forward'?'storeOut':'storeIn']:id==='forward'?['preFwd','stationFwd']:['stationRev','preRev']},
  get tableWant(){return this.transfer.dest==='run'?0:this.transfer.bay},

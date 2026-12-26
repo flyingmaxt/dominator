@@ -154,7 +154,7 @@ export function grounds(world,st,S){
   for(const x of [b.x0-.31,b.x1+.36])for(const k of [-1,1]){const h=(b.z1-b.z0)/2+.43,o=B(works,trim,x,(b.ridge+b.eaves-.42*pitch)/2,c+k*h/2,.03,.2,hypot(h,h*pitch));o.rotation.x=k*Math.atan(pitch)}
   B(works,trim,(b.x0+b.x1)/2,b.ridge+.1,c,long+.6,.05,.3)
   // Floor, racks and light inside.
-  B(works,S.concrete,(b.x0+b.x1)/2,.03,c,long-.1,.06,b.z1-b.z0-.1);B(works,dark,b.x0+.1,b.eaves/2,c,.06,b.eaves,b.z1-b.z0-.1);for(let i=0;i<5;i++)B(works,M(0x3a5f86,.6,.2,null),-34-i*3.6,1.1,b.z1-.5,2.8,2.1,.6);B(works,M(0x9d2a22,.5,.3,null),-47,.55,b.z0+.6,1.6,1,.6);B(works,M(0x5a5f63,.6,.3,null),-41,.5,b.z0+.6,3,.95,.75)
+  B(works,S.concrete,(b.x0+b.x1)/2,.03,c,long-.1,.06,b.z1-b.z0-.1);B(works,dark,b.x0+.1,b.eaves/2,c,.06,b.eaves,b.z1-b.z0-.1);for(let i=1;i<5;i++)B(works,M(0x3a5f86,.6,.2,null),-34-i*3.6,1.1,b.z1-.5,2.8,2.1,.6);B(works,M(0x9d2a22,.5,.3,null),-47,.55,b.z0+.6,1.6,1,.6);B(works,M(0x5a5f63,.6,.3,null),-41,.5,b.z0+.6,3,.95,.75)
   // The lean-to on its north side, with a door.
   wall(an.x1-an.x0,an.low,(an.x0+an.x1)/2,an.low/2,an.z1,0);for(const x of [an.x0,an.x1]){const s=new T.Shape([[b.z1,0],[an.z1,0],[an.z1,an.low],[b.z1,b.eaves-.25]].map(p=>new T.Vector2(-p[0],p[1])));wall(0,0,x,0,0,pi/2,s)}
   roof(b.z1,b.eaves-.2,an.z1+.3,an.low-.05,an.x0-.2,an.x1+.2);B(works,M(0x5f7886,.6,.15,null),an.x1+.03,1.05,13.4,.05,2.1,.95);B(works,trim,an.x1+.02,1.08,13.4,.04,2.2,1.1);B(works,dark,an.x1+.1,2.5,12.6,.2,.16,.3)

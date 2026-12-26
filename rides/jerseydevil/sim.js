@@ -30,6 +30,7 @@ import {installPower,powerMethods,lowAir} from './power.js'
 import {ioMethods} from './io.js'
 import {installDay,dayMethods} from './openclose.js'
 import {installTrains,trainMethods} from './trains.js'
+import {installUpkeep,upkeepMethods} from './upkeep.js'
 export {station,panelIds}
 export const windLimit=35        // mph, no train sent above (estimate)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -68,7 +69,7 @@ export class JerseyDevil{
   this.trains=at.map((s,i)=>({id:i,s,v:0,application:0,mass:CARS*410,phase:phase[i],heldAt:0,seats:this.emptySeats(),loaded:false,dispatchedAt:-1e9,clear:{},enabled:false}))
   installTrains(this,running)
   this.closed=false;installDay(this)
-  installPlatform(this);installDuty(this);installLockout(this)
+  installPlatform(this);installDuty(this);installLockout(this);installUpkeep(this)
   this.handover(role,post)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -109,7 +110,7 @@ export class JerseyDevil{
   const f=this.fault('block')
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
-   made:Object.fromEntries(sensors.map(p=>{const on=this.onFlag(p.s);return [p.id,{A:f?.part===p.id&&f.side==='A'?!on:on,B:f?.part===p.id&&f.side==='B'?!on:on}]})),
+   made:Object.fromEntries(sensors.map(p=>{const on=this.onFlag(p.s);return [p.id,{A:this.headShown(p.id,'A',f?.part===p.id&&f.side==='A'?!on:on),B:this.headShown(p.id,'B',f?.part===p.id&&f.side==='B'?!on:on)}]})),
    seats:this.stationTrain?this.stationTrain.seats.map(x=>this.seatState(x)):null,
    train:this.stationTrain?.id??null,ack:!!this.toSend?.auth,enable:!!this.toSend?.enabled,
    course:this.courseTime,timed:this.timedTrain?.id??this.lastTimed,moving:this.platformTrains.some(t=>Math.abs(t.v)>.01),lastCourse:this.lastCourse,chain:this.chainV,station:this.stationOn,lift:this.liftOn,run:this.run,
@@ -340,7 +341,7 @@ export class JerseyDevil{
  tick(dt){
   this.time+=dt;this.stepDt=dt
   this.updateDay?.();this.supplyStep(dt);this.fieldStep(dt);this.brakeTestStep(dt)
-  this.faultStep(dt);this.serviceStep(dt);plantStep(this,dt)
+  this.faultStep(dt);this.serviceStep(dt);this.upkeepStep(dt);plantStep(this,dt)
   this.air=this.airBase*(1+Math.sin(this.time*.21)*.02)
   if(this.warnAt!=null&&this.time-this.warnAt>beeper.lead)this.warnAt=null
   if(this.liftWarnAt!=null&&(!this.liftOn||this.time-this.liftWarnAt>horn.lead)){if(this.liftOn)this.event('liftMove');this.liftWarnAt=null}
@@ -455,7 +456,7 @@ export class JerseyDevil{
   if(t.s>=L){t.s-=L}
  }
  arrive(t){
-  t.visit=(t.visit??0)+1;t.phase='station';t.waiting=false;this.trainHome(t);this.freshSeats(t);this.rideAftermath(t);this.record('TRAIN '+(t.id+1)+' IN STATION');this.event('arrive')
+  t.visit=(t.visit??0)+1;t.phase='station';t.waiting=false;this.trainHome(t);this.freshSeats(t);this.rideAftermath(t);this.upkeepLap(t);this.record('TRAIN '+(t.id+1)+' IN STATION');this.event('arrive')
   if(t.dispatchedAt>0){this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n)}
  }
  // The way round to the platform is free once the train there has moved up.
@@ -468,4 +469,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,delayMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods,trainMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,delayMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods,trainMethods,upkeepMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))

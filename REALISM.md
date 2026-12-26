@@ -507,6 +507,7 @@ Synthesized: buttons and keys, the entrance gates, the valves of the lap bars, b
 
 ### Measured
 
+- **Maintenance is made up from how such rides are generally looked after**, not from this ride's papers. No manual, sheet, part list or record of the real ride was available. Estimates are: the 28 lines of the sheet and what is on them, every limit, reading and torque, part and bin names, how often something breaks, how long a repair takes, how much a bad wheel slows a train, and that the storage building has walkways of grating between the bays, a door for people and racks. Chain dog, anti-rollback dogs, brake plate, switch flag and safety cable under the cars, the air units on the handrails, the wind gauge, the lift drive's take-up and details and the table's lock pin are not visible in any video; they are drawn the usual way.
 - **The lap.** One smooth closed curve fitted at once to the rail in both aerial photographs and to the shadows it throws in them, which give the heights. The banking is read from the horizon in the front-seat video. Station, lift and first drop are laid out exactly straight. `jerseydevil-tests.mjs` checks for jumps and kinks.
 - **The columns** stand on the footings seen in the 2025 photograph wherever one belongs to the place.
 - **The trains.** The outside video's camera stands still while a train rolls through the station, so it could be solved from the train itself; seat, lap bar, foot plates and shield are read off those pictures.

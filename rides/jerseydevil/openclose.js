@@ -56,7 +56,8 @@ export const dayMethods={
   const all=this.inService.length,out=this.inService.filter(t=>!t.stored).length,ok=Object.keys(o.verified).length
   return [
    ...o.full?[
-    ['lock','Track walk done, maintenance takes its lock off, PROSAFE KEY back'],
+    ...this.wrench?[['walk','Morning sheet signed · '+(this.sheetPoints.length-this.sheetLeft.length)+' of '+this.sheetPoints.length]]:[],
+    ['lock',this.wrench?'Your lock off the LOCKOUT, PROSAFE KEY back':'Track walk done, maintenance takes its lock off, PROSAFE KEY back'],
     ['power','Cabinets in the power room on, brake air up'],
     ['desk','CONTROL POWER and PROSAFE KEY ON, E-stop reset, alarms acknowledged'],
     ['brakes','Brake test: every brake open and shut'],
@@ -72,8 +73,9 @@ export const dayMethods={
  openingStep(){
   const o=this.opening;if(!o||o.done)return
   if(o.full){
-   if(!o.asked0&&this.time>2){o.asked0=true;if(this.lockedOut('maintenance','room'))this.sendField('lockOff')}
-   if(this.lockRest('room')&&!this.keyAway)o.lock=true
+   if(this.wrench)o.walk||=o.lock||this.walkDone&&this.time>2
+   if(!this.wrench&&!o.asked0&&this.time>2){o.asked0=true;if(this.lockedOut('maintenance','room'))this.sendField('lockOff')}
+   if(this.lockRest('room')&&!this.keyAway&&(!this.wrench||o.walk||o.lock))o.lock=true
    if(this.supplyReady&&this.airBase>=lowAir)o.power=true
    if(this.desk.power&&this.time>=this.screenBack&&!this.latched&&!this.estopIn&&!this.alarms.length)o.desk=true
    if(this.brakeTestAt!=null)o.brakes=true
@@ -199,7 +201,9 @@ export const dayMethods={
  },
  // The panel is dark: the cabinets first, then its own switch.
  darkAI(){
-  const o=this.opening;if(this.supply.ready.plc<1){if(!this.field&&(!o||o.lock))this.sendField('cabinetsOn');return}
+  const o=this.opening
+  // Somebody has their hands in a cabinet, or switches it on themselves.
+  if(this.supply.ready.plc<1){if(!this.field&&(!o||o.lock)&&(!this.wrench||this.cabinetsFree))this.sendField('cabinetsOn');return}
   if(!this.desk.powerKey)this.turn('power',true)
   this.ai.wait=1.4
  }

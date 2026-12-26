@@ -1,6 +1,7 @@
 // Simulation estimates. Normalize the existing video fit to a 12-car train
 // with 70 kg per seat. A car's tare includes its share of the running gear.
 import {CARS,carOffset,rise,g,frame,drag,speeds} from './track.js'
+import {newCare,newOpen} from './upkeep.js'
 const tare=340,reference=(tare+70)*CARS
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 const follow=(x,y,dt,tau)=>x+(y-x)*(1-Math.exp(-dt/tau))
@@ -16,7 +17,8 @@ export function coast(s,t){
  const wind=(s.sharedWind??0)*.44704*.26*(.6*x+.8*z)
  const relative=t.v+wind
  const cold=clamp((34-t.wheelC)/22,-.3,1)
- const roll=drag.roll*(1+.55*cold+(s.weatherHold?.4:0))
+ // Bad bearings and flat spots hold a train back (upkeep.js).
+ const roll=drag.roll*(1+.55*cold+(s.weatherHold?.4:0)+1.5*(s.wheelDrag?.(t)??0))
  return -g*grade/mass-roll-drag.air*reference/mass*relative*Math.abs(relative)
 }
 // A metered application during normal trims. Emergency and occupied-block
@@ -42,7 +44,7 @@ export function newPlant(saved){
   const checked=typeof p?.checked==='string'?p.checked.slice(0,16):null
   units[id]={id,name,fault,hours,checked,since:clamp(Number(p?.since)||0,0,1e6),wear:clamp(Number(p?.wear)||0,0,1),repairs:clamp(Number(p?.repairs)||0,0,1000)}
  }
- return {units,log:Array.isArray(saved?.log)?saved.log.filter(x=>typeof x==='string').slice(0,50):[],current:0,motorC:22,job:null,revision:0}
+ return {units,log:Array.isArray(saved?.log)?saved.log.filter(x=>typeof x==='string').slice(0,50):[],care:newCare(saved?.care),open:newOpen(saved?.open),current:0,motorC:22,job:null,revision:0}
 }
 function stamp(s){
  const m=Math.floor(((s.startHour??0)*60+s.time/60)%1440)

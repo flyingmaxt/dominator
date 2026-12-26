@@ -78,7 +78,7 @@ export const manualMethods={
   for(const t of this.trains){
    if(!t.lane)continue
    let v=0
-   if(q.at&&Math.abs(t.lane-table.lanes[q.at-1])<.01&&!off)v=this.jog.storeIn?speeds.jog*1.4:this.jog.storeOut?-speeds.jog*1.4:0
+   if(q.at&&Math.abs(t.lane-table.lanes[q.at-1])<.01&&!off)v=this.jog.storeIn?speeds.jog*.9:this.jog.storeOut?-speeds.jog*1.4:0
    t.v+=Math.max(-.8*dt,Math.min(.8*dt,v-t.v))
    if(t.v||v){const b=(t.back||0)+t.v*dt;t.back=Math.max(0,Math.min(parkBack,b));if(b<=0||b>=parkBack){t.v=0;const s=b>0?q.at:0;if((t.stored||0)!==s){t.stored=s||null;if(s)this.trainStored(t);else this.trainOut(t);this.record(s?'TRAIN '+(t.id+1)+' STORED · BAY '+s:'TRAIN '+(t.id+1)+' ON TABLE');this.event('brakeClose')}}}
   }

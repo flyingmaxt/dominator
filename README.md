@@ -415,6 +415,18 @@ Open `dist/JerseyDevil.html` offline or use the ride selector. The Jersey Devil 
 
 **Evacuations.** Pick one under **Practice** on the start card, or wait for one. Maintenance takes the PROSAFE KEY and gives up on moving the train; talk to the riders (**P**), get it approved (**Y**), let everybody off at the platform and lock the ride out with your own padlock (**U**, then **R**). Then the unload side walks out with the release bar and lets one lap bar go at a time, front car first, and the riders come back along the walkway. That is the only thing the release bar is for.
 
+### Maintenance
+
+Two more posts on the start card of the Jersey Devil Coaster. As **Maintenance** you look after the ride while a crew runs it. As **Operator and maintenance** you do both: run the panel, and when something breaks, stop the ride, take the PROSAFE KEY, lock out and mend it.
+
+- **Morning sheet** (8:30 start): 28 lines with 261 things to look at or measure, from the lift motor over the switches and brakes to every wheel and lap bar of the four trains. Hold **H** to look and measure, compare the reading with its limit, press **Needs work** on what is wrong, sign the line with **Enter**. Something you sign for and did not notice comes back during the day.
+- **107 issues** with their own damage to see and their own repair: dirt, gaps, cut cables, worn pads, seized calipers, flat or punctured tires, a stretched chain, leaking oil and air, blown fuses, loose terminals, dead input cards, worn wheels and bearings, slipping ratchets, cracked shells, bent fins, nests, branches.
+- **Repairs by hand**, step by step on the work card: hold **H** for the work, turn with **A** and **D** until a setting is right, let go of the torque wrench at the click, measure (**1** to **7**) to find the bad fuse or fitting, fetch parts from the bins in the storage building, open cabinets with **C**.
+- **Faults show their effect, not their cause.** The screen says which switch is dark; whether it is dirt, the gap, the cable or the head you find out there. A second technician can take over.
+- **It stays.** Neglected wheels make a train slower and louder, a switch that was only wiped goes dark again, and what you put off is still there on the next shift on this device.
+
+**.** opens the list of places to go to, **,** the sheet, **V** is the flashlight, **Tab** takes the next thing in reach.
+
 No two trains take the same time: guests hold up the opening, lose shoes, need a hand, tie back hair, change their mind, or come up the exit ramp because they can only board a train that stands. Guests of every size, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
 ## Sources and limits

@@ -10,7 +10,9 @@ import {jerseydevil} from './ride.js'
 import {newShift} from './shift.js'
 import {view,views,viewNames} from './view.js'
 import {controls,nameOf} from './desk.js'
-import {loadPlant,savePlant,service} from './service.js'
+import {loadPlant,savePlant,savedPlant,service} from './service.js'
+import {workCard} from './fixcard.js'
+import {pointById,placeOf,doorOf,eyesFor} from './defects.js'
 import {syncDetail,modules} from './hmi.js'
 import {station,seatX,seatName,inBooth,sit,atEnable} from './platform.js'
 import {guestIssues,proven,verify} from './guests.js'
@@ -36,33 +38,35 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sound.resu
 const debug=new URLSearchParams(location.search).has('debug')
 // What the course is doing at each place along it.
 const elements=[[104,'over the top'],[152,'first drop · 87 degrees'],[236,'dive loop'],[318,'airtime hill'],[392,'zero-g stall'],[486,'the far turnaround'],[600,'zero-g roll'],[700,'the banked turnaround'],[1e9,'the last hills']]
-const jobName={operator:'Operator',attendant:'Load check attendant',grouper:'Load attendant',unload:'Unload attendant',staff:'Watching the crew'}
+const jobName={operator:'Operator',attendant:'Load check attendant',grouper:'Load attendant',unload:'Unload attendant',staff:'Watching the crew',maintenance:'Maintenance',both:'Operator and maintenance'}
 // The panel's controls have no keys printed on them; these are the game's.
 const keyOf={opAck:'Space',estop:'Escape',rideStart:'I',rideStop:'X',liftStart:'L',liftStop:'K',stationStart:'F',stationStop:'Q',estopReset:'T',ack:'N',mode:'M',enable:'E',bypass:'B',power:'O',prosafe:'J',lockout:'U'}
 const keys=new Set(['mode','enable','bypass','power','prosafe','lockout'])
 let pending=null   // the attendant's walk-then-act request
+let torch=false    // maintenance's flashlight
 let reported=false // the report of a finished day has been shown
 
 // ---- Shift selection.
 function startShift(job,over={}){
  releaseInputs()
  const crew=over.career?'4':id('attendants').value,post=job==='unload'?crew==='2'?'unload':'unloadCheck':crew==='3'?'grouper':'loadCheck';if(job==='unload')job='attendant'
- const pick=k=>id(k).value
+ const pick=k=>id(k).value,both=job==='both',keep=!!over.career||pick('keepPlant')==='yes';if(both)job='operator'
  if(careerMode?.active&&!over.career)careerMode.leave()
  savePlant(sim,true)
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
- sim=newShift({role:job,post,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
+ sim=newShift({role:both?'both':job,post,plant:keep?savedPlant():null,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
   trains:over.career?4:Number(pick('trains')),attendants:over.career?4:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},practice:over.career?null:pick('practice')||null,
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
- loadPlant(sim,!!over.career||pick('keepPlant')==='yes')
+ loadPlant(sim,keep)
  if(over.career)try{sim.date=JSON.parse(localStorage.getItem('dominator-career-v1'))?.plan?.date??sim.date}catch{}
  afterRole();roles.close();sound.start()
 }
 function afterRole(){
  hand=null;relief=null
  Object.assign(ui.hmi,{page:0,seat:null,target:null,canSwap:false,slot:0,history:0,pending:[]});pending=null;led=false;reported=false;expandDesk(false);focusOn('panel');closeMenu()
- v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
- id('job').textContent=jobName[role!=='attendant'?role:me()?.side?'unload':me()?.post==='grouper'?'grouper':role];configureRole()
+ torch=!!sim.wrench&&!!sim.opening?.full;card.reset();if(id('sheet').open)id('sheet').close()
+ v.setMode(role==='staff'?'station':own());syncViews()
+ id('job').textContent=jobName[sim.hands?'both':role!=='attendant'?role:me()?.side?'unload':me()?.post==='grouper'?'grouper':role];configureRole()
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 roles.oncancel=e=>{if(!started)e.preventDefault()}
@@ -79,14 +83,14 @@ let relief=null
 const postNames={loadCheck:'Load checks',unload:'Unload',unloadCheck:'Unload checks',grouper:'Grouper',operator:'Booth',staff:'Watch crew'}
 id('settings').onclick=()=>{
  releaseInputs()
- const pick=id('relief'),why=careerMode.active?'Career manages post changes.':sim.reliefBlock
+ const pick=id('relief'),why=careerMode.active?'Career manages post changes.':sim.wrench?'Maintenance stays with you for the whole shift.':sim.reliefBlock
  pick.replaceChildren(new Option(careerMode.active?'Career rotation':relief?'Waiting for '+postNames[relief]:'Change post…',''))
  if(relief)pick.add(new Option('Cancel relief request','cancel'))
  id('reliefWhy').textContent=why||'';id('reliefWhy').hidden=!why
- for(const post of ['operator',...sim.crews.map(c=>c.post),'staff']){
+ if(!sim.wrench)for(const post of ['operator',...sim.crews.map(c=>c.post),'staff']){
   if(post!==(me()?.post??role))pick.add(new Option(postNames[post],post))
  }
- pick.disabled=!!careerMode.active
+ pick.disabled=!!careerMode.active||sim.wrench
  id('prefs').showModal()
 }
 id('relief').onchange=e=>{
@@ -120,6 +124,9 @@ const walls=Object.fromEntries(Object.entries(fieldPanels).map(([k,p])=>[k,{name
 const atPanel=()=>role==='operator'?Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<.7}):null
 function goPanel(w){releaseInputs();Object.assign(sim.op,{...walls[w].spot(),heading:spots[w].heading,stride:0,to:null});v.setMode('booth');v.turnTo(spots[w].heading,-.24,.62);syncViews();noteUntil=0}
 function showView(m){
+ // Maintenance goes to the power room on foot; the panels out there are places
+ // of their own in the menu.
+ if(role==='maintenance'&&m==='power'&&!(below()&&v.mode==='mech'))return travel('room')
  if(role==='operator'&&m==='booth')return goDesk()
  // The power room: with the ride stopped the operator stands there, in front of
  // the next switch.
@@ -137,7 +144,7 @@ const panelLabel=c=>walls[c.wall].name+' · '+c.label.replace(/\s+/g,' ')+(c.hol
 const pickWall=(x,y)=>{const w=!atDesk()&&atPanel(),q=w&&v.pickField(x,y);return q&&q.where===w?{...q.op,wall:w}:null}
 function panelDown(c){if(blocked())return;if(!sim.localPress(c.wall,c.id,true)&&c.hold)note((sim.history[0]?.message??'')+(sim.desk.mode==='auto'?'. The buttons out here work with RIDE MODE on '+(c.wall==='transfer'?'TRANSFER':'MANUAL')+'.':''))}
 const panelUp=c=>{if(c.hold)sim.localPress(c.wall,c.id,false)}
-function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
+function syncViews(){id('tip').hidden=true;for(const b of id('views').children){b.setAttribute('aria-pressed',b.dataset.mode===v.mode);if(b.dataset.mode==='mech')b.hidden=role!=='maintenance'}}
 
 // ---- Pointer: the panel in the booth view, cars and guests on the platform.
 let drag=null
@@ -147,20 +154,22 @@ const blocked=()=>paused||!!document.querySelector('dialog[open]')
 // the power room: a step to the switch or to the holder, then the next thing a
 // hand does there. The cabinets' switches down there work the same way.
 const inside=()=>role==='operator'&&inBooth(sim.op.x,sim.op.z)
-const below=()=>role==='operator'&&sim.inCabinets(sim.op)
-const place=()=>role==='operator'?sim.lockPlace:null
+// The player's own body and view: the operator's, maintenance's or an attendant's.
+const body=()=>role==='maintenance'?sim.fitter:sim.op,own=()=>role==='operator'?'booth':role==='maintenance'?'mech':'platform'
+const below=()=>(role==='operator'||role==='maintenance')&&sim.inCabinets(body())
+const place=()=>role==='operator'||role==='maintenance'?sim.lockPlace:null
 let hand=null
 function reach(spot,face,job){
- closeMenu();pending=null;const o=sim.op,to={x:spot.x,z:spot.z}
+ closeMenu();pending=null;const o=body(),to={x:spot.x,z:spot.z}
  // Round a cabinet's door that stands open.
  o.path=below()&&sim.openCabinet&&Math.abs(to.x-o.x)>.25?[{x:o.x,z:Math.min(o.z,clearZ)},{x:to.x,z:Math.min(o.z,clearZ)},to]:[to]
- o.face=face;hand={...job,t:0};if(v.mode!=='booth'){v.setMode('booth');syncViews()}
+ o.face=face;hand={...job,t:0};if(v.mode!==own()){v.setMode(own());syncViews()}
 }
 function lockGo(step){
  const where=place();if(!where)return note('The LOCKOUT is in the booth.')
  const q=lockPoints[where][lockSteps[step].where];reach(q.spot,q.face,{step,where,at:q.at})
 }
-const lockTouch=what=>lockGo(sim.lockTouch(place()??'booth',what,'op'))
+const lockTouch=what=>lockGo(sim.lockTouch(place()??'booth',what,sim.me))
 // An open door is shut first: nobody works a switch round it.
 function cabinetGo(id){
  if(hand||!below())return
@@ -177,7 +186,8 @@ function doorGo(id,then){
 }
 const roomView=()=>below()||v.mode==='power'
 // The door for the key: the open one, or the nearest that can be opened.
-const nearDoor=()=>sim.openCabinet??(below()?cabinets.filter(c=>c.id==='plc'||!sim.supply[c.id]).sort((a,b)=>Math.abs(doorSpot(a.id).x-sim.op.x)-Math.abs(doorSpot(b.id).x-sim.op.x))[0].id:'plc')
+const jobDoor=()=>{const d=sim.fixing,q=d?.kind.steps[d.step],p=sim.checking,i=p&&sim.nextItem(p),c=q?.k==='cab'?q.cab:i?doorOf(p,i):null;return c&&!sim.cabDoors[c]&&(c==='plc'||!sim.supply[c])&&!(q?.k==='cab'&&q.on)?c:null}
+const nearDoor=()=>sim.wrench&&jobDoor()||sim.openCabinet||(below()?cabinets.filter(c=>c.id==='plc'||!sim.supply[c.id]).sort((a,b)=>Math.abs(doorSpot(a.id).x-body().x)-Math.abs(doorSpot(b.id).x-body().x))[0].id:'plc')
 const doorText=(id,key=true)=>{const c=cabinets.find(c=>c.id===id);return (sim.cabDoors[id]?'Shut the ':'Open the ')+(id==='plc'?'PLC cabinet':c.text+(id==='main'?'':' cabinet'))+(key&&nearDoor()===id?' (C)':'')}
 const doorName=id=>cabinets.find(c=>c.id===id).name+' · '+(!sim.cabDoors[id]&&id!=='plc'&&sim.supply[id]?'door held shut while its disconnect is ON':doorText(id))
 function roomOffer(){
@@ -187,7 +197,7 @@ function roomOffer(){
 }
 const cabinetName=k=>cabinets.find(c=>c.id===k).name+' · '+(sim.supply[k]?'ON, switch off':'OFF, switch on')+(sim.nextSwitch?.id===k?' (F)':'')
 function lockName(what){
- const at=place()??'booth',q=sim.lockout[at],h=q.hands.op,mine=q.locks.some(l=>l.who==='op'),t=lockSteps[sim.lockTouch(at,what,'op')].label,key=at==='booth'?' (U)':' (R)'
+ const at=place()??'booth',q=sim.lockout[at],h=q.hands[sim.me],mine=q.locks.some(l=>l.who===sim.me),t=lockSteps[sim.lockTouch(at,what,sim.me)].label,key=at==='booth'?' (U)':' (R)'
  if(what==='holder')return 'Lockout station · '+(h?'hang it back':mine?'your padlock is on the hasp':q.hasp?'take a padlock':'take the hasp and a padlock')
  return 'LOCKOUT · '+(q.on?'ON · '+(sim.run?'turning it OFF stops the ride':'turn it OFF'):'OFF · '+t[0].toLowerCase()+t.slice(1))+key
 }
@@ -195,7 +205,7 @@ function lockName(what){
 function lockHand(dt){
  if(!hand)return
  if(place()!==hand.where){hand=null;return}
- const o=sim.op;if(o.path?.length)return
+ const o=body();if(o.path?.length)return
  hand.t+=dt;const dx=hand.at.x-o.x,dy=hand.at.y-o.y-1.66,dz=hand.at.z-o.z-.03
  v.lead(Math.atan2(dx,dz),Math.atan2(dy,Math.hypot(dx,dz)),1-Math.exp(-8*dt));if(hand.t<(hand.wait??.45))return
  if(hand.look){hand=null;return}
@@ -207,7 +217,7 @@ function lockHand(dt){
   else if(then)hand={then,where:'room',wait:.9,at:v.cabinetLatch(door),t:0}
   return
  }
- const why=sim.lockDo(where,step,'op');if(why)note(why,4200)
+ const why=sim.lockDo(where,step,sim.me);if(why)note(why,4200)
 }
 // Works whatever is at x, y of the picture (-1 to 1). False: nothing to press.
 function touch(x,y){
@@ -367,16 +377,16 @@ deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercanc
 
 // ---- The microphone and the phone.
 let menu=null,menuKey='',emptyAt=0
-const entries=()=>menu==='pa'?sim.speechList:menu==='phone'?sim.phoneList:menu==='trains'?sim.trainList:[]
+const entries=()=>menu==='go'?card.places():menu==='pa'?sim.speechList:menu==='phone'?sim.phoneList:menu==='trains'?sim.trainList:[]
 function openMenu(kind){
- if(role!=='operator'&&!(role==='staff'&&kind==='trains'))return
- if(kind==='trains'){if(menu===kind)return closeMenu()}
+ if(kind==='go'?!sim.wrench:role!=='operator'&&!(role!=='attendant'&&kind==='trains'))return
+ if(kind==='trains'||kind==='go'){if(menu===kind)return closeMenu()}
  else if(!atDesk())return note('The '+(kind==='pa'?'microphone':'phone')+' is in the booth.')
  if(menu===kind)return choose(0)
  menu=kind;menuKey='';emptyAt=0;paintMenu()
 }
 function closeMenu(){menu=null;menuKey='';emptyAt=0;id('choices').hidden=true}
-function choose(i){const q=entries()[i];if(q){if(menu==='pa'){sim.announce(q.id);speak()}else if(menu==='trains'){const why=sim.orderTrain(q.id);if(why)note(why,4200)}else sim.phone(q.id)}closeMenu()}
+function choose(i){const q=entries()[i];if(q&&menu==='go'){closeMenu();q.id==='next'?goNext():travel(q.id);return}if(q){if(menu==='pa'){sim.announce(q.id);speak()}else if(menu==='trains'){const why=sim.orderTrain(q.id);if(why)note(why,4200)}else sim.phone(q.id)}closeMenu()}
 let voice=false
 id('recorded').onchange=()=>{
  const only=id('recorded').checked
@@ -389,18 +399,33 @@ function speak(){
 }
 id('speak').onchange=e=>{voice=e.target.checked;if(!voice&&'speechSynthesis' in window)speechSynthesis.cancel()}
 id('paOpen').onclick=()=>openMenu('pa');id('phoneOpen').onclick=()=>openMenu('phone');id('trainsOpen').onclick=()=>openMenu('trains')
+id('goOpen').onclick=()=>openMenu('go');id('sheetOpen').onclick=()=>openSheet();id('torch').onclick=()=>{torch=!torch}
+// ---- Maintenance: the work card, the sheet and the ways between the places.
+const card=workCard({box:id('fixCard'),sheetBox:id('sheetBody'),sheetDialog:id('sheet'),sim:()=>sim,travel:z=>travel(z),visit:p=>arrive(sim.goItem(p),p)})
+function arrive(why,p=null){
+ hand=null;moves.clear();if(why)return note(why,5200)
+ v.setMode(own());syncViews();lookAt(p);noteUntil=0
+}
+// The eyes go to what is to be looked at there, or along the way they came.
+function lookAt(p){
+ const o=body(),q=p&&sim.spotOf(p);if(!q)return v.turnTo(o.heading??0,-.12)
+ const y=(o.y??P)+1.6,d=Math.hypot(q.x-o.x,q.z-o.z);v.turnTo(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.1,Math.min(.7,Math.atan2(q.y-y,Math.max(.3,d)))))
+}
+function travel(z){if(!sim.wrench)return;releaseInputs();if(z==='booth'&&role==='operator')return goDesk();arrive(sim.mechGo(z))}
+function goNext(){const g=sim.upkeepHint?.go;if(!g)return note('Nothing is waiting anywhere right now.');pointById[g]?arrive(sim.goItem(g),g):travel(g)}
+function openSheet(){if(!sim.wrench)return;releaseInputs();closeMenu();card.sheet()}
 let callKey=''
 function paintMenu(){
- const s=sim,op=role==='operator';id('jobBar').hidden=role==='attendant';id('paOpen').hidden=id('phoneOpen').hidden=!op
+ const s=sim,op=role==='operator';id('jobBar').hidden=role==='attendant';id('paOpen').hidden=id('phoneOpen').hidden=!op;for(const k of ['goOpen','sheetOpen','torch'])id(k).hidden=!s.wrench;id('torch').classList.toggle('lit',torch)
  id('trainsOpen').classList.toggle('lit',!!s.wish&&s.time-s.wish.at<120)
  id('paOpen').classList.toggle('lit',op&&(s.stranded.length>0&&s.time-s.paAt>25||s.speechList[0].id==='evac'));id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'||q.id==='evac'||q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evacDone))
  const said=[s.pa&&{at:s.pa.at,from:'Microphone',text:s.pa.text},...s.radio.slice(0,2).map(q=>({at:q.at,from:q.from==='Booth'?(op?'You, on the phone':'Booth, on the phone'):q.from+', on the phone',text:q.text})),...s.feed.slice(0,1).map(q=>({at:q.at,from:q.who==='Maintenance'?'Maintenance':'Platform',text:q.text}))].filter(q=>q&&s.time-q.at<14).sort((a,b)=>b.at-a.at).slice(0,2)
  const ck=said.map(q=>q.at+q.text).join('|')
  if(ck!==callKey){callKey=ck;const box=id('call');box.hidden=!said.length;box.replaceChildren(...said.map(q=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=q.from+' ';d.append(b,q.text);return d}))}
  if(!menu)return
- const q=entries(),k=menu+q.map(e=>menu==='trains'?e.label:e.id).join()
+ const q=entries(),k=menu+q.map(e=>menu==='trains'||menu==='go'?e.label:e.id).join()
  if(k!==menuKey){menuKey=k;const box=id('choices');box.hidden=false
-  const head=document.createElement('span');head.textContent=menu==='pa'?'Microphone':menu==='trains'?'Trains running: '+s.inService.length:q.length?'Phone':'Nobody to call right now.'
+  const head=document.createElement('span');head.textContent=menu==='pa'?'Microphone':menu==='trains'?'Trains running: '+s.inService.length:menu==='go'?'Go to':q.length?'Phone':'Nobody to call right now.'
   box.replaceChildren(head,...q.map((e,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+e.label;b.onclick=()=>choose(i);return b}))}
  if(!q.length&&menu==='phone'){emptyAt||=performance.now()+2200;if(performance.now()>emptyAt)closeMenu()}
 }
@@ -412,7 +437,7 @@ const arrows={ArrowUp:'W',ArrowDown:'S',ArrowLeft:'A',ArrowRight:'D'}
 const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function releaseInputs(){
  endDrag();deskUp();moves.clear();if(heldBox){boxUp(heldBox);heldBox=null}
- leverUp();heldPanel.clear();sim.releasePanels()
+ leverUp();heldPanel.clear();sim.releasePanels();if(sim.wrench){sim.work(false);sim.turnIt(0)}
  for(const c of held)up(c)
  held.clear();ui.pressed.clear()
 }
@@ -423,11 +448,14 @@ addEventListener('keydown',e=>{
  const k=keyName(e),go=arrows[k]||k
  if(k==='Shift'){moves.add(k);return}
  if(role!=='staff'&&['W','A','S','D'].includes(go)){
-  moves.add(go);pending=null;led=false;sim.op.to=null;e.preventDefault()
-  const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}
+  e.preventDefault()
+  // With a nut, a screw or a turnbuckle in hand, left and right turn it.
+  if(sim.wrench&&tuning()&&(go==='A'||go==='D')){sim.turnIt(go==='D'?1:-1);return}
+  moves.add(go);pending=null;led=false;sim.op.to=null;if(v.mode!==own()){v.setMode(own());syncViews()}
   return
  }
- if(k==='['||k===']'){showView(views[(views.indexOf(v.mode)+(k===']'?1:views.length-1))%views.length]);return}
+ if(k==='['||k===']'){const l=views.filter(m=>m!=='mech'||role==='maintenance');showView(l[(l.indexOf(v.mode)+(k===']'?1:l.length-1))%l.length]);return}
+ if(sim.wrench&&wrenchKey(k,e))return
  if(role!=='attendant'&&(k==='Z'||menu==='trains')){
   if(k==='Z'){openMenu('trains');return}
   if(/^[1-7]$/.test(k)){if(entries()[+k-1])choose(+k-1);return}
@@ -458,8 +486,21 @@ addEventListener('keydown',e=>{
  const c=role==='operator'&&controls.find(c=>keyOf[c.id]===k)
  if(c){const q={id:c.id};e.preventDefault();held.add(q);down(q)}
 })
+// Maintenance's own keys, before the panel's. True: used.
+const tuning=()=>sim.fixing?.kind.steps[sim.fixing.step]?.k==='tune'&&!sim.stepWhy(sim.fixing)
+function wrenchKey(k,e){
+ if(menu==='go'){if(/^[1-9]$/.test(k)){choose(+k-1);return true}if(e.key==='Escape'){closeMenu();return true}}
+ if(k==='.'||k==='G'&&role==='maintenance'){openMenu('go');return true}
+ if(k===','){openSheet();return true}
+ if(k==='V'){torch=!torch;return true}
+ if(k==='H'){if(sim.keyOffer)sim.doKey();else sim.work(true);return true}
+ if(k==='Tab'&&sim.around.length>1){e.preventDefault();card.cycle();return true}
+ if(k==='Enter'){if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();e.preventDefault();card.confirm();return true}
+ return !menu&&/^[1-7]$/.test(k)&&card.digit(+k-1)
+}
 addEventListener('keyup',e=>{
  const k=keyName(e)
+ if(sim.wrench){if(k==='H')sim.work(false);if(['A','D'].includes(arrows[k]||k))sim.turnIt(0)}
  moves.delete(arrows[k]||k)
  if(k==='R')leverUp()
  for(const c of [...heldPanel])if(c.key===k){heldPanel.delete(c);panelUp(c)}
@@ -519,8 +560,16 @@ function nearest(){
 // WASD or the arrows walk the player's own person: the attendant on the
 // platform, the operator out of the booth and around the station.
 let walkNote=0
+// With the hands at work the eyes stay on what they are at, and on the next one
+// on the way there.
+function handLead(dt){
+ if(!sim.wrench||!(sim.gripping||sim.turning)||v.mode!==own()||drag)return
+ const g=sim.gauge,o=body(),p=g?.kind==='check'?g.p:g?.d&&pointById[g.d.p],i=g?.item??(g?.d?p?.items.find(i=>i.id===g.d.item):null);if(!i)return
+ const q=placeOf(sim,p,i),d=Math.hypot(q.x-o.x,q.z-o.z);if(d<.05)return
+ v.lead(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.1,Math.min(.8,Math.atan2(q.y-(o.y??P)-v.eye,d))),1-Math.exp(-dt*5))
+}
 function move(dt){
- const op=role==='operator',c=op?sim.op:me();if(!c)return
+ const op=role==='operator'||role==='maintenance',c=op?body():me();if(!c)return
  if(op&&c.path?.length)return
  if(!op){
   if(c.action)return
@@ -532,12 +581,12 @@ function move(dt){
  if(!op)c.path.length=0
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
- const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...op?[]:[sim.op]].filter(near)
+ const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...role==='operator'?[]:[sim.op]].filter(near)
  const why=walkStep(sim,c,dx/n*sp,dz/n*sp,others)
  if(why&&performance.now()>walkNote){walkNote=performance.now()+4000;note(why)}
  c.heading=Math.atan2(dx,dz)
- if(op&&sim.box.enable&&!atEnable(c)&&(heldBox==='enable'||drag?.box==='enable'))boxUp('enable')
- if(op){c.stride=1;if(!atDesk()&&(held.size||ui.pressed.size)){for(const q of held)up(q);for(const k of ui.pressed){sim.manual(k,false);sim.release(k)}held.clear();ui.pressed.clear()}}
+ if(role==='operator'&&sim.box.enable&&!atEnable(c)&&(heldBox==='enable'||drag?.box==='enable'))boxUp('enable')
+ if(op){c.stride=1;if(role==='operator'&&!atDesk()&&(held.size||ui.pressed.size)){for(const q of held)up(q);for(const k of ui.pressed){sim.manual(k,false);sim.release(k)}held.clear();ui.pressed.clear()}}
 }
 function configureRole(){
  const att=role==='attendant'
@@ -591,7 +640,7 @@ function dayHint(s,op){
  const clearStop=()=>s.panelStop||s.box.estop?null:!d.powerKey?'CONTROL POWER ON (O).':s.time<s.screenBack?'The touchscreen is starting, about '+Math.ceil(s.screenBack-s.time)+' s.':!d.prosafe?'PROSAFE KEY ON (J).':d.estop?'Pull the EMERGENCY STOP out again (Esc).':d.lockout?'LOCKOUT switch ON (U).':s.latched?'EMERGENCY STOP RESET (T).':s.alarms.length?'ACKNOWLEDGE (N).':null
  const first=l=>l.find(q=>!q.done)
  if(o){
-  const q=first(s.openingList),t='Opening · '+({lock:'track walk',power:'cabinets',desk:'the panel',brakes:'brake test',lift:'the lift',trains:'trains out of the bays',estops:'E-stops',pa:'microphone',bars:'lap bars',cycles:'empty laps',ready:'ready for guests'})[q.id]
+  const q=first(s.openingList),t='Opening · '+({walk:'morning sheet',lock:'track walk',power:'cabinets',desk:'the panel',brakes:'brake test',lift:'the lift',trains:'trains out of the bays',estops:'E-stops',pa:'microphone',bars:'lap bars',cycles:'empty laps',ready:'ready for guests'})[q.id]
   if(!op){if(s.run&&d.mode==='auto'&&!s.estopIn&&!s.latched)return null;return [t,s.estopTest&&me()?.jobs.includes('enable')?'Try the E-stop on your panel: the top button in, then out again (B walks there, Esc or click it).':'Nobody boards before Park Ops opens the ride. '+(busy||'The booth and maintenance are getting it ready.')]}
   if(o.full){
    if(q.id==='lock')return [t,'Maintenance is on its track walk; the ride is locked out in the power room and the PROSAFE KEY is with them. They call as soon as their lock is off.']
@@ -652,6 +701,15 @@ function trainsHint(s,op){
  return {title,hint:how}
 }
 
+// ---- What maintenance has to do next. An operator who does both reads it only
+// while hands are needed; what can wait shows on the sheet.
+function mechHint(s){
+ if(!s.wrench)return null
+ const h=s.upkeepHint;if(!h)return role==='maintenance'?s.opening&&!s.opened||s.shutdown||s.activeFaults.length||s.closed?null:[s.run?'The ride is running':'The ride stands','Nothing is reported. Look at any line of the sheet you like (,), spin the wheels of a train in its bay, or wait for the call.']:null
+ const urgent=s.keyMine||s.activeFaults.some(f=>f.own&&f.needsTech)||s.opening?.full&&!s.opened&&!s.opening.lock||s.openDefects.some(d=>d.kind.stop)||!s.run
+ return urgent||role==='maintenance'?[h.title,h.text.replace('?.','?')+(h.go&&h.go!==(s.fixing?.p??s.checking?.id)?' There: Go to (.).':'')]:null
+}
+
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){noteText=t;noteUntil=performance.now()+ms}
@@ -668,7 +726,7 @@ function status(s){
  const op=role==='operator',d=s.desk,st=s.stationTrain,inh=s.inhibits,crews=s.crews,fault=s.activeFaults[0],sign=k=>crews.find(c=>c.signal===k)
  const go=s.toSend
  let title='Jersey Devil Coaster',hint=''
- const walk=evacHint(s,op)??dayHint(s,op),swap=walk?null:trainsHint(s,op);if(walk)[title,hint]=walk
+ const walk=evacHint(s,op)??mechHint(s)??dayHint(s,op),swap=walk?null:trainsHint(s,op);if(walk)[title,hint]=walk
  else if(s.keyWanted&&d.prosafe){title='Maintenance is at the track gate';hint=op?'The gate opens only with the PROSAFE KEY. Turn it OFF (J), then they can take it: every drive is off while it is away.':'The operator hands over the PROSAFE KEY.'}
  else if(d.estop){title='Emergency stop';hint=op?'Everything stands where it is; a train out on the course runs on to its next brakes. Pull the button out again (Esc, or click it), then EMERGENCY STOP RESET (T), ACKNOWLEDGE (N) if an alarm stands, and RIDE START (I).':'The operator has the EMERGENCY STOP in.'}
  else if(s.box.estop){title='Emergency stop · unload panel';hint=op?atBox()?'The top button here is in. Pull it out (Esc or Backspace, or click it), then EMERGENCY STOP RESET (T) in the booth.':'The top button of the unload panel is in. Walk over and pull it out, then EMERGENCY STOP RESET (T).':me()?.side?'You have the EMERGENCY STOP in. When it is safe, pull it out again at your panel (Esc or Backspace, or click it); the booth resets the ride.':'The EMERGENCY STOP of the unload panel is in.'}
@@ -765,6 +823,11 @@ id('workOpen').onclick=()=>{releaseInputs();service(sim)}
 id('workBack').onclick=()=>id('work').close()
 // ---- The shift report.
 const mmss=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+function mechReport(s,rows){
+ const r=s.upkeepReport,left=s.sheetLeft.length
+ return [...rows('Maintenance',[['Sheet lines signed',(s.sheetPoints.length-left)+' of '+s.sheetPoints.length],['Repaired by you',String(r.mine)],...r.fixed>r.mine?[['Repaired by the second technician',String(r.fixed-r.mine)]]:[],...r.falseCalls?[['Good parts marked for repair',String(r.falseCalls)]]:[],...r.overTight?[['Bolts pulled past the mark',String(r.overTight)]]:[]]),
+  ...rows('Repairs',r.list.map(q=>[clockAt(s,q.at)+' · '+q.name,q.by==='you'?'':q.by]),'None'),...r.open.length?rows('Still to do',r.open.map(t=>[t,''])):[],...r.missed.length?rows('Signed, but it was not right',r.missed.map(t=>[t,''])):[]]
+}
 function report(){
  releaseInputs()
  const s=sim,r=s.shiftReport,el=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d}
@@ -776,13 +839,14 @@ function report(){
   ...rows('Riders by the hour',r.hourly.map(q=>[hour(q.hour),q.riders+' riders · '+q.cycles+' trains']),'No riders yet'),
   ...(r.trains.length?rows('Trains on and off · '+r.running+' at the end',r.trains.map(q=>[clockAt(s,q.at),q.text])):[]),
   ...rows('Downtime',r.down.map(d=>[clockAt(s,d.at)+' · '+d.why,mmss(d.to-d.at)]),'None'),
+  ...(s.wrench?mechReport(s,rows):[]),
   ...rows('Guests',[['Turned away or taken off',String(r.removed)],...r.evacuated?[['Walked off a stopped train',String(r.evacuated)]]:[],['Items handed in',String(r.found)]]),
   ...rows('Time lost at the platform',r.holdups.map(h=>[h.text+' · '+h.n+(h.n===1?' time':' times'),mmss(h.secs)]),'None'),
   ...rows('Notes on the shift',r.conduct.slice(0,8).map(c=>[c.text,clockAt(s,c.at)]),'Nothing to note'))
  id('report').showModal()
 }
 id('boxStop').onclick=()=>{if(!sim.testEstops())note('Only with CONTROL POWER ON, no E-stop in and nobody on a train.')}
-id('reportOpen').onclick=report;id('closeReport').onclick=()=>id('report').close()
+id('closeSheet').onclick=()=>id('sheet').close();id('reportOpen').onclick=report;id('closeReport').onclick=()=>id('report').close()
 
 // ---- Loop.
 let last=performance.now()
@@ -790,24 +854,24 @@ function frame(now){
  const dt=Math.min(.5,Math.max(0,(now-last)/1000));last=now
  const stop=blocked()
  if(!stop){
-  if(role!=='staff'){move(dt);lockHand(dt);lead(dt)}
+  if(role!=='staff'){move(dt);lockHand(dt);lead(dt);handLead(dt)}
   if(relief)changePost()
   savePlant(sim)
   // Nobody leaves the power room with a cabinet standing open.
-  if(sim.openCabinet&&!roomView())sim.shutCabinet(sim.openCabinet)
+  if(sim.openCabinet&&!sim.wrench&&!roomView())sim.shutCabinet(sim.openCabinet)
   const steps=Math.max(1,Math.ceil(dt*speed*30))
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
  sound.update(sim,{recordedOnly:id('recorded').checked,quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
- v.draw(sim,role,ui)
+ ui.torch=torch;card.paint(!hand||role!=='operator');v.draw(sim,role,ui)
  if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
  paintMenu();paintBar();status(sim);id('boxStop').hidden=!(role==='operator'&&sim.opening&&!sim.opened&&!sim.opening.seen.box&&!sim.estopTest&&sim.desk.power)
  requestAnimationFrame(frame)
 }
 focusOn('panel');syncViews();configureRole()
-if(debug)window.__jd={get sim(){return sim},view:v,startShift,ui,sound}
+if(debug)window.__jd={places:{placeOf,doorOf,eyesFor,points:pointById},get sim(){return sim},view:v,startShift,ui,sound}
 roles.showModal()
 requestAnimationFrame(frame)

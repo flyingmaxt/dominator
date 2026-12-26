@@ -238,7 +238,7 @@ export const powerMethods={
   const on=value??!q[id];if(on===q[id])return false
   // Nothing goes on while anybody is still locked out.
   const l=on&&this.lockout.room.locks[0]
-  if(l){this.tell(l.who==='op'?'Your lock is still on the LOCKOUT in here. Take it off first.':"Maintenance's lock is on the LOCKOUT in here: somebody may still be on the track. Nothing goes on until they take it off.");return false}
+  if(l){this.tell(l.who===this.me?'Your lock is still on the LOCKOUT in here. Take it off first.':"Maintenance's lock is on the LOCKOUT in here: somebody may still be on the track. Nothing goes on until they take it off.");return false}
   if(on&&id!=='plc')this.shutCabinet(id)
   q[id]=on;this.event('breaker')
   // The controller logs what it can still see.

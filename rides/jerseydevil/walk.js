@@ -14,6 +14,7 @@ import {P,carS,wrap,at} from './track.js'
 import {strips,stripLevel,tableLane} from './outside.js'
 import {stairs,pad} from './stairs.js'
 import {room,leaf,turned} from './power.js'
+import {shop,stairY} from './defects.js'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o}),crew=stairs.crew.flights[0]
 const b=station.booth,rail=station.rail,[chest,chest2]=station.chests,L0=station.landing,line=station.line,[g0,g1]=line.queue
 const list=[
@@ -40,11 +41,22 @@ const list=[
  // column of the roof that stands in it, past the shelf up to the compressor.
  ...[[room.wall-.3,room.x0+.3,room.door.z0+.24,room.door.z1-.24],[room.x0+.24,room.x1-.24,-4.42,-3.44],[room.x0+.24,-14.24,room.z0+.24,-4.3],[-13.56,-12.2,room.z0+.24,-4.3],[-12.3,-11.05,-4.62,-4.3]].map(q=>box(...q,{level:()=>room.floor}))
 ]
+// Maintenance's own ways: to the lift's drive, and from the foot of the crew's
+// stairs under the track and the transfer table to the door of the storage
+// building; inside along its front, up to the walkways between the trains and
+// under the last train to the spare parts.
+const ground=()=>0,floor=()=>shop.floor,drive=box(22.6,26.6,-4,-1.72,{level:ground}),half=shop.walk.w/2-.13,yard=[
+ box(-24.1,pad.x0+.5,-4.9,pad.z1-.35,{level:ground}),box(-24.1,-22.1,-4.9,3.05,{level:ground}),box(-30.5,-22.1,2.05,3.05,{level:ground}),
+ box(shop.hall.x1-.1,-30.4,shop.door.z-.24,shop.door.z+.24,{level:floor}),box(shop.hall.x0,shop.hall.x1,2.25,10.3,{level:floor}),box(-32.7,shop.hall.x0+.1,9.95,10.18,{level:floor}),box(-34.9,-32.35,9.2,9.5,{level:floor}),box(-35.05,-32.35,9.95,10.18,{level:floor}),box(-34.9,-32.35,9.2,10.18,{level:floor}),
+ ...shop.walks.flatMap(z=>[box(shop.stair.x1-.02,shop.stair.x0+.14,z-half,z+half,{level:x=>stairY(x)}),box(shop.walk.x1+.25,shop.walk.x0,z-half,z+half,{level:()=>shop.deck})])
+]
+const staff='Only maintenance goes in there.'
 const closed='Trains can run out there. RIDE STOP first, then RIDE MODE off AUTO, or the EMERGENCY STOP in.'
 const outer=strips.map(q=>{const X=q.pts.map(p=>p[0]),Z=q.pts.map(p=>p[2]);return {...box(Math.min(...X)-.3,Math.max(...X)+.3,Math.min(...Z)-.3,Math.max(...Z)+.3),level:(x,z)=>stripLevel(q,x,z)}})
 export function areas(s){
  const no=s.mayEnter()?undefined:closed,z=s.table.z||0
- return [...list,{...tableLane,z0:tableLane.z0+z,z1:tableLane.z1+z,no,level:()=>tableLane.y},...outer.map(q=>({...q,no}))]
+ const own=s.wrench?undefined:staff
+ return [...list,{...drive,no},...yard.map(q=>({...q,no:own})),{...tableLane,z0:tableLane.z0+z,z1:tableLane.z1+z,no,level:()=>tableLane.y},...outer.map(q=>({...q,no}))]
 }
 export function cars(s){
  return s.trains.filter(t=>!t.lane&&!t.back).flatMap(t=>carS(t.s).map((c,k)=>{const q=at(wrap(c));return {x:q.x,y:q.y,z:q.z??0,first:!k}})).filter(c=>c.x>-18&&c.x<20&&Math.abs(c.z)<3&&c.y<P+1)

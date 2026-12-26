@@ -84,6 +84,7 @@ export function makeCast({world,cam,post,panel,micTop,cabinet}){
   // Out of the window at the rail: the bars go up to the right, the lift is to
   // the left.
   deskHeading:0,deskLooks:[-1.05,-.8,0,-.25,-1.1,.6],atDesk:o=>Math.hypot(o.x-station.console.x,o.z-station.console.z)<.36,
+  player:(s,mode)=>s.role==='maintenance'&&mode!=='mech'?s.fitter:null,
   controlSpot:q=>panel.mount.localToWorld(spot.set((q.u-.5)*face.w*1000,(.5-q.v)*face.h*1000,26)),
   along:u=>.35+.45*u,
   phases:{home:['brakes','turn'],fast:['course','course2'],top:t=>t.phase==='lift'&&t.s>crestS-24,edge:t=>t.phase==='lift'&&t.s>crestS-half},

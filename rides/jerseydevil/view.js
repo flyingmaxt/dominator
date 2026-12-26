@@ -26,11 +26,13 @@ import {closedOn} from './fit.js'
 import {makeCast} from './cast.js'
 import {makeUnloadBox} from './unloadbox.js'
 import {makeLever} from './lever.js'
+import {makeWorkshop} from './workshop.js'
+import {eyesFor,pointById,placeOf,shop} from './defects.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-export const views=['booth','platform','station','lift','top','block','brakes','transfer','power','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',lift:'Lift',top:'Top of the lift',block:'Block brake',brakes:'Final brakes',transfer:'Transfer table',power:'Power room',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const views=['booth','mech','platform','station','lift','top','block','brakes','transfer','power','offride','pov','follow']
+export const viewNames={booth:'Booth',mech:'Maintenance',platform:'Platform',station:'Station',lift:'Lift',top:'Top of the lift',block:'Block brake',brakes:'Final brakes',transfer:'Transfer table',power:'Power room',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 // Under the station's roof.
 const roof={...station.roof,top:P+station.roof.ridge}
 // The sun over the park (40.1 north; 20 degrees of declination: late July) in
@@ -66,6 +68,7 @@ export function view(canvas){
  const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),fields=makeFieldPanels(world,tw.sled),booth=makeBooth({S:stn,world,panel}),locks=makeLocks({world,M:st.M,canvasTex,panel})
  const plant=makePowerRoom({world,S:stn}),{cabs,room}=plant
  const trains=makeTrains({world,canvasTex})
+ const workshop=makeWorkshop({world,cam,S:st,trains})
  // The crew as in the off-ride video: blue polos, khaki shorts.
  setUniform('crew',{shirt:[38,86,168],tag:[236,236,230]})
  const cast=makeCast({world,cam,post:lod,panel,micTop:booth.micTop,cabinet:id=>cabs.handle(id)})
@@ -75,7 +78,7 @@ export function view(canvas){
 
  // ---- Cameras.
  const debugCam={free:null},look={yaw:0,pitch:0,dist:1}
- let mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=0,steady=false,followTrain=0
+ let eyeUp=1.66,mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=0,steady=false,followTrain=0
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w===width&&h===height&&lastScale===post.scale())return
@@ -109,6 +112,10 @@ export function view(canvas){
    // The operator's own eyes, at the panel, in the booth or out on foot.
    const o=s.op,d=station.console,off=smooth((Math.hypot(o.x-d.x,o.z-d.z)-.12)/1.3)
    aim(V(o.x,o.y+1.66,o.z+.07*(1-off)),0,-.6+.52*off,80)
+  }else if(mode==='mech'){
+   // Maintenance on foot; down on a knee for what is low.
+   const o=s.fitter,g=s.gauge,d=g?.d,p=d?pointById[d.p]:g?.p,i=d?p.items.find(i=>i.id===d.item):g?.item,busy=i&&(s.gripping||s.turning||g?.q),y=o.y??0,want=busy?eyesFor(i,placeOf(s,p,i),y):1.66
+   eyeUp+=(want-eyeUp)*(steady?1:1-Math.exp(-Math.min(200,performance.now()-last)/260));aim(V(o.x,y+eyeUp,o.z),0,-.12,78)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64,me.z),me.side?pi:0,-.3,76)
   }else if(mode==='station')aim(V(station.rear+1.1,P+2.35,2.55),pi/2+.22,-.2,74)
@@ -140,7 +147,7 @@ export function view(canvas){
  }
 
  // ---- Drawing.
- let shadowDue=false,shadowMode='',adapt=1
+ let within=false,shadowDue=false,shadowMode='',adapt=1
  const focus=V()
  function draw(s,role,ui={}){
   resize()
@@ -160,7 +167,10 @@ export function view(canvas){
   stn.glow.emissiveIntensity=day<.6?2.6:1.1
   for(const l of evening)l.intensity=(1-day)*11
   // In the power room one of those lamps hangs from its ceiling.
-  {const down=cabs.update(s,cam,ms,[s.op,cast.fieldAt]),l=evening[0];if(down){l.position.set(Math.max(room.x0+1,Math.min(room.x1-1,cam.position.x)),room.ceil-.25,-4.1);l.intensity=1.7}else l.position.set(-10.5,P+3.5,.4)}
+  {const down=cabs.update(s,cam,ms,[s.role==='maintenance'?s.fitter:s.op,cast.fieldAt]),l=evening[0];if(down){l.position.set(Math.max(room.x0+1,Math.min(room.x1-1,cam.position.x)),room.ceil-.25,-4.1);l.intensity=1.7}else l.position.set(-10.5,P+3.5,.4)
+   // In the storage building the other two hang over its walkways.
+   const inn=workshop.inside(cam.position);if(inn!==within){within=inn;evening[1].position.set(...inn?[-35.5,4.6,5.6]:[-1,P+3.5,.4]);evening[2].position.set(...inn?[-43.5,4.6,7.7]:[9,P+3.5,.4])}
+   if(inn)evening[1].intensity=evening[2].intensity=9}
   land.lamps.emissiveIntensity=day<.6?3.2:0
   land.ripple.offset.set(t*.012%1,t*.007%1);land.doors.update(s)
   // The ride's own machinery, the platform.
@@ -179,10 +189,11 @@ export function view(canvas){
     const turn=closedOn(x,fit);sc.turned=turn;sc.pose(turn,x,fit)
     if(on)cast.rider(p,x,k,sc.seat,turn,fit,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===seatPick),busy)
    })
-   cars.gear.update(cars,tr.s-(tr.back||0),near<60)
+   cars.gear.update(cars,tr.s-(tr.back||0),near<60,workshop.spin(ti))
   })
   cast.endRiders()
   cast.draw(s,t,{mode,trains,ui});lever.update(s,cast.tool,mode==='booth'||mode==='platform'?cam:null)
+  workshop.update(s,{ms,mode,torch:ui.torch})
   // In the operator's hand while they speak.
   booth.mic.visible=!(s.pa&&t-s.pa.at<1);locks.update(s);plant.locks.update(s,cam,ms)
   panel.update(s,ui)
@@ -242,10 +253,10 @@ export function view(canvas){
   pick(nx,ny,page){return mode==='booth'?panel.pick(nx,ny,cam,page):null},
   // In the power room: a cabinet's switch or door, what is behind the PLC's, and
   // the LOCKOUT with its holder.
-  pickCabinet(nx,ny){return mode==='booth'||mode==='power'?cabs.pick(nx,ny,cam):null},
+  pickCabinet(nx,ny){return mode==='booth'||mode==='mech'||mode==='power'?cabs.pick(nx,ny,cam):null},
   cabinetLatch:(id,open)=>cabs.latch(id,open),
-  readCabinet(nx,ny,s){return mode==='booth'||mode==='power'?cabs.read(nx,ny,cam,s):null},
-  pickLock(nx,ny){return mode==='booth'?plant.locks.pick(nx,ny,cam):null},
+  readCabinet(nx,ny,s){return mode==='booth'||mode==='mech'||mode==='power'?cabs.read(nx,ny,cam,s):null},
+  pickLock(nx,ny){return mode==='booth'||mode==='mech'?plant.locks.pick(nx,ny,cam):null},
   cabinetHandle:id=>cabs.handle(id),
   pickThing(nx,ny){return mode==='booth'?booth.pick(nx,ny,cam):null},
   pickPlatform,
@@ -255,8 +266,9 @@ export function view(canvas){
   // Turned to a heading, level with the eyes at 0.
   // A step (k, 0 to 1) toward looking that way.
   lead(yaw,pitch,k){const d=yaw-look.heading;look.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*k;look.pitch+=(pitch-look.tilt)*k},
+  get eye(){return mode==='mech'?eyeUp:1.66},
   turnTo(yaw,pitch=0,dist=1){look.yaw=yaw;look.pitch=pitch+.08;look.dist=dist},
   pickField(nx,ny){return mode==='booth'?fields.pick(nx,ny,cam):null},
-  debug:{fields,spots,seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,plant,T}
+  debug:{fields,spots,seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,plant,workshop,T}
  }
 }

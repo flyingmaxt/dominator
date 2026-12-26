@@ -19,6 +19,7 @@ import {clickKinds,pieces} from './ratchet.js'
 import {points as lockPoints} from './lockout.js'
 import {room as plant} from './power.js'
 import {lockSound} from '../../engine/lockout.js'
+import {toolSound} from './toolsound.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import roar from './audio/roar.mp3'
@@ -37,6 +38,7 @@ const looped={room:.7,lift:.6,roar:.9,turn:.6}
 export function soundscape(){
  let natural=false,filter,reflection,effects
  let ctx,master,noise,sim,cam,volume=.7,motor=null,chain=null,pump=null,fan=null,thumpAt=0,done={},beeps=-1
+ const thud={}
  const ticks=new Map()
  const loops={},buffers={},playing=new Set()
  // Browsers can suspend or interrupt audio when the device locks or the tab loses focus.
@@ -174,6 +176,7 @@ export function soundscape(){
     const v=near(roomAt,4),shut=e==='cabinetShut',latch=at=>{burst({freq:1900,q:3,dur:.03,vol:.3*v,at});tone({freq:310,dur:.07,vol:.16*v,type:'triangle',at:at+.02});burst({freq:900,q:1.6,dur:.05,vol:.34*v,at:at+.09})}
     if(shut){burst({freq:150,q:.8,dur:.16,vol:.7*v,at:.62});tone({freq:88,dur:.22,vol:.4*v,type:'triangle',at:.62});latch(.8)}else{latch(0);burst({freq:240,q:.8,dur:.12,vol:.35*v,at:.2});burst({freq:3100,q:9,dur:.3,attack:.12,vol:.035*v,at:.45})}
    }
+   if(e.startsWith('fix:')||e.startsWith('check:'))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>hit(n,v,cam?.position??deck,rate,at)})
    if(e.startsWith('lockout:')){const [,what,where='booth']=e.split(':');lockSound(what,near(lockPoints[where][what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
    // The contactors in the power room.
@@ -246,6 +249,8 @@ export function soundscape(){
    ease(motor.g.gain,mv>.03&&mq?.16*near(mq,7):0,.15);ease(motor.o.frequency,46+60*Math.min(1,mv/3),.15);ease(motor.o2.frequency,230+520*Math.min(1,mv/3),.15);if(motor.p&&mq)ease(motor.p.pan,side(mq),.1)
    {const v=near(roomAt,3.2);ease(pump.g.gain,s.pumping?.5*v:0,.12);if(s.pumping&&v>.02&&(s.time>=thumpAt||thumpAt-s.time>1)){thumpAt=s.time+.085;tone({freq:88,dur:.05,vol:.3*v,type:'triangle'});burst({freq:900,q:.8,dur:.03,vol:.1*v})}ease(fan.g.gain,s.supply.ready.lift>0?.07*v:0,.3)}
    oneShots(s,events)
+   // A train with a bad wheel is heard as it goes by.
+   for(const t of s.trains)if(Math.abs(t.v)>.25&&s.rattles?.(t)){const d=s.time*Math.min(9,Math.abs(t.v)*1.94);if(Math.floor(d)!==thud[t.id]){thud[t.id]=Math.floor(d);const v=near(follow(t)(),12);if(v>.03){burst({freq:260+90*Math.random(),q:1.4,dur:.07,vol:.55*v});burst({freq:1500,q:2,dur:.03,vol:.16*v})}}}
    // The beeper: on its own time as long as the station is starting.
    const n=s.stationOn&&s.startedAt!=null?Math.floor((s.time-s.startedAt)/beeper.every):-1
    if(n!==beeps){if(n>=0&&n<beeper.times)play('beep',.5,beepAt,{ref:13});beeps=n}

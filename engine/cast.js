@@ -457,7 +457,7 @@ export function castFor(ride,{world,cam,post,panel}){
   const on=q.held(s);if(!on)return idlePose(techFig,t,1020)
   techFig.root.updateWorldMatrix(true,false);crewPose(techFig,{pressAt:local(techFig,q.spot(s,on)),reach:0,seat:-1},t)
  }
- let called=null
+ let called=null,meFig=null
  function onCall(s,t,o){
   const f=s.faults.find(f=>f.active&&f.here)??(s.visit?.here&&s.stationTrain?{at:'visit'}:null)
   // Out by the track only behind their own lock (lockout.js).
@@ -509,6 +509,8 @@ export function castFor(ride,{world,cam,post,panel}){
    s.crews.forEach((c,i)=>attendant(s,c,i,t,trains,Math.max(0,s.playerCrew)===i&&mode==='platform'))
    operator(s,t,eyes,ui)
    panelTech(s,t,{mode});onCall(s,t,{mode})
+   // The player as maintenance, seen from another camera.
+   const me=ride.player?.(s,mode);if(me||meFig){meFig??=lone(crewVariant('maint',2));meFig.root.visible=!!me;if(me){const y=me.y??P;dress(meFig,undefined,away(me.x,y,me.z));const m=motion(meFig,me.x,me.z,t,me.heading??0,8);meFig.root.position.set(me.x,y,me.z);meFig.root.rotation.y=m.h;if(m.v>.2){meFig.transitionTo('walk',t,1022,.3);gaitPose(meFig,m.d,m.v,{})}else idlePose(meFig,t,1022)}}
   }
  }
 }

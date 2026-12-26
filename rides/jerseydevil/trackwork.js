@@ -200,7 +200,8 @@ export function trackwork(world,st){
   // The chain off the sprocket up to the rail's underside.
   const p=offs(chainStart+3,-.78,slotZ),m=chainM.clone();m.side=T.DoubleSide;const strand=(a,b)=>{const d=b.clone().sub(a),l=d.length(),o=new T.Mesh(new T.PlaneGeometry(.07,l),m);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(Z,d.normalize(),V().crossVectors(Z,d)));const uv=o.geometry.attributes.uv;for(let i=0;i<4;i++)uv.setY(i,uv.getY(i)*l/.3048);root.add(o);o.userData.keep=true}
   strand(V(x+.36,y+.36,slotZ),p);strand(V(x-.42,y+.28,slotZ),offs(chainStart+.4,-.6,slotZ))
-  for(const k of [-1,1])for(const [a,b] of [[[21.2,.2,k*1.35],[27.4,3.7,k*1.35]],[[27.4,.2,k*1.35],[22.2,3.1,k*1.35]]])beam(g,steelM,a,b,.16,.1)
+  // Braced on the far side only: the near one stays open for whoever works here.
+  for(const [a,b] of [[[21.2,.2,1.35],[27.4,3.7,1.35]],[[27.4,.2,1.35],[22.2,3.1,1.35]]])beam(g,steelM,a,b,.16,.1)
   for(const [px,py] of [[21.2,2.55],[27.4,3.75]])for(const k of [-1,1])beam(g,steelM,[px,0,k*1.35],[px,py,k*1.35],.2,.2)
  }
  // ---- The spiral stairs to the block brake.

@@ -49,17 +49,25 @@ export const lockMethods={
  get lockWanted(){const e=this.evac;return !e?.ok||this.desk.prosafe?null:!e.clear},
  get roomWanted(){return this.shutdown&&!this.supply.main&&!this.lockout.room.locks.length?true:null},
  // Where the operator can get at a LOCKOUT, or null.
- get lockPlace(){const o=this.op;return this.inCabinets(o)?'room':inBooth(o.x,o.z)&&(o.y??9)>1?'booth':null},
+ get lockPlace(){const o=this.mech;return this.inCabinets(o)?'room':this.role!=='maintenance'&&inBooth(o.x,o.z)&&(o.y??9)>1?'booth':null},
  // What the hasp's key offers the player where they are, {at,step,label}, or
  // null. It never turns the switch OFF under a running ride, and never takes a
  // lock off right after it was hung, while somebody is still out, or for the
  // night.
  get lockOffer(){
   const at=this.lockPlace;if(!at)return null
-  const q=this.lockout[at],mine=q.locks.find(l=>l.who==='op'),want=at==='room'?this.roomWanted:this.lockWanted,busy=this.lockBusy(at,'op')
+  const q=this.lockout[at],mine=q.locks.find(l=>l.who===this.me),want=(at==='room'?this.roomWanted:this.lockWanted)??this.ownWant(at),busy=this.lockBusy(at,this.me)
   if(want===null&&(mine&&!mine.key&&(at==='room'&&this.shutdown||this.time-mine.at<5)||!busy&&(!q.hasp&&q.on||q.locks.length&&!mine)))return null
-  const step=want===null&&!busy&&q.hasp?'haspOff':this.lockNext(at,'op',want??undefined);if(!step)return null
+  const step=want===null&&!busy&&q.hasp?'haspOff':this.lockNext(at,this.me,want??undefined);if(!step)return null
   return {at,step,label:step==='take'&&q.hasp?'Take a padlock off the holder':lockSteps[step].label}
+ },
+ // For whoever does maintenance by hand: locked out before hands go near the
+ // track, and cleared once nothing is left to do there.
+ ownWant(at){
+  if(!this.wrench||at==='booth'&&!this.hands)return null
+  // Never under a ride that still runs.
+  if(this.needsLock)return this.isolated&&!this.lockedOut(this.me,at)||!this.keyMine&&this.run?null:true
+  return this.lockBusy(at,this.me)?false:null
  },
  // Maintenance in the power room, along the wall between the switch and the
  // holder; drawn from roomTech.

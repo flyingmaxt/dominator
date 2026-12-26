@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Jersey Devil single-player operations and service
+## Latest session — Jersey Devil maintenance
+
+From the player: "Build maintenance role" and "literally add any maintenance issue that could happen, and realisitic, interactive stuff to actually fix it. also add a operator/maitenance role where they can do both".
+
+- **Roles.** `newShift({role})` knows `maintenance` and `both`. `both` is the operator with `s.hands`; `s.wrench` is true for either. The player's body on foot is `s.fitter` (maintenance) or `s.op` (both), always `s.mech`. **Never call anything `s.tech`:** `engine/park.js` reads that name as "the ride is down".
+- **`defects.js`** is the catalogue, data only and DOM-free: `points` (a line of the sheet with its `items`), `kinds` (an issue: `on` which type of item, the reading, `f` the fault it ends in, `show` its look, `steps`), `parts`. `placeOf(s,point,item,kind)` is where it is on the drawn part, `standAt` where one stands for it, `doorOf` the cabinet door it is behind, `eyesFor` how high the eyes are. Things on trains sit at `onCar`/`wheelSpot`. If a part of the ride moves in the 3D model, move its item here too.
+- **`upkeep.js`** is the work (last mixin in `sim.js`): `near`/`around` what is in reach, `work(on)` for the held key, `turnIt`, `pickOne`, `takePart`, `markBad`, `signPoint`, `putOff`, `helpFault`/`helpSheet` for the second technician, `raise(d)` when an issue becomes a fault, `upkeepHint` the next thing to do. A fault of the day has its cause in `f.defect`; `suspects` lists the lines it can be behind. Without `s.wrench` the faults run as before.
+- **Steps:** `hold`, `part`, `tune` (turn into the green), `torque`, `pick` (measure, choose), `cab` (disconnect and door), `test`.
+- **3D: `workshop.js`** has the storage building's inside, the hardware nothing else draws, the ring, the flashlight, the tools and the damage looks. `fixcard.js` is the work card and the sheet, `toolsound.js` the sounds.
+- **Between days:** `savePlant` keeps the wear of every wheel and bar (`plant.care`) and the open issues (`plant.open`).
+- **Tests:** `node jerseydevil-maintenance-tests.mjs`, part of `npm test`: a robot that only uses what a player has finds and repairs all 107 issues in the morning and the causes of 33 faults during the day, and the ride has to run again.
+
+## Earlier session — Jersey Devil single-player operations and service
 
 Read the original Jersey Devil notes below for the ride references and coordinate system. This pass preserves the rolling platform, the 16-control desk, the two-person latched dispatch and the existing track. All source changes are confined to Jersey Devil and its tests and documentation. Multiplayer is outside this pass.
 

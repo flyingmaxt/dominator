@@ -599,7 +599,8 @@ export const platformMethods={
   if(this.lockWanted!==true&&!this.lockRest('booth')){ai.lockGoal=false;return}
   if(this.box.estop||!this.lockout.room.on&&d.power)return // whoever pushed it pulls it out; the lock is maintenance's
   if(this.closingAI())return
-  if(this.keyWanted){if(d.prosafe){this.turn('prosafe',false);ai.wait=1.5}return}
+  // Maintenance at the booth for the key: the trains run to their brakes first.
+  if(this.keyWanted){if(d.prosafe){if(this.wantKey){if(this.run){if(!this.stopping)this.press('rideStop');ai.wait=1;return}if(!this.still)return}this.turn('prosafe',false);ai.wait=1.5}return}
   if(!d.prosafe&&!this.keyAway){if(!this.activeFaults.some(f=>f.needsTech)){this.turn('prosafe',true);ai.wait=1}return}
   if(!d.power){if(this.lockRest('room')||this.opening)this.darkAI();return}
   if(!d.prosafe)return
@@ -612,7 +613,7 @@ export const platformMethods={
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(d.bypass){this.turn('bypass',false);return}
   if(!d.enable){this.turn('enable',true);return}
-  if(!this.run){if(!this.stopping&&!this.startBlock&&(!this.closed||this.weatherHold||this.trains.some(t=>t.phase!=='station'&&t.phase!=='pre'&&!t.back&&!t.lane)))this.press('rideStart');return}
+  if(!this.run){if(!this.stopping&&!this.startBlock&&!this.techOut&&(!this.closed||this.weatherHold||this.trains.some(t=>t.phase!=='station'&&t.phase!=='pre'&&!t.back&&!t.lane)))this.press('rideStart');return}
   if(!this.liftOn){if(!this.liftFault)this.press('liftStart');ai.wait=1;return}
   // The end of the day: every train where it can stay, then the ride stops.
   if(this.closed&&!this.weatherHold){
@@ -621,6 +622,8 @@ export const platformMethods={
    return
   }
   if(this.weatherHold&&this.clearPlatform())return
+  // Maintenance at a lap bar: the station stands until it is done.
+  {const f=this.seatWork,t=f&&this.trains[f.train];if(t?.phase==='station'){if(this.stationOn){if(!t.v||this.toEnd(t)<.4)this.press('stationStop');ai.wait=.6}if(!this.stationOn)return}}
   // A bar at an attendant's open hand; shut again on the fist.
   const ask=this.crews.find(c=>c.signal==='open'),fist=this.crews.find(c=>c.signal==='fist'),q=ask||fist
   if(q){
