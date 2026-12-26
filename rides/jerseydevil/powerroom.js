@@ -219,13 +219,11 @@ export function makePowerRoom({world,S}){
  // ---- Drawing.
  const own=p=>({x:here.x-p.x,y:p.y,z:here.z-p.z}),inPlan=p=>p.x>x0-.1&&p.x<wall+.1&&p.z>z0-.1&&p.z<z1+.1&&p.y<ceil+.05,inside=p=>inPlan(own(p))
  const target=new T.Raycaster(),toPlan=new T.Matrix4().makeRotationY(pi).setPosition(here.x,0,here.z).invert(),planRay=new T.Ray()
- let open=0,spin=0,since=0
+ let spin=0,since=0
  const cabs={
   root,inside,
-  // ppl: whoever is near enough to go through the door ({x,y,z}).
-  update(s,cam,ms,ppl){
-   const near=ppl.some(p=>{if(!p||(p.y??9)>=1)return false;const q=own(p);return Math.hypot(q.x-wall,q.z-(door.z0+door.z1)/2)<1.35}),see=own(cam.position)
-   open+=((near?1:0)-open)*(1-Math.exp(-ms/300));leaf.rotation.y=1.6*open*open*(3-2*open)
+  update(s,cam,ms){
+   const see=own(cam.position),open=s.gates.power.u;leaf.rotation.y=1.6*open*open*(3-2*open)
    const here=inside(cam.position);inner.visible=here||open>.02&&see.y<4&&Math.hypot(see.x-wall,see.z-5.3)<14
    if(!inner.visible)return here
    if(s.pumping){spin+=ms*.02;wheel.rotation.z=spin;pump.position.y=floor+.0011*Math.sin(s.time*90)}

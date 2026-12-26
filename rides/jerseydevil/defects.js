@@ -120,7 +120,7 @@ export const pointById=Object.fromEntries(points.map(p=>[p.id,p]))
 export const onCar={wheel:[-.6,.02,.2],bar:[-.6,1.176,.17],dog:[-.244,.075,.02],anti:[-.06,.09,.05],fin:[.23,.125,.05],hitch:[.4,.215,.05],nose:[.39,.394,.4],flag:[.12,.13,.15],axle:[-.6,.205,.24],paint:[-.695,.514,.515]}
 // How high the eyes are over the floor for it: down on a knee for what is low,
 // flat on the grating for what is under a car.
-export const eyesFor=(item,place,floor)=>['dog','anti','fin','flag','hitch'].includes(item.type)?Math.max(.5,place.y-floor-.13):Math.max(.95,Math.min(1.66,place.y-floor+.62))
+export const eyesFor=(item,place,floor)=>['dog','anti','fin','flag','hitch'].includes(item.type)?Math.max(.5,place.y-floor-.13):Math.max(.62,Math.min(1.66,place.y-floor+.4))
 export const wheelSpot={wUp:[-.475,-.176,.235],wGuide:[-.543,-.046,.25],wSide:[-.543,-.046,.25],wBolt:[-.475,.082,.2],wheel:[-.475,.082,.2]}
 export function placeOf(s,p,item,kind=null){
  if(p.id==='table'&&s.table.z)return {...item.at,z:item.at.z+s.table.z}

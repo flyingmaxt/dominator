@@ -19,6 +19,8 @@ import {strips,stripLevel,tableLane} from './outside.js'
 import {parkBack} from './manual.js'
 import {station,stepWalk} from './platform.js'
 import {cabinets} from './power.js'
+import {gates,gateById} from './fences.js'
+import {wayTo} from './gates.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const frac=x=>x-Math.floor(x),mix=n=>frac(Math.sin(n*12.9898+4.1)*43758.5453)
@@ -39,7 +41,7 @@ export function startUpkeep(s,hands){
  s.hands=hands;const morning=!!s.opening?.full
  if(morning){s.keyMine=true;if(hands)for(const l of s.lockout.room.locks)l.who='op'}
  Object.assign(s.fitter,morning?zones.room.stand:zones.station.stand)
- for(const p of points)s.sheet[p.id]={reads:{},signed:!morning,by:morning?null:'the morning shift'}
+ s.startGates();for(const p of points)s.sheet[p.id]={reads:{},signed:!morning,by:morning?null:'the morning shift'}
  if(!s.faultRate)return
  for(const q of s.plant.open??[])s.addDefect(q.id,{p:q.p,item:q.item,level:q.level})
  const n=morning?Math.round(1.6+s.random()*1.8+Math.min(4,s.faultRate)*1.2):Math.round(s.random()*1.6+Math.min(3,s.faultRate)*.6)
@@ -143,7 +145,7 @@ export const upkeepMethods={
  get still(){return !this.trains.some(t=>Math.abs(t.v)>.02)},
  get keyOffer(){
   if(!this.wrench||!this.atKey)return null
-  if(this.keyMine)return {do:'give',label:'Put the PROSAFE KEY back in the panel'}
+  if(this.keyMine)return this.keyIn?null:{do:'give',label:'Put the PROSAFE KEY back in the panel'}
   if(this.keyAway)return null
   if(!this.desk.prosafe)return this.still?{do:'take',label:'Take the PROSAFE KEY'}:null
   if(this.role==='maintenance')return this.wantKey?{do:'wait',label:'The operator stops the ride and turns the key OFF'}:{do:'ask',label:'Ask the operator for the PROSAFE KEY'}
@@ -153,7 +155,7 @@ export const upkeepMethods={
   const q=this.keyOffer;if(!q)return false
   if(q.do==='give'){
    if(this.isolated||this.lockBusy('room',this.me)){this.tell('Your lock is still on the LOCKOUT in the power room. Take it off before you hand the key back.');return false}
-   this.keyMine=this.keyAway=false;this.event('keyIn');if(this.role==='maintenance')radio(this,'Maintenance','Jersey Devil, everybody is off the track and my lock is off. Here is your PROSAFE KEY.');return true
+   this.keyMine=this.keyAway=false;this.event('keyIn');this.gateNote();if(this.role==='maintenance')radio(this,'Maintenance','Jersey Devil, everybody is off the track and my lock is off. Here is your PROSAFE KEY.');return true
   }
   if(q.do==='take'){this.keyMine=this.keyAway=true;this.wantKey=false;this.event('keyOut');return true}
   if(q.do==='ask'){this.wantKey=true;radio(this,'Maintenance','Jersey Devil, I have to go to the track. Can I have the PROSAFE KEY, please?');radio(this,'Booth',this.run?'I stop the ride. Give me a moment until every train stands.':'Coming out.');return true}
@@ -164,7 +166,7 @@ export const upkeepMethods={
  // The player stands where trains run.
  get techOut(){
   if(!this.wrench)return false
-  const o=this.mech,y=o.y??P
+  const o=this.mech,y=o.y??P;if(this.inField(o))return true
   if(o.x<tableLane.x1-.5&&o.x>tableLane.x0-.6&&Math.abs(y-tableLane.y)<.3)return true
   if(Math.hypot(o.x-zones.motor.stand.x,o.z-zones.motor.stand.z)<1.9&&y<1)return true
   return (o.x>station.front+.2||y>P+.4||o.z<-9)&&strips.some(q=>{const h=stripLevel(q,o.x,o.z);return h!=null&&Math.abs(h-y)<.6})
@@ -178,11 +180,11 @@ export const upkeepMethods={
  },
  mechGo(zone,p=null,item=null){
   const z=zones[zone];if(!z)return 'There is no such place.'
-  if(restricted.has(zone)&&!this.mayEnter())return this.role==='maintenance'?'The gates to the track open with the PROSAFE KEY. Get it at the booth first.':'Trains can run out there. PROSAFE KEY to OFF and take it with you.'
+  if((restricted.has(zone)&&!this.mayEnter())||!this.keyMine&&wayTo(zone).some(id=>gateById[id].lock==='prosafe'))return this.role==='maintenance'?'The gates to the track open with the PROSAFE KEY. Get it at the booth first.':'Trains can run out there. PROSAFE KEY to OFF and take it with you.'
   let q=item?this.freeSpot(standAt(this,p,item)):z.stand
   if(zone==='bay'&&!item)q=z.stand
   if(this.hands&&zone==='booth')q={...station.console,y:station.booth.floor,heading:0}
-  const o=this.mech;Object.assign(o,{x:q.x,y:q.y,z:q.z,heading:q.heading??o.heading,stride:0,path:[],face:null});this.near=null;this.nearAt=-1;this.trip=this.time;return null
+  const o=this.mech;Object.assign(o,{x:q.x,y:q.y,z:q.z,heading:q.heading??o.heading,stride:0,path:[],face:null});this.passGates(zone);this.near=null;this.nearAt=-1;this.trip=this.time;return null
  },
  // Where the next thing to do is: for the list and the arrow.
  goItem(id){
@@ -227,8 +229,11 @@ export const upkeepMethods={
    let r=null;for(const i of p.items){const q=this.inReach(p,i);if(q!=null&&(r==null||q<r))r=q}
    if(r!=null)out.push({type:'check',id:p.id,d:r+(this.sheet[p.id].signed?3:0)})
   }
+  // A lock comes before what lies behind it; once the gate is open the work does.
+  for(const g of gates){const r=this.atGateLock(g);if(r!=null&&!(g.lock==='door'&&this.gates[g.id].open&&this.opening?.full&&!this.opened&&g.id==='power'))out.push({type:'gate',id:g.id,d:r+(this.gates[g.id].open?g.lock==='door'?4:1.6:-1.4)})}
   return out.sort((a,b)=>a.d-b.d)
  },
+ get locking(){return this.near?.type==='gate'?gateById[this.near.id]:null},
  wrenchOn(d){return this.activeFaults.some(f=>f.defect===d&&f.needsTech)},
  get around(){return this.nearList??[]},
  pickNear(q){this.near=q;this.picked=q;this.gripping=false},
@@ -250,8 +255,9 @@ export const upkeepMethods={
  // ---- The hands: down as long as the key is.
  work(down){
   if(!this.wrench)return false
-  if(!down){this.gripping=false;this.along=null;this.wrenchOff();return true}
+  if(!down){this.gripping=false;this.along=this.unlocking=null;this.wrenchOff();return true}
   this.nearStep();if(this.gripping)return true
+  if(this.locking)return this.gateWork(this.locking)
   const p=this.checking,d=this.fixing
   if(p){
    const why=this.reachWhy(p);if(why){this.tell(why);return false}
@@ -331,6 +337,7 @@ export const upkeepMethods={
   // What nobody has found gets worse while the ride runs.
   if(this.run&&this.opened)for(const d of this.defects)if(!d.done&&d.kind.f&&d.kind.f!=='slow'&&d.kind.f!=='prox'&&d.left<1e8&&(d.left-=dt)<=0)this.raise(d)
   this.gauge=null
+  if(this.locking){const g=this.locking;this.gauge={kind:'gate',g,share:0};if(this.unlocking){this.gateHold(dt);this.gauge.share=this.unlocking?.share??0;this.gauge.open=this.unlocking?.open}return}
   const p=this.checking,d=this.fixing
   if(p){
    const m=this.gauge={kind:'check',p,item:this.gripping?this.nextItem(p):null,share:0},r=this.sheet[p.id]
@@ -472,18 +479,20 @@ export const upkeepMethods={
    return f.key||next&&this.gated(next)?access(f.text+'.',{title:'Find the cause',text,go:next?.id}):{title:'Find the cause',text,go:next?.id}
   }
   if(mode){
-   if(!this.walkDone){const d=this.openDefects.find(d=>d.kind.stop)??this.openDefects[0];if(d){const q=d.kind.steps[d.step];return q.k==='part'&&this.carry!==q.part?{title:'Get the part',text:parts[q.part]+', bin '+binOf(q.part)+'.',go:'stores'}:{title:'Repair',text:this.defectName(d)+'. Next: '+q.text+'.',go:d.p}}const n=this.sheetLeft;return {title:'Morning sheet · '+(this.sheetPoints.length-n.length)+' of '+this.sheetPoints.length,text:'Next: '+(n[0]?.name??'')+'. Hold the hand key to look and measure, then sign the line.',go:n[0]?.id}}
+   if(!this.walkDone){const d=this.openDefects.find(d=>d.kind.stop)??this.openDefects[0];if(d){const q=d.kind.steps[d.step];return q.k==='part'&&this.carry!==q.part?{title:'Get the part',text:parts[q.part]+', bin '+binOf(q.part)+'.',go:'stores'}:{title:'Repair',text:this.defectName(d)+'. Next: '+q.text+'.',go:d.p}}const n=this.sheetLeft;return {title:'Morning sheet · '+(this.sheetPoints.length-n.length)+' of '+this.sheetPoints.length,text:'Next: '+(n[0]?.name??'')+'. Hold H to look and measure, then sign the line.',go:n[0]?.id}}
    if(this.isolated||!this.lockRest('room'))return {title:'Take your lock off',text:'The sheet is full. Your padlock and the hasp off the LOCKOUT in the power room, the switch ON.',go:'room'}
    if(this.keyMine)return {title:'PROSAFE KEY back',text:'Bring the key back to the booth.',go:'booth'}
   }
   const d=this.openDefects[0];if(d){const p=pointById[d.p],q=d.kind.steps[d.step],go={title:'Repair',text:this.defectName(d)+'. Next: '+q.text+'.',go:p.id};if(q.k==='part'&&this.carry!==q.part)return {title:'Get the part',text:parts[q.part]+', bin '+binOf(q.part)+'.',go:'stores'};if(d.train!=null&&!this.inBay(d.train))return {title:'Train '+(d.train+1)+' to its bay',text:this.defectName(d)+'. Take the train off (Trains), or put the repair off for now.',go:null};return this.locksOut(d)?access(this.defectName(d)+'.',go):go}
   if(this.keyMine&&(this.isolated||this.lockBusy('room',this.me)))return {title:'Take your lock off',text:'Nothing is left to do out there. Padlock and hasp off, LOCKOUT ON.',go:this.hands&&this.lockedOut('op')?'booth':'room'}
+  if(this.keyMine&&this.gatesLeft.length)return {title:'Lock up',text:'Still open: '+this.gatesLeft.map(g=>g.short).join(', ')+'. Shut and lock it on your way back.',go:'booth'}
+  if(this.keyMine&&this.keyIn)return {title:'Lock up',text:'The PROSAFE KEY is in the '+gateById[this.keyIn].short+'. Shut it, lock it, take the key out and bring it back to the booth.',go:'booth'}
   const dark=(!this.opening?.full||this.opening.power||this.opened)&&!this.shutdown&&cabinets.find(c=>!this.supply[c.id]);if(dark)return {title:'Cabinet back on',text:'The '+dark.text+' is still OFF. Door shut, then its disconnect ON.',go:'room'}
   if(this.keyMine)return {title:'PROSAFE KEY back',text:'Bring the key back to the booth, then the ride can start again.',go:'booth'}
   return null
  },
  // For the shift report.
- get upkeepReport(){return {fixed:this.repairs.length,mine:this.repairs.filter(r=>r.by==='you').length,list:this.repairs,open:this.defects.filter(d=>!d.done&&d.found).map(d=>this.defectName(d)),missed:this.missed.map(d=>this.defectName(d)+(d.done?'':' (still there)')),falseCalls:this.falseCalls,overTight:this.overTight}},
+ get upkeepReport(){return {fixed:this.repairs.length,mine:this.repairs.filter(r=>r.by==='you').length,list:this.repairs,open:this.defects.filter(d=>!d.done&&d.found).map(d=>this.defectName(d)),missed:this.missed.map(d=>this.defectName(d)+(d.done?'':' (still there)')),gatesOpen:this.gatesOpenEnd??0,falseCalls:this.falseCalls,overTight:this.overTight}},
  // How a switch that is on its way out looks on the screen.
  headShown(id,side,on){
   if(!this.wrench)return on

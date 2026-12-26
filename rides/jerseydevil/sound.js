@@ -176,7 +176,7 @@ export function soundscape(){
     const v=near(roomAt,4),shut=e==='cabinetShut',latch=at=>{burst({freq:1900,q:3,dur:.03,vol:.3*v,at});tone({freq:310,dur:.07,vol:.16*v,type:'triangle',at:at+.02});burst({freq:900,q:1.6,dur:.05,vol:.34*v,at:at+.09})}
     if(shut){burst({freq:150,q:.8,dur:.16,vol:.7*v,at:.62});tone({freq:88,dur:.22,vol:.4*v,type:'triangle',at:.62});latch(.8)}else{latch(0);burst({freq:240,q:.8,dur:.12,vol:.35*v,at:.2});burst({freq:3100,q:9,dur:.3,attack:.12,vol:.035*v,at:.45})}
    }
-   if(e.startsWith('fix:')||e.startsWith('check:'))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>hit(n,v,cam?.position??deck,rate,at)})
+   if(e.startsWith('fix:')||e.startsWith('check:')||e.startsWith('gate:'))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>hit(n,v,cam?.position??deck,rate,at)})
    if(e.startsWith('lockout:')){const [,what,where='booth']=e.split(':');lockSound(what,near(lockPoints[where][what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}
    // The contactors in the power room.

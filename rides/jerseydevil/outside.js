@@ -73,7 +73,7 @@ const run=(a,b)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/.8));return Array.f
 // way along the track that is.
 export const trails={lift:{end:sAt(15.3),dir:-1},block:{end:601.7,dir:-1},brakes:{end:L+sAt(-14),dir:1}}
 const at=(x,y,z)=>({x,y,z}),ground=[[72.8,-1.8],[71.6,3],[60,7],[15,7.6]].map(([x,z])=>at(x,0,z))
-const down=()=>{const q=spiral;return [at(77.6,q.top,-5.05),...Array.from({length:q.n},(_,j)=>{const i=q.n-j,a=q.start+i*q.step;return at(q.x+Math.cos(a)*q.r,i*q.h,q.z+Math.sin(a)*q.r)}),at(q.x+.1,0,q.z+1.35)]}
+const down=()=>{const q=spiral;return [at(77.6,q.top,-5.05),...Array.from({length:q.n},(_,j)=>{const i=q.n-j,a=q.start+i*q.step;return at(q.x+Math.cos(a)*q.r,i*q.h,q.z+Math.sin(a)*q.r)}),at(q.x+.1,0,q.z+1.2),at(q.x+.42,0,q.z+1.3),at(q.x+.42,0,q.z+2.3)]}
 // The way off from S: along the walkway, at the block brake down the stairs.
 export const wayOff=(site,S)=>[...run(S,trails[site].end),...site==='block'?down():[]]
 // From there on to the unload side of the platform, for the crew.

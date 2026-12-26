@@ -849,7 +849,7 @@ export function crewPose(person,p,t){
      elbow:V(d*.45,-1,-.3),forward:.16,fingers:blendHands('open','relaxed',.3)}
    }
   }
-  if(!signal||signal!=='stop'&&k!==(press==='R'?'L':'R'))continue
+  if(!signal||signal!=='stop'&&signal!=='handsup'&&k!==(press==='R'?'L':'R'))continue
   // Sweep forward and out from the shoulder. A straight line from hip to
   // overhead would drive the wrist through the elbow's pivot mid-raise.
   // A closed fist held straight out at whoever is meant to see it.
@@ -857,6 +857,22 @@ export function crewPose(person,p,t){
    const u=smooth(signalT/.42),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k]
    const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x-d*.02*s,shoulderY+.035*s,len*.93),u);hand.z+=.06*s*Math.sin(u*Math.PI)
    arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(-d*.06,.06,1),palm:V(-d*.3,-1,0),forward:.2*u,lift:.05*u,elbow:V(d*.8,-.7,-.2),fingers:blendHands('relaxed','fist',smooth(u*1.5))}
+   continue
+  }
+  // Both hands up beside the shoulders, open, the palms at whoever has to see
+  // that they touch nothing.
+  if(signal==='handsup'){
+   const u=smooth(signalT/.4),arc=Math.sin(u*Math.PI),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k],sway=.008*Math.sin(t*1.3+d)
+   const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x+d*.15*s,shoulderY+.13*s+sway,.3*s),u);hand.z+=.12*s*arc
+   arms[k]={hand,follow:true,mix:smooth((u-.25)/.6),fdir:V(-d*.05,1,.05),palm:V(-d*.12,-.02,1),forward:.06*u,elbow:V(d*.75,-1,-.15),fingers:blendHands('relaxed','open',smooth(u*1.4))}
+   continue
+  }
+  // Across the track: the arm straight out at the other side, the flat hand
+  // swinging over and back.
+  if(signal==='cross'){
+   const u=smooth(signalT/.42),sh=person.rest[k==='L'?6:13],len=person.len['upperarm.'+k]+person.len['forearm.'+k],w=.2*Math.sin(Math.max(0,signalT-.42)*3.2)*u
+   const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x-d*.05*s+w*len,shoulderY+.06*s,len*.94*Math.cos(w)),u);hand.z+=.06*s*Math.sin(u*Math.PI)
+   arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:V(w*1.3,.1,1),palm:V(-d,-.12,w),forward:.16*u,lift:.05*u,elbow:V(d*.8,-.7,-.2),fingers:blendHands('relaxed','open',smooth(u*1.5))}
    continue
   }
   // The thumb: the arm out long over the head and a little forward, the

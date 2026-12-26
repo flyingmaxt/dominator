@@ -49,7 +49,7 @@ aside h3 button{font-size:11px;letter-spacing:0;text-transform:none;color:#cfe;b
 #att button:disabled{opacity:.52;cursor:default}
 #att button.current{box-shadow:inset 0 0 0 2px #ffcf6d}
 #att button.near{box-shadow:inset 0 0 0 2px #61cee9}
-#att .sig #post,#att .sig #openSig,#att .sig #fistSig{background:#314352}
+#att .sig #post,#att .sig #openSig,#att .sig #fistSig,#att .sig #crossSig{background:#314352}
 #att .rows button:only-child{grid-column:1/-1}
 #barDo{display:block;width:calc(100% - 24px);margin:8px 12px 0;padding:10px;border-radius:7px;background:#8a5a12;color:#fff;font-weight:700;touch-action:none}#barDo:disabled{opacity:.7;font-weight:500}
 #walkHelp,#unloadHelp{font-size:12px;line-height:1.55;color:#b6c2cc;margin:9px 0}
@@ -111,7 +111,7 @@ body.minimal .hud,body.minimal #hint,body.minimal #walkHelp,body.minimal #unload
 #taskList div::before{content:'';position:absolute;left:2px;top:6px;width:10px;height:10px;border:1.5px solid #7d909e;border-radius:3px;box-sizing:border-box}
 #taskList .done{color:#7f929f}#taskList .done::before{background:#3fae6c;border-color:#3fae6c}#taskList .now{color:#fff;font-weight:700}#taskList .now::before{border-color:#ffca68}
 #boxStop{margin:8px 12px 0;padding:8px 12px;border-radius:6px;background:#304258;font-size:13px;text-align:left}
-#jobBar{display:flex;gap:6px;margin:8px 12px 0}#jobBar button{flex:1;padding:8px;border-radius:6px;background:#26313b;font-size:12.5px;font-weight:600}
+#jobBar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 12px 0}#jobBar button{flex:1;padding:8px;border-radius:6px;background:#26313b;font-size:12.5px;font-weight:600}
 #jobBar button.lit{background:#ffca68;color:#141a21}
 #fixCard{margin:10px 12px 0;padding:12px 13px;background:#1d262f;border:1px solid #ffffff24;border-radius:9px;font-size:13px}
 #fixCard h3{margin:2px 0 6px;font-size:16px;letter-spacing:0;text-transform:none;color:#fff;display:block}#fixCard p{margin:6px 0;color:#cbd6de;line-height:1.4}#fixCard .warn,#sheet .warn{color:#ffca68}
@@ -134,7 +134,7 @@ body.immersive{min-height:0}
 #seed{background:#121c23;color:#edf1f5;font:inherit;padding:7px;border:1px solid #ffffff30;border-radius:6px;max-width:100%}
 #att .rows{grid-template-columns:repeat(4,1fr)}
 #att .rows button.open{background:#6a2a22}#att .rows button[data-empty="1"]{color:#8fa0ad}
-#openSig.lit,#fistSig.lit{box-shadow:0 0 0 3px #ffd995 inset}#att .sig{flex-wrap:wrap}#toDesk{font:inherit;background:#26313b;color:#e6eef3;border:1px solid #ffffff30;border-radius:5px;padding:2px 8px}#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
+#att .sig button:disabled{opacity:.45;cursor:default}#openSig.lit,#fistSig.lit,#crossSig.lit{box-shadow:0 0 0 3px #ffd995 inset}#att .sig{flex-wrap:wrap}#toDesk{font:inherit;background:#26313b;color:#e6eef3;border:1px solid #ffffff30;border-radius:5px;padding:2px 8px}#clear.lit{box-shadow:0 0 0 3px #9ff0b8 inset}#stopSig.lit{box-shadow:0 0 0 3px #ffb0a8 inset}
 #prefs .prefs{grid-template-columns:repeat(2,minmax(0,1fr))}
 #prefsClose{float:right;font-size:14px;color:#ffd377;padding:8px 0}
 #work{width:min(96vw,770px);max-height:92vh;overflow:auto}
@@ -175,7 +175,7 @@ body.immersive{min-height:0}
  <aside>
   <div id="status"><h2 id="title">Jersey Devil Coaster</h2><p id="hint"></p></div>
   <div id="call" hidden aria-live="polite"></div>
-  <div id="jobBar" hidden><button id="paOpen">Microphone · P</button><button id="phoneOpen">Phone · Y</button><button id="trainsOpen">Trains · Z</button><button id="goOpen" hidden>Go to · .</button><button id="sheetOpen" hidden>Sheet · ,</button><button id="torch" hidden>Flashlight · V</button></div>
+  <div id="jobBar" hidden><button id="paOpen">Microphone · P</button><button id="phoneOpen">Phone · Y</button><button id="trainsOpen">Trains · Z</button><button id="goOpen" hidden>Go to · .</button><button id="sheetOpen" hidden>Sheet · ,</button><button id="torch" hidden>Flashlight · V</button><button id="handsOpen" hidden>Hands off · H</button><button id="crossOpen" hidden>Cross the track · J</button></div>
   <div id="choices" hidden></div>
   <button id="barDo" hidden></button>
   <div id="fixCard" hidden></div>
@@ -185,7 +185,7 @@ body.immersive{min-height:0}
   <div id="att" hidden><div id="walkHelp">Press F to go to the next car, or click one: you walk along with it, bring the lap bar down, push it and pull at it. Walk with WASD or the arrows (Shift faster, drag to look, wheel to zoom). H thumbs up · O open and close your hand: open this bar · C closed fist: lock it again · X stop · B back to your spot · [ and ] change the view. Click a guest coming through the opening to check their height.</div>
    <div id="unloadHelp" hidden>Your panel is on the column by the white deck box; stand in the yellow square under it (B walks there, B again back to the train): hold E for the green DISPATCH ENABLE, thumb up, until the booth has acknowledged and its lamp stays lit, Q STATION STOP, Esc or Backspace EMERGENCY STOP (again to pull it out), or use the mouse on its buttons.</div>
    <h3 id="seatTitle"></h3><div class="rows" id="attSeats"></div>
-   <div class="sig"><button id="post">Back to your spot · B</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button><button id="openSig">Open hand: open · O</button><button id="fistSig">Closed fist: lock · C</button></div></div>
+   <div class="sig"><button id="post">Back to your spot · B</button><button id="clear">Thumbs up · H</button><button id="stopSig">Stop · X</button><button id="openSig">Open hand: open · O</button><button id="fistSig">Closed fist: lock · C</button><button id="crossSig">Cross the track · J</button></div></div>
   <h3>Event log</h3><div id="log"></div>
  </aside>
 </main>
@@ -259,6 +259,8 @@ body.immersive{min-height:0}
  <p><b>The power room.</b> Under the platform, down the staff-only stairs at the rear end of the load side (or the <b>Power room</b> view). Five cabinets: main disconnect, PLC, lift drive, station and table drives, brake air. A LOCKOUT with its own hasp and locks hangs across from them. <b>F</b> throws the next cabinet's switch, or click a handle. <b>C</b> opens and shuts the door of the cabinet in front of you, or click it. The PLC's opens at any time: the racks inside show every input and output live, point at a lamp to read what it is. The four with 480 volts in them are held shut by their own disconnect: turn that OFF first, and it does not go on again behind an open door. One door stands open at a time.</p>
  <p><b>Shift relief.</b> During free play, choose a new post in Settings. The crew takes over at the next break between checks and dispatches. You can cancel in Settings.</p>
  <p><b>Working as maintenance.</b> Two more posts on the start card. As <b>Maintenance</b> you look after the ride while the crew runs it; as <b>Operator and maintenance</b> you do both: run the panel, and when something breaks, stop the ride, take the key, lock out and fix it yourself. Walk with <b>WASD</b>, or pick a place under <b>Go to</b> (<b>.</b>). The flashlight is on <b>V</b>, the sheet on <b>,</b>.</p>
+ <p><b>On foot, through the gates.</b> As maintenance you can walk the whole ride: round the course, to the lift's drive, up the lift, up the spiral stairs to the block brake (hold <b>W</b>, the view turns along), to the final brakes, the transfer table, the bays and the storage building. Everything the ride can move in is fenced. Stand at a lock and hold <b>H</b>: the card shows the steps, and the same again shuts and locks it from either side. <b>Red locks</b> (lift drive, block brake, yard) take the PROSAFE KEY and keep it while the gate is open, one of them at a time, so nothing can run until you have locked up and taken the key back. The <b>two platform gates</b> to the lift and the transfer table have a bolt that lets go only once the key is out of the panel, and the ride does not start while one stands open. <b>Padlocks and doors</b> (stair cage, truck gate, service road, storage, power room) take a key off your ring. <b>Go to</b> does all of that for you on the way.</p>
+ <p><b>Crossing the track.</b> Whoever has to get to the other side of the platform signals the operator, who shows both hands off the panel; they cross, and only then the hands go back. As attendant or maintenance stand at the edge where no train is, press <b>J</b>, wait for the operator's hands and walk straight over. As operator look along the track first: with nothing rolling toward that place press <b>H</b> for both hands off, and <b>H</b> again once they are over. Too short a gap: STATION STOP (<b>Q</b>) or let the train go by. Touching the panel while somebody is on the track counts against you; a stop never does.</p>
  <p><b>The morning sheet (8:30 start).</b> 28 lines, from the lift motor to the wheels of every train. Stand at one and hold <b>H</b>: the hands look, measure or turn, and each reading appears beside its limit. Keep holding and you walk on along the train or the walkway to the next one. A reading outside its limit is yours to notice: press <b>Needs work</b> beside it. A line with everything measured is signed with <b>Enter</b>; sign it with something wrong on it and it comes back later in the day, with riders on. In the bays spin the wheels and listen, and try every tooth of every lap bar. The second technician takes over what you leave.</p>
  <p><b>Repairs.</b> The work card shows the steps. Hold <b>H</b> for hand work. Where something has to be set, turn it with <b>A</b> and <b>D</b> until it is in the green, then <b>H</b>. Bolts: hold <b>H</b> and let go at the click, too far and the bolt is scrap. Where the cause has to be found, measure one after the other with <b>1</b> to <b>7</b>, then choose the bad one. Parts lie in the blue bins of the storage building. Cabinets open with <b>C</b>, their disconnect OFF first. <b>Tab</b> takes the next thing in reach. What can wait you may put off; what must not run keeps that train in its bay.</p>
  <p><b>Breakdowns during the day.</b> The screen names a fault, not its cause: a dark switch can be dirt, a wrong gap, a cut cable or a dead head. Go to where it is, measure, find it. Near the track nothing happens without the PROSAFE KEY in your pocket and your own padlock on the LOCKOUT, and with riders stopped out there they are walked off first. Afterwards the lock comes off, the key goes back, and the ride starts as after any stop. Wear stays: a wheel you left alone makes its train rumble and run slower, a switch you only wiped goes dark again, and the next shift on this device starts with what you put off.</p>

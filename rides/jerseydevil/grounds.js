@@ -5,10 +5,10 @@
 // its rock (statue.js), and Nitro in the distance.
 import * as T from 'three'
 import {makeBayDoors} from './baydoors.js'
-import {frame,L,table,bay} from './track.js'
+import {table,bay} from './track.js'
 import {supports} from './supports.js'
 import * as land from './scene.js'
-import {turns} from './queue.js'
+import {plan,pieces,queueRails} from './fences.js'
 import {makeStatue} from './statue.js'
 import {V} from '../../engine/stage.js'
 import {prep,bx,cy,extrude} from '../../engine/along.js'
@@ -16,7 +16,6 @@ import {grassTexture,pavingTexture} from '../../engine/look.js'
 import {foliage} from '../../engine/foliage.js'
 
 const pi=Math.PI,{sin,cos,hypot,min,max,floor,round}=Math
-const plan=[];for(let s=0;s<L;s+=1.5){const {p}=frame(s);plan.push([p[0],p[2],p[1]])}
 export const nearTrack=(x,z)=>Math.sqrt(plan.reduce((n,p)=>min(n,(p[0]-x)**2+(p[1]-z)**2),1e9))
 export const inside=(f,x,z)=>{let c=false;for(let i=0,j=f.length-1;i<f.length;j=i++){const [a,b]=f[i],[p,q]=f[j];if((b>z)!==(q>z)&&x<(p-a)*(z-b)/(q-b)+a)c=!c}return c}
 const water=[...land.river.north,...land.river.south]
@@ -73,7 +72,8 @@ export function grounds(world,st,S){
  // ---- Fences.
  const board=(w,h,d,point)=>extrude([[-w/2,0],[w/2,0],[w/2,h-point],[w/2-point*.45,h-point*.3],[0,h],[-w/2+point*.45,h-point*.3],[-w/2,h-point]],d).translate(0,0,-d/2)
  const kinds={stockade:[board(.142,1.95,.022,.09),M(0x5f6468,.9,.02),M(0x4d5155,.9,.02),.147,1.95],cedar:[bx(.14,1.95,.02,0,.975,0),M(0x8d6b45,.92,.02),M(0x6f5236,.9,.02),.143,1.95],picket:[board(.085,.98,.02,.07).translate(0,.06,0),M(0xb79a70,.92,.02),M(0x9b8059,.9,.02),.145,1.04]}
- for(const [kind,lines] of Object.entries(land.fences)){
+ // The gates in them are gateworks.js's.
+ for(const [kind,lines] of [['stockade',pieces('stockade')],['cedar',pieces('cedar')],['picket',[...pieces('picket1'),...pieces('picket2')]]]){
   const [g,mat,back,step,h]=kinds[kind],list=[],one=V(1,1,1),q=new T.Quaternion(),e=new T.Euler()
   for(const pts of lines)for(let i=1;i<pts.length;i++){
    const a=pts[i-1],b=pts[i],l=hypot(b[0]-a[0],b[1]-a[1]),n=max(1,round(l/step)),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]);q.setFromEuler(e.set(0,yaw,0))
@@ -88,25 +88,8 @@ export function grounds(world,st,S){
   const t=canvasTex(384,256,(g,w,h)=>{g.fillStyle='#e8c21a';g.fillRect(0,0,w,h);g.fillStyle='#f3f1ea';g.fillRect(12,12,w-24,h-24);g.fillStyle='#c4161c';g.fillRect(12,12,w-24,78);g.fillStyle='#fff';g.textAlign='center';g.font='900 56px Arial';g.fillText('WARNING',w/2,72);g.fillStyle='#1b1b1b';g.font='bold 25px Arial';g.fillText('RESTRICTED AREA',w/2,128);g.font='bold 22px Arial';g.fillText('PLEASE',w/2,160);g.font='900 50px Arial';g.fillText('KEEP OUT',w/2,214)}),m=new T.MeshStandardMaterial({map:t,roughness:.5})
   for(const [x,z,y,a] of [[-18.6,11.84,1.32,0],[-27.4,11.84,1.32,0],[62,2.48,1.4,pi],[88,14.36,1.4,0],[90,2.66,1.4,pi]]){const o=new T.Mesh(new T.PlaneGeometry(.62,.42),m);o.position.set(x,y,z);o.rotation.y=a;works.add(o)}
  }
- // Chain link along the service road, out round the footings.
- {
-  const feet=supports.flatMap(p=>p.feet),pts=[];for(let x=132;x>=-38;x-=4){let z=-13;for(const p of plan)if(Math.abs(p[0]-x)<5&&p[2]<9)z=min(z,p[1]-1.5);for(const f of feet)if(Math.abs(f[0]-x)<4.2)z=min(z,f[1]-1.1);pts.push([x,z])}
-  const pos=[],uv=[],idx=[];let run=0;pts.forEach(([x,z],i)=>{if(i)run+=hypot(x-pts[i-1][0],z-pts[i-1][1]);pos.push(x,.05,z,x,1.86,z);uv.push(run/.42,0,run/.42,4.3);if(i){const o=2*i-2;idx.push(o,o+1,o+2,o+1,o+3,o+2)}
-   beam(works,zinc,[x,-.1,z],[x,1.92,z],.06,.06,{round:true});if(i)beam(works,zinc,[pts[i-1][0],1.88,pts[i-1][1]],[x,1.88,z],.04,.04,{round:true})})
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,meshM);world.add(o)
- }
  // ---- The queue: white rails either side of the way, one between two runs.
- {
-  const up=turns.slice(6),inner=[],side=(from,to,k)=>{const o=[];for(let i=from;i<=to;i++){const p=up[i],a=up[max(from,i-1)],b=up[min(to,i+1)],d=(m,n)=>{const l=hypot(n[0]-m[0],n[1]-m[1])||1;return [(n[0]-m[0])/l,(n[1]-m[1])/l]},u=i>from?d(a,p):d(p,b),v=i<to?d(p,b):u,n=[-(u[1]+v[1]),u[0]+v[0]],s=hypot(...n),c=s/2;o.push([p[0]+n[0]/s*k/max(.5,c),.02,p[1]+n[1]/s*k/max(.5,c)])}return o}
-  const rail=p=>railing(works,p,{mat:white,h:1.05,mid:[.72,.38],post:2.1,r:.042})
-  const first=up.findIndex(p=>p[1]>9),last=up.findIndex((p,i)=>i>first&&p[0]===32.4);void inner
-  // From the stairs to the pavilion; the runs in it; back out to the plaza.
-  {const a=side(0,first-1,.72),b=side(0,first-1,-.72);rail(a.slice(0,-1).concat([[31.8,.02,a.at(-1)[2]]]));rail(b)}
-  for(let i=first;i<last;i+=2){const z=up[i][1],odd=((i-first)/2)%2;for(const k of i===first?[-1,1]:[1])rail(k<0?[[33,.02,z-.575],[50.6,.02,z-.575]]:odd?[[33.1,.02,z+.575],[50.7,.02,z+.575]]:[[34.5,.02,z+.575],[52.1,.02,z+.575]])}
-  rail([[52.1,.02,up[first][1]-1.7],[52.1,.02,up[last-1][1]+.575]]);rail([[31.75,.02,16.8],[31.75,.02,8.95],[19.45,.02,8.35],[19.45,.02,11.8]]);rail([[33.1,.02,16.2-.575],[33.1,.02,8.72]]);rail([[26.4,.02,7.25],[17.95,.02,6.85],[17.95,.02,11.8]])
-  // On along the beds to the second pavilion, for the busiest days.
-  rail([[53.2,.02,5.75],[82.6,.02,4.15]]);rail([[53.2,.02,8.05],[82.6,.02,6.45]])
- }
+ for(const p of queueRails)railing(works,p,{mat:white,h:1.05,mid:[.72,.38],post:2.1,r:.042})
  // ---- The pavilions: honey-colored timber, king-post trusses, gray shingles
  // with a flatter skirt either side.
  const timber=M(0xa8692f,.72,.02),timberD=M(0x7d4d24,.78,.02),plate=M(0x1d1e20,.5,.4,null)

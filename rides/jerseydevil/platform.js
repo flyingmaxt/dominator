@@ -389,6 +389,7 @@ export const platformMethods={
  walk(c,x,z,face=null){c.face=face;if(Math.abs(c.x-x)<.01&&Math.abs(c.z-z)<.01)return;go(c,[...round(c,x,z),[x,z]])},
  crewAI(c){
   if(c.action||this.evacCrew(c))return
+  if(this.passage?.by===c.i)return
   if(this.estopTest&&c===this.boxCrew){this.estopTestCrew(c);return}
   if(c.goal){this.boxStep(c);return}
   this.findTask(c)
@@ -593,6 +594,7 @@ export const platformMethods={
   // Off the button once the train is on the lift, or when the dispatch is lost.
   if(d.opAck){this.release('opAck');ai.wait=.25;return}
   if(this.crews.some(c=>c.signal==='stop')&&this.stationOn){this.press('stationStop');ai.hold='stop';return}
+  if(this.handsOff.on)return
   if(d.estop){if(!this.over){this.press('estop');ai.wait=1.5}return}
   if(ai.lockGoal!=null)return
   if(this.evacOperator())return
@@ -613,7 +615,7 @@ export const platformMethods={
   if(d.mode!=='auto'){this.turn('mode','auto');return}
   if(d.bypass){this.turn('bypass',false);return}
   if(!d.enable){this.turn('enable',true);return}
-  if(!this.run){if(!this.stopping&&!this.startBlock&&!this.techOut&&(!this.closed||this.weatherHold||this.trains.some(t=>t.phase!=='station'&&t.phase!=='pre'&&!t.back&&!t.lane)))this.press('rideStart');return}
+  if(!this.run){if(!this.stopping&&!this.startBlock&&!this.techOut&&!this.gateOpen&&(!this.closed||this.weatherHold||this.trains.some(t=>t.phase!=='station'&&t.phase!=='pre'&&!t.back&&!t.lane)))this.press('rideStart');return}
   if(!this.liftOn){if(!this.liftFault)this.press('liftStart');ai.wait=1;return}
   // The end of the day: every train where it can stay, then the ride stops.
   if(this.closed&&!this.weatherHold){

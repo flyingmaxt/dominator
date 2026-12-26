@@ -2,7 +2,19 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Jersey Devil maintenance
+## Latest session — Jersey Devil on foot: hands, gates, crossing
+
+From the player: "can you give the maintenance realistic hands and tools, and also a free roam. add gates in realisitc spots to access mcbr and everything else, and locks you need to open to access that gate" and "allow a way to cross the track. they do the signal and that operator shows hands off panel, and they cross track then operator brings hands back".
+
+- **`fences.js`** is the one plan of fences, gates, cage and what stands in the way, DOM-free: the 3D (`grounds.js`, `gateworks.js`) and the feet (`walk.js`) both read it. Move a fence there, nowhere else. A gate has `hinge`, `lockAt`, `stand`, `lock` (`prosafe`, `guard`, `padlock`, `door`).
+- **`gates.js`**: `s.gates[id]={open,u}` (u how far it stands open), `s.keyIn` the gate that holds the PROSAFE KEY, `s.unlocking` while H is held, `lockWork` the timing the sounds, the hands and the card share. `passGates(zone)` is what Go to does. For everybody but the player gates open by themselves (`gateCaller`).
+- **`cross.js`**: `s.passage` (**not** `s.crossing`, that is a getter in `trains.js`; the step is `passStep`, `crossStep` is the guest at the rail in `platform.js`), `s.handsOff`. The simulated operator lifts its hands only for a gap of 6 s, or stops the station.
+- **`walk.js`**: areas for the whole ride, spiral stairs (`onSpiral`, `climb`). With `s.wrench` gates stop the player, not words.
+- **Hands: `engine/firsthand.js`** cuts both arms out of a crew body, `pose(cam,{R,L},dt)` with grips in world space. **`handtools.js`** the tools with where each hand holds them, **`ownhands.js`** decides what is in hand: tool, key and lock, flashlight, hands off the panel, the arm across. The eyes kneel and lean in `view.js` (`bend`).
+- **Method names:** all mixins share one prototype and the last one wins without a word. Look a new name up in the other files first.
+- **Tests:** `node jerseydevil-gates-tests.mjs [part]`, part of `npm test`.
+
+## Earlier session — Jersey Devil maintenance
 
 From the player: "Build maintenance role" and "literally add any maintenance issue that could happen, and realisitic, interactive stuff to actually fix it. also add a operator/maitenance role where they can do both".
 
@@ -13,6 +25,18 @@ From the player: "Build maintenance role" and "literally add any maintenance iss
 - **3D: `workshop.js`** has the storage building's inside, the hardware nothing else draws, the ring, the flashlight, the tools and the damage looks. `fixcard.js` is the work card and the sheet, `toolsound.js` the sounds.
 - **Between days:** `savePlant` keeps the wear of every wheel and bar (`plant.care`) and the open issues (`plant.open`).
 - **Tests:** `node jerseydevil-maintenance-tests.mjs`, part of `npm test`: a robot that only uses what a player has finds and repairs all 107 issues in the morning and the causes of 33 faults during the day, and the ride has to run again.
+
+## Parked: Superman Ultimate Flight (Six Flags Great Adventure), research only, nothing built
+
+The player asked for it as the next ride, then put it off for Jersey Devil work. No code exists. Found so far:
+
+- **Facts.** B&M flyer, April 2003, 2,759 ft, 106 ft (115 by greatadventurehistory.com), 100 ft drop, 51 mph, 2 inversions (pretzel loop, in-line roll), 2:06, 2 trains of 8 rows of 4, 40.13989, -74.44009.
+- **Laser scan.** `NJ_South_Jersey_FEMA_2018` (USGS, `s3-us-west-2.amazonaws.com/usgs-lidar-public/`, EPT) holds the whole ride: rails, every support's arms, the lift, the station's roof, the transfer track with the storage shed beside it, the brake run and the pit under the pretzel loop, about 10 points a square meter, ground at 38.9 m. Aerial photographs: `njogis-imagery.s3.amazonaws.com` (2020, 2025), as for Jersey Devil. Fit one smooth curve, never follow single points (see El Toro).
+- **Panel.** Five close photographs of the same ride's panel at Great America, every label readable, and an operator's explanation: Theme Park Review, Control Panel Enthusiast Thread, page 8 (21 September 2015). Green plate: ALL ROWS, ROW 1 to 8, FLAP UNLOCK, LOCK HARNESS, LATCH HARNESS, UNLOCK HARNESS, a dispatch button in a red lockout box, PANELVIEW ENABLE, ADVANCE DISPATCH. Red plate: PANEL (OFF/ENABLE), CONTROL POWER ON, E-STOP reset, E-STOP, TRANSFER (OFF/ENABLE), CHASSIS UP, RIDE START, RIDE STOP, MAINTENANCE (OFF/BYPASS), CHASSIS DOWN, LIFT START, LIFT STOP, OPERATION (AUTO/MANUAL), ACKNOWLEDGE, TRAIN ERROR BYPASS. PanelView 1000 with TRAIN STATUS (rows 8 to 1, PIN IN/OUT, seats, TRAIN COMM, SAFETY CIRCUIT, QUEUE GATES, "CHASSIS DOWN HARNESS CAN MOVE") and a page for one row (chassis up/down, pin, motor; per seat belt, power, motor, open, latched, locked, armrest, flaps, EVAC 1 and 2). A second gray box beside it: speakers and SPIEL 1 to 5.
+- **How it works,** from that operator: LATCH lets a harness go down but not up; LOCK puts pins about an inch out on each side; the attendant pushes a seat that does not show locked; CHASSIS DOWN is the only red button operators use, when the pins are not in. The leg flaps are B&M's patent US 7,204,559 (drawings).
+- **Video.** "Superman Ride System Explained (SFGAm)" by sfgamfan, ID `QoeREwKGPtA`: not watched, YouTube refuses downloads here. Ask the player for the file.
+- **Photographs.** 258 of this very ride, 2002 to 2010, at greatadventurehistory.com/SUF.htm (station and trains 20033080 to 20033083, 20077106, 20077107; an evacuation with hand cranks 20052157, 20052158).
+- **To ask the player for:** the video above, a front-row and an off-ride video of Great Adventure's ride, where its booth stands and how it is run there.
 
 ## Earlier session — Jersey Devil single-player operations and service
 

@@ -425,6 +425,10 @@ Two more posts on the start card of the Jersey Devil Coaster. As **Maintenance**
 - **Faults show their effect, not their cause.** The screen says which switch is dark; whether it is dirt, the gap, the cable or the head you find out there. A second technician can take over.
 - **It stays.** Neglected wheels make a train slower and louder, a switch that was only wiped goes dark again, and what you put off is still there on the next shift on this device.
 
+**On foot.** You can walk the whole ride, with your own gloved hands and real tools in view. Fences and ten gates close off everything the ride moves in: the lift, its drive, the block brake (MCBR) with its stair cage, the final brakes and transfer table, the yard, the truck and service road gates, the storage building and the power room. Stand at a lock and hold **H** to unlock and open it, and again to shut and lock it. The red trapped-key locks take the PROSAFE KEY and keep it while the gate is open; the platform's two gates let go only with that key out of the panel; padlocks and doors take a key off your ring.
+
+**Crossing the track** works for every post: signal the operator (**J** as attendant or maintenance, at the edge where no train is), wait until both hands are off the panel, walk straight over. As the operator, **H** shows your hands off the panel and puts them back once they are over.
+
 **.** opens the list of places to go to, **,** the sheet, **V** is the flashlight, **Tab** takes the next thing in reach.
 
 No two trains take the same time: guests hold up the opening, lose shoes, need a hand, tie back hair, change their mind, or come up the exit ramp because they can only board a train that stands. Guests of every size, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
@@ -470,6 +474,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - controller.js scans contacts and relay states. air.js models temperatures, flow and pressure response.
 - station.js presents the Station book. operations.js manages duty and signals. workshop.js defines work orders and component wear.
 - passengers.js handles parties and gate encounters. public-address.js plays the bundled PA and optional local microphone audio. The original scripts in pa/generate.py use FFmpeg with Carnegie Mellon Flite's slt voice to regenerate the bundled clips.
+- jerseydevil-gates-tests.mjs opens and locks every gate of the Jersey Devil Coaster, walks a flood of real steps to every place with the gates open and with them locked, climbs the spiral stairs and crosses the track at every post.
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.

@@ -20,6 +20,8 @@ export const codes={
  gateMoving:{points:4,title:'Opened a platform gate while a car was moving into the station'},
  noAnnouncement:{points:2,title:'Left riders on a stopped train without an announcement'},
  earlyCount:{points:3,title:'Reported a head count before everybody was off the train'},
+ handsBack:{points:8,title:'Hands back on the panel while somebody was crossing the track'},
+ crossUnsafe:{points:12,title:'Showed hands off with a train rolling toward whoever crossed'},
  bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'}
 }
 export function noteConduct(s,code,detail='',role){

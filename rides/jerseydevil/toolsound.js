@@ -22,6 +22,19 @@ export function toolSound(e,v,{burst,tone,hit}){
   return use[what]?.()
  }
  if(what==='turn')return more==='wrench'||more==='torque'?ratchet(1,2300):more==='pressure'||more==='pump'||more==='air'?b(3900,.6,.07,.14):b(2600+500*r(),4,.02,.15)
+ // Locks and gates: keys on the ring, a bolt, a shackle, chain, steel on steel.
+ if(e.startsWith('gate:')){
+  const jingle=at=>{for(let i=0;i<5;i++)b(4100+1700*r(),7,.035,.1,at+i*.055+.03*r())}
+  if(what==='key'){jingle(0);b(2700,4,.03,.3,.24);return b(1900,3,.025,.22,.3)}
+  if(what==='turn'){b(1500,3,.03,.34);return t(420,.04,.1,.02,'triangle')}
+  if(what==='bolt'){b(820,2,.05,.62);t(170,.12,.3,0,'triangle');return b(2600,4,.03,.25,.03)}
+  if(what==='shackle'){b(3300,6,.03,.5);return t(1850,.07,.12,.01)}
+  if(what==='chain'){for(let i=0;i<11;i++)b(2500+2300*r(),6,.03,.2*(1-i/16),i*.05+.02*r());return}
+  // The hinges give a dry squeak, the frame rattles its mesh.
+  if(what==='swing'){t(610+90*r(),.34,.035,.08,'sawtooth');t(740,.26,.025,.45,'sawtooth');for(let i=0;i<5;i++)b(1300+900*r(),3,.05,.09,.1+i*.13);return}
+  if(what==='shut'){for(let i=0;i<3;i++)b(1300+900*r(),3,.05,.08,i*.15);b(430,1,.13,.62,.62);t(205,.2,.22,.62,'triangle');return b(2100,2,.12,.2,.66)}
+  return
+ }
  if(what==='click'){b(2900,5,.02,.9);return t(1450,.03,.3)}
  if(what==='strip'){b(700,1.5,.14,.8);return t(160,.25,.3,0,'sawtooth')}
  if(what==='probe')return use.meter()

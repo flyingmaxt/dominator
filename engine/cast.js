@@ -262,10 +262,10 @@ export function castFor(ride,{world,cam,post,panel}){
    const q=station.panels[hold],to=Math.atan2(q.at.x-c.x,q.at.z-c.z),d=turn(to,q.watch)
    side=to+Math.sign(d)*Math.min(Math.abs(d),1.62);turned=turn(side,q.watch)
   }
-  const facing=hold?side:a?c.heading:c.signal&&!c.path.length?booth:c.heading
+  const facing=hold?side:a?c.heading:c.signal&&c.signal!=='cross'&&!c.path.length?booth:c.heading
   const m=motion(f,c.x,c.z,t,facing,9)
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
-  const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
+  const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point',cross:'cross'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
   // Holding a button for it, they give the thumb straight up instead where the
   // ride wants that (station.holdHigh).
   if(c.signal==='clear'&&station.thumbsOut){if(press&&station.holdHigh)o.high=true;else o.toward=turn(m.h,booth)}
@@ -401,6 +401,8 @@ export function castFor(ride,{world,cam,post,panel}){
   // Locking out, or taking it off again.
   const lock=s.role!=='operator'&&s.lockout?.booth.work.op?.step
   if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
+  // Both hands up and clear of the panel, for somebody who crosses the track.
+  if(s.handsOff?.on&&atDesk){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:'handsup',signalT:t-s.handsOff.at,seat:-1,look:0},t)}
   // A sign from the booth to the platform: arms crossed, or a thumb up.
   const q=s.signShown
   if(q){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:q.kind==='off'?'stop':'clear',signalT:t-q.at,seat:-1,look:0},t)}

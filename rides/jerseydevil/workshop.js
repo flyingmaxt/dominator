@@ -1,9 +1,9 @@
 // What maintenance sees on Jersey Devil Coaster in three.js: the storage
 // building's walkways, stairs, door and spare-part racks; a flashlight; the
-// ring on what the hands are at; the damage itself, drawn on the part that has
-// it; and the tool in a gloved hand with its reading. What there is to find
-// and how it is mended is defects.js and upkeep.js. The building's inside, the
-// tools and how damage looks are drawn, not measured (REALISM.md).
+// ring on what the hands are at; and the damage itself, drawn on the part that
+// has it. The tools and the hands are ownhands.js; what there is to find and how
+// it is mended is defects.js and upkeep.js. The building's inside and how
+// damage looks are drawn, not measured (REALISM.md).
 import * as T from 'three'
 import {airUnits,gauge,shop,parts,partIds,binOf,placeOf,pointById} from './defects.js'
 import {room as plant} from './power.js'
@@ -33,13 +33,6 @@ export function makeWorkshop({world,cam,S,trains}){
   }
   for(let i=1;i<shop.steps;i++)panel(run+.02,walk.w-.02,stair.x0-run*(i-.5),floor+rise*i/shop.steps,z)
   B(root,yellow,walk.x1-.02,deck+.5,z,.03,1,walk.w)
- }
- // ---- The door for people, under the roll-up doors, and what hangs by it.
- {
-  const {z,w,h}=shop.door,x=bay.x+.035
-  B(root,M(0x5f7886,.6,.15,null),x,h/2,z,.05,h,w);for(const k of [-1,1])B(root,tag,x,h/2,z+k*(w/2+.03),.07,h+.06,.06);B(root,tag,x,h+.03,z,.07,.06,w+.12);B(root,zinc,x+.05,1.02,z+w/2-.09,.05,.04,.14)
-  const t=canvasTex(320,200,(g,W,H)=>{g.fillStyle='#f3f1ea';g.fillRect(0,0,W,H);g.fillStyle='#c4161c';g.fillRect(0,0,W,58);g.fillStyle='#fff';g.font='900 40px Arial';g.textAlign='center';g.fillText('AUTHORIZED',W/2,43);g.fillStyle='#1b1b1b';g.font='700 30px Arial';g.fillText('MAINTENANCE',W/2,102);g.fillText('PERSONNEL ONLY',W/2,138);g.font='600 20px Arial';g.fillText('Train storage 1 – 4',W/2,176)})
-  const o=new T.Mesh(new T.PlaneGeometry(.4,.25),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(x+.03,1.5,z);o.rotation.y=pi/2;root.add(o)
  }
  // The numbers of the bays, over the doors inside and at the stairs.
  table.lanes.forEach((z,i)=>{const t=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#e2b21a';g.fillRect(0,0,w,h);g.fillStyle='#161616';g.font='900 96px Arial';g.textAlign='center';g.fillText(String(i+1),w/2,98)}),o=new T.Mesh(new T.PlaneGeometry(.3,.3),new T.MeshStandardMaterial({map:t,roughness:.6}));o.position.set(bay.x-.24,1.9,z);o.rotation.y=-pi/2;root.add(o)})
@@ -168,82 +161,6 @@ export function makeWorkshop({world,cam,S,trains}){
   }
  }
 
- // ---- The tool in the hand, in front of the eyes: x right, y up, z away
- // from the player toward the work.
- const hand=new T.Group();hand.userData.keep=true;hand.visible=false;world.add(hand)
- const glove=M(0x2b2e31,.85,.05,null),cuff=M(0xc96a1a,.7,.05,null),chrome=M(0xc6cacc,.25,.85,null),grip=M(0xb4231d,.55,.05,null),black=M(0x1a1c1e,.65,.1,null),wood=M(0xb98a52,.75,.02,null),brass=M(0xb99244,.35,.75,null),tools={}
- // A closed glove round a handle along z.
- const fist=(()=>{const g=new T.Group(),palm=new T.Mesh(new T.SphereGeometry(.046,16,12),glove);palm.scale.set(.82,.95,1.05);palm.position.set(.024,-.012,-.03);g.add(palm);for(let i=0;i<4;i++){const f=new T.Mesh(new T.TorusGeometry(.027,.0115,8,14,pi*1.35),glove);f.position.set(0,0,-.066+.023*i);f.rotation.z=-.5;g.add(f)}const t=new T.Mesh(new T.CapsuleGeometry(.0125,.045,4,10),glove);t.position.set(.004,.034,-.036);t.rotation.set(pi/2,0,.25);g.add(t);const arm=new T.Group();arm.position.set(.024,-.014,-.07);arm.rotation.set(-.3,-.3,0);arm.add(new T.Mesh(cy(.036,.07,'z',0,0,-.02,20,.034),glove),new T.Mesh(cy(.042,.5,'z',0,0,-.3,22,.062),cuff));for(let i=0;i<4;i++)arm.add(new T.Mesh(new T.TorusGeometry(.0425+.0012*i,.0035,6,22).translate(0,0,-.06-.055*i),cuff));g.add(arm);return g})()
- hand.add(fist)
- const tube=(r,l,z,m=chrome,x=0,y=0,r2=r)=>new T.Mesh(cy(r,l,'z',x,y,z,16,r2),m),block=(w,h,d,x,y,z,m)=>new T.Mesh(bx(w,h,d,x,y,z),m)
- const make={
-  wrench:g=>g.add(block(.02,.008,.24,0,0,.06,chrome),new T.Mesh(cy(.022,.012,'y',0,0,.19,6),chrome),new T.Mesh(cy(.014,.014,'y',0,0,.195,6),black)),
-  torque:g=>g.add(tube(.013,.2,-.0,black),tube(.009,.26,.2),new T.Mesh(cy(.024,.03,'y',0,0,.34,18),chrome),new T.Mesh(cy(.016,.05,'y',0,-.03,.34,6),chrome)),
-  impact:g=>g.add(block(.05,.1,.05,0,0,-.01,black),block(.055,.06,.17,0,.07,.06,grip),tube(.024,.05,.17,chrome,0,.07),tube(.016,.05,.21,black,0,.07),block(.06,.05,.08,0,-.07,-.01,black)),
-  hammer:g=>{g.add(tube(.013,.28,.08,wood));g.add(new T.Mesh(cy(.02,.1,'y',0,0,.23,14),chrome))},
-  brush:g=>{g.add(block(.024,.014,.2,0,0,.05,wood));for(let i=0;i<14;i++)g.add(block(.0022,.03,.0022,(i%2-.5)*.012,-.02,.07+.006*i,brass))},
-  spray:g=>g.add(new T.Mesh(cy(.032,.17,'y',0,-.01,.0,20),M(0x1f5fae,.35,.3,null)),new T.Mesh(cy(.02,.02,'y',0,.09,0,14),tag),block(.012,.012,.02,0,.105,.012,grip),tube(.0016,.09,.06,grip,0,.105)),
-  grease:g=>g.add(tube(.024,.26,.02,grip),tube(.006,.13,.2),block(.01,.012,.16,0,-.035,.03,chrome),tube(.009,.02,.27,brass)),
-  air:g=>g.add(block(.03,.1,.03,0,0,0,black),block(.034,.03,.08,0,.055,.02,chrome),tube(.0045,.12,.11,brass,0,.055),new T.Mesh(cy(.009,.2,'y',0,-.14,0,10),grip)),
-  hands:()=>{},bar:()=>{},spin:()=>{},
-  light:g=>{g.add(tube(.014,.14,.0,black),tube(.022,.035,.085,black,0,0,.018));const l=tube(.019,.003,.104,new T.MeshBasicMaterial({color:0xfff6df}));g.add(l)},
-  paint:g=>g.add(tube(.011,.12,.02,tag),tube(.008,.03,.095,paintM)),
-  pump:g=>g.add(tube(.02,.3,.0,black),tube(.006,.14,.2),block(.12,.014,.014,0,0,-.17,black)),
-  dry:g=>g.add(block(.11,.012,.13,0,-.01,.07,tag)),
-  ruler:g=>{const t=canvasTex(512,64,(c,w,h)=>{c.fillStyle='#e9d36a';c.fillRect(0,0,w,h);c.fillStyle='#111';for(let i=0;i<60;i++)c.fillRect(i*8.5,0,1.6,i%10?i%5?14:22:32);c.font='700 20px Arial';for(let i=0;i<6;i++)c.fillText(String(i*10),i*85+4,54)}),o=block(.022,.0015,.26,0,0,.1,new T.MeshStandardMaterial({map:t,roughness:.4}));g.add(o)},
-  feeler:g=>{for(let i=0;i<5;i++){const o=block(.012,.0012,.1,0,0,.05,chrome);o.rotation.y=(i-2)*.22;o.position.set(0,.002*i,.05);g.add(o)}g.add(block(.02,.014,.1,0,0,0,chrome))},
-  caliper:g=>{g.add(block(.016,.004,.24,0,0,.06,chrome),block(.05,.005,.012,.016,0,.17,chrome),block(.05,.005,.012,.016,0,.12,chrome),block(.05,.014,.05,-.004,.006,.08,black));return screen(g,.04,.02,-.004,.0135,.08)},
-  meter:g=>{g.add(block(.075,.03,.14,0,.02,.06,M(0xe0a413,.6,.05,null)),new T.Mesh(cy(.018,.008,'y',0,.039,.04,18),black),tube(.004,.12,.2,grip,.03,0),tube(.004,.12,.2,black,-.03,0));return screen(g,.058,.034,0,.0362,.095)},
-  thermo:g=>{g.add(block(.03,.1,.035,0,-.01,0,black),block(.045,.05,.13,0,.06,.04,M(0xe0a413,.6,.05,null)),tube(.012,.01,.11,black,0,.06));return screen(g,.034,.03,0,.0862,.02)},
-  pressure:g=>{g.add(tube(.008,.12,.12,brass),new T.Mesh(cy(.045,.022,'y',0,.02,.04,26),chrome));return screen(g,.07,.07,0,.0315,.04,true)}
- }
- make.grind=make.impact
- // A reading on the tool's own face.
- function screen(g,w,h,x,y,z,round=false){
-  const c=document.createElement('canvas');c.width=256;c.height=round?256:Math.round(256*h/w);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
-  const o=new T.Mesh(new T.PlaneGeometry(w,h).rotateX(-pi/2),new T.MeshStandardMaterial({map:t,roughness:.3,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.35,transparent:round}));o.position.set(x,y,z);g.add(o);let was=null
-  return (text,share)=>{
-   const k=text+Math.round(share*60);if(k===was)return;was=k;const q=c.getContext('2d'),W=c.width,H=c.height;q.clearRect(0,0,W,H)
-   if(round){q.fillStyle='#f3f1e9';q.beginPath();q.arc(W/2,H/2,W/2-2,0,7);q.fill();q.strokeStyle='#222';q.lineWidth=4;for(let i=0;i<=10;i++){const a=.75*pi+i*.15*pi;q.beginPath();q.moveTo(W/2+Math.cos(a)*92,H/2+Math.sin(a)*92);q.lineTo(W/2+Math.cos(a)*112,H/2+Math.sin(a)*112);q.stroke()}const a=.75*pi+Math.max(0,Math.min(1,share))*1.5*pi;q.strokeStyle='#c4161c';q.lineWidth=7;q.beginPath();q.moveTo(W/2,H/2);q.lineTo(W/2+Math.cos(a)*96,H/2+Math.sin(a)*96);q.stroke();q.fillStyle='#111';q.font='700 30px Arial';q.textAlign='center';q.fillText(text,W/2,H*.8)}
-   else{q.fillStyle='#b9c4a6';q.fillRect(0,0,W,H);q.fillStyle='#16190f';q.font='700 '+Math.round(H*.62)+'px Menlo,Consolas,monospace';q.textAlign='right';q.fillText(text,W-12,H*.74,W-20)}
-   t.needsUpdate=true
-  }
- }
- const faces={}
- function toolOf(id){
-  if(!(id in make))id='hands'
-  if(!tools[id]){const g=new T.Group();const f=make[id](g);faces[id]=typeof f==='function'?f:null;hand.add(g);tools[id]=g}
-  return id
- }
- let holding=null,swing=0,rest=0
- const q1=new T.Quaternion(),home=V(),goal=V(),fwd=V(),side=V(),high=V()
- function tool(s,on,ms){
-  const g=s.gauge,d=g?.d,q=g?.q,item=g?.kind==='check'?g.item??null:d?pointById[d.p].items.find(i=>i.id===d.item):null
-  let id=null;if(g?.kind==='check')id=(g.item??s.nextItem(g.p))?.tool??null;else if(q)id=q.k==='part'||q.k==='cab'?null:q.tool??'hands'
-  hand.visible=!!(on&&id);if(!hand.visible){rest=0;return}
-  id=toolOf(id);if(id!==holding){holding=id;for(const [k,t] of Object.entries(tools))t.visible=k===id}
-  const busy=s.gripping||!!s.turning||d?.st.at!=null;rest+=((busy?1:0)-rest)*(1-Math.exp(-ms/110));swing+=busy?ms/1000:0
-  // From beside the eyes toward the work, half an arm's length away.
-  fwd.set(0,0,-1).applyQuaternion(cam.quaternion);side.set(1,0,0).applyQuaternion(cam.quaternion);high.set(0,1,0).applyQuaternion(cam.quaternion)
-  home.copy(cam.position).addScaledVector(fwd,.44).addScaledVector(side,.17).addScaledVector(high,-.17)
-  const p=g.kind==='check'?g.p:pointById[d.p],w=item??g.item;if(w){const a=placeOf(s,p,w);goal.set(a.x,a.y,a.z).sub(cam.position);const l=goal.length();goal.normalize().multiplyScalar(Math.min(l-.12,.72)).add(cam.position).addScaledVector(side,.05).addScaledVector(high,-.05)}else goal.copy(home)
-  hand.position.copy(home).lerp(goal,rest*.85)
-  const turn={wrench:[0,0,Math.sin(swing*5)*.55],torque:[0,Math.sin(swing*3)*.35,0],impact:[0,0,Math.sin(swing*60)*.01],hammer:[-Math.abs(Math.sin(swing*7))*.8+.25,0,0],brush:[0,Math.sin(swing*13)*.3,0],pump:[0,0,0],hands:[Math.sin(swing*4)*.12,Math.sin(swing*3.1)*.2,Math.sin(swing*5)*.3],spin:[0,Math.sin(swing*2)*.2,.3],bar:[Math.sin(swing*4)*.25,0,0]}[id]??[0,0,0]
-  if(id==='pump'||id==='bar')hand.position.addScaledVector(high,.035*Math.sin(swing*6)*rest);if(id==='brush')hand.position.addScaledVector(side,.025*Math.sin(swing*13)*rest)
-  if(id==='feeler'||id==='caliper'||id==='meter')hand.position.addScaledVector(fwd,.01*Math.sin(swing*2.2))
-  const dir=goal.clone().sub(home);if(dir.lengthSq()<1e-4)dir.copy(fwd);dir.lerp(fwd,1-rest*.6).normalize()
-  hand.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(dir,V(),high)).multiply(q1.setFromEuler(new T.Euler(turn[0]*rest+(faces[id]?.55*(1-rest*.3):0)*-1,turn[1]*rest,turn[2]*rest)))
-  const show=faces[id];if(show){
-   let text='—',share=0
-   if(g.kind==='check'){const r=s.sheet[g.p.id],l=r.last&&r.reads[r.last];if(busy){text=(mixed(s.time)).toFixed(1);share=.3+.5*g.share}else if(l){text=(l.text.match(/-?\d+(\.\d+)?/)||[''])[0]||'OK';share=.6}}
-   else if(q.k==='tune'){text=d.st.v?.toFixed(q.goal[1]-q.goal[0]<1?2:1)??'—';share=((d.st.v??0)-q.range[0])/(q.range[1]-q.range[0])}
-   else if(q.k==='pick'){const last=d.st.reads?.findLast(r=>r!=null);text=d.st.at!=null?mixed(s.time).toFixed(1):last?(last.match(/-?\d+(\.\d+)?/)||['OL'])[0]:'—'}
-   else{text=busy?mixed(s.time).toFixed(1):'—';share=g.share}
-   show(text,share)
-  }
- }
- const mixed=t=>8+4*Math.sin(t*9)+2*Math.sin(t*23)
-
  // ---- Wheels spun by hand: how far each has turned on its own, by train.
  const spun=[0,1,2,3].map(()=>new Float32Array(12));let live=null
  function spin(s,dt){
@@ -251,15 +168,16 @@ export function makeWorkshop({world,cam,S,trains}){
   const t=s.time-q.at,v=q.bad?Math.max(0,9*(1-t/2.2)):9*Math.max(0,1-t/8.5);spun[q.train][q.car]+=v*dt;live=q;return q.train
  }
  let was=0,on=false
+ const fwd=V(),side=V()
  return {
   // Whether the wrench role is on: the light is part of the scene only then.
-  update(s,{ms,mode,torch}){
+  update(s,{ms,mode,torch,lit}){
    cups.rotation.y+=Math.min(.3,ms/1000*(.6+.45*(s.sharedWind??0)))
    const mine=s.wrench&&(mode==='mech'||mode==='booth'&&s.role==='operator');lamp.visible=!!s.wrench
    if(!s.wrench&&!on){return}on=s.wrench
    const dt=Math.min(.1,Math.max(0,s.time-was));was=s.time
    damage(s,s.wrench)
-   lamp.intensity=mine&&torch?inRoom(cam.position)?8:15:0;if(torch){
+   const lamps=torch||lit;lamp.intensity=mine&&lamps?inRoom(cam.position)?8:15:0;if(lamps){
     // Held beside the head, a little behind the eyes, so that what is close
     // does not wash out.
     fwd.set(0,0,-1).applyQuaternion(cam.quaternion);side.set(1,0,0).applyQuaternion(cam.quaternion);lamp.position.copy(cam.position).addScaledVector(side,-.24).addScaledVector(fwd,-.55);lamp.position.y+=.1;aim.position.copy(cam.position).addScaledVector(fwd,6);aim.updateMatrixWorld()}
@@ -267,13 +185,12 @@ export function makeWorkshop({world,cam,S,trains}){
    const g=mine?s.gauge:null;let p=null,i=null,share=0
    if(g?.kind==='check'){p=g.p;i=g.item??s.nextItem(p);share=g.share}else if(g?.kind==='fix'&&!['part','cab'].includes(g.q.k)){p=pointById[g.d.p];i=p.items.find(i=>i.id===g.d.item);share=g.q.k==='hold'||g.q.k==='test'?g.share:0}
    ring.visible=!!i;arc.visible=!!i&&share>.02
-   if(i){const q=placeOf(s,p,i),far=eye.set(q.x,q.y,q.z).distanceTo(cam.position),r=.085*Math.max(.7,Math.min(1.6,far/1.6));for(const o of [ring,arc]){o.position.copy(eye);o.quaternion.copy(cam.quaternion);o.scale.setScalar(r)}ringM.color.setHex(g.kind==='fix'?0xffa53c:0xffffff);ringM.opacity=.55+.25*Math.sin(s.time*4);if(arc.visible)arc.geometry=arcs[Math.min(20,Math.round(share*20))]}
-   tool(s,mine,ms)
+   if(i){const q=placeOf(s,p,i),far=eye.set(q.x,q.y,q.z).distanceTo(cam.position),r=.085*Math.max(.42,Math.min(1.6,far/1.6));for(const o of [ring,arc]){o.position.copy(eye);o.quaternion.copy(cam.quaternion);o.scale.setScalar(r)}ringM.color.setHex(g.kind==='fix'?0xffa53c:0xffffff);ringM.opacity=.55+.25*Math.sin(s.time*4);if(arc.visible)arc.geometry=arcs[Math.min(20,Math.round(share*20))]}
    spin(s,dt)
   },
   // Turned by hand on top of what the train's way has turned them.
   spin(train){return live?.train===train?spun[train]:null},
   inside:p=>p.x<bay.x&&p.x>bay.x1&&p.z>bay.z0&&p.z<bay.z1&&p.y<bay.ridge,
-  damage:shown,looks:Object.keys(looks),hand
+  damage:shown,looks:Object.keys(looks)
  }
 }

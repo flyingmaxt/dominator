@@ -3,18 +3,20 @@
 // turned; the morning sheet with all its lines; the places to go to. It shows
 // what upkeep.js knows and hands the player's choices back to it.
 import {pointById,zones,parts,binOf,restricted,suspects} from './defects.js'
+import {gateById} from './fences.js'
+import {lockWork} from './gates.js'
 
 export const go=['booth','station','room','motor','lift','top','block','brakes','table','ground','bay','stores']
 const E=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d}
 export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
- let key='',bar=null,zone=null,needle=null,num=null,hold=null
+ let key='',bar=null,zone=null,needle=null,num=null,hold=null,lis=null
  const press=(b,down,up)=>{b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{};down()};b.onpointerup=b.onpointercancel=up;b.onlostpointercapture=up;return b}
  const work=t=>press(E('button','hold',t),()=>sim().work(true),()=>sim().work(false))
  const act=(t,f,c='')=>{const b=E('button',c,t);b.onclick=f;return b}
  const meter=(q)=>{const g=E('div','gauge');zone=E('i','goal');needle=E('i','needle');num=E('b');if(q){const [a,b]=q.range??[0,q.goal[1]*1.12],w=v=>(v-a)/(b-a)*100;zone.style.left=w(q.goal[0])+'%';zone.style.width=w(q.goal[1])-w(q.goal[0])+'%'}g.append(zone,needle,num);return g}
  function others(s,near){
   const l=s.around.filter(q=>!(q.type===near?.type&&q.id===near?.id)).slice(0,4);if(!l.length)return []
-  const d=E('div','also','Also in reach (Tab): ');for(const q of l)d.append(act(q.type==='stores'?'Spare parts':q.type==='fix'?'Repair: '+s.defects.find(d=>d.n===q.id)?.kind.name:pointById[q.id].name,()=>s.pickNear(q)));return [d]
+  const d=E('div','also','Also in reach (Tab): ');for(const q of l)d.append(act(q.type==='stores'?'Spare parts':q.type==='gate'?gateById[q.id].name:q.type==='fix'?'Repair: '+s.defects.find(d=>d.n===q.id)?.kind.name:pointById[q.id].name,()=>s.pickNear(q)));return [d]
  }
  function check(s,p){
   const r=s.sheet[p.id],next=s.nextItem(p),why=s.reachWhy(p),done=s.pointDone(p),out=[]
@@ -47,6 +49,16 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
   if(!s.wrenchOn(d))out.push(act(d.later?'Take it up again':d.kind.stop?'Not today: take that train off':'It can wait: put it off',()=>s.putOff(d),'quiet'))
   return [p.name,s.defectName(d),out]
  }
+ // A gate and its lock: what the hands do, and why it does not open.
+ const locks={prosafe:'Trapped-key lock · PROSAFE KEY',guard:'Gate switch with a bolt · your ring',padlock:'Padlock · your ring',door:'Door lock · your ring'}
+ function gate(s,g){
+  const open=s.gates[g.id].open,busy=s.unlocking?.id===g.id?s.unlocking:null,steps=busy?.steps??s.gateSteps(g),why=busy?null:s.gateWhy(g),out=[],list=E('ol')
+  if(why)out.push(E('p','warn',why))
+  else{bar=E('div','bar');bar.append(E('i'));hold=work('Hold H: '+(busy?busy.open?'unlock and open':'shut and lock':open?'shut and lock':'unlock and open'));out.push(hold,bar)}
+  for(const t of steps)list.append(E('li','',t));lis=busy?[...list.children]:null
+  out.push(list);if(g.lock==='prosafe')out.push(E('p','','The key stays in the lock while the gate is open, so nothing can run.'));else if(g.lock==='guard')out.push(E('p','','The ride does not start while it stands open.'))
+  return [locks[g.lock],g.name+(busy?'':open?' · open':' · locked'),out]
+ }
  function stores(s){
   const need=new Set(s.defects.filter(d=>d.found&&!d.done&&d.kind.steps[d.step]?.k==='part').map(d=>d.kind.steps[d.step].part)),g=E('div','opts')
   s.storesList.forEach((q,i)=>{const b=act('',()=>s.takePart(q.id),q.mine?'mine':need.has(q.id)?'need':'');b.append(E('b','',(i+1)+' · '+q.bin+' · '+q.name),E('span','',q.mine?'in your hand':need.has(q.id)?'on your list':''));g.append(b)})
@@ -54,17 +66,19 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
  }
  function paint(show){
   const s=sim();if(!s.wrench||!show){if(!box.hidden){box.hidden=true;key=''}return}
-  const k=s.keyOffer,n=s.near,d=s.fixing,p=s.checking,q=d?.kind.steps[d.step],own=s.activeFaults.find(f=>f.own&&f.needsTech)
-  const id=[k?.do,n?.type,n?.id,d&&[d.step,d.later,d.found,s.stepWhy(d),d.st.at,d.st.reads?.length&&d.st.reads.join('|')].join(),p&&[Object.keys(s.sheet[p.id].reads).length,s.sheet[p.id].signed,s.nextItem(p)?.id,s.reachWhy(p),s.defects.filter(d=>d.found&&!d.done&&d.p===p.id).length].join(),n?.type==='stores'&&s.carry+s.storesList.map(q=>q.id),s.around.length,own?.id,s.helper!=null].join(';')
+  const k=s.keyOffer,n=s.near,d=s.fixing,p=s.checking,l=s.locking,q=d?.kind.steps[d.step],own=s.activeFaults.find(f=>f.own&&f.needsTech)
+  const id=[k?.do,n?.type,n?.id,d&&[d.step,d.later,d.found,s.stepWhy(d),d.st.at,d.st.reads?.length&&d.st.reads.join('|')].join(),p&&[Object.keys(s.sheet[p.id].reads).length,s.sheet[p.id].signed,s.nextItem(p)?.id,s.reachWhy(p),s.defects.filter(d=>d.found&&!d.done&&d.p===p.id).length].join(),n?.type==='stores'&&s.carry+s.storesList.map(q=>q.id),l&&[s.gates[l.id].open,s.gateWhy(l),!!s.unlocking].join(),s.around.length,own?.id,s.helper!=null].join(';')
   if(id!==key){
-   key=id;bar=zone=needle=num=hold=null
-   const c=k?['Booth','PROSAFE KEY',[act(k.label+(k.do==='wait'?'':' · H'),()=>s.doKey(),'go')]]:d?fix(s,d):p?check(s,p):n?.type==='stores'?stores(s):null
+   key=id;bar=zone=needle=num=hold=lis=null
+   const c=k?['Booth','PROSAFE KEY',[act(k.label+(k.do==='wait'?'':' · H'),()=>s.doKey(),'go')]]:d?fix(s,d):p?check(s,p):n?.type==='stores'?stores(s):l?gate(s,l):null
    box.hidden=!c&&!own;const extra=own&&!own.helper?[act('Send the second technician: '+own.text.toLowerCase(),()=>{s.helpFault(own)},'quiet')]:[]
    if(!box.hidden)box.replaceChildren(E('div','eyebrow',c?.[0]??'Call'),E('h3','',c?.[1]??own.text),...c?.[2]??[],...c?others(s,n):[],...extra)
   }
   const g=s.gauge;if(box.hidden||!g)return
   if(bar)bar.firstChild.style.width=Math.min(100,100*(g.share||0))+'%'
   hold?.classList.toggle('down',s.gripping)
+  // Which step the hands are at: a third of the way each, or two.
+  if(lis&&s.unlocking){const w=s.unlocking,m=lockWork[gateById[w.id].lock].marks,cut=w.open?m.at(-1)[0]:1-m.at(-1)[0],n=lis.length,at=w.open?w.share>=cut?n-1:Math.min(n-2,Math.floor(w.share/cut*(n-1))):w.share<cut?0:Math.min(n-1,1+Math.floor((w.share-cut)/(1-cut)*(n-1)));lis.forEach((x,i)=>x.className=i<at?'done':i===at?'now':'')}
   if(q&&needle&&d.st.v!=null){const [a,b]=q.range??[0,q.goal[1]*1.12];needle.style.left=Math.max(0,Math.min(100,(d.st.v-a)/(b-a)*100))+'%';num.textContent=s.say(q,d.st.v)+(q.k==='torque'?' · '+(d.st.n??0)+' of '+q.n+' done':'');needle.classList.toggle('in',d.st.v>=q.goal[0]&&d.st.v<=q.goal[1])}
   if(q?.gauge&&num&&!needle)num.textContent=Math.round(q.gauge[0]+(q.gauge[1]-q.gauge[0])*(g.share||0))+' '+q.gauge[2]
  }
