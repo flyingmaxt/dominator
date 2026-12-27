@@ -104,9 +104,13 @@ export const sensors=[
  {id:'PX3',x:-30,z:.6,label:'TRANSFER ENTRY',block:'tt',table:true},{id:'PX4',x:-20.5,z:-.6,label:'TRANSFER MIDDLE',block:'tt',table:true},{id:'PX5',x:-11,z:.6,label:'TRANSFER EXIT',block:'tt',table:true},
  {id:'PX6',x:-9.6,z:-.6,label:'STATION ENTRY',block:'station'},{id:'PX7',x:8.2,z:.6,label:'STATION SLOW',block:'station'},{id:'PX8',x:10.1,z:.6,label:'STATION STOP',block:'station'},{id:'PX9',x:10.55,z:-.6,label:'STATION OVERRUN',block:'station'},
  {id:'PX10',s:74,z:.6,label:'LIFT ENTRY',block:'lift'},{id:'PX11',s:90,z:-.6,label:'LIFT FOOT',block:'lift'},{id:'PX12',s:marks.lift+half,z:.6,label:'LIFT STOP',block:'lift'},{id:'PX13',s:154.5,z:-.6,label:'LIFT CLEAR',block:'lift'},
- {id:'PX14',s:779,z:.6,label:'SERVICE BRAKE ENTRY',block:'sv'},{id:'PX15',s:798.8,z:-.6,label:'SERVICE BRAKE SPEED',block:'sv'},{id:'PX16',s:marks.sv+half,z:.6,label:'SERVICE BRAKE STOP',block:'sv'}
+ {id:'PX14',s:779,z:.6,label:'SERVICE BR. ENTRY',block:'sv'},{id:'PX15',s:798.8,z:-.6,label:'SERVICE BR. SPEED',block:'sv'},{id:'PX16',s:marks.sv+half,z:.6,label:'SERVICE BR. STOP',block:'sv'}
 ]
 for(const e of [...clamps,...tyreSets,...sensors]){e.s??=sAt(e.x);e.x??=frame(e.s).p[0]}
+// A car for people walking past it, sitting: how far it and its riders' feet
+// reach behind and ahead of its row's middle, half its width with the swing
+// arms' bearings; girth: half a person.
+export const carHalf=.95,carBox={back:-.71,front:.7,shins:.7,side:1.35},girth=.22
 export const carS=s=>Array.from({length:CARS},(_,r)=>s+rowOffset(r))
 // ---- The walkways under the track, measured: their floor below the rails'
 // middle and half their width. Beside the lift the stairs, on a rider's left.
@@ -117,7 +121,7 @@ export const brakePortals=[788,799,812.8,L-.1,13,21.5]
 // Speeds in m/s. Chain: measured. The train rolls through the service brake
 // at some 10 m/s in the front-row video when the way is clear; the others are
 // set by the times in the off-ride video, good to a fifth.
-export const speeds={chain:2.58,launch:1.6,tyre:2,creep:1.1,station:1.7,through:8.4,jog:.5,liftJog:.3}
+export const speeds={chain:2.58,slow:1.1,idle:.8,feed:2.2,launch:1.6,tyre:2,creep:1.1,station:1.7,through:8.4,jog:.5,liftJog:.3}
 export const g=9.81
 export const slope=s=>carS(s).reduce((a,c)=>a+rise(c),0)/CARS
 export const drag={roll:.1,air:.8e-3}

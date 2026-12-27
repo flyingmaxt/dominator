@@ -22,7 +22,9 @@ export const codes={
  earlyCount:{points:3,title:'Reported a head count before everybody was off the train'},
  handsBack:{points:8,title:'Hands back on the panel while somebody was crossing the track'},
  crossUnsafe:{points:12,title:'Showed hands off with a train rolling toward whoever crossed'},
- bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'}
+ bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'},
+ lockUnchecked:{points:4,title:'Locked a row before both sides had checked it'},
+ feetOut:{points:8,title:'Dispatched with a rider\'s feet outside the foot flaps'}
 }
 export function noteConduct(s,code,detail='',role){
  if(role&&s.role!==role)return null

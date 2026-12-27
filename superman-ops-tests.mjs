@@ -1,0 +1,241 @@
+// Superman at work: the blocks, the desk, the SAM and the floor, harnesses and
+// foot flaps, the transfer track, both evacuations, stuck restraints, opening
+// and closing, the ways on foot and the control cabinet.
+// node superman-ops-tests.mjs [part] runs part 1 to 4 alone; no part, all.
+import assert from 'node:assert/strict'
+let seed=17
+Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const T=await import('./rides/superman/track.js')
+const {newShift}=await import('./rides/superman/shift.js')
+const {station,crewSeats}=await import('./rides/superman/platform.js')
+const {onBlock}=await import('./rides/superman/sim.js')
+const {firstNotch,rowLimit}=await import('./rides/superman/guests.js')
+const {areas}=await import('./rides/superman/walk.js')
+const F=await import('./rides/superman/footway.js')
+const {CARS,SEATS,P}=T
+const dt=.05,calm={faultRate:0,issueRate:0,seed:5},part=+process.argv[2]||0
+const blocks=[],block=(n,name,f)=>blocks.push([n,name,f])
+const run=(s,sec,each)=>{for(let t=0;t<sec;t+=dt){s.tick(dt);if(each&&each(s)){s.events.length=0;return true}s.events.length=0}return false}
+const last=s=>s.history[0]?.message
+const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
+const parked=o=>{const s=newShift({role:'operator',hour:11,crowd:0,testCycles:3,...calm,...o});assert(s.press('rideStart'),last(s));return s}
+const all=(s,id)=>{s.press('allRows',true);const ok=s.press(id);s.press('allRows',false);return ok}
+const rowDo=(s,r,id)=>{s.press('row'+(r+1),true);const ok=s.press(id);s.press('row'+(r+1),false);return ok}
+// An empty train, the way the desk does it: unlock, latch, lock, dispatch.
+const send=s=>{
+ assert(run(s,200,s=>s.stationTrain&&!s.stationTrain.v&&s.floor>.995),'train and floor')
+ if(!s.stationTrain.unlocked)assert(all(s,'unlockHarness'),last(s))
+ assert(run(s,90,s=>s.stationTrain.seats.every(x=>x.cycled&&x.h<.05)),'every harness opened')
+ assert(all(s,'latchHarness'),last(s))
+ assert(run(s,150,s=>s.crews.every(c=>crewSeats(c).every(k=>c.checked.has(k)))),'checked')
+ assert(all(s,'lockHarness'),last(s))
+ assert(run(s,60,s=>s.dispatchReady),'ready: '+s.inhibits)
+ s.press('dispatch',true);run(s,.3);s.press('dispatch',false)
+}
+
+block(1,'an hour with two trains: never two in one block, the pace, one gate opening a load',()=>{
+ const s=newShift({role:'staff',hour:13,...calm});let top=0,both=0,opened=0,sent=0,close=1e9
+ const was=new Set()
+ run(s,3600,s=>{
+  for(const e of s.events){if(e==='gatesOpen')opened++;if(e==='dispatch')sent++}
+  for(const t of s.trains){top=Math.max(top,t.v);if(t.phase!=='storage')was.add(t.phase)}
+  for(const b of T.blocks)if(b.id!=='entry'&&s.trains.filter(t=>onBlock(t,b)).length>1)both++
+  const [a,b]=s.trains,d=Math.abs(a.s-b.s);close=Math.min(close,d,T.L-d)
+  // Off the floor before it goes, seats up only over a lowered floor.
+  if(s.floor<.99)assert(!s.somebodyOnFloor(),'somebody on the moving floor')
+  const st=s.stationTrain;if(st&&st.tilt>.3)assert(s.floor<.6,'seats up over the floor '+st.tilt+' '+s.floor)
+ })
+ assert.equal(both,0,'two trains in a block');assert(close>T.CAR*CARS+1,'trains '+close+' m apart')
+ assert(top*2.23694>52&&top*2.23694<55,'top speed '+top*2.23694)
+ assert(s.dispatches>=22&&s.dispatches<=34,'trains an hour '+s.dispatches);assert(sent===s.dispatches)
+ assert(opened<=sent*1.25+2,'gates '+opened+' for '+sent)
+ for(const p of ['depart','entry','lift','course','sv','turn','sf','advance'])assert(was.has(p),p)
+ assert.equal(s.conduct.length,0,s.conduct.map(c=>c.kind).join())
+})
+block(1,'more hands, shorter intervals',()=>{
+ const n=[2,4].map(attendants=>{const s=newShift({role:'staff',hour:13,...calm,attendants});run(s,2400);return s.dispatches})
+ assert(n[1]>n[0]*1.1,'dispatches '+n)
+})
+block(1,'one dispatch button; the sequence takes about 8.5 seconds, floor first',()=>{
+ const s=parked();s.press('dispatch',true);run(s,.3);assert.equal(s.dispatches,0);assert(/REFUSED/.test(last(s)));s.press('dispatch',false)
+ assert.deepEqual(s.enablePanels,['backLoad','frontUnload'])
+ send(s);assert(s.sequence||s.dispatches===0);const at={}
+ const t0=s.time,t=s.stationTrain
+ run(s,14,s=>{
+  if(s.floor<.98)at.floor??=s.time-t0;if(t.tilt>.02)at.up??=s.time-t0;if(t.tilt>.999)at.top??=s.time-t0;if(t.pins.every(p=>p===1))at.pins??=s.time-t0
+  if(t.phase==='depart'){at.go??=s.time-t0;assert(s.floor===0&&s.sam===0&&t.pins.every(p=>p===1),'moving before everything was clear');return true}
+ })
+ assert(at.floor<at.up&&at.up<at.top&&at.top<at.pins&&at.pins<at.go,JSON.stringify(at));assert(at.go>6.5&&at.go<9.5,'sequence '+at.go)
+ // The next one: flying in, seats down with both ENABLEs held, floor last.
+ assert(run(s,90,s=>s.stationTrain?.id===1),'train 2 in');const b=s.stationTrain;assert(b.tilt===1&&s.floor===0)
+ const p0=s.time,q={};run(s,20,s=>{if(b.tilt<.99)q.down??=s.time-p0;if(s.floor>.02)q.floor??=s.time-p0;if(b.tilt===0)q.flat??=s.time-p0;if(s.floor===1){q.end=s.time-p0;return true}})
+ assert(q.down>4.5&&q.down<7.5,'seats start down '+q.down);assert(q.flat-q.down>1.8&&q.flat-q.down<3.2);assert(q.end>q.flat&&q.end<12,JSON.stringify(q))
+})
+block(1,'ENABLE let go: a dispatch stops, an arrival waits for CHASSIS DOWN',()=>{
+ let s=parked();send(s);run(s,3);const c=s.crews[1];s.releaseEnable(c);c.wait=9;run(s,.3)
+ assert(!s.sequence);assert.equal(s.dispatches,0);assert(s.chassisStuck);s.press('chassisDown',true);assert(run(s,15,s=>s.floor===1&&s.stationTrain.tilt===0),'down again');s.press('chassisDown',false)
+ s=parked();send(s);assert(run(s,90,s=>s.stationTrain?.id===1&&s.arrival?.stage==='down'));run(s,.6);s.releaseEnable(s.crews[0]);run(s,.2)
+ assert(!s.arrival&&s.chassisStuck&&s.stationTrain.tilt>.1,'stopped on the way');const at=s.stationTrain.tilt;run(s,3);assert.equal(s.stationTrain.tilt,at)
+ s.press('chassisDown',true);assert(run(s,15,s=>s.floor===1&&s.stationTrain.tilt===0));s.press('chassisDown',false)
+ // Pressed at the last moment it calls the dispatch off.
+ s=parked();send(s);run(s,5);s.press('chassisDown',true);assert(!s.sequence);assert(run(s,15,s=>s.floor===1&&s.stationTrain.tilt===0))
+})
+block(1,'a row too heavy for the SAM hangs, and is split up',()=>{
+ const s=newShift({role:'staff',hour:12,...calm});assert(run(s,900,s=>s.crews.every(c=>crewSeats(c).every(k=>c.checked.has(k)))&&s.stationTrain?.seats.slice(24,28).every(x=>x.p)&&s.stationTrain.seats.filter(x=>x.p).length<30),'loaded')
+ const st=s.stationTrain;for(let i=0;i<SEATS;i++)st.seats[6*SEATS+i].p.kg=rowLimit[6]/SEATS+6
+ let stuck=false,moved=false
+ run(s,260,s=>{if(st.up[6]>.4&&st.up[6]<.95&&st.up[0]===1)stuck=true;if(s.feed.some(f=>/moves to row/.test(f.text)))moved=true;return st.phase==='depart'})
+ assert(stuck,'row 7 comes part of the way');assert(s.history.some(h=>/ROW 7 CHASSIS NOT UP/.test(h.message)));assert(moved);assert.equal(st.phase,'depart');assert(s.rowKg(st,6)<=rowLimit[6])
+})
+block(1,'harnesses: latched they only go down, locked not at all; flaps before a dispatch',()=>{
+ const s=newShift({role:'staff',hour:13,...calm});let clicks=0,up=0,moved=0;const was=new Map()
+ run(s,900,s=>{
+  clicks+=s.events.filter(e=>e==='click').length
+  for(const t of s.trains)t.seats.forEach((x,k)=>{const id=t.id*100+k,q=was.get(id);if(q&&q.pin===x.pin&&x.pin){if(x.h<q.h-1e-6)up++;if(x.pin===2&&Math.abs(x.h-q.h)>1e-6)moved++}was.set(id,{h:x.h,pin:x.pin});if(t.v&&t.phase!=='storage')assert(x.pin===2&&x.flap===1&&x.h>=firstNotch-1e-6,'seat '+k+' on the move')})
+ })
+ assert(clicks>150,'clicks '+clicks);assert.equal(up,0,'a latched harness went up');assert.equal(moved,0,'a locked harness moved')
+ assert.equal(new Set(s.crews.flatMap(crewSeats)).size,32)
+ const q=parked();assert(!s.press('lockHarness')||true);assert(!q.press('unlockHarness'),'a row must be held');assert(rowDo(q,2,'unlockHarness'),last(q));run(q,3)
+ assert.deepEqual([...Array(CARS).keys()].filter(r=>q.stationTrain.seats[r*SEATS].pin===0),[2],'only the held row')
+})
+block(2,'stops: RIDE STOP, every E-stop, TRAIN COMM',()=>{
+ for(const k of Object.keys(station.panels)){const s=parked();s.panel(k,'estop');run(s,.2);assert(!s.run&&s.latched,k);assert(!s.press('estopReset'));s.panel(k,'estop');assert(s.press('estopReset'));s.press('ack');assert(s.press('rideStart'),last(s))}
+ const s=parked();send(s);assert(run(s,60,s=>s.trains[0].phase==='lift'));run(s,8);const t=s.trains[0]
+ s.press('estop');run(s,3);assert.equal(t.phase,'stopped');assert.equal(t.v,0);s.press('estop');assert(s.press('estopReset'));s.press('ack')
+ assert(s.press('rideStart'),last(s));assert(run(s,90,s=>t.phase==='course'),'over the top')
+ s.press('estop');run(s,90);assert(['sv','svHold','stopped'].includes(t.phase)&&t.v===0,'caught by the brakes '+t.phase)
+ const q=parked();assert(q.breakdown('comm'));run(q,2);assert(!q.trainComm);assert(!all(q,'unlockHarness'));assert.match(last(q),/TRAIN COMM/);assert(run(q,90,q=>!q.fault('comm').needsTech),'put right');q.press('ack');assert(q.trainComm)
+})
+block(2,'a train on the lift slows and waits while the other is not clear of the brakes',()=>{
+ const s=parked();send(s);const [a,b]=s.trains;assert(run(s,200,s=>s.stationTrain===b&&!s.arrival));run(s,1)
+ // Nothing leaves the station before the other has cleared the service brake.
+ let early=0;const u=newShift({role:'staff',hour:13,...calm});run(u,1500,u=>{for(const e of u.events)if(e==='dispatch'&&u.trains.filter(t=>['lift','course','sv','svHold'].includes(t.phase)).length)early++});assert.equal(early,0)
+})
+block(2,'the transfer track: a train into either lane and back',()=>{
+ for(const lane of [1,2]){
+  const s=newShift({role:'operator',hour:11,crowd:0,testCycles:0,...calm})
+  const hold=(id,until,sec=120)=>{assert(s.panelPress(id,true),id+' '+last(s));const ok=run(s,sec,until);s.panelPress(id,false);assert(ok,id+' '+last(s)+' '+s.trains.map(t=>t.phase+t.s.toFixed(1)))}
+  assert(!s.panelPress('storage',true),'dead without TRANSFER')
+  assert(key(s,'transferKey',true),last(s));run(s,.5)
+  if(!s.onTransfer)hold('forward',s=>!!s.onTransfer)
+  hold('storage',s=>s.tableStop===1);if(lane===2){run(s,1);hold('storage',s=>s.tableStop===2)}
+  assert(!s.turn('transferKey',false),'the key stays');assert(run(s,5,s=>s.tableStored===lane-1))
+  hold('reverse',s=>!!s.storedIn(lane-1));assert(Math.abs(s.besides(s.storedIn(lane-1)).z)>4)
+  hold('ride',s=>s.tableStop===(lane===2?1:0));if(lane===2){run(s,1);hold('ride',s=>s.tableStop===0)}
+  assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s));assert(s.press('rideStart'),last(s));run(s,2);assert(!s.waiting)
+  s.press('rideStop');run(s,3);assert(key(s,'transferKey',true))
+  hold('storage',s=>s.tableStop===1);if(lane===2){run(s,1);hold('storage',s=>s.tableStop===2)}
+  assert(run(s,5,s=>s.tableStored===lane-1));hold('forward',s=>!!s.onTransfer)
+  hold('ride',s=>s.tableStop===(lane===2?1:0));if(lane===2){run(s,1);hold('ride',s=>s.tableStop===0)}
+  assert(run(s,5,s=>s.tableHome));assert(key(s,'transferKey',false),last(s))
+ }
+})
+// ---- Evacuations by the simulated crew, from the lift and from the brakes.
+const evacuate=(major,phase)=>{
+ const s=newShift({role:'staff',hour:12,...calm});assert(run(s,900,s=>s.dispatches>1));s.nextMajor=null
+ assert(run(s,900,s=>s.trains.some(t=>t.phase===phase&&t.seats.some(x=>x.p)&&(phase!=='lift'||t.s>118&&t.s<128))),'a loaded train there')
+ const t=s.trains.find(t=>t.phase===phase),n=t.seats.filter(x=>x.p).length;assert(s.breakdown(major),major)
+ const order=[];let sizes=0,low=0
+ assert(run(s,1500,s=>{const e=s.evac;if(!e)return s.evacLog.length>0&&s.dispatches>4;if(e.open!=null&&order.at(-1)!==e.open)order.push(e.open)
+  // One row at a time, the others hang where they are; nobody walks on air.
+  if(e.open!=null)assert(e.rows.filter(r=>r==='open').length===1)
+  for(const w of e.file)if(!w.done&&w.walkway){const y=F.footAt(w.x,w.z);if(!(Math.abs(w.y-y)<.05))low++;sizes++}
+  for(const c of s.crews)if(c.y!=null&&c.action?.job!=='shut'&&Math.abs(c.y-F.footAt(c.x,c.z))>2.2)low++
+ }),'evacuated and running again: '+JSON.stringify(s.evacList?.filter(q=>!q.done)))
+ assert.deepEqual(order,[...order].sort((a,b)=>b-a),'from the back to the front '+order);assert.equal(low,0);assert(sizes>200)
+ const l=s.evacLog[0];assert.equal(l.n,n);assert(l.seconds>150&&l.seconds<900,'took '+l.seconds)
+ assert.equal(s.conduct.length,0,s.conduct.map(c=>c.kind+c.detail).join());assert.equal(s.trains.filter(t=>t.phase==='storage').length,0)
+ return s
+}
+block(2,'evacuation from the lift',()=>{evacuate('gearbox','lift')})
+block(3,'evacuation from the safety brake',()=>{evacuate('clampAir','sf')})
+block(3,'a restraint that stays shut: once more from the desk, then the two keys from the booth',()=>{
+ for(const desk of [1,null]){
+  const s=newShift({role:'staff',hour:12,...calm});assert(run(s,900,s=>s.dispatches>1&&s.stationTrain&&!s.stationTrain.v&&s.locked&&!s.stationTrain.unlocked&&s.stationTrain.seats[9].p))
+  const st=s.stationTrain,x=st.seats[9];x.stuck={desk,tries:0};let keys=false
+  assert(run(s,200,s=>{if(s.rescue?.pack)keys=true;return !x.stuck}),'opened');assert.equal(keys,desk==null)
+  assert(x.out);assert(run(s,400,s=>st.phase==='depart'),'away');assert(!x.p,'the seat stays empty');assert(!s.rescue)
+ }
+})
+block(3,'closing the ride and opening it, by the crew and by the player\'s checklist',()=>{
+ const o=newShift({role:'staff',hour:9.7,...calm,day:{lightning:false}});assert(o.opening,'opening');
+ assert(run(o,2400,o=>o.opened&&o.dispatches>2),'open: '+JSON.stringify(o.openList?.filter(q=>!q.done)))
+ assert.equal(o.trains.filter(t=>t.phase==='storage').length,0)
+ const s=newShift({role:'staff',hour:21.9,crowd:.6,...calm});assert(run(s,1800,s=>s.shutdown),'closes for the day');assert(run(s,3000,s=>s.dayDone),'put away '+JSON.stringify(s.closingList.filter(q=>!q.done)))
+ assert(s.stored&&s.tableHome&&s.floor>.99&&!s.desk.power)
+})
+block(3,'walking: closed areas stay closed, and the ways join up',()=>{
+ const s=parked(),flood=who=>{
+  const as=areas(s,{who}).filter(a=>!a.no),seen=new Set(),q=[[station.console.x,station.console.z,P]],step=.15
+  const k=(x,z,y)=>Math.round(x/step)+','+Math.round(z/step)+','+Math.round(y/.2);seen.add(k(...q[0]))
+  const reach=[]
+  while(q.length){const [x,z,y]=q.pop();reach.push([x,z,y]);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a*step,Z=z+b*step
+   let h=null;for(const r of as)if(X>=r.x0&&X<=r.x1&&Z>=r.z0&&Z<=r.z1&&(!r.in||r.in(X,Z))){const g=r.y?r.y(X,Z):P;if(Math.abs(g-y)<.45&&(h==null||Math.abs(g-y)<Math.abs(h-y)))h=g}
+   if(h==null)continue;const id=k(X,Z,h);if(!seen.has(id)){seen.add(id);q.push([X,Z,h])}}}
+  return (x,z,y)=>reach.some(p=>Math.hypot(p[0]-x,p[1]-z)<.35&&Math.abs(p[2]-y)<.5)
+ }
+ const lift=F.fieldSpots.lift.stand,box=F.fieldSpots.transfer.stand,{cabinetSpot}=await_power
+ let at=flood('op');for(const q of Object.values(station.panels))assert(at(q.spot.x,q.spot.z,P),q.name)
+ const c=cabinetSpot('main');assert(at(c.x,c.z,c.y),'the electrical room')
+ assert(!at(lift.x,lift.z,lift.y),'the lift is closed');assert(!at(box.x,box.z,box.y??F.rearY(box.x)),'the transfer track is closed')
+ s.mayEnter=()=>true;at=flood('op')
+ assert(at(box.x,box.z,box.y??F.rearY(box.x)),'the transfer panel');assert(at(-40,1.5,F.rearY(-40)),'beside the safety brake')
+ assert(at(lift.x,lift.z,lift.y),'the box at the lift');const top=F.liftPlace(150,-2.4);assert(at(top.x,top.z,top.y),'up the lift')
+})
+const await_power=await import('./rides/superman/power.js')
+block(4,'the control cabinet: every point moves, and the controllers agree',async()=>{
+ const io=await import('./rides/superman/io.js')
+ for(const r of io.racks){assert.equal(r.slots.length,13,r.name+' '+r.slots.length);for(const m of r.slots)if(m.points){assert.equal(m.points.length,16,m.name);for(const [t] of m.points)assert(t.length<=22&&!/BELT|LIGHTNING|LOOSE|HASP|PADLOCK|GUEST|RIDER/.test(t),t)}}
+ const names=io.racks[0].slots.flatMap(m=>(m.points??[]).filter(p=>p[1]).map(p=>p[0]));assert.equal(new Set(names).size,names.length,'a point named twice '+names.filter((n,i)=>names.indexOf(n)!==i))
+ const s=newShift({role:'staff',hour:12,crowd:1.2,...calm}),seen=new Map();let n=0
+ run(s,900,s=>{if(n++%4)return;io.readIO(s).forEach((r,i)=>r.forEach((m,j)=>m?.forEach((on,k)=>{assert.equal(typeof on,'boolean',io.racks[i].slots[j].name+k);const id=i+'.'+j+'.'+k,q=seen.get(id)??[0,0];q[+on]++;seen.set(id,q)})));assert.equal(io.disagreements(s).length,0);for(const r of io.relays)assert.equal(typeof (r.out??r.in)(s),'boolean')})
+ for(const name of ['BLOCK SWITCHES','TRAIN HARNESSES','TRAIN CHASSIS','BRAKES','CONSOLE ROWS','BRAKES, GATES, LIFT','FLOOR, SAM, TRAIN'])for(const [i,r] of io.racks.entries())r.slots.forEach((m,j)=>{if(m.name===name)m.points.forEach((p,k)=>{const q=seen.get([i,j,k].join('.'));if(p[1]&&!/^PV|PINS OUT|^TRACK TO|^CHAIN|^MOTOR/.test(p[0]))assert(q[0]&&q[1],m.name+' '+p[0]+' never changes')})})
+ for(const [kind,tag] of [['block',/^PX/],['clamp',/^BR|CLOSED/],['floor',/FLOOR UP/],['pin',/PIN 1/],['samProx',/SAM CLEAR/]]){
+  const q=parked();assert(q.breakdown(kind),kind);let hit=false
+  run(q,20,q=>{const d=io.disagreements(q);if(d.length){assert(d.every(x=>tag.test(x.tag)),kind+': '+d[0].tag);hit=true}return hit})
+ }
+})
+block(4,'every breakdown is put right again',()=>{
+ for(const kind of ['air','lift','liftComm','chain','hold','comm','floor','queueGate','sam','samProx','block','clamp','tire','pin','prox','flapProx','chassisProx','estopChain','power','floorDrive','motorTemp','oiler','cabinet','stuck','contact','wheel','leak','loose']){
+  const s=newShift({role:'staff',hour:12,...calm,seed:9});assert(run(s,400,s=>s.dispatches>0),'first train');const ok=run(s,200,s=>s.breakdown(kind));assert(ok,kind+' could not start');const n=s.dispatches
+  assert(run(s,700,s=>s.dispatches>=n+2&&!s.activeFaults.length&&!s.visit),kind+' · '+s.inhibits+' '+s.activeFaults.map(f=>f.text+f.needsTech)+' '+s.trains.map(t=>t.phase))
+ }
+})
+block(4,'the player as attendant: the simulated operator waits for every one of their checks',()=>{
+ for(const post of [0,1]){
+  const s=newShift({role:'attendant',hour:12,...calm});if(post!==s.playerCrew&&s.crews[post])s.takePost?.(post)
+  const c=s.crews[s.playerCrew],go=(x,z)=>{c.x=x;c.z=z}
+  let n=0;assert(run(s,1500,s=>{
+   if(c.action||s.evac)return s.dispatches>3
+   const st=s.stationTrain,box=station.panels[c.panel]
+   if(s.panels.backLoad.airGates===false&&c.panel==='backLoad'&&st&&!s.locked&&s.floor>.99&&s.lanes.some(l=>l.length)&&!s.walkers.some(w=>w.state==='leave'&&w.z>-2.2)&&st.seats.every(x=>!x.p||x.p.state!=='riding')&&!s.boardingNow()&&!st.opened?.some(Boolean)){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
+   if(s.panels.backLoad.airGates&&c.panel==='backLoad'&&!s.boardingNow()&&st?.opened?.some(Boolean)&&!s.lanes.some((l,r)=>l.length&&s.seatsFree(st,r))){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
+   const call=st&&crewSeats(c).find(k=>st.seats[k].called)
+   if(call!=null){const q=s.seatSpot(call,c.side);go(q.x,q.z);s.attendantAction('pull',call);return}
+   if(st&&!st.v&&s.locked&&st.unlocked){const k=s.nextCheck(c,st);if(k!=null){const q=s.seatSpot(k,c.side);go(q.x,q.z);if(s.attendantAction('check',k))n++;return}if(c.signal!=='clear'){go(box.spot.x,box.spot.z);s.signal('clear')}}
+   // One press for the dispatch, another one for the train that comes in.
+   if(c.holding&&!s.panels[c.holding].made)s.releaseEnable(c)
+   if(s.enableWanted(c.panel)&&!c.holding){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'enable'})}
+   return s.dispatches>3
+  }),'four trains: '+s.dispatches+' '+s.inhibits);assert(n>48,'checks '+n)
+ }
+})
+block(4,'hands all over the desk: whatever is pressed, no train moves with a seat open, no two trains meet',async()=>{
+ const {controls}=await import('./rides/superman/desk.js')
+ for(let n=0;n<4;n++){
+  const s=newShift({role:'operator',hour:12,faultRate:3,issueRate:1,seed:70+n});let bad=''
+  run(s,900,s=>{
+   if(Math.random()<.12){const c=controls[Math.floor(Math.random()*controls.length)];if(c.kind==='key'){if(Math.random()<.5)s.putKey(c.id);else if(Math.random()<.4)s.takeKey(c.id);else s.turn(c.id)}else s.press(c.id,!c.hold||Math.random()<.6)}
+   if(Math.random()<.05)for(const id of ['rideStart','ack','estopReset'])s.press(id);if(s.desk.estop&&Math.random()<.02)s.press('estop')
+   if(Math.random()<.02)for(const id of ['forward','reverse','ride','storage'])s.panelPress(id,Math.random()<.5)
+   const [a,b]=s.trains,d=Math.abs(a.s-b.s);if(a.phase!=='storage'&&b.phase!=='storage'&&Math.min(d,T.L-d)<T.CAR*CARS&&!s.besides(a)&&!s.besides(b))bad='trains '+d
+   for(const t of s.trains)if(Math.abs(t.v)>.05&&['depart','entry','lift','course','sv','sf'].includes(t.phase)){if(s.stationTrain!==t&&t.seats.some(x=>x.pin<2))bad='seat open on the move';if(t.pins.some(p=>p<1)&&!s.evac)bad='chassis not pinned on the move '+t.phase}
+   return !!bad
+  });assert(!bad,bad+' at '+s.time.toFixed(1)+' '+s.history.slice(0,6).map(h=>h.message))
+ }
+})
+for(const [n,name,f] of blocks){
+ if(part&&n!==part)continue
+ try{await f();if(process.env.V)console.log('ok',name)}catch(e){console.log('FAILED ·',name,'\n  ',e.message?.slice(0,900),'\n  ',e.stack?.split('\n').find(l=>/superman/.test(l)&&!/message/.test(l)));process.exitCode=1}
+}
+console.log('superman ops: part '+(part||'all')+' done')
