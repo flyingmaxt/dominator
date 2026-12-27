@@ -14,6 +14,7 @@ import {CARS,P,RAIL,at,beam,carFrame,chainEnd,sensors,brakes,tires,sAt,wrap,bay,
 import {beside,laneAt,liftStairs,liftWay,spots,tableLane} from './outside.js'
 import {station} from './platform.js'
 import {cabinetSpot,lookSpot,room,here} from './power.js'
+import {I,point,H,T,Q,X,Y,K,off,back,partStep,storesOf,suspectsOf} from '../../engine/repair.js'
 
 // ---- The storage building inside: a floor, a walkway of grating between two
 // trains each, its stairs behind the roll-up doors, the door for people under
@@ -25,7 +26,6 @@ export const walkOf=n=>shop.walks[[0,0,1,2][n-1]]
 export const stairY=x=>{const {x0,x1}=shop.stair,k=(x0-x)/(x0-x1);return k<=0?shop.floor:k>=1?shop.deck:shop.floor+(shop.deck-shop.floor)*Math.min(1,Math.ceil(k*shop.steps)/shop.steps)}
 
 // ---- Items.
-const I=(id,label,type,tool,good,spec,o={})=>({id,label,type,tool,good,spec,t:1.3,...o})
 const on=s=>at(wrap(s))
 const sw=ids=>sensors.filter(q=>ids.includes(q.id)).map(q=>I('sw:'+q.id,'Switch '+q.id,'sensor','feeler','A and B: gap [5-8] mm, plugs dry and tight','4 to 10 mm, bracket and plug tight',{part:q.id,at:on(q.s),t:.8}))
 const br=set=>brakes.filter(b=>set.some(p=>b.id.startsWith(p))).map(b=>I('br:'+b.id,'Brake '+b.id,'brake','caliper','lining [9-12] mm, closes and opens','at least 5 mm, closes and opens fully',{part:b.id,at:on(b.s),t:.7}))
@@ -56,7 +56,6 @@ export const zones={
 }
 // Out where trains run: only with the PROSAFE KEY in one's own pocket.
 export const restricted=new Set(['motor','lift','top','block','brakes','table'])
-const point=(id,zone,name,items,o={})=>({id,zone,name,items,...o})
 const fixed=[
  point('motor','motor','Lift motor and gearbox',[
   I('fan','Cooling fan and grille','fan','light','grille clear, fan turns freely','clear, turns freely',{at:V(22.68,.9,-1.06)}),
@@ -159,30 +158,12 @@ export const parts={
  wheel:'Road wheel',guideW:'Guide wheel',upstop:'Up-stop wheel',wbear:'Wheel bearing, sealed',wbolt:'Wheel bolt set',
  pawl:'Lap bar pawl',pspring:'Pawl spring',strut:'Gas strut, lap bar',pad:'Lap bar pad',barsw:'Lap bar switch',dog:'Chain dog',dspring:'Anti-rollback spring',fin:'Brake fin plate',cableS:'Coupling safety cable',shoe:'Contact shoe',clip:'Grating clip',hook:'Net hook'
 }
-export const partIds=Object.keys(parts)
-export const binOf=id=>{const i=partIds.indexOf(id);return 'ABCDEF'[Math.floor(i/9)]+(i%9+1)}
+export const {partIds,binOf}=storesOf(parts)
 
-// ---- Steps. hold: the hands do it as long as the key is held. tune: turned
-// until the gauge is inside goal. torque: n fasteners, each let go of inside
-// goal. pick: measured one after another until the bad one is found. part: from
-// the stores. cab: a cabinet's disconnect with its door, off and open or shut
-// and on. test: how it is tried at the end.
-const H=(text,t=3,tool='wrench',o={})=>({k:'hold',text,t,tool,...o})
-const T=(text,unit,range,goal,tool='wrench',o={})=>({k:'tune',text,unit,range,goal,tool,...o})
-const Q=(text,n,goal,unit='ft-lb',o={})=>({k:'torque',text,n,goal,unit,tool:'torque',...o})
-const X=(text,opts,bad,good,tool='meter',o={})=>({k:'pick',text,opts,bad,good,tool,...o})
-const N=id=>({k:'part',part:id,text:'Get from the stores: '+parts[id]})
-const off=(id,open=true)=>({k:'cab',cab:id,on:false,open,text:'Disconnect OFF'+(open?', door open':'')})
-const back=id=>({k:'cab',cab:id,on:true,text:'Door shut, disconnect ON'})
-const Y=(text,read,t=2.6,tool='light')=>({k:'test',text,read,t,tool})
+const N=partStep(parts)
 const swTest=Y('Hold a steel plate in front of it','A and B switch together')
 
-// id, item type, name, what the check shows; f: the fault it ends in; w: how
-// often; show: what one can see on the part (workshop.js); done: what the
-// report says. stop: the ride does not open with it. drag: how much it slows a
-// train. seat: what the lap bar does then. flick: how a switch looks on the
-// screen before it fails for good.
-const K=(id,on,name,bad,o,steps)=>({id,on,name,bad,w:1,...o,steps})
+// What can be wrong: engine/repair.js says what K takes.
 export const kinds=[
  // ---- Switches along the track.
  K('swGap','sensor','Switch moved away from the train','gap [13-18] mm',{f:'block',w:3,flick:'loose',show:'gap',done:'Gap set again and the lock nut tight.'},[H('Loosen the lock nut',2),T('Turn the switch in or out','mm',[2,20],[5,8],'feeler'),Q('Tighten the lock nut',1,[24,30]),swTest]),
@@ -305,8 +286,4 @@ export const kinds=[
  K('shellCrack','paint','Cracked seat shell','a crack with a sharp edge',{f:null,w:1.2,show:'crack',done:'The crack in a seat shell is drilled, filled and smooth.'},[H('Drill the end of the crack',3,'impact'),H('Fill it',4,'hands'),H('Sand it smooth',4,'brush'),Y('Run a hand over it','smooth',1.8,'hands')])
 ]
 export const kindById=Object.fromEntries(kinds.map(k=>[k.id,k]))
-// Which lines of the sheet can hide the cause of a fault.
-export function suspects(fault,part=null,train=null){
- const out=[];for(const k of kinds)if(k.f===fault)for(const p of points)if(!out.includes(p)&&(train==null||p.train===train)&&(p.train==null||train!=null||fault==='slow')&&p.items.some(i=>i.type===k.on&&(!i.part||!part||i.part===part))&&(!k.on2||k.on2===p.id))out.push(p)
- return out
-}
+export const suspects=suspectsOf(kinds,points,fault=>fault==='slow')

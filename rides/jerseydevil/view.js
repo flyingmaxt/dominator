@@ -28,7 +28,8 @@ import {makeUnloadBox} from './unloadbox.js'
 import {makeLever} from './lever.js'
 import {makeWorkshop} from './workshop.js'
 import {makeGateworks} from './gateworks.js'
-import {makeOwnhands} from './ownhands.js'
+import {makeOwnhands} from '../../engine/ownhands.js'
+import {gateById} from './fences.js'
 import {eyesFor,pointById,placeOf,shop} from './defects.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
@@ -70,7 +71,7 @@ export function view(canvas){
  const panel=makePanel(),box=makeUnloadBox(world),lever=makeLever(world),fields=makeFieldPanels(world,tw.sled),booth=makeBooth({S:stn,world,panel}),locks=makeLocks({world,M:st.M,canvasTex,panel})
  const plant=makePowerRoom({world,S:stn}),{cabs,room}=plant
  const trains=makeTrains({world,canvasTex})
- const gateworks=makeGateworks({world,st,S:stn}),workshop=makeWorkshop({world,cam,S:st,trains}),ownhands=makeOwnhands({world,cam,S:st,gateworks})
+ const gateworks=makeGateworks({world,st,S:stn}),workshop=makeWorkshop({world,cam,S:st,trains}),ownhands=makeOwnhands({world,cam,S:st,gateworks,gateById,placeOf,pointById})
  // The crew as in the off-ride video: blue polos, khaki shorts.
  setUniform('crew',{shirt:[38,86,168],tag:[236,236,230]})
  const cast=makeCast({world,cam,post:lod,panel,micTop:booth.micTop,cabinet:id=>cabs.handle(id)})

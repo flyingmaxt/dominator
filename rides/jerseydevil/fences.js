@@ -17,6 +17,9 @@ import {room} from './power.js'
 import {shop} from './defects.js'
 import {turns} from './queue.js'
 import * as land from './scene.js'
+import {gate as G,setGates,piecesOf,makeField,heights,within} from '../../engine/fences.js'
+export {sideOf,leavesOf,offLine} from '../../engine/fences.js'
+export {heights}
 
 const {hypot,min,max,floor,ceil,abs,round,cos,sin,PI}=Math
 export const plan=[];for(let s=0;s<L;s+=1.5){const {p}=frame(s);plan.push([p[0],p[2],p[1]])}
@@ -27,7 +30,7 @@ const {x:cx,z:cz}=spiral,west=[[100.8,2.75],[109,2.7],[118.5,2.9],[128,3.7],[137
 export const fences={
  // Round the far turnaround, along the service road, round the turn behind the
  // station to the storage building.
- ring:{kind:'mesh',pts:[...west,...road,[-43.6,-13],[-46.6,-7.5],[-46.6,1.98]]},
+ ring:{kind:'mesh',step:4.2,pts:[...west,...road,[-43.6,-13],[-46.6,-7.5],[-46.6,1.98]]},
  // From the boards beside the lift to behind the platform.
  front:{kind:'mesh',pts:[[31.7,2.55],[31.7,-6.6],[16.75,-6.6],[16.75,-5.55]]},
  // The yard at the foot of the crew's stairs, open to the storage building.
@@ -38,17 +41,9 @@ export const fences={
  cedar:{kind:'cedar',pts:[[-13.05,5.82],...land.fences.cedar[0].slice(1)]},
  picket1:{kind:'picket',pts:land.fences.picket[0]},picket2:{kind:'picket',pts:land.fences.picket[1]}
 }
-export const heights={mesh:1.86,stockade:1.95,cedar:1.95,picket:1.04}
 // The cage round the foot of the stairs at the block brake.
 export const cage={x0:cx-1.34,x1:cx+1.62,z0:cz-1.34,z1:cz+1.5,h:2.6}
-// ---- Gates. at: middle of the opening; turn: which way the closed leaf runs
-// from its hinge (0 along +x); w; opens: to the closed side (in) or away from
-// it; y: the floor there;
-// lock: 'prosafe' takes the PROSAFE KEY and keeps it while the gate is open;
-// 'guard' a bolt with a key switch that lets go only while trains cannot be
-// sent; 'padlock' and 'door' for the keys on the ring. inside: a point on the
-// side that is kept closed.
-const G=(id,name,lock,o)=>({id,name,lock,y:0,w:1.1,opens:'in',leaves:1,...o})
+// ---- Gates; engine/fences.js says what each field is.
 export const gates=[
  G('lift','Gate to the lift','guard',{at:[station.front-.25,.98],turn:PI/2,w:.76,y:P,opens:'out',kind:'rail',inside:[17.6,.8],short:'lift gate'}),
  G('rear','Gate to the transfer table and the final brakes','guard',{at:[station.rear+.06,.98],turn:PI/2,w:.76,y:P,opens:'out',kind:'rail',inside:[-16.6,.9],short:'transfer gate'}),
@@ -61,32 +56,8 @@ export const gates=[
  G('stores','Door of the storage building','door',{at:[bay.x,shop.door.z],turn:PI/2,w:shop.door.w,h:shop.door.h,kind:'door',opens:'out',inside:[bay.x-.6,shop.door.z],short:'storage door'}),
  G('power','Door of the power room','door',{at:[room.wall,(room.door.z0+room.door.z1)/2],turn:-PI/2,w:room.door.z1-room.door.z0-.04,kind:'own',opens:'out',inside:[room.wall+.6,(room.door.z0+room.door.z1)/2],short:'power room door'})
 ]
-// Those in a fence stand square in it.
-for(const g of gates)if(g.fence){
- const l=fences[g.fence].pts;let best=null
- for(let i=1;i<l.length;i++){const [ax,az]=l[i-1],[bx,bz]=l[i],n=hypot(bx-ax,bz-az),z=g.at[1],u=z==null?(g.at[0]-ax)/(bx-ax):((g.at[0]-ax)*(bx-ax)+(z-az)*(bz-az))/n/n;if(!(u>=0&&u<=1))continue
-  const x=ax+(bx-ax)*u,q=az+(bz-az)*u,d=z==null?0:hypot(x-g.at[0],q-z);if(!best||d<best.d)best={d,x,z:q,i,u,l:n,a:Math.atan2(bz-az,bx-ax)}}
- g.at=[best.x,best.z];g.seg=best.i;g.u=best.u;g.span=[best.u-g.w/2/best.l,best.u+g.w/2/best.l]
- const near=(a,b)=>Math.cos(a-b)>0;g.turn=near(-g.turn,best.a)?-best.a:-best.a+PI
- if(g.from==='inside')g.inside=[best.x,best.z+1.2]
-}
-// ax: the way from the hinge to the latch, in plan.
-for(const g of gates){g.ax=[cos(g.turn),-sin(g.turn)];g.hinge=[g.at[0]-g.ax[0]*g.w/2,g.at[1]-g.ax[1]*g.w/2];g.latch=[g.at[0]+g.ax[0]*g.w/2,g.at[1]+g.ax[1]*g.w/2]
- // Across the opening, towards the inside.
- const n=[-g.ax[1],g.ax[0]],k=(g.inside[0]-g.at[0])*n[0]+(g.inside[1]-g.at[1])*n[1]<0?-1:1;g.in=[n[0]*k,n[1]*k]
- g.swing=1.58;{const a=g.turn+g.swing,k=(cos(a)*g.in[0]-sin(a)*g.in[1])*(g.opens==='in'?1:-1);if(k<0)g.swing=-g.swing}
- // Where the lock is and where somebody at it stands.
- const out=g.from==='inside'?1:-1,m=g.leaves>1?g.at:g.latch,b=g.leaves>1?0:.06
- g.lockAt={x:m[0]-g.ax[0]*b+g.in[0]*out*.07,y:g.y+1.04,z:m[1]-g.ax[1]*b+g.in[1]*out*.07}
- g.stand={x:m[0]-g.ax[0]*.3+g.in[0]*out*.57,y:g.y,z:m[1]-g.ax[1]*.3+g.in[1]*out*.57,heading:Math.atan2(-g.in[0]*out,-g.in[1]*out)}}
+setGates(fences,gates)
 export const gateById=Object.fromEntries(gates.map(g=>[g.id,g]))
-export const sideOf=(g,x,z)=>(x-g.at[0])*g.in[0]+(z-g.at[1])*g.in[1]          // meters past the gate, inside is positive
-// The leaves as lines on the ground, u from 0 shut to 1 open.
-export function leavesOf(g,u){
- const one=(h,a,w)=>{const c=[cos(a),-sin(a)];return [h[0],h[1],h[0]+c[0]*w,h[1]+c[1]*w]}
- if(g.leaves<2)return [one(g.hinge,g.turn+g.swing*u,g.w)]
- return [one(g.hinge,g.turn+g.swing*u,g.w/2),one(g.latch,g.turn+PI-g.swing*u,g.w/2)]
-}
 // ---- The queue's white rails: lines of [x, height, z], one between two runs.
 export const queueRails=(()=>{
  const up=turns.slice(6),out=[],side=(from,to,k)=>{const o=[];for(let i=from;i<=to;i++){const p=up[i],a=up[max(from,i-1)],b=up[min(to,i+1)],d=(m,n)=>{const l=hypot(n[0]-m[0],n[1]-m[1])||1;return [(n[0]-m[0])/l,(n[1]-m[1])/l]},u=i>from?d(a,p):d(p,b),v=i<to?d(p,b):u,n=[-(u[1]+v[1]),u[0]+v[0]],s=hypot(...n),c=s/2;o.push([p[0]+n[0]/s*k/max(.5,c),.02,p[1]+n[1]/s*k/max(.5,c)])}return o}
@@ -99,24 +70,14 @@ export const queueRails=(()=>{
  out.push([[53.2,.02,5.75],[82.6,.02,4.15]],[[53.2,.02,8.05],[82.6,.02,6.45]])
  return out
 })()
-// A fence's pieces between its gates.
-export function pieces(id){
- const l=fences[id].pts,mine=gates.filter(g=>g.fence===id),out=[];let run=[l[0]]
- for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],at=u=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]
-  for(const g of mine.filter(g=>g.seg===i).sort((p,q)=>p.u-q.u)){run.push(at(g.span[0]));out.push(run);run=[at(g.span[1])]}
-  run.push(b)}
- out.push(run);return out
-}
-// ---- What stands on the ground, as lines [ax, az, bx, bz, half thickness] and
-// boxes [x0, x1, z0, z1], in cells of 2 m.
-const cell=2,grid=new Map(),key=(i,j)=>i*4096+j
-const put=(o,x0,x1,z0,z1)=>{for(let i=floor((x0-.6)/cell);i<=floor((x1+.6)/cell);i++)for(let j=floor((z0-.6)/cell);j<=floor((z1+.6)/cell);j++){const k=key(i,j);(grid.get(k)??grid.set(k,[]).get(k)).push(o)}}
-const line=(ax,az,bx,bz,r)=>put({l:[ax,az,bx,bz],r},min(ax,bx)-r,max(ax,bx)+r,min(az,bz)-r,max(az,bz)+r)
-const block=(x0,x1,z0,z1)=>put({b:[x0,x1,z0,z1]},x0,x1,z0,z1)
+export const pieces=piecesOf(fences,gates)
+// ---- What stands on the ground.
+const field=makeField(),{line,block,tube}=field
+export const deepIn=field.deepIn
 for(const id of Object.keys(fences))for(const l of pieces(id))for(let i=1;i<l.length;i++)line(...l[i-1],...l[i],.05)
 for(const l of queueRails)for(let i=1;i<l.length;i++)line(l[i-1][0],l[i-1][2],l[i][0],l[i][2],.03)
 // Columns up to over a head; the footings they stand on are stepped over.
-for(const p of supports)for(const [ax,ay,az,bx,by,bz,r] of p.tubes){const [x0,y0,z0,x1,y1,z1]=ay<by?[ax,ay,az,bx,by,bz]:[bx,by,bz,ax,ay,az];if(y0>2)continue;const u=y1>2?(2-y0)/(y1-y0):1;line(x0,z0,x0+(x1-x0)*u,z0+(z1-z0)*u,r)}
+for(const p of supports)for(const q of p.tubes)tube(q)
 // Track nobody gets under upright: its beam and what hangs from it.
 export const headroom=2.05
 for(let s=0;s<L;s+=.5){const {p}=frame(s);if(p[1]-beam.h<headroom&&!(p[2]===0&&p[0]>station.rear-16&&p[0]<station.front))line(p[0],p[2],p[0],p[2],beam.w/2+.12)}
@@ -135,18 +96,10 @@ block(station.rear,station.front,station.south,station.north);block(station.exit
 for(const x of [-17.6,-21.4,-25.2,-29])for(const z of [-1.9,1.4,4.55,7.7])line(x,z,x,z,.14)
 // The stairs to the block brake and the cage round their foot.
 line(cx,cz,cx,cz,spiral.r+.4);{const {x0,x1,z0,z1}=cage,g=gateById.cage;for(const q of [[x0,z0,x1,z0],[x0,z0,x0,z1],[x1,z0,x1,z1],[x0,z1,g.hinge[0],z1],[g.latch[0],z1,x1,z1]])line(...q,.04)}
-void RAIL;void ceil;void round
-// How deep somebody of half a width r stands in anything at x, z: 0 when clear.
-const segment=(x,z,[ax,az,bx,bz])=>{const dx=bx-ax,dz=bz-az,n=dx*dx+dz*dz,t=n?max(0,min(1,((x-ax)*dx+(z-az)*dz)/n)):0;return hypot(x-ax-t*dx,z-az-t*dz)}
-export const offLine=segment
-export function deepIn(x,z,r=.2){
- let d=0;for(const o of grid.get(key(floor(x/cell),floor(z/cell)))??[]){if(o.l)d=max(d,o.r+r-segment(x,z,o.l));else{const [a,b,c,e]=o.b;d=max(d,min(x-a+r,b+r-x,z-c+r,e+r-z))}}
- return d
-}
+void RAIL;void ceil;void round;void max;void floor;void hypot
 // As far as anybody walks out there: the woods and the river begin beyond.
 export const bounds={x0:-68,x1:158,z0:-46,z1:47}
 // Inside the ring: under and beside the running track.
 const ring=[...fences.ring.pts,[-30.6,1.98],[-30.55,1.98],[-27.2,1.78],[-27.2,-5.62],[-15.3,-5.62],[16.75,-5.55],[16.75,-6.6],[31.7,-6.6],[31.7,2.55],[100.8,2.75]]
 const pen=fences.drive.pts
-const within=(f,x,z)=>{let c=false;for(let i=0,j=f.length-1;i<f.length;j=i++){const [a,b]=f[i],[p,q]=f[j];if((b>z)!==(q>z)&&x<(p-a)*(z-b)/(q-b)+a)c=!c}return c}
 export const inRing=(x,z)=>within(ring,x,z),inPen=(x,z)=>within(pen,x,z)

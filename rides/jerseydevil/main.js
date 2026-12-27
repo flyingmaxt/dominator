@@ -11,8 +11,9 @@ import {newShift} from './shift.js'
 import {view,views,viewNames} from './view.js'
 import {controls,nameOf} from './desk.js'
 import {loadPlant,savePlant,savedPlant,service} from './service.js'
-import {workCard} from './fixcard.js'
-import {pointById,placeOf,doorOf,eyesFor} from './defects.js'
+import {workCard} from '../../engine/fixcard.js'
+import * as sheetData from './defects.js'
+import {gateById} from './fences.js'
 import {syncDetail,modules} from './hmi.js'
 import {station,seatX,seatName,inBooth,sit,atEnable} from './platform.js'
 import {guestIssues,proven,verify} from './guests.js'
@@ -24,6 +25,7 @@ import {spots} from './outside.js'
 import {fieldPanels} from './equipment.js'
 import {siteName} from './evac.js'
 import {cabinets,cabinetSpot,doorSpot,lookSpot,shutSpot,clearZ,cab,turned as fromPlan,lowAir,chainLook,room as plant,jobNames} from './power.js'
+const {pointById,placeOf,doorOf,eyesFor}=sheetData
 
 const id=k=>document.getElementById(k),pi=Math.PI
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
@@ -402,7 +404,7 @@ id('paOpen').onclick=()=>openMenu('pa');id('phoneOpen').onclick=()=>openMenu('ph
 id('goOpen').onclick=()=>openMenu('go');id('sheetOpen').onclick=()=>openSheet();id('torch').onclick=()=>{torch=!torch}
 id('crossOpen').onclick=id('crossSig').onclick=askCross;id('handsOpen').onclick=()=>sim.showHands()
 // ---- Maintenance: the work card, the sheet and the ways between the places.
-const card=workCard({box:id('fixCard'),sheetBox:id('sheetBody'),sheetDialog:id('sheet'),sim:()=>sim,travel:z=>travel(z),visit:p=>arrive(sim.goItem(p),p)})
+const card=workCard({ride:{go:['booth','station','room','motor','lift','top','block','brakes','table','ground','bay','stores'],title:'JERSEY DEVIL COASTER',keyName:'PROSAFE KEY',storesName:'Storage building',closed:'PROSAFE KEY needed'},data:sheetData,gateById,box:id('fixCard'),sheetBox:id('sheetBody'),sheetDialog:id('sheet'),sim:()=>sim,travel:z=>travel(z),visit:p=>arrive(sim.goItem(p),p)})
 function arrive(why,p=null){
  hand=null;moves.clear();if(why)return note(why,5200)
  v.setMode(own());syncViews();lookAt(p);noteUntil=0

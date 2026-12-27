@@ -1,13 +1,12 @@
-// Maintenance's hand tools on Jersey Devil Coaster as they look from the
-// player's own eyes, and how the gloved hands hold each. Common tools in their
+// Maintenance's hand tools as they look from the player's own eyes, and how the gloved hands hold each. Common tools in their
 // usual sizes, drawn (REALISM.md); none is a make or a model.
 //
 // A tool's own space, in meters: its tip or jaw at the origin, x to the right,
 // y up, z back toward the player. A hand: at and axis (toward its little
 // finger) round something r thick; or fdir with fingers or a pinch.
 import * as T from 'three'
-import {bx,cy,extrude,prep,tube} from '../../engine/along.js'
-import {pinches} from '../../engine/firsthand.js'
+import {bx,cy,extrude,prep,tube} from './along.js'
+import {pinches} from './firsthand.js'
 
 const pi=Math.PI,{sin,cos,max,min,abs,round}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),smooth=x=>{x=max(0,min(1,x));return x*x*(3-2*x)}
 const unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},on=(a,d,k)=>a.map((x,i)=>x+d[i]*k)

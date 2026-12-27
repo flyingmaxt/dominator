@@ -1,19 +1,17 @@
-// The player's own hands on Jersey Devil Coaster, from their eyes: work gloves
+// The player's own hands, from their eyes, for any ride: work gloves
 // with the tool each check and each step takes (handtools.js), a key at a
 // gate's lock, a flashlight in the left hand; and bare hands for the crossing
 // (cross.js): both off the panel, or an arm out across the track.
 import * as T from 'three'
-import {FirstHands,pinches} from '../../engine/firsthand.js'
-import {crewVariants} from '../../engine/people.js'
+import {FirstHands,pinches} from './firsthand.js'
+import {crewVariants} from './people.js'
 import {makeHandtools,toolFor} from './handtools.js'
-import {gateById} from './fences.js'
 import {lockWork} from './gates.js'
-import {placeOf,pointById} from './defects.js'
 import {progress} from './gateworks.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},{sin,cos,max,min,PI:pi}=Math
 const flicker=t=>8+4*sin(t*9)+2*sin(t*23)
-export function makeOwnhands({world,cam,S,gateworks}){
+export function makeOwnhands({world,cam,S,gateworks,gateById,placeOf,pointById}){
  const {M,canvasTex}=S,kit=makeHandtools({M,canvasTex}),lampKit=makeHandtools({M,canvasTex}),root=new T.Group();root.userData.keep=true;world.add(root)
  let gloved=null,bare=null,held=null,rest=0,clock=0,face='',torchUp=0
  const pair=g=>{if(g?gloved:bare)return g?gloved:bare;const h=new FirstHands({variant:g?crewVariants('maint')[0]:crewVariants('crew')[4],gloves:g||null});h.root.visible=false;root.add(h.root);return g?gloved=h:bare=h}

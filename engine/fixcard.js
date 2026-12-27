@@ -1,14 +1,13 @@
-// The work card of Jersey Devil Coaster's maintenance: what is in reach, the
+// The work card of whoever does the maintenance, for any ride: what is in reach, the
 // readings with their limits, the steps of a repair and the gauge being
 // turned; the morning sheet with all its lines; the places to go to. It shows
-// what upkeep.js knows and hands the player's choices back to it.
-import {pointById,zones,parts,binOf,restricted,suspects} from './defects.js'
-import {gateById} from './fences.js'
+// what repair.js knows and hands the player's choices back to it. The ride hands
+// it what it is called, its places (go), and what its key or lock is called.
 import {lockWork} from './gates.js'
 
-export const go=['booth','station','room','motor','lift','top','block','brakes','table','ground','bay','stores']
 const E=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d}
-export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
+export function workCard({box,sheetBox,sheetDialog,sim,travel,visit,ride,data:{pointById,zones,parts,binOf,restricted,suspects},gateById}){
+ const {go,title,keyName='Key',storesName,closed}=ride
  let key='',bar=null,zone=null,needle=null,num=null,hold=null,lis=null
  const press=(b,down,up)=>{b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{};down()};b.onpointerup=b.onpointercancel=up;b.onlostpointercapture=up;return b}
  const work=t=>press(E('button','hold',t),()=>sim().work(true),()=>sim().work(false))
@@ -50,7 +49,7 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
   return [p.name,s.defectName(d),out]
  }
  // A gate and its lock: what the hands do, and why it does not open.
- const locks={prosafe:'Trapped-key lock · PROSAFE KEY',guard:'Gate switch with a bolt · your ring',padlock:'Padlock · your ring',door:'Door lock · your ring'}
+ const locks={prosafe:'Trapped-key lock · '+keyName,guard:'Gate switch with a bolt · your ring',padlock:'Padlock · your ring',door:'Door lock · your ring'}
  function gate(s,g){
   const open=s.gates[g.id].open,busy=s.unlocking?.id===g.id?s.unlocking:null,steps=busy?.steps??s.gateSteps(g),why=busy?null:s.gateWhy(g),out=[],list=E('ol')
   if(why)out.push(E('p','warn',why))
@@ -62,7 +61,7 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
  function stores(s){
   const need=new Set(s.defects.filter(d=>d.found&&!d.done&&d.kind.steps[d.step]?.k==='part').map(d=>d.kind.steps[d.step].part)),g=E('div','opts')
   s.storesList.forEach((q,i)=>{const b=act('',()=>s.takePart(q.id),q.mine?'mine':need.has(q.id)?'need':'');b.append(E('b','',(i+1)+' · '+q.bin+' · '+q.name),E('span','',q.mine?'in your hand':need.has(q.id)?'on your list':''));g.append(b)})
-  return ['Storage building','Spare parts',[E('p','',s.carry?'You carry: '+parts[s.carry]+'.':'One part at a time.'),g]]
+  return [storesName,'Spare parts',[E('p','',s.carry?'You carry: '+parts[s.carry]+'.':'One part at a time.'),g]]
  }
  function paint(show){
   const s=sim();if(!s.wrench||!show){if(!box.hidden){box.hidden=true;key=''}return}
@@ -70,7 +69,7 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
   const id=[k?.do,n?.type,n?.id,d&&[d.step,d.later,d.found,s.stepWhy(d),d.st.at,d.st.reads?.length&&d.st.reads.join('|')].join(),p&&[Object.keys(s.sheet[p.id].reads).length,s.sheet[p.id].signed,s.nextItem(p)?.id,s.reachWhy(p),s.defects.filter(d=>d.found&&!d.done&&d.p===p.id).length].join(),n?.type==='stores'&&s.carry+s.storesList.map(q=>q.id),l&&[s.gates[l.id].open,s.gateWhy(l),!!s.unlocking].join(),s.around.length,own?.id,s.helper!=null].join(';')
   if(id!==key){
    key=id;bar=zone=needle=num=hold=lis=null
-   const c=k?['Booth','PROSAFE KEY',[act(k.label+(k.do==='wait'?'':' · H'),()=>s.doKey(),'go')]]:d?fix(s,d):p?check(s,p):n?.type==='stores'?stores(s):l?gate(s,l):null
+   const c=k?['Booth',keyName,[act(k.label+(k.do==='wait'?'':' · H'),()=>s.doKey(),'go')]]:d?fix(s,d):p?check(s,p):n?.type==='stores'?stores(s):l?gate(s,l):null
    box.hidden=!c&&!own;const extra=own&&!own.helper?[act('Send the second technician: '+own.text.toLowerCase(),()=>{s.helpFault(own)},'quiet')]:[]
    if(!box.hidden)box.replaceChildren(E('div','eyebrow',c?.[0]??'Call'),E('h3','',c?.[1]??own.text),...c?.[2]??[],...c?others(s,n):[],...extra)
   }
@@ -95,10 +94,10 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit}){
    row.append(act('Go',()=>{sheetDialog.close();visit(p.id)}));return row
   })
   const help=act(s.helper?'The second technician is at it':'Second technician: take the open lines',()=>{s.helpSheet();sheet()},'quiet');help.disabled=!!s.helper||!left.length
-  sheetBox.replaceChildren(E('div','eyebrow','JERSEY DEVIL COASTER · DAILY INSPECTION'),E('h2','',left.length?(l.length-left.length)+' of '+l.length+' lines signed':'All '+l.length+' lines signed'),...own.map(f=>E('p','warn','Call: '+f.text)),(()=>{const d=E('div','lines');d.append(...rows);return d})(),help,
+  sheetBox.replaceChildren(E('div','eyebrow',title+' · DAILY INSPECTION'),E('h2','',left.length?(l.length-left.length)+' of '+l.length+' lines signed':'All '+l.length+' lines signed'),...own.map(f=>E('p','warn','Call: '+f.text)),(()=>{const d=E('div','lines');d.append(...rows);return d})(),help,
    ...s.repairs.length?[E('h3','','Repaired this shift'),...s.repairs.map(r=>E('p','fixed',r.name+(r.by==='you'?'':' · '+r.by)))]:[])
   if(!sheetDialog.open)sheetDialog.showModal()
  }
- const places=()=>{const s=sim(),n=s.upkeepHint?.go,where=n&&(zones[n]?n:null);return [...n?[{id:'next',label:'Where the next job is'+(where?' · '+zones[where].name:pointById[n]?' · '+pointById[n].name:'')}]:[],...go.map(z=>({id:z,label:zones[z].name+(restricted.has(z)&&!s.mayEnter()?' · PROSAFE KEY needed':'')}))]}
+ const places=()=>{const s=sim(),n=s.upkeepHint?.go,where=n&&(zones[n]?n:null);return [...n?[{id:'next',label:'Where the next job is'+(where?' · '+zones[where].name:pointById[n]?' · '+pointById[n].name:'')}]:[],...go.map(z=>({id:z,label:zones[z].name+(restricted.has(z)&&!s.mayEnter()?' · '+closed:'')}))]}
  return {paint,confirm,digit,cycle,sheet,places,reset(){key=''}}
 }
