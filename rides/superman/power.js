@@ -12,22 +12,22 @@ import {radio} from '../../engine/messages.js'
 import {emptyStop} from './guests.js'
 import {speeds} from './track.js'
 import {stops} from './equipment.js'
+import {switchPlan,doorMethods} from '../../engine/switchplan.js'
 
-// In the order they go on, from the room's door inward. x: the middle of each
-// one along the room (their fronts face +z); w: width.
-export const shift=3.7
+// The room in its own plan (engine/switchplan.js) and where that plan's zero is.
+export const here={x:3.7,z:0}
+export const plan={x0:.4,x1:7.43,z0:3.42,z1:5.92,floor:.06,ceil:2.68,front:3.92,wall:7.55,door:{z0:4.8,z1:5.75}}
+// In the order they go on, from the door inward.
 export const cabinets=[
- {id:'main',x:6.1+shift,w:.8,name:'MAIN DISCONNECT',text:'main disconnect'},
- {id:'plc',x:4.98+shift,w:1.3,name:'RIDE CONTROL · PLC',text:'PLC cabinet'},
- {id:'lift',x:3.82+shift,w:.9,name:'LIFT DRIVE',text:'lift drive'},
- {id:'tires',x:2.88+shift,w:.9,name:'TIRE DRIVES',text:'tire drives'},
- {id:'sam',x:1.94+shift,w:.9,name:'CHASSIS AND FLOOR DRIVES',text:'chassis and floor drives'},
- {id:'air',x:.98+shift,w:.94,name:'BRAKE AIR',text:'air compressor'}
+ {id:'main',kind:'main',x:6.1,w:.8,name:'MAIN DISCONNECT',text:'main disconnect'},
+ {id:'plc',kind:'plc',x:4.98,w:1.3,name:'RIDE CONTROL · PLC',text:'PLC cabinet'},
+ {id:'lift',kind:'lift',x:3.82,w:.9,name:'LIFT DRIVE',text:'lift drive'},
+ {id:'tires',kind:'bank',x:2.88,w:.9,name:'TIRE DRIVES',text:'tire drives'},
+ {id:'sam',kind:'bank',x:1.94,w:.9,name:'CHASSIS AND FLOOR DRIVES',text:'chassis and floor drives'},
+ {id:'air',kind:'air',x:.98,w:.94,name:'BRAKE AIR',text:'air compressor'}
 ]
-// The room in plan and height, and its door in the front wall. front: the
-// cabinets' doors.
-export const room={x0:.4+shift,x1:7.43+shift,z0:3.42,z1:5.92,floor:.06,ceil:2.3,front:3.92,wall:7.55+shift,door:{z0:4.8,z1:5.75}}
-export const cabinetSpot=id=>({x:cabinets.find(c=>c.id===id).x,y:room.floor,z:room.front+.62})
+export const layout=switchPlan({plan,at:here,cabinets,doors:{main:[.22,2.8],plc:[.37,2.42],lift:[.2,2.8],tires:[0,2.8],sam:[0,2.8],air:[0,1.62]}})
+export const {cab,leaf,turned,doorSpot,lookSpot,shutSpot,clearZ,cabinetSpot,room}=layout
 // Seconds until each is up once it is fed: the PLC's start-up, the lift
 // drive's capacitors charging, the small drives' self test.
 export const upTime={plc:14,lift:8,tires:5,sam:6}
@@ -36,6 +36,7 @@ export const chainLook=8         // seconds of empty chain that count as a look 
 
 export function installPower(s){
  s.supply={main:true,plc:true,lift:true,tires:true,sam:true,air:true,ready:{plc:1,lift:1,tires:1,sam:1}}
+ s.cabDoors=Object.fromEntries(cabinets.map(c=>[c.id,false]))
  s.brakeTest=null;s.field=null
 }
 // How the ride stands overnight: everything off, one train in the station and
@@ -135,6 +136,7 @@ function*home(s){
 }
 export const jobNames={lockOff:'taking their lock off',cabinetsOn:'switching the cabinets on',cabinetsOff:'switching the cabinets off',lift:'looking along the lift',bring:'bringing a train out of storage',store:'putting a train away'}
 
+export const cabinetMethods=doorMethods(cabinets)
 export const powerMethods={
  // The chain at speed in MANUAL with nothing on the lift.
  get chainAlone(){return this.desk.mode==='manual'&&this.chainOn&&this.chainV>speeds.chain*.9&&!this.occupied('lift')},
@@ -153,6 +155,7 @@ export const powerMethods={
   // Nothing goes on while anybody is still locked out.
   const l=on&&this.lockout.room.locks[0]
   if(l){this.tell(l.who==='op'?'Your lock is still on the LOCKOUT switch. Take it off first.':"Maintenance's lock is on the LOCKOUT switch: somebody may still be on the track. Nothing goes on until they take it off.");return false}
+  if(on&&id!=='plc')this.shutCabinet(id)
   q[id]=on;this.event('breaker')
   // The controller logs what it can still see.
   if(q.ready.plc===1&&id!=='main'&&id!=='plc')this.record({lift:'LIFT DRIVE',tires:'TIRE DRIVES',sam:'CHASSIS AND FLOOR DRIVES',air:'AIR COMPRESSOR'}[id]+(on?' SWITCHED ON':' SWITCHED OFF'),!on&&this.run)

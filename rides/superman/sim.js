@@ -41,7 +41,7 @@ import {installRelease,releaseMethods} from './release.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
 import {installRunlog,runlogMethods} from './runlog.js'
 import {dutyMethods,installDuty} from './duty.js'
-import {installPower,powerMethods} from './power.js'
+import {installPower,powerMethods,cabinetMethods} from './power.js'
 import {installLockout,lockMethods} from './lockout.js'
 import {installDay,dayMethods} from './openclose.js'
 import {ioMethods} from './io.js'
@@ -152,7 +152,7 @@ export class Superman{
    rowUp:st?st.up.map((u,r)=>u>.995&&!(this.fault('chassisProx')?.r===r)):null,rowDown:st?st.up.map(u=>u<.005):null,pinsOut:st?st.pins.map(p=>p>.995):null,pinsIn:st?st.pins.map(p=>p<.005):null,
    comm:this.trainComm,floorUp:this.floor>.995,floorDown:this.floor<.005,sam:this.sam>.995?'up':this.sam<.005?'down':'moving',
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
-   airGates:this.gates.every(g=>g<.02)?'closed':this.gates.some(g=>g>.05)&&this.panels.backLoad.airGates?'open':'moving',
+   airGates:this.rowGates.every(g=>g<.02)?'closed':this.rowGates.some(g=>g>.05)&&this.panels.backLoad.airGates?'open':'moving',
    table:this.tableAt,tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
    made:this.made,grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyres,chainV:this.chainV,
    chain:this.chainOn,chainTo:Math.abs(this.chainTarget),hold:!!this.liftHeld,
@@ -226,7 +226,7 @@ export class Superman{
     if(m)out.push(m+' FOOT FLAP'+(m>1?'S':'')+' OPEN')
    }
    if(!d.bypass){const en=this.enables;for(const k of this.enablePanels)if(!en[k])out.push(station.panels[k].name+' NOT ENABLED')}
-   if(this.panels.backLoad.airGates||this.gates.some(g=>g>.02))out.push('QUEUE GATES OPEN')
+   if(this.panels.backLoad.airGates||this.rowGates.some(g=>g>.02))out.push('QUEUE GATES OPEN')
   }
   if(this.occupied('lift')&&!this.clearing)out.push('LIFT HILL OCCUPIED')
   else if(this.run&&!this.liftRun)out.push('LIFT STOPPED')
@@ -769,4 +769,4 @@ export class Superman{
  }
 }
 const beyond=t=>past.has(t.phase)||t.phase==='stopped'&&past.has(t.resume)
-for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,cabinetMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))

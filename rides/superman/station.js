@@ -79,7 +79,7 @@ export function buildStation(world,st){
  const top=P-.24,low=-.1,painted=(w,x,y,z,turn,p=root)=>{const o=put(new T.PlaneGeometry(w,top-low),wallM,p,false);o.position.set(x,y,z);o.rotation.y=turn;return o},my=(top+low)/2
  // Fronts, front and rear: from the pit's corner to the outer pier. The load
  // side's front wall has the electrical room's door.
- const rw=room.wall,door=room.door,dh=2.12
+ const rw=room.wall,door=room.door,dh=1.96
  for(const [k,o] of sides){
   const a=k*2.36,b=o-k*.2,z0=Math.min(a,b),z1=Math.max(a,b)
   if(k>0){

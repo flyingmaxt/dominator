@@ -82,7 +82,7 @@ const who=side=>({who:side?'Exit':'Load'})
 
 export function installPlatform(s){
  Object.assign(s,{
-  lanes:Array.from({length:CARS},()=>[]),gates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
+  lanes:Array.from({length:CARS},()=>[]),rowGates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
   crews:station.crews[s.attendants].map(({panel,rows})=>{const {side,spot,watch}=station.panels[panel];return {panel,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
@@ -169,14 +169,14 @@ export const platformMethods={
    this.gateCmd[r]=open
    // One that sticks: the load attendant pushes it shut.
    const g=this.gremlins.gate;let to=open?1:0
-   if(g?.r===r&&!open&&(g.t!=null||this.gates[r]>.3)){
+   if(g?.r===r&&!open&&(g.t!=null||this.rowGates[r]>.3)){
     g.t=(g.t??0)+dt;to=.2
     if(!g.told&&g.t>3){g.told=true;feed(this,'The row '+(r+1)+' gate has not closed. The attendant pushes it shut.',{who:'Load'})}
     if(g.t>9){this.gremlins.gate=null;to=0}
    }
    // Not while somebody is still in it.
-   if(to<this.gates[r]&&this.walkers.some(w=>w.state==='board'&&w.lane===r&&Math.abs(w.z-station.gateZ)<.45))continue
-   this.gates[r]+=Math.max(-dt/.7,Math.min(dt/.7,to-this.gates[r]))
+   if(to<this.rowGates[r]&&this.walkers.some(w=>w.state==='board'&&w.lane===r&&Math.abs(w.z-station.gateZ)<.45))continue
+   this.rowGates[r]+=Math.max(-dt/.7,Math.min(dt/.7,to-this.rowGates[r]))
   }
  },
  // ---- The attendants' boxes.
@@ -244,7 +244,7 @@ export const platformMethods={
   for(const p of this.walkers)p.heading??=0
   // Boarding: an open gate lets its lane walk to the row, once the floor is up.
   if(st&&this.floor>.97&&!this.locked&&!this.noLoad(st))this.lanes.forEach((l,r)=>{
-   if(this.gates[r]<.9)return
+   if(this.rowGates[r]<.9)return
    while(l.length){
     const used=new Set(this.walkers.filter(w=>w.state==='board'&&w.lane===r).map(w=>w.seat))
     for(let i=0;i<SEATS;i++){const x=st.seats[r*SEATS+i];if(x.p||x.out||x.dirty||x.lock||x.for!=null)used.add(i)}

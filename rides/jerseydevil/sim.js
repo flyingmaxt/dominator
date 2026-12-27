@@ -26,7 +26,7 @@ import {evacMethods} from './evac.js'
 import {equipmentMethods,fieldPanels} from './equipment.js'
 import {installDuty,dutyMethods} from './duty.js'
 import {installLockout,lockMethods} from './lockout.js'
-import {installPower,powerMethods,lowAir} from './power.js'
+import {installPower,powerMethods,cabinetMethods,lowAir} from './power.js'
 import {ioMethods} from './io.js'
 import {installDay,dayMethods} from './openclose.js'
 import {installTrains,trainMethods} from './trains.js'
@@ -473,4 +473,4 @@ export class JerseyDevil{
   this.record('TRAIN '+(t.id+1)+' LEAVES STATION');this.event('dispatch');this.signalsReset(t);this.afterDispatch(t)
  }
 }
-for(const m of [platformMethods,guestMethods,delayMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,dayMethods,ioMethods,trainMethods,upkeepMethods,gateMethods,crossMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [platformMethods,guestMethods,delayMethods,faultMethods,manualMethods,dispatchMethods,releaseBarMethods,evacMethods,equipmentMethods,dutyMethods,lockMethods,powerMethods,cabinetMethods,dayMethods,ioMethods,trainMethods,upkeepMethods,gateMethods,crossMethods])Object.defineProperties(JerseyDevil.prototype,Object.getOwnPropertyDescriptors(m))

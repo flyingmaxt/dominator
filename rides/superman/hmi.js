@@ -76,7 +76,7 @@ export function conditions(s){
   ['CONTROL POWER',d.power],['OPERATOR LOGGED IN',!s.loggedOut],['E-STOP CIRCUIT',!s.stopBlock],['MESSAGES ACKNOWLEDGED',!s.alarms.length],['NO RIDE ERROR',!s.activeFaults.some(f=>f.err!=='train')],['NO TRAIN ERROR',!s.activeFaults.some(f=>f.err==='train')||over],
   ['SUPPLY OF ALL DRIVES',!s.supplyBlock],['TRANSFER TRACK LOCKED',s.tableHome],['MANUAL ACTIVATION OFF',!s.manual.on],['RIDE STARTED',s.run&&!s.stopping],['LIFT RUNNING',s.liftRun],
   ['TRAIN IN STATION',!!st&&!st.v],['TRAIN COMM',S.comm],['CHASSIS DOWN, FLOOR UP',!!st&&(!!s.sequence||!s.arrival&&!s.chassisStuck)],['HARNESSES '+locked+' / '+CARS*SEATS,!!st&&(locked===CARS*SEATS||over)],['FLAPS '+flaps+' / '+CARS*SEATS,!!st&&(flaps===CARS*SEATS||over)],
-  ['QUEUE GATES CLOSED',!s.panels.backLoad.airGates&&!s.gates.some(g=>g>.02)],['ENABLES '+held+' / '+need.length,!!st&&(held===need.length||d.bypass)],['LIFT HILL CLEAR',!S.blocks.lift||s.clearing],['SERVICE BRAKE CLEAR',!s.trains.some(t=>!s.aheadClear(t)&&t===st)],['WIND BELOW LIMIT',S.wind<=windLimit]
+  ['QUEUE GATES CLOSED',!s.panels.backLoad.airGates&&!s.rowGates.some(g=>g>.02)],['ENABLES '+held+' / '+need.length,!!st&&(held===need.length||d.bypass)],['LIFT HILL CLEAR',!S.blocks.lift||s.clearing],['SERVICE BRAKE CLEAR',!s.trains.some(t=>!s.aheadClear(t)&&t===st)],['WIND BELOW LIMIT',S.wind<=windLimit]
  ]
 }
 // What the system has to say: an unacknowledged message, a standing error, or
@@ -94,7 +94,7 @@ export function message(s){
 // Everything the screen shows, coarse enough to redraw only on a change.
 export function hmiStamp(s,page='main',ui={}){
  const S=s.sensed,st=s.stationTrain
- return JSON.stringify([page,ui.menu,ui.logOffset,Math.floor(s.time*2),{...S,speed:0,wind:Math.round(S.wind),air:Math.round(S.air),chainV:Math.round(S.chainV*10),parked:0},st?.seats.map(x=>[x.cmd,x.pin]),st?.pins.map(p=>p>0&&p<1),s.desk,s.run,s.stopping,s.latched,s.estopText,s.alarms,s.activeFaults.map(f=>f.text),s.history.length,s.sel,s.screenBack>s.time,s.loggedOut,s.manual,!!s.sequence,!!s.arrival,s.gates.map(g=>g>.98?1:g<.02?0:.5),s.dispatches,s.brakeTest])
+ return JSON.stringify([page,ui.menu,ui.logOffset,Math.floor(s.time*2),{...S,speed:0,wind:Math.round(S.wind),air:Math.round(S.air),chainV:Math.round(S.chainV*10),parked:0},st?.seats.map(x=>[x.cmd,x.pin]),st?.pins.map(p=>p>0&&p<1),s.desk,s.run,s.stopping,s.latched,s.estopText,s.alarms,s.activeFaults.map(f=>f.text),s.history.length,s.sel,s.screenBack>s.time,s.loggedOut,s.manual,!!s.sequence,!!s.arrival,s.rowGates.map(g=>g>.98?1:g<.02?0:.5),s.dispatches,s.brakeTest])
 }
 const mmss=t=>{t=Math.max(0,Math.floor(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
 export const clock=(s,at=s.time)=>{const h=(s.hour!=null&&at===s.time?s.hour:(s.hour!=null?s.hour-(s.time-at)/3600:(s.startHour??12)+at/3600)),v=Math.floor(((h%24)+24)%24*3600);return [v/3600|0,(v/60|0)%60,v%60].map(n=>String(n).padStart(2,'0')).join(':')}

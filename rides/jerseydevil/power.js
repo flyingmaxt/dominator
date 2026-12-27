@@ -10,43 +10,24 @@
 import {radio} from '../../engine/messages.js'
 import {brakes,speeds,xAt,half,onTable} from './track.js'
 import {parkBack} from './manual.js'
+import {switchPlan,doorMethods} from '../../engine/switchplan.js'
 
-// The room in its own plan, the one iron-menace/cabinets.js builds from: the
-// cabinets along one long wall, their fronts to +z, the door in the wall at
-// +x. here: where that plan's zero is in the ride's own axes, turned half
-// round, so that the door is in the platform's rear wall beside the stairs.
+// The room in its own plan (engine/switchplan.js), the one
+// iron-menace/cabinets.js builds from. here: where that plan's zero is in the
+// ride's own axes, turned half round, so that the door is in the platform's rear
+// wall beside the stairs.
 export const here={x:-7.65,z:.77}
 export const plan={x0:1.3,x1:7.43,z0:3.42,z1:5.92,floor:.06,ceil:2.68,front:3.92,wall:7.55,door:{z0:4.8,z1:5.75}}
-export const turned=p=>({...p,x:here.x-p.x,z:here.z-p.z})
-// In the order they go on, from the door inward. x: the middle of each one in
-// the plan; w: width.
+// In the order they go on, from the door inward.
 export const cabinets=[
- {id:'main',x:6.1,w:.8,name:'MAIN DISCONNECT',text:'main disconnect'},
- {id:'plc',x:4.98,w:1.3,name:'RIDE CONTROL · PLC',text:'PLC cabinet'},
- {id:'lift',x:3.82,w:.9,name:'LIFT DRIVE',text:'lift drive'},
- {id:'tires',x:2.86,w:.9,name:'TIRE AND TABLE DRIVES',text:'tire and table drives'},
- {id:'air',x:1.88,w:.94,name:'BRAKE AIR',text:'air compressor'}
+ {id:'main',kind:'main',x:6.1,w:.8,name:'MAIN DISCONNECT',text:'main disconnect'},
+ {id:'plc',kind:'plc',x:4.98,w:1.3,name:'RIDE CONTROL · PLC',text:'PLC cabinet'},
+ {id:'lift',kind:'lift',x:3.82,w:.9,name:'LIFT DRIVE',text:'lift drive'},
+ {id:'tires',kind:'bank',x:2.86,w:.9,name:'TIRE AND TABLE DRIVES',text:'tire and table drives'},
+ {id:'air',kind:'air',x:1.88,w:.94,name:'BRAKE AIR',text:'air compressor'}
 ]
-// Their doors: hinged at left on the front, w wide; flange: the width of the
-// fixed strip beside it that carries the disconnect, 0: it goes through the
-// door; swing: how far one opens before it meets what is on its neighbor.
-const doors={main:[.22,2.8],plc:[.37,2.42],lift:[.2,2.8],tires:[0,2.8],air:[0,1.62]}
-export const cab=Object.fromEntries(cabinets.map(c=>{
- const [flange,swing]=doors[c.id],left=c.x-c.w/2+.004,right=c.x+c.w/2-.004
- return [c.id,{...c,flange,swing,left,right,door:right-flange-left-.002,switchX:flange?right-(c.id==='plc'?.146:.1):right-.12}]
-}))
-// The open door seen from above, from its hinge to its edge.
-export const leaf=id=>{const c=cab[id];return [{x:c.left,z:plan.front},{x:c.left+c.door*Math.cos(c.swing),z:plan.front+c.door*Math.sin(c.swing)}]}
-// Where a person stands to open one, clear of its swing, to look in, and to
-// push it shut; the row in front that passes any of them.
-const stand=(x,z)=>({...turned({x,z}),y:plan.floor})
-export const clearZ=turned({x:0,z:plan.front+1.2}).z
-export const doorSpot=id=>stand(Math.min(cab[id].right+.02,plan.x1-.5),plan.front+.68)
-export const lookSpot=id=>stand(cab[id].left+cab[id].door/2,plan.front+(id==='plc'?.86:.8))
-export const shutSpot=id=>stand(Math.max(cab[id].left,plan.x0+.5),plan.front+1.15)
-// The same room where it stands: x0 to x1 inside, out to the door's face.
-export const room={x0:here.x-plan.x1,x1:here.x-plan.x0,z0:here.z-plan.z1,z1:here.z-plan.z0,floor:plan.floor,ceil:plan.ceil,wall:here.x-plan.wall,door:{x:here.x-plan.wall,z0:here.z-plan.door.z1,z1:here.z-plan.door.z0}}
-export const cabinetSpot=id=>({...turned({x:cabinets.find(c=>c.id===id).x,z:plan.front+.62}),y:plan.floor})
+export const layout=switchPlan({plan,at:here,half:true,cabinets,doors:{main:[.22,2.8],plc:[.37,2.42],lift:[.2,2.8],tires:[0,2.8],air:[0,1.62]}})
+export const {cab,leaf,turned,doorSpot,lookSpot,shutSpot,clearZ,cabinetSpot,room}=layout
 // Seconds until each is up once it is fed: the PLC's start-up, the lift
 // drive's capacitors charging, the small drives' self test.
 export const upTime={plc:14,lift:8,tires:5}
@@ -221,6 +202,7 @@ function*walk(f,at,sec){if(f.at!==at){f.at=null;yield*wait(sec);f.at=at;yield*wa
 const letDown=(s,t)=>hold(s,'brakes','forward',()=>t.phase==='pre'||t.phase==='turn'&&atTable(t),()=>s.manualWhy('brakesFwd'))
 export const jobNames={lockOff:'taking their lock off',cabinetsOn:'switching the cabinets on',cabinetsOff:'switching the cabinets off',look:'going round the brakes and the lift',bring:'bringing trains out of the bays',store:'putting the trains away',takeOff:'taking a train off at the transfer table'}
 
+export const cabinetMethods=doorMethods(cabinets)
 export const powerMethods={
  // The chain at speed by hand with nothing on the lift.
  get chainAlone(){return !!this.jog.liftFwd&&this.chainV>speeds.lift*.9&&!this.occupied('lift')},
@@ -245,18 +227,6 @@ export const powerMethods={
   if(q.ready.plc===1&&id!=='main'&&id!=='plc')this.record({lift:'LIFT DRIVE',tires:'TIRE AND TABLE DRIVES',air:'AIR COMPRESSOR'}[id]+(on?' SWITCHED ON':' SWITCHED OFF'),!on&&this.run)
   return true
  },
- // ---- Their doors. The PLC's opens at any time; the 480 volt ones are held
- // shut by their disconnect while it is ON. One stands open at a time: the next
- // one would hit it. Returns why not, or null.
- cabinetDoor(id,value){
-  const d=this.cabDoors,open=value??!d[id];if(!(id in d)||open===d[id])return null
-  if(open&&this.field?.kind.startsWith('cabinets'))return 'Maintenance is working at the cabinets.'
-  if(open&&id!=='plc'&&this.supply[id])return 'The door is interlocked with its disconnect. Turn the '+cabinets.find(c=>c.id===id).text+' OFF to open it.'
-  if(open)for(const k in d)if(d[k]){d[k]=false;this.event('cabinetShut')}
-  d[id]=open;this.event(open?'cabinetOpen':'cabinetShut');return null
- },
- shutCabinet(id){if(this.cabDoors[id])this.cabinetDoor(id,false)},
- get openCabinet(){return cabinets.find(c=>this.cabDoors[c.id])?.id??null},
  // Somebody in the power room.
  inCabinets(o){return !!o&&Math.abs((o.y??9)-room.floor)<.5&&o.x>room.wall&&o.x<room.x1&&o.z>room.z0&&o.z<room.z1},
  // The next switch in order for whoever stands in front of them: on from the

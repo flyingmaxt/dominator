@@ -71,7 +71,7 @@ export const racks=[
   ]),
   di('PLATFORM, FIELD',[
    ...panelIds.map(k=>['ENABLE '+boxName[k],s=>s.panels[k].enable]),['GATES SWITCH',s=>s.panels.backLoad.airGates],
-   ...rows.map(r=>['GATE '+(r+1)+' SHUT',s=>s.gates[r]<.02&&s.fault('queueGate')?.r!==r]),
+   ...rows.map(r=>['GATE '+(r+1)+' SHUT',s=>s.rowGates[r]<.02&&s.fault('queueGate')?.r!==r]),
    ['JOG LIFT',s=>s.local.lift.lift],['JOG FEEDER',s=>s.local.lift.feeder]
   ]),
   dq('BRAKES, GATES, LIFT',[

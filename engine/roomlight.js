@@ -47,12 +47,12 @@ const main=`
 `
 // Everything in the room's own plan. lamps: [x, z, half length, half width] at
 // height y; walls [x0,x1,z0,z1], floor; front: the plane of the cabinets'
-// doors, they stand toward -z; top: the upper edge of their openings; row: where along x they stand. turned
-// {x,z}: the plan stands half round in the world, its zero there.
-export function roomLight({lamps,y,walls,floor,front,top,row,turned,tint=0xfbfdff}){
+// doors, they stand toward -z; top: the upper edge of their openings; row: where along x they stand. at
+// {x,z}: where the plan's zero is in the world; half: it stands turned half round.
+export function roomLight({lamps,y,walls,floor,front,top,row,at,half=false,tint=0xfbfdff}){
  const u={
   rlLamp:{value:lamps.map(l=>new T.Vector4(...l))},rlWalls:{value:new T.Vector4(...walls)},rlAt:{value:new T.Vector4(y,floor,front,top)},
-  rlOwn:{value:new T.Vector4()},rlTurn:{value:new T.Vector3(turned?.x??0,turned?1:0,turned?.z??0)},rlTint:{value:new T.Color(tint)},rlRow:{value:new T.Vector2(...row)}
+  rlOwn:{value:new T.Vector4()},rlTurn:{value:new T.Vector3(at?.x??0,half?1:0,at?.z??0)},rlTint:{value:new T.Color(tint)},rlRow:{value:new T.Vector2(...row)}
  },done=new Map()
  // The material lit that way: a copy, so that the same one elsewhere stays as it is.
  function lit(m){

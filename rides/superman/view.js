@@ -7,16 +7,13 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {skyMaterial,environment,pipeline,followShadow} from '../../engine/look.js'
 import {stage} from '../../engine/stage.js'
-import {fuse} from '../../engine/lod.js'
 import {prep} from '../../engine/along.js'
 import {refresh,untangle} from '../../engine/still.js'
 import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {switchRoom} from '../iron-menace/cabinets.js'
-import {plcCabinet} from '../../engine/plccabinet.js'
-import * as io from './io.js'
+import {makePowerRoom} from './powerroom.js'
 import {makeLockGear} from '../iron-menace/lockgear.js'
-import {cabinets,room,upTime,lowAir} from './power.js'
+import {room} from './power.js'
 import {points as lockPoints,hung} from './lockout.js'
 import {at,frame,wrap,ground,P,RAIL,CARS,SEATS,seatZ,rowX,carS,speeds,crestS,sAt} from './track.js'
 import {fieldSpots,liftPlace,footAt,stairFoot,topS} from './footway.js'
@@ -73,15 +70,12 @@ export function view(canvas){
  const tw=trackwork(world,st),land=grounds(world,st,tw.S),trains=makeTrains({world,canvasTex}),stn=buildStation(world,st)
  const panel=makePanel(),booth=makeBooth({S:stn,world,scene,renderer,panel,sky,cam}),{cctv}=booth
  const boxes=makeBoxes(world),fields=makeFieldPanels(world)
- // The PLC cabinet stands open while maintenance has its fan or a module out.
- const control={build:size=>plcCabinet({...size,...io,feed:s=>s.supply.main&&s.supply.plc,running:s=>s.supply.ready.plc===1}),ajar:(s,ppl)=>!!s.fault('cabinet')&&ppl.some((p,i)=>i&&p&&(p.y??9)<1&&cabs.inside({x:p.x,y:1,z:p.z}))}
- const drives={names:['DT1','DT2','DT3','DT4','DT5-7','FEED'],speed:s=>['DT1','DT2','DT3','DT4','DT5','FM1'].map(k=>s.tyreV(k)),sam:{names:['SAM 1-4','SAM 5-8','FLOOR F','FLOOR R'],speed:s=>{const t=s.stationTrain,m=r=>t&&t.up[r]>.002&&t.up[r]<.998?1:0,f=s.floor>.002&&s.floor<.998?1:0;return [m(0),m(6),f,f]}}}
- const cabs=switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,upTime,lowAir,speeds,control,drives}})
+ const plant=makePowerRoom({world,S:st}),{cabs}=plant
  // The crew in the operators' video: royal blue polos, khaki shorts.
  setUniform('crew',{shirt:[28,62,150],tag:[236,238,240]})
  const cast=makeCast({world,cam,post:lod,panel,cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
  const gear=makeCrankGear({world,M,cam,canvasTex})
- const locks=makeLockGear({world,M,canvasTex,lock:{points:lockPoints,hung,room}})
+ const locks=makeLockGear({world,M,canvasTex,lock:{points:{booth:lockPoints.booth},hung,room}})
  // What the guests put down on the exit platform: bags, shoes, phones.
  const bagM=[0x283a5a,0x5a2830,0x2f4a2a,0x4a3a28,0x222222].map(c=>M(c,.8,.05,null)),phoneM=M(0x141517,.25,.4,null),shoeM=[0xe6e4df,0x24262a,0x8c6a4a,0x34507c].map(c=>M(c,.75,.02,null))
  const bagG=new RoundedBoxGeometry(.24,.2,.15,2,.05),phoneG=new RoundedBoxGeometry(.076,.012,.158,2,.005)
@@ -93,7 +87,7 @@ export function view(canvas){
  // What the models ask of the ride, in their own words.
  let now0=null
  const works={get time(){return now0.time},get table(){return now0.table},get chainV(){return now0.chainV},brakeShut:id=>now0.brakeShut(id),tyreV:id=>now0.tyreV(id),sensed:id=>now0.isMade(id)}
- const flying=Array(CARS).fill(1),deck={get floor(){return now0.floor},get gates(){return now0.gates},get lift(){return now0.stationTrain?.up??flying},get time(){return now0.time}}
+ const flying=Array(CARS).fill(1),deck={get floor(){return now0.floor},get gates(){return now0.rowGates},get lift(){return now0.stationTrain?.up??flying},get time(){return now0.time}}
 
  // ---- Cameras.
  const debugCam={free:null},look={yaw:0,pitch:0,dist:1}
@@ -206,7 +200,7 @@ export function view(canvas){
   cast.draw(s,t,{mode,trains,ui,eyes:mode==='booth'||mode==='power'&&role==='operator'&&s.op.y<1&&cabs.inside(s.op)})
   {
    // The booth's lamp lights the room under it while the camera is in there.
-   const down=cabs.update(s,cam,ms,[s.op,cast.fieldAt])
+   const down=cabs.update(s,cam,ms)
    if(down){booth.lamp.position.set(Math.max(room.x0+1,Math.min(room.x1-1,cam.position.x)),room.ceil-.25,4.95);booth.lamp.intensity=1.7}else booth.lamp.position.copy(lampHome)
   }
   {
@@ -223,7 +217,7 @@ export function view(canvas){
     m.position.set(q.x,P+(what==='phone'?.007:what==='shoes'?.028:.1),q.z);m.rotation.y=(r*7+k*5)%9*.12-.4
    }
   }
-  panel.update(s,ui);cctv.update(s);locks.update(s,cam,ms)
+  panel.update(s,ui);cctv.update(s);locks.update(s,cam,ms);plant.locks.update(s,cam,ms)
   sky.position.copy(cam.position)
   if(mode==='follow'){const {p}=frame(carS(s.trains[followTrain].s)[1]);followShadow(sun,V(...p),60)}
   else if(mode==='offride')followShadow(sun,V(-34,4,46),95)
@@ -292,7 +286,8 @@ export function view(canvas){
   pick(nx,ny,page,ui){return mode==='booth'?panel.pick(nx,ny,cam,page,false,ui):null},
   readCabinet(nx,ny,s){return mode==='power'||mode==='booth'?cabs.read(nx,ny,cam,s):null},
   pickCabinet(nx,ny){return mode==='power'||mode==='booth'?cabs.pick(nx,ny,cam):null},
-  pickLock(nx,ny){return ['booth','power','platform'].includes(mode)?locks.pick(nx,ny,cam):null},
+  pickLock(nx,ny){return ['booth','power','platform'].includes(mode)?locks.pick(nx,ny,cam)??plant.locks.pick(nx,ny,cam):null},
+  cabinetLatch:(id,open)=>cabs.latch(id,open),cabinetHandle:id=>cabs.handle(id),
   // An operator of the panel out on the ride the player stands at.
   pickWall(id,nx,ny){if(mode!==panelViews[id]&&mode!=='booth')return null;const q=fields.pick(nx,ny,cam);return q?.where===id&&q.d<1.6?q.op:null},
   lightAt:booth.lightAt,

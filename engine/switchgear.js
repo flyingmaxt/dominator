@@ -1,30 +1,34 @@
-// The five cabinets in Jersey Devil Coaster's power room: free-standing steel
-// enclosures on a plinth, gray outside and white inside, each with a gasketed
-// door on a long hinge, a swing handle, its disconnect and what belongs behind
-// it. The PLC's opens at any time; the 480 volt ones are interlocked with their
-// disconnect, as such cabinets are, and open only with it OFF. What is on and in
-// them is a reconstruction of ordinary American ride control gear (REALISM.md);
-// what they do is in power.js. In the room's own plan (power.js), meters.
+// The cabinets in a coaster's power room: free-standing steel enclosures on a
+// plinth, gray outside and white inside, each with a gasketed door on a long
+// hinge, a swing handle, its disconnect and what belongs behind it. The PLC's
+// opens at any time; the 480 volt ones are interlocked with their disconnect, as
+// such cabinets are, and open only with it OFF. What is on and in them is a
+// reconstruction of ordinary American ride control gear (REALISM.md); which ones
+// a ride has, what they feed and do is its own (power.js). In the room's own plan
+// (switchplan.js), meters.
 import * as T from 'three'
-import {operator,setLamp} from '../../engine/ab800t.js'
-import {plcCabinet} from '../../engine/plccabinet.js'
+import {operator,setLamp} from './ab800t.js'
+import {plcCabinet} from './plccabinet.js'
 import {pi,text,kit,atlas,duct,rail,contactor,protector,fuses,terminals,groundBar,module,smallDrive,phases,rnd} from './switchparts.js'
-import {cab as frames,plan,upTime,lowAir} from './power.js'
-import {speeds} from './track.js'
 
-export const base=plan.floor+.1,high=1.8,eye=1.26            // the plinth's top, the enclosure on it, the switches
-const F=plan.front+.012,body=plan.front-.012,back=plan.z0+.04,plate=back+.03
+export const high=1.8,eye=1.26            // the enclosure on its plinth, the switches
 const gray=0xa9afaf,white=0xdfe1dc,black=0x1b1d1f,rubber=0x101112,red=0xb3141a,steel=0xc6cacc
-// lever: a flange handle on the strip beside the door, otherwise a rotary one.
+// By what a cabinet is: a bank holds the small drives of tires, a table, a
+// floor. arm: a flange handle on the strip beside the door, otherwise a rotary
+// one.
 const make={
- main:{lever:true},plc:{vents:[.2,1.6]},lift:{lever:true,vents:[.2,1.62]},
- tires:{vents:[.2],window:{y:1.335,w:.66,h:.19,x:-.03}},air:{}
+ main:{arm:true},plc:{vents:[.2,1.6]},lift:{arm:true,vents:[.2,1.62]},
+ bank:{vents:[.2],window:{y:1.335,w:.66,h:.19,x:-.03}},air:{}
 }
-export const cab=Object.fromEntries(Object.entries(frames).map(([id,c])=>[id,{...c,...make[id]}]))
-// The handle of a door, or the edge of one that stands open.
-export const latchAt=(id,open)=>{const c=cab[id],a=open?c.swing:0,w=c.door-.05;return {x:c.left+w*Math.cos(a),y:1.12,z:F+.04+w*Math.sin(a)}}
 
-export function switchgear({root,flat,skin,sheet,light,drives,io}){
+// frames: the cabinets by id with kind and door, from switchplan.js; titles and
+// feeds: what is written on them and on the main's fuses; drives: a bank's
+// drives by its id, {names,speed(s),servo}; full: the chain's top speed.
+export function switchgear({root,flat,skin,sheet,light,plan,frames,titles,feeds,drives,io,lowAir,full}){
+ const base=plan.floor+.1,F=plan.front+.012,body=plan.front-.012,back=plan.z0+.04,plate=back+.03
+ const cab=Object.fromEntries(Object.entries(frames).map(([id,c])=>[id,{...c,...make[c.kind]}])),banks=Object.values(cab).filter(c=>c.kind==='bank').map(c=>c.id)
+ // The handle of a door, or the edge of one that stands open.
+ const latchAt=(id,open)=>{const c=cab[id],a=open?c.swing:0,w=c.door-.05;return {x:c.left+w*Math.cos(a),y:1.12,z:F+.04+w*Math.sin(a)}}
  const things={},lamps=[],lampOn={},screens={}
  const live=(parent,w,h,x,y,z,px,mapped)=>{
   const c=document.createElement('canvas');c.width=Math.round(w*px);c.height=Math.round(h*px);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
@@ -33,7 +37,7 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
  }
  // ---- One enclosure with its door.
  for(const c of Object.values(cab)){
-  const {id,left,right,door:dw,flange}=c,dr=left+dw+.002,top=base+high,d=body-back,zm=(body+back)/2
+  const {id,kind,left,right,door:dw,flange}=c,dr=left+dw+.002,top=base+high,d=body-back,zm=(body+back)/2
   // Plinth, walls, the frame around the opening with its rain lip.
   flat.box('plain',0x1d2022,c.x,plan.floor+.05,zm-.012,c.w-.012,.1,d-.05);flat.box('zinc',0x8f9597,c.x,plan.floor+.004,body-.03,c.w-.004,.008,.05)
   for(const x of [left+.0012,right-.0012])flat.box('paint',gray,x,base+high/2,zm,.0024,high,d,.001)
@@ -61,7 +65,7 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
   // The long hinge, its knuckles, and the strap that grounds the door.
   for(let i=0;i<Math.floor(high/.05);i++)k.cyl('paint',i%2?0xacb2b2:gray,'y',.0005,base+.028+i*.05,.0065,.0062,.0485,10)
   k.wire(0x9a6a3a,[[.03,base+.32,-.022],[.05,base+.27,-.05],[.03,base+.24,-.075],[.008,base+.25,-.09]],.0036,{s:'metal',seg:6});k.cyl('metal',steel,'z',.03,base+.32,-.0225,.008,.006,6)
-  for(const x of [dw*.3,dw*.7])if(id!=='tires')k.box('plain',0xd2d5d0,x,my-.1,-.0215,.05,high*.7,.007,.002)
+  for(const x of [dw*.3,dw*.7])if(kind!=='bank')k.box('plain',0xd2d5d0,x,my-.1,-.0215,.05,high*.7,.007,.002)
   // Three-point latch: the rod down the inside, its swing handle outside.
   for(const y of [base+.05,top-.05])k.cyl('metal',steel,'y',dw-.052,(y+1.12)/2,-.028,.0045,Math.abs(y-1.12),8);k.box('metal',steel,dw-.052,1.12,-.03,.04,.06,.012,.002)
   k.box('plain',black,dw-.05,1.12,.0075,.032,.2,.008,.006)
@@ -90,16 +94,16 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
   k.face(x,y+.004,z+.0008,.042,.056,4,(g,W,H)=>{g.fillStyle='#d2d5d3';g.fillRect(0,0,W,H);g.strokeStyle='#5c6264';g.lineWidth=2;g.strokeRect(2,2,W-4,H-4);text(g,t,W/2,H*.115,H*.13,'#111','center','bold',W*.88)},{key:'pl'+t})
   const h=new T.Group();h.position.set(x,y-.002,z+.0008);parent.add(h);const o=operator(h,{type:'pilot',scale:.00092,color});o.mats=o.mats.map(light.lit);o.lensFace.material=o.mats[0];o.lensFace.userData.keep=true;lamps.push([key,o]);things[id].items.push(h)
  }
- const pilots={main:[['line','L1',null],['line','L2',null],['line','L3',null]],plc:[['plcOn','POWER',null],['plcRun','RUN','green'],['plcFault','FAULT','red']],lift:[['liftOn','POWER',null],['liftReady','READY','green'],['liftRun','RUN','amber']],tires:[['tiresOn','POWER',null],['tiresReady','READY','green']],air:[['airOn','POWER',null],['pump','PUMP','green'],['airLow','LOW AIR','red']]}
- const titles={main:['MAIN DISCONNECT','480 V  3 PH  60 HZ  400 A'],plc:['RIDE CONTROL · PLC','RCP-1   FED FROM MAIN F4'],lift:['LIFT DRIVE','LD-1   FED FROM MAIN F1'],tires:['TIRE AND TABLE DRIVES','TD-1   FED FROM MAIN F2'],air:['BRAKE AIR','AC-1   FED FROM MAIN F3']}
+ const pilots={main:[['line','L1',null],['line','L2',null],['line','L3',null]],plc:[['plcOn','POWER',null],['plcRun','RUN','green'],['plcFault','FAULT','red']],lift:[['liftOn','POWER',null],['liftReady','READY','green'],['liftRun','RUN','amber']],air:[['airOn','POWER',null],['pump','PUMP','green'],['airLow','LOW AIR','red']]}
+ for(const id of banks)pilots[id]=[[id+'On','POWER',null],[id+'Ready','READY','green']]
  const own={parent:root,k:flat}
  for(const [id,c] of Object.entries(things)){
-  const {k,g,door:dw,left,right,flange}=c,z=.0042,strip=flange?{x:c.switchX,z:body+.0126}:null,ty=base+high-.12,tx=c.vents?.[1]?(.27+dw)/2:dw/2,tw=Math.min(.46,c.vents?.[1]?dw-.33:dw-.16)
+  const {k,g,door:dw,left,right,flange,kind}=c,z=.0042,strip=flange?{x:c.switchX,z:body+.0126}:null,ty=base+high-.12,tx=c.vents?.[1]?(.27+dw)/2:dw/2,tw=Math.min(.46,c.vents?.[1]?dw-.33:dw-.16)
   k.tag(titles[id][0],tx,ty,z,tw,.052);k.tag(titles[id][1],tx,ty-.05,z,tw*.8,.026,{colors:['#e8e8e2','#16181a'],back:0xd8d8d2})
   const list=pilots[id],[P,pk,px,pz]=strip&&id==='plc'?[root,flat,strip.x,strip.z]:[g,k,id==='main'?.17:dw-.2,z]
   list.forEach(([key,t,color],i)=>pilot(id,P,pk,key,t,color??'clear',px+(i-(list.length-1)/2)*.062,id==='main'?eye+.2:eye+.21,pz))
-  for(const y of c.vents??[])vent(k,id==='tires'?dw/2:.16,base+y)
-  if(id!=='plc'){arcFlash(k,id==='air'?dw-.17:.14,id==='air'?.72:id==='main'?.96:id==='tires'?.78:1.52,z,titles[id][0],'480 VAC',{main:'7.4',lift:'4.6',tires:'2.1',air:'1.3'}[id],{main:'4 ft 1 in',lift:'3 ft 2 in',tires:'2 ft 0 in',air:'1 ft 6 in'}[id],{main:'2',lift:'2',tires:'1',air:'1'}[id]);volts(k,tx,ty-.095,z)}
+  for(const y of c.vents??[])vent(k,kind==='bank'?dw/2:.16,base+y)
+  if(id!=='plc'){arcFlash(k,id==='air'?dw-.17:.14,id==='air'?.72:id==='main'?.96:kind==='bank'?.78:1.52,z,titles[id][0],'480 VAC',{main:'7.4',lift:'4.6',bank:'2.1',air:'1.3'}[kind],{main:'4 ft 1 in',lift:'3 ft 2 in',bank:'2 ft 0 in',air:'1 ft 6 in'}[kind],{main:'2',lift:'2',bank:'1',air:'1'}[kind]);volts(k,tx,ty-.095,z)}
   else{caution(k,.17,1.24,z,['120 V INSIDE','AUTHORIZED','PERSONNEL ONLY']);volts(k,tx,ty-.095,z,'120 VOLTS')}
   // The maker's plate and the shop's mark.
   k.face(dw-.16,base+.12,z,.11,.05,3.4,(q,W,H)=>{q.fillStyle='#b9bdbc';q.fillRect(0,0,W,H);q.strokeStyle='#444';q.lineWidth=2;q.strokeRect(4,4,W-8,H-8);text(q,'INDUSTRIAL CONTROL PANEL',W/2,H*.2,H*.13);[['ENCL.','TYPE 12'],['SCCR','65 kA'],['DWG','E-'+(101+Object.keys(cab).indexOf(id))]].forEach(([a,b],i)=>{text(q,a,W*.1,H*(.42+i*.19),H*.12,'#222','left','normal');text(q,b,W*.9,H*(.42+i*.19),H*.13,'#111','right')})})
@@ -130,11 +134,11 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
   needle.position.set(x,y,.0125);needle.userData.keep=true;g.add(needle);const n=kit(needle,skin,sheet);n.box('plain',red,.018,0,0,.07,.0034,.0014);n.cyl('plain',black,'z',0,0,.0012,.0065,.004,16);n.done()
   const o=new T.Mesh(new T.CircleGeometry(r,40).translate(x,y,.019),light.lit(skin.clear));o.userData.keep=true;o.renderOrder=3;g.add(o)
  }
- // The window in the tire drives' door.
- {const {k,g,window:{y,w,h,x:off},door:dw}=things.tires,x=dw/2+off;k.box('clear',0xffffff,x,y,-.004,w,h,.004);for(const [X,Y,a,b] of [[x,y+h/2+.011,w+.044,.022],[x,y-h/2-.011,w+.044,.022],[x-w/2-.011,y,.022,h],[x+w/2+.011,y,.022,h]])k.box('plain',rubber,X,Y,-.006,a,b,.03,.004)}
+ // The window in a bank's door.
+ for(const id of banks){const {k,window:{y,w,h,x:off},door:dw}=things[id],x=dw/2+off;k.box('clear',0xffffff,x,y,-.004,w,h,.004);for(const [X,Y,a,b] of [[x,y+h/2+.011,w+.044,.022],[x,y-h/2-.011,w+.044,.022],[x-w/2-.011,y,.022,h],[x+w/2+.011,y,.022,h]])k.box('plain',rubber,X,Y,-.006,a,b,.03,.004)}
  // ---- The disconnects.
  for(const [id,c] of Object.entries(things)){
-  const {k,g,flange,left}=c,lever=make[id].lever,P=flange?root:g,q=flange?flat:k,x=flange?c.switchX:c.switchX-left,z=flange?body+.0125:.004,h=new T.Group();h.userData.keep=true
+  const {k,g,flange,left,arm:lever}=c,P=flange?root:g,q=flange?flat:k,x=flange?c.switchX:c.switchX-left,z=flange?body+.0125:.004,h=new T.Group();h.userData.keep=true
   if(lever){
    // The flange handle: up is ON, over the front and down is OFF; it points
    // at the word.
@@ -161,7 +165,7 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
    // Behind the strip: the switch's body, its rod and the cabinet's own feed.
    const s=sheet2(),k=kit(p,skin,s),x=c.switchX;module(k,plate,x-.01,eye,.11,.16,.12,['Allen-Bradley','194R','30 A'],{color:black,ink:'#dfe2e2'});k.cyl('metal',steel,'z',x,eye,plate+.23,.005,.24,8);terminals(k,plate,x-.12,x+.1,.62,1);duct(k,plate,x-.02,1.02,.2,.04);k.done();light.light(p);return
   }
-  const s=sheet2(id==='tires'?4096:2048),k=kit(p,skin,s),b=plate,x0=c.left+.04,x1=c.right-.04
+  const s=sheet2(c.kind==='bank'?4096:2048),k=kit(p,skin,s),b=plate,x0=c.left+.04,x1=c.right-.04
   if(id==='main'){
    const X=c.switchX-.13,feet=(y,r)=>[0,1,2].map(i=>[X+(i-1)*.045,y,r])
    k.box('plain',0x202326,X,1.43,b+.055,.15,.33,.11,.006);k.box('plain',0x2c3034,X,1.43,b+.113,.13,.15,.008,.003);k.box('plain',black,X,1.43,b+.13,.02,.05,.03,.004)
@@ -173,7 +177,7 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
    // Distribution block and the four branches' fuses.
    k.box('plain',black,X,1.02,b+.02,.19,.13,.04,.004);for(let i=0;i<3;i++){const x=X+(i-1)*.058;k.box('metal',0xc2c6c8,x,1.02,b+.055,.042,.1,.035,.003);for(const s of [-1,1])for(const e of [-1,1])k.cyl('metal',0x3a3f42,'z',x+e*.01,1.02+s*.03,b+.0735,.0055,.003,6)}
    duct(k,b,x0+.29,1.22,1.12,.045,{up:true})
-   const fx=x0+.13;[['F1  LIFT',1.62,1.6],['F2  TIRES',1.38,1],['F3  AIR',1.16,1],['F4  PLC',.94,1]].forEach(([t,y,n],i)=>{fuses(k,b,fx,y,t,n);for(let j=0;j<3;j++){const x=fx+(j-1)*.044*n;k.wire(0x17191b,[[x,y+.06*n,b+.04],[x,y+.082*n,b+.045],[x0+.262,y+.088*n,b+.04+j*.006]],n>1?.006:.0032);k.wire(0x17191b,[[x,y-.06*n,b+.04],[x-.004,y-.09*n,b+.03],[x0+.262,y-.1*n,b+.03+j*.006]],n>1?.006:.0032)}})
+   const fx=x0+.13;feeds.forEach(([t,y,n],i)=>{fuses(k,b,fx,y,t,n);for(let j=0;j<3;j++){const x=fx+(j-1)*.044*n;k.wire(0x17191b,[[x,y+.06*n,b+.04],[x,y+.082*n,b+.045],[x0+.262,y+.088*n,b+.04+j*.006]],n>1?.006:.0032);k.wire(0x17191b,[[x,y-.06*n,b+.04],[x-.004,y-.09*n,b+.03],[x0+.262,y-.1*n,b+.03+j*.006]],n>1?.006:.0032)}})
    for(let i=0;i<9;i++)k.wire(0x17191b,[[X+(i%3-1)*.058,.965,b+.05],[X+(i%3-1)*.058,.92,b+.05],[x0+.31,.9-.01*i,b+.045]],.0045)
    // The transformer that makes 120 volts, its fuses, the surge arrester.
    k.box('zinc',0x4a4f52,x0+.13,.6,b+.08,.19,.16,.13,.004);k.box('plain',0x8a4a1e,x0+.13,.6,b+.08,.115,.1,.19,.012);k.box('plain',0xd9c27a,x0+.13,.6,b+.08,.117,.03,.192,.012);k.face(x0+.13,.6,b+.1765,.09,.06,3,(g,W,H)=>{g.fillStyle='#f3f1e8';g.fillRect(0,0,W,H);text(g,'CPT-1   2 kVA',W/2,H*.3,H*.22);text(g,'480 V : 120 V',W/2,H*.66,H*.2)})
@@ -194,17 +198,17 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
    const rx=x,ry=.4;for(const s of [-1,1])k.box('zinc',0x5a6063,rx,ry+s*.125,b+.13,.34,.04,.11,.003);for(let i=0;i<3;i++){const a=rx+(i-1)*.112;k.box('zinc',0x5a6063,a,ry,b+.13,.036,.22,.1);k.box('plain',0x7a4420,a,ry,b+.13,.088,.19,.17,.02);for(let j=0;j<7;j++)k.box('plain',0xb58a4a,a,ry-.075+j*.025,b+.13,.0895,.004,.1715,.002);k.box('metal',0xc07a45,a,ry+.16,b+.2,.02,.05,.004);k.wire(0x17191b,[[a,ry+.17,b+.205],[a,ry+.27,b+.2],[a,y-h/2+.03,b+.16]],.0095)}
    k.face(rx,ry-.125,b+.1855,.12,.034,3,(g,W,H)=>{g.fillStyle='#e8e8e2';g.fillRect(0,0,W,H);text(g,'LINE REACTOR 3%',W/2,H*.52,H*.44)})
    terminals(k,b,c.switchX-.14,c.right-.05,.62,1);for(let i=0;i<4;i++)k.wire(0xe07a1f,[[x-.1+i*.03,y-h/2+.02,b+.24],[x+.06+i*.02,.7,b+.27],[c.switchX-.12+i*.04,.4,b+.2],[c.switchX-.12+i*.04,base,b+.18]],i<3?.011:.007);groundBar(k,b,c.switchX-.05,.36,.18,6)
-  }else if(id==='tires'){
-   const n=drives.names.length,px=(x1-x0-.12)/n,X=i=>x0+.06+(i+.5)*px,m=(x0+x1)/2,l=x1-x0
+  }else if(c.kind==='bank'){
+   const names=drives[id].names,n=names.length,px=(x1-x0-.12)/n,X=i=>x0+.06+(i+.5)*px,m=(x0+x1)/2,l=x1-x0
    duct(k,b,x0+.02,(base+1.86)/2+.08,1.55,.034,{up:true});duct(k,b,x1-.02,(base+1.86)/2+.08,1.55,.034,{up:true});for(const y of [1.845,1.5,1.13,.8])duct(k,b,m,y,l-.09,.042)
    rail(k,b,x0+.05,x1-.05,1.67);const shown=[]
    for(let i=0;i<n;i++){
-    const x=X(i);protector(k,b,x-.027,1.67,'Q'+(i+1));contactor(k,b,x+.022,1.67,'K'+(i+1));shown.push(smallDrive(k,b,x,1.315,drives.names[i]))
+    const x=X(i);protector(k,b,x-.027,1.67,'Q'+(i+1));contactor(k,b,x+.022,1.67,'K'+(i+1));shown.push(smallDrive(k,b,x,1.315,names[i]))
     for(let j=0;j<3;j++){const a=x+(j-1)*.017;k.lead(0x17191b,[[a,1.52,b+.05],[a,1.545,b+.062],[a,1.62,b+.062]],.0016);k.lead(0x17191b,[[a-.02,1.718,b+.062],[a-.02,1.825,b+.055]],.0016);k.lead(0x17191b,[[a,1.415,b+.07],[a,1.48,b+.055]],.0016);k.lead(0xe07a1f,[[a,1.217,b+.07],[a,1.15,b+.055]],.0018)}
     k.wire(0x7a5aa8,[[x+.03,1.22,b+.13],[x+.034,1.19,b+.14],[x+.036,1.15,b+.06]],.0024)
    }
-   screens.tires={...live(p,.6,.045,0,0,0,1500,{}),n};const mat=new T.MeshBasicMaterial({map:screens.tires.t});shown.forEach(([x,y,z,w,h],i)=>{const g=new T.PlaneGeometry(w,h).translate(x,y,z),uv=g.attributes.uv;for(let q=0;q<4;q++)uv.setX(q,(i+uv.getX(q))/n);const o=new T.Mesh(g,mat);o.userData.keep=true;p.add(o)})
-   module(k,b,x0+.13,.965,.07,.12,.11,['Allen-Bradley','PS5','24 V DC']);module(k,b,x0+.215,.965,.06,.12,.11,['Allen-Bradley','DEVICENET','DRIVES']);for(let i=0;i<4;i++)module(k,b,x0+.29+i*.047,.965,.044,.1,.11,['A-B','SR'+(11+i),'SAFE OFF'],{color:0x8f1d20,ink:'#fff'});module(k,b,x1-.2,.965,.13,.11,.1,['Allen-Bradley','TABLE SERVO','KINETIX'],{color:black,ink:'#fff'})
+   screens[id]={...live(p,.6,.045,0,0,0,1500,{}),n};const mat=new T.MeshBasicMaterial({map:screens[id].t});shown.forEach(([x,y,z,w,h],i)=>{const g=new T.PlaneGeometry(w,h).translate(x,y,z),uv=g.attributes.uv;for(let q=0;q<4;q++)uv.setX(q,(i+uv.getX(q))/n);const o=new T.Mesh(g,mat);o.userData.keep=true;p.add(o)})
+   module(k,b,x0+.13,.965,.07,.12,.11,['Allen-Bradley','PS5','24 V DC']);module(k,b,x0+.215,.965,.06,.12,.11,['Allen-Bradley','DEVICENET','DRIVES']);for(let i=0;i<4;i++)module(k,b,x0+.29+i*.047,.965,.044,.1,.11,['A-B','SR'+(11+i),'SAFE OFF'],{color:0x8f1d20,ink:'#fff'});module(k,b,x1-.2,.965,.13,.11,.1,['Allen-Bradley',drives[id].servo,'KINETIX'],{color:black,ink:'#fff'})
    const at=terminals(k,b,x0+.05,x1-.05,.64,1);for(let i=1;i<110;i+=2)k.lead([0x17191b,0x17191b,0xe07a1f][i%3],[[at(i),.665,b+.036],[at(i),.785,b+.05]],.0011);for(let i=0;i<9;i++){const a=x0+.1+i*(l-.2)/8;k.wire(i%4===3?0x7a5aa8:0xe07a1f,[[a,.62,b+.04],[a,.52,b+.07],[a+.01,.36,b+.12],[a+.01,base,b+.13]],.0068)}
    groundBar(k,b,m,.44,.42,14)
   }else{
@@ -231,29 +235,29 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
  const digits=(g,t,x,y,h,color)=>{const w=h*.52,d=h*.13;for(const ch of t){if(ch==='.'){g.fillStyle=color;g.fillRect(x-d*1.2,y+h/2-d,d,d);continue}for(const s of seg[ch]??'')g.fillStyle=color,g.fillRect(...({a:[x+d,y-h/2,w-2*d,d],b:[x+w-d,y-h/2+d,d,h/2-1.5*d],c:[x+w-d,y+d/2,d,h/2-1.5*d],d:[x+d,y+h/2-d,w-2*d,d],e:[x,y+d/2,d,h/2-1.5*d],f:[x,y-h/2+d,d,h/2-1.5*d],g:[x+d,y-d/2,w-2*d,d]})[s]);x+=w+d*1.3}}
  function displays(s){
   const q=s.supply,r=q.ready,on=q.main,flash=Math.floor(s.time*4)%2===0
-  const amps=!on?0:Math.round((q.plc?2:0)+(r.lift===1?4+118*Math.min(1,Math.abs(s.chainV)/speeds.lift)*(s.trains.some(t=>t.phase==='lift')?1:.22):q.lift?9:0)+(q.tires?3+4*drives.speed(s).filter(v=>Math.abs(v)>.02).length:0)+(s.pumping?14:0))
+  const amps=!on?0:Math.round((q.plc?2:0)+(r.lift===1?4+118*Math.min(1,Math.abs(s.chainV)/full)*(s.trains.some(t=>t.phase==='lift')?1:.22):q.lift?9:0)+banks.reduce((a,id)=>a+(q[id]?3+4*drives[id].speed(s).filter(v=>Math.abs(v)>.02).length:0),0)+(s.pumping?14:0))
   paint('main',on+'|'+amps,(c,W,H)=>{lcd(c,W,H,true);const row=(t,v,u,y)=>{text(c,t,W*.05,H*y,H*.15,'#7fbfd8','left');text(c,v,W*.78,H*y,H*.21,'#c9f0ff','right');text(c,u,W*.96,H*y,H*.13,'#7fbfd8','right')};row('VOLTS L-L','480.'+(amps*7%9),'V',.17);row('AMPS AVG',on?String(amps):'0','A',.42);row('POWER',(amps*.72).toFixed(0),'kW',.67);text(c,on?'ON LINE':'OPEN',W*.05,H*.89,H*.13,on?'#7dffa9':'#ffb27d','left');text(c,'60.0 Hz',W*.96,H*.89,H*.13,'#7fbfd8','right')})
-  const vfd=on&&q.lift,bus=Math.round(r.lift>=1?648:648*(1-Math.exp(-r.lift*3.2))),hz=(60*Math.abs(s.chainV)/speeds.lift).toFixed(1)
+  const vfd=on&&q.lift,bus=Math.round(r.lift>=1?648:648*(1-Math.exp(-r.lift*3.2))),hz=(60*Math.abs(s.chainV)/full).toFixed(1)
   paint('lift',vfd+'|'+bus+'|'+hz+(r.lift<1&&flash),(c,W,H)=>{lcd(c,W,H,vfd);if(!vfd)return;c.fillStyle='#2a6d8f';c.fillRect(0,0,W,H*.16);text(c,r.lift<1?'CHARGING':+hz>0?'RUNNING':'READY',W*.04,H*.085,H*.115,r.lift<1?'#ffd36b':'#eafff0','left');text(c,'AUTO',W*.96,H*.085,H*.1,'#fff','right');text(c,hz,W*.7,H*.4,H*.3,'#e6f7ff','right');text(c,'Hz',W*.76,H*.44,H*.13,'#9fd0e6','left');text(c,'DC BUS',W*.05,H*.7,H*.1,'#9fd0e6','left');text(c,bus+' V',W*.95,H*.7,H*.12,'#e6f7ff','right');text(c,'CHAIN',W*.05,H*.87,H*.1,'#9fd0e6','left');text(c,Math.abs(s.chainV).toFixed(2)+' m/s',W*.95,H*.87,H*.12,'#e6f7ff','right')})
-  if(screens.tires){const small=on&&q.tires,n=screens.tires.n,v=drives.speed(s).map(v=>(Math.abs(v)*18).toFixed(1));paint('tires',small+'|'+(r.tires<1&&flash)+'|'+(r.tires>=1)+v,(c,W,H)=>{c.fillStyle='#140505';c.fillRect(0,0,W,H);if(small)v.forEach((x,i)=>{const t=r.tires<1?flash?'----':'':+x?x.padStart(5):'0.00'.padStart(5);digits(c,t.replace('.','').length>4?t.slice(-5):t,W*(i+.1)/n,H*.5,H*.72,'#ff4a2e')})})}
+  for(const id of banks)if(screens[id]){const small=on&&q[id],n=screens[id].n,v=drives[id].speed(s).map(v=>(Math.abs(v)*18).toFixed(1));paint(id,small+'|'+(r[id]<1&&flash)+'|'+(r[id]>=1)+v,(c,W,H)=>{c.fillStyle='#140505';c.fillRect(0,0,W,H);if(small)v.forEach((x,i)=>{const t=r[id]<1?flash?'----':'':+x?x.padStart(5):'0.00'.padStart(5);digits(c,t.replace('.','').length>4?t.slice(-5):t,W*(i+.1)/n,H*.5,H*.72,'#ff4a2e')})})}
  }
  const flush=()=>{for(const c of Object.values(things)){c.k.done({shadow:false})}}
  flush()
  const ray=new T.Ray(),inv=new T.Matrix4(),hit=new T.Vector3(),plane=new T.Plane()
  return {
-  things,
+  things,latchAt,
   finish(){for(const c of Object.values(things)){light.light(c.g);light.light(c.knob)}for(const [,o] of lamps)light.light(o.base)},
   update(s,ms){
    const q=s.supply,r=q.ready,on=q.main,flash=Math.floor(s.time*2.5)%2===0
    for(const [id,c] of Object.entries(things)){
     // The handle first, then the door; shut the other way round.
     const want=s.cabDoors[id]?1:0;c.pull=(c.pull??0)+((want&&c.open<.9||c.open>.004&&c.open<.12?1:0)-(c.pull??0))*(1-Math.exp(-ms/90));if(!want||c.pull>.6||c.open>.05)c.open+=(want-c.open)*(1-Math.exp(-ms/(want?330:270)));if(Math.abs(want-c.open)<.001)c.open=want
-    c.lever.rotation.x=.62*c.pull;c.g.rotation.y=-c.swing*c.open;if(c.open>.001||id==='tires'){if(!inside[id])fill(id);inside[id].p.visible=true}else if(inside[id])inside[id].p.visible=false
-    const to=q[id]?0:1;c.turn??=to;c.turn+=(to-c.turn)*(1-Math.exp(-ms/80));if(make[id].lever)c.knob.rotation.x=.42+(pi-.84)*c.turn;else c.knob.rotation.z=pi/2*c.turn
+    c.lever.rotation.x=.62*c.pull;c.g.rotation.y=-c.swing*c.open;if(c.open>.001||c.kind==='bank'){if(!inside[id])fill(id);inside[id].p.visible=true}else if(inside[id])inside[id].p.visible=false
+    const to=q[id]?0:1;c.turn??=to;c.turn+=(to-c.turn)*(1-Math.exp(-ms/80));if(c.arm)c.knob.rotation.x=.42+(pi-.84)*c.turn;else c.knob.rotation.z=pi/2*c.turn
    }
    const p=things.plc;light.own(p.left+p.door/2,base+high-.08,plan.front-.13,on&&q.plc?Math.min(1,p.open*3)*.16:0)
    inside.plc?.p.visible&&inside.plc.racks.update(s,ms,false)
-   Object.assign(lampOn,{line:true,plcOn:on&&q.plc,plcRun:r.plc===1,plcFault:r.plc===1&&s.alarms.length>0&&flash,liftOn:on&&q.lift,liftReady:r.lift===1,liftRun:r.lift===1&&s.chainV>.02,tiresOn:on&&q.tires,tiresReady:r.tires===1,airOn:on&&q.air,pump:s.pumping,airLow:on&&q.air&&s.airBase<lowAir&&flash})
+   Object.assign(lampOn,{line:true,plcOn:on&&q.plc,plcRun:r.plc===1,plcFault:r.plc===1&&s.alarms.length>0&&flash,liftOn:on&&q.lift,liftReady:r.lift===1,liftRun:r.lift===1&&s.chainV>.02,...Object.fromEntries(banks.flatMap(id=>[[id+'On',on&&q[id]],[id+'Ready',r[id]===1]])),airOn:on&&q.air,pump:s.pumping,airLow:on&&q.air&&s.airBase<lowAir&&flash})
    for(const [k,o] of lamps)if(o.lit!==!!lampOn[k]){o.lit=!!lampOn[k];setLamp(o,o.lit)}
    needle.rotation.z=(225-270*Math.min(160,s.airBase)/160)*pi/180
    displays(s)
@@ -262,7 +266,7 @@ export function switchgear({root,flat,skin,sheet,light,drives,io}){
   pick(r3){
    let best=null,near=3.4
    for(const [id,c] of Object.entries(things)){
-    c.knob.getWorldPosition(hit);root.worldToLocal(hit);const at=hit.clone();r3.closestPointToPoint(at,hit);const d=hit.distanceTo(at),t=hit.distanceTo(r3.origin)-.09;if(d<(make[id].lever?.1:.06)&&t<near&&(make[id].flange||c.open<.3)){near=t;best={id,kind:'breaker'}}
+    c.knob.getWorldPosition(hit);root.worldToLocal(hit);const at=hit.clone();r3.closestPointToPoint(at,hit);const d=hit.distanceTo(at),t=hit.distanceTo(r3.origin)-.09;if(d<(c.arm?.1:.06)&&t<near&&c.open<.3){near=t;best={id,kind:'breaker'}}
     inv.compose(c.g.position,c.g.quaternion,c.g.scale).invert();ray.copy(r3).applyMatrix4(inv);plane.set(new T.Vector3(0,0,1),-.004);if(!ray.intersectPlane(plane,hit)||hit.x<0||hit.x>c.door||hit.y<base||hit.y>base+high)continue
     const e=hit.distanceTo(ray.origin);if(e<near){near=e;best={id,kind:'door'}}
    }
