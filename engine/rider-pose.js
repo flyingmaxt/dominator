@@ -88,6 +88,14 @@ export function poseRider(fig,o){
    }
    continue
   }
+  // Lying face down (harness.hang: which way is down, up and forward in seat
+  // space): arms left to hang beside the restraint, swaying a little.
+  if(want==='hang'&&hold>.5){
+   const from=fig.joint('upperarm.'+k,V()),r=(fig.len['upperarm.'+k]+fig.len['forearm.'+k])*.97,[hy,hz]=harness.hang??[-.6,.8],sway=.06*Math.sin(o.t*2.1+o.ticket+d)+.03*Math.sin(o.t*5.7+o.ticket*2),x=d*Math.min(.32,(harness.lane??.33))/size.x-from.x
+   const l=Math.sqrt(Math.max(.01,r*r-x*x))
+   arms[k]={hand:V(from.x+x,from.y+l*(hy-sway*hz),from.z+l*(hz+sway*hy)),fdir:V(d*.05,hy-.1,hz),palm:V(-d*.8,-.3*hz,.3*hy),elbow:V(d*.5,.3,-.6),lift:.06,forward:.24,fingers:'relaxed'}
+   continue
+  }
   // Clapping, in front of the restraint.
   if(want==='clap'&&hold>.5){
    const c=Math.abs(Math.sin(o.t*7.5+o.ticket))
