@@ -66,3 +66,9 @@ assert.match(heightLook(52,54),/54 in bar/)
   for(const l of read(d+'/'+f,'utf8').split('\n'))if(l.includes('gl_FragColor=vec4(outgoingLight'))assert.match(l,/sound\('outgoingLight'/,d+'/'+f+' writes a colour unchecked')
 }
 console.log('Engine passed on a one-unit ride with no Dominator modules.')
+// Hints that need the desk, read by an operator who stands somewhere else.
+{
+ const {needsDesk}=await import('./engine/away.js')
+ for(const h of ['TRANSFER to OFF (R).','E-STOP RESET (T), then ACKNOWLEDGE (N).','Hold CHASSIS DOWN (C) until','Pull E-STOP out again (Esc).'])assert(needsDesk(h),h)
+ for(const h of ['Hold TRAIN FORWARD (C), or TRACK TO RIDE (Q) to go back empty.','hold JOG LIFT (C)','Go back to the desk and turn TRANSFER to OFF (R).','Next: hasp on (F).','phone (Y).'])assert(!needsDesk(h),h)
+}

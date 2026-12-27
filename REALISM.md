@@ -567,6 +567,54 @@ The turn recording also covers the low-speed roll through pre-station and the pl
 
 **The lap bars' ratchet** is the real one (`audio/ratchet.wav`, `ratchet.js`), from the 360 degree video the player sent: nine single clicks as a lap bar is pushed down, at 13.07 to 13.34 s, and the last knock at 13.47 s. The background (voices, music, the station's rumble) was measured right before them and taken out of each click. The game plays one of the nine for each tooth, no closer than 36 ms, then the knock of the bar at rest, at the seat it comes from, on empty seats too.
 
+## Superman: Ultimate Flight: what is measured and what is assumed
+
+**Sources.** The player supplied three videos: the front row and the ride from outside at Six Flags Great Adventure, and "Superman Ride System Explained", in which operators of the sister ride at Six Flags Great America work the panel and explain it. The player also stated that the station loads one train and not two, that the booth faces down the platform with its front open to the air and glass only at the sides, and that the controls have to match Great Adventure's. The single station agrees with [Great Adventure History](https://greatadventurehistory.com/SUF.htm). The course, the ground, the building and most columns come from New Jersey's public laser scan and aerial photographs. The seat mechanism follows the maker's patent US 7,204,559 and two frames of the outside video.
+
+**The biggest open point: Great Adventure's own operator panel.** No photograph of it was found. The panel here is Great America's, measured on straightened stills. Both rides opened within a year of each other with the same trains by the same maker, but the layout, the legends and the lamps at Great Adventure are unconfirmed.
+
+### Measured
+
+- **Track**: 852 m along the rails, plan, heights and banking from the scan; between its points the bank follows the videos. Two trains of eight rows of four, 2.56 m from car to car.
+- **Station building**, walkways, exit ramp, storage shed, transfer frame and the queue's stairs: from the scan, within a few decimeters. Platform 4.28 m over the ground.
+- **The seats' swing**: hinge, arms and cylinders form a four-bar linkage measured in two frames, about 65 degrees between sitting and flying.
+- **Times seen**: seats up in about 2.5 s, some 5 s more before the train rolls; on arrival 5 to 6 s until the seats come down in 2 to 3 s, then the floor in about 2 s. From the button to the first movement about 8.5 s.
+- **The panel's** layout and hardware, the speaker box beside it, the attendants' cabinets and the pages MAIN, MENU, OPERATIONS, STATUS and CONTROLS of the PanelView 1000.
+
+### How it is operated
+
+From the operators' video and a forum post by a former operator: all harnesses are latched at once (they still go down, not up); the attendants check row by row; the booth holds ROW n and presses LOCK HARNESS for each checked row; a seat whose pins do not go out flashes its row and OPEN, and an attendant pulls up on that harness. The two sources name LATCH and LOCK the opposite way round; the game latches first and locks second. Row 7 lifts the least weight, then row 1: a row that stops part of the way is brought down with CHASSIS DOWN and its riders are split up. Both ENABLEs are held for a dispatch and also for an arrival, until the seats are down. An evacuation goes from the back to the front with a long crank into the back of the car and two different keys, one for the pins and one for the vest.
+
+### Simulator assumptions
+
+- **Screen.** The park's name on the opening page, the first line of the login key, every page not named above, the meaning of the ring beside a seat and of the brake blocks' colors, how PIN IN and OUT are to be read, error numbers, speeds in ft/s and the message banners. It shows only what the ride can sense; never lightning. The SEATBELT flag is always on, as on the real screen.
+- **Speaker box.** The label of SPIEL 2 is blank in the video. All announcements' wording and the timing of AUTO SPIELS are the game's.
+- **Seats.** How far the harness opens (0.95 rad), the far side of the wheel carriers, how much weight each row lifts, the second UNLOCK for a harness that stays shut.
+- **The lifting mechanism (SAM).** Travel and height of the channel beams, one segment for each car, what turns the shafts, and the scissor legs under the floor.
+- **Station.** Spacing of the columns beyond the one measured, the gate line, the attendants' cabinets' places, which of them has the queue gate selector, steps of the ramp and platform, the queue under the shelter, the rear gable and the underside of the roof. The booth's insides, the way into it and the low wall in front of the panel; what the white box with two dark windows is for is not known.
+- **Electrical room**, its place and its cabinets, the lockout switches and the order and times of opening and closing are carried over from Iron Menace and Hydra.
+- **Transfer panel and lift box.** The lift box looks like Great America's; its place here, and that it jogs in MANUAL without LIFT START held, are assumed. A second lift box is not modeled. The transfer panel's place and look are assumed.
+- **Evacuation gear.** The look of the crank and the keys, the hexagon on the back of the car, where the keys go in, where all of it hangs, the strap, the step in front of the row and every time.
+- **Crew.** Two attendants, one a side; three or four can be chosen. Load checks seats 3 and 4, exit seats 1 and 2. Hand signals are Six Flags' as on the other rides.
+- **Keys.** The letters on the keyboard are the game's own.
+- **All times** that are not listed as seen.
+
+The simulated crew of two sends 25 to 26 trains an hour, a crew of four about 31.
+
+### Sounds
+
+Cut from the player's videos, made mono, filtered and leveled; they remain the property of their channels. Where people speak in the recording, only the steady part of its spectrum was kept and turned into a texture, so that no voice repeats. Times are seconds into the video.
+
+| Clip | Video, seconds | Clip | Video, seconds |
+| --- | --- | --- | --- |
+| Lift with the anti-rollback dogs (loop) | front row, 21.8–29.8 | Station (texture) | outside, 150.7–152.15 |
+| Drop | front row, 41–48.2 | Lift from below (texture) | outside, 183–187.7 |
+| Pretzel loop | front row, 52.4–59 | Drive tires (texture) | outside, 263.45–264.5 |
+| Train at speed (loop) | front row, 74.5–82.5 | Train passing | outside, 64–68.4 |
+| Brake run | front row, 85.8–89.6 | Train rolling in | outside, 257.5–260.25 and 263.0–265.55 |
+
+Synthesized: the seats' drive, the pins, the floor, gates, harnesses and flaps, buttons, alarms, the transfer track and the electrical room.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

@@ -2,6 +2,7 @@
 // foot flaps, the transfer track, both evacuations, stuck restraints, opening
 // and closing, the ways on foot and the control cabinet.
 // node superman-ops-tests.mjs [part] runs part 1 to 4 alone; no part, all.
+import {guestIssues} from './rides/superman/guests.js'
 import assert from 'node:assert/strict'
 let seed=17
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -11,6 +12,7 @@ const {station,crewSeats}=await import('./rides/superman/platform.js')
 const {onBlock}=await import('./rides/superman/sim.js')
 const {firstNotch,rowLimit}=await import('./rides/superman/guests.js')
 const {areas}=await import('./rides/superman/walk.js')
+const {lamps}=await import('./rides/superman/desk.js')
 const F=await import('./rides/superman/footway.js')
 const {CARS,SEATS,P}=T
 const dt=.05,calm={faultRate:0,issueRate:0,seed:5},part=+process.argv[2]||0
@@ -147,8 +149,29 @@ const evacuate=(major,phase)=>{
  assert.equal(s.conduct.length,0,s.conduct.map(c=>c.kind+c.detail).join());assert.equal(s.trains.filter(t=>t.phase==='storage').length,0)
  return s
 }
+block(2,'the box at the foot of the lift: its E-stop always, the jog buttons only stopped in MANUAL',()=>{
+ const s=parked();send(s);assert(run(s,120,s=>s.trains.some(t=>t.phase==='lift'&&t.s>90)),'a train on the lift');const t=s.trains.find(t=>t.phase==='lift')
+ // Running: refused, and nothing changes.
+ assert(!s.localPress('lift','lift',true));assert.match(last(s),/JOG LIFT REFUSED/);s.localPress('lift','lift',false)
+ s.localPress('lift','estop',true);assert(s.estopIn&&run(s,20,s=>!t.v),'the E-stop at the box stops the chain')
+ s.press('estopReset');assert(s.latched||s.estopIn,'no reset while the button is in')
+ s.localPress('lift','estop',true);assert(!s.localEstop);s.press('estopReset');assert(!s.latched,last(s));if(s.alarms.length)assert(s.press('ack'),last(s))
+ // The key to MANUAL, then the chain creeps with the button held and no longer.
+ key(s,'mode','manual');const s0=t.s;assert(s.localPress('lift','lift',true),last(s));run(s,6);assert(t.s>s0+.3,'the chain creeps up: '+(t.s-s0));const v=t.v;assert(v>0&&v<1.2,'slowly: '+v)
+ s.localPress('lift','lift',false);run(s,3);const s1=t.s;run(s,3);assert(t.s-s1<.01,'let go, it stops')
+ // And on up from the desk.
+ assert(s.press('rideStart'),last(s));if(!s.liftRun)assert(s.press('liftStart'),last(s));assert(run(s,120,s=>t.phase==='course'),'over the top')
+})
 block(2,'evacuation from the lift',()=>{evacuate('gearbox','lift')})
 block(3,'evacuation from the safety brake',()=>{evacuate('clampAir','sf')})
+block(4,'the station first: riders already checked have their feet held again, and the desk says so',()=>{
+ const s=newShift({role:'operator',practice:'brakes',hour:12,seed:5}),st=s.stationTrain
+ assert(run(s,300,s=>{if(s.alarms.length)assert(s.press('ack'),last(s));return s.activeFaults.some(f=>f.verdict)&&s.phone('evac')}),'approved: '+s.phoneList.map(q=>q.id));assert(s.evac)
+ assert(st.flapsOut&&st.seats.some(x=>x.p&&x.flapIn),'loaded and checked, the flaps let go for the load before');assert(s.feetHeld)
+ const amber=()=>{let n=0;for(let i=0;i<20;i++)n+=!!lamps(s,s.time+i*.1).flapUnlock;return n}
+ assert(all(s,'unlockHarness'),last(s));run(s,3);assert(s.feetHeld,'still held');assert(amber()>4&&amber()<16,'FLAP UNLOCK flashes')
+ assert(all(s,'flapUnlock'),last(s));assert(!s.feetHeld);assert(run(s,90,()=>!st.seats.some(x=>x.p)),'everybody steps off')
+})
 block(3,'a restraint that stays shut: once more from the desk, then the two keys from the booth',()=>{
  for(const desk of [1,null]){
   const s=newShift({role:'staff',hour:12,...calm});assert(run(s,900,s=>s.dispatches>1&&s.stationTrain&&!s.stationTrain.v&&s.locked&&!s.stationTrain.unlocked&&s.stationTrain.seats[9].p))
@@ -205,19 +228,25 @@ block(4,'the player as attendant: the simulated operator waits for every one of 
  for(const post of [0,1]){
   const s=newShift({role:'attendant',hour:12,...calm});if(post!==s.playerCrew&&s.crews[post])s.takePost?.(post)
   const c=s.crews[s.playerCrew],go=(x,z)=>{c.x=x;c.z=z}
-  let n=0;assert(run(s,1500,s=>{
+  let n=0,off=null,fist=false;assert(run(s,1500,s=>{
    if(c.action||s.evac)return s.dispatches>3
    const st=s.stationTrain,box=station.panels[c.panel]
    if(s.panels.backLoad.airGates===false&&c.panel==='backLoad'&&st&&!s.locked&&s.floor>.99&&s.lanes.some(l=>l.length)&&!s.walkers.some(w=>w.state==='leave'&&w.z>-2.2)&&st.seats.every(x=>!x.p||x.p.state!=='riding')&&!s.boardingNow()&&!st.opened?.some(Boolean)){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
    if(s.panels.backLoad.airGates&&c.panel==='backLoad'&&!s.boardingNow()&&st?.opened?.some(Boolean)&&!s.lanes.some((l,r)=>l.length&&s.seatsFree(st,r))){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
    const call=st&&crewSeats(c).find(k=>st.seats[k].called)
    if(call!=null){const q=s.seatSpot(call,c.side);go(q.x,q.z);s.attendantAction('pull',call);return}
-   if(st&&!st.v&&s.locked&&st.unlocked){const k=s.nextCheck(c,st);if(k!=null){const q=s.seatSpot(k,c.side);go(q.x,q.z);if(s.attendantAction('check',k))n++;return}if(c.signal!=='clear'){go(box.spot.x,box.spot.z);s.signal('clear')}}
+   // One guest of the first train changes their mind: hand open and closed, the
+   // fist once they are off, then the row like any other.
+   if(st&&s.locked&&!off){off=crewSeats(c).find(k=>st.seats[k].p&&!st.seats[k].p.issue&&!c.checked.has(k));if(off!=null)st.seats[off].p.issue={kind:'fear'};off??=-1}
+   const want=st&&s.locked&&crewSeats(c).find(k=>st.seats[k].p?.issue?.found&&guestIssues[st.seats[k].p.issue.kind]?.off)
+   if(want!=null&&want!==false){const q=s.seatSpot(want,c.side);go(q.x,q.z);if(c.signal!=='open')s.signal('open');return}
+   if(s.reopened){if(c.signal!=='fist')s.signal('fist');fist=true;return}
+   if(st&&!st.v&&s.locked&&st.unlocked){const k=s.nextCheck(c,st);if(k!=null){const q=s.seatSpot(k,c.side);go(q.x,q.z);if(s.attendantAction('check',k))n++;return}if(c.signal!=='clear'&&s.enableWanted(c.panel)){go(box.spot.x,box.spot.z);s.signal('clear')}}
    // One press for the dispatch, another one for the train that comes in.
    if(c.holding&&!s.panels[c.holding].made)s.releaseEnable(c)
    if(s.enableWanted(c.panel)&&!c.holding){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'enable'})}
    return s.dispatches>3
-  }),'four trains: '+s.dispatches+' '+s.inhibits);assert(n>48,'checks '+n)
+  }),'four trains: '+s.dispatches+' '+s.inhibits);assert(n>48,'checks '+n);assert(fist,'a row was opened again')
  }
 })
 block(4,'hands all over the desk: whatever is pressed, no train moves with a seat open, no two trains meet',async()=>{

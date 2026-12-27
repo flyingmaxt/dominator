@@ -421,6 +421,8 @@ export class Superman{
    if(this.locked)this.closeAgain(t)
    for(const k of go)t.seats[k].cmd=1
    this.locked=t.seats.every(x=>x.cmd>0)||this.locked
+   // The fist has done its work; the row is checked and locked like any other.
+   if(!this.reopened)for(const c of this.crews)if(c.signal==='fist')c.signal=null
    this.record('LATCH HARNESS · '+name);this.event('latch');return true
   }
   if(id==='lockHarness'){

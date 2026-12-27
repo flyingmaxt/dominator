@@ -63,6 +63,9 @@ function chassis(k,lead,last){
  // The beam across, the beam along to the car behind and its joint.
  C.add('silver',chip(.2,.19,2*strutZ-.02,.012,.075,.46,0));C.add('silver',chip(.16,.13,2*strutZ-.1,.01,-.66,.25,0))
  for(const z of [-.62,.62])C.add('silver',box(.7,.1,.1,-.28,.37,z))
+ // Behind them the small gears that draw the chassis pins by hand, with the
+ // hexagon the crank goes over (crankgear.js, socketAt).
+ for(const s of [-1,1]){C.add('zinc',chip(.13,.16,.17,.014,-.655,.265,s*.7));C.add('silver',box(.05,.09,.1,-.62,.36,s*.66));C.add('steel',rod(.042,.05,'x',-.742,.25,s*.72,22));C.add('hole',rod(.032,.004,'x',-.768,.25,s*.72,6));for(const y of [.2,.33])for(const z of [.635,.765])C.add('bolt',rod(.011,.012,'x',-.724,y,s*z,6))}
  C.add('silver',chip(last?.95:CAR-.32,.2,.22,.01,last?-.4:-(CAR-.32)/2+.02,.47,0))
  if(!last){C.add('zinc',chip(.2,.15,.15,.02,-CAR+.33,.47,0));C.add('steel',rod(.05,.26,'y',-CAR+.29,.47,0,18));C.add('zinc',box(.12,.05,.3,-CAR+.24,.56,0));C.add('zinc',box(.12,.05,.3,-CAR+.24,.38,0))}
  // Plates under the beam for the station's contact fingers and the fins the

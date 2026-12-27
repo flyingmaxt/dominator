@@ -1,5 +1,6 @@
 // What fills the window: the ride alone, or with the console and the event
-// log beside it. Three buttons in the scene's corner and the keys 8, 9 and 0.
+// log beside it. Three buttons in the scene's corner and the keys 8, 9 and 0
+// (keys: a ride whose panel needs those digits names others).
 // Full screen takes the page's bars away too and gives everything back on the
 // way out. While the side panel is away, the line that says what to do next
 // (and anything that waits for an answer) floats over the scene instead.
@@ -23,7 +24,7 @@ body.oneColumn .workspace{grid-template-columns:1fr!important;grid-template-rows
 // over the scene while the side panel is away. low: the buttons
 // stand below what else is in that corner.
 // before: let go of whatever is held. blocked: when keys do nothing.
-export function screenTools({stage,side,consoles,log=[],float=[],low=false,before=()=>{},blocked=()=>false}){
+export function screenTools({stage,side,consoles,log=[],float=[],low=false,keys={console:'8',log:'9',full:'0'},before=()=>{},blocked=()=>false}){
  const style=document.createElement('style');style.textContent=css;document.head.append(style)
  const bar=document.createElement('div');bar.className='screenTools'+(low?' low':'')
  const over=document.createElement('div');over.className='screenFloat';over.hidden=true
@@ -31,9 +32,9 @@ export function screenTools({stage,side,consoles,log=[],float=[],low=false,befor
  const show={console:true,log:true};let filled=false,kept=null,left=-1e9,idle=0
  const button=(text,key,fn)=>{const b=document.createElement('button');b.innerHTML=`<span></span><kbd>${key}</kbd>`;b.firstChild.textContent=text;b.onclick=()=>{b.blur();fn()};bar.append(b);return b}
  const name=(b,t)=>{if(b.firstChild.textContent!==t)b.firstChild.textContent=t}
- const buttons={console:button('Hide console','8',()=>toggle('console'))}
- if(log.length)buttons.log=button('Hide event log','9',()=>toggle('log'))
- buttons.full=button('Full screen','0',()=>fill(!filled))
+ const buttons={console:button('Hide console',keys.console,()=>toggle('console'))}
+ if(log.length)buttons.log=button('Hide event log',keys.log,()=>toggle('log'))
+ buttons.full=button('Full screen',keys.full,()=>fill(!filled))
  stage.append(bar,over)
  function paint(){
   for(const e of consoles)e.classList.toggle('sideAway',!show.console)
@@ -62,7 +63,7 @@ export function screenTools({stage,side,consoles,log=[],float=[],low=false,befor
  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&filled)fill(false);else if(document.fullscreenElement&&!filled)fill(true)})
  addEventListener('keydown',e=>{
   if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||blocked()||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea'))return
-  if(e.key==='8')toggle('console');else if(e.key==='9'&&log.length)toggle('log');else if(e.key==='0')fill(!filled);else return
+  if(e.key===keys.console)toggle('console');else if(e.key===keys.log&&log.length)toggle('log');else if(e.key===keys.full)fill(!filled);else return
   e.preventDefault()
  })
  paint()

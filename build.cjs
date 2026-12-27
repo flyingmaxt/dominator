@@ -17,3 +17,4 @@ page('rides/iron-menace/main.js','rides/iron-menace/page.html','IronMenace.html'
 page('rides/hydra/main.js','rides/hydra/page.html','Hydra.html')
 page('rides/eltoro/main.js','rides/eltoro/page.html','ElToro.html')
 page('rides/jerseydevil/main.js','rides/jerseydevil/page.html','JerseyDevil.html')
+page('rides/superman/main.js','rides/superman/page.html','Superman.html')

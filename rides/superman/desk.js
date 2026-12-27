@@ -33,16 +33,16 @@ export const controls=[
  {id:'estopReset',x:376,y:74,kind:'pb',long:1.4,plate:'red',label:'E-STOP\nRESET',color:'green',key:'T'},
  {id:'estop',x:448,y:74,kind:'mush',plate:'red',label:'E-STOP',key:'Escape'},
  {id:'transferKey',x:228,y:-17,kind:'key',plate:'red',label:'TRANSFER',pos:[false,true],ends:['OFF','ENABLE'],key:'R'},
- {id:'chassisUp',x:302,y:-17,kind:'pb',long:1.4,plate:'red',label:'CHASSIS\nUP',color:'green',hold:true,key:'Y'},
+ {id:'chassisUp',x:302,y:-17,kind:'pb',long:1.4,plate:'red',label:'CHASSIS\nUP',color:'green',hold:true,key:'E'},
  {id:'rideStart',x:376,y:-17,kind:'pb',long:1.4,plate:'red',label:'RIDE START',color:'green',key:'I'},
  {id:'rideStop',x:448,y:-17,kind:'pb',long:1.4,plate:'red',label:'RIDE STOP',color:'red',key:'X'},
  {id:'bypass',x:228,y:-107,kind:'key',plate:'red',label:'MAINTENANCE',pos:[false,true],ends:['OFF','BYPASS'],key:'B'},
- {id:'chassisDown',x:302,y:-107,kind:'pb',long:1.4,plate:'red',label:'CHASSIS\nDOWN',color:'green',hold:true,key:'J'},
+ {id:'chassisDown',x:302,y:-107,kind:'pb',long:1.4,plate:'red',label:'CHASSIS\nDOWN',color:'green',hold:true,key:'C'},
  {id:'liftStart',x:376,y:-107,kind:'pb',long:1.4,plate:'red',label:'LIFT START',color:'green',key:'O'},
- {id:'liftStop',x:448,y:-107,kind:'pb',long:1.4,plate:'red',label:'LIFT STOP',color:'red',key:'P'},
+ {id:'liftStop',x:448,y:-107,kind:'pb',long:1.4,plate:'red',label:'LIFT STOP',color:'red',key:'J'},
  {id:'mode',x:228,y:-195,kind:'key',plate:'red',label:'OPERATION',pos:['auto','manual'],ends:['AUTO','MANUAL'],key:'M'},
  {id:'ack',x:302,y:-195,kind:'pb',long:1.4,plate:'red',label:'ACKNOWLEDGE',color:'green',key:'N'},
- {id:'trainBypass',x:448,y:-195,kind:'key',plate:'red',label:'TRAIN ERROR\nBYPASS',pos:[false,true],ends:['OFF','ON']}
+ {id:'trainBypass',x:448,y:-195,kind:'key',plate:'red',label:'TRAIN ERROR\nBYPASS',pos:[false,true],ends:['OFF','ON'],key:'Z'}
 ]
 // The gray box to the left of the desk (forum photograph): speakers and
 // recorded announcements. Its middle button's label is worn blank there.
@@ -85,7 +85,7 @@ export function lamps(s,t){
  const all=f=>!!st&&st.seats.every(f),can=ok&&flash
  return {
   ...Object.fromEntries(rows.map((v,r)=>['row'+(r+1),v])),allRows:on&&(d.allRows||rows.every(Boolean)),
-  flapUnlock:on&&!!st&&(all(x=>x.flap<.05)||can&&!s.locked&&!st.flapsOut),
+  flapUnlock:on&&!!st&&(all(x=>x.flap<.05)||can&&!s.locked&&(s.evac?s.feetHeld:!st.flapsOut)),
   latchHarness:on&&!!st&&(all(x=>x.pin===1)||can&&st.seats.some(x=>x.cmd===0)),
   lockHarness:on&&!!st&&(all(x=>x.sensed)||can&&st.seats.some(x=>x.cmd===1)),
   unlockHarness:on&&!!st&&(all(x=>x.pin===0)||can&&s.locked&&!st.unlocked),

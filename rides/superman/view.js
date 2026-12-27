@@ -20,7 +20,7 @@ import {cabinets,room,upTime,lowAir} from './power.js'
 import {points as lockPoints,hung} from './lockout.js'
 import {at,frame,wrap,ground,P,RAIL,CARS,SEATS,seatZ,rowX,carS,speeds,crestS,sAt} from './track.js'
 import {fieldSpots,liftPlace,footAt,stairFoot,topS} from './footway.js'
-import {station} from './platform.js'
+import {station,crewSeats} from './platform.js'
 import {trackwork} from './trackwork.js'
 import {buildStation} from './station.js'
 import {makeBooth} from './booth.js'
@@ -251,10 +251,10 @@ export function view(canvas){
    if(button!=='enable'&&!P0[button]||button!=='estop'&&id!==me.panel)continue
    const q=buttonAt(P0,button);tryAt(q.x,q.y,q.z,{kind:'panel',k:{id,button}})
   }
-  const train=s.stationTrain,shut=s.shutSeats
-  if(train)for(let k=0;k<CARS*SEATS;k++){
-   const x=train.seats[k],mine=s.seatsFor(me).includes(k),kind=mine?s.jammed(x)?'belt':x.dirty&&!x.p?'clean':shut.includes(k)?'open':'check':null
-   if(kind){const q=seatTop(k%SEATS);tryAt(rowX(Math.floor(k/SEATS))+q.x,RAIL+q.y,q.z,{kind,k})}
+  const train=s.stationTrain
+  if(train&&!train.v)for(const k of crewSeats(me)){
+   const x=train.seats[k],q=seatTop(k%SEATS)
+   tryAt(rowX(Math.floor(k/SEATS))+q.x,RAIL+q.y,q.z,{kind:x.called&&x.pin<2?'pull':x.dirty&&!x.p?'clean':'check',k})
   }
   s.lanes.forEach((l,r)=>{for(const w of l.slice(0,SEATS+2))tryAt(w.x,P+1.25,w.z,{kind:'measure',k:{r,id:w.id}})})
   return best

@@ -1,6 +1,6 @@
 # Theme Park Operator Sim
 
-Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro and the Jersey Devil Coaster at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
+Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro, the Jersey Devil Coaster and Superman: Ultimate Flight at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
 
 Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people from Microsoft's Rocketbox avatar library (MIT license). The guide contains optional links to reference material.
 
@@ -433,6 +433,31 @@ Two more posts on the start card of the Jersey Devil Coaster. As **Maintenance**
 
 No two trains take the same time: guests hold up the opening, lose shoes, need a hand, tie back hair, change their mind, or come up the exit ramp because they can only board a train that stands. Guests of every size, faults, storms, the microphone (**P**), the phone (**Y**), the shift report and closing at 22:00 work as on the other rides. There is no headset mode on this page. See [REALISM.md](REALISM.md#jersey-devil-coaster-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
+## Superman: Ultimate Flight
+
+[Play Superman: Ultimate Flight](https://flyingmaxt.github.io/dominator/dist/Superman.html)
+
+Open `dist/Superman.html` offline or use the ride selector. Superman: Ultimate Flight is Bolliger & Mabillard's flying coaster at Six Flags Great Adventure (2003): riders sit down in the station, then the whole row swings up behind them until they hang face down under the track. Two trains of eight rows of four, one loading station. **Seat POV** and **Follow** ride along.
+
+### Posts
+
+- **Operator.** The booth stands at the front end of the exit side and looks down the platform; its front is open, only the sides have glass. On the green plate: hold a ROW (**1** to **8**) or ALL ROWS (**9**) and press UNLOCK HARNESS (**U**), FLAP UNLOCK (**F**), LATCH HARNESS (**K**) or LOCK HARNESS (**L**); ADVANCE DISPATCH (**Space**), PANELVIEW ENABLE (hold **H**). On the red plate: RIDE START (**I**) and STOP (**X**), LIFT START (**O**) and STOP (**J**), CHASSIS UP (**E**) and DOWN (**C**, hold), ACKNOWLEDGE (**N**), E-STOP (**Esc** or **Backspace**) and its RESET (**T**), and the keys OPERATION (**M**), TRANSFER (**R**), MAINTENANCE (**B**), TRAIN ERROR BYPASS (**Z**) and PANEL. **,** and **.** page the PanelView, or touch it. **P** is the microphone, **Y** the phone. **-** hides the console, **=** the event log, **0** is full screen.
+- **Load attendant.** Open the queue gates (**G**), walk with **WASD** and press **F** at a seat, or click it: push the harness, look at both foot flaps. Pull up on the seats the booth calls out. Open and close your hand (**O**) to have a row opened again, a closed fist (**C**) once it is shut. Then ENABLE (hold **N**) with a thumb up (**H**) until the train has cleared the station, and again for the train that comes in until its seats are down.
+- **Two, three or four attendants**, or **Watch the crew**.
+
+### A cycle
+
+1. A train stops with its riders still lying down. Both ENABLEs held, the row beams bring the seats down and the floor comes up. Let go too early and the seats stop part way: hold CHASSIS DOWN.
+2. ALL ROWS with FLAP UNLOCK and UNLOCK HARNESS. The riders leave to one side, the queue gates open, the next ones sit down.
+3. ALL ROWS with LATCH HARNESS: now a harness goes down but not up. The attendants check their two seats of every row.
+4. After each row that both sides have checked, hold its ROW and press LOCK HARNESS. A seat whose pins do not go out flashes: call it out, the attendant pulls up on it, lock the row again.
+5. Queue gates shut, both ENABLEs held with a thumb up: ADVANCE DISPATCH. The floor goes down, the seats swing up, the pins lock, and after about eight and a half seconds the train leaves.
+6. A row too heavy to lift stops part of the way, most often row 7. Bring it down with CHASSIS DOWN and have its riders split up.
+
+**Out on the ride** are the transfer panel behind the station and the box at the foot of the lift. Walk there, or choose the view. **Practice** on the start card begins with a train stopped on the lift or in the safety brake: phone, lockout, then the long crank and the two keys from their hooks in the booth, one row after the other from the back. **Opening and closing**: start at 9:30 or at 21:45.
+
+The panel is that of the sister ride at Six Flags Great America, because no photograph of Great Adventure's own has been found yet. REALISM.md says what is measured and what is assumed.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.
@@ -475,6 +500,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - station.js presents the Station book. operations.js manages duty and signals. workshop.js defines work orders and component wear.
 - passengers.js handles parties and gate encounters. public-address.js plays the bundled PA and optional local microphone audio. The original scripts in pa/generate.py use FFmpeg with Carnegie Mellon Flite's slt voice to regenerate the bundled clips.
 - jerseydevil-gates-tests.mjs opens and locks every gate of the Jersey Devil Coaster, walks a flood of real steps to every place with the gates open and with them locked, climbs the spiral stairs and crosses the track at every post.
+- superman-tests.mjs checks the track of Superman: Ultimate Flight, superman-ops-tests.mjs (parts 1 to 4) its desk, seats, blocks, transfer track, evacuations, opening and closing.
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.

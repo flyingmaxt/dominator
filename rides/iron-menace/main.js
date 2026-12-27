@@ -5,6 +5,7 @@ import '../index.js'
 import {clock} from '../../engine/park.js'
 import {careerScreens} from '../../engine/careerui.js'
 import {screenTools} from '../../engine/screen.js'
+import {needsDesk} from '../../engine/away.js'
 import {ironMenace} from './ride.js'
 import {newShift} from './shift.js'
 import {slideGone} from './sim.js'
@@ -564,7 +565,7 @@ function status(s){
  // Riders stranded or being walked off comes before everything else.
  const lead=job.guide();if(lead)[title,hint]=lead
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
- if(op&&!lead&&!atDesk()&&performance.now()>=noteUntil&&s.run&&!s.shutdown)hint='Away from the desk (G goes back). '+hint
+ if(op&&!atDesk()&&performance.now()>=noteUntil&&(!lead&&s.run&&!s.shutdown||needsDesk(hint)))hint='Away from the desk (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
  if(s.dayDone){title='Shift complete';hint=op?'The ride is locked out for the night. Open New shift for another.':'The last riders are off and the train is closed up. Open New shift for another.';if(!reported&&role!=='staff'&&!careerMode.active&&!v.vr.on&&!blocked()){reported=true;job.report()}}
  id('title').textContent=title;id('hint').textContent=hint

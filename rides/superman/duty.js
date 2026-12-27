@@ -6,7 +6,7 @@
 // phone reaches Park Ops, maintenance and First Aid; the platform crew is
 // never on it (the player: hand signals only).
 import {radio,feed} from '../../engine/messages.js'
-import {station} from './platform.js'
+import {station,callName} from './platform.js'
 
 export const speeches={
  stay:'Riders on the train, this is your ride operator. The ride has stopped for a moment and you are safe where you are. Stay seated, keep your head down and hold on to your harness. I will keep you posted.',
@@ -29,6 +29,8 @@ export const dutyMethods={
  get speechList(){
   const q=[],st=this.stationTrain,stuck=this.trains.some(t=>t.stuckAt!=null)
   if(this.evac)q.push('evac')
+  // A seat that shows OPEN after its row's LOCK, called to the attendants.
+  if(this.toCall.length)q.push('call')
   if(stuck)q.push('stay')
   if(this.filming&&this.filming.told==null)q.push('phone')
   if(this.weatherHold)q.push('weather')
@@ -37,10 +39,12 @@ export const dutyMethods={
   if(st&&!this.locked)q.push('belts')
   if(st&&this.locked&&st.seats.some(x=>x.p))q.push('welcome')
   if(!q.length)q.push('belts')
-  return q.map(id=>({id,label:names[id]}))
+  return q.map(id=>({id,label:id==='call'?'Call out '+this.toCall.map(callName).join(', '):names[id]}))
  },
+ get toCall(){const st=this.stationTrain;return st&&this.locked?this.openSeats.filter(k=>!st.seats[k].called):[]},
  // auto: a recording from the box beside the desk, not the microphone.
  announce(id=this.speechList[0].id,auto=false){
+  if(id==='call')return this.callSeats(this.toCall)
   const text=speeches[id];if(!text)return false
   this.pa={id,text,at:this.time,auto};this.event('pa')
   if(!auto){this.paCount++;if(this.opening)this.opening.pa=true}

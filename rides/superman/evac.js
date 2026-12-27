@@ -109,6 +109,9 @@ export const evacMethods={
  get stationEmpty(){const st=this.stationTrain;return !st||!st.seats.some(x=>x.p)},
  // The row being worked on.
  get evacRow(){const e=this.evac;return e?.order.find(r=>!e.shut[r])??null},
+ // Riders in the station whose feet are held: the flaps may have been let go
+ // for the load before them and pushed shut again since.
+ get feetHeld(){const st=this.stationTrain;return !!st&&(!st.flapsOut||st.seats.some(x=>x.p&&x.flap>.4&&!x.flapOpen))},
  // What is still in the way of cranking a row down, in words, or null.
  evacBlock(r=this.evacRow){
   const e=this.evac
@@ -444,7 +447,7 @@ export const evacMethods={
     if(this.chassisStuck){if(!d.chassisDown)this.press('chassisDown',true);ai.wait=.3;return true}
     if(d.chassisDown)this.press('chassisDown',false)
     if(this.locked||st.seats.some(x=>x.cmd>0&&!x.stuck))this.rowPress(null,'unlockHarness')
-    else if(!st.flapsOut||st.seats.some(x=>x.p&&x.flap>.4&&!x.flapOpen))this.rowPress(null,'flapUnlock')
+    else if(this.feetHeld)this.rowPress(null,'flapUnlock')
     else this.openStuck()
     ai.wait=Math.max(ai.wait,1.5);return true
    }
