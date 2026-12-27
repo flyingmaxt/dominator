@@ -51,12 +51,12 @@ export const station={
  // operator has the train in front and to the right.
  booth:{x0:9.5,x1:11.2,z0:-4.45,z1:-2.2,top:P+2.35,door:{z0:-4.3,z1:-3.5}},
  console:{x:10.35,z:-3.22,back:-2.42},
- desks:{console:{x0:9.62,x1:11.08,z0:-2.85,z1:-2.3},counter:{x0:10.72,x1:11.08,z0:-4.33,z1:-3.5}},
+ desks:{console:{x0:9.62,x1:11.08,z0:-2.85,z1:-2.3},counter:{x0:10.76,x1:11.1,z0:-4.36,z1:-2.93}},
  panels:{
-  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.62,z:3.1},y:1.02,out:-1,spot:{x:-6.62,z:2.62},face:0,watch:2.3,hand:'L',estop:true,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:5.3,z:fence+.08},y:1.02,out:1,spot:{x:5.3,z:-7.12},face:Math.PI,watch:.35,hand:'R',estop:true},
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.76,z:3.1},y:1.02,out:-1,spot:{x:8.76,z:2.62},face:0,watch:2.6,hand:'L',estop:true},
-  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.4,z:fence+.08},y:1.02,out:1,spot:{x:-6.4,z:-7.12},face:Math.PI,watch:.6,hand:'R',estop:true}
+  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.62,z:gateLine-.2},y:1.14,out:-1,spot:{x:-6.62,z:2.56},face:0,watch:2.3,hand:'L',estop:true,airGates:true},
+  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:5.02,z:fence+.2},y:1.14,out:1,spot:{x:5.02,z:-7.08},face:Math.PI,watch:.35,hand:'R',estop:true},
+  frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.76,z:gateLine-.2},y:1.14,out:-1,spot:{x:8.76,z:2.56},face:0,watch:2.6,hand:'L',estop:true},
+  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.4,z:fence+.2},y:1.14,out:1,spot:{x:-6.4,z:-7.08},face:Math.PI,watch:.6,hand:'R',estop:true}
  }
 }
 export const panelIds=Object.keys(station.panels)

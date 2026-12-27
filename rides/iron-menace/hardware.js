@@ -213,7 +213,7 @@ export function keyShape(){
 }
 // The colored vinyl cover round its bow that tells one key from another: the
 // same key with the same cover lies on the desk or stands in its switch.
-export const keyTint={mode:0xc4222b,bypass:0xe3b41c,panelPower:0x2456a6,transferKey:0x2f7d3a}
+export const keyTint={mode:0xc4222b,bypass:0xe3b41c,panelPower:0x2456a6,transferKey:0x2f7d3a,trainBypass:0x7a3f9a}
 export function keyCover(){
  const s=new T.Shape(),r=14
  s.moveTo(4.6,-9.6);for(const [x,y] of [[11.6,-7.2],[r,0],[10.6,9.4],[5.2,r],[-5.2,r],[-10.6,9.4],[-r,0],[-11.6,-7.2],[-4.6,-9.6]])s.lineTo(x,y)

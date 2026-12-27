@@ -7,10 +7,15 @@
 // seat, and the operator holds a row's button and presses LOCK HARNESS as
 // soon as that row has been checked; every attendant holds an ENABLE, the
 // operator presses ADVANCE DISPATCH, the floor drops and the machine beside
-// the track (the SAM) swings all seats up to the flying position; pins come
-// out of the train and hold them there, the SAM lets go and the train leaves.
-// Coming home the train parks, still flying; the SAM takes hold, the pins
-// draw in, the seats come down with the ENABLEs held, and the floor comes up.
+// the track (the SAM, "swing arm mechanism") swings all seats up to the
+// flying position: a long beam on either side, a channel in which a roller of
+// every car runs, goes down and turns the cars' arms with it (seen in the
+// player's off-ride video, where it stands some 40 cm lower with the seats
+// up). Pins come out of the train and hold them there, and the train leaves,
+// its rollers running out of the channels' open ends. Coming home the train
+// parks, still flying, with its rollers in the channels; the pins draw in, the
+// beams go up and bring the seats down with the ENABLEs held, and the floor
+// comes up.
 //
 // From the off-ride video of this ride: a train moves about 8.5 s after the
 // start of its sequence, the seats start down 5 to 6 s after a train has
@@ -31,6 +36,7 @@ import {faultMethods} from './faults.js'
 import {evacMethods} from './evac.js'
 import {installRelease,releaseMethods} from './release.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
+import {installRunlog,runlogMethods} from './runlog.js'
 import {dutyMethods,installDuty} from './duty.js'
 import {installPower,powerMethods} from './power.js'
 import {installLockout,lockMethods} from './lockout.js'
@@ -39,9 +45,9 @@ import {ioMethods} from './io.js'
 export {station,panelIds}
 export const ROWS=CARS
 // Seconds: the floor's stroke, the seats' way up and down, a car's chassis
-// pins, the SAM taking hold and letting go, and the pause before the train
-// rolls. The sums are the off-ride video's.
-export const floorTime=2,upTime=2.7,downTime=2.5,pinTime=1.3,grabTime=2.6,letGoTime=1.7,goPause=1.5
+// pins, the train's optical link after it has parked, and the pause for the
+// last look at pins and floor before the train rolls. The sums are the off-ride video's.
+export const floorTime=2,upTime=2.7,downTime=2.5,pinTime=1.3,linkTime=3.2,goPause=3.2
 export const windLimit=35        // mph, dispatch inhibited above (estimate)
 const keyNames={mode:'OPERATION',transferKey:'TRANSFER',bypass:'MAINTENANCE',panelPower:'PANEL',trainBypass:'TRAIN ERROR BYPASS'}
 export const rowButtons=['allRows',...Array.from({length:CARS},(_,r)=>'row'+(r+1))]
@@ -71,7 +77,6 @@ export class Superman{
   this.boothLight=true;this.loggedOut=false
   this.latched=false;this.run=false;this.liftRun=false;this.stopping=null
   this.floor=1;this.floorCmd=1        // the floor: 0 down, 1 up
-  this.sam=1                          // the machine beside the train: 1 it has hold of the seats
   this.faults=[];this.alarms=[]       // alarms: unacknowledged messages
   this.locked=true                    // every harness of the train in the station latched or locked
   this.lastDispatch=-1e9;this.parkedAt=0
@@ -91,6 +96,7 @@ export class Superman{
   installDuty(this)
   installRelease(this)
   installUpkeep(this)
+  installRunlog(this)
   installPower(this)
   installDay(this)
   installLockout(this)
@@ -141,7 +147,7 @@ export class Superman{
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    locks:st?st.seats.map(x=>x.sensed):null,cycled:st?st.seats.map(x=>x.cycled):null,latch:st?st.seats.map(x=>x.pin>0):null,flaps:st?st.seats.map(x=>x.flapIn):null,
    rowUp:st?st.up.map((u,r)=>u>.995&&!(this.fault('chassisProx')?.r===r)):null,rowDown:st?st.up.map(u=>u<.005):null,pinsOut:st?st.pins.map(p=>p>.995):null,pinsIn:st?st.pins.map(p=>p<.005):null,
-   comm:this.trainComm,floorUp:this.floor>.995,floorDown:this.floor<.005,sam:this.sam>.995?'on':this.sam<.005?'off':'moving',
+   comm:this.trainComm,floorUp:this.floor>.995,floorDown:this.floor<.005,sam:this.sam>.995?'up':this.sam<.005?'down':'moving',
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.gates.every(g=>g<.02)?'closed':this.gates.some(g=>g>.05)&&this.panels.backLoad.airGates?'open':'moving',
    table:this.tableAt,tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
@@ -250,6 +256,8 @@ export class Superman{
   }
   if(id==='dispatch'){const was=d.dispatch;d.dispatch=on;return on&&!was?this.advanceDispatch():true}
   if(!on)return false
+  if(id in this.speakers)return this.speakerSwitch(id)
+  if(id.startsWith('spiel'))return this.spiel(id)
   if(id==='estop'){this.estop();return true}
   if(!d.power)return this.refuse('CONTROL POWER OFF')
   switch(id){
@@ -487,12 +495,15 @@ export class Superman{
   let done=true
   for(let r=0;r<CARS;r++){
    // A row over its weight comes most of the way and hangs there.
-   const over=this.rowKg(t,r)-rowLimit[r],most=to&&over>0?Math.max(.45,.86-over/260):to
+   const over=this.rowKg(t,r)-rowLimit[r],most=to&&over>0?Math.max(.7,.92-over/300):to
    t.up[r]=ease(t.up[r],most,dt/(to?upTime:downTime))
    if(Math.abs(t.up[r]-to)>1e-6)done=false
   }
   t.tilt=Math.max(...t.up);return done
  }
+ // Where the SAM's beams are: 0 down, seats flying, where they also stand with
+ // no train in; 1 up, seats down.
+ get sam(){const t=this.stationTrain;return t?1-t.up.reduce((a,u)=>a+u,0)/CARS:0}
  pinning(t,to,dt){let done=true;for(let r=0;r<CARS;r++){t.pins[r]=ease(t.pins[r],to,dt/pinTime);if(t.pins[r]!==to)done=false}return done}
  floorTo(to){if(this.floorCmd===to)return;this.floorCmd=to;this.event(to?'floorUp':'floorDown')}
  samStep(dt){
@@ -506,10 +517,10 @@ export class Superman{
   if(!t){this.sequence=this.arrival=null;return}
   if(!drive){return}
   const a=this.arrival,q=this.sequence
-  // A train just in, flying: the SAM takes hold, the pins draw in, and with
+  // A train just in, flying: its link comes up, the pins draw in, and with
   // every ENABLE held the seats come down; then the floor.
   if(a){
-   if(a.stage==='grab'){if(!this.trainComm)return;this.sam=ease(this.sam,1,dt/grabTime);if(this.sam===1&&this.time-a.at>grabTime+.6){a.stage='unpin';this.event('chassisPin')}}
+   if(a.stage==='link'){if(!this.trainComm)return;if(this.time-a.at>linkTime){a.stage='unpin';this.event('chassisPin')}}
    else if(a.stage==='unpin'){if(this.pinning(t,0,dt)&&this.time-a.at>5.2){a.stage='wait'}}
    else if(a.stage==='wait'){if(this.allEnabled){a.stage='down';this.event('seatsDown')}else if(!a.told&&this.time-a.at>8){a.told=true;this.record('SEATS WAIT FOR ENABLE')}}
    else if(a.stage==='down'){
@@ -520,7 +531,7 @@ export class Superman{
    }else if(a.stage==='floor'){this.floorTo(1);if(this.floor===1)this.arrival=null}
    return
   }
-  // The dispatch: floor away, seats up, pins out, the SAM off, away.
+  // The dispatch: floor away, seats up, pins out, a last look, away.
   if(q){
    const why=this.time-q.at>.2&&this.inhibits.filter(x=>!/^(SEATS NOT|HOLD CHASSIS)/.test(x))[0]
    if(why){this.stopSequence(why);return}
@@ -531,23 +542,21 @@ export class Superman{
      const r=t.up.findIndex(u=>u<.999);this.sequence=null;t.heavy=r;this.dropEnables();for(const c of this.crews)c.signal=null
      this.alarm('ROW '+(r+1)+' CHASSIS NOT UP');this.event('samStall')
     }
-   }else if(q.stage==='pins'){if(this.pinning(t,1,dt)&&this.time-q.at>floorTime*.3+upTime+pinTime){q.stage='free';this.event('samOff')}}
-   else if(q.stage==='free'){this.sam=ease(this.sam,0,dt/letGoTime);if(this.sam===0){q.stage='go';q.goAt=this.time+goPause}}
+   }else if(q.stage==='pins'){if(this.pinning(t,1,dt)&&this.time-q.at>floorTime*.3+upTime+pinTime){q.stage='go';q.goAt=this.time+goPause;this.event('linkOff')}}
    else if(this.time>=q.goAt){this.sequence=null;this.dispatchChecks(t);this.depart(t,'DISPATCH')}
    return
   }
   // By hand from the desk.
   if(d.chassisDown&&!this.lowerBlock&&(this.chassisStuck)){
-   this.sam=ease(this.sam,1,dt/1.2);if(this.sam<1||!this.pinning(t,0,dt))return
+   if(!this.pinning(t,0,dt))return
    if(this.swing(t,0,dt)&&this.floorCmd===0){this.floorTo(1);this.event('seatsStop')}
    return
   }
   if(d.chassisUp&&!this.raiseBlock){
-   this.sam=ease(this.sam,1,dt/1.2);this.floorTo(0);t.raised=true
-   if(this.floor<.7&&this.swing(t,1,dt)&&this.pinning(t,1,dt)&&this.sam>0){this.record('CHASSIS UP');this.event('samOff');t.raisedAt=this.time;d.chassisUp=false}
+   this.floorTo(0);t.raised=true
+   if(this.floor<.7&&this.swing(t,1,dt)&&this.pinning(t,1,dt)&&d.chassisUp){this.record('CHASSIS UP');this.event('linkOff');t.raisedAt=this.time;d.chassisUp=false}
    return
   }
-  if(t.raised&&t.up.every(u=>u===1)&&t.pins.every(p=>p===1))this.sam=ease(this.sam,0,dt/letGoTime)
  }
  stopSequence(why){
   if(!this.sequence)return
@@ -595,7 +604,10 @@ export class Superman{
   // Touching a row or a seat only marks it.
   const m=/^sel:(\d)(?::(\d))?$/.exec(action)
   if(m){const q={row:+m[1],seat:m[2]==null?null:+m[2]},was=this.sel;this.sel=was&&was.row===q.row&&was.seat===q.seat?null:q;return true}
+  if(action==='rowNext')return this.stepRow()
+  if(action==='seatNext')return this.stepSeat()
   if(!d.pvEnable)return this.refuse('HOLD PANELVIEW ENABLE')
+  if(action==='login'){if(this.loggedOut)return this.refuse('MAINTENANCE PASSWORD REQUIRED');action='logout'}
   if(action==='logout'){
    if(this.loggedOut)return false
    this.loggedOut=true;this.record('OPERATOR LOGGED OUT',true);this.rideStop('OPERATOR LOGGED OUT');this.loginAsked=this.time;return true
@@ -603,6 +615,7 @@ export class Superman{
   if(action==='chassisDown')return this.askDown()
   if(this.stopBlock)return this.refuse(this.stopBlock)
   if(action==='brakeTest')return this.startBrakeTest()
+  if(action==='lockPins'||action==='unlockPins')return this.setPins(action==='lockPins'?1:0)
   if(action==='manualRide'){
    if(this.manual.on){this.manualOff();return true}
    const why=this.manualBlock;if(why)return this.refuse('MANUAL ACTIVATION REFUSED · '+why)
@@ -635,7 +648,7 @@ export class Superman{
   }
   this.platformStep(dt)
   this.lockStep(dt);this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
-  this.openingStep();this.closingStep();this.fieldStep(dt);this.loginStep()
+  this.openingStep();this.closingStep();this.fieldStep(dt);this.loginStep();this.runlogStep()
  }
  // Logged out on the main screen, the ride waits for maintenance and their
  // password (the operators' video).
@@ -738,7 +751,7 @@ export class Superman{
  }
  arrived(t){
   Object.assign(t,{phase:'station',v:0,s:marks.station,unlocked:false,opened:null,flapsOut:false,asked:false,heavy:null,raised:false});this.locked=true;this.parkedAt=this.time;this.sel=null
-  this.arrival={at:this.time,stage:'grab'};this.commBack=this.time+.8
+  this.arrival={at:this.time,stage:'link'};this.commBack=this.time+.8
   this.record('TRAIN IN STATION');this.event('arrive')
   if(t.dispatchedAt>0){
    this.cycles++
@@ -749,4 +762,4 @@ export class Superman{
  }
 }
 const beyond=t=>past.has(t.phase)||t.phase==='stopped'&&past.has(t.resume)
-for(const m of [equipmentMethods,platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [equipmentMethods,platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))

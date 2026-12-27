@@ -98,11 +98,12 @@ export const tyreSets=[
  {id:'DT5',x:-6.4},{id:'DT6',x:0},{id:'DT7',x:6.4},{id:'FM1',s:76},{id:'FM2',s:80.5},{id:'FM3',s:85}
 ]
 // Proximity switches: as many, in the same blocks, as the round marks on the
-// OPERATIONS page of the sister ride's screen.
+// OPERATIONS page of the sister ride's screen. A train parked in the station
+// makes the first three there, as in the picture of it.
 export const sensors=[
  {id:'PX1',s:21.6,z:.6,label:'SAFETY BRAKE STOP',block:'sf'},{id:'PX2',s:L-3.2,z:-.6,label:'SAFETY BRAKE ENTRY',block:'sf'},
  {id:'PX3',x:-30,z:.6,label:'TRANSFER ENTRY',block:'tt',table:true},{id:'PX4',x:-20.5,z:-.6,label:'TRANSFER MIDDLE',block:'tt',table:true},{id:'PX5',x:-11,z:.6,label:'TRANSFER EXIT',block:'tt',table:true},
- {id:'PX6',x:-9.6,z:-.6,label:'STATION ENTRY',block:'station'},{id:'PX7',x:8.2,z:.6,label:'STATION SLOW',block:'station'},{id:'PX8',x:10.1,z:.6,label:'STATION STOP',block:'station'},{id:'PX9',x:10.55,z:-.6,label:'STATION OVERRUN',block:'station'},
+ {id:'PX6',x:-8.6,z:-.6,label:'STATION ENTRY',block:'station'},{id:'PX7',x:6.6,z:.6,label:'STATION SLOW',block:'station'},{id:'PX8',x:9.3,z:.6,label:'STATION STOP',block:'station'},{id:'PX9',x:10.55,z:-.6,label:'STATION OVERRUN',block:'station'},
  {id:'PX10',s:74,z:.6,label:'LIFT ENTRY',block:'lift'},{id:'PX11',s:90,z:-.6,label:'LIFT FOOT',block:'lift'},{id:'PX12',s:marks.lift+half,z:.6,label:'LIFT STOP',block:'lift'},{id:'PX13',s:154.5,z:-.6,label:'LIFT CLEAR',block:'lift'},
  {id:'PX14',s:779,z:.6,label:'SERVICE BR. ENTRY',block:'sv'},{id:'PX15',s:798.8,z:-.6,label:'SERVICE BR. SPEED',block:'sv'},{id:'PX16',s:marks.sv+half,z:.6,label:'SERVICE BR. STOP',block:'sv'}
 ]

@@ -36,7 +36,7 @@ const chassis=a=>[
 const places=a=>[
  ['FLOOR UP FRONT',s=>s.floor>.995&&!(a&&bad(s,'floor'))],['FLOOR UP REAR',s=>s.floor>.995],
  ['FLOOR AWAY FRONT',s=>s.floor<.005],['FLOOR AWAY REAR',s=>s.floor<.005],
- ['SAM ON TRAIN',s=>s.sam>.995],['SAM CLEAR',s=>s.sam<.005&&!(a&&bad(s,'samProx'))],
+ ['SAM UP',s=>s.sam>.995],['SAM DOWN',s=>s.sam<.005&&!(a&&bad(s,'samProx'))],
  ['TRACK AT RIDE',s=>s.tableStop===0],['TRACK AT STORAGE 1',s=>s.tableStop===1],['TRACK AT STORAGE 2',s=>s.tableStop===2],
  ['PIN 1 IN',s=>s.table.lock>.995&&!(a&&bad(s,'pin'))],['PIN 2 IN',s=>s.table.lock>.995]
 ]
@@ -82,7 +82,7 @@ export const racks=[
   ]),
   dq('FLOOR, SAM, TRAIN',[
    ['FLOOR UP',s=>working(s)&&s.floorCmd>s.floor],['FLOOR AWAY',s=>working(s)&&s.floorCmd<s.floor],
-   ['SAM GRIP',s=>working(s)&&(!!s.arrival||s.sequence?.stage==='up'||s.sequence?.stage==='pins')],['SAM UP',s=>working(s)&&s.sequence?.stage==='up'],['SAM DOWN',s=>working(s)&&s.arrival?.stage==='down'],
+   ['CHASSIS PINS',s=>working(s)&&(s.arrival?.stage==='unpin'||s.sequence?.stage==='pins')],['LOWER SAM',s=>working(s)&&s.sequence?.stage==='up'],['RAISE SAM',s=>working(s)&&s.arrival?.stage==='down'],
    ['TRACK TO RIDE',s=>s.table.moving&&s.transfer.ride],['TRACK TO STORAGE',s=>s.table.moving&&s.transfer.storage],['PINS OUT',s=>s.table.lock<.995],
    ...rows.map(r=>['UNLOCK ROW '+(r+1),s=>here(s,t=>!rowAll(t,r,x=>x.cmd>0))])
   ])

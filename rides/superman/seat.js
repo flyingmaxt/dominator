@@ -43,6 +43,9 @@ export function linkage(a){
  return {arm:turn,top:t,lug:g,link:Math.atan2(g[1]-t[1],g[0]-t[0]),ram:Math.atan2(rod[1]-ram.y,rod[0]-ram.x),reach:Math.hypot(rod[0]-ram.x,rod[1]-ram.y)}
 }
 export const linkLength=linkL,armTop=top0
+// The roller on the arm that runs in the station's channel (sam.js), from the
+// big pin with the seats down; z: across, in the channel.
+export const roller={x:.27,y:.22,z:1.625,r:.075}
 
 // ---- Seat space.
 export const RAKE=.2

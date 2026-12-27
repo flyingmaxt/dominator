@@ -16,9 +16,10 @@ export const speeches={
  weather:'Guests in line for Superman: the ride is on a weather hold and will not run until the storm has moved away.',
  phone:'Rider on the lift: put the phone away now, please, and hold on with both hands. Loose articles are not allowed on Superman.',
  belts:'Welcome to Superman. Sit all the way back, feet behind the pads, and pull your harness down. Hats, glasses, phones and loose shoes go down by the fence.',
+ unload:'Welcome back. Stay seated until the floor is all the way up and your harness has let go. Push it up, step off to your left, and take your things with you.',
  welcome:'Welcome to Superman. The floor will drop away and your seats will swing up behind you. Keep your head up, hold on, and enjoy the flight.'
 }
-const names={stay:'Stay seated',evac:'We will walk you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',phone:'Phone away, please',belts:'Harnesses and feet',welcome:'Send-off'}
+const names={stay:'Stay seated',evac:'We will walk you off',delay:'Delay, to the line',open:'Running again',weather:'Weather hold',phone:'Phone away, please',belts:'Harnesses and feet',welcome:'Send-off',unload:'Getting off'}
 const askFor={cabinetsOn:'Superman to Maintenance: switch the cabinets on for me, please.',cabinetsOff:'Superman to Maintenance: switch the cabinets off and lock out the main, please.',lift:'Superman to Maintenance: look along the lift while I run the chain, please.',bring:'Superman to Maintenance: bring the second train out of storage, please.',store:'Superman to Maintenance: put one train in storage, please.'}
 export function installDuty(s){
  Object.assign(s,{pa:null,paAt:-1e9,paCount:0,evac:null,evacuated:0,evacLog:[],pendingMajor:null,downtime:[],down:null,hourly:{},calls:0})
@@ -38,16 +39,17 @@ export const dutyMethods={
   if(!q.length)q.push('belts')
   return q.map(id=>({id,label:names[id]}))
  },
- announce(id=this.speechList[0].id){
+ // auto: a recording from the box beside the desk, not the microphone.
+ announce(id=this.speechList[0].id,auto=false){
   const text=speeches[id];if(!text)return false
-  this.pa={id,text,at:this.time};this.paCount++;this.event('pa')
-  if(this.opening)this.opening.pa=true
+  this.pa={id,text,at:this.time,auto};this.event('pa')
+  if(!auto){this.paCount++;if(this.opening)this.opening.pa=true}
   if(id==='stay'||id==='evac'){this.paAt=this.time;if(this.evac&&id==='evac')this.evac.told=true}
   if(id==='phone'&&this.filming)this.filming.told??=this.time
   if(id==='delay'){this.delayTold=true;if(this.leaveAt!=null)this.leaveAt+=25}
   if(id==='open')this.delayTold=false
   // Riders who hear it pull their harnesses down properly.
-  if(id==='belts'&&this.stationTrain&&!this.locked)for(const x of this.stationTrain.seats)if(x.p&&x.p.slack>.05)x.p.slack=.05
+  if(id==='belts'&&!auto&&this.stationTrain&&!this.locked)for(const x of this.stationTrain.seats)if(x.p&&x.p.slack>.05)x.p.slack=.05
   return true
  },
  // ---- The booth phone: only the calls that make sense now.

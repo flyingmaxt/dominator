@@ -168,7 +168,12 @@ export const dayMethods={
   if(q.done||this.field)return true
   ai.wait=1.1
   if(d.power){
-   if(st&&!this.closedUp){this.rowPress(null,!this.locked||st.seats.some(x=>x.cmd===0)?'latchHarness':'lockHarness');return true}
+   if(st&&!this.closedUp){
+    // A harness that is down, was told to lock and shows OPEN: called out, as
+    // in the day.
+    const open=this.openSeats.filter(k=>st.seats[k].h>.72),call=open.filter(k=>!st.seats[k].called);if(call.length)this.callSeats(call);if(open.length)return true
+    this.rowPress(null,!this.locked||st.seats.some(x=>x.cmd===0)?'latchHarness':'lockHarness');return true
+   }
    if(!this.stored||!this.tableHome){
     if(this.run){if(!this.stopping)this.press('rideStop');return true}
     if(!d.transferKey){this.turnKey('transferKey',true);return true}

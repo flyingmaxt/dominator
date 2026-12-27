@@ -16,7 +16,7 @@ import {loft,chaikin,pipe,crisp,place,mirrored} from '../../engine/shapes.js'
 import {paintwork} from '../hydra/paint.js'
 import {CARS,SEATS,seatZ,CAR} from './track.js'
 import {gauge,railR} from './steel.js'
-import {kit,pin,pinZ,hinge,swing,linkage,tiltPoint,ram,armTop,linkLength,rowKit,harnessKit,flapKit,flapHinge,flapOpen,seatMatrix,axle} from './seat.js'
+import {kit,pin,pinZ,hinge,swing,linkage,tiltPoint,ram,armTop,linkLength,rowKit,harnessKit,flapKit,flapHinge,flapOpen,seatMatrix,axle,roller} from './seat.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
@@ -90,8 +90,10 @@ function movers(){
  return {
   // The arm, about the big pin: wide at the top, down to the link.
   arm:pair(L=>{
-   L.add('silver',crisp(side([[-.32,.03],[-.29,.07],[-.05,.125],[.05,.115],[.085,.07],[.085,-.05],[.03,-.2],...arc(tx,ty,.045,.05*pi,-.95*pi,8),[-.24,-.3]],.042,pinZ,.005),34))
+   L.add('silver',crisp(side([[-.32,.03],[-.29,.07],[-.13,.17],[.1,.275],[.25,.29],[.32,.26],[.335,.2],[.29,.15],[.13,.09],[.085,-.05],[.03,-.2],...arc(tx,ty,.045,.05*pi,-.95*pi,8),[-.24,-.3]],.042,pinZ,.005),34))
    L.add('silver',crisp(side([[-.25,-.12],[-.13,-.12],[tx+.02,ty+.12],[tx-.03,ty+.12]],.075,pinZ,.004),34))
+   // Its horn carries the roller that runs in the station's channel.
+   L.add('steel',rod(.03,roller.z-pinZ,'z',roller.x,roller.y,(roller.z+pinZ)/2,16));L.add('steel',rod(.05,.03,'z',roller.x,roller.y,pinZ+.035,18));L.add('zinc',rod(roller.r,.055,'z',roller.x,roller.y,roller.z,26));L.add('steel',rod(.034,.064,'z',roller.x,roller.y,roller.z,16))
    L.add('steel',rod(.078,.022,'z',0,0,pinZ+.033,26));for(let i=0;i<4;i++)L.add('bolt',rod(.013,.014,'z',.03*Math.cos(i*pi/2+.4),.03*Math.sin(i*pi/2+.4),pinZ+.048,8))
    L.add('steel',rod(.03,.075,'z',...ram.on,pinZ,16));L.add('bolt',rod(.017,.09,'z',...ram.on,pinZ,6));L.add('steel',rod(.034,.012,'z',tx,ty,pinZ+.045,18));L.add('bolt',rod(.018,.02,'z',tx,ty,pinZ+.055,6))
   }),

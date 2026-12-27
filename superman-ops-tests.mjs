@@ -190,7 +190,7 @@ block(4,'the control cabinet: every point moves, and the controllers agree',asyn
  const s=newShift({role:'staff',hour:12,crowd:1.2,...calm}),seen=new Map();let n=0
  run(s,900,s=>{if(n++%4)return;io.readIO(s).forEach((r,i)=>r.forEach((m,j)=>m?.forEach((on,k)=>{assert.equal(typeof on,'boolean',io.racks[i].slots[j].name+k);const id=i+'.'+j+'.'+k,q=seen.get(id)??[0,0];q[+on]++;seen.set(id,q)})));assert.equal(io.disagreements(s).length,0);for(const r of io.relays)assert.equal(typeof (r.out??r.in)(s),'boolean')})
  for(const name of ['BLOCK SWITCHES','TRAIN HARNESSES','TRAIN CHASSIS','BRAKES','CONSOLE ROWS','BRAKES, GATES, LIFT','FLOOR, SAM, TRAIN'])for(const [i,r] of io.racks.entries())r.slots.forEach((m,j)=>{if(m.name===name)m.points.forEach((p,k)=>{const q=seen.get([i,j,k].join('.'));if(p[1]&&!/^PV|PINS OUT|^TRACK TO|^CHAIN|^MOTOR/.test(p[0]))assert(q[0]&&q[1],m.name+' '+p[0]+' never changes')})})
- for(const [kind,tag] of [['block',/^PX/],['clamp',/^BR|CLOSED/],['floor',/FLOOR UP/],['pin',/PIN 1/],['samProx',/SAM CLEAR/]]){
+ for(const [kind,tag] of [['block',/^PX/],['clamp',/^BR|CLOSED/],['floor',/FLOOR UP/],['pin',/PIN 1/],['samProx',/SAM DOWN/]]){
   const q=parked();assert(q.breakdown(kind),kind);let hit=false
   run(q,20,q=>{const d=io.disagreements(q);if(d.length){assert(d.every(x=>tag.test(x.tag)),kind+': '+d[0].tag);hit=true}return hit})
  }
@@ -233,6 +233,18 @@ block(4,'hands all over the desk: whatever is pressed, no train moves with a sea
    return !!bad
   });assert(!bad,bad+' at '+s.time.toFixed(1)+' '+s.history.slice(0,6).map(h=>h.message))
  }
+})
+block(1,'the screen: every page in every state, whole words, letters it has; the login key; pins and speakers',async()=>{
+ // A drawing surface that takes everything.
+ const surface=()=>new Proxy(function(){},{get:(o,k)=>k===Symbol.toPrimitive?()=>1:k==='width'?6:surface(),apply:()=>surface(),set:()=>true})
+ globalThis.document??={createElement:()=>({getContext:()=>surface(),width:0,height:0})}
+ const {drawHMI,pages}=await import('./rides/superman/hmi.js'),{faults}=await import('./rides/hydra/terminal.js'),{message}=await import('./rides/superman/hmi.js')
+ const show=s=>{for(const p of pages)drawHMI(surface(),1280,960,s,p,{logOffset:0});assert(!faults.letters.size&&!faults.cut.size,[...faults.letters].join('')+' '+[...faults.cut].join(' | '))}
+ const s=newShift({role:'staff',hour:13,...calm});show(s);run(s,60);show(s);assert(run(s,600,s=>s.sequence));show(s);run(s,700);show(s);assert(s.runTimes.length||s.sent,'record');assert(s.hourlyDispatch>2)
+ for(const f of ['prox','comm','flapProx','pinProx']){if(!s.breakdown(f))continue;run(s,40);show(s)}
+ const q=parked();assert(!q.hmi('login'),'needs ENABLE');q.press('pvEnable');assert(q.hmi('login'));assert(q.loggedOut);show(q);assert(!q.hmi('login'));run(q,30);assert(!q.loggedOut)
+ assert(q.press('queueSpeakers'));assert.equal(typeof q.speakers.queueSpeakers,'boolean')
+ void message
 })
 for(const [n,name,f] of blocks){
  if(part&&n!==part)continue

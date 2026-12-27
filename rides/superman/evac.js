@@ -33,9 +33,9 @@ import {points} from './lockout.js'
 export {footAt}
 
 // The hooks with the crank and the two release keys, on the booth's rear wall
-// between its door and the desk. turn: which way they look; spot: where
+// between its door and the desk, under the window toward the platform. turn: which way they look; spot: where
 // somebody stands to take them down.
-export const kit={at:{x:station.booth.x0+.07,y:P+1.25,z:-3.2},turn:Math.PI/2,spot:{x:station.booth.x0+.52,z:-3.24},face:-Math.PI/2}
+export const kit={at:{x:station.booth.x0+.084,y:P+.5,z:-3.2},turn:Math.PI/2,spot:{x:station.booth.x0+.52,z:-3.24},face:-Math.PI/2}
 export const crankHold=2.2,raiseHold=3.4       // seconds of cranking a chassis free, and back up
 export const swingTime=2.6                     // seats down by their own weight, damped
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
