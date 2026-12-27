@@ -110,7 +110,8 @@ for(const e of [...clamps,...tyreSets,...sensors]){e.s??=sAt(e.x);e.x??=frame(e.
 export const carS=s=>Array.from({length:CARS},(_,r)=>s+rowOffset(r))
 // ---- The walkways under the track, measured: their floor below the rails'
 // middle and half their width. Beside the lift the stairs, on a rider's left.
-export const walks={brake:{y:-2.87,w:1.95},transfer:{y:4.09,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.2)],front:[sAt(11.4),88]}
+// beside: how far it reaches toward the storage shed, along its wall.
+export const walks={brake:{y:-2.87,w:1.95},beside:.95,transfer:{y:4.09,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.2)],front:[sAt(11.4),88]}
 export const liftWalk={z0:-3,z1:-1.8,y:-2.95,beam:[1.95,2.35]}
 export const brakePortals=[788,799,812.8,L-.1,13,21.5]
 // Speeds in m/s. Chain: measured. The train rolls through the service brake
