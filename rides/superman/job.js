@@ -16,14 +16,14 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  function open(kind){
   if(!op())return
   if(kind==='pa'&&!atDesk())return note('The microphone is at the panel in the booth.')
-  if(menu===kind)return choose(0)
+  if(menu===kind)return kind==='trains'?close():choose(0)
   menu=kind;menuKey='';paint()
  }
  function close(){menu=null;menuKey='';id('choices').hidden=true}
- const entries=()=>menu==='pa'?getSim().speechList:menu==='phone'?getSim().phoneList:[]
+ const entries=()=>menu==='pa'?getSim().speechList:menu==='phone'?getSim().phoneList:menu==='trains'?getSim().trainList:[]
  function choose(i){
   const s=getSim(),q=entries()[i],was=menu;if(!q)return close()
-  if(was==='pa'){s.announce(q.id);speak(s)}else s.phone(q.id)
+  if(was==='pa'){s.announce(q.id);speak(s)}else if(was==='trains'){const why=s.orderTrain(q.id);if(why)note(why,4200)}else s.phone(q.id)
   close()
  }
  // A digit picks from an open menu. True when it did.
@@ -34,7 +34,8 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s.pa.text);u.rate=.98;u.pitch=.95;u.volume=volume();speechSynthesis.speak(u)
  }
  id('speak').onchange=e=>{voice=e.target.checked;if(!voice&&'speechSynthesis' in window)speechSynthesis.cancel()}
- id('paOpen').onclick=()=>open('pa');id('phoneOpen').onclick=()=>open('phone')
+ id('paOpen').onclick=()=>open('pa');id('phoneOpen').onclick=()=>open('phone');id('trainsOpen').onclick=()=>open('trains')
+ id('handsOpen').onclick=()=>getSim().showHands()
  // ---- The crank and the release keys: F, or the button.
  const near=()=>{const s=getSim(),k=by();return k!==-1&&k!=null?s.packNear(k):null}
  function use(on){
@@ -233,11 +234,13 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(menu){
    const q=entries(),k=menu+q.map(e=>e.id+e.label).join()
    if(k!==menuKey){menuKey=k;const box=id('choices');box.hidden=false
-    const head=document.createElement('span');head.textContent=menu==='pa'?'Microphone':q.length?'Phone':'Nobody to call right now.';box.replaceChildren(head,...q.map((e,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+e.label;b.onclick=()=>choose(i);return b}))}
+    const head=document.createElement('span');head.textContent=menu==='pa'?'Microphone':menu==='trains'?'Trains running: '+s.inService.length:q.length?'Phone':'Nobody to call right now.';box.replaceChildren(head,...q.map((e,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+e.label;b.onclick=()=>choose(i);return b}))}
    if(!q.length&&menu==='phone'&&!emptyAt)emptyAt=performance.now()+2200
    if(emptyAt&&(q.length||performance.now()>emptyAt)){emptyAt=0;if(!q.length)close()}
   }
   id('paOpen').classList.toggle('lit',o&&atDesk()&&(!!s.evac&&!s.evac.told||s.toCall.length>0||s.filming&&s.filming.told==null||s.trains.some(t=>t.stuckAt!=null&&s.time-Math.max(t.stuckAt,s.paAt,t.talkedAt??0)>25)))
+  id('trainsOpen').classList.toggle('lit',o&&!!s.wish&&s.time-s.wish.at<120)
+  {const c=s.passage,h=id('handsOpen'),t=(s.handsOff.on?'Hands back':'Hands off')+' · Q';h.hidden=!o||!c&&!s.handsOff.on;h.classList.toggle('lit',!!c&&(c.phase==='ask'&&!s.handsOff.on||c.phase==='over'&&s.handsOff.on));if(h.textContent!==t)h.textContent=t}
   id('phoneOpen').classList.toggle('lit',o&&s.phoneList.some(q=>q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evac?.out>=s.evac?.n||q.id==='evac'&&s.activeFaults.some(f=>f.verdict)))
   // What F does right here.
   const q=lockFirst()&&locking()||near()||nextCabinet(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
@@ -258,7 +261,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  function report(){
   releaseInputs()
   const s=getSim(),r=s.shiftReport,box=id('reportBody'),el=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d}
-  const facts=[['Riders',r.riders],['Riders per hour',r.time>240?r.perHour:'—'],['Trains sent',r.dispatches],['Dispatch interval',r.interval?mmss(r.interval):'—'],['Up time',Math.round(r.up*100)+'%'],['Average wait',r.wait?Math.round(r.wait/60)+' min':'—'],['Phone calls',r.calls],['Announcements',r.pa]]
+  const facts=[['Riders',r.riders],['Riders per hour',r.time>240?r.perHour:'—'],['Trains sent',r.dispatches],['Dispatch interval',r.interval?mmss(r.interval):'—'],['Up time',Math.round(r.up*100)+'%'],['Average wait',r.wait?Math.round(r.wait/60)+' min':'—'],['Phone calls',r.calls],['Announcements',r.pa],['Trains running',s.trainNote]]
   const grid=el('div','facts');for(const [k,x] of facts){const d=el('div','',k);d.append(el('b','',x));grid.append(d)}
   const rows=(title,list,none)=>{const h=el('h3','',title),d=el('div','rows');for(const [a,b] of list.length?list:[[none,'']]){const q=el('div','',a);q.append(el('b','',b));d.append(q)}return [h,d]}
   const hour=h=>(h+11)%12+1+(h%24<12?' am':' pm')
@@ -267,6 +270,8 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
    ...rows('Downtime',r.down.map(d=>[clockAt(s,d.at)+' · '+d.why,mmss(d.to-d.at)]),'None'),
    ...rows('Evacuations',r.evacuations.map(q=>[clockAt(s,q.at)+' · '+(q.site==='lift'?'Lift':'Safety brake'),q.n+' riders · '+mmss(q.seconds)]),'None'),
    ...rows('Guests',[['Turned away or taken off',String(r.removed)],['Items by the fence or handed in',String(r.found)]]),
+   ...rows('What held up a waiting train',s.holdupList.map(q=>[q.text+(q.n>1?' · '+q.n+' times':''),mmss(q.secs)]),'Nothing'),
+   ...s.trainLog.length?rows('Trains on and off',s.trainLog.map(q=>[q.text,clockAt(s,q.at)])):[],
    ...rows('Notes on the shift',r.conduct.slice(0,8).map(c=>[c.text,clockAt(s,c.at)]),'Nothing to note'))
   id('report').showModal()
  }

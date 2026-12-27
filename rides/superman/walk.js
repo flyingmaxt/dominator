@@ -14,6 +14,7 @@ import {CARS,CAR,rowX,P,RAIL,carS,wrap,carBox,girth,at,ground} from './track.js'
 import {stairs,onStairs} from './stairs.js'
 import {onWay,footAt,rear,rearY,rearSide,underTrack} from './footway.js'
 import {room} from './power.js'
+import {middle} from './cross.js'
 const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (in the booth), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER on, or for the box at the lift, with the ride stopped in MANUAL.'
 const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 const away='Stay clear of the track while a train is moving.'
@@ -37,7 +38,8 @@ export function areas(s,{who}={}){
   {...box(2.5,8.1,8,10.8),in:(x,z)=>onStairs(out,x,z)!=null,y:(x,z)=>onStairs(out,x,z)},
   // Along the train, and across on the floor between its cars.
   ...[1,-1].map(k=>box(-8.9,11.2,k>0?1.4:-1.98,k>0?1.98:-1.4,{no:near})),
-  ...Array.from({length:CARS},(_,i)=>box(rowX(i)+carBox.front+girth,rowX(i)+CAR+carBox.back-girth,-1.6,1.6,{no:between})),
+  // Its middle, over the track, only by hand signal (cross.js).
+  ...Array.from({length:CARS},(_,i)=>i).flatMap(i=>[[-1.6,-middle+.05],[middle-.05,1.6],[-middle,middle]].map(([a,b],n)=>box(rowX(i)+carBox.front+girth,rowX(i)+CAR+carBox.back-girth,a,b,{no:between??(n===2?s.crossNo?.(who,i)??null:null)}))),
   // Off the front onto the walkway under the track and up beside the lift; off
   // the back to the transfer track and the safety brake.
   ...[1,-1].map(k=>box(10.9,12,k>0?1.74:-1.98,k>0?1.98:-1.74,{no,y:x=>x<=station.front?P:footAt(x,0)})),

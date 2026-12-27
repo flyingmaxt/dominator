@@ -511,7 +511,7 @@ export function castFor(ride,{world,cam,post,panel}){
    for(const p of s.line?.fast||[]){const q=s.line.fastSpot(p.d);place(p,q.x,levelAt(q.x,q.z),q.z,q.heading)}
    for(const lane of s.lanes)for(const p of lane)place(p,p.x,P,p.z,p.heading??0,s.leaning?.w===p?{lean:.5*smooth((s.time-s.leaning.at)/.7)*(s.leaning.back?1-smooth((s.time-s.leaning.back)/.6):1),arms:{L:{hand:V(.2,1.02,.42),fdir:V(-.3,-.2,1),palm:V(0,-1,0),fingers:'grip'},R:{hand:V(-.16,1.2,.75),fdir:V(0,.05,1),palm:V(.4,-1,0),fingers:'open'}}}:undefined)
    for(const p of s.walkers)if(p.state==='evac')evacuee(p,t);else if(p.openingBelt!=null)place(p,p.x,levelAt(p.x,p.z),p.z,ride.rowHeading(p),{lean:.38,nod:.3,arms:{L:{hand:V(.09,.93,.42),fdir:V(-.5,-.4,.8),palm:V(-.7,-.3,-.2),fingers:'grip'},R:{hand:V(-.07,.94,.43),fdir:V(.5,-.4,.8),palm:V(.7,-.3,-.2),fingers:'grip'}}})
-   else place(p,p.x,levelAt(p.x,p.z),p.z,p.heading??0,{gesture:p.filming?['','phone']:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
+   else place(p,p.x,levelAt(p.x,p.z,p.y),p.z,p.heading??0,{gesture:p.filming?['','phone']:p.rode&&cheers[Math.floor(noise(p.id,Math.floor(t/5))*8)]||undefined,rode:p.rode&&p.state==='leave'?p:null})
    for(const [k,f] of pool)if(!f.used){f.root.visible=false;pool.delete(k);freeFigs.push(f)}
    stick.visible=false;pack.on=tool.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})

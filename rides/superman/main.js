@@ -46,7 +46,7 @@ function startShift(job,over={}){
  if(careerMode?.active&&!over.career)careerMode.leave()
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
  sim=newShift({role:job==='staff'?'staff':job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
-  attendants:over.career?2:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},practice:over.career?null:over.practice??(pick('practice')||null),
+  trains:over.career?2:Number(pick('trains')),attendants:over.career?2:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},practice:over.career?null:over.practice??(pick('practice')||null),
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
  afterRole()
  roles.close();sound.start()
@@ -213,6 +213,7 @@ function down(c){
  if(blocked())return
  if(!atDesk())return note('You are away from the desk. Walk back, or press G.')
  const s=sim
+ if(s.handsOff.on&&role==='operator')s.showHands(false,['estop','rideStop'].includes(c.id))
  if(c.kind==='page'){ui.page=c.page;ui.logOffset=0;return}
  if(c.kind==='menu'){const q=stepMenu(ui.menu,c);if(q.page)ui.page=q.page;else ui.menu=q.menu;return}
  if(c.kind==='scroll'){ui.logOffset=Math.max(0,Math.min(Math.ceil(s.history.length/15)-1,ui.logOffset+c.step));return}
@@ -276,6 +277,8 @@ addEventListener('keydown',e=>{
   // The microphone and the phone; a digit picks from an open menu.
   if(k==='P'){job.open('pa');return}
   if(k==='Y'&&!walls[atPanel()]?.ops.some(c=>c.key==='Y')){job.open('phone');return}
+  if(k==='/'){e.preventDefault();job.open('trains');return}
+  if(k==='Q'&&atDesk()&&(sim.passage||sim.handsOff.on)){sim.showHands();return}
   if(job.digit(k))return
   if(job.menu&&e.key==='Escape'){job.close();return}
   if(k==='G'){goDesk();return}
@@ -291,6 +294,7 @@ addEventListener('keydown',e=>{
   if(k==='O'){sim.signal('open');return}
   if(k==='C'){sim.signal('fist');return}
   if(k==='T'){turnAway();return}
+  if(k==='J'){askCross();return}
   if(k==='B'){goPost();return}
  }
  if(k==='V'){const m=views[(views.indexOf(v.mode)+(e.shiftKey?views.length-1:1))%views.length];v.setMode(m);syncViews();return}
@@ -341,6 +345,11 @@ function act(hit){
 }
 const myPanel=()=>me().panel
 function goPost(){const c=me(),h=c&&station.panels[c.panel];if(c){pending=null;sim.walk(c,h.spot.x,h.spot.z,h.watch)}}
+// Across the track: ask the booth for its hands, or let it be.
+function askCross(){
+ if(sim.askCross())return
+ note(sim.passage?'Somebody is crossing already: one at a time.':!sim.stands?'There is a pit under the floor: cross only between the cars of a parked train, with the floor up.':'Finish what your hands are at and stand between two cars, then ask.')
+}
 function turnAway(){
  const q=sim.measuring,w=q&&sim.lanes[q.r]?.find(g=>g.id===q.id)
  if(!w)return note('Hold the height stick to a guest at a gate first: click them.')
@@ -423,6 +432,7 @@ function configureRole(){
 }
 id('post').onclick=goPost
 id('clear').onclick=()=>sim.signal('clear')
+id('crossSig').onclick=askCross
 id('stopSig').onclick=()=>sim.signal('stop')
 id('openSig').onclick=()=>sim.signal('open')
 id('fistSig').onclick=()=>sim.signal('fist')
@@ -438,6 +448,7 @@ function paintAttendant(){
  ;[...id('attSeats').children].forEach((b,n)=>{const k=mine[n],x=st?.seats[k],todo=x&&seatJob(k)!=='check';b.className=todo?'open':c.checked.has(k)?'done':pending?.k===k?'current':'';b.disabled=!st||!s.locked&&!todo;b.dataset.empty=x&&!x.p?'1':''})
  id('seatTitle').textContent='Your seats · '+mine.filter(k=>c.checked.has(k)).length+' / '+mine.length+' checked'
  for(const [b,k] of [['clear','clear'],['stopSig','stop'],['openSig','open'],['fistSig','fist']])id(b).classList.toggle('lit',c.signal===k)
+ {const b=id('crossSig'),q=sim.passage,u=q?.mine?'Let it be · J':'Cross the track · J';b.classList.toggle('lit',!!q?.mine);b.disabled=!q?.mine&&!sim.mayAsk;if(b.textContent!==u)b.textContent=u}
  id('turnAway').hidden=!s.measuring||!s.lanes[s.measuring.r]?.some(g=>g.id===s.measuring.id)
 }
 
@@ -455,6 +466,35 @@ const phaseText={depart:'leaving the station',entry:'on its way to the lift',lif
 const toLoad=(s,st)=>s.panels.backLoad.airGates||st.seats.some(x=>x.p?.state==='riding')||s.walkers.some(w=>w.state==='leave'&&w.z>-2.4)
 const rowsText=l=>(l.length>1?'rows ':'row ')+l.map(r=>r+1).join(', ')
 const seatsOf=(st,r)=>st.seats.slice(r*SEATS,r*SEATS+SEATS)
+// Somebody at the edge who wants to cross: [title, hint], or null.
+function crossHint(s,op){
+ const c=s.passage,h=s.handsOff.on;if(!c)return op&&h?['Hands off the panel','Nobody is crossing. Hands back on it: Q.']:null
+ if(c.mine)return c.phase==='ask'?['Asking to cross','Your arm points across the track. Wait on this side until the operator shows both hands off the panel. J: let it be.']:c.phase==='clear'?['Both hands are off the panel','Cross now, straight over between the cars (W). The operator keeps the hands up until you are on the other side.']:['Crossing the track','Straight over, do not stop in the middle.']
+ if(!op||c.phase==='walk')return null
+ const who='The '+(s.crews[c.by].side?'exit':'load')+' attendant',to=c.side?'exit':'load'
+ if(c.phase==='ask')return h?['Hands off the panel',who+' sees them and crosses. Keep them up until they are over.']:[who+' wants to cross','They stand at row '+(c.r+1)+' with an arm out across the track. The train is parked and the floor is up: show both hands off the panel (Q).']
+ if(c.phase==='go')return ['Somebody is on the track',who+' crosses to the '+to+' side. Touch nothing.']
+ return h?['They are over','Hands back on the panel: Q.']:null
+}
+// A train that comes off or on during the day: {title, hint} instead of what
+// stands there, {more} after it, or null.
+function trainsHint(s,op){
+ if(!s.opened||s.closed||s.shutdown||s.evac||s.estopIn||s.latched||s.activeFaults.length)return null
+ const off=s.comingOff,on=off?null:s.goingOn,t=off??on,d=s.desk,st=s.stationTrain,busy=s.field&&['store','bring'].includes(s.field.kind)
+ if(!t){const test=s.trains.find(t=>t.duty==='test');return test?{more:'Train '+(test.id+1)+' goes round empty once, then the crew loads it.'}:null}
+ const N='Train '+(t.id+1),sits=t.seats.some(x=>x.p),title=N+(off?' comes off':' comes on')
+ if(!op)return {more:off?t.lastLoad?N+' comes off after this ride.':N+' comes off: nobody loads it.':N+' comes on.'}
+ if(d.mode==='transfer')return busy?{title,hint:'Maintenance is at the transfer panel. They call when the track is home and locked.'}:{more:off?N+' belongs into storage.':N+' comes out of storage.'}
+ if(off){
+  if(t.phase==='station')return {more:t.lastLoad?N+' comes off: this ride still goes, then nobody gets on.':sits?N+' comes off: its riders get off, nobody gets on.':N+' is not loaded any more: latch it, lock it and dispatch it empty, once round to the safety brake.'}
+  if(sits||t.phase==='advance')return {more:N+' comes off: '+(sits?'its riders get off first, then it goes round empty.':'the station was free, so it comes in. Send it round empty once more.')}
+  if(!s.atTable(t))return {more:N+' is out empty. Keep the other train in the station until it hangs in the safety brake.'}
+  if(!st)return null
+  return {title,hint:s.run?s.stopping?'The ride is stopping.':'It hangs empty in the safety brake, one jog from the transfer track: RIDE STOP (X).':busy?'Maintenance is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRAIN FORWARD (C), TRACK TO STORAGE (Y), TRAIN REVERSE (Z), and the track home (Q). Or have maintenance do it: phone (Y).'}
+ }
+ if(s.run)return s.stopping?{title,hint:'The ride is stopping.'}:!st||st.v||s.sequence||s.arrival||st.seats.some(x=>x.p?.state==='riding')?{more:N+' comes on: RIDE STOP (X) once the other train stands in the station and its riders are off.'}:{title,hint:'The other train stands in the station: RIDE STOP (X), then '+N.toLowerCase()+' comes out of storage.'}
+ return {title,hint:busy?'Maintenance is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRACK TO STORAGE (Y) to the train, TRAIN FORWARD (C), then the track home (Q). Or have maintenance do it: phone (Y).'}
+}
 // What to do next in TRANSFER.
 function transferHint(s,op){
  const q=s.transfer,b=s.table,w=s.onTransfer,st=s.stationTrain,wait=s.trains.find(t=>t.phase==='sfHold'),lane=s.tableStored
@@ -540,6 +580,8 @@ function loadText(s,st,title,hint){
  const dirty=mine.find(k=>st.seats[k].dirty&&!st.seats[k].p&&!busy(k))
  if(dirty!=null)return [seatName(dirty)+' needs cleaning','Keep the queue gates shut and clean the seat (F).']
  if(!s.locked&&s.testing&&!st.seats.some(x=>x.p))return ['Empty test train · '+s.testCycles+' to go','Nobody boards yet: keep the queue gates shut. Once the booth latches the harnesses, check your seats as always.']
+ const held=s.gateHeld
+ if(!s.locked&&held&&!c.side&&c.rows.includes(held.r)&&c.action?.kind!=='talk')return ['Guest at the row '+(held.r+1)+' gate','They '+guestIssues[held.w.issue.kind].see.replace(/^is /,'are ').replace(/^wants /,'want ').replace(/ lets /,' let ').replace(/^does not /,'do not ').replace(/^comes /,'come ')+'. Click them to sort it out.']
  if(!s.locked){
   const riding=st.seats.some(x=>x.p?.state==='riding')||s.walkers.some(w=>w.state==='leave'&&w.z>-2.4),toBoard=s.lanes.some((l,r)=>l.length&&s.seatsFree(st,r))
   if(!s.run&&!toLoad(s,st))return ['Ride stopped','The booth is not latching yet. Keep the queue gates shut and let your guests know.']
@@ -561,7 +603,7 @@ function loadText(s,st,title,hint){
  if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?'Keep holding: the floor drops and the seats swing up. Letting go stops the dispatch.':s.allEnabled?'Keep holding. The booth has its flashing ADVANCE DISPATCH.':'Keep holding. Every ENABLE has to be held; still waiting on '+waitingOn(s)+'.']
  return [title,hint]
 }
-const doing={check:'Pulling on the harness and looking at the flaps.',pull:'Pulling up on the harness.',clean:'Cleaning the seat.',measure:'Height stick.',panel:{airGates:'Turning the QUEUE GATES switch.',enable:'Pressing ENABLE.',estop:'Hitting the E-stop.'}}
+const doing={check:'Pulling on the harness and looking at the flaps.',pull:'Pulling up on the harness.',clean:'Cleaning the seat.',talk:'Talking to the guest.',measure:'Height stick.',panel:{airGates:'Turning the QUEUE GATES switch.',enable:'Pressing ENABLE.',estop:'Hitting the E-stop.'}}
 function status(s){
  id('clock').textContent=clock(s)
  id('cycles').textContent=s.cycles;id('riders').textContent=s.riders
@@ -608,7 +650,8 @@ function status(s){
   if(c.action)hint=c.action.kind==='panel'?doing.panel[c.action.button]:doing[c.action.kind]??hint
  }
  // Riders stranded or being walked off comes before everything else.
- const lead=job.guide();if(lead)[title,hint]=lead
+ const lead=job.guide()??(s.estopIn||s.latched?null:crossHint(s,op)),swap=lead?null:trainsHint(s,op);if(lead)[title,hint]=lead
+ if(swap?.title)[title,hint]=[swap.title,swap.hint];else if(swap?.more)hint=(hint?hint+' ':'')+swap.more
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
  if(op&&!atDesk()&&performance.now()>=noteUntil&&(!lead&&s.run&&!s.shutdown&&!/back to the desk/i.test(hint)||needsDesk(hint)))hint='Away from the desk (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText

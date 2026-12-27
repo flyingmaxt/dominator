@@ -72,6 +72,8 @@ export const dutyMethods={
  get dayCalls(){
   const q=[],o=this.opened?null:this.opening,z=this.shutdown?.done?null:this.shutdown,c=z&&Object.fromEntries(this.closingList.map(k=>[k.id,k.done]))
   if(o?.signed)q.push(['ready','Ready for guests'])
+  // A train that is changed during the day, once the ride stands for it.
+  if(this.changing&&!this.run&&!this.field&&this.tableTask)q.push(this.tableTask==='off'?['do:store','Maintenance: put train '+(this.comingOff.id+1)+' away']:['do:bring','Maintenance: bring train '+(this.goingOn.id+1)+' on'])
   if(this.readyToClose)q.push(['closed','Ride closed for the night'])
   if(this.field&&this.field.kind!=='lockOff')q.push(['mine','Maintenance: leave it to me'])
   else if(!this.field){
@@ -90,8 +92,9 @@ export const dutyMethods={
   if(id==='evac')return this.askEvac()
   if(id==='down'){
    this.down.told=this.reportedDown=this.tech=true
-   radio(this,'Booth','Superman to Park Ops: we are down. '+(this.down.why?this.down.why.toLowerCase()+'.':''))
-   radio(this,'Park Ops','Superman, you are marked down. Let your line know and call me when you reopen.');return true
+   const change=/^Train \d comes o/.test(this.down.why??'')
+   radio(this,'Booth',change?'Superman to Park Ops: we are down for a few minutes, t'+this.down.why.slice(1)+'.':'Superman to Park Ops: we are down. '+(this.down.why?this.down.why.toLowerCase()+'.':''))
+   radio(this,'Park Ops',change?'Superman, thank you. Call me when you run again.':'Superman, you are marked down. Let your line know and call me when you reopen.');return true
   }
   if(id==='up'){this.reportedDown=this.tech=false;radio(this,'Booth','Superman to Park Ops: we are open again.');radio(this,'Park Ops','Superman open, thank you.');return true}
   if(id==='ready')return this.openRide()
@@ -109,7 +112,7 @@ export const dutyMethods={
   // Down: stopped by anything but the start of the shift.
   if(this.run&&!this.wasUp)this.wasUp=true
   // Trying the E-stops before opening is not a breakdown.
-  if(!this.run&&this.wasUp&&!this.down&&!this.closed&&!(!this.opened&&!this.activeFaults.length))this.down={at:this.time,why:this.activeFaults[0]?.text||this.history.find(h=>/^RIDE STOPPED|E-STOP PRESSED|CONTROL POWER OFF|LOCKOUT SWITCH OFF/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
+  if(!this.run&&this.wasUp&&!this.down&&!this.closed&&!(!this.opened&&!this.activeFaults.length))this.down={at:this.time,why:this.activeFaults[0]?.text||this.changeWhy||this.history.find(h=>/^RIDE STOPPED|E-STOP PRESSED|CONTROL POWER OFF|LOCKOUT SWITCH OFF/.test(h.message)&&this.time-h.at<3)?.message.replace(/^RIDE STOPPED · /,'')||'RIDE STOP'}
   if(this.run&&this.down){this.downtime.push({...this.down,to:this.time});this.down=null}
   // The simulated operator keeps Park Ops and the line informed.
   if(this.role!=='operator'){

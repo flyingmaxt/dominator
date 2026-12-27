@@ -22,7 +22,7 @@ export function installDay(s){s.opening=null;s.shutdown=null}
 // dark: from the cabinets up. Otherwise the ride is already powered and both
 // trains are on, and only the crew's own checks are left.
 export function startOpening(s,dark){
- s.testCycles=emptyTrains;s.opening={full:dark}
+ s.testCycles=emptyTrains/2*s.inService.length;s.opening={full:dark}
  if(dark){lieDark(s);lieLocked(s)}
 }
 const home=t=>t.phase==='station'||t.phase==='sfHold'||t.phase==='tableHold'||t.phase==='storage'
@@ -47,12 +47,12 @@ export const dayMethods={
     ['desk','PANEL key in and on ENABLE, E-stop reset, messages acknowledged'],
     ['brakes','Brake test: every brake open and shut'],
     ['lift','Lift: chain run empty in MANUAL while maintenance looks along it'],
-    ['train','Train 2 out of storage, transfer track locked']]:[],
+    ['train',this.inService.length>1?'Train 2 out of storage, transfer track locked':'One train today: the other one stays in storage, transfer track locked']]:[],
    ['estops','Every E-stop'+(stops.length?' · left: '+stops.join(', '):'')],
    ['pa','Microphone'],
    ['floor','Floor and seats, up and down again'],
    ['gates','Queue gates open and shut'],
-   ['locks','Harnesses and flaps: all 32, on both trains'],
+   ['locks','Harnesses and flaps: all 32'+(this.inService.length>1?', on both trains':'')],
    ['cycles','Empty trains'+(this.testCycles?' · '+this.testCycles+' to go':o.cycles?'':' · waiting for the last one')],
    ['ready','Park Ops opens the ride']
   ].map(([id,text])=>({id,text,done:!!o[id]}))
@@ -69,7 +69,7 @@ export const dayMethods={
    if(this.brakeTestAt!=null)o.brakes=true
    if(this.chainAlone)o.chain=(o.chain??0)+this.stepDt
    if(o.chain>=chainLook)o.lift=true
-   if(this.tableHome&&!this.trains.some(t=>t.phase==='storage'||t.phase==='shunt'))o.train=true
+   if(this.tableHome&&this.trains.every(t=>t.phase!=='shunt'&&(t.duty==='off')===(t.phase==='storage')))o.train=true
   }
   if(this.desk.estop)o.seen.desk=true;if(this.transfer.estop)o.seen.transfer=true;if(this.localEstop)o.seen[this.localEstop]=true
   for(const k of panelIds)if(this.panels[k].estop)o.seen[k]=true
@@ -79,7 +79,7 @@ export const dayMethods={
   if(this.floor>.995){o.up=true;if(o.dropped)o.floor=true}
   if(this.panels.backLoad.airGates)o.gatesUp=true;else if(o.gatesUp)o.gates=true
   if(st&&!st.v){if(!this.locked)o.verified[st.id]??='open';else if(o.verified[st.id]==='open'&&st.seats.every(x=>proven(x)&&x.checked))o.verified[st.id]='done'}
-  if(this.trains.every(t=>o.verified[t.id]==='done'))o.locks=true
+  if(this.inService.every(t=>o.verified[t.id]==='done'))o.locks=true
   if(!this.testCycles&&this.trains.every(home)&&!this.sequence)o.cycles=true
   if(!o.signed&&this.openingList.every(k=>k.done||k.id==='ready')){
    o.signed=true
@@ -88,7 +88,7 @@ export const dayMethods={
  },
  openRide(){
   const o=this.opening;if(!o?.signed||o.done)return false
-  radio(this,'Booth','Superman to Park Ops: opening checks complete, '+emptyTrains+' empty trains, maintenance has signed. Ready for guests.')
+  radio(this,'Booth','Superman to Park Ops: opening checks complete, '+this.dispatches+' empty trains, maintenance has signed. Ready for guests.')
   radio(this,'Park Ops','Good morning, Superman. You are open. Have a good day.')
   o.ready=o.done=true;this.openedAt=this.time;this.record('OPEN FOR GUESTS');return true
  },

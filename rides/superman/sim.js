@@ -31,6 +31,9 @@ import {P,L,marks,zones,blocks,carS,carHalf,wrap,speeds,slope,drag,g,chainEnd,CA
 import {installPlatform,platformMethods,station,panelIds,rowOf,callName} from './platform.js'
 import {installEquipment,equipmentMethods,fieldPanels} from './equipment.js'
 import {guestMethods,emptyStop,proven,rowLimit} from './guests.js'
+import {installDelays,delayMethods} from './delays.js'
+import {installTrains,trainMethods} from './trains.js'
+import {installCross,crossMethods} from './cross.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
 import {evacMethods} from './evac.js'
@@ -92,7 +95,7 @@ export class Superman{
   const b=this.trains[1];Object.assign(b,{s:marks.sf,phase:'sfHold',up:all(1),pins:all(1),tilt:1})
   for(const x of b.seats)Object.assign(x,{h:emptyStop,flap:1,flapTo:1,flapIn:true,sensed:true})
   installEquipment(this)
-  installPlatform(this)
+  installPlatform(this);installDelays(this);installTrains(this,trains);installCross(this)
   installDuty(this)
   installRelease(this)
   installUpkeep(this)
@@ -138,7 +141,7 @@ export class Superman{
  // station train closed up behind the last guest.
  get dayDone(){return !!(this.closing&&this.closed&&!this.walkers.length&&!this.lanes.some(l=>l.length)&&(this.shut||this.role==='attendant'&&this.shutdown&&this.closedUp))}
  get changeSafe(){return this.postFree}
- get waiting(){return this.trains.find(t=>t.phase==='sfHold'||t.phase==='tableHold')||null}
+ get waiting(){return this.onTransfer??this.trains.find(t=>t.phase==='sfHold')??null}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  // ---- What the PLC senses (the screen shows only these).
  get sensed(){
@@ -245,6 +248,7 @@ export class Superman{
  // buttons count while they are held; ADVANCE DISPATCH when it goes down.
  press(id,on=true){
   const d=this.desk
+  if(on&&this.handsOff?.on&&this.role==='operator')this.showHands(false,id==='estop'||id==='rideStop')
   if(on)this.touched={id,at:this.time}       // whose hand was where, for the view
   if(heldDown.has(id)){
    const was=d[id];d[id]=on
@@ -422,7 +426,7 @@ export class Superman{
    for(const k of go)t.seats[k].cmd=1
    this.locked=t.seats.every(x=>x.cmd>0)||this.locked
    // The fist has done its work; the row is checked and locked like any other.
-   if(!this.reopened)for(const c of this.crews)if(c.signal==='fist')c.signal=null
+   for(const c of this.crews)if(c.signal==='fist'&&!(this.reopened&&this.rowReopened(c.row)))c.signal=null
    this.record('LATCH HARNESS · '+name);this.event('latch');return true
   }
   if(id==='lockHarness'){
@@ -455,6 +459,7 @@ export class Superman{
  closeAgain(t){if(!this.crews.some(c=>c.signal==='fist')&&t.seats.some(x=>x.p))noteConduct(this,'lockNoSignal','','operator')}
  sinceCheck(t){return this.testing||!t.seats.some(x=>x.p)}
  get reopened(){const t=this.stationTrain;return !!t&&this.locked&&t.seats.some(x=>x.cmd===0&&!x.stuck)}
+ rowReopened(r){return this.reopened&&this.stationTrain.seats.some((x,k)=>rowOf(k)===r&&x.cmd===0&&!x.stuck)}
  // Over the platform's speaker: a seat that shows OPEN after its row's LOCK.
  callSeats(ks){
   const st=this.stationTrain;if(!st||!ks.length)return false
@@ -648,7 +653,7 @@ export class Superman{
   if(this.stopping&&!this.arrival&&!this.trains.some(t=>moving.has(t.phase)&&!this.liftHeld)){
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
-  this.platformStep(dt)
+  this.platformStep(dt);this.trainWatch();this.passStep()
   this.lockStep(dt);this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
   this.openingStep();this.closingStep();this.fieldStep(dt);this.loginStep();this.runlogStep()
  }
@@ -666,7 +671,7 @@ export class Superman{
   const st=this.stationTrain
   for(const t of this.trains){
    if(t.phase==='svHold'&&go&&this.time-t.heldAt>.9&&this.sfFree(t)){t.phase='turn';this.event('brakeOpen')}
-   if((t.phase==='sfHold'||t.phase==='tableHold')&&go&&d.mode==='auto'&&!st&&!this.occupied('station')&&this.floor<.005&&this.tableHome){t.phase='advance';this.record('ADVANCE');this.event('advance')}
+   if((t.phase==='tableHold'||t.phase==='sfHold'&&!this.onTransfer)&&go&&d.mode==='auto'&&!st&&!this.occupied('station')&&this.floor<.005&&this.tableHome){t.phase='advance';this.record('ADVANCE');this.event('advance')}
   }
  }
  // Whether the next train may leave the service brake for the safety brake.
@@ -764,4 +769,4 @@ export class Superman{
  }
 }
 const beyond=t=>past.has(t.phase)||t.phase==='stopped'&&past.has(t.resume)
-for(const m of [equipmentMethods,platformMethods,guestMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))

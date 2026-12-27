@@ -100,7 +100,7 @@ const jobs={
  },
  *bring(s,f){
   yield*wait(6);f.at='transfer';let n=null
-  if(s.stored&&!s.onTransfer){
+  if(s.stored&&s.stored.duty!=='off'&&!s.onTransfer){
    const lane=s.stored.lane;n=s.stored.id+1
    while(!s.transferLive)yield
    yield*slide(s,lane+1)
@@ -108,7 +108,7 @@ const jobs={
    yield*wait(.8);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!s.storedIn(lane)&&!!s.onTransfer)
   }
   yield*home(s);if(s.opening&&!s.opened)yield*tryStop(s,'transfer')
-  radio(s,'Maintenance','Superman, train '+(n??2)+' is on the transfer track and the track is locked to the ride.'+(s.opening&&!s.opened?' I tried the E-stop on the transfer panel, it is out again.':'')+' She is yours.')
+  radio(s,'Maintenance','Superman, '+(n||s.onTransfer?'train '+(n??2)+' is on the transfer track and the track':'the transfer track')+' is locked to the ride.'+(s.opening&&!s.opened?' I tried the E-stop on the transfer panel, it is out again.':'')+(n||s.onTransfer?' She is yours.':''))
  },
  *store(s,f){
   yield*wait(6);f.at='transfer'

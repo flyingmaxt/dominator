@@ -252,7 +252,8 @@ export const evacMethods={
   if(job==='pins'){e.rows[r]='pins';this.event('relKey')}
   if(job==='vests'){
    e.rows[r]='open';e.open=r
-   seats(x=>{Object.assign(x,{cmd:0,checked:false,flapOpen:true});if(x.p){x.p.state='riding';x.p.standAt=null}})
+   // The keys free a harness the desk could not, too.
+   seats(x=>{Object.assign(x,{cmd:0,checked:false,flapOpen:true,stuck:null});if(x.p){x.p.state='riding';x.p.standAt=null}})
    this.event('relKey');feed(this,'Row '+(r+1)+' is open: out to the '+(e.site==='lift'?'stairs':'walkway')+' one at a time.',who)
   }
   if(job==='shut'){e.closed[r]=true;seats(x=>{Object.assign(x,{cmd:2,pin:2,lock:true,snag:false,pull:0,flapOpen:false,flapHung:false,flapTo:1})})}

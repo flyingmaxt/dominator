@@ -20,6 +20,7 @@ import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS,P,rowX,seatZ,ground} from './track.js'
 import {stairs,onStairs,onRamp,rampFoot} from './stairs.js'
 import {guestIssues,proven,firstNotch} from './guests.js'
+import {calfFlap} from './delays.js'
 
 export const beforeRow=1.12              // where somebody stands in front of a row, from its middle
 const gateLine=3.2,fence=-7.72
@@ -130,6 +131,7 @@ export const platformMethods={
   this.guestStep(dt)
   this.seatStep(dt)
   this.fenceStep(dt)
+  this.delayStep(dt)
   this.crewStep(dt)
   if(this.role!=='operator')this.operatorAI(dt)
  },
@@ -217,9 +219,9 @@ export const platformMethods={
   }))
   for(const w of [...this.walkers]){
    if(w.state==='evac')continue                     // walked out by the crew: evac.js
-   const arrived=stepWalk(w,dt,this.guestPace(w));if(w.state==='leave')w.y=levelAt(w.x,w.z,w.y??P)
+   const arrived=stepWalk(w,dt,this.guestPace(w));if(w.state==='leave'||w.state==='ramp')w.y=levelAt(w.x,w.z,w.y??P)
    const gone=()=>this.walkers.splice(this.walkers.indexOf(w),1)
-   if(!arrived)continue
+   if(!arrived||w.state==='ramp'||this.stray?.w===w)continue
    if(w.state==='toLane'||w.state==='return'){gone();w.state='lane';if(w.first)this.lanes[w.lane].unshift(w);else this.lanes[w.lane].push(w);w.first=false}
    else if(w.state==='away')gone()
    else if(w.state==='board'){
@@ -228,6 +230,7 @@ export const platformMethods={
     if(!st)continue
     const x=st.seats[w.lane*SEATS+w.seat]
     if(x.p||x.lock)continue                         // latched meanwhile: they wait beside it
+    if(this.stepWait(w,dt))continue
     x.p=w;w.state='seated';w.sitT=0;gone();this.settleIn(w,x)
    }else if(w.state==='leave'){
     if(w.toBin){
@@ -240,17 +243,18 @@ export const platformMethods={
   }
   for(const p of this.walkers)p.heading??=0
   // Boarding: an open gate lets its lane walk to the row, once the floor is up.
-  if(st&&this.floor>.97&&!this.locked)this.lanes.forEach((l,r)=>{
+  if(st&&this.floor>.97&&!this.locked&&!this.noLoad(st))this.lanes.forEach((l,r)=>{
    if(this.gates[r]<.9)return
    while(l.length){
     const used=new Set(this.walkers.filter(w=>w.state==='board'&&w.lane===r).map(w=>w.seat))
-    for(let i=0;i<SEATS;i++){const x=st.seats[r*SEATS+i];if(x.p||x.out||x.dirty||x.lock)used.add(i)}
+    for(let i=0;i<SEATS;i++){const x=st.seats[r*SEATS+i];if(x.p||x.out||x.dirty||x.lock||x.for!=null)used.add(i)}
     // Fill from the far side.
     const w=l[0];let seat=-1
     for(let i=0;i<SEATS;i++)if(!used.has(i)){seat=i;break}
     if(seat<0)break
     // Somebody whose friend is in another row: they talk it over first.
     if(w.issue?.kind==='swap'&&!w.issue.done){w.issue.t=(w.issue.t??0)+dt;if(w.issue.t<6+w.id%5)break;w.issue.done=true;feed(this,'Row '+(r+1)+' · guests have been sorting out who sits with whom.',{who:'Load'})}
+    if(this.gateTalk(w,r,dt))break
     this.boardAt=this.time
     l.shift();w.state='board';w.seat=seat;w.lane=r;(st.opened??=Array(CARS).fill(false))[r]=true
     const a=station.aisle(r)
@@ -261,7 +265,7 @@ export const platformMethods={
    }
   })
  },
- boardingNow(){return this.walkers.some(w=>w.state==='board')},
+ boardingNow(){return this.walkers.some(w=>w.state==='board')||this.rampLoading},
  // How the harness, its pins and the foot flaps move.
  //
  // pin: 0 drawn in, the harness free; 1 a little way out (LATCH): it clicks
@@ -302,7 +306,7 @@ export const platformMethods={
    if(here)this.creep(x,k,dt)
    // The flaps shut with the harness, if they stood fully open.
    // They open again only when the booth lets them go.
-   const flapTo=x.flapOpen?0:x.h>.72&&!x.flapHung?1:x.flapTo??0
+   const flapTo=x.flapOpen?0:x.h>.72&&!x.flapHung?p?.calves?calfFlap:1:x.flapTo??0
    x.flapTo=flapTo;x.flap+=Math.max(-dt/.5,Math.min(dt/.4,flapTo-x.flap))
    if(x.h<.3)x.flapOpen=false
    // What the switches in the car say.
@@ -316,14 +320,15 @@ export const platformMethods={
    const p=x.p
    if(!p||x.lock||!(p.state==='riding'||p.off)||p.aidUntil>this.time)return
    if(x.h>.2||x.flap>.4)return
-   p.standAt??=this.time+.2+this.random()*1.3*(p.slow??1)
+   p.standAt??=this.time+this.riseTime(p)
    if(this.time<p.standAt)return
    p.standAt=null
    const off=p.off,r=rowOf(k),a=station.aisle(r)
    x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    p.x=rowX(r)+.62;p.z=seatZ(k%SEATS);p.heading=0;p.lane=r;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
    if(off==='move'){this.moveGuest(p,k);return}
-   p.state='leave'
+   p.state='leave';p.slowWalk=p.ramp==='own'
+   if(!off&&r&&p.issue?.kind==='back'&&!p.issue.done){p.issue.done=true;p.from={r,z:p.z};p.turnAt=this.time+2.4+this.random()*1.6}
    if(off){this.riderStats.removed++;feed(this,seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',who(sideOf(k)))}
    const bin=this.binItems.find(b=>b.owner===p.id),q=bin&&station.item(bin.row,bin.seat)
    p.toBin=!!bin
@@ -334,7 +339,7 @@ export const platformMethods={
  // How fast a guest walks: everybody at their own pace, a few of them wobbly
  // for the first steps off the ride, nobody through the one ahead of them.
  guestPace(w){
-  let v=w.assistance?.8:1.15*Math.max(.84,Math.min(1.13,(w.pace??1.56)/1.56))
+  let v=w.slowWalk?w.ramp==='own'?.62:.75:w.assistance?.8:1.15*Math.max(.84,Math.min(1.13,(w.pace??1.56)/1.56))
   if(w.shaky>0&&w.state==='leave'){v*=.62;w.shaky-=1/20}
   const q=w.path?.[0];if(!q)return v
   const dx=q.x-w.x,dz=q.z-w.z,n=Math.hypot(dx,dz);if(n<.05)return v
@@ -425,6 +430,7 @@ export const platformMethods={
  },
  aside(r,side){return {x:rowX(r)-.2,z:side?-2.25:2.2}},
  crewAI(c,st){
+  if(this.crosser===c)return
   if(c.action||c.path.length)return
   if(c.holding)return
   const row=this.rowAt(c)
@@ -446,7 +452,7 @@ export const platformMethods={
     // Tried once before the ride opens.
     const trial=!this.opened&&!this.opening.gates
     const unloaded=st.seats.every(x=>(!x.p||x.p.state!=='riding')&&!x.dirty&&!x.stuck)&&!this.visit&&!this.walkers.some(w=>w.state==='leave'&&w.z>-clearZ)
-    const toBoard=!this.evac&&!this.testing&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
+    const toBoard=!this.evac&&!this.testing&&!this.noLoad(st)&&this.lanes.some((l,r)=>l.length&&this.seatsFree(st,r))
     if(!sw&&(toBoard||trial)&&unloaded)return this.reachPanel(c,'backLoad','airGates')
     const coming=!trial&&this.time-(this.boardAt??0)<6&&st.seats.some(x=>!x.p&&!x.out&&!x.dirty)&&this.walkers.some(w=>w.state==='toLane')
     if(sw&&!toBoard&&!coming&&!(trial&&(this.trialAt??=this.time)>this.time-2)&&!this.walkers.some(w=>w.state==='board'&&w.z>station.gateZ-.6))return this.reachPanel(c,'backLoad','airGates')
@@ -482,7 +488,7 @@ export const platformMethods={
  thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
  // Press an ENABLE and keep it down.
  holdEnable(c,id){if(this.panels[id].enable)return false;c.holding=id;return this.panel(id,'enable',true)},
- seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty&&!this.walkers.some(w=>w.state==='board'&&w.lane===r&&w.seat===i))n++}return n},
+ seatsFree(t,r){let n=0;for(let i=0;i<SEATS;i++){const x=t.seats[r*SEATS+i];if(!x.p&&!x.out&&!x.dirty&&x.for==null&&!this.walkers.some(w=>w.state==='board'&&w.lane===r&&w.seat===i))n++}return n},
  // Walk to a seat, then act.
  reach(c,kind,k){
   const spot=this.seatSpot(k,c.side)
@@ -509,18 +515,22 @@ export const platformMethods={
    return
   }
   if(a.kind==='evac'){const i=this.crews.indexOf(c);return this.rescue?.by===i?this.toolDid(a.job,i):this.evacDid(i,a.job,a.r)}
+  if(a.kind==='talk'){this.talkOver(c,a);return}
   if(this.finishTask(c,a))return
   if(!st)return
   const x=st.seats[a.k]
   // Pulling up lets the pins find their gap.
   if(a.kind==='pull'){
+   // Crept up past the first gap in the meantime: down again, and held there.
+   const crept=x.pin<2&&x.h<firstNotch;if(crept)x.push=.9
    x.called=false;if(x.snag){x.snag=false;this.event('tug')}
-   if(c.player)this.tell(seatName(a.k)+' · pulled up on the harness. '+(x.cmd===2?'The pins are home.':'It is only latched.'))
+   if(c.player)this.tell(seatName(a.k)+' · '+(crept?'the harness had come up again: pushed down and held. ':'pulled up on the harness. ')+(x.cmd===2?'The pins are home.':'It is only latched.'))
    return
   }
   if(a.kind==='check'){
    const p=x.p,off=this.creepSeen(c,a.k,a.from,a.flap)||this.settleSeat(c,a.k)
    if(off==='again'){if(!c.player)c.action={kind:'check',k:a.k,t:0,len:1.1};return}
+   if(off==='talk'){c.action={kind:'talk',k:a.k,t:0,len:this.between(guestIssues[p.issue.kind].talk)};return}
    if(off){if(!c.player)c.task={kind:'off',k:a.k,id:p.id};return}
    // The booth let the row go again meanwhile.
    if(x.cmd===0&&!x.stuck)return
@@ -592,11 +602,15 @@ export const platformMethods={
   if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>10&&!this.activeFaults.some(f=>f.needsTech||f.cause())){this.press('estop');ai.estopAt=null;ai.wait=2}return}
   if(this.estopIn)return
   if(this.latched){this.press('estopReset');ai.wait=1.5;return}
+  // Whatever is repaired is acknowledged right away, even with another fault
+  // still open: maintenance may be waiting for the ride to come to rest.
+  if(this.alarms.length&&this.activeFaults.some(f=>!f.needsTech&&!f.cause()&&this.alarms.includes(f.text))){this.press('ack');return}
   if(this.alarms.length&&!this.activeFaults.some(f=>f.needsTech)){this.press('ack');return}
   if(this.activeFaults.some(f=>f.needsTech))return
   if(!this.alarms.length&&this.activeFaults.length){if(this.activeFaults.every(f=>!f.cause()))this.press('ack');return}
   if(this.alarms.length){this.press('ack');return}
   if(this.openingAI()||this.closingAI())return
+  if(this.handsOff.on||this.changeAI())return
   if(d.transferKey){this.turnKey('transferKey',false);return}
   if(d.mode!=='auto'){this.turnKey('mode','auto');return}
   if(d.bypass){this.turnKey('bypass',false);return}
@@ -609,7 +623,7 @@ export const platformMethods={
   if(this.chassisStuck){if(!d.chassisDown)this.press('chassisDown',true);ai.wait=.3;return}
   if(d.chassisDown)this.press('chassisDown',false)
   if(this.sequence||this.arrival)return
-  const ask=this.crews.find(c=>c.signal==='open'),fist=this.crews.find(c=>c.signal==='fist')
+  const ask=this.crews.find(c=>c.signal==='open'),fists=this.crews.filter(c=>c.signal==='fist'),fist=fists.find(c=>this.rowReopened(c.row))??fists[0]
   if((ask||fist)&&this.locked){
    const q=ask||fist
    if(this.time-(q.signalAt??0)<1.1){ai.wait=.3;return}
@@ -620,7 +634,7 @@ export const platformMethods={
   }
   if(this.openStuck())return
   const riders=st.seats.some(x=>x.p&&x.p.state==='riding')
-  const send=this.testCycles>0||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
+  const send=this.testCycles>0||this.noLoad(st)||this.trains.some(t=>t!==st&&t.seats.some(x=>x.p))
   const waiting=this.lanes.some(l=>l.length)||this.walkers.some(w=>w.state==='board')
   if(this.floor>.97&&this.locked&&!st.unlocked&&(riders||waiting||send)){this.rowPress(null,'unlockHarness');ai.wait=1.4;return}
   // The flaps by themselves, once the harnesses are free.
@@ -630,7 +644,7 @@ export const platformMethods={
    const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&w.z>-clearZ)&&!this.gateCmd.some(Boolean)
    const seated=st.seats.every(x=>!x.p||x.p.sitT>x.p.ready+1.2)
    if(!this.opened&&!this.opening.gates&&!this.crews.find(c=>c.panel==='backLoad')?.player)return
-   const toCome=!this.testing&&this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
+   const toCome=!this.testing&&!this.noLoad(st)&&this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
    if(settled&&seated&&!toCome&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.rowPress(null,'latchHarness');ai.wait=1}
    return
   }
@@ -641,6 +655,7 @@ export const platformMethods={
   if(call.length){this.callSeats(call);ai.wait=1.2;return}
   for(let r=0;r<CARS;r++)if(this.rowChecked(r)&&st.seats.slice(r*SEATS,r*SEATS+SEATS).some(x=>x.lock&&x.cmd!==2)){this.rowPress(r,'lockHarness');ai.wait=.7;return}
   if(!this.crews.every(c=>c.signal==='clear')||!st.seats.every(proven))return
+  if(this.heldBack(st))return
   if(this.dispatchReady){this.hold(['dispatch'],.5);ai.wait=.6}
  },
  // Keep buttons down for a moment.

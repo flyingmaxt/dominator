@@ -596,6 +596,9 @@ From the operators' video and a forum post by a former operator: all harnesses a
 - **Transfer panel and lift box.** The lift box looks like Great America's; its place here, and that it jogs in MANUAL without LIFT START held, are assumed. A second lift box is not modeled. The transfer panel's place and look are assumed.
 - **Evacuation gear.** The look of the crank and the keys, the hexagon on the back of the car, where the keys go in, where all of it hangs, the strap, the step in front of the row and every time.
 - **Crew.** Two attendants, one a side; three or four can be chosen. Load checks seats 3 and 4, exit seats 1 and 2. Hand signals are Six Flags' as on the other rides.
+- **Guests who cost time.** Which of them turn up, how often and how long each takes are game values; no counts from the park were found. That a very large calf keeps a flap from shutting, and that guests who come up the exit ramp get row 8, are assumptions.
+- **Trains on and off during the day.** That a train comes off by not being loaded is the player's rule for the parks' rides. The booth's sign for it (both arms crossed toward the train), one empty lap for a train out of storage, and the line lengths at which Park Ops asks are assumptions. The control system knows nothing of it.
+- **Crossing the track.** The procedure (signal, both hands off the panel, cross, hands back) is the player's, given for the Jersey Devil Coaster. That Superman's crew does it the same way, that they cross between two cars with the floor up, and what they cross for are assumptions.
 - **Keys.** The letters on the keyboard are the game's own.
 - **All times** that are not listed as seen.
 

@@ -22,6 +22,7 @@ import {feed,radio} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
 import {CARS,SEATS} from './track.js'
 import {station,sideSeats,clearZ,rowOf,offRow} from './platform.js'
+import {delays,pocketStop} from './delays.js'
 
 export const firstNotch=.84,emptyStop=1.135
 // A seat counts for a dispatch: its pins sensed all the way out, and drawn in
@@ -71,7 +72,8 @@ export const guestIssues={
  heavy:{rate:0,off:true,seat:true,see:'the seats of this row do not come all the way up',say:'moves to another row'},
  // The seat, not the guest: never drawn, set by what the attendant finds.
  leak:{rate:0,off:true,seat:true,see:'the harness slips back up a click after the latch',say:'cannot use this seat'},
- over:{rate:.0004,fence:true}
+ over:{rate:.0004,fence:true},
+ ...delays
 }
 const kinds=Object.keys(guestIssues)
 // One draw for a guest on their way into a lane.
@@ -87,8 +89,8 @@ const rowSeats=r=>Array.from({length:SEATS},(_,i)=>r*SEATS+i)
 
 export const guestMethods={
  // Fill in a guest as they leave the queue for a lane.
- prepareGuest(w){
-  w.issue=drawIssue(()=>this.random(),this.issueRate)
+ prepareGuest(w,plant=null){
+  w.issue=plant?{kind:plant}:drawIssue(()=>this.random(),this.issueRate)
   const kind=w.issue?.kind
   // Anybody under the line has been stopped at the entrance, bar the odd one.
   if(w.heightIn<54)w.heightIn=Math.round(54+(w.heightIn-48)*22/28)
@@ -96,6 +98,7 @@ export const guestMethods={
   if(kind==='big')w.heightIn=Math.max(64,w.heightIn??68)
   w.heightIn??=66
   const b=bodyOf(w);w.kg=b.kg;w.stop=b.stop;w.tall=b.h;w.oversize=kind==='big'
+  w.calves=kind==='calves';w.trueStop=w.stop;if(kind==='pocket')w.stop=pocketStop
   // How snugly they pull their own harness down: a little short of the chest.
   w.slack=.02+.05*this.random()*this.random()
   if(this.random()<.09)w.slack=.13                     // hardly pulls it down at all
@@ -112,7 +115,7 @@ export const guestMethods={
   const p=x.p;if(p&&p.state==='seated'){
    const i=p.issue
    if(i&&guestIssues[i.kind]?.off&&!i.done)return i.kind
-   if(i&&!i.done&&guestIssues[i.kind]?.fix)return i.kind
+   if(i&&!i.done&&guestIssues[i.kind]?.fix&&!guestIssues[i.kind].gate)return i.kind
    if(p.item&&p.keepsItem)return 'item'
   }
   if(x.flap<.5&&x.h>.6)return 'flap'
@@ -129,12 +132,13 @@ export const guestMethods={
   if(kind==='item'){this.stowItem(p);say(nameOf(k)+' · loose article put down by the fence.');return more()}
   const q=guestIssues[kind]
   p.issue.found=true
+  if(q.talk){say(nameOf(k)+' · '+q.see+'. '+q.fix);return 'talk'}
   if(!q.off){p.issue.done=true;if(kind==='feet')p.feet=false;say(nameOf(k)+' · '+q.see+'. '+q.fix);return more()}
   if(kind==='big'&&!p.issue.tried){p.issue.tried=true;say(nameOf(k)+' · '+q.see+'. One more push with a deep breath.');x.push=.9;return 'again'}
   say(nameOf(k)+' · '+(kind==='big'?q.see+' however hard it is pushed':q.see)+'. '+(c.player?'Signal the booth to open the row: open and close your hand (O).':'The attendant signals the booth to open row '+(rowOf(k)+1)+'.'))
   return true
  },
- stowItem(p){this.binItems.push({id:p.id,item:p.item,row:p.lane??0,seat:p.seat??0,owner:p.id,train:this.stationTrain?.id});p.item=null;p.keepsItem=false;p.binned=true},
+ stowItem(p){this.binItems.push({id:p.id,item:p.item,row:p.lane??0,seat:p.seat??0,owner:p.id,train:this.stationTrain?.id});p.item=null;p.keepsItem=p.filming=false;p.binned=true},
  tell(text){this.notice={text,at:this.time}},
  // ---- Crew tasks, a stage at a time.
  // off: walk a guest off a latched or locked train; heavy: thin out a row the
@@ -173,7 +177,7 @@ export const guestMethods={
    if(x.p||this.walkers.some(w=>w.id===q.id&&Math.abs(w.z)<clearZ))return
    if(!near(spot.x,spot.z,null))return
    if(q.kind==='heavy'&&this.rowKg(st,q.r)>rowLimit[q.r]){Object.assign(q,{k:null,close:false});return}
-   if(this.reopened){c.row=rowOf(q.k);if(c.signal!=='fist')this.thumb(c,'fist');return}
+   if(this.rowReopened(rowOf(q.k))){c.row=rowOf(q.k);if(c.signal!=='fist')this.thumb(c,'fist');return}
    if(q.kind==='heavy')st.heavy=null
    return done()
   }
@@ -193,6 +197,12 @@ export const guestMethods={
    const s=this.seatSpot(q.k,c.side);if(!near(s.x,s.z,-Math.PI/2))return
    c.action={kind:'clean',k:q.k,t:0,len:16+this.random()*8};c.task=null;return
   }
+  // At a gate that is held up: beside the guest, clear of the way in.
+  if(q.kind==='gate'){
+   const g=this.gateHeld;if(g?.w.id!==q.id)return done()
+   if(!near(station.gate(q.r)-.62,station.gateZ-.5,.5))return
+   c.action={kind:'talk',id:q.id,t:0,len:g.w.issue.len};c.task=null;return
+  }
   if(q.kind==='away'){
    const w=this.lanes[q.r].find(g=>g.id===q.id);if(!w)return done()
    if(!near(w.x,station.gateZ-.42,0))return
@@ -208,6 +218,8 @@ export const guestMethods={
   if(a.kind==='measure'){
    const l=this.lanes[a.r],w=l?.find(g=>g.id===a.id);if(!w)return true
    const bad=guestIssues[w.issue?.kind]?.lane&&!w.issue.done
+   // Held up at the gate: sorted out in a word or two.
+   if(this.gateHeld?.w===w){this.tell('Row '+(a.r+1)+' gate · '+guestIssues[w.issue.kind].fix);this.gateDone(w);return true}
    if(c.player){w.measured=true;this.measuring={id:w.id,r:a.r};this.tell('Guest at the row '+(a.r+1)+' gate · '+(bad?guestIssues[w.issue.kind].see:Math.round(w.heightIn)+' in, over the 54 in line')+'.');return true}
    if(bad)this.turnAway(w,a.r)
    return true
@@ -244,6 +256,7 @@ export const guestMethods={
    const k=this.floor>.995?st.seats.findIndex((x,k)=>x.dirty&&!x.p&&mine(k)):-1
    if(k>=0){c.task={kind:'clean',k};return}
   }
+  const g=this.gateHeld;if(g&&!c.side&&c.rows.includes(g.r)&&!this.crews.some(o=>o.task?.id===g.w.id||o.action?.id===g.w.id)){c.task={kind:'gate',id:g.w.id,r:g.r};return}
   // Load side, between trains: a look along the lanes.
   if(!c.side&&(!st||!st.v)&&!this.arrival&&!this.gateCmd.some(Boolean)&&!this.enableWanted(c.panel))for(const r of c.rows){
    const w=this.lanes[r]?.find(g=>guestIssues[g.issue?.kind]?.lane&&!g.issue.done&&!g.path?.length&&this.time-g.joinedAt>6)
