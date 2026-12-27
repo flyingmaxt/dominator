@@ -20,11 +20,11 @@ import {room,shift} from './power.js'
 // at: the switch's own place and the holder's, for eyes and hands; turn: which
 // way the switch looks, square to what it is mounted on; spot: where somebody
 // stands for each, and which way they face.
-const wall=station.booth.z0+.07         // the inner face of the wall behind the operator
+const wall=station.booth.x1-.07         // the inner face of the wall behind the operator
 export const points={
  booth:{name:'BOOTH',boxed:P+.98,    // on a box of its own: the height its conduit comes from
-  switch:{at:{x:9.98,y:P+.8,z:wall+.09},turn:0,spot:{x:9.98,z:wall+.5,y:P},face:Math.PI},
-  holder:{at:{x:10.4,y:P+.84,z:wall},spot:{x:10.38,z:wall+.5,y:P},face:Math.PI}},
+  switch:{at:{x:wall-.09,y:P+.8,z:-3.4},turn:-Math.PI/2,spot:{x:wall-.5,z:-3.4,y:P},face:Math.PI/2},
+  holder:{at:{x:wall,y:P+.84,z:-2.98},spot:{x:wall-.5,z:-3,y:P},face:Math.PI/2}},
  room:{name:'ELECTRICAL ROOM',
   switch:{at:{x:5.68+shift,y:room.floor+1.32,z:room.z1-.09},turn:Math.PI,spot:{x:5.72+shift,z:room.z1-.49,y:room.floor},face:0},
   holder:{at:{x:6.09+shift,y:room.floor+1.4,z:room.z1-.012},spot:{x:6.1+shift,z:room.z1-.49,y:room.floor},face:0}}
@@ -126,7 +126,7 @@ export const lockMethods={
     if(o.path?.at(-1)?.to!==q){o.path=[{x:q.x,z:q.z,to:q}];o.face=face}
     return false
    }
-   if(this.lockWork('booth','op',g,dt,q=>there(q.spot,q.face))&&there(station.console,0))this.ai.lockGoal=null
+   if(this.lockWork('booth','op',g,dt,q=>there(q.spot,q.face))&&there(station.console,station.console.face))this.ai.lockGoal=null
   }
   const want=this.techWant,mine=this.lockBusy('room','maintenance')
   if(want==null||!want&&!mine||want&&this.lockedOut('maintenance','room')&&!this.roomTech)return

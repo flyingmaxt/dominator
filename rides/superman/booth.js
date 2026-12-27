@@ -1,13 +1,18 @@
-// What stands inside Superman's operator booth: the console along the pane
-// toward the track, after the photographs of the sister ride's (chipped
-// off-white sheet steel, its top sloping toward the operator, two doors with
-// one latch, a narrower body) with the gray speaker box on a post of its own to
-// the operator's left; along the front wall a counter with the phone, the
-// microphone, the log and the keys; a monitor hung from the ceiling in the
-// front corner, one light and its switch on the door post, a stool, a fan. How
-// Great Adventure's booth is laid out inside is an estimate (REALISM.md). The
-// shell is in station.js, the LOCKOUT switch in lockgear.js, the crank and its
-// keys in crankgear.js.
+// What stands inside Superman's operator booth: the console across its open
+// side, so that the operator looks down the platform over it (the player); it
+// is built after the photographs of the sister ride's (chipped off-white sheet
+// steel, its top sloping toward the operator, two doors with one latch, a
+// narrower body) with the gray speaker box on a post of its own to the
+// operator's left; under the pane toward the track a counter with the phone,
+// the microphone and the keys; a monitor hung from the ceiling in the corner
+// between the two; across from it a shelf with the manual, a fan and a stool;
+// one light and its switch on the post at the way in. How Great Adventure's
+// booth is laid out inside is an estimate (REALISM.md). The shell is in
+// station.js, the LOCKOUT switch in lockgear.js, the crank and its keys in
+// crankgear.js.
+//
+// Everything stands in a group turned to face the way the operator does: x to
+// their left (the world's z), y up, z ahead of them (against the world's x).
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {P,RAIL,at} from './track.js'
@@ -17,7 +22,7 @@ import {sheet,audioBox,midX} from './desk.js'
 import {boothDesk} from '../iron-menace/boothdesk.js'
 
 const pi=Math.PI,V=(...a)=>new T.Vector3(...a)
-const b=station.booth,{console:con,desks:{counter}}=station,ceil=glass.head+.04
+const own=q=>({x0:q.z0,x1:q.z1,z0:-q.x1,z1:-q.x0}),b=own(station.booth),counter=own(station.desks.counter),shelf=own(station.desks.shelf),con={x:station.console.z,z:-station.console.x},ceil=glass.head+.04
 // Where each camera hangs and its lens are estimates.
 const lift=at(120),brake=at(799)
 const cams=[
@@ -27,14 +32,14 @@ const cams=[
  {name:'STATION UNLOAD',eye:V(station.rear+.4,P+3.1,-4.6),aim:V(1.2,P+.6,-.6),fov:74}
 ]
 const keys=[['mode','OPERATION key',.06,.085,.35],['transferKey','TRANSFER key',.135,.1,.2],['bypass','MAINTENANCE key',.21,.08,.3],['trainBypass','TRAIN ERROR BYPASS key',.285,.105,.45],['panelPower','PANEL key',.36,.09,.55]]
-export const lightSpot={x:b.x0+.5,z:b.door.z1+.02}
+export const lightSpot={x:station.booth.x0+.32,z:station.booth.z0+.62}
 let seed=313;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
 export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
- const {M,B,beam,canvasTex,inside}=S,g=new T.Group();world.add(g);g.userData.keep=true
+ const {M,B,beam,canvasTex,inside}=S,g=new T.Group();g.rotation.y=-pi/2;world.add(g);g.userData.keep=true
  const {x0,x1,z0,z1}=b
- // ---- The console. Built facing local +z, its back at 0; turned to face the
- // operator. Its upper edge ends just under the window's sill.
- const desk=new T.Group();desk.position.set(con.x,0,z1-.086);desk.rotation.y=pi;g.add(desk)
+ // ---- The console. Built facing its own +z, its back at 0; turned to face the
+ // operator. Its upper edge is as high as the sills beside it.
+ const desk=new T.Group();desk.position.set(con.x,0,z1-.03);desk.rotation.y=pi;g.add(desk)
  const paint=M(0xcfc8ba,.52,.06,null),shade=M(0x25272a,.75,.1,null),metal=M(0xa9adb0,.35,.8,null),gray=M(0x878f93,.55,.25,null),pitch=.36
  const wide=(sheet.x1-sheet.x0)/1e3,mid=(sheet.x0+sheet.x1)/2e3-midX/1e3,up=sheet.y1/1e3+.004,low=-sheet.y0/1e3+.004
  const top=new T.Group();top.position.set(-midX/1e3,glass.sill-.052-up*Math.sin(pitch),.012+up*Math.cos(pitch));desk.add(top);top.rotation.x=-(pi/2-pitch)
@@ -71,9 +76,9 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
  // A mat to stand on.
  {const o=new T.Mesh(new RoundedBoxGeometry(1,.014,.56,2,.006),M(0x17191b,.95,0,null));o.position.set(con.x+.03,P+.015,con.z);o.receiveShadow=true;g.add(o);for(let i=0;i<9;i++)B(g,0x222528,con.x+.03,P+.0225,con.z-.22+i*.055,.95,.002,.018,{shadow:false})}
  // ---- One plain light on the ceiling and its switch, on the door post.
- const light={at:V(x0+.062,P+1.16,b.door.z1+.03),hit:{kind:'light',label:''},glow:new T.MeshStandardMaterial({color:0xf2f1ea,emissive:0xfff3dc,emissiveIntensity:1,roughness:.5})}
+ const light={at:V(x0+.077,P+1.16,z1-.036),hit:{kind:'light',label:''},glow:new T.MeshStandardMaterial({color:0xf2f1ea,emissive:0xfff3dc,emissiveIntensity:1,roughness:.5})}
  {
-  const x=(x0+x1)/2-.1,z=(z0+z1)/2-.1,white=M(0xe6e6e0,.5,.1,null),y=ceil
+  const x=(x0+x1)/2,z=(z0+z1)/2,white=M(0xe6e6e0,.5,.1,null),y=ceil
   B(g,white,x,y-.012,z,1.06,.024,.2);const o=new T.Mesh(new RoundedBoxGeometry(1.02,.05,.17,3,.02),light.glow);o.position.set(x,y-.032,z);g.add(o);for(const s of [-1,1])B(g,white,x+s*.52,y-.032,z,.014,.056,.18)
   const plate=light.plate=new T.Group();plate.position.copy(light.at);g.add(plate)
   const box=new T.Mesh(new RoundedBoxGeometry(.03,.112,.056,2,.004),M(0xc3c6c6,.45,.5,null));box.position.x=-.013;plate.add(box)
@@ -82,22 +87,26 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
   beam(g,M(0xc3c6c6,.45,.6,null),[light.at.x-.012,light.at.y+.055,light.at.z],[light.at.x-.012,ceil,light.at.z],.016,.016,{round:true})
   const lever=light.lever=new T.Group();lever.position.x=.006;plate.add(lever);const t=new T.Mesh(new RoundedBoxGeometry(.022,.0105,.0095,2,.003),M(0xf4f2ea,.3,.05,null));t.position.x=.009;lever.add(t)
  }
- const lamp=new T.PointLight(0xfff3e2,1,5,1.5);lamp.position.set((x0+x1)/2-.1,ceil-.14,(z0+z1)/2-.1);g.add(lamp)
- // ---- The counter along the front wall: built along x like the other ride's
- // and turned to face the front (x there runs toward the desk).
+ // In the world's axes: view.js takes it down to the electrical room.
+ const lamp=new T.PointLight(0xfff3e2,1,5,1.5);lamp.position.set(-(z0+z1)/2,ceil-.14,(x0+x1)/2);world.add(lamp)
+ // ---- The counter under the pane toward the track: built along x like the
+ // other ride's and turned to face it (x there runs toward the desk).
  const turned=new T.Group();turned.rotation.y=-pi/2;g.add(turned)
  const half=counter.z1-.44,run=(a,c)=>({x0:a,x1:c,z0:-counter.x1,z1:-counter.x0})
- const eye={x:con.x,y:P+1.62,z:con.z},hung={x:10.8,y:ceil-.21,z:-2.62},dx=eye.x-hung.x,dz=eye.z-hung.z
+ const eye={x:con.x,y:P+1.62,z:con.z},hung={x:x1-.42,y:ceil-.21,z:z1-.38},dx=eye.x-hung.x,dz=eye.z-hung.z
  turned.userData.consoleTop=top
  const cctv=boothDesk({g:turned,world,scene,renderer,B,M,canvasTex,booth:b,sky,cam,more:[{g:light.plate,hit:light.hit,r:.09,up:0}],
   place:{P,name:'Superman',cams,keys,wall:true,station:{console:{x:con.z,z:-con.x},desks:{left:run(counter.z0,half),right:run(half,counter.z1)}},
    hang:{x:hung.z,y:hung.y,z:-hung.x,turn:Math.atan2(dx,dz)+pi/2,tilt:Math.atan2(hung.y-eye.y,Math.hypot(dx,dz)),ceil}}})
- // On the counter the binder with the ride's manual, a cup of pens and a small fan.
+ // ---- The shelf across from it, on brackets: the binder with the ride's manual,
+ // a cup of pens and a small fan; x along it, its wall at low z.
+ const across=new T.Group();across.rotation.y=pi/2;g.add(across)
  {
-  const y=P+.877,x=-(counter.x0+counter.x1)/2,z=counter.z0+.44
-  B(turned,0x1d3f8f,z,y+.03,x,.27,.055,.3);B(turned,0xf1efe8,z,y+.031,x+.005,.262,.045,.296);B(turned,0x1d3f8f,z,y+.0595,x,.27,.004,.3);B(turned,0xc0202a,z,y+.0622,x-.03,.16,.0008,.09)
-  const cup=new T.Mesh(new T.CylinderGeometry(.036,.032,.1,18),M(0x1d2022,.5,.1,null));cup.position.set(z+.2,y+.05,-counter.x1+.07);turned.add(cup);[[.01,.2,0x1b3fa0],[-.012,-.15,0x141414],[.004,-.02,0xb3141a]].forEach(([d,r,c])=>{const p=beam(turned,c,[cup.position.x+d,y+.02,cup.position.z],[cup.position.x+d+r*.12,y+.155,cup.position.z+.01],.008,.008,{round:true});p.castShadow=false})
-  const fan=new T.Group();fan.position.set(z+.36,y,-counter.x1+.13);fan.rotation.y=.35;turned.add(fan)
+  const y=P+.877,a=-shelf.z1,c=-shelf.z0,x=(shelf.x0+shelf.x1)/2,z=a+.36,lam=M(0x4b4f53,.42,.08,null),steel=M(0x26292c,.5,.45,null)
+  B(across,lam,(a+c)/2,y-.017,x,c-a,.034,shelf.x1-shelf.x0);for(const k of [a+.12,c-.12]){B(across,steel,k,y-.05,x,.04,.026,.26);B(across,steel,k,y-.18,shelf.x0+.014,.04,.28,.028)}
+  B(across,0x1d3f8f,z,y+.03,x,.27,.055,.3);B(across,0xf1efe8,z,y+.031,x+.005,.262,.045,.296);B(across,0x1d3f8f,z,y+.0595,x,.27,.004,.3);B(across,0xc0202a,z,y+.0622,x-.03,.16,.0008,.09)
+  const cup=new T.Mesh(new T.CylinderGeometry(.036,.032,.1,18),M(0x1d2022,.5,.1,null));cup.position.set(z+.22,y+.05,shelf.x0+.08);across.add(cup);[[.01,.2,0x1b3fa0],[-.012,-.15,0x141414],[.004,-.02,0xb3141a]].forEach(([d,r,c])=>{const p=beam(across,c,[cup.position.x+d,y+.02,cup.position.z],[cup.position.x+d+r*.12,y+.155,cup.position.z+.01],.008,.008,{round:true});p.castShadow=false})
+  const fan=new T.Group();fan.position.set(z+.46,y,shelf.x0+.13);fan.rotation.y=-.35;across.add(fan)
   const black=M(0x17191b,.5,.3,null),wire=M(0x4a4e51,.4,.7,null)
   const foot=new T.Mesh(new T.CylinderGeometry(.062,.07,.018,28),black);foot.position.y=.009;fan.add(foot);beam(fan,black,[0,.01,-.01],[0,.12,-.02],.018,.018,{round:true})
   const head=new T.Group();head.position.set(0,.18,0);head.rotation.x=-.12;fan.add(head);const motor=new T.Mesh(new T.CylinderGeometry(.03,.038,.06,20).rotateX(pi/2),black);motor.position.z=-.045;head.add(motor)
@@ -105,28 +114,28 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
   for(let i=0;i<14;i++){const a=i*2*pi/14,c=Math.cos(a),q=Math.sin(a);beam(head,wire,[c*.012,q*.012,.034],[c*.1,q*.1,.02],.0018,.0018,{shadow:false});beam(head,wire,[c*.1,q*.1,.02],[c*.1,q*.1,-.012],.0018,.0018,{shadow:false})}
   const blades=light.blades=new T.Group();head.add(blades);for(let i=0;i<4;i++){const o=new T.Mesh(new T.CircleGeometry(.05,18),new T.MeshStandardMaterial({color:0x55595c,roughness:.4,metalness:.4,side:T.DoubleSide}));o.scale.y=.62;const k=new T.Group();k.rotation.z=i*pi/2;o.position.x=.044;o.rotation.x=.5;k.add(o);blades.add(k)}
  }
- // A round stool, pushed right under the counter.
+ // A round stool, pushed right under the shelf.
  {
-  const x=(counter.x0+counter.x1)/2-.02,z=counter.z0+.3,pad=M(0x25282b,.8,0,null),chrome=M(0xb9bdc1,.25,.9,null)
+  const x=(shelf.x0+shelf.x1)/2+.02,z=shelf.z0+.42,pad=M(0x25282b,.8,0,null),chrome=M(0xb9bdc1,.25,.9,null)
   const o=new T.Mesh(new T.CylinderGeometry(.165,.16,.06,32),pad);o.position.set(x,P+.62,z);o.castShadow=true;g.add(o)
   const foot=new T.Mesh(new T.TorusGeometry(.13,.009,8,32).rotateX(pi/2),chrome);foot.position.set(x,P+.25,z);g.add(foot)
   for(let i=0;i<4;i++){const a=pi/4+i*pi/2,c=Math.cos(a),q=Math.sin(a);beam(g,chrome,[x+c*.1,P+.595,z+q*.1],[x+c*.155,P+.01,z+q*.155],.02,.02,{round:true})}
  }
  // ---- The sky's light reaches everything alike; under this roof only part of
  // it does.
- const own=new Map(),px=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);px.needsUpdate=true
+ const lit=new Map(),px=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);px.needsUpdate=true
  {
-  const dim=m=>{if(!m.isMeshStandardMaterial||m.transparent||m===light.glow||m.emissiveMap)return m;let c=own.get(m);if(!c){c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.aoMap=px;own.set(m,c)}return c}
+  const dim=m=>{if(!m.isMeshStandardMaterial||m.transparent||m===light.glow||m.emissiveMap)return m;let c=lit.get(m);if(!c){c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;c.aoMap=px;lit.set(m,c)}return c}
   g.traverse(o=>{for(let q=o;q;q=q.parent)if(q===panel.mount||q===cctv.head)return;if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(dim):dim(o.material)})
-  for(const m of [...panel.own,...inside]){m.aoMap=px;own.set(m,m)}
+  for(const m of [...panel.own,...inside]){m.aoMap=px;lit.set(m,m)}
  }
  // day: 0 night to 1.
  function update(s,day){
   const on=s.boothLight
-  for(const m of own.values())m.aoMapIntensity=.9-.42*day
+  for(const m of lit.values())m.aoMapIntensity=.9-.42*day
   lamp.intensity=on?1.2:0;light.glow.emissiveIntensity=on?1:0;light.lever.rotation.z=on?.5:-.5
   light.hit.label='Light switch · '+(on?'turn the light off':'turn the light on')
   light.blades.rotation.z=(s.time*31)%(2*pi)
  }
- return {g,top,cctv,light,lamp,update}
+ return {g,top,cctv,light,lamp,lightAt:V(-light.at.z,light.at.y,light.at.x),update}
 }

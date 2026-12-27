@@ -32,10 +32,10 @@ import {route} from './walk.js'
 import {points} from './lockout.js'
 export {footAt}
 
-// The hooks with the crank and the two release keys, on the booth's rear wall
-// between its door and the desk, under the window toward the platform. turn: which way they look; spot: where
-// somebody stands to take them down.
-export const kit={at:{x:station.booth.x0+.084,y:P+.5,z:-3.2},turn:Math.PI/2,spot:{x:station.booth.x0+.52,z:-3.24},face:-Math.PI/2}
+// The hooks with the crank and the two release keys, on the wall across from
+// the way into the booth, under the window. turn: which way they look; spot:
+// where somebody stands to take them down.
+export const kit={at:{x:station.booth.x1-.084,y:P+.5,z:-4.08},turn:-Math.PI/2,spot:{x:station.booth.x1-.52,z:-4.05},face:Math.PI/2}
 export const crankHold=2.2,raiseHold=3.4       // seconds of cranking a chassis free, and back up
 export const swingTime=2.6                     // seats down by their own weight, damped
 const clamp01=x=>Math.max(0,Math.min(1,x)),name=r=>'row '+(r+1)
@@ -49,7 +49,7 @@ export const sideOfSite=site=>site==='lift'?-1:1
 // Across the walkway: the riders' file and the crew.
 export const lanes={lift:{riders:2.62,crew:2.06},brakes:{riders:1.64,crew:1.22}}
 // ---- The ways off the platform on the exit side.
-const front=[[9.02,-2.3],[9.1,-1.86],[11.2,-1.86],[12.1,-1.2]],door=[[8.95,-3.9],[9.9,-3.9]],rear=[[-8.6,-2.1],[-8.9,-1.88],[-10.3,-1.88],[-12,.6],[-13.6,1.62]]
+const front=[[9.02,-2.3],[9.1,-1.86],[11.2,-1.86],[12.1,-1.2]],door=[[8.95,-4.12],[10.1,-4.1]],rear=[[-8.6,-2.1],[-8.9,-1.88],[-10.3,-1.88],[-12,.6],[-13.6,1.62]]
 const footA=way.find(q=>q.s!=null).a
 // The line up the walkway between two places on it, thinned out: it is
 // straight on the stairs.
@@ -130,12 +130,13 @@ export const evacMethods={
   const q=beside(t,r,beforeRow,lat);if(this.evac.site!=='lift')return {...q,y:rearY(q.x)}
   return {...q,y:beside(t,r,beforeRow,this.evac.side*lanes.lift.crew).y}
  },
- // The crank goes into the back of the car, the keys in front of the row.
- crankSpot(t,r){return this.besideCar(t,r,this.evac.site==='lift'?-.95:beforeRow-CAR)},
+ // The crank goes into the back of the car, the keys in front of the row. On
+ // the lift whoever cranks stands clear of the other one (escortSpot).
+ crankSpot(t,r){return this.besideCar(t,r,this.evac.site==='lift'?-1.55:beforeRow-CAR)},
  keySpot(t,r){return this.besideCar(t,r,this.evac.site==='lift'?beforeRow+.35:beforeRow)},
  // Out of the riders' way: above the row on the lift, behind it in the brake.
  waitSpot(t,r){return this.evac.site==='lift'?this.keySpot(t,r):this.crankSpot(t,r)},
- escortSpot(t,r){return this.besideCar(t,r,this.evac.site==='lift'?-.9:beforeRow+CAR)},
+ escortSpot(t,r){return this.besideCar(t,r,this.evac.site==='lift'?-.65:beforeRow+CAR)},
  // ---- The crew's ways on and off the platform.
  evacGo(c,to,face){
   const a=zone(c),b=to.zone??zone(to),out=[],end=[to.x,to.z],at=p=>({x:p[0],z:p[1]})
@@ -419,8 +420,8 @@ export const evacMethods={
  opWalk(dt){const o=this.op;if(this.role==='operator'||!o.path?.length)return;stepWalk(o,dt,1.3);o.y=footAt(o.x,o.z);o.stride=o.path.length?1:0;if(!o.path.length)o.heading=o.face??o.heading},
  opGo(out){
   const c=station.console,lift=this.evac?.site==='lift'||!out&&this.op.x>0
-  const w=[[10.2,-3.55],...[...door].reverse(),...lift?[[8.3,-3]]:[[0,-3.6],[-7.2,-3]]].map(([x,z])=>({x,z}))
-  this.op.path=out?w:[...w].reverse().slice(1).concat([{x:c.x,z:c.z}]);this.op.face=out?(lift?Math.PI/2:-Math.PI/2):0;this.op.out=out
+  const w=[[10.3,-3.7],...[...door].reverse(),...lift?[[8.3,-3]]:[[0,-3.6],[-7.2,-3]]].map(([x,z])=>({x,z}))
+  this.op.path=out?w:[...w].reverse().slice(1).concat([{x:c.x,z:c.z}]);this.op.face=out?lift?Math.PI/2:-Math.PI/2:c.face;this.op.out=out
  },
  // The operator's part when the player has another post. True while there is
  // nothing else for them to do.

@@ -7,9 +7,12 @@
 // slides sideways, toward the parking lot, to one of two storage tracks. Its
 // speed, its pins and its panel are taken over from how such tracks work
 // elsewhere and from Iron Menace's panel. Known from the operators' video: the
-// box at the foot of the lift with the jog feeder, a button that is held
-// together with LIFT START at the desk to creep a train on; and that brakes
-// can be worked from the PanelView's manual pages (REALISM.md).
+// box at the foot of the lift, read off its photo: EMERGENCY STOP, JOG LIFT
+// and JOG FEEDER one above the other, the feeder being the drive tires below
+// the chain. They hold a jog button together with LIFT START at the desk to
+// creep a train on; here MANUAL on the desk is enough, as one player cannot
+// be in both places. And brakes can be worked from the PanelView's manual
+// pages (REALISM.md).
 import {marks,zones,speeds,carS,carHalf,clamps,tyreSets,sensors,blocks,g,L,sAt,at,rowOffset,CARS,half,joints,lanes,stored,storeTravel,wrap,slope,drag} from './track.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -30,9 +33,9 @@ export const transferPanel=[
  {id:'lamps',kind:'pb',color:'black',col:2,row:2,label:'LAMP\nTEST',hold:true,key:'L'}
 ]
 const liftPanel=[
- {id:'estop',kind:'mush',col:0,row:0,label:'E-STOP'},
- {id:'forward',kind:'pb',color:'black',col:1,row:0,label:'JOG\nFEEDER',hold:true,key:'C'},
- {id:'reverse',kind:'pb',color:'black',col:2,row:0,label:'CHAIN\nREVERSE',hold:true,key:'Z'}
+ {id:'estop',kind:'mush',col:0,row:0,label:'EMERGENCY STOP'},
+ {id:'lift',kind:'pb',color:'green',col:0,row:1,label:'JOG LIFT',hold:true,key:'C'},
+ {id:'feeder',kind:'pb',color:'green',long:1.4,col:0,row:2,label:'JOG FEEDER',hold:true,key:'Z'}
 ]
 export const fieldPanels={lift:{name:'LIFT BOX',ops:liftPanel},transfer:{name:'TRANSFER PANEL',ops:transferPanel}}
 const locals=['lift']
@@ -43,7 +46,7 @@ export function installEquipment(s){
   // lock 1 pinned.
   table:{z:0,to:0,lock:1,moving:false},
   transfer:{enabled:false,estop:false,ride:false,storage:false,forward:false,reverse:false,lamps:false},
-  local:{lift:{estop:false,forward:false,reverse:false}},
+  local:{lift:{estop:false,lift:false,feeder:false}},
   // The PanelView's manual page: which brakes it holds open.
   manual:{on:false,sv1:false,sv2:false,sf:false},
   grips:clamps.map(()=>1),            // 1 closed on the train's fin
@@ -103,11 +106,11 @@ export const equipmentMethods={
  },
  releasePanel(){
   for(const k of ['ride','storage','forward','reverse','lamps'])this.transfer[k]=false
-  this.transfer.from=null;this.local.lift.forward=this.local.lift.reverse=false
+  this.transfer.from=null;this.local.lift.lift=this.local.lift.feeder=false
  },
  // ---- The box at the foot of the lift. Its E-stop always works; the jog
- // feeder only together with LIFT START held at the desk, the chain backward
- // only on the PanelView's manual page.
+ // buttons only with the ride stopped in MANUAL, JOG LIFT for the chain, JOG
+ // FEEDER for the tires below it.
  get localEstop(){return locals.find(k=>this.local[k].estop)??null},
  localPress(where,id,on=true){
   const q=this.local[where],name=fieldPanels[where].name
@@ -119,20 +122,22 @@ export const equipmentMethods={
   if(!(id in q))return false
   q[id]=on;if(!on)return true
   this.event('panelButton')
-  const why=this.chainJogBlock(id==='forward'?1:-1)
+  const why=this.liftJogBlock(id)
   if(why){this.refuse(fieldPanels[where].ops.find(o=>o.id===id).label.replace('\n',' ')+' REFUSED · '+why);return false}
-  this.record(id==='forward'?'JOG FEEDER':'CHAIN REVERSE');return true
+  this.record(id==='lift'?'JOG LIFT':'JOG FEEDER');return true
  },
- chainJogBlock(dir){
+ liftJogBlock(id){
   const why=this.stopBlock||(!this.desk.power?'CONTROL POWER OFF':this.run?'RIDE NOT STOPPED':this.desk.mode!=='manual'?'NOT IN MANUAL':null);if(why)return why
   if(this.supply.ready.lift<1)return 'LIFT DRIVE HAS NO SUPPLY'
   const f=['lift','liftComm','chain'].map(k=>this.fault(k)).find(Boolean);if(f)return f.text
-  if(this.local.lift.forward&&this.local.lift.reverse)return 'BOTH DIRECTIONS'
-  return dir>0&&this.trains.some(t=>t.phase==='stopped'&&t.resume==='lift'&&t.s>=marks.lift-.02)?'TRAIN AT THE TOP':null
+  return id==='lift'&&this.trains.some(t=>t.phase==='stopped'&&t.resume==='lift'&&t.s>=marks.lift-.02)?'TRAIN AT THE TOP':null
  },
- // Which way the box is creeping the chain: 1, -1 or 0.
- get chainJog(){const q=this.local.lift,d=q.forward?1:q.reverse?-1:0;return d&&!this.chainJogBlock(d)?d:0},
- get jogFeeder(){return this.chainJog>0},
+ // What the box is creeping just now.
+ get chainJog(){return this.local.lift.lift&&!this.liftJogBlock('lift')},
+ get jogFeeder(){return this.local.lift.feeder&&!this.liftJogBlock('feeder')},
+ // A train stopped on its way up that goes along: on the tires, or on the
+ // chain (whose tires below turn with it).
+ jogged(t){return t.phase==='stopped'&&(t.resume==='lift'&&this.chainJog||t.resume==='entry'&&this.jogFeeder)},
  // ---- MANUAL RIDE ACTIVATION on the PanelView: the ride stopped in MANUAL.
  get manualBlock(){return this.stopBlock||(this.run?'RIDE NOT STOPPED':this.desk.mode!=='manual'?'NOT IN MANUAL':null)},
  manualOff(){const q=this.manual;if(q.on)this.record('MANUAL RIDE ACTIVATION OFF');Object.assign(q,{on:false,sv1:false,sv2:false,sf:false});this.releasePanel()},
@@ -280,17 +285,20 @@ export const equipmentMethods={
   tyreSets.forEach((d,i)=>{
    let v=0,on=false
    for(const t of this.trains){
-    if(!['turn','sf','advance','depart','entry','shunt'].includes(t.phase)&&!(t.phase==='stopped'&&this.jogFeeder))continue
+    if(!['turn','sf','advance','depart','entry','shunt'].includes(t.phase)&&!this.jogged(t))continue
     const lead=t.v<0?-1:1,s=this.localS(t)
     if(!carS(s).some(c=>lead*(d.s-wrap(c))>-1.3&&lead*(d.s-wrap(c))<4))continue
     on=true;if(Math.abs(t.v)>Math.abs(v))v=t.v
    }
-   if(/^FM/.test(d.id)&&!on&&this.chainOn&&this.trains.some(t=>t.phase==='depart')){v=speeds.feed;on=true}
+   if(/^FM/.test(d.id)&&!on){
+    if(this.chainOn&&this.trains.some(t=>t.phase==='depart')){v=speeds.feed;on=true}
+    else if(this.jogFeeder){v=speeds.liftJog;on=true}
+   }
    this.tyres[i]=ease(this.tyres[i],air||!on?v:0,dt*2.4)
   })
   const up=this.trains.find(t=>t.phase==='lift')
   if(up&&up.v<=speeds.chain+.01&&up.s<marks.lift+2)this.chainV=up.v
-  else this.chainV=ease(this.chainV,this.chainTarget||this.chainJog*speeds.liftJog,dt*(this.chainTarget||this.chainJog?1.2:5))
+  else this.chainV=ease(this.chainV,this.chainTarget||(this.chainJog?speeds.liftJog:0),dt*(this.chainTarget||this.chainJog?1.2:5))
   const was=[...this.made]
   sensors.forEach((p,i)=>{
    this.made[i]=this.trains.some(t=>t.phase!=='storage'&&(!p.table||this.tableHome||!waits(t)||t.phase==='tableHold')&&this.atSpot(t,p,.62))

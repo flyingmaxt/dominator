@@ -7,7 +7,8 @@
 // lowAir) and its speeds; control, if there is one: what fills the PLC cabinet
 // behind its glazed door (engine/plccabinet.js). Optional: drives, the names and
 // speeds of the six small drives; sheet, the lines of the START-UP sheet; hang,
-// where things are on the wall across. room.turned {x,z}: the ride has the room
+// where things are on the wall across. A ride with a 'sam' cabinet has a second
+// bank of drives in it: drives.sam {names,speed}, a share of full speed. room.turned {x,z}: the ride has the room
 // turned half round, its plan's zero at that place of the world.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -93,7 +94,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   paper(.13,.09,(q,W,H)=>{q.fillStyle='#fff';q.fillRect(0,0,W,H);q.fillStyle='#e8760d';q.fillRect(0,0,W,H*.34);text(q,'⚠ WARNING',W/2,H*.18,H*.2,'#111');text(q,'ARC FLASH AND',W/2,H*.5,H*.13);text(q,'SHOCK HAZARD',W/2,H*.66,H*.13);text(q,'480 V',W/2,H*.85,H*.16)},open?c.x+c.w/2-.18:left+.14,open?base+.32:base+high-.29,front+.0135)
  }
  // Pilot lamps with their legends.
- const pilots={main:[['line','L1 L2 L3',0xf2f0e4,3]],plc:[['plcOn','POWER',0xf2f0e4],['plcRun','RUN',0x1fae52],['plcFault','FAULT',0xc9201c]],lift:[['liftOn','POWER',0xf2f0e4],['liftReady','READY',0x1fae52],['liftRun','RUN',0xe8a11a]],tires:[['tiresOn','POWER',0xf2f0e4],['tiresReady','READY',0x1fae52]],air:[['airOn','POWER',0xf2f0e4],['pump','PUMP',0x1fae52],['airLow','LOW AIR',0xc9201c]]}
+ const pilots={main:[['line','L1 L2 L3',0xf2f0e4,3]],plc:[['plcOn','POWER',0xf2f0e4],['plcRun','RUN',0x1fae52],['plcFault','FAULT',0xc9201c]],lift:[['liftOn','POWER',0xf2f0e4],['liftReady','READY',0x1fae52],['liftRun','RUN',0xe8a11a]],tires:[['tiresOn','POWER',0xf2f0e4],['tiresReady','READY',0x1fae52]],sam:[['samOn','POWER',0xf2f0e4],['samReady','READY',0x1fae52],['samRun','RUN',0xe8a11a]],air:[['airOn','POWER',0xf2f0e4],['pump','PUMP',0x1fae52],['airLow','LOW AIR',0xc9201c]]}
  for(const c of cabinets){
   const y=eye+.22,right=handleX(c)
   if(c.id==='main'){for(let k=0;k<3;k++)lamp('line',0xf2f0e4,c.x-.2+k*.05,y+.02);legend('LINE',c.x-.15,y-.015)}
@@ -113,6 +114,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
  if(!control)screen('plc',.52,.62,at('plc').x-.325,eye-.02,900)
  screen('lift',.12,.16,at('lift').x-.14,eye+.05,1800)
  screen('tires',.4,.26,at('tires').x-.12,eye-.12,1000)
+ if(at('sam'))screen('sam',.4,.26,at('sam').x-.12,eye-.12,1000)
  // The brake air's gauge.
  const gauge={x:at('air').x-.14,y:eye+.02,r:.085}
  {
@@ -196,12 +198,14 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
   })
   const vfd=on&&q.lift,bus=Math.round(r.lift>=1?648:648*(1-Math.exp(-r.lift*3.2))),hz=(60*Math.abs(s.chainV)/(speeds.release??speeds.chain)).toFixed(1)
   paint('lift',vfd+'|'+bus+'|'+hz+(r.lift<1&&flash),(c,W,H)=>{lcd(c,W,H,vfd);if(!vfd)return;const l=(t,y,z,k='#d7efff')=>text(c,t,W*.08,H*y,H*z,k,'bold','left');l('LIFT CHAIN',.12,.09,'#8fc6e6');l(hz+' Hz',.34,.17);l('DC '+bus+' V',.56,.1);l(r.lift<1?'CHARGING':s.crest?.isolated?'ISOLATED':+hz>0?'RUNNING':'READY',.82,.115,r.lift<1?'#ffd36b':'#7dffa9')})
-  const small=on&&q.tires,names=drives?.names??['DT1','DT2','TABLE','DT3','DT4','FLOOR'],rolling=!drives&&s.trains.find(t=>['advance','depart','shunt','br2'].includes(t.phase)&&Math.abs(t.v)>.01)
-  const speed=(drives?drives.speed(s):[rolling&&rolling.phase!=='br2'?rolling.v:0,rolling?rolling.v:0,s.table.moving?1:0,rolling?.phase==='br2'?rolling.v:0,rolling?.phase==='br2'?rolling.v:0,s.floor!==s.floorCmd?1.2:0]).map(v=>(Math.abs(v)*18).toFixed(1))
-  paint('tires',small+'|'+(r.tires<1&&flash)+'|'+(r.tires>=1)+speed,(c,W,H)=>{
+  const bank=(id,on,names,speed)=>paint(id,on+'|'+(r[id]<1&&flash)+'|'+(r[id]>=1)+speed,(c,W,H)=>{
    c.fillStyle='#8c9091';c.fillRect(0,0,W,H)
-   names.forEach((n,i)=>{const w=W/6,x=i*w+4;c.fillStyle='#24282b';c.fillRect(x,H*.05,w-8,H*.78);c.fillStyle='#120605';c.fillRect(x+5,H*.13,w-18,H*.17);if(small)text(c,r.tires<1?(flash?'----':''):+speed[i]?speed[i]:'rdy',x+(w-8)/2,H*.22,H*.12,'#ff4a2e');c.fillStyle='#3b4145';c.fillRect(x+7,H*.4,w-22,H*.36);text(c,n,x+(w-8)/2,H*.915,H*.066,'#111')})
+   names.forEach((n,i)=>{const w=W/names.length,x=i*w+4;c.fillStyle='#24282b';c.fillRect(x,H*.05,w-8,H*.78);c.fillStyle='#120605';c.fillRect(x+5,H*.13,w-18,H*.17);if(on)text(c,r[id]<1?(flash?'----':''):+speed[i]?speed[i]:'rdy',x+(w-8)/2,H*.22,H*.12,'#ff4a2e');c.fillStyle='#3b4145';c.fillRect(x+7,H*.4,w-22,H*.36);text(c,n,x+(w-8)/2,H*.915,H*.066,'#111')})
   })
+  const names=drives?.names??['DT1','DT2','TABLE','DT3','DT4','FLOOR'],rolling=!drives&&s.trains.find(t=>['advance','depart','shunt','br2'].includes(t.phase)&&Math.abs(t.v)>.01)
+  const speed=(drives?drives.speed(s):[rolling&&rolling.phase!=='br2'?rolling.v:0,rolling?rolling.v:0,s.table.moving?1:0,rolling?.phase==='br2'?rolling.v:0,rolling?.phase==='br2'?rolling.v:0,s.floor!==s.floorCmd?1.2:0]).map(v=>(Math.abs(v)*18).toFixed(1))
+  bank('tires',on&&q.tires,names,speed)
+  if(screens.sam)bank('sam',on&&q.sam,drives.sam.names,drives.sam.speed(s).map(v=>(Math.abs(v)*50).toFixed(1)))
  }
  // The PLC cabinet's contents, made when somebody first comes in.
  let racks=null
@@ -221,7 +225,7 @@ export function switchRoom({world,M,B,beam,canvasTex,fuse,plant:{cabinets,room,u
     // The main swings over through the front, the rest turn on the spot.
     if(h.main){h.g.rotation.x=0;h.g.scale.y=Math.cos(turned[id]);h.g.position.z=front+.035+.05*Math.sin(turned[id])}else h.g.rotation.z=turned[id]
    }
-   Object.assign(lampOn,{line:true,plcOn:on&&q.plc,plcRun:r.plc===1,plcFault:r.plc===1&&s.alarms.length>0&&flash,liftOn:on&&q.lift,liftReady:r.lift===1,liftRun:r.lift===1&&s.chainV>.02,tiresOn:on&&q.tires,tiresReady:r.tires===1,airOn:on&&q.air,pump:s.pumping,airLow:on&&q.air&&s.airBase<lowAir&&flash})
+   Object.assign(lampOn,{line:true,plcOn:on&&q.plc,plcRun:r.plc===1,plcFault:r.plc===1&&s.alarms.length>0&&flash,liftOn:on&&q.lift,liftReady:r.lift===1,liftRun:r.lift===1&&s.chainV>.02,tiresOn:on&&q.tires,tiresReady:r.tires===1,samOn:on&&q.sam,samReady:r.sam===1,samRun:r.sam===1&&!!drives?.sam?.speed(s).some(Boolean),airOn:on&&q.air,pump:s.pumping,airLow:on&&q.air&&s.airBase<lowAir&&flash})
    for(const [k,m] of lamps)m.emissiveIntensity=lampOn[k]?1.5:0
    needle.rotation.z=(225-270*Math.min(160,s.airBase)/160)*pi/180
    if(s.pumping){spin+=ms*.02;wheel.rotation.z=spin;pump.position.y=floor+.0012*Math.sin(s.time*90)}

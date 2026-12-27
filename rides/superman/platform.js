@@ -45,13 +45,16 @@ export const station={
   3:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'frontUnload',rows:[0,1,2,3,4,5,6,7]},{panel:'frontLoad',rows:[0,1,2,3]}],
   4:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'frontUnload',rows:[0,1,2,3]},{panel:'frontLoad',rows:[0,1,2,3]},{panel:'backUnload',rows:[4,5,6,7]}]
  },
- // The booth at the front of the exit side: cream walls to the waist, windows
- // almost to its flat roof, its corner nearest the train measured. How it is
- // laid out inside is an estimate: the panel along the track side, so the
- // operator has the train in front and to the right.
- booth:{x0:9.5,x1:11.2,z0:-4.45,z1:-2.2,top:P+2.35,door:{z0:-4.3,z1:-3.5}},
- console:{x:10.35,z:-3.22,back:-2.42},
- desks:{console:{x0:9.62,x1:11.08,z0:-2.85,z1:-2.3},counter:{x0:10.76,x1:11.1,z0:-4.36,z1:-2.93}},
+ // The booth at the front of the exit side, measured in the player's off-ride
+ // video (2:44): cream walls to the waist with one tall pane each toward the
+ // track, toward the exit and behind the operator, under a flat roof. Toward
+ // the platform it has no window: open to the air (the player). The operator
+ // looks down the platform across the panel, the train at their left; past the
+ // panel's other end (door) one walks in. How it is laid out inside is an
+ // estimate.
+ booth:{x0:9.35,x1:11.2,z0:-4.85,z1:-2.2,top:P+2.58,door:{z0:-4.78,z1:-3.62}},
+ console:{x:10.33,z:-2.94,face:-Math.PI/2},
+ desks:{console:{x0:9.37,x1:9.95,z0:-3.6,z1:-2.28},counter:{x0:9.98,x1:11.11,z0:-2.61,z1:-2.27},shelf:{x0:10.12,x1:11.11,z0:-4.78,z1:-4.46}},
  panels:{
   backLoad:{side:0,name:'REAR LOAD',at:{x:-6.62,z:gateLine-.2},y:1.14,out:-1,spot:{x:-6.62,z:2.56},face:0,watch:2.3,hand:'L',estop:true,airGates:true},
   frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:5.02,z:fence+.2},y:1.14,out:1,spot:{x:5.02,z:-7.08},face:Math.PI,watch:.35,hand:'R',estop:true},
@@ -82,7 +85,7 @@ export function installPlatform(s){
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
   crews:station.crews[s.attendants].map(({panel,rows})=>{const {side,spot,watch}=station.panels[panel];return {panel,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
-  op:{x:station.console.x,z:station.console.z,y:P,heading:0,stride:0},
+  op:{x:station.console.x,z:station.console.z,y:P,heading:station.console.face,stride:0},
   playerCrew:-1,ai:{wait:0}
  })
 }

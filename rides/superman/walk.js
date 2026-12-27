@@ -28,10 +28,10 @@ export function areas(s,{who}={}){
  const land=(x0,x1,z0,z1,o)=>box(x0,x1,z0,z1,{y:ground,...o})
  const out=stairs.out
  return [
-  // The booth up to its desks, and its door toward the platform.
-  box(b.x0+.27,b.x1-.27,b.z0+.27,-3.05),box(b.x0-.45,b.x0+.4,b.door.z0+.2,b.door.z1-.2),
+  // The booth up to its desks, and the way in beside the panel.
+  box(b.x0+.27,b.x1-.27,b.z0+.27,b.z1-.27),box(b.x0-.45,b.x0+.4,b.door.z0+.2,b.door.z1-.2),
   // The exit platform up to the fence, and past the booth beside the train.
-  box(-8.9,9.25,-7.5,-1.92),box(9.2,11.25,-1.98,-1.74),
+  box(-8.9,9.1,-7.5,-1.92),box(9,11.25,-1.98,-1.74),
   // The load side up to the gates; round their front end to the emergency stairs.
   box(-8.9,11.2,1.92,2.95),box(10.65,11.1,2.8,7.75),box(2.65,11.1,7.5,7.8),box(2.7,3.4,7.7,9.1),
   {...box(2.5,8.1,8,10.8),in:(x,z)=>onStairs(out,x,z)!=null,y:(x,z)=>onStairs(out,x,z)},

@@ -23,6 +23,9 @@
 //  benches: panels maintenance works at: {on(s), hidden(o), at(s) -> {x,y,z,h},
 //   held(s) -> button or null, spot(s,button) -> world point, near}
 //  calls {place: (fault,s) -> {x,y,z,h,stand,low}}
+//  tools(helpers): what they carry on a ride without a battery pack:
+//   {arm(f,front) -> arms while walking or standing, hold(f,by): where it is
+//   then, work({s,f,c,i,t,a,id,trains,by}) -> true once it has posed them}
 // Riders' hands: on the restraint's grips, on a thigh, or up in the air on
 // the drops; who does what, and the crew's small habits, are invented.
 import * as T from 'three'
@@ -115,11 +118,13 @@ export function castFor(ride,{world,cam,post,panel}){
  // front by its handle in the left with the right free for the plug and
  // RELEASE. Its place follows the hand (evacgear.js draws it).
  const pack={on:false,by:null,p:V(),q:new T.Quaternion()},packTurn=new T.Quaternion(),packUp=V()
- const packArm=(f,front)=>{const s=f.height/1.75,Y=f.rest[6].y;return front?{L:{hand:V(.03,Y-.3*s,.36*s),bar:{r:.013,slant:.1,free:.5},pinky:V(1,0,0),palm:V(0,-1,.12).normalize(),elbow:V(.8,-.7,-.2),fingers:'grip'}}
+ const tools=ride.tools?.({local:(f,p)=>f.root.worldToLocal(p),crouch:(...a)=>crouch(...a),pack})??null
+ const packArm=(f,front)=>{if(tools)return tools.arm(f,front);const s=f.height/1.75,Y=f.rest[6].y;return front?{L:{hand:V(.03,Y-.3*s,.36*s),bar:{r:.013,slant:.1,free:.5},pinky:V(1,0,0),palm:V(0,-1,.12).normalize(),elbow:V(.8,-.7,-.2),fingers:'grip'}}
   :{R:{hand:V(-.255*s,Y-.545*s,.05),bar:{r:.013,slant:.1,free:.5},pinky:V(0,0,-1),palm:V(1,0,0),elbow:V(-.5,0,-1),fingers:'grip'}}}
  function hangPack(f,by,front,hand=front?'L':'R'){
-  f.root.updateWorldMatrix(true,true)
-  pack.on=true;pack.by=by;f.root.localToWorld(pack.p.copy(f.gripPoint(hand)))
+  f.root.updateWorldMatrix(true,true);pack.on=true;pack.by=by
+  if(tools)return tools.hold(f,by)
+  f.root.localToWorld(pack.p.copy(f.gripPoint(hand)))
   pack.q.setFromAxisAngle(V(0,1,0),f.root.rotation.y+(front?pi:-pi/2));if(front)pack.q.multiply(packTurn.setFromAxisAngle(V(1,0,0),-.38))
   pack.p.add(packUp.set(0,-.175,0).applyQuaternion(pack.q))
  }
@@ -342,6 +347,7 @@ export function castFor(ride,{world,cam,post,panel}){
   f.transitionTo('evac:'+(job||(carrying?'pack':'stand')),t,id,.35)
   const low=(d,x,y,z)=>({hand:V(d*x*size,y*size,z*size),fdir:V(-d*.25,-.75,.6),palm:V(-d*.85,-.2,-.45),elbow:V(d*.8,-.3,-.5),fingers:'grip'})
   if(lockJob[job])return void crewPose(f,lockHand(f,lockPoints.booth[lockJob[job]].at),t)
+  if(tools?.work({s,f,c,i,t,a,id,trains,by:i}))return
   if(job==='strap'||job==='strapOff'){
    // Pumping the ratchet, or letting it off.
    const w=.5+.5*Math.sin(t*(job==='strap'?7:3));crouch(f,t,id,in01,{R:low(-1,.05,.3+.2*w*in01,.55),L:low(1,.14,.26,.56)});return
@@ -389,7 +395,7 @@ export function castFor(ride,{world,cam,post,panel}){
 
  // ---- The operator: hands on the desk, reaching for whatever is pressed.
  const press=V()
- function operator(s,t,hidden,ui){
+ function operator(s,t,hidden,ui,trains){
   const o=s.op,f=opFig,atDesk=ride.atDesk?.(o)??(Math.abs(o.x-station.console.x)<.5&&Math.abs(o.z-station.console.z)<.3),id=1010
   f.root.visible=!hidden;if(hidden){f.mv=null;return}
   dress(f,undefined,away(o.x,o.y,o.z))
@@ -407,7 +413,8 @@ export function castFor(ride,{world,cam,post,panel}){
   const q=s.signShown
   if(q){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:q.kind==='off'?'stop':'clear',signalT:t-q.at,seat:-1,look:0},t)}
   if(!atDesk){
-   if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
+   if(carrying&&tools){f.transitionTo('pack',t,id,.35);if(!tools.work({s,f,c:o,i:'op',t,a:null,id,trains,by:'op'})){idlePose(f,t,id,{arms:packArm(f,true)});hangPack(f,'op',true)}}
+   else if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
    else idlePose(f,t,id)
    return
   }
@@ -509,7 +516,7 @@ export function castFor(ride,{world,cam,post,panel}){
    stick.visible=false;pack.on=tool.on=false
    crewFigs.forEach((f,i)=>{if(i>=s.crews.length)f.root.visible=false})
    s.crews.forEach((c,i)=>attendant(s,c,i,t,trains,Math.max(0,s.playerCrew)===i&&mode==='platform'))
-   operator(s,t,eyes,ui)
+   operator(s,t,eyes,ui,trains)
    panelTech(s,t,{mode});onCall(s,t,{mode})
    // The player as maintenance, seen from another camera.
    const me=ride.player?.(s,mode);if(me||meFig){meFig??=lone(crewVariant('maint',2));meFig.root.visible=!!me;if(me){const y=me.y??P;dress(meFig,undefined,away(me.x,y,me.z));const m=motion(meFig,me.x,me.z,t,me.heading??0,8);meFig.root.position.set(me.x,y,me.z);meFig.root.rotation.y=m.h;if(m.v>.2){meFig.transitionTo('walk',t,1022,.3);gaitPose(meFig,m.d,m.v,{})}else idlePose(meFig,t,1022)}}

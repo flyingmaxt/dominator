@@ -30,7 +30,7 @@ export const hall={zl:8.2,ze:-8,eave:8.3,join:10.1,up:12.2,ridge:12.85,top:14.5,
 // The underside of the lower roof at z.
 export const roofAt=z=>{const a=Math.abs(z),o=z>0?hall.zl:-hall.ze;return a<hall.rise?hall.up+(hall.ridge-hall.up)*Math.min(1,(hall.rise-a)/(hall.rise-hall.barrel)):hall.eave+(hall.join-hall.eave)*Math.max(0,(o-a)/(o-hall.rise))}
 // The booth's glass: from sill to head all round.
-export const glass={sill:P+.95,head:P+2.13}
+export const glass={sill:P+.95,head:P+2.42}
 
 export function buildStation(world,st){
  const S=steel(st),{M,B,beam,canvasTex,batch,link,rnd,blueM,blueS,blueD,zinc,grey,dark,white,concrete,yellow,redS,redD,gableM,roofM,plateG,alu}=S
@@ -266,31 +266,35 @@ export function buildStation(world,st){
   for(const x of [1.14,6.26]){plane(.5,.88,warn,x,P+1.72,columnZ+.153,0);plane(.28,.11,low,x,P+1.18,columnZ+.153,0)}
  }
 
- // ---- The booth's shell: white aluminum, cream panels up to the sill, one
- // pane in the front, one toward the track, one toward the exit, a flat roof;
- // the door beside a window in the rear wall.
+ // ---- The booth's shell: white aluminum frames, cream panels up to the sill,
+ // one tall pane toward the track, one toward the exit and one behind the
+ // operator, a flat roof with a folded edge. Toward the platform nothing but
+ // its two posts and the beam over them, and the low wall before the panel.
  const shell=new T.Group(),inside=[];root.add(shell)
  const clear=new T.MeshPhysicalMaterial({color:0x9fb4ba,transparent:true,opacity:.15,roughness:.03,metalness:0,envMapIntensity:1,depthWrite:false,side:T.DoubleSide})
  {
-  const {x0,x1,z0,z1,top:roof,door:d}=booth,{sill,head}=glass,g=shell,t=.07,pan=M(0xe0dbc6,.6,.04,null),lin=M(0xc9c7bb,.8,.02,null),floorM=M(0x4c4f50,.85,.03,null);inside.push(lin,floorM)
+  const {x0,x1,z0,z1,top:roof}=booth,{sill,head}=glass,g=shell,t=.07,f=.07,pan=M(0xe0dbc6,.6,.04,null),lin=M(0xc9c7bb,.8,.02,null),floorM=M(0x4c4f50,.85,.03,null),kick=M(0x8b8f90,.6,.2,null);inside.push(lin,floorM)
   const box=(m,a,b,c,e,f,h)=>B(g,m,(a+b)/2,(c+e)/2,(f+h)/2,b-a,e-c,h-f)
-  // Panels below the sill, lined inside; frames; panes.
-  for(const [a,b,f,h] of [[x1-t,x1,z0,z1],[x0,x1,z1-t,z1],[x0,x1,z0,z0+t],[x0,x0+t,d.z1+.05,z1],[x0,x0+t,z0,d.z0-.05]]){box(pan,a,b,P+.06,sill-.03,f,h);box(M(0x8b8f90,.6,.2,null),a-.004,b+.004,P,P+.06,f-.004,h+.004)}
-  box(lin,x1-t-.012,x1-t,P,sill-.03,z0+t,z1-t);box(lin,x0+t,x1-t,P,sill-.03,z1-t-.012,z1-t);box(lin,x0+t,x1-t,P,sill-.03,z0+t,z0+t+.012)
-  const f=.06,upright=(x,z)=>box(trim,x-f/2,x+f/2,P,head+.06,z-f/2,z+f/2)
-  for(const x of [x0+f/2,x1-f/2])for(const z of [z0+f/2,z1-f/2])upright(x,z);for(const z of [d.z0-.03,d.z1+.03])upright(x0+f/2,z)
-  for(const y of [sill-.02,head+.03]){box(trim,x0,x1,y-.03,y+.03,z1-f,z1);box(trim,x0,x1,y-.03,y+.03,z0,z0+f);box(trim,x1-f,x1,y-.03,y+.03,z0,z1);box(trim,x0,x0+f,y-.03,y+.03,d.z1+.03,z1);box(trim,x0,x0+f,y-.03,y+.03,z0,d.z0-.03)}
-  box(trim,x0,x0+f,P+2.02,P+2.08,d.z0,d.z1)
+  // Panels below the sill on three sides, lined inside.
+  for(const [a,b,c,h] of [[x1-t,x1,z0,z1],[x0,x1,z1-t,z1],[x0,x1,z0,z0+t]]){box(pan,a,b,P+.06,sill-.03,c,h);box(kick,a-.004,b+.004,P,P+.06,c-.004,h+.004)}
+  box(lin,x1-t-.012,x1-t,P,sill-.03,z0+t,z1-t);box(lin,x0+f,x1-t,P,sill-.03,z1-t-.012,z1-t);box(lin,x0+f,x1-t,P,sill-.03,z0+t,z0+t+.012)
+  // Posts, the sill's and the head's rails, and the beam across the open side.
+  for(const x of [x0+f/2,x1-f/2])for(const z of [z0+f/2,z1-f/2])box(trim,x-f/2,x+f/2,P,head+.06,z-f/2,z+f/2)
+  for(const y of [sill-.02,head+.03]){box(trim,x0,x1,y-.03,y+.03,z1-f,z1);box(trim,x0,x1,y-.03,y+.03,z0,z0+f);box(trim,x1-f,x1,y-.03,y+.03,z0,z1)}
+  box(trim,x0,x0+f,head-.01,head+.06,z0,z1)
   const pane=(w,x,z,turn,y0=sill,y1=head)=>{const o=new T.Mesh(new T.PlaneGeometry(w,y1-y0),clear);o.position.set(x,(y0+y1)/2,z);o.rotation.y=turn;g.add(o)}
-  pane(z1-z0-.12,x1-.03,(z0+z1)/2,pi/2);pane(x1-x0-.12,(x0+x1)/2,z1-.03,0);pane(x1-x0-.12,(x0+x1)/2,z0+.03,0);pane(z1-d.z1-.12,x0+.03,(d.z1+z1)/2+.0,pi/2)
-  // Floor, ceiling, the roof with its folded edge.
-  box(floorM,x0+t,x1-t,P,P+.008,z0+t,z1-t);box(lin,x0+.02,x1-.02,head+.04,head+.06,z0+.02,z1-.02);box(trim,x0-.1,x1+.02,roof-.13,roof,z0-.1,z1+.1);box(M(0x9aa0a2,.6,.2,null),x0-.08,x1,roof,roof+.012,z0-.08,z1+.08)
-  // The door, a white frame with glass in its upper half, folded back outside.
-  const w=d.z1-d.z0-.02,leaf=new T.Group();leaf.position.set(x0-.03,P+.02,d.z0+.01);leaf.rotation.y=-pi/2*.97;g.add(leaf)
-  const h=2,k=.036,lb=(m,a,b,c,e,th=k)=>B(leaf,m,0,(c+e)/2,(a+b)/2,th,e-c,b-a);lb(trim,0,.07,0,h);lb(trim,w-.07,w,0,h);lb(trim,.07,w-.07,h-.08,h);lb(trim,.07,w-.07,.92,1.0);lb(trim,.07,w-.07,0,.1);lb(pan,.07,w-.07,.1,.92,.02);const q=new T.Mesh(new T.PlaneGeometry(w-.14,h-1.08),clear);q.position.set(0,1.46,w/2);q.rotation.y=pi/2;leaf.add(q);for(const s of [-1,1])beam(leaf,zinc,[s*.05,1.05,w-.05],[s*.05,1.05,w-.16],.018,.018,{round:true})
+  pane(z1-z0-.13,x1-.03,(z0+z1)/2,pi/2);pane(x1-x0-.13,(x0+x1)/2,z1-.03,0);pane(x1-x0-.13,(x0+x1)/2,z0+.03,0)
+  // Floor with a strip across the way in, ceiling, the roof with its folded edge.
+  box(floorM,x0,x1-t,P,P+.008,z0+t,z1-t);box(yellow,x0,x0+.05,P+.008,P+.0095,booth.door.z0,booth.door.z1);box(lin,x0+.02,x1-.02,head+.04,head+.06,z0+.02,z1-.02);box(trim,x0-.1,x1+.02,roof-.13,roof,z0-.1,z1+.1);box(M(0x9aa0a2,.6,.2,null),x0-.08,x1,roof,roof+.012,z0-.08,z1+.08)
+  // In front of the panel a low sheet wall, as high as the sills; past its end
+  // the way in.
+  const end=booth.door.z1;box(pan,x0,x0+.02,P+.06,sill-.03,end,z1-f);box(kick,x0-.004,x0+.02,P,P+.06,end,z1-f);box(trim,x0,x0+.03,sill-.05,sill+.01,end,z1-f);box(trim,x0,x0+.03,P,sill+.01,end-.03,end)
+  // In the front corner by the pane a white box with two dark windows hangs at
+  // the real one; what it is for is not known.
+  const wb=M(0xe4e5e1,.45,.05,null),wy=sill+.46;box(wb,x1-.29,x1-.14,wy-.08,wy+.08,z1-.21,z1-.1);for(const k of [-.032,.036])box(M(0x14171c,.2,.1,null),x1-.275,x1-.2,wy+k-.022,wy+k+.022,z1-.102,z1-.0985);box(zinc,x1-.15,x1-f,wy-.02,wy+.02,z1-.17,z1-.14)
   // The sign in the pane toward the track.
-  const no=text(512,400,(c,W,H)=>{c.fillStyle='#1c5fa8';c.fillRect(0,0,W,H);c.strokeStyle='#e9f1f8';c.lineWidth=8;c.strokeRect(12,12,W-24,H-24);c.fillStyle='#f3f8fc';c.font='bold 86px Arial';c.textAlign='center';c.textBaseline='middle';['DO NOT','DISTRACT','OPERATOR'].forEach((t,i)=>c.fillText(t,W/2,92+i*108,W-60))});no.side=T.DoubleSide
-  plane(.32,.25,no,x1-.27,head-.2,z1-.024,0,g);plane(.32,.25,new T.MeshStandardMaterial({color:0xe9ebea,roughness:.7}),x1-.27,head-.2,z1-.036,pi,g)
+  const no=text(512,400,(c,W,H)=>{c.fillStyle='#1c5fa8';c.fillRect(0,0,W,H);c.strokeStyle='#e9f1f8';c.lineWidth=8;c.strokeRect(12,12,W-24,H-24);c.fillStyle='#f3f8fc';c.font='bold 86px Arial';c.textAlign='center';c.textBaseline='middle';['DO NOT','DISTRACT','OPERATOR'].forEach((l,i)=>c.fillText(l,W/2,H*(.24+i*.26)))})
+  plane(.32,.25,no,x1-.27,head-.72,z1-.024,0,g);plane(.32,.25,new T.MeshStandardMaterial({color:0xe9ebea,roughness:.7}),x1-.27,head-.72,z1-.036,pi,g)
  }
  // ---- Shade.
  const {shade,own}=indoors([roofM,glow,skyM,deckM])

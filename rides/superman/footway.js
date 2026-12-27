@@ -63,8 +63,8 @@ export function footAt(x,z){
 export const fieldSpots=(()=>{
  const l=liftPlace(stairFoot+1.4,-3.18),n=liftPlace(stairFoot+1.4,-2.45)
  return {
-  lift:{...l,y:l.y+1.02,face:Math.atan2(l.x-n.x,l.z-n.z),stand:n},
-  transfer:{x:-12.2,y:walks.transfer.y+1.05,z:walks.transfer.w+.06,face:0,stand:{x:-12.2,z:walks.transfer.w-.62}}
+  lift:{...l,y:l.y+1.4,face:Math.atan2(l.x-n.x,l.z-n.z),stand:n},
+  transfer:{x:-12.2,y:walks.transfer.y+1.42,z:walks.transfer.w+.06,face:0,stand:{x:-12.2,z:walks.transfer.w-.62}}
  }
 })()
 // ---- One frame for a train wherever it can be evacuated: d meters ahead of

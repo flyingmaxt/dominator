@@ -72,13 +72,13 @@ export const racks=[
   di('PLATFORM, FIELD',[
    ...panelIds.map(k=>['ENABLE '+boxName[k],s=>s.panels[k].enable]),['GATES SWITCH',s=>s.panels.backLoad.airGates],
    ...rows.map(r=>['GATE '+(r+1)+' SHUT',s=>s.gates[r]<.02&&s.fault('queueGate')?.r!==r]),
-   ['JOG FEEDER',s=>s.local.lift.forward],['REVERSE BUTTON',s=>s.local.lift.reverse]
+   ['JOG LIFT',s=>s.local.lift.lift],['JOG FEEDER',s=>s.local.lift.feeder]
   ]),
   dq('BRAKES, GATES, LIFT',[
    ...['sv1','sv2','sf'].map(k=>[k.toUpperCase()+' VALVES OPEN',s=>clamps.some((c,i)=>c.brake===k&&s.grips[i]<.98)]),
    ...rows.map(r=>['GATE '+(r+1)+' VALVE',s=>s.desk.power&&s.gateCmd[r]]),
    ['TIRES STATION',s=>working(s)&&tyreSets.some((d,i)=>d.id[0]==='D'&&Math.abs(s.tyres[i])>.02)],['TIRES LIFT FEED',s=>working(s)&&tyreSets.some((d,i)=>d.id[0]==='F'&&Math.abs(s.tyres[i])>.02)],
-   ['CHAIN FORWARD',s=>s.chainTarget>0||s.chainJog>0],['CHAIN REVERSE',s=>s.chainJog<0],['MOTOR BRAKE OFF',s=>s.chainV!==0||s.chainOn]
+   ['CHAIN RUN',s=>s.chainTarget>0],['CHAIN JOG',s=>s.chainJog],['MOTOR BRAKE OFF',s=>s.chainV!==0||s.chainOn]
   ]),
   dq('FLOOR, SAM, TRAIN',[
    ['FLOOR UP',s=>working(s)&&s.floorCmd>s.floor],['FLOOR AWAY',s=>working(s)&&s.floorCmd<s.floor],

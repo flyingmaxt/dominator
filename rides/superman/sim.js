@@ -126,7 +126,7 @@ export class Superman{
  // Rotations: the post changes hands with an empty train home and the
  // desk quiet.
  handover(role){
-  Object.assign(this.op,{x:station.console.x,z:station.console.z,y:P,heading:0,stride:0})
+  Object.assign(this.op,{x:station.console.x,z:station.console.z,y:P,heading:station.console.face,stride:0})
   this.role=role
   this.playerCrew=role==='attendant'?0:-1
   this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;this.releaseEnable(c)})
@@ -740,9 +740,9 @@ export class Superman{
    // The chain's motor brake stops a train on the lift within about half
    // a second; tire drives stop it on the flat (rates estimated).
    case 'stopped':{
-    // The jog feeder at the foot of the lift, together with LIFT START, creeps
-    // a train on its tires or on the chain on up the hill.
-    if((t.resume==='lift'||t.resume==='entry')&&this.jogFeeder){stopAt(marks.lift,speeds.liftJog,.5,.5);if(t.resume==='entry'&&carS(t.s)[0]>=zones.chain[0]+1)t.resume='lift';break}
+    // The box at the foot of the lift creeps a train on: its tires onto the
+    // chain, the chain on up the hill.
+    if(this.jogged(t)){stopAt(marks.lift,speeds.liftJog,.5,.5);if(t.resume==='entry'&&carS(t.s)[0]>=zones.chain[0]+1)t.resume='lift';break}
     toward(0,t.resume==='lift'||t.resume==='depart'?5:3.5);break
    }
    default:t.v=0
