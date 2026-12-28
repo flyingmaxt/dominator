@@ -53,7 +53,7 @@ export const launchMethods={
  },
  // How fast this one will be at the end of the pull.
  launchSpeed(t){
-  const riders=t.seats.filter(x=>x.p).length,wind=this.sharedWind??8,n=(this.random()+this.random()+this.random()+this.random()-2)*.75
+  const riders=t.seats.filter(x=>x.p).length,wind=this.sharedWind??8,n=(this.random()+this.random()+this.random()+this.random()-2)*.5
   const cold=this.sinceStart<3?.35*(3-this.sinceStart)/3:0,empty=riders<4?.3:0
   return launch.speed+n-cold-empty-Math.max(0,wind-14)*.02+(this.boost?boostBy:0)-(this.weakLaunch??0)
  },
@@ -104,8 +104,8 @@ export const launchMethods={
  // It lets the train go; the catch car runs into its own brake.
  winchOff(t){
   t.phase='free';t.crested=false;this.catch.state='brake';this.sinceStart++
-  const v=t.v/mph;t.launchV=t.v;this.launchLog.unshift({at:this.time,mph:v,riders:t.seats.filter(x=>x.p).length});this.launchLog.length=Math.min(12,this.launchLog.length)
-  this.record('LAUNCH SPEED '+v.toFixed(1)+' MPH'+(t.v<launch.speed-1.3?' · LOW':''),t.v<launch.speed-1.3);this.event('launchEnd')
+  const v=t.v/mph,low=t.v<launch.speed-1.3;t.launchV=t.v;this.launchLog.unshift({at:this.time,mph:v,low,riders:t.seats.filter(x=>x.p).length});this.launchLog.length=Math.min(12,this.launchLog.length)
+  this.record('LAUNCH SPEED '+v.toFixed(1)+' MPH'+(low?' · LOW':''),low);this.event('launchEnd')
  },
  rolledBack(t){this.rollbacks++;this.alarm('ROLLBACK · TRAIN ON LAUNCH TRACK');this.event('rollback');this.finsTo=1},
  // After LAUNCH BLOCK RESET the brakes let it down to the launch position a

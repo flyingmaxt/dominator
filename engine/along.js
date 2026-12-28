@@ -47,6 +47,15 @@ export function along(st,frame){
    for(const [p,q,r] of T.ShapeUtils.triangulateShape(fn(a).map(([y,x])=>new T.Vector2(x,y)),[])){const out=v(q).sub(v(p)).cross(v(r).sub(v(p))).dot(t)*(i?1:-1)>0;idx.push(...(out?[o+p,o+q,o+r]:[o+p,o+r,o+q]))}}
   return kept(geometry(pos,uv,idx),mat,shadow)
  }
+ // A round bar along the track, dn up and dz across from the middle.
+ function bar(a,b,r,dn,dz,mat,{step=.5,seg=10,twist=0}={}){
+  const n=Math.max(1,Math.ceil((b-a)/step)),pos=[],nor=[],uv=[],idx=[]
+  for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=frameAt(s),z=typeof dz==='function'?dz(s):dz,y=typeof dn==='function'?dn(s):dn
+   for(let j=0;j<=seg;j++){const q=j/seg*pi*2+twist,c=Math.cos(q),e=Math.sin(q),nx=f.b.x*c+f.n.x*e,ny=f.b.y*c+f.n.y*e,nz=f.b.z*c+f.n.z*e;pos.push(f.p.x+f.n.x*y+f.b.x*z+nx*r,f.p.y+f.n.y*y+f.b.y*z+ny*r,f.p.z+f.n.z*y+f.b.z*z+nz*r);nor.push(nx,ny,nz);uv.push(j/seg,(s-a)/2)}}
+  for(let i=0;i<n;i++)for(let j=0;j<seg;j++){const o=i*(seg+1)+j,q=o+seg+1;idx.push(o,o+1,q,o+1,q+1,q)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx)
+  const m=new T.Mesh(g,mat);m.castShadow=m.receiveShadow=true;m.userData.keep=true;return m
+ }
  // A pipe railing along points on the floor: posts, a top and a middle rail,
  // pickets between when asked.
  function railing(p,pts,{h=1.07,mat,post=1.6,mid=[.12],pickets=0,r=.045,pr=.016}={}){
@@ -57,5 +66,5 @@ export function along(st,frame){
    if(pickets){const m=Math.floor(l/pickets);for(let k=1;k<m;k++){const q=at(k/m);beam(p,mat,q.clone().setY(q.y+mid[0]),q.clone().setY(q.y+h),pr,pr,{round:true,shadow:false})}}
   }
  }
- return {...st,frameAt,offs,facing,seat,merged,ribbon,sweep,rect,railing}
+ return {...st,frameAt,offs,facing,seat,merged,ribbon,sweep,bar,rect,railing}
 }

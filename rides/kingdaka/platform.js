@@ -284,7 +284,11 @@ export const platformMethods={
   }
   c.held=near?(c.held??0)+dt:0;return near&&c.held<3.5
  },
- walk(c,x,z,face=null){c.face=face;go(c,[[x,z]])},
+ // Along the train, clear of the roof's columns.
+ walk(c,x,z,face=null){
+  c.face=face;const side=this.docks[c.dock].side,l=side*4.28
+  go(c,c.post==='panel'&&Math.abs(x-c.x)>.9?[[c.x+Math.sign(x-c.x)*.3,l],[x-Math.sign(x-c.x)*.3,l],[x,z]]:[[x,z]])
+ },
  home(c){const q=crewSpots[this.crews.indexOf(c)];if(dist(c,q)>.12){this.walk(c,q.x,q.z,q.heading);return false}if(!c.signal)c.heading=q.heading;return true},
  pushPanel(c,D,id,len=.55){if(!this.home(c))return;c.heading=D.side>0?0:Math.PI;c.action={kind:'panel',id:D.id,button:id,t:0,len}},
  thumb(c,kind){c.signal=kind;c.signalAt=this.time;this.event('thumb')},
@@ -339,8 +343,9 @@ export const platformMethods={
    this.pushPanel(c,D,D.n===1&&(this.desk.fleet==='three'||q.train&&q.parked&&!q.train.seats.some(x=>x.p)&&!q.go&&this.time-D.at>60)?'advance':'dispatch')
   }
  },
- // An empty train goes only when another one needs its place, or as a test.
- sendEmpty(D){return this.testCycles>0||this.fleet.some(o=>o.phase==='held'&&o.side===D.side&&this.time-o.heldAt>4)||this.docks.some(q=>q.side===D.side&&q!==D&&q.go)&&D.n===2},
+ // An empty train goes only when another one needs its place, when the other of
+ // its side waits for it, or as a test.
+ sendEmpty(D){return this.testCycles>0||this.fleet.some(o=>o.phase==='held'&&o.side===D.side&&this.time-o.heldAt>4)||this.docks.some(q=>q.side===D.side&&q!==D&&q.go==='pair')},
  freeSeats(D,t){return Array.from({length:ROWS},(_,r)=>[0,1].filter(i=>{const x=t.seats[r*SEATS+i];return !x.p&&!x.out&&!x.dirty&&x.h<.3&&!this.walkers.some(w=>w.state==='board'&&w.dock===D.i&&w.lane===r&&w.seat===i)}).length)},
  reach(c,D,k){
   const q=seatSpot(D,k,c.post),face=(c.post==='panel')===(D.side>0)?0:Math.PI
@@ -401,7 +406,13 @@ export const platformMethods={
   if(this.crews.some(c=>c.signal==='stop')&&!this.estopIn&&this.trains.some(t=>['home','out','advance'].includes(t.phase))){this.press('estop');ai.estopAt=this.time;return}
   if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>9&&!this.activeFaults.some(f=>f.needsTech||f.cause()))this.press('estop');return}
   if(this.estopIn||!d.power)return
-  if(this.latched||this.alarms.length){if(!this.activeFaults.some(f=>f.needsTech||f.cause())){this.turn('power','reset');ai.wait=1.2}return}
+  if(this.latched||this.alarms.length){
+   // Reads what came up first; a fault that is over needs the key.
+   if(!ai.reading){ai.reading=true;ai.wait=2+this.random()*1.6;return}
+   if(!this.activeFaults.some(f=>f.needsTech||f.cause())){if(this.latched||this.activeFaults.length)this.turn('power','reset');else this.press('launchReset');ai.reading=false;ai.wait=1.2}
+   return
+  }
+  ai.reading=false
   if(!this.run){if(!this.startBlock&&!(this.closing&&this.closed))this.press('rideStart');ai.wait=1;return}
   if(this.stopping)return
   const b=[...this.unconfirmed].find(b=>!/^[LR]\d/.test(b)||this.time-(ai.estopAt??0)>16)??(this.trains.some(t=>t.phase==='settle'&&!t.settled)?'launch':null)
@@ -411,7 +422,7 @@ export const platformMethods={
   if(d.dispatchL){if(this.twoHand<.5)return;this.press('dispatchL',false);this.press('dispatchR',false);ai.wait=2;return}
   const t=this.launchTrain;if(!t||t.phase!=='ready')return
   // A weak push the last time, or the first of a cold morning: with boost.
-  if((t.again||this.sinceStart<2||this.weakLaunch>.8)&&!this.boost){if(!d.keys.boostKey){this.putKey('boostKey');return}if(!d.boostKey){this.turn('boostKey',true);return}this.press('boost');t.again=false;return}
+  if((t.again||this.sinceStart<2||this.launchLog[0]?.low)&&!this.boost){if(!d.keys.boostKey){this.putKey('boostKey');return}if(!d.boostKey){this.turn('boostKey',true);return}this.press('boost');t.again=false;return}
   if(!this.launchReady||this.time-t.readyAt<1.2)return
   if(this.spielAt<t.readyAt){this.press('spiel');ai.wait=1;return}
   this.press('dispatchL');this.press('dispatchR');ai.wait=.2

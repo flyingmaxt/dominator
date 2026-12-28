@@ -2,7 +2,24 @@
 
 Read this before editing. README.md is the player guide. REALISM.md records the reference sources, remaining uncertainties and what changed against the realism roadmap.
 
-## Latest session — Superman maintenance: both jobs, repairs, gates
+## Latest session — Kingda Ka, the eighth ride
+
+From the player: "Start Kingda Ka", with two photographs of its launch panel. Playable as launch operator and as station attendant.
+
+**Not built yet:** maintenance and combined roles with gates and locks, evacuation, opening and closing as a procedure, a train on or off during the day. The player expects them on every ride (see Jersey Devil and Superman); use `engine/repair.js`, `gates.js` and what else is shared.
+
+- **DOM-free** in `rides/kingdaka/`: `survey.js`, `course.js`, `track.js` (places, blocks), `layout.js`, `sim.js` (class `KingdaKa`), `launch.js`, `platform.js` (guests, crew, operator), `queue.js`, `guests.js`, `day.js`, `controls.js` (the launch panel), `faults.js`, `duty.js`, `shift.js`, `status.js` (hints and keys), `walk.js`. `newShift({role,hour,crowd,trains,...})` gives a shift with guests; a bare `new KingdaKa` has none.
+- **3D:** `view.js` puts it together; `steel`, `trackwork`, `tower`, `station`, `booth`, `panel` with `desk` (places in millimeters), `boxes`, `seat`, `train`, `winch`, `grounds` with `scene`, `cast`, `sound`, `main` with `page.html`.
+- **Two points at the panel:** `station.desk` is the middle of the cabinet, `station.console` where the operator stands.
+- **Shared, new in `engine/`:** `handrail.js` (hands on stair rails), `onfoot.js` (walking on rectangles with posts and walls), `eyes.js` (first-person look and zoom), `soundkit.js`, `instances.js`. El Toro walks with `onfoot.js`; the casts of El Toro, Hydra, Jersey Devil and Superman use `handrail.js`.
+- **Hints are playable.** `statusOf` names a key for every step, `deskHold` and `deskTurn` say what a key does; page and tests use the same two. The parts `hints operator` and `hints attendant` do only what the hints say and fail when nothing more happens. They found a RIDE STOP that never ended, with one train at the launch and another behind it.
+- **The simulated operator** needs a few seconds to read an alarm and judges a weak launch by the speed in the log, not by what only the simulation knows.
+- **Pace:** `targetInterval` 56 s; twelve three-hour shifts gave 62 to 67 launches an hour with four trains, 49 to 50 with three.
+- **The booth reflects its own room** (`boothReflections`), not the sky; before that the panel washed out blue.
+- **Asked of the player:** a front-row video, one of station and launch with the crew working, who stood where and who signaled whom, on which platform the station panels stood.
+- **Tests:** `node kingdaka-tests.mjs [part]`, about a minute in all; part of `npm test`.
+
+## Earlier session — Superman maintenance: both jobs, repairs, gates
 
 From the player: "Build maintenance role", for Superman now, with what they had asked for on the Jersey Devil Coaster: every realistic issue with a hands-on repair, a role that does both, realistic hands and tools, free roam, gates with locks.
 

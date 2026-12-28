@@ -21,13 +21,16 @@ export const station={
  bridge:{front:{x0:15.1,x1:18,z0:-8.6,z1:14.6},rear:{x0:-16.7,x1:-13.7,z0:-13.4,z1:13.4}},
  booth:{x0:11.9,x1:15,z0:-3.7,z1:.6,floor:UP,height:2.75,door:{x:12.75,w:.9}},
  landing:{x0:11.75,x1:15.1,z0:.7,z1:3.3},
- console:{x:14.12,z:-1.55,face:Math.PI/2},
+ // The launch panel's middle, and where its operator stands.
+ desk:{x:14.12,z:-1.55},console:{x:13.5,z:-1.55,face:Math.PI/2},
  grouper:{x:-14.4,z:9.2},
  thumbsOut:true,
  // The panel of a place stands at the edge of the middle platform, by the
  // front of its train, and so does one of its two operators.
  panelX:3.1,panelZ:4.3
 }
+// The roof's columns, by both platforms' edges.
+export const columns={x:[-12.2,-6.1,-.08,5.95,12.1],inside:3.75,outside:10}
 // ---- Stairs: along x or z from foot to top.
 const flight=(foot,top,w)=>{const l=Math.hypot(top[0]-foot[0],top[1]-foot[1]),h=top[2]-foot[2],n=Math.max(2,Math.round(h/.172));return {foot,top,w,l,n,h:h/n,g:l/n,ux:(top[0]-foot[0])/l,uz:(top[1]-foot[1])/l}}
 const g=(x,z)=>Math.round(ground(x,z)*100)/100

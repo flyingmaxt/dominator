@@ -2,6 +2,7 @@
 // panels, and the keys and the platform an evacuation needs.
 import * as T from 'three'
 import {castFor} from '../../engine/cast.js'
+import {handrails,railFrom} from '../../engine/handrail.js'
 import {cabinets,cabinetSpot,room} from './power.js'
 import {points,lockSteps,outside} from './lockout.js'
 import {stool,seatedBy,deskStep} from './stool.js'
@@ -20,11 +21,10 @@ import {W,H,controls} from './desk.js'
 import {calf} from './seat.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
-// ---- The handrails a hand can slide along: straight in plan, u meters from
-// one end, top(u) the height of the rail's middle there.
+// ---- The handrails a hand can slide along: engine/handrail.js.
 const rails=[]
 {
- const add=(x0,z0,x1,z1,top)=>{const l=Math.hypot(x1-x0,z1-z0);rails.push({x:x0,z:z0,ex:(x1-x0)/l,ez:(z1-z0)/l,l,top})}
+ const add=(...a)=>rails.push(railFrom(...a))
  for(const st of Object.values(stairs))for(const f of st.flights)for(const k of [-1,1]){const o=k*(f.w/2-.02),x=f.x-f.dz*o,z=f.z+f.dx*o,l=(f.n-1)*f.g;add(x,z,x+f.dx*l,z+f.dz*l,u=>f.y+f.h*(u/f.g+.7)+1.05)}
  for(const r of ramps)for(const z of [r.z0,r.z1])add(r.x0,z,r.x1,z,u=>r.y0+(r.y1-r.y0)*u/(r.x1-r.x0)+1.07)
  // Beside the lift: on both edges of the stairs, dead straight.
@@ -35,20 +35,7 @@ const rails=[]
  add(rear.sf,walks.transfer.w-.04,rear.x1-.1,walks.transfer.w-.04,()=>walks.transfer.y+1.08)
  for(const z of [-walks.beside+.04,walks.brake.w-.04])add(rear.x0,z,-34,z,u=>rearY(rear.x0+u)+1.08)
 }
-function handrail(f,x,y,z,heading,ahead){
- const sc=f.root.scale,fx=Math.sin(heading),fz=Math.cos(heading),px=x+fx*ahead,pz=z+fz*ahead
- let best=null
- for(const r of rails){
-  const dx=px-r.x,dz=pz-r.z,u=dx*r.ex+dz*r.ez;if(u<-.1||u>r.l+.1)continue
-  const along=fx*r.ex+fz*r.ez;if(Math.abs(along)<.85)continue
-  const nx=u*r.ex-dx,nz=u*r.ez-dz,left=nx*fz-nz*fx,off=Math.abs(left);if(off>.62||best&&off>=best.off)continue
-  const top=r.top(u);if(Math.abs(top-1.05-y)>.55)continue
-  best={off,d:left>0?1:-1,top,rise:(r.top(Math.min(r.l,u+.25))-r.top(Math.max(0,u-.25)))/.5*Math.sign(along)}
- }
- if(!best)return null
- const {off,d,top,rise}=best,n=Math.hypot(1,rise),axis=V(0,rise/n,1/n)
- return {k:d>0?'L':'R',arm:{hand:V(d*off/sc.x,(top-.005-y)/sc.y,ahead/sc.z),bar:{r:.024,slant:.1,free:.7,scale:(sc.x+sc.y+sc.z)/3},pinky:axis.clone().negate(),palm:V(0,-axis.z,axis.y),elbow:V(d*.7,-.7,-.5),fingers:'grip'}}
-}
+const handrail=handrails(rails,.024)
 // On the lift: how far along the track and across, and which way it climbs.
 const up=(()=>{const a=liftPlace(110),b=liftPlace(130);return Math.atan2(b.x-a.x,b.z-a.z)})()
 const onLift=(x,z)=>{const q=onWay(x,z);return q?.s!=null&&q.s>stairFoot+.4?q:null}

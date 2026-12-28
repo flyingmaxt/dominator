@@ -27,7 +27,7 @@ export const faultKinds=[
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
  {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug at the top had water in it.',at:'tower'},
  {id:'prox',per:.45,make(s){const t=s.choose(s.fleet),k=Math.floor(s.random()*SEATCOUNT);return {text:'TRAIN '+(t.id+1)+' '+seatName(k).toUpperCase()+' RESTRAINT SWITCH',train:t.id,seat:k}},stop:false,note:true,fix:[18,34],work:'Seat switch adjusted.',at:'seat'},
- {id:'weak',per:.5,crew:true},{id:'leak',per:.2,crew:true},{id:'latch',per:.2,crew:true},{id:'gate',per:.35,crew:true}
+ {id:'weak',per:.2,crew:true},{id:'leak',per:.2,crew:true},{id:'latch',per:.2,crew:true},{id:'gate',per:.35,crew:true}
 ]
 const total=faultKinds.reduce((n,k)=>n+k.per,0)
 export const faultMethods={

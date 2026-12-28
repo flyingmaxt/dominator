@@ -42,6 +42,8 @@ const atEase=(i,t)=>[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clas
 
 export function castFor(ride,{world,cam,post,panel}){
  const {station,P,SEATS,levelAt,bodyOf,holdPoints,fitOf,fitted,phases,handrail,climbing,charger,points:lockPoints,lockSteps,outside,cabinets,cabinetSpot,room}=ride,{W:deskW,H:deskH,controls}=ride.desk
+ // A ride's own names: a train that stands to load; those moving slowly.
+ const docked=phases.docked??'station',slow=tr=>phases.slow?phases.slow.includes(tr.phase):tr.phase==='lift'||tr.phase.startsWith('br')
  // ---- Figures, pooled.
  const pool=new Map(),freeFigs=[],riderPool=new Map(),freeRiders=[]
  function fig(key,size){
@@ -190,8 +192,8 @@ export function castFor(ride,{world,cam,post,panel}){
 
  // ---- Riders. The hands of rider p in seat k at this moment.
  function handsOf(p,x,k,tr,t,busy){
-  if(busy.has(k)||x.pull>.05||x.h<(ride.down??.9)&&tr.phase!=='station')return {L:'lap',R:'lap'}
-  const riding=p.state==='riding'&&tr.phase!=='station',brave=noise(p.id,3)
+  if(busy.has(k)||x.pull>.05||x.h<(ride.down??.9)&&tr.phase!==docked)return {L:'lap',R:'lap'}
+  const riding=p.state==='riding'&&tr.phase!==docked,brave=noise(p.id,3)
   if(p.filming)return {L:'grip',R:'grip'}
   // Stopped on the way for long: arms waved at whoever may be watching, hands
   // wrung in laps.
@@ -201,7 +203,7 @@ export function castFor(ride,{world,cam,post,panel}){
    return u<.55?{L:'grip',R:'grip'}:u<.8?{L:'lap',R:'grip'}:{L:'lap',R:'lap'}
   }
   // Home again: they clap and throw an arm up as the train rolls in.
-  if(riding&&phases.home.includes(tr.phase)||p.rode&&tr.phase==='station'&&x.lock){
+  if(riding&&phases.home.includes(tr.phase)||p.rode&&tr.phase===docked&&x.lock){
    const n=Math.floor(t/2.6+noise(p.id,10)*3),u=noise(p.id,n+90),joy=(p.excitement??.5)-.4*(p.fear??.5)
    if(u<.42*joy)return {L:'clap',R:'clap'};if(u<.42*joy+.12)return {L:'grip',R:'up'}
   }
@@ -229,18 +231,18 @@ export function castFor(ride,{world,cam,post,panel}){
   dress(f,p.id,distance)
   if(ride.climb?.(f,p,{harness,size,t})){f.root.visible=visible;return}
   if(f.root.rotation.x){f.root.rotation.x=0;f.transition=null}
-  const riding=p.state==='riding'&&tr.phase!=='station',g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
+  const riding=p.state==='riding'&&tr.phase!==docked,g=riding?1+Math.min(1.5,Math.abs(tr.v)*.05):1
   const stuck=riding&&tr.stuckAt!=null&&t-tr.stuckAt>12,worry=stuck?tr.unease||0:0
   // Where they look: round at the view and at each other on the lift, down
   // over the edge while the chain holds them, about them when nothing moves.
-  const e=gaze(t,p.id,{range:stuck?.85:riding?(tr.phase==='lift'||tr.phase.startsWith('br')?.6:.3):.62})
+  const e=gaze(t,p.id,{range:stuck?.85:riding?(slow(tr)?.6:.3):.62})
   const down=riding&&phases.top(tr)?.3+.12*noise(p.id,33):tr.phase==='lift'&&riding&&!stuck?-.14*noise(p.id,34):stuck?.22*Math.max(0,Math.sin(t*.4+p.id)):0
   const drop=riding&&phases.fast.includes(tr.phase),fast=drop?Math.min(1,tr.v/22):0
   poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:ride.along(noise(p.id,31),size.tall),walk:0,g,foot:p.feet||p.step?ride.feetOut?.(k,tr,t,p,seat):undefined,
    look:drop?0:e.look,nod:down,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    // Feet swing out from what is under the knees, never back into it.
    swing:harness.bend>1?0:riding?.03+.03*Math.sin(t*2.6+k):noise(p.id,20)<.35?.04+.04*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.02})
-  react(f,p,t,(!riding||tr.phase==='lift'||tr.phase.startsWith('br'))&&Math.abs(e.look)>.3?.6:0,Math.max(fast,.75*worry,riding&&phases.edge?.(tr)?.55:0),drop?.8:0)
+  react(f,p,t,(!riding||slow(tr))&&Math.abs(e.look)>.3?.6:0,Math.max(fast,.75*worry,riding&&phases.edge?.(tr)?.55:0),drop?.8:0)
   f.root.visible=visible
  }
 
@@ -265,7 +267,8 @@ export function castFor(ride,{world,cam,post,panel}){
  function attendant(s,c,i,t,trains,hidden){
   const f=crewFigs[i],y=c.y??P,a=c.action,hold=c.holding,id=1000+i
   f.root.visible=!hidden;dress(f,undefined,away(c.x,y,c.z))
-  const booth=Math.atan2(station.console.x-c.x,station.console.z-c.z)
+  // Whom a sign is for: the booth, or somebody else (station.signalTo).
+  const eyes=station.signalTo?.(c)??station.console,booth=Math.atan2(eyes.x-c.x,eyes.z-c.z)
   const press=hold?{id:hold,button:'enable'}:a?.kind==='panel'?a:null
   // Holding ENABLE they stand side-on, the button at arm's length beside them,
   // and turn their head and shoulders to what they watch.

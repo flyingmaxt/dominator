@@ -640,6 +640,44 @@ Cut from the player's videos, made mono, filtered and leveled; they remain the p
 
 Synthesized: the seats' drive, the pins, the floor, gates, harnesses and flaps, buttons, alarms, the transfer track and the electrical room.
 
+## Kingda Ka: what is measured and what is assumed
+
+**Sources.** The player's two photographs of the launch panel. A photograph of RIGHT STATION 1's panel. The public airborne laser scan of New Jersey (USGS 3DEP, 2018). Photographs of the trains, seats, station, tower and winch hall in Coasterpedia, RCDB, Theme Park Review and Great Adventure History. Forum posts by people who operated the ride. The published figures. There is no recording of the ride in the game.
+
+**Which Kingda Ka.** The ride by itself, as before 2014: the drop ride that later hung on the front of the tower, and the canopy that came with it, are left out. The launch panel is the later form in the photographs, with LAUNCH SPIEL and the launch boost controls.
+
+### Published figures
+
+3,118 ft of track, 456 ft high, a 418 ft drop, 128 mph in 3.5 s, a second hill of 129 ft, four trains of 18 riders (five cars, two rows of two, one row in the last). Intamin, opened in 2005, last operated in 2024, taken down in 2025.
+
+### Measured
+
+- **Track**: 950 m along the rails (3,117 ft), top 456 ft over the ground. Every section is one smooth curve fitted to the scan: 4 cm rms on the launch, 8 on the hill, 12 on the pull-up.
+- **Tower, columns, storage tracks, both switches, station roof and platforms, bridges and the winch hall's outline**: from the scan. Platforms 1.76 m over the ground outside, bridges and booth floor 3.96 m.
+- **Launch panel**: place, color and hardware of every control from the photographs.
+- **Trains**: outline and pitch off a photograph of a train going over the top, seats and restraints off four more, scaled by the seats' pitch.
+
+### How it is operated
+
+From operators' posts: a train loads and unloads in its own place, two of the crew load, check and send each train and one launches; while one side loads the other side's two trains go; the launch needs both buttons; the train rolls back onto the catch car, the brakes drop, some five seconds later it is off; a rollback is caught by the same brakes. Four trains ran on two stations, three on one.
+
+### Simulator assumptions
+
+- **Labels that cannot be read** in the photographs: the ends of the OPERATION and warm-up keys' labels, MANUAL MODE ENABLE, LAUNCH TRACK BRAKES, LAUNCH RESET, the boost key, button and level, RIDE STOP and the trolley's jog buttons. `guess` in `controls.js` marks them.
+- **What the buttons do beyond their labels**, block logic, interlocks, the block resets after a stop, warning lamps and all times that are not published.
+- **Launch speeds.** Scatter from launch to launch, what wind, cold and an empty train cost, how much boost adds, and how far a launch may fall short before the train comes back. Rollbacks are rare: with an ordinary day's faults about one in 200 to 250 launches, most of them after the winch has lost some pressure.
+- **Station.** That the panels stand on the middle platform and which of the two operators has one; how the boxes lean; DISPATCH on both panels of a side; what ADVANCE does; where the stairs stand; the queue's switchbacks; the rear gable, the roof from inside and the furniture.
+- **Booth.** That it stands between the front stairs and the left track, and how its walls, windows and door sit. What the photographs show round the panel (phone, microphone box, rack, list, crates) is there.
+- **Crew.** Eight on the platforms and one at the launch. That the operator at the gates gives a thumb to the partner at the panel. The uniform.
+- **Winch hall.** The number of motors, where drum, accumulators, tank and doors stand, and the nitrogen tank.
+- **Track details.** The turquoise ladder track in the turn behind the station and in it, the columns of the return line close to the station, a strut at the foot of the pull-up, the chassis behind the trains' side panels, the teal train's nose.
+- **Surroundings.** Looks and colors of the neighboring coasters and huts, entrance gate and signs, parked cars.
+- **Restraint limits**, body sizes and which guests cannot ride.
+- **Faults**: kinds, rates and repair times.
+- **All sounds** are synthesized.
+
+The simulated crew sends about 65 trains an hour with four trains and a full line (some 1,150 riders), about 50 with three.
+
 ## Progress against the 110-item roadmap
 
 The numbers below refer to the [original review](docs/roadmap.md). The last column describes work still open, including features that need more than a reference check.

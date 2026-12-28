@@ -1,6 +1,6 @@
 # Theme Park Operator Sim
 
-Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro, the Jersey Devil Coaster and Superman: Ultimate Flight at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
+Run real rides from the operator's side: the panel, the crew, the guests and the maintenance calls. Dominator, Possessed, Iron Menace and Hydra the Revenge at Dorney Park and El Toro, the Jersey Devil Coaster, Superman: Ultimate Flight and Kingda Ka at Six Flags Great Adventure are playable; rides at other parks follow. Each ride has its own section below, starting with Dominator.
 
 Open Dominator.html (dist/Dominator.html in the source) in a modern browser with WebGL. The game runs offline. It generates the park, control hardware and sound locally. Guests and crew are bundled 3D people from Microsoft's Rocketbox avatar library (MIT license). The guide contains optional links to reference material.
 
@@ -476,6 +476,29 @@ As **Maintenance** you look after the ride while a crew runs it. As **Operator a
 
 The panel is that of the sister ride at Six Flags Great America, because no photograph of Great Adventure's own has been found yet. REALISM.md says what is measured and what is assumed.
 
+## Kingda Ka
+
+[Play Kingda Ka](https://flyingmaxt.github.io/dominator/dist/KingdaKa.html)
+
+Open `dist/KingdaKa.html` offline or use the ride selector. Kingda Ka was Intamin's 456 ft launched coaster at Six Flags Great Adventure, open from 2005 to 2024 and since demolished: a hydraulic winch pulls a train to 128 mph in three and a half seconds. It is modeled as it stood before the drop ride was hung on its tower in 2014. **Seat POV** and **Follow** ride along, **Winch** shows the hall under the tower's foot.
+
+Two station tracks side by side, two places on each: LEFT and RIGHT STATION 1 and 2, as somebody facing the launch sees them. Four trains load at once. While one side loads, the other side's two trains go, one behind the other.
+
+### Posts
+
+- **Launch operator.** Upstairs at the front of the station, at the panel of the photographs. A train rolls from the station to the launch by itself. Look down the track, play the warning with LAUNCH SPIEL (**V**), then hold both LAUNCH buttons (**Space**). The train rolls back a little onto the catch car, the brakes in the launch track drop, and about five and a half seconds later the winch pulls. MOVE TRACK SWITCH (**F**) lets the other side out when it flashes. RIDE START (**R**), AUTO MODE START (**I**), RIDE STOP (**X**), LAUNCH RESET (**N**), the BLOCK RESET that flashes (**B**), E-STOP (**Esc**; again to pull it out) and its RESET (**T**), the power key (**O**), mode key (**M**), boost key (**K**) and LAUNCH BOOST (**L**). Microphone (**P**), phone (**Y**).
+- **Station attendant.** At the panel of RIGHT STATION 1. PARK TRAIN (**U**) holds the train and lets the restraints up; ENTRANCE GATES (**G**); walk with **WASD** and press **F** at a seat, or click it: push the bar down, pull up on it, pull on the belt. Thumb up across the train (**H**). When both thumbs are up and the gates are shut, RESTRAINTS CHECKED flashes (**V**), then DISPATCH (**Space**) or ADVANCE (**E**). An open hand (**O**) in front of a guest who cannot ride, then PARK TRAIN again: every bar comes up and the whole train is checked again.
+- **Watch the crew.**
+
+### What is different here
+
+- **Rollbacks.** Now and then a train does not make it over the top and comes back down. The brakes in the launch track have come up behind it and hold it. Tell the riders, push LAUNCH BLOCK RESET: the brakes let it down to the launch position. Then launch it again, with boost.
+- **Four trains on two stations or three on one**: the key on the panel, chosen on the start card. The fourth train then stands on a storage track beside the launch.
+- **Opening**: start at 10:30. RIDE START, look at each block and push its blue button, AUTO MODE START.
+- The restraints are hydraulic and make no ratchet noise. The panel only knows whether each bar is past its minimum position.
+
+There is no maintenance post yet, no evacuation and no headset mode. See [REALISM.md](REALISM.md#kingda-ka-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+
 ## Sources and limits
 
 This is an independent game for entertainment only. It does not provide operating procedures or training. No verified Dorney employee manual, surveyed station plan or Dorney console photograph was available. The game interprets the gates, booth, queue, inspection sequence, buttons, lighting, sounds, timings, pressure readings, stop and recovery behavior. The auxiliary controls are additions for playability, and the CCTV camera's mounting is the game's choice. The scenery is stylized.
@@ -520,6 +543,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - jerseydevil-gates-tests.mjs opens and locks every gate of the Jersey Devil Coaster, walks a flood of real steps to every place with the gates open and with them locked, climbs the spiral stairs and crosses the track at every post.
 - superman-tests.mjs checks the track of Superman: Ultimate Flight, superman-ops-tests.mjs (parts 1 to 4) its desk, seats, blocks, transfer track, evacuations, opening and closing.
 - superman-maintenance-tests.mjs lets a robot that uses only what a player has repair all 130 issues of Superman in the morning and find the causes of its faults during the day; superman-gates-tests.mjs opens, locks and walks through its thirteen gates and crosses the track.
+- kingdaka-tests.mjs checks Kingda Ka's course, launches, rollbacks, switches, station panels, faults and a whole day; two of its players know nothing and only do what the hints on the screen say, and one walks to every post.
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.

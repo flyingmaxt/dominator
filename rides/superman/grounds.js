@@ -15,6 +15,7 @@ import {pickets,shelterPad,inside} from './fences.js'
 import {V} from '../../engine/stage.js'
 import {prep,bx,cy,extrude} from '../../engine/along.js'
 import {grassTexture,pavingTexture} from '../../engine/look.js'
+import {many as instances,placed,cars} from '../../engine/instances.js'
 import {foliage} from '../../engine/foliage.js'
 
 const pi=Math.PI,{sin,cos,hypot,min,max,floor,round,abs}=Math,one=V(1,1,1)
@@ -71,22 +72,14 @@ export function grounds(world,st,S){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,cover);o.receiveShadow=true;world.add(o)
   const F=1600;for(const [a,b,c,d] of [[-F,-F,F,land.z0],[-F,z1,F,F],[-F,land.z0,land.x0,z1],[x1,land.z0,F,z1]]){const o=new T.Mesh(new T.PlaneGeometry(c-a,d-b).rotateX(-pi/2),cover);o.position.set((a+c)/2,-.02,(b+d)/2);o.receiveShadow=true;world.add(o)}
  }
- function many(geometry,mat,list,{parent=world,shadow=true,tile=45,colors}={}){
-  const tiles=new Map();list.forEach((m,i)=>{const k=floor(m.elements[12]/tile)+','+floor(m.elements[14]/tile);if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(i)})
-  for(const l of tiles.values()){const o=new T.InstancedMesh(geometry,mat,l.length);o.castShadow=shadow;o.receiveShadow=true;l.forEach((k,i)=>{o.setMatrixAt(i,list[k]);if(colors)o.setColorAt(i,colors[k])});o.computeBoundingSphere();o.userData.keep=true;parent.add(o)}
- }
- const put=(x,y,z,yaw=0,s=one)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromAxisAngle(V(0,1,0),yaw),s)
+ const many=(g,m,list,{parent=world,...o}={})=>instances(parent,g,m,list,o),put=placed
  // ---- The parking lot: stalls in rows, lamps, cars.
  {
   const d=[.19,-.98],r=[.98,.19],lines=[],spots=[],lot=(x,z)=>{for(let i=1;i<at.curb.length;i++){const [a,b]=at.curb[i-1],[c,e]=at.curb[i];const t=max(0,min(1,((x-a)*(c-a)+(z-b)*(e-b))/((c-a)**2+(e-b)**2)));if(hypot(a+(c-a)*t-x,b+(e-b)*t-z)<7)return false}return !inside([...at.curb,[140,260],[-300,260],[-300,-10]],x,z)}
   for(let i=-9;i<=13;i++)for(let j=0;j<64;j++){const x=-20+r[0]*i*19.2+d[0]*(j*2.75-10),z=-30+r[1]*i*19.2+d[1]*(j*2.75-10);if(!lot(x,z)||x>150||x<-190)continue
    lines.push(put(x,ground(x,z)+.012,z,-Math.atan2(r[1],r[0])));for(const k of [-1,1])if(i<-1||rnd()<.35+.4*(j>20))if(rnd()<.86)spots.push([x+r[0]*k*2.8+d[0]*1.37,z+r[1]*k*2.8+d[1]*1.37,k])}
   const paint=new T.MeshStandardMaterial({color:0xdedcd4,roughness:.8,polygonOffset:true,polygonOffsetFactor:-2});many(new T.PlaneGeometry(11,.11).rotateX(-pi/2),paint,lines,{shadow:false,tile:90})
-  const side=[[-2.2,.3],[-2.24,.62],[-2.12,.86],[-1.3,.94],[-.78,1.38],[.62,1.43],[1.32,1.02],[2.05,.92],[2.24,.7],[2.26,.32]],g=[];
-  {const b=extrude(side.map(([x,y])=>[x,y]),1.74);b.translate(0,0,-.87);g.push(b);for(const x of [-1.38,1.4])for(const z of [-.78,.78])g.push(cy(.32,.2,'z',x,.32,z,12))}
-  const win=[extrude([[-1.16,.95],[-.74,1.33],[-.02,1.36],[-.02,.95]],1.76).translate(0,0,-.88),extrude([[.04,.95],[.04,1.36],[.58,1.38],[1.16,1.0]],1.76).translate(0,0,-.88),bx(.02,.5,1.5,-1.05,1.13,0).rotateZ(-.0)]
-  const C=[0xf2f2f0,0x1c1d20,0x8d9296,0x5c6166,0xb8bcbf,0x7a1d1f,0x23395e,0x2f3336,0xd8d4c8,0x3c5a48].map(c=>new T.Color(c)),m=spots.map(([x,z,k])=>put(x,ground(x,z),z,-Math.atan2(r[1],r[0])+(rnd()<.5?0:pi),V(1+rnd()*.12,1+rnd()*.24,1))),col=spots.map(()=>C[floor(rnd()*rnd()*1.6*C.length)%C.length])
-  many(prep(g),M(0xffffff,.32,.35,null),m,{colors:col,tile:70});many(prep(win),M(0x14181c,.12,.2,null),m,{shadow:false,tile:70})
+  cars(world,st,spots.map(([x,z])=>[x,ground(x,z),z,-Math.atan2(r[1],r[0])]))
   for(const [x,z] of [[-80,-33],[2.4,-88],[-3.6,-61],[72,-64],[68,-70],[-54,-72],[88,-14]]){const y=ground(x,z);beam(works,M(0x8d9194,.5,.5,null),[x,y,z],[x,y+17,z],.26,.26,{round:true});B(works,concrete,x,y+.4,z,.8,.9,.8);for(let k=0;k<6;k++)B(works,dark,x+cos(k*pi/3)*1.1,y+17,z+sin(k*pi/3)*1.1,.55,.3,.55)}
   // Curb with bollards along the drive.
   for(let i=1;i<at.curb.length;i++){const [a,b]=[at.curb[i-1],at.curb[i]];beam(works,concrete,[a[0],.02,a[1]],[b[0],.02,b[1]],.2,.26)}

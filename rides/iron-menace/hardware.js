@@ -322,6 +322,15 @@ export function hardwareSet(root){
    lamp(part(shell(k,c.color),shape('pilotCap',()=>lathe([[15.8,9.5],[15.7,25],[15.3,28.6],[14.1,30.9],[12,32],[0,32.4]]))),shell(k,c.color),shellLit(k,c.color))
    return op
   }
+  // A big ribbed dome (Kingda Ka's pilots): a ring of upright ribs round the
+  // lamp, a smooth cap over it.
+  if(c.kind==='ribbed'){
+   still(chrome(k),shape('pilotRing',()=>lathe([[17.4,6],[17.6,7],[17.4,9.4],[16.4,10.6],[14.9,10.8]])))
+   const [off,on]=lensPair(k,c.color,true),ribs=(g,a)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){const z=p.getZ(i),w=Math.max(0,Math.min(1,(z-10)/2,(29.5-z)/4));if(!w)continue;const t=Math.atan2(p.getY(i),p.getX(i)),r=Math.hypot(p.getX(i),p.getY(i)),q=r+a*w*Math.cos(t*30);p.setX(i,Math.cos(t)*q);p.setY(i,Math.sin(t)*q)}g.computeVertexNormals();return g}
+   lamp(part(off,shape('ribCore',()=>planar(lathe([[14.4,9],[14.4,23],[12.6,27.4],[8,30],[0,30.8]]),16))),off,on)
+   lamp(part(shell(k,c.color),shape('ribCap',()=>ribs(lathe([[17.6,9.4],[18.6,11],[18.5,18],[18.1,24],[17,28],[14.6,31.4],[10.6,33.8],[5.6,35],[0,35.4]],180),.55))),shell(k,c.color),shellLit(k,c.color))
+   return op
+  }
   // A lit selector: a lever of clear green plastic on a dished lens, inside a
   // low chrome guard (El Toro's STATION ENTRANCE GATES).
   if(c.kind==='glow'){

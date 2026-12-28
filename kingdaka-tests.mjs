@@ -9,6 +9,8 @@ import {proven,verify,guestIssues} from './rides/kingdaka/guests.js'
 import {L,marks,docks,blocks,inBlock,nose,tail,top,frame,storage,launch,mph,SEATCOUNT,ROWS} from './rides/kingdaka/track.js'
 import {ground} from './rides/kingdaka/course.js'
 import {seatsOf,seatSpot,crewSpots,levelAt,station} from './rides/kingdaka/layout.js'
+import {statusOf,deskHold,deskTurn,boxKeys} from './rides/kingdaka/status.js'
+import {step} from './rides/kingdaka/walk.js'
 const only=process.argv[2]||'',parts=[],part=(name,f)=>parts.push([name,f])
 const make=o=>newShift({role:'none',seed:5,crowd:0,hour:14,...o})
 const run=(s,sec,each)=>{for(let i=0;i<sec*20;i++){s.tick(.05);if(each?.(s)===true)return true}return false}
@@ -47,8 +49,8 @@ part('launch',()=>{
 })
 // ---- A train that does not make it.
 part('rollback',()=>{
- const s=make({testCycles:9}),t=s.trains[0];s.weakLaunch=3;s.weakUntil=99
- assert(until(s,()=>t.phase==='free',160));s.weakLaunch=0
+ const s=make({testCycles:9});assert(until(s,()=>s.trains.some(t=>t.phase==='seq'),160));const t=s.trains.find(t=>t.phase==='seq');s.boost=false;s.weakLaunch=4.5;s.weakUntil=99
+ assert(until(s,()=>t.phase==='free',20));s.weakLaunch=0
  assert(until(s,()=>t.v<0,20),'rolls back');assert(s.alarms.some(a=>/ROLLBACK/.test(a)));assert.equal(s.lamps.lampTrouble,'on')
  assert(until(s,()=>t.phase==='settle',30),'held by the fins');assert(t.s>marks.launch+20,'stopped at '+t.s);assert.equal(s.fins,1)
  let other=0;assert(until(s,()=>{safe(s);if(s.trains.some(o=>o!==t&&['ready','seq'].includes(o.phase)))other++;return t.phase==='ready'},140),'let down again');assert.equal(other,0,'nobody else in the launch position')
@@ -158,6 +160,11 @@ part('attendant',()=>{
   if(s.unconfirmed.has(D.id)){go('reset');continue}
   if(!D.parked){go('park');continue}
   if(D.letUp>0||D.go)continue
+  // One of the player's own cannot ride: open hand in front of them, PARK TRAIN.
+  const no=seatsOf(D,'panel').find(k=>{const p=t.seats[k].p;return p?.issue?.found&&guestIssues[p.issue.kind]?.off&&!p.off});if(no!=null){at(seatSpot(D,no,'panel'));s.signal('open');continue}
+  if(seatsOf(D,'panel').some(k=>t.seats[k].p?.off&&t.seats[k].lock)){go('park');continue}
+  // Somebody has to get off again: the partner's open hand asks for the bars.
+  if(t.seats.some(x=>x.p?.off&&x.lock)&&s.crewOf(D,'gates').signal==='open'){go('park');continue}
   if(t.seats.some(x=>x.p?.state==='riding'||x.p?.off)||s.leavingAt(D))continue
   const k=seatsOf(D,'panel').find(k=>t.seats[k].dirty);if(k!=null){at(seatSpot(D,k,'panel'));s.attendantAction('clean',k);continue}
   const free=s.freeSeats(D,t),any=free.some((n,r)=>n&&s.lane(0,r).length)
@@ -197,6 +204,68 @@ part('state',()=>{
  const s=new KingdaKa({role:'operator',seed:1});assert(s.changeSafe);s.handover('attendant');assert.equal(s.playerCrew,0);assert.equal(s.crews.filter(c=>c.player).length,1)
  assert.equal(s.lanes.length,4*ROWS);assert.equal(s.trains[0].seats.length,SEATCOUNT);assert(levelAt(station.console.x,station.console.z)>3);assert(storage&&launch.run>90)
  for(const c of s.crews)assert(levelAt(c.x,c.z)!=null)
+})
+// ---- RIDE STOP with trains in every place comes to an end, and it runs again.
+part('stopping',()=>{
+ for(const [n,f] of [['one at the launch, one behind it',s=>s.trains.some(t=>t.phase==='ready')&&s.trains.some(t=>t.phase==='out'&&!t.v)],['one in the air',s=>s.trains.some(t=>t.phase==='free')],['one back on the brakes',s=>s.trains.some(t=>t.phase==='settle'&&!t.settled)]]){
+  const s=make({testCycles:30,seed:9});if(/brakes/.test(n)){assert(until(s,()=>s.trains.some(t=>t.phase==='seq'),160));s.boost=false;s.weakLaunch=5;s.weakUntil=1}
+  assert(until(s,()=>f(s),400),n);s.weakLaunch=0;assert(s.rideStop('RIDE STOP'));assert(until(s,()=>!s.stopping&&!s.run,120),n+': the ride never stops');const l=s.launches
+  assert(until(s,()=>s.launches>l+2,400),n+': it does not run again · '+s.launchBlocks+' '+s.trains.map(t=>t.phase))
+ }
+})
+// ---- A player who knows nothing and does what the hint on the screen says.
+const keysIn=h=>[...h.matchAll(/\((Space|Esc|[A-Z])\)/g)].map(m=>m[1]==='Esc'?'Escape':m[1])
+part('hints operator',()=>{
+ // Comes on at 10:30 with the ride off; two rollbacks and an E-stop on the way.
+ const s=newShift({role:'operator',seed:11,crowd:1.2,hour:10.5,faultRate:1,issueRate:.5});let said='',keys=[],wait=1,still=0,down=null
+ for(let i=0;i<3600*20;i++){
+  s.tick(.05);safe(s)
+  if(s.launches===6||s.launches===14)s.weakLaunch=4.6,s.weakUntil=s.launches+1
+  if(i===1500*20)s.press('estop')
+  if((wait-=.05)>0)continue;wait=.6
+  if(down){for(const id of down)s.press(id,false);down=null}
+  const {title,hint}=statusOf(s,'operator');assert(title&&hint&&!/undefined|null|NaN/.test(title+hint),title+' '+hint)
+  if(hint.replace(/\d+/g,'')!==said){said=hint.replace(/\d+/g,'');keys=keysIn(hint);still=0}
+  still+=.6;assert(still<150||s.activeFaults.length,'nothing more happens after: '+title+' · '+hint+' · '+s.launchBlocks+' '+s.trains.map(t=>t.phase))
+  if(!keys.length&&still>8)keys=keysIn(hint)          // tried it once, does it again
+  const k=keys.shift();if(!k||k==='P'||k==='Y')continue
+  const id=deskHold(k)
+  if(id==='dispatchL'){s.press('dispatchL');s.press('dispatchR');down=['dispatchL','dispatchR']}
+  else if(id==='estop')s.press('estop')
+  else if(id){s.press(id);down=[id]}
+  else deskTurn(s,k)
+ }
+ assert(s.rollbacks>=2,'rollbacks '+s.rollbacks);assert(s.launches>42,'launches '+s.launches);assert(s.riders>500,'riders '+s.riders)
+})
+part('hints attendant',()=>{
+ const s=newShift({role:'attendant',seed:12,crowd:1.3,hour:13,faultRate:.6,issueRate:1}),c=s.crews[s.playerCrew],D=s.docks[c.dock]
+ let still=0,said='',sent=0,last=null;const to=p=>{c.x=p.x;c.z=p.z}
+ for(let i=0;i<2700*20;i++){
+  s.tick(.05);safe(s)
+  if(last&&!D.train)sent++;last=D.train
+  if(i%8||c.action)continue
+  const {title,hint}=statusOf(s,'attendant');assert(title&&hint&&!/undefined|null|NaN/.test(title+hint),title+' '+hint)
+  if(title+hint!==said){said=title+hint;still=0}
+  still+=.4;assert(still<200||s.activeFaults.length,'nothing more happens after: '+title+' · '+hint+' · '+s.trains.map(t=>t.phase))
+  if(still>.5&&still%6>.4)continue
+  const seat=/seat (\d+)|row (\d+)/i.exec(title+' '+hint),k=keysIn(hint)[0]??(/ F[.:,]/.test(hint)?'F':null)
+  if(k&&boxKeys[k]&&k!=='Escape'){to(crewSpots[0]);s.attendantAction('panel',boxKeys[k])}
+  else if(k==='H'){to(crewSpots[0]);s.signal('clear')}
+  else if(k==='F'||k==='O'){
+   const t=D.train,mine=seatsOf(D,c.post),n=t&&(/Clean/.test(title)?mine.find(k=>t.seats[k].dirty&&!t.seats[k].p):k==='O'?mine.find(k=>t.seats[k].p?.issue?.found&&!t.seats[k].p.off):mine.find(k=>!c.checked.has(k))??mine.find(k=>!proven(t.seats[k])))
+   if(n==null)continue;to(seatSpot(D,n,c.post));if(k==='O')s.signal('open');else s.attendantAction(/Clean/.test(title)?'clean':'check',n)
+  }
+ }
+ assert(sent>18,'trains sent '+sent)
+})
+// ---- On foot from the panel to every post, both bridges and the ground.
+part('walk',()=>{
+ const g=.16,key=p=>Math.round(p.x/g)+','+Math.round(p.z/g)+','+Math.round(p.y),q=[{x:station.console.x-.45,z:station.console.z,y:levelAt(station.console.x,station.console.z)}],seen=new Set([key(q[0])])
+ for(let i=0;i<q.length;i++)for(const [dx,dz] of [[g,0],[-g,0],[0,g],[0,-g]]){const m={...q[i]};step({},m,dx,dz);if(Math.hypot(m.x-q[i].x-dx,m.z-q[i].z-dz)>.01||seen.has(key(m)))continue;seen.add(key(m));q.push(m)}
+ const near=(n,x,z)=>assert(q.some(p=>Math.hypot(p.x-x,p.z-z)<.45),n+' cannot be reached on foot')
+ for(const c of crewSpots)near('post at '+c.x.toFixed(1)+' '+c.z.toFixed(1),c.x,c.z)
+ near('front bridge',16.5,-7);near('rear bridge',-15,0);near('ground in front',30,18);near('ground behind',-25,14)
+ for(const p of q)assert(!docks.some(d=>Math.abs(Math.abs(p.z)-5.6)<.7&&p.x>-11&&p.x<11&&p.y<3),'on the track at '+p.x+' '+p.z)
 })
 let bad=0
 for(const [name,f] of parts){if(!name.includes(only))continue;const t=Date.now();try{f();console.log('ok   '+name+' '+(Date.now()-t)+' ms')}catch(e){bad++;console.log('FAIL '+name+' · '+(e.message||e).toString().slice(0,600)+'\n'+(e.stack||'').split('\n').filter(l=>/kingdaka/.test(l)).slice(0,3).join('\n'))}}

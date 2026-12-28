@@ -198,7 +198,12 @@ export class KingdaKa{
   this.switchStep(dt);this.launchStep(dt)
   if(this.auto)this.sendTrains()
   for(const t of this.trains)this.trainStep(t,dt)
-  if(this.stopping&&!this.trains.some(t=>moving.has(t.phase)))this.stopped()
+  if(this.stopping){
+   // Home, or waiting where nothing will send it on: behind a train at the
+   // launch, or on the launch track's brakes after a rollback.
+   const st=this.stopping,go=this.trains.some(t=>Math.abs(t.v)>.01||t.phase==='seq')||['front','rear'].some(k=>this.switches[k].at!==this.switches[k].to)
+   st.quiet=go?0:(st.quiet??0)+dt;if(st.quiet>6||!this.trains.some(t=>moving.has(t.phase)))this.stopped()
+  }
   this.platformStep(dt);this.logStep();this.operatorStep(dt)
  }
  stopped(){this.run=this.autoRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null}
