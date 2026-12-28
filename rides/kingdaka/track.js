@@ -57,7 +57,10 @@ export const hillTop=(()=>{let b=0,h=0;for(let s=L-260;s<L-90;s+=.25){const y=fr
 // Launch-track brakes: pairs of magnetic fins that stand up in the way of a
 // train rolling back, and go down for every launch. Brake run: fixed fins.
 export const launchFins={from:sAt(52),to:sAt(228)}
-export const brakeRun={from:sBack(74),to:sBack(-11),slow:sBack(8)}
+// The magnetic brakes start just over the hill's crest: photographs show their
+// fins on the way down, and from there on the scan has twice as many returns
+// between the rails.
+export const brakeRun={from:758,to:sBack(-11),slow:sBack(8)}
 export const turnFrom=sBack(-32)
 // ---- PLC blocks, by the panel's own names. A block is occupied while any
 // part of a train is in it. The turn behind the station and the rear switch

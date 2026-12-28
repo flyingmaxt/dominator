@@ -222,7 +222,7 @@ export class KingdaKa{
    case 'free':case 'fins':this.fly(t,dt);break
    case 'brakes':{
     // Fixed magnetic fins take the speed off, then tires carry it on.
-    if(t.v>speeds.run)t.v=Math.max(speeds.run,t.v-Math.min(14.5,1.15*t.v+3)*dt)
+    if(t.v>speeds.run)t.v=Math.max(speeds.run,t.v-Math.min(9.5,.3*t.v+2)*dt)
     else{
      const d=live&&this.homeFree(t)
      if(d){t.phase='home';t.to=d.i;break}
@@ -234,6 +234,7 @@ export class KingdaKa{
    }
    case 'held':{t.v=0;const d=live&&!this.stopping&&this.time-t.heldAt>.6&&this.homeFree(t);if(d){t.phase='home';t.to=d.i;this.event('brakeOpen')}break}
    case 'home':{
+    const f=dockAt(t.side,1);if(t.to!==f.i&&!this.docks[f.i].train&&!this.docks[f.i].estop&&!this.fleet.some(o=>o!==t&&inBlock(o.s,o.side,blockOf[f.id])))t.to=f.i
     const d=docks[t.to],mark=t.s>L/2?d.s+L:d.s,left=mark-t.s
     if(!live){toward(0,2);break}
     if(stopAt(mark,left<24?speeds.dock:speeds.turn,.8,.6)){t.s=d.s;this.arrived(t,this.docks[t.to])}

@@ -300,8 +300,11 @@ export const platformMethods={
    if(this.unconfirmed.has(D.id)&&!this.stopBlock&&this.desk.power){this.pushPanel(c,D,'reset');return}
    if(this.stopBlock)return void this.home(c)
    if(!D.parked){
-    if(this.canBringUp(D)&&t.seats.every(x=>!x.p)&&!this.fleet.some(o=>['home','brakes','free'].includes(o.phase)&&o.side===D.side)&&this.time-D.at>3){this.pushPanel(c,D,'advance');return}
-    if(this.time-D.at>.8)this.pushPanel(c,D,'park');return
+    if(this.time-D.at<=.8)return
+    // The place in front is free or about to be: this one goes up there first.
+    if(this.canBringUp(D)){this.pushPanel(c,D,'advance');return}
+    if(D.n===2&&this.docks[dockAt(D.side,1).i].go==='solo')return void this.home(c)
+    this.pushPanel(c,D,'park');return
    }
    if(D.letUp>0)return
    const riders=t.seats.some(x=>x.p?.state==='riding'||x.p?.off)||this.leavingAt(D),dirty=t.seats.some(x=>x.dirty)
