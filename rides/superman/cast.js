@@ -103,6 +103,7 @@ export function makeCast({world,cam,post,panel,cabinet,deskMic}){
   sitting:s=>s.op.sit>0?{top:stool.top,back:stool.back+deskStep,u:seatedBy(s)}:null,
   controlSpot:q=>panel.root.localToWorld(reach.set(q.x,q.y,26)),
   deskStep,deskHeading:station.console.face,deskLooks:[.75,.3,0,.12,1.05,-.3],atDesk:o=>Math.abs(o.x-station.console.x)<.3&&Math.abs(o.z-station.console.z)<.5,
+  player:(s,mode)=>s.role==='maintenance'&&mode!=='mech'?s.fitter:null,
   along:(u,tall)=>Math.max(.12,Math.min(.88,.5+.5*(u-.5)+(tall?(1.72-tall)*.6:0))),
   phases:{home:['turn','sf','sfHold','tableHold','advance'],fast:['course'],top:t=>t.phase==='lift'&&t.s>marks.lift-26,edge:t=>t.phase==='lift'&&t.s>marks.lift-3},
   button(id,which){const q=buttonAt(station.panels[id],which);return {p:V(q.x,q.y,q.z),into:which==='airGates'?null:V(-q.nx,-q.ny,-q.nz)}},

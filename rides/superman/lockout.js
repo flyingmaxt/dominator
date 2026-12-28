@@ -56,17 +56,19 @@ export const lockMethods={
  // or, the operator, to the transfer panel with TRANSFER on or to the box at
  // the lift with the ride stopped in MANUAL, for that needs the power on.
  mayEnter(who){return this.lockedOut(who)||who==='op'&&(this.desk.mode==='transfer'||!this.run&&this.desk.mode==='manual')},
+ // Maintenance's lock in the electrical room, whoever of them hung it.
+ get techLocked(){return this.lockedOut('maintenance','room')||this.lockedOut('second','room')},
  // ---- What the work key offers the player where they stand: {at,step,label}
  // or null. It never turns the switch OFF under a running ride, and never
  // takes a lock off right after it was hung or while anybody is still out.
  lockOffer(who){
-  const me=who==='op'?this.op:this.crews[who];if(!me)return null
-  const at=this.inCabinets(me)?'room':this.inBooth(me)?'booth':null;if(!at)return null
+  const me=who==='maintenance'?this.fitter:who==='op'?this.op:this.crews[who];if(!me)return null
+  const own=this.wrench&&who===this.me,at=this.inCabinets(me)?'room':this.inBooth(me)?'booth':null;if(!at)return null
   const q=this.lockout[at],mine=q.locks.find(l=>l.who===who),want=this.lockWanted(at,who)
   if(want===null){
    if(mine&&!mine.key&&(this.shutdown||this.time-mine.at<5))return null
    // Nothing of theirs on it: finish what was begun, or lock out by choice.
-   if(!this.lockBusy(at,who)&&(q.locks.length||q.on&&(this.run||at==='room'||this.time-(q.hungAt??-9)<5)))return null
+   if(!this.lockBusy(at,who)&&(q.locks.length||q.on&&(this.run||at==='room'&&!own||this.time-(q.hungAt??-9)<5)))return null
   }
   const step=want===null&&!this.lockBusy(at,who)&&q.hasp?'haspOff':this.lockNext(at,who,want??undefined)
   if(!step)return null
@@ -76,9 +78,20 @@ export const lockMethods={
  // true: it is time to lock out here; false: time to take it off; null:
  // nobody says.
  lockWanted(at,who){
-  const e=this.evac
+  const e=this.evac,own=this.ownWant(at,who)
+  if(own!==undefined&&(at==='room'||own!==null||!e?.ok))return own
   if(at==='room')return this.shutdown&&!this.supply.main&&!this.lockout.room.locks.length?true:null
   return !e?.ok||!this.keyOut?null:e.clear?false:who==='op'||this.lockedOut('op','booth')?true:null
+ },
+ // The same for the player who does the maintenance; undefined for others.
+ ownWant(at,who){
+  if(!this.wrench||who!==this.me)return undefined
+  const e=this.evac,mine=this.lockBusy(at,who)
+  if(at==='room'&&this.shutdown&&!this.supply.main&&!this.lockout.room.locks.length)return true
+  if(e&&!e.clear)return who==='maintenance'?at==='room'&&(e.locked||e.ok&&this.keyOut&&!this.gateNeeded)&&!this.lockedOut(who,at)?true:null:null
+  if(at==='booth'&&!this.hands)return null
+  if(this.needsLock)return this.lockedOut(who,at)||!mine&&this.isolated?null:mine||this.quiet||!this.lockout[at].on?true:null
+  return null
  },
  inBooth(o){const b=station.booth;return Math.abs((o.y??P)-P)<.4&&o.x>b.x0+.1&&o.x<b.x1&&o.z>b.z0&&o.z<b.z1},
  // ---- The switch's contact, in the same circuit as the E-stops.
@@ -88,10 +101,11 @@ export const lockMethods={
   else if(q.on)this.record(text)
   else this.halt(text,true)
  },
- // Maintenance in the electrical room, along the wall between the switch and
+ // Maintenance, or with the player doing that the second technician, in the
+ // electrical room, along the wall between the switch and
  // the holder; drawn from roomTech.
  roomWork(on,dt){
-  const done=this.lockWork('room','maintenance',on,dt,q=>{
+  const done=this.lockWork('room',this.techId,on,dt,q=>{
    const t=this.roomTech??={x:q.spot.x,z:q.spot.z,at:null},d=q.spot.x-t.x
    t.at=null;if(Math.abs(d)>.02){t.x+=Math.sign(d)*Math.min(Math.abs(d),pace*dt);return false}
    t.at=q.at;return true
@@ -111,10 +125,14 @@ export const lockMethods={
  },
  // true: their lock belongs on now; false: off; null: none of their business.
  get techWant(){
-  const e=this.evac,mine=this.lockBusy('room','maintenance')
+  const e=this.evac,mine=this.lockBusy('room',this.techId)
   if(!this.supply.main||['cabinetsOn','cabinetsOff','lockOff'].includes(this.field?.kind))return null
-  if(e)return e.clear?!!this.activeFaults.find(f=>f.major)?.needsTech:e.locked||e.ok&&this.keyOut&&!this.gateNeeded
-  return this.activeFaults.some(f=>f.needsTech&&this.trackFault(f)&&this.time>=f.callAt+1.5&&(!f.major||f.fixAt!=null)&&!(f.wentOut&&this.time>=f.fixAt-lockOffTime))&&(mine||this.stillFor>1)
+  // The player's own lock is what counts; the second technician steps in
+  // when nobody comes.
+  if(e&&!e.clear&&this.role==='maintenance'&&(this.lockedOut('maintenance','room')||this.time-(e.lockCall??=this.time)<60))return mine?false:null
+  const mineToo=f=>!this.wrench||f.helper
+  if(e)return e.clear?this.activeFaults.some(f=>f.major&&f.needsTech&&mineToo(f)):e.locked||e.ok&&this.keyOut&&!this.gateNeeded
+  return this.activeFaults.some(f=>f.needsTech&&mineToo(f)&&this.trackFault(f)&&this.time>=f.callAt+1.5&&(!f.major||f.fixAt!=null)&&!(f.wentOut&&this.time>=f.fixAt-lockOffTime))&&(mine||this.stillFor>1)
  },
  lockStep(dt){
   this.stillStep(dt)
@@ -128,8 +146,8 @@ export const lockMethods={
    }
    if(this.lockWork('booth','op',g,dt,q=>there(q.spot,q.face))&&there(station.console,station.console.face))this.ai.lockGoal=null
   }
-  const want=this.techWant,mine=this.lockBusy('room','maintenance')
-  if(want==null||!want&&!mine||want&&this.lockedOut('maintenance','room')&&!this.roomTech)return
+  const want=this.techWant,mine=this.lockBusy('room',this.techId)
+  if(want==null||!want&&!mine||want&&this.lockedOut(this.techId,'room')&&!this.roomTech)return
   if(want&&!mine&&!this.evac)radio(this,'Maintenance','Superman, I am locking the ride out in the electrical room before I go out there.')
   this.roomWork(want,dt)
  }

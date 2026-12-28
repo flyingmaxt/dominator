@@ -118,7 +118,7 @@ export const upkeepMethods=together(core.methods,{
  inBay(n){const t=this.trains[n];return !!t.stored&&t.back>=parkBack-.001},
  // Whether the hands can get at an item at all, or why not.
  reachWhy(p,item=this.nextItem(p)){
-  const c=item&&doorOf(p,item);if(c&&!this.cabDoors[c])return this.supply[c]?'It is behind the '+cabinets.find(q=>q.id===c).text+' door, and that opens only with its disconnect OFF.':'Open the door of the '+cabinets.find(q=>q.id===c).text+' first (C).'
+  const c=item&&doorOf(p,item);if(c&&!this.cabDoors[c])return this.supply[c]&&c!=='plc'?'It is behind the '+cabinets.find(q=>q.id===c).text+' door, and that opens only with its disconnect OFF.':'Open the door of the '+cabinets.find(q=>q.id===c).text+' first (C).'
   if(p.train!=null){const t=this.trains[p.train];if(this.inBay(p.train))return null;return !p.id.endsWith('b')||t.phase!=='station'?'Train '+(p.train+1)+' has to stand in its bay for this.':this.stationOn||t.v?'STATION STOP first: nobody works on a train that can roll.':null}
   if((p.id==='track'||restricted.has(p.zone))&&!this.isolated&&!(p.id==='track'&&!this.run&&this.still))return this.isolateWhy
   return null

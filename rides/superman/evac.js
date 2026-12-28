@@ -89,7 +89,7 @@ export const evacMethods={
   return {train:t.id,site,side:sites[site].side,from:last?.from??this.time,answerAt:this.time+(last?0:5),ok:!!last,n:t.seats.filter(x=>x.p).length,out:0,
    order:all.filter(loaded).reverse(),     // from the back of the train to the front
    rows:all.map(r=>loaded(r)?'on':'empty'),a,b,
-   locked:!!last?.locked,booth:null,clear:false,board:null,up:0,pack:null,open:null,hold:0,late:0,sent:this.role==='staff'||!!last?.sent,
+   locked:!!last?.locked,booth:null,clear:false,board:null,up:0,pack:null,open:null,hold:0,late:0,sent:this.role==='staff'||this.role==='maintenance'||!!last?.sent,
    file:[],counted:false,closed:all.map(r=>!loaded(r)),shut:all.map(r=>!loaded(r)),before:last??null}
  },
  get evacTrain(){return this.evac?this.trains[this.evac.train]:null},
@@ -97,7 +97,7 @@ export const evacMethods={
  get gateNeeded(){return false},
  // Locked out in both places: the booth by the operator, the electrical room
  // by maintenance.
- get evacLocked(){return this.lockedOut('op','booth')&&this.lockedOut('maintenance','room')},
+ get evacLocked(){return this.lockedOut('op','booth')&&this.techLocked},
  get stationEmpty(){const st=this.stationTrain;return !st||!st.seats.some(x=>x.p)},
  // The row being worked on.
  get evacRow(){const e=this.evac;return e?.order.find(r=>!e.shut[r])??null},
@@ -312,13 +312,13 @@ export const evacMethods={
   // The train in the station: nobody new, and whoever sits in it steps off.
   if(st&&!this.locked&&this.floor>.995)for(const x of st.seats)if(x.p?.state==='seated')x.p.state='riding'
   // Maintenance locks out by themselves (lockout.js).
-  if(!e.locked&&this.lockedOut('maintenance','room')&&!this.roomTech){e.locked=true;radio(this,'Maintenance','The ride is locked out in the electrical room and my key is in my pocket. The train is yours to unload.')}
+  if(!e.locked&&this.techLocked&&!this.roomTech){e.locked=true;radio(this,'Maintenance','The ride is locked out in the electrical room and my key is in my pocket. The train is yours to unload.')}
   if(e.booth!=null){const c=this.crews[e.booth];if(zone(c)!==2&&!(c.path.length&&c.goal&&zone(c.goal)===2))e.booth=null}
   // From the load side nobody gets across an empty station to the booth: then
   // the exit attendant goes for the tools without being asked.
   const me=this.role==='attendant'&&this.crews[this.playerCrew]
   if(me&&!e.sent&&!e.pack&&e.ok&&this.keyOut&&!this.stationTrain&&me.z>0&&!zone(me)&&this.sendCrew())this.tell('No train to walk across by: the exit attendant goes for the keys.')
-  this.carry(e,t,dt)
+  this.carrierStep(e,t,dt)
   {const a=this.crews[e.b]?.action;if(a?.job==='board'&&e.site==='lift')e.up=smooth(a.t/a.len);if(a?.job==='fold'&&e.site==='lift')e.up=1-smooth(a.t/a.len)}
   if(e.holding){
    const q=this.evacNear(e.pack?.by)
@@ -338,7 +338,7 @@ export const evacMethods={
   const f=this.activeFaults.find(f=>f.major)
   if(f&&f.fixAt==null){f.fixAt=this.time+28+24*this.random();return}
   if(f?.needsTech)return
-  if(this.lockBusy('room','maintenance'))return
+  if(this.lockBusy('room',this.techId))return
   if(e.locked){e.locked=false;radio(this,'Maintenance','My lock is off and the LOCKOUT switch in the electrical room is ON. Superman is yours again: run it empty twice before anybody rides.')}
   const q=this.lockout.booth
   if(this.evacOff||q.locks.some(l=>l.who!=='op')||Object.keys(q.hands).some(k=>k!=='op'))return
@@ -348,7 +348,7 @@ export const evacMethods={
  // ---- The platform on its rack, or the step pushed along on its wheels, with
  // whoever is on it. Up only with the keys aboard; a player who has them may
  // climb the stairs instead.
- carry(e,t,dt){
+ carrierStep(e,t,dt){
   const car=this.carrier,lift=e.site==='lift',b=this.crews[e.b],next=this.evacRow,want=next!=null?stopFor(e.site,t,next):lift?lup.home:cart.home,far=want-car.s
   let go=false
   if(b&&e.ok&&this.evacLocked&&e.board==null&&far){
@@ -472,6 +472,7 @@ export const evacMethods={
    if(this.op.path?.length)return true
    if(f?.needsTech&&this.stranded.length){
     if(this.time-this.paAt>70){this.announce('stay');ai.wait=3;return true}
+    if(this.role==='maintenance'&&this.letOff())return true
     if(f.verdict){this.phone('evac');ai.wait=3}
     return true
    }
@@ -479,15 +480,7 @@ export const evacMethods={
   }
   if(!this.op.out){
    if(this.time-this.paAt>75&&e.order.some(r=>e.rows[r]==='on')||!e.told){this.announce('evac');ai.wait=3;return true}
-   const st=this.stationTrain
-   if(!this.stationEmpty&&d.power){
-    if(this.chassisStuck){if(!d.chassisDown)this.press('chassisDown',true);ai.wait=.3;return true}
-    if(d.chassisDown)this.press('chassisDown',false)
-    if(this.locked||st.seats.some(x=>x.cmd>0&&!x.stuck))this.rowPress(null,'unlockHarness')
-    else if(this.feetHeld)this.rowPress(null,'flapUnlock')
-    else this.openStuck()
-    ai.wait=Math.max(ai.wait,1.5);return true
-   }
+   if(!this.stationEmpty&&d.power){this.openStation();return true}
    if(!e.ok||this.rescue)return true
    if(!d.estop){this.press('estop');ai.wait=1.2;return true}
    if(d.panelKey){this.turn('panelPower',false);ai.wait=1.1;return true}
@@ -498,6 +491,27 @@ export const evacMethods={
   if(this.time-this.paAt>90&&e.order.some(r=>e.rows[r]==='on'))this.announce('evac')
   if(!e.counted&&e.out>=e.n&&e.order.every(r=>e.rows[r]==='off'))this.phone('count')
   return true
+ },
+ // The train in the station: seats down, harnesses and flaps open.
+ openStation(){
+  const st=this.stationTrain,d=this.desk,ai=this.ai
+  if(this.chassisStuck){if(!d.chassisDown)this.press('chassisDown',true);ai.wait=.3;return}
+  if(d.chassisDown)this.press('chassisDown',false)
+  if(this.locked||st.seats.some(x=>x.cmd>0&&!x.stuck))this.rowPress(null,'unlockHarness')
+  else if(this.feetHeld)this.rowPress(null,'flapUnlock')
+  else this.openStuck()
+  ai.wait=Math.max(ai.wait,1.5)
+ },
+ // Whoever sits in the station while the ride waits for a repair gets off
+ // first: with a lock on, their harnesses have no power. True while it is so.
+ get toLetOff(){
+  const st=this.stationTrain;if(!st||st.v||!this.live||this.sequence||this.arrival||['sam','floor','floorDrive','comm'].some(id=>this.fault(id)))return false
+  const all=this.activeFaults.some(f=>f.major);return st.seats.some(x=>x.p&&(all||x.p.state==='riding'))
+ },
+ letOff(){
+  if(!this.toLetOff)return false
+  if(this.activeFaults.some(f=>f.major))for(const x of this.stationTrain.seats)if(x.p?.state==='seated')x.p.state='riding'
+  this.openStation();return true
  },
  // ---- The checklist, as the crew would tick it off.
  get evacList(){

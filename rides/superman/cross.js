@@ -28,7 +28,8 @@ export function installCross(s){Object.assign(s,{passage:null,handsOff:{on:false
 export const crossMethods={
  // The train stands, seats down, floor up, and nothing of it is about to move.
  get stands(){const t=this.stationTrain;return !!t&&!t.v&&this.floor>.995&&t.tilt<.01&&!this.sequence&&!this.arrival},
- get crosser(){const c=this.passage;return c?this.crews[c.by]:null},
+ get crosser(){const c=this.passage;return c?this.walkerOf(c.by):null},
+ walkerOf(who){return who==='maintenance'?this.fitter:who==='op'?this.op:this.crews[who]},
  // Why somebody may not step into the middle of gap i, or null. who as in
  // walk.js: 'op' or an attendant's number.
  crossNo(who,i){
@@ -38,15 +39,15 @@ export const crossMethods={
   return 'Cross the track only by hand signal: ask the booth (J) and wait until both hands are off the panel.'
  },
  get mayAsk(){
-  const o=this.role==='attendant'?this.crews[this.playerCrew]:null
+  const o=this.role==='attendant'?this.crews[this.playerCrew]:this.role==='maintenance'&&!this.isolated?this.fitter:null
   return !!o&&!this.passage&&this.stands&&!o.action&&!o.holding&&abs((o.y??P)-P)<.3&&abs(o.z)<2.3&&abs(o.z)>middle-.05&&this.gapAt(o.x)>=0
  },
  gapAt(x){return gapX.findIndex(g=>abs(x-g)<wide+.25)},
  askCross(){
   if(this.passage?.mine){this.dropCross();return true}
   if(!this.mayAsk)return false
-  const o=this.crews[this.playerCrew],r=this.gapAt(o.x)
-  this.passage={by:this.playerCrew,mine:true,r,x:gapX[r],side:o.z>0?1:0,phase:'ask',at:this.time};o.heading=o.z>0?Math.PI:0
+  const by=this.role==='maintenance'?'maintenance':this.playerCrew,o=this.walkerOf(by),r=this.gapAt(o.x)
+  this.passage={by,mine:true,r,x:gapX[r],side:o.z>0?1:0,phase:'ask',at:this.time};o.heading=o.z>0?Math.PI:0
   Object.assign(o,{signal:'cross',signalAt:this.time});this.event('thumb');return true
  },
  dropCross(){const c=this.crosser;if(c?.signal==='cross')c.signal=null;this.passage=null;if(this.role!=='operator'&&this.handsOff.on)this.handsOff={on:false,at:this.time}},

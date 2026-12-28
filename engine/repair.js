@@ -64,7 +64,7 @@ export function makeUpkeep(R){
  const pointHas=(type,part)=>points.some(p=>p.items.some(i=>i.type===type&&i.part===part))
  // The kinds of fault that go away by themselves and come back until somebody
  // finds why.
- const selfClearing=R.selfClearing??new Set()
+ const selfClearing=R.selfClearing??new Set(),lockedIds=R.lockedIds??new Set(['track'])
  const install=s=>{Object.assign(s,{hands:false,fitter:{...zones.room.stand,stride:0},defects:[],sheet:{},carry:null,gripping:false,turning:0,turned:0,near:null,nearAt:-1,gauge:null,helper:null,repairs:[],missed:[],falseCalls:0,overTight:0,nDefect:0,spun:null},R.fresh?.())}
  // The shift begins: what the night and the day before have left behind.
  const start=(s,hands)=>{
@@ -114,7 +114,7 @@ export function makeUpkeep(R){
   rootCause(f){
    if(f.defect){if(selfClearing.has(f.id))f.defect.left=260+this.random()*420;return}
    if(!f.needsTech&&!selfClearing.has(f.id))return
-   const part=f.part??null,same=d=>!d.done&&d.kind.f===f.id&&(!part||!d.part||d.part===part)&&(f.train==null||d.train===f.train)&&(f.seat==null||d.car===f.seat)
+   const part=f.part??null,same=d=>!d.done&&d.kind.f===f.id&&(!part||!d.part||d.part===part)&&(f.train==null||d.train===f.train)&&((f.car??f.seat)==null||d.car===(f.car??f.seat))
    let d=this.defects.find(same)
    if(!d){
     const l=kinds.filter(k=>k.f===f.id&&this.canBe(k,f)),all=l.reduce((n,k)=>n+(k.w||1),0);let u=this.random()*all
@@ -136,8 +136,8 @@ export function makeUpkeep(R){
    return l.some(d=>this.locksOut(d))||!!f&&!f.defect?.found&&(f.key||suspects(f.id,f.part,f.train).some(p=>this.gated(p)&&!this.pointDone(p)))
   },
   // Only with the key and one's own lock.
-  gated(p){return p.train==null&&(restricted.has(p.zone)||p.id==='track')},
-  locksOut(d){const p=pointById[d.p];return p.train==null&&(restricted.has(p.zone)||p.id==='track'||p.zone==='ground'&&d.kind.stop)},
+  gated(p){return p.train==null&&(restricted.has(p.zone)||lockedIds.has(p.id))},
+  locksOut(d){const p=pointById[d.p];return p.train==null&&!d.kind.steps[d.step]?.live&&(restricted.has(p.zone)||lockedIds.has(p.id)||p.zone==='ground'&&!!d.kind.stop)},
   get still(){return !this.trains.some(t=>Math.abs(t.v)>.02)},
   // ---- Getting about. Returns why not, or null.
   // Beside whoever of the crew stands there already, not in them.
@@ -158,7 +158,9 @@ export function makeUpkeep(R){
    const p=pointById[id];if(!p)return 'There is no such line.'
    const r=this.sheet[id],bad=this.defects.find(d=>d.found&&!d.done&&d.p===id),item=bad?p.items.find(i=>i.id===bad.item):p.items.find(i=>!r.reads[i.id])??p.items[0]
    if(p.train!=null&&!this.inBay(p.train))return 'Train '+(p.train+1)+' is '+this.trainPlace(this.trains[p.train])+'. It has to be '+R.bay.in+' for that.'
-   return this.mechGo(p.zone,p,item)
+   const why=this.mechGo(p.zone,p,item);if(why)return why
+   // That is what the hands are at, whatever else is as near.
+   this.pickNear(bad?{type:'fix',id:bad.n,d:0}:{type:'check',id,d:0});return null
   },
   // Where the eyes go for a line: its next item, or what needs the repair.
   spotOf(id){
@@ -354,7 +356,7 @@ export function makeUpkeep(R){
    const r=this.sheet[p.id];if(!this.pointDone(p)){this.tell('Not everything here has been looked at yet: '+p.items.find(i=>!r.reads[i.id]).label+'.');return false}
    if(r.signed)return false
    for(const q of Object.values(r.reads)){const d=this.defects.find(d=>d.n===q.bad&&!d.done&&!d.found);if(d&&!this.missed.includes(d))this.missed.push(d)}
-   r.signed=true;r.by='you';r.at=this.time;this.event('fix:sign')
+   r.signed=true;r.by='you';r.at=this.time;this.event('fix:sign');this.picked=null;this.nearAt=-1
    if(!this.sheetLeft.length&&this.opening?.full&&!this.opened)feed(this,this.stoppers.length?'The morning sheet is full, but the ride cannot open with: '+this.stoppers.map(d=>this.defectName(d)).join('; ')+'.':R.sheetFull,{who:'Maintenance'})
    return true
   },
@@ -369,7 +371,7 @@ export function makeUpkeep(R){
   },
   // ---- Done: the ride has it back.
   defectDone(d,by='you'){
-   d.done=true;d.doneAt=this.time;const said=d.kind.done.replace('{car}',(d.car??0)+1)
+   d.done=true;d.doneAt=this.time;const said=d.kind.done.replace('{car}',R.carText?.(d)??(d.car??0)+1)
    if(d.train!=null&&d.car!=null)R.mended(this,d)
    this.repairs.push({at:this.time,name:this.defectName(d),by});log(this,'Repaired · '+this.defectName(d));this.event('fix:good')
    const r=this.sheet[d.p];if(r)delete r.reads[d.item];if(r&&by==='you'&&!r.again&&!r.signed){const p=pointById[d.p],i=p.items.find(i=>i.id===d.item);r.reads[d.item]={text:reading(i.good,hash(p.id+i.id)+d.n),at:this.time,bad:null}}

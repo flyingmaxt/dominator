@@ -85,7 +85,7 @@ export function makeMarks({world,cam,S,placeOf,pointById,inRoom,shown:here,train
   const q=s.spun;if(!q||s.time-q.at>9)return live=null
   const t=s.time-q.at,v=q.bad?Math.max(0,9*(1-t/2.2)):9*Math.max(0,1-t/8.5);spun[q.train][q.car]+=v*dt;live=q;return q.train
  }
- let was=0,on=false
+ let was=0,on=false,dim=1
  const fwd=V(),side=V()
  return {
   // The light is part of the scene only while somebody does maintenance.
@@ -94,7 +94,7 @@ export function makeMarks({world,cam,S,placeOf,pointById,inRoom,shown:here,train
    if(!s.wrench&&!on){return}on=s.wrench
    const dt=Math.min(.1,Math.max(0,s.time-was));was=s.time
    damage(s,s.wrench)
-   const lamps=torch||lit;lamp.intensity=mine&&lamps?inRoom(cam.position)?8:15:0;if(lamps){
+   const lamps=torch||lit;lamp.intensity=mine&&lamps?(inRoom(cam.position)?8:15)*dim:0;if(lamps){
     // Held beside the head, a little behind the eyes, so that what is close
     // does not wash out.
     fwd.set(0,0,-1).applyQuaternion(cam.quaternion);side.set(1,0,0).applyQuaternion(cam.quaternion);lamp.position.copy(cam.position).addScaledVector(side,-.24).addScaledVector(fwd,-.55);lamp.position.y+=.1;aim.position.copy(cam.position).addScaledVector(fwd,6);aim.updateMatrixWorld()}
@@ -102,7 +102,13 @@ export function makeMarks({world,cam,S,placeOf,pointById,inRoom,shown:here,train
    const g=mine?s.gauge:null;let p=null,i=null,share=0
    if(g?.kind==='check'){p=g.p;i=g.item??s.nextItem(p);share=g.share}else if(g?.kind==='fix'&&!['part','cab'].includes(g.q.k)){p=pointById[g.d.p];i=p.items.find(i=>i.id===g.d.item);share=g.q.k==='hold'||g.q.k==='test'?g.share:0}
    ring.visible=!!i;arc.visible=!!i&&share>.02
-   if(i){const q=placeOf(s,p,i),far=eye.set(q.x,q.y,q.z).distanceTo(cam.position),r=.085*Math.max(.42,Math.min(1.6,far/1.6));for(const o of [ring,arc]){o.position.copy(eye);o.quaternion.copy(cam.quaternion);o.scale.setScalar(r)}ringM.color.setHex(g.kind==='fix'?0xffa53c:0xffffff);ringM.opacity=.55+.25*Math.sin(s.time*4);if(arc.visible)arc.geometry=arcs[Math.min(20,Math.round(share*20))]}
+   let near=s.near?.type==='stores'?.3:1
+   const close=q=>Math.max(.3,Math.min(1,(eye.set(q.x,q.y,q.z).distanceTo(cam.position)/1.7)**2))
+   // On the way to a part or a cabinet the damage may still be right in front.
+   if(g?.kind==='fix'&&!i){const p=pointById[g.d.p];near=Math.min(near,close(placeOf(s,p,p.items.find(i=>i.id===g.d.item))))}
+   if(i){const q=placeOf(s,p,i),far=eye.set(q.x,q.y,q.z).distanceTo(cam.position),r=.085*Math.max(.42,Math.min(1.6,far/1.6));for(const o of [ring,arc]){o.position.copy(eye);o.quaternion.copy(cam.quaternion);o.scale.setScalar(r)}ringM.color.setHex(g.kind==='fix'?0xffa53c:0xffffff);ringM.opacity=.55+.25*Math.sin(s.time*4);if(arc.visible)arc.geometry=arcs[Math.min(20,Math.round(share*20))];near=close(q)}
+   // Turned down for what is right in front of it.
+   dim+=(near-dim)*(1-Math.exp(-dt*7))
    spin(s,dt)
   },
   // Turned by hand on top of what the train's way has turned them.

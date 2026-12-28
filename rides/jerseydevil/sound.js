@@ -19,7 +19,7 @@ import {clickKinds,pieces} from './ratchet.js'
 import {points as lockPoints} from './lockout.js'
 import {room as plant} from './power.js'
 import {lockSound} from '../../engine/lockout.js'
-import {toolSound} from '../../engine/toolsound.js'
+import {toolSound,doorSound} from '../../engine/toolsound.js'
 import room from './audio/room.mp3'
 import lift from './audio/lift.mp3'
 import roar from './audio/roar.mp3'
@@ -170,12 +170,7 @@ export function soundscape(){
    if(e==='lift'){const v=near({x:-9,y:P+1,z:.5},6);burst({freq:520,q:.8,dur:.28,attack:.06,vol:.17*v});burst({freq:260,q:1,dur:.07,vol:.22*v,at:.62})}
    if(e==='button'){const v=near(desk,3);burst({freq:2200,q:3,dur:.025,vol:.3*v});burst({freq:1500,q:3,dur:.025,vol:.2*v,at:.06})}
    if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
-   // A cabinet's door: the swing handle turns its three-point latch out, the
-   // sheet steel gives; shut again on its gasket, then the latch.
-   if(e==='cabinetOpen'||e==='cabinetShut'){
-    const v=near(roomAt,4),shut=e==='cabinetShut',latch=at=>{burst({freq:1900,q:3,dur:.03,vol:.3*v,at});tone({freq:310,dur:.07,vol:.16*v,type:'triangle',at:at+.02});burst({freq:900,q:1.6,dur:.05,vol:.34*v,at:at+.09})}
-    if(shut){burst({freq:150,q:.8,dur:.16,vol:.7*v,at:.62});tone({freq:88,dur:.22,vol:.4*v,type:'triangle',at:.62});latch(.8)}else{latch(0);burst({freq:240,q:.8,dur:.12,vol:.35*v,at:.2});burst({freq:3100,q:9,dur:.3,attack:.12,vol:.035*v,at:.45})}
-   }
+   if(e==='cabinetOpen'||e==='cabinetShut')doorSound(e==='cabinetShut',near(roomAt,4),{burst,tone})
    if(e.startsWith('fix:')||e.startsWith('check:')||e.startsWith('gate:'))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>hit(n,v,cam?.position??deck,rate,at)})
    if(e.startsWith('lockout:')){const [,what,where='booth']=e.split(':');lockSound(what,near(lockPoints[where][what==='take'?'holder':'switch'].at,3),{burst,tone})}
    if(e==='keyTurn'||e==='keyIn'||e==='keyOut'){const v=near(desk,3);burst({freq:1300,q:2,dur:.03,vol:.34*v});tone({freq:240,dur:.04,vol:.14*v,type:'triangle'});if(e!=='keyTurn')for(const at of [.1,.17,.27])burst({freq:4200,q:5,dur:.05,vol:.12*v,at})}

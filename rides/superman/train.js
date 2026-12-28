@@ -54,7 +54,7 @@ function carrier(k,x0){
 // under the pins.
 const at=new T.Matrix4().makeTranslation(pin.x,pin.y,0),strutZ=1.2
 const gearX=-1.02      // the gears at the back of the rear cross beam
-function chassis(k,lead,last){
+function chassis(k,lead,last,extra=''){
  const L=kit(),C=kit()
  // The side plate with the car's number: it carries the pin and reaches down
  // to the shell's hinge.
@@ -79,6 +79,16 @@ function chassis(k,lead,last){
  C.add('silver',chip(last?1.1:CAR-.32,.16,.2,.01,last?-.5:-(CAR-.32)/2+.02,.3,0));C.add('steel',box(last?1.2:CAR-.5,.165,.012,last?-.5:-(CAR-.5)/2,.46,0))
  for(let x=last?-1:-(CAR-.7);x<.0;x+=.42)C.add('steel',box(.1,.012,.13,x,.386,0))
  if(!last){C.add('zinc',chip(.2,.13,.15,.02,-CAR+.33,.3,0));C.add('steel',rod(.045,.24,'y',-CAR+.29,.3,0,18));C.add('zinc',box(.12,.04,.26,-CAR+.24,.385,0));C.add('zinc',box(.12,.04,.26,-CAR+.24,.215,0))}
+ // Along the couplings a steel cable each side, clamped to both beams.
+ if(!last)for(const s of [-1,1]){C.add('steel',pipe([[-CAR+.62,.27,s*.115],[-CAR+.5,.235,s*.15],[-CAR+.3,.2,s*.165],[-CAR+.1,.235,s*.15],[-CAR-.02,.27,s*.115]],.008,20,6));for(const x of [-CAR+.62,-CAR-.02])C.add('zinc',chip(.05,.045,.03,.005,x,.27,s*.112))}
+ // The chain dog: a hooked steel plate each side of the beam on one pin, a
+ // spring under its tail. The anti-rollback dogs: two a side, one behind the
+ // other. The flag the switches see. All on the open stretch of the beam
+ // behind the gears, folded below the fin that brakes and tires close on;
+ // where they sit is the usual build, not read off a picture.
+ if(extra==='dog')for(const s of [-1,1]){C.add('carrier',crisp(side([[-1.68,.255],[-1.36,.235],[-1.29,.25],[-1.28,.31],[-1.34,.34],[-1.5,.325],[-1.57,.335],[-1.6,.372],[-1.65,.372],[-1.68,.32]],.024,s*.125,.003),30));C.add('bolt',rod(.022,.05,'z',-1.33,.288,s*.135,6));C.add('steel',pipe(Array.from({length:49},(_,i)=>{const a=i*pi/4;return [-1.6+.016*Math.cos(a),.252-i*.0014,s*.125+.016*Math.sin(a)]}),.0032,96,5));C.add('zinc',box(.07,.012,.06,-1.6,.179,s*.125))}
+ if(extra==='anti')for(const s of [-1,1])for(const x of [-1.42,-1.72]){C.add('carrier',crisp(side([[x-.13,.33],[x-.02,.265],[x+.05,.255],[x+.09,.285],[x+.08,.335],[x-.02,.335],[x-.11,.374],[x-.14,.365]],.022,s*.125,.003),30));C.add('bolt',rod(.02,.05,'z',x+.045,.297,s*.135,6));C.add('zinc',rod(.013,.05,'z',x-.07,.27,s*.128,12))}
+ if(extra==='flag')for(const s of [-1,1]){C.add('carrier',box(.05,.03,.26,-1.45,.24,s*.22));C.add('zinc',box(.26,.12,.008,-1.45,.305,s*.345));for(const x of [-1.52,-1.38])C.add('bolt',rod(.009,.014,'z',x,.26,s*.35,6))}
  // Hydraulic pump and valve block on the cover between the wheels, their
  // hoses back to the cylinders.
  C.add('zinc',chip(.4,.16,.3,.015,-.5,.35,.36));C.add('plate',chip(.3,.14,.24,.012,-.48,.34,-.36))
@@ -142,7 +152,7 @@ function numbers(canvasTex,train){
 
 export function makeTrains({world,canvasTex}){
  const mat=paintwork(),far=[10,24],cells=[.02,.05]
- const row=rowKit().build(cells),frames=[[1,0],[0,0],[0,1]].map(([a,b])=>{const k=kit();chassis(k,a,b);return k.build(cells)}),bar=harnessKit().build(cells),flaps=[-1,1].map(d=>flapKit(d).build(cells)),mv=movers(),ws=wheelSet()
+ const row=rowKit().build(cells),frames=[[1,0],[0,0],[0,1],[0,0,'dog'],[0,0,'anti'],[0,0,'flag']].map(([a,b,c])=>{const k=kit();chassis(k,a,b,c);return k.build(cells)}),bar=harnessKit().build(cells),flaps=[-1,1].map(d=>flapKit(d).build(cells)),mv=movers(),ws=wheelSet()
  const hoseM=new T.MeshStandardMaterial({color:0x101112,roughness:.85}),vestM=new T.MeshStandardMaterial({color:0x26282b,roughness:.62})
  // Black cable chains behind the hood, from the frame to the shell: drawn
  // again when the row tilts.
@@ -170,10 +180,11 @@ export function makeTrains({world,canvasTex}){
   const sets=[[ws.tread,local.filter(l=>!l.flat)],[ws.dark,local.filter(l=>l.flat)]].map(([g,l])=>[fleet(g,l.length,[16,34]),l])
   const parts=Object.fromEntries(Object.entries(mv).map(([k,g])=>[k,fleet(g,CARS,[14,30])]));let was=null
   const put=(o,i,car,x,y,a)=>{turned.makeRotationZ(a).setPosition(pin.x+x,pin.y+y,0);res.copy(car).multiply(turned);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)}
-  return {wheels:sets.map(q=>q[0]),parts,update(cars,s){
-   const key=cars.reduce((a,c)=>{const m=c.car.matrix.elements;return a+m[12]*3+m[13]*7+m[14]*11+m[0]+c.tilt*17.3},s);if(key===was)return;was=key
+  return {wheels:sets.map(q=>q[0]),parts,update(cars,s,spin=null){
+   // spin: how far each car's wheels were turned by hand in the shed.
+   const own=spin?spin.reduce((a,b)=>a+b,0):0,key=cars.reduce((a,c)=>{const m=c.car.matrix.elements;return a+m[12]*3+m[13]*7+m[14]*11+m[0]+c.tilt*17.3},s)+own*13;if(key===was)return;was=key
    c0.setFromMatrixPosition(cars[4].car.matrix)
-   for(const [o,list] of sets){list.forEach((l,i)=>{turned.makeRotationZ(l.dir*s/l.r);size.makeScale(l.scale.x,l.scale.y,l.scale.z);res.copy(cars[l.k].car.matrix).multiply(l.m).multiply(turned).multiply(size);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)});o.instanceMatrix.needsUpdate=true;o.position.copy(c0)}
+   for(const [o,list] of sets){list.forEach((l,i)=>{turned.makeRotationZ(l.dir*(s/l.r+(spin?.[l.k]??0)));size.makeScale(l.scale.x,l.scale.y,l.scale.z);res.copy(cars[l.k].car.matrix).multiply(l.m).multiply(turned).multiply(size);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)});o.instanceMatrix.needsUpdate=true;o.position.copy(c0)}
    cars.forEach((c,i)=>{const q=c.links,m=c.car.matrix;put(parts.arm,i,m,0,0,q.arm);put(parts.link,i,m,...q.top,q.link);put(parts.barrel,i,m,ram.x,ram.y,q.ram);put(parts.rod,i,m,ram.x+q.reach*Math.cos(q.ram),ram.y+q.reach*Math.sin(q.ram),q.ram)})
    for(const o of Object.values(parts)){o.instanceMatrix.needsUpdate=true;o.position.copy(c0)}
   }}
@@ -183,7 +194,7 @@ export function makeTrains({world,canvasTex}){
   const cars=[],signs=numbers(canvasTex,ti+1)
   for(let r=0;r<CARS;r++){
    const car=new T.Group();car.matrixAutoUpdate=false;world.add(car)
-   const fixed=levelled(new T.Mesh(frames[!r?0:r===CARS-1?2:1],mat),far);fixed.castShadow=fixed.receiveShadow=true;car.add(fixed)
+   const fixed=levelled(new T.Mesh(frames[!r?0:r===CARS-1?2:{2:3,3:4,6:5}[r]??1],mat),far);fixed.castShadow=fixed.receiveShadow=true;car.add(fixed)
    const d=new T.Mesh(signs.car(r),signs.m);d.receiveShadow=true;d.userData.noAO=true;car.add(d)
    const cable=new T.Mesh(chain(),hoseM);cable.castShadow=true;car.add(cable)
    // Everything that tilts hangs in here, still in the car's axes.

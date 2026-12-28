@@ -321,7 +321,7 @@ export const guestMethods={
  // ---- Somebody in their seat remembers what is still in their pocket: out
  // again, over to the fence and back to the same seat, before the latch.
  forgetful(st){
-  if(this.locked||this.evac||this.weatherHold)return
+  if(this.locked||this.evac||this.weatherHold||this.activeFaults.some(f=>f.major))return
   st.seats.forEach((x,k)=>{
    const p=x.p;if(p?.state!=='seated'||p.off||p.issue?.kind!=='forgot'||p.issue.done||x.lock||p.sitT<4.2)return
    if(x.h>.2){x.h=Math.max(0,x.h-.05);return}

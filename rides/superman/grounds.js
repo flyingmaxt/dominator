@@ -11,6 +11,7 @@ import {frame,ground,L} from './track.js'
 import {land,trees} from './survey.js'
 import {supports} from './supports.js'
 import * as at from './layout.js'
+import {pickets,shelterPad,inside} from './fences.js'
 import {V} from '../../engine/stage.js'
 import {prep,bx,cy,extrude} from '../../engine/along.js'
 import {grassTexture,pavingTexture} from '../../engine/look.js'
@@ -19,10 +20,6 @@ import {foliage} from '../../engine/foliage.js'
 const pi=Math.PI,{sin,cos,hypot,min,max,floor,round,abs}=Math,one=V(1,1,1)
 const plan=[];for(let s=0;s<L;s+=1.5){const {p}=frame(s);plan.push([p[0],p[2]])}
 const nearTrack=(x,z)=>Math.sqrt(plan.reduce((n,p)=>min(n,(p[0]-x)**2+(p[1]-z)**2),1e9))
-export const inside=(f,x,z)=>{let c=false;for(let i=0,j=f.length-1;i<f.length;j=i++){const [a,b]=f[i],[p,q]=f[j];if((b>z)!==(q>z)&&x<(p-a)*(z-b)/(q-b)+a)c=!c}return c}
-export const lengthOf=pts=>pts.slice(1).reduce((n,p,i)=>n+hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0)
-// A line of points moved sideways, mitered at its corners.
-export const aside=(pts,d)=>pts.map((p,i)=>{const a=pts[max(0,i-1)],b=pts[min(pts.length-1,i+1)],n=(u,v)=>{const l=hypot(v[0]-u[0],v[1]-u[1])||1;return [-(v[1]-u[1])/l,(v[0]-u[0])/l]},m=i?n(a,p):n(p,b),k=i<pts.length-1?n(p,b):m,q=[m[0]+k[0],m[1]+k[1]],l=hypot(...q)||1,c=max(.5,(m[0]*q[0]+m[1]*q[1])/l);return [p[0]+q[0]/l*d/c,p[1]+q[1]/l*d/c]})
 
 export function grounds(world,st,S){
  const {M,B,beam,canvasTex,batch,rnd}=st,{blueM,blueS,redS,white,concrete,dark,zinc,alu,yellow,gableM}=S
@@ -33,7 +30,6 @@ export function grounds(world,st,S){
  const painter=(g,f=1)=>{const q=(x,z)=>[(x-X0)*px*f,(z-Z0)*px*f];g.lineCap=g.lineJoin='round';return {
   line:(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w*px*f;g.beginPath();pts.forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](...q(x,z)));g.stroke()},
   poly:(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,z],i)=>g[i?'lineTo':'moveTo'](...q(x,z)));g.closePath();g.fill()}}}
- const shelterPad=o=>{const k=1.1,c=cos(o.a),s=sin(o.a);return o.pad?[[o.pad[0],o.pad[2]],[o.pad[1],o.pad[2]],[o.pad[1],o.pad[3]],[o.pad[0],o.pad[3]]]:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const u=a*(o.w/2+k),v=b*(o.d/2+k*.4);return [o.x+u*c-v*s,o.z+u*s+v*c]})}
  const mask=canvasTex(...size,(g,w,h)=>{
   g.fillStyle='#f00';g.fillRect(0,0,w,h);const {line,poly}=painter(g)
   g.filter='blur(1px)';poly([...at.hedge,[X1+40,Z1],[X1+40,Z0],[X0,Z0],[X0,2]].slice(0,at.hedge.length).concat([...at.hedge].reverse().map(([x,z])=>[x-1.6,z+2.2])),'#000');line(at.hedge,'#000',4.6)
@@ -97,18 +93,16 @@ export function grounds(world,st,S){
  }
  // ---- Paths: blue picket fences either side.
  const picket=new T.MeshStandardMaterial({map:canvasTex(256,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#1f4f9f';for(let i=0;i<8;i++)g.fillRect(i*32+10,0,11,h);g.fillStyle='#2a63bb';for(let i=0;i<8;i++)g.fillRect(i*32+10,0,4,h);g.fillStyle='#1a438a';g.fillRect(0,10,w,13);g.fillRect(0,h-20,w,13)},true),transparent:true,alphaTest:.4,side:T.DoubleSide,roughness:.5,metalness:.2})
- const fence=(pts,{h=1.12,gap=()=>false}={})=>{
-  const pos=[],uv=[],idx=[],posts=[];let n=0,run=0
-  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=hypot(b[0]-a[0],b[1]-a[1]),k=max(1,round(l/2.2));for(let j=0;j<k;j++){const p=[a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k],q=[a[0]+(b[0]-a[0])*(j+1)/k,a[1]+(b[1]-a[1])*(j+1)/k];if(gap(...p)||gap(...q)||gap((p[0]+q[0])/2,(p[1]+q[1])/2))continue
-   const y=ground(...p),w=ground(...q),u=run/1,v=(run+l/k)/1;for(const [r,yy,uu,vv] of [[p,y+.06,u,0],[q,w+.06,v,0],[q,w+h,v,1],[p,y+h,u,1]]){pos.push(r[0],yy,r[1]);uv.push(uu,vv)}idx.push(n,n+1,n+2,n,n+2,n+3);n+=4;run+=l/k;posts.push(put(p[0],y,p[1]),put(q[0],w,q[1]))}}
-  if(!n)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,picket);o.castShadow=true;o.receiveShadow=true;works.add(o)
-  many(prep([bx(.065,h+.06,.065,0,(h+.06)/2,0),cy(.045,.05,'y',0,h+.08,0,8)]),blueS,posts,{tile:60})
+ {
+  // Panel by panel where fences.js has them, open at the walks and the gates.
+  const h=1.12,pos=[],uv=[],idx=[],posts=new Map();let run=0,end=null
+  for(const [ax,az,bx,bz] of pickets){
+   const y=ground(ax,az),w=ground(bx,bz),l=hypot(bx-ax,bz-az),n=pos.length/3;if(end!==ax+','+az)run=0;end=bx+','+bz
+   for(const [x,z,yy,u,v] of [[ax,az,y+.06,run,0],[bx,bz,w+.06,run+l,0],[bx,bz,w+h,run+l,1],[ax,az,y+h,run,1]]){pos.push(x,yy,z);uv.push(u,v)}idx.push(n,n+1,n+2,n,n+2,n+3);run+=l
+   posts.set(ax.toFixed(2)+','+az.toFixed(2),put(ax,y,az));posts.set(bx.toFixed(2)+','+bz.toFixed(2),put(bx,w,bz))}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,picket);o.castShadow=true;o.receiveShadow=true;works.add(o)
+  many(prep([bx(.065,h+.06,.065,0,(h+.06)/2,0),cy(.045,.05,'y',0,h+.08,0,8)]),blueS,[...posts.values()],{tile:60})
  }
- const near=(pts,x,z)=>{let d=1e9;for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,e]=pts[i],t=max(0,min(1,((x-a)*(c-a)+(z-b)*(e-b))/((c-a)**2+(e-b)**2)));d=min(d,hypot(a+(c-a)*t-x,b+(e-b)*t-z))}return d}
- const ways=[[at.queuePath,at.width.queue],[at.exitPath,at.width.exit],...at.sidePaths.map(p=>[p,at.width.side])]
- const roofed=(x,z)=>at.tunnels.some(t=>{const u=(x-t.x)*cos(t.a)+(z-t.z)*sin(t.a),v=-(x-t.x)*sin(t.a)+(z-t.z)*cos(t.a);return abs(u)<t.l/2&&abs(v)<1.55})
- const padded=at.shelters.map(shelterPad)
- for(const [p,w] of ways)for(const k of [-1,1])fence(aside(p,k*(w/2+.12)),{gap:(x,z)=>ways.some(([q,v])=>q!==p&&near(q,x,z)<v/2)||roofed(x,z)||padded.some(f=>inside(f,x,z))||inside(at.pad,x,z)||near([at.wall[0],at.wall[1]],x,z)<.5})
  // ---- The blue tunnels: corrugated half pipes on posts.
  {
   const wave=new T.MeshStandardMaterial({map:canvasTex(128,64,(g,w,h)=>{g.fillStyle='#2673bb';g.fillRect(0,0,w,h);for(let i=0;i<8;i++){const q=g.createLinearGradient(i*16,0,i*16+16,0);q.addColorStop(0,'rgba(10,40,90,.55)');q.addColorStop(.5,'rgba(130,190,240,.5)');q.addColorStop(1,'rgba(10,40,90,.55)');g.fillStyle=q;g.fillRect(i*16,0,16,h)}},true),roughness:.4,metalness:.25,side:T.DoubleSide})
@@ -167,5 +161,5 @@ export function grounds(world,st,S){
  for(let i=0;i<150;i++){const t=i/150*pi*2,r=250+((i*37)%5)*16,x=-10+cos(t)*r,z=sin(t)*r*.94;flora.crown(x,7,z,20,15,20,120,8,[.42+.12*((i*7)%3),.62,.4])}
  for(let i=0;i<26;i++){const t=.35*pi+i/26*pi*.9,x=-30+cos(t)*150,z=20+sin(t)*132;(i%2?flora.pine(x,0,z,15+((i*5)%6)):flora.tree(x,0,z,12+((i*3)%5),i%5))}
  const wind=flora.build(world,{tile:60});batch(works)
- return {works,fence,put,many,near,inside,wind}
+ return {works,wind}
 }

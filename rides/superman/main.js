@@ -18,11 +18,16 @@ import {at,carS,CARS,SEATS,RAIL,P,frame as trackAt} from './track.js'
 import {soundscape} from './sound.js'
 import {step as walkStep} from './walk.js'
 import {guestIssues} from './guests.js'
-import {cabinets,cabinetSpot} from './power.js'
+import {cabinets,cabinetSpot,doorSpot,shutSpot,lookSpot,clearZ,cab,turned,room as plant} from './power.js'
+import {savePlant,savedPlant} from './service.js'
+import {workCard} from '../../engine/fixcard.js'
+import * as sheetData from './defects.js'
+import {gateById} from './fences.js'
 import {jobPanel} from './job.js'
 import {points as lockPoints,lockSteps} from './lockout.js'
 import {deskTries} from './release.js'
 import {lightSpot} from './booth.js'
+const {pointById,placeOf,doorOf}=sheetData
 
 const id=k=>document.getElementById(k)
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
@@ -34,27 +39,31 @@ const sound=soundscape()
 const debug=new URLSearchParams(location.search).has('debug')
 // What the course is doing at each place along it.
 const elements=[[88,'the turn to the lift'],[154,'the lift'],[250,'the first drop'],[306,'up into the pretzel loop'],[398,'the pretzel loop'],[498,'the high turn'],[590,'the first overbanked turn'],[655,'the second overbanked turn'],[736,'the last turn'],[770,'the inline roll'],[1e9,'the brakes']]
-const jobName={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew'}
+const jobName={operator:'Operator',attendant:'Load attendant',staff:'Watching the crew',maintenance:'Maintenance',both:'Operator and maintenance'}
 let pending=null   // the attendant's walk-then-act request
 let holdKey=null   // what is holding ENABLE down: a key, 'pointer' or null
 let reported=false // the report of a finished day has been shown
+let torch=false    // maintenance's flashlight
 
 // ---- Shift selection.
 function startShift(job,over={}){
  releaseInputs()
- const pick=k=>id(k).value
+ const pick=k=>id(k).value,both=job==='both',keep=!!over.career||pick('keepPlant')==='yes';if(both)job='operator'
  if(careerMode?.active&&!over.career)careerMode.leave()
+ savePlant(sim,true)
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
- sim=newShift({role:job==='staff'?'staff':job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
+ sim=newShift({role:both?'both':job,plant:keep?savedPlant():null,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),
   trains:over.career?2:Number(pick('trains')),attendants:over.career?2:Number(pick('attendants')),weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},practice:over.career?null:over.practice??(pick('practice')||null),
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
+ sim.keepPlant=keep
  afterRole()
  roles.close();sound.start()
 }
 function afterRole(){
  Object.assign(ui,{page:'main',menu:0,logOffset:0});pending=null;stroll=null;reported=false;expandDesk(false);focusTablet(false);job.close()
- v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
- id('job').textContent=jobName[role]
+ torch=!!sim.wrench&&!!sim.opening?.full;card.reset();if(id('sheet').open)id('sheet').close()
+ v.setMode(role==='staff'?'station':own());if(role==='maintenance')v.turnTo(sim.fitter.heading??0,-.12);syncViews()
+ id('job').textContent=jobName[sim.hands?'both':role]
  configureRole()
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
@@ -83,6 +92,9 @@ for(const m of views){const b=document.createElement('button');b.textContent=vie
 // the desk; the views of the panels out on the ride put them at that panel when
 // they may be out there.
 function showView(m){
+ // Maintenance goes to the electrical room on foot; the panels out there are
+ // places of their own under Go to.
+ if(role==='maintenance'&&m==='power'&&!(below()&&v.mode==='mech'))return travel('room')
  if(role==='operator'&&m==='booth')return goDesk()
  // Down to the cabinets: with the ride stopped, straight there.
  if(role==='operator'&&m==='power'&&!sim.run&&!sim.inCabinets(sim.op)){letGo();Object.assign(sim.op,{...cabinetSpot(sim.nextSwitch?.at??'plc'),heading:Math.PI})}
@@ -99,13 +111,46 @@ const walls=Object.fromEntries(Object.entries(fieldPanels).map(([k,p])=>[k,{name
 // The one in reach.
 const atPanel=()=>Object.keys(walls).find(k=>{const q=walls[k].spot();return Math.hypot(sim.op.x-q.x,sim.op.z-q.z)<1.15&&Math.abs(sim.op.y-q.y)<1})
 const pickWall=(x,y)=>{const w=role==='operator'&&atPanel(),c=w&&v.pickWall(w,x,y);return c?{...c,wall:w}:null}
-// The switches in the electrical room.
-const pickCabinet=(x,y)=>role==='operator'&&sim.inCabinets(sim.op)?v.pickCabinet(x,y):null
+// The player's own body and view: the operator's, maintenance's or an
+// attendant's; and whether it walks as its player likes.
+const body=()=>role==='maintenance'?sim.fitter:role==='operator'?sim.op:sim.crews[sim.playerCrew],own=()=>role==='operator'?'booth':role==='maintenance'?'mech':'platform'
+const free=()=>role==='operator'||role==='maintenance',below=()=>free()&&sim.inCabinets(body())
+// The switches and doors in the electrical room; from the camera in its corner
+// only the doors.
+const roomView=()=>below()||v.mode==='power'
+const pickCabinet=(x,y)=>{const c=roomView()?v.pickCabinet(x,y):null;return c&&(below()||c.kind==='door')?c:null}
 const cabinetName=k=>cabinets.find(c=>c.id===k).name+' · '+(sim.supply[k]?'ON, switch off':'OFF, switch on')
+// An open door is shut first: nobody works a switch round it.
+function cabinetGo(id){
+ if(!below())return
+ if(sim.openCabinet)return doorGo(sim.openCabinet,()=>cabinetGo(id))
+ stroll={to:cabinetSpot(id),eye:v.cabinetHandle(id),then:()=>sim.throwSwitch(id)}
+}
+// A cabinet's door: up to its handle, open it and step in front of it; or to
+// its edge, and shut it. From the camera in the corner it goes by itself.
+function doorGo(id,then){
+ if(!below()){const why=sim.cabinetDoor(id);if(why)note(why,4200);return}
+ const open=sim.cabDoors[id];if(!open&&sim.openCabinet)return doorGo(sim.openCabinet,()=>doorGo(id))
+ const to=(open?shutSpot:doorSpot)(id),o=body()
+ // Round a door that stands open.
+ const via=sim.openCabinet&&Math.abs(to.x-o.x)>.25?[{x:o.x,z:Math.max(o.z,clearZ)},{x:to.x,z:Math.max(o.z,clearZ)}]:null
+ stroll={to,via,eye:v.cabinetLatch(id,open),then(){
+  const why=sim.cabinetDoor(id);if(why)return note(why,4200)
+  if(sim.cabDoors[id]){const c=cab[id];stroll={to:lookSpot(id),eye:{...turned({x:c.left+c.door/2,z:0}),y:1.18,z:plant.front-.4},then(){}}}
+  else then?.()
+ }}
+}
+// What C does in the electrical room: {label,key}, for the button.
+const doorHere=()=>{if(!below())return null;const id=nearDoor(),c=cabinets.find(c=>c.id===id);return {label:(sim.cabDoors[id]?'Shut the ':'Open the ')+(id==='plc'?'PLC cabinet':c.text+(id==='main'?'':' cabinet')),key:'C',go:()=>doorGo(id)}}
+// The door for the key: the one the work is behind, the open one, or the nearest
+// that can be opened.
+const jobDoor=()=>{const d=sim.fixing,q=d?.kind.steps[d.step],p=sim.checking,i=p&&sim.nextItem(p),c=q?.k==='cab'?q.cab:i?doorOf(p,i):null;return c&&!sim.cabDoors[c]&&(c==='plc'||!sim.supply[c])&&!(q?.k==='cab'&&q.on)?c:null}
+const nearDoor=()=>sim.wrench&&jobDoor()||sim.openCabinet||(below()?cabinets.filter(c=>c.id==='plc'||!sim.supply[c.id]).sort((a,b)=>Math.abs(doorSpot(a.id).x-body().x)-Math.abs(doorSpot(b.id).x-body().x))[0].id:'plc')
+const doorName=id=>{const c=cabinets.find(c=>c.id===id);return c.name+' · '+(!sim.cabDoors[id]&&id!=='plc'&&sim.supply[id]?'door held shut while its disconnect is ON':(sim.cabDoors[id]?'shut the door':'open the door')+(nearDoor()===id?' (C)':''))}
 // ---- The LOCKOUT switches with their hasps and padlocks (lockout.js): a few
 // steps to the switch or the holder, then the next thing a hand does there.
-const who=()=>role==='operator'?'op':sim.playerCrew
-const lockPlace=()=>{const q=role==='operator'?sim.op:role==='attendant'?sim.crews[sim.playerCrew]:null;return q?sim.inCabinets(q)?'room':sim.inBooth(q)?'booth':null:null}
+const who=()=>role==='operator'?'op':role==='maintenance'?'maintenance':sim.playerCrew
+const lockPlace=()=>{const q=role==='staff'?null:body();return q?sim.inCabinets(q)?'room':sim.inBooth(q)?'booth':null:null}
 const pickLock=(x,y)=>{const at=lockPlace(),q=at&&v.pickLock(x,y);return q?.at===at?q:null}
 function lockGo(at,step){
  const q=lockPoints[at][lockSteps[step].where]
@@ -134,7 +179,7 @@ function sitGo(){
 id('sitOpen').onclick=sitGo
 // A few steps by itself to where a hand reaches, then what it came for.
 let stroll=null
-function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
+function syncViews(){id('tip').hidden=true;for(const b of id('views').children){b.setAttribute('aria-pressed',b.dataset.mode===v.mode);if(b.dataset.mode==='mech')b.hidden=role!=='maintenance'}}
 
 // ---- Pointer: the console in the booth view, gates and seats on the platform.
 let drag=null
@@ -148,7 +193,7 @@ function touch(x,y){
  const q=pickWall(x,y)
  if(q){panelDown(q);drag={panel:q};return true}
  const b=pickCabinet(x,y)
- if(b){stroll={to:cabinetSpot(b.id),then:()=>sim.throwSwitch(b.id)};return true}
+ if(b){b.kind==='door'?doorGo(b.id):cabinetGo(b.id);return true}
  const l=pickLock(x,y)
  if(l){lockGo(l.at,sim.lockTouch(l.at,l.what,who()));return true}
  const m=v.pickMonitor(x,y)
@@ -161,7 +206,7 @@ function touch(x,y){
 function under(x,y){
  const c=role==='operator'&&atDesk()?v.pick(x,y,ui.page,ui):null;if(c)return {text:controlName(c),kind:'desk'}
  const q=pickWall(x,y);if(q)return {text:panelLabel(q),kind:'wall'}
- const b=pickCabinet(x,y);if(b)return {text:cabinetName(b.id),kind:'cabinet'}
+ const b=pickCabinet(x,y);if(b)return {text:(b.kind==='door'?doorName:cabinetName)(b.id),kind:'cabinet'}
  const l=pickLock(x,y);if(l)return {text:lockName(l),kind:'lock'}
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;if(hit)return {text:hitName(hit),kind:'platform'}
  const c2=v.readCabinet(x,y,sim);if(c2)return {text:c2,kind:'io'}
@@ -272,6 +317,7 @@ const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e
 function releaseInputs(){
  keyPress=null;endDrag();deskUp();moves.clear();holdKey=null;job.use(false)
  for(const c of held)up(c)
+ if(sim.wrench){sim.work(false);sim.turnIt(0)}
  held.clear();ui.pressed.clear();for(const c of heldPanel)panelUp(c);heldPanel.clear();sim.releasePanel()
  deskFree()
 }
@@ -283,10 +329,14 @@ addEventListener('keydown',e=>{
  const go=arrows[k]||k
  if(k==='Shift'){moves.add(k);return}
  if(role!=='staff'&&['W','A','S','D'].includes(go)){
-  moves.add(go);pending=null;e.preventDefault()
-  const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}
+  e.preventDefault()
+  // With a nut, a screw or a turnbuckle in hand, left and right turn it.
+  if(sim.wrench&&tuning()&&(go==='A'||go==='D')){sim.turnIt(go==='D'?1:-1);return}
+  moves.add(go);pending=null
+  if(v.mode!==own()){const h=body()?.heading??0;v.setMode(own());if(role==='maintenance')v.turnTo(h,-.12);syncViews()}
   return
  }
+ if(sim.wrench&&wrenchKey(k,e))return
  if(role==='operator'){
   // The microphone and the phone; a digit picks from an open menu.
   if(k==='P'){job.open('pa');return}
@@ -313,7 +363,8 @@ addEventListener('keydown',e=>{
   if(k==='K'){sim.crouchDown();return}
   if(k==='B'){goPost();return}
  }
- if(k==='V'){const m=views[(views.indexOf(v.mode)+(e.shiftKey?views.length-1:1))%views.length];v.setMode(m);syncViews();return}
+ if(k==='C'&&(role==='operator'?below():role!=='attendant'&&roomView())){doorGo(nearDoor());return}
+ if(k==='V'){const l=views.filter(m=>m!=='mech'||role==='maintenance'),m=l[(l.indexOf(v.mode)+(e.shiftKey?l.length-1:1))%l.length];v.setMode(m);syncViews();return}
  if(role==='operator'&&(k===','||k==='.')){ui.page=pages[(pages.indexOf(ui.page)+(k==='.'?1:pages.length-1))%pages.length];ui.logOffset=0;return}
  const w=role==='operator'&&atPanel(),q=w&&walls[w].ops.find(c=>c.key===k)
  if(q){const c={...q,wall:w};e.preventDefault();heldPanel.add(c);panelDown(c);return}
@@ -321,8 +372,30 @@ addEventListener('keydown',e=>{
  const c=controls.find(c=>c.key===k||c.key==='Digit'+k)
  if(c&&role==='operator'){e.preventDefault();held.add(c);down(c)}
 })
+// Maintenance's own keys. Whoever does both jobs has a panel full of keys at
+// the desk; there only [ ] and \ are the wrench's. True: used.
+const tuning=()=>sim.fixing?.kind.steps[sim.fixing.step]?.k==='tune'&&!sim.stepWhy(sim.fixing)
+function wrenchKey(k,e){
+ const desk=role==='operator'&&atDesk(),mech=role==='maintenance'
+ if(k==='['||!desk&&k==='.'||mech&&k==='G'){job.open('go');return true}
+ if(k===']'||!desk&&k===','){openSheet();return true}
+ if(k==='\\'||!desk&&k==='V'&&!e.shiftKey){torch=!torch;return true}
+ if(desk)return false
+ if(job.menu&&job.digit(k))return true
+ if(job.menu&&e.key==='Escape'){job.close();return true}
+ if(k==='H'){const q=sim.keyOffer;if(q&&!q.soft)sim.doKey();else sim.work(true);return true}
+ if(k==='Tab'&&sim.around.length>1){e.preventDefault();card.cycle();return true}
+ if(k==='Enter'){if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();e.preventDefault();card.confirm();return true}
+ if(/^[1-9]$/.test(k)&&card.digit(+k-1))return true
+ if(!mech)return false
+ if(k==='J'){askCross();return true}
+ if(k==='F'){job.use(true);return true}
+ if(k==='/'){e.preventDefault();job.open('trains');return true}
+ return false
+}
 addEventListener('keyup',e=>{
  const k=keyName(e)
+ if(sim.wrench){if(k==='H')sim.work(false);if(['A','D'].includes(arrows[k]||k))sim.turnIt(0)}
  moves.delete(arrows[k]||k);if(holdKey===k)holdKey=null;if(k==='F')job.use(false)
  for(const c of [...held])if(c.key===k||c.key==='Digit'+k){held.delete(c);up(c)}
  for(const c of [...heldPanel])if(c.key===k){heldPanel.delete(c);panelUp(c)}
@@ -363,7 +436,7 @@ const myPanel=()=>me().panel
 function goPost(){const c=me(),h=c&&station.posts[c.post];if(c){pending=null;sim.walk(c,h.spot.x,h.spot.z,h.watch)}}
 // Across the track: ask the booth for its hands, or let it be.
 function askCross(){
- if(sim.askCross())return
+ if(sim.askCross()){if(sim.passage?.mine&&role==='maintenance'){v.setMode(own());syncViews();v.turnTo(body().heading,-.12)}return}
  note(sim.passage?'Somebody is crossing already: one at a time.':!sim.stands?'There is a pit under the floor: cross only between the cars of a parked train, with the floor up.':'Finish what your hands are at and stand between two cars, then ask.')
 }
 function turnAway(){
@@ -394,8 +467,23 @@ function nearest(){
 // WASD or the arrows walk the player's own person: the attendant on the
 // platform, the operator out of the booth and around the ride.
 let walkNote=0
+// With the hands at work the eyes stay on what they are at, and on the next one
+// on the way there.
+let lifted=0
+function handLead(dt){
+ if(!sim.wrench||v.mode!==own()||drag)return
+ // A lock done: the eyes come up again, to the way through.
+ if(sim.unlocking)lifted=performance.now()+900
+ else if(lifted){if(performance.now()<lifted)v.lead(v.heading,-.1,1-Math.exp(-dt*6));else lifted=0;return}
+ if(!(sim.gripping||sim.turning))return
+ const g=sim.gauge,o=body(),p=g?.kind==='check'?g.p:g?.d&&pointById[g.d.p],i=g?.item??(g?.d?p?.items.find(i=>i.id===g.d.item):null);if(!i&&!sim.unlocking)return
+ const q=i?placeOf(sim,p,i):g.g.lockAt,d=Math.hypot(q.x-o.x,q.z-o.z);if(d<.05)return
+ v.lead(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.35,Math.min(1.1,Math.atan2(q.y-(o.y??P)-v.eye,Math.max(.12,d-Math.hypot(v.lean.x,v.lean.z))))),1-Math.exp(-dt*5))
+}
 function move(dt){
- const op=role==='operator',c=op?sim.op:me();if(!c)return
+ const op=free(),c=body();if(!c)return
+ // On the way along a line by themselves, hand over hand.
+ if(role!=='attendant'&&c.path?.length)return
  if(!op){
   if(c.holding&&!holdKey)sim.releaseEnable(c)
   if(c.action)return
@@ -404,10 +492,11 @@ function move(dt){
  }
  const ax=(a,b)=>Number(moves.has(a))-Number(moves.has(b)),f=ax('W','S'),r=ax('D','A')
  // Up off the stool first.
- if(op&&c.sit>0&&(f||r||stroll)){sim.standUp();return}
+ if(role==='operator'&&c.sit>0&&(f||r||stroll)){sim.standUp();return}
  if(!f&&!r&&stroll){
-  const q=stroll,dx=q.to.x-c.x,dz=q.to.z-c.z,d=Math.hypot(dx,dz),k=Math.min(d,1.9*dt),away=q.eye?v.face(q.eye,1-Math.exp(-7*dt)):0
+  const q=stroll,to=q.via?.[0]??q.to,dx=to.x-c.x,dz=to.z-c.z,d=Math.hypot(dx,dz),k=Math.min(d,1.9*dt),away=q.eye?v.face(q.eye,1-Math.exp(-7*dt)):0
   if(d>.04){const x=c.x,z=c.z;walkStep(sim,c,dx/d*k,dz/d*k);c.stride=1;c.heading=Math.atan2(dx,dz);if(Math.hypot(c.x-x,c.z-z)<k*.2)stroll=null}
+  else if(q.via?.length)q.via.shift()
   else{c.stride=0;c.heading=q.face??Math.PI;if(away<.12){stroll=null;q.then()}}
   return
  }
@@ -417,10 +506,10 @@ function move(dt){
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
  // Other people are stepped round.
- const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...op?[]:[sim.op]].filter(near)
+ const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...role==='operator'?[]:[sim.op]].filter(near)
  const why=walkStep(sim,c,dx/n*sp,dz/n*sp,undefined,others)
  if(why&&performance.now()>walkNote){walkNote=performance.now()+4000;note(why)}
- c.heading=Math.atan2(dx,dz);if(op){c.stride=1;if(!atDesk())letGo()}
+ c.heading=Math.atan2(dx,dz);if(op){c.stride=1;if(role==='operator'&&!atDesk())letGo()}
 }
 // Walking off lets go of everything on the desk.
 function letGo(){
@@ -473,7 +562,50 @@ function paintAttendant(){
 }
 
 // ---- The microphone, the phone, the release keys, and the lists: job.js.
-const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs,volume:()=>+id('volume').value/100,walkTo:(to,then)=>{stroll={to,then}},lockGo})
+const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs,volume:()=>+id('volume').value/100,lockGo,cabinetGo,jobSwitch,doorHere,mechReport,
+ places:()=>card.places(),goTo:k=>k==='next'?goNext():travel(k)})
+// ---- Maintenance: the work card, the sheet and the ways between the places.
+const card=workCard({ride:{go:['booth','station','room','foot','drive','lift','top','svc','brakes','transfer','ground','pit','bay','deck','stores'],title:'SUPERMAN: ULTIMATE FLIGHT',keyName:'The ride has to stand',storesName:'Under the storage shed',closed:'your own lock first'},data:sheetData,gateById,box:id('fixCard'),sheetBox:id('sheetBody'),sheetDialog:id('sheet'),sim:()=>sim,travel:z=>travel(z),visit:p=>{onFoot();arrive(sim.goItem(p),p)}})
+// The switch a repair waits for, behind whose door it is.
+function jobSwitch(){const d=sim.wrench&&below()?sim.fixing:null,q=d?.kind.steps[d.step];return q?.k==='cab'&&!!sim.supply[q.cab]!==!!q.on&&!(q.on&&(sim.lockout.room.locks.length||sim.lockBusy('room',sim.me)))?{id:q.cab,at:q.cab,label:(q.on?'Switch on: ':'Switch off: ')+cabinets.find(c=>c.id===q.cab).name}:null}
+function arrive(why,p=null){
+ stroll=null;moves.clear();if(why)return note(why,5200)
+ v.setMode(own());syncViews();lookAt(p);noteUntil=0
+}
+// The eyes go to what is to be looked at there, or along the way they came.
+function lookAt(p){
+ const o=body(),q=p&&sim.spotOf(p);if(!q)return v.turnTo(o.heading??0,-.12)
+ const y=(o.y??P)+1.66,d=Math.hypot(q.x-o.x,q.z-o.z);v.turnTo(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.1,Math.min(.9,Math.atan2(q.y-y,Math.max(.3,d)))))
+}
+function travel(z){if(!sim.wrench)return;releaseInputs();if(role==='operator'){letGo();if(z==='booth')return goDesk();onFoot()}arrive(sim.mechGo(z))}
+const onFoot=()=>{if(role==='operator')Object.assign(sim.op,{sits:false,sit:0})}
+function goNext(){const g=sim.upkeepHint?.go;if(!g)return note('Nothing is waiting anywhere right now.');if(!pointById[g])return travel(g);onFoot();arrive(sim.goItem(g),g)}
+function openSheet(){if(!sim.wrench)return;releaseInputs();job.close();card.sheet()}
+id('sheetOpen').onclick=openSheet;id('torch').onclick=()=>{torch=!torch};id('crossOpen').onclick=askCross;id('callOpen').onclick=()=>sim.doKey()
+id('closeSheet').onclick=()=>id('sheet').close()
+function paintWrench(){
+ const s=sim,c=s.passage,q=s.keyOffer,mech=role==='maintenance'
+ for(const [k,t] of [['goOpen','Go to · '+(mech?'.':'[')],['sheetOpen','Sheet · '+(mech?',':']')],['torch','Flashlight · '+(mech?'V':'\\')]]){const b=id(k);b.hidden=!s.wrench;if(b.textContent!==t)b.textContent=t}
+ id('torch').classList.toggle('lit',torch)
+ {const b=id('callOpen');b.hidden=!q;b.disabled=q?.do==='wait';b.classList.toggle('lit',!!q&&!q.soft&&q.do!=='wait');if(q&&b.textContent!==q.label)b.textContent=q.label}
+ {const b=id('crossOpen'),t=(c?.mine?'Let it be':'Cross the track')+' · J';b.hidden=!mech||!s.mayAsk&&!c?.mine;b.classList.toggle('lit',!!c?.mine);if(b.textContent!==t)b.textContent=t}
+}
+function mechReport(s,rows){
+ const r=s.upkeepReport,left=s.sheetLeft.length
+ return [...rows('Maintenance',[['Sheet lines signed',(s.sheetPoints.length-left)+' of '+s.sheetPoints.length],['Repaired by you',String(r.mine)],...r.fixed>r.mine?[['Repaired by the second technician',String(r.fixed-r.mine)]]:[],...r.falseCalls?[['Good parts marked for repair',String(r.falseCalls)]]:[],...r.overTight?[['Bolts pulled past the mark',String(r.overTight)]]:[],...r.gatesOpen?[['Gates left open',String(r.gatesOpen)]]:[]]),
+  ...rows('Repairs',r.list.map(q=>[clockAt(s,q.at)+' · '+q.name,q.by==='you'?'':q.by]),'None'),...r.open.length?rows('Still to do',r.open.map(t=>[t,''])):[],...r.missed.length?rows('Signed, but it was not right',r.missed.map(t=>[t,''])):[]]
+}
+// Whoever of maintenance is simulated.
+const tech=()=>sim.wrench?'The second technician':'Maintenance'
+// What maintenance has to do next. An operator who does both reads it only
+// while hands are needed; what can wait shows on the sheet.
+function mechHint(s){
+ if(!s.wrench)return null
+ const mech=role==='maintenance',h=s.upkeepHint
+ if(!h)return mech?s.opening&&!s.opened||s.shutdown||s.activeFaults.length||s.closed||s.evac?null:[s.run?'The ride is running':'The ride stands','Nothing is reported. Look at any line of the sheet you like (,), spin the wheels of a train in the storage shed, or wait for the call.']:null
+ const urgent=s.wantStop||s.isolated||s.activeFaults.some(f=>f.own&&f.needsTech)||s.opening?.full&&!s.opened&&!s.opening.lock||s.openDefects.some(d=>d.kind.stop)||!s.run&&s.opened&&!s.stopping
+ return urgent||mech?[h.title,h.text.replace('?.','?')+(h.go&&h.go!==(s.fixing?.p??s.checking?.id)?' There: Go to ('+(mech?'.':'[')+').':'')]:null
+}
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){if(!t)return;noteText=t;noteUntil=performance.now()+ms}
@@ -505,16 +637,16 @@ function trainsHint(s,op){
  if(!t){const test=s.trains.find(t=>t.duty==='test');return test?{more:'Train '+(test.id+1)+' goes round empty once, then the crew loads it.'}:null}
  const N='Train '+(t.id+1),sits=t.seats.some(x=>x.p),title=N+(off?' comes off':' comes on')
  if(!op)return {more:off?t.lastLoad?N+' comes off after this ride.':N+' comes off: nobody loads it.':N+' comes on.'}
- if(d.mode==='transfer')return busy?{title,hint:'Maintenance is at the transfer panel. They call when the track is home and locked.'}:{more:off?N+' belongs into storage.':N+' comes out of storage.'}
+ if(d.mode==='transfer')return busy?{title,hint:tech()+' is at the transfer panel. They call when the track is home and locked.'}:{more:off?N+' belongs into storage.':N+' comes out of storage.'}
  if(off){
   if(t.phase==='station')return {more:t.lastLoad?N+' comes off: this ride still goes, then nobody gets on.':sits?N+' comes off: its riders get off, nobody gets on.':N+' is not loaded any more: latch it, lock it and dispatch it empty, once round to the safety brake.'}
   if(sits||t.phase==='advance')return {more:N+' comes off: '+(sits?'its riders get off first, then it goes round empty.':'the station was free, so it comes in. Send it round empty once more.')}
   if(!s.atTable(t))return {more:N+' is out empty. Keep the other train in the station until it hangs in the safety brake.'}
   if(!st)return null
-  return {title,hint:s.run?s.stopping?'The ride is stopping.':'It hangs empty in the safety brake, one jog from the transfer track: RIDE STOP (X).':busy?'Maintenance is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRAIN FORWARD (C), TRACK TO STORAGE (Y), TRAIN REVERSE (Z), and the track home (Q). Or have maintenance do it: phone (Y).'}
+  return {title,hint:s.run?s.stopping?'The ride is stopping.':'It hangs empty in the safety brake, one jog from the transfer track: RIDE STOP (X).':busy?tech()+' is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRAIN FORWARD (C), TRACK TO STORAGE (Y), TRAIN REVERSE (Z), and the track home (Q). Or have '+tech().toLowerCase()+' do it: phone (Y).'}
  }
  if(s.run)return s.stopping?{title,hint:'The ride is stopping.'}:!st||st.v||s.sequence||s.arrival||st.seats.some(x=>x.p?.state==='riding')?{more:N+' comes on: RIDE STOP (X) once the other train stands in the station and its riders are off.'}:{title,hint:'The other train stands in the station: RIDE STOP (X), then '+N.toLowerCase()+' comes out of storage.'}
- return {title,hint:busy?'Maintenance is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRACK TO STORAGE (Y) to the train, TRAIN FORWARD (C), then the track home (Q). Or have maintenance do it: phone (Y).'}
+ return {title,hint:busy?tech()+' is on the way to the transfer panel: TRANSFER to ENABLE (R).':'TRANSFER to ENABLE (R). At the transfer panel: TRACK TO STORAGE (Y) to the train, TRAIN FORWARD (C), then the track home (Q). Or have '+tech().toLowerCase()+' do it: phone (Y).'}
 }
 // What to do next in TRANSFER.
 function transferHint(s,op){
@@ -624,6 +756,12 @@ function loadText(s,st,title,hint){
  if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?c.down<.5?'The floor drops and the seats swing up. Crouch down (K) and look along under the seats: no legs may hang. Keep holding.':'Look along under the seats. If legs hang down, let go of ENABLE and cross your arms (X): that stops the dispatch. Otherwise keep holding, thumb up.':waitingOn(s,c)?'Keep holding. The booth still waits for the thumb of '+waitingOn(s,c)+'.':'Keep holding. The booth has its flashing ADVANCE DISPATCH.']
  return [title,hint]
 }
+// Maintenance's hints come first for them. For whoever does both, the panel does
+// while it says what to press before anybody may go out.
+const mechLead=(s,op)=>{
+ if(op&&atDesk()&&!s.isolated&&(s.alarms.length||(s.estopIn||s.latched)&&!s.needsLock&&!s.lockedOff))return null
+ return (op||s.passage?.mine?null:crossHint(s,op))??mechHint(s)
+}
 const doing={check:'Pulling on the harness and looking at the flaps.',pull:'Pulling up on the harness.',clean:'Cleaning the seat.',talk:'Talking to the guest.',measure:'Height stick.',panel:{airGates:'Turning the QUEUE GATES switch.',enable:'Pressing ENABLE.',estop:'Hitting the E-stop.'}}
 function status(s){
  id('clock').textContent=clock(s)
@@ -634,13 +772,13 @@ function status(s){
  id('height').textContent=lift?Math.round((at(carS(lift.s)[0]).y-RAIL)*3.281):0
  const op=role==='operator',d=s.desk,st=s.stationTrain
  let title='Superman: Ultimate Flight',hint=''
- const fault=s.activeFaults[0]
+ const fault=s.activeFaults[0],tech1=tech()
  if(!d.power){title='Control power off';hint=d.panelKey?'The desk is dark.':d.keys.panelPower?'The PANEL key is at OFF: click it to turn it to ENABLE.':'The PANEL key is out: click its switch to put it in, again to turn it to ENABLE.'}
  else if(d.estop){title='Emergency stop';hint=op?'Trains hold where they are; one out on the course runs on to the service brake. Pull E-STOP out (Esc or click it), then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':'The operator has the E-stop in.'}
  else if(s.lockedOff&&!s.stopPressed){
-  const tech=fault&&s.lockBusy('room','maintenance'),left=tech&&fault.needsTech&&fault.fixAt!=null?Math.ceil(fault.fixAt-s.time):0
+  const tech=fault&&s.lockBusy('room',s.techId),left=tech&&fault.needsTech&&fault.fixAt!=null?Math.ceil(fault.fixAt-s.time):0
   title=tech?'Fault · '+fault.text:'Locked out · '+s.lockedOff.toLowerCase()
-  hint=tech?(fault.needsTech?'Maintenance locked the ride out for the repair'+(left>0?', about '+left+' s to go':'')+'. ':'Repaired: maintenance is taking its lock off. ')+(op?(s.alarms.includes(fault.text)?'ACKNOWLEDGE (N). ':'')+'Once the lock is off: E-STOP RESET (T), ACKNOWLEDGE (N), RIDE START (I).':'')
+  hint=tech?(fault.needsTech?tech1+' locked the ride out for the repair'+(left>0?', about '+left+' s to go':'')+'. ':'Repaired: '+(s.wrench?'the second technician':'maintenance')+' is taking the lock off. ')+(op?(s.alarms.includes(fault.text)?'ACKNOWLEDGE (N). ':'')+'Once the lock is off: E-STOP RESET (T), ACKNOWLEDGE (N), RIDE START (I).':'')
    :role==='staff'?'The LOCKOUT switch is OFF. Nothing on the ride can move until every lock is off.'
    :s.lockedOut(who())?'Your lock is on and its key is in your pocket: you may go into the restricted area. When you are back, take the lock off again (F at the switch).'
    :s.lockBusy(s.lockout.booth.on?'room':'booth',who())?'Next: '+(job.locking()?.label.toLowerCase()??'finish it at the switch')+' (F). '+(s.lockout[s.lockout.booth.on?'room':'booth'].hands[who()]?.back?'With every lock and the hasp off, the switch goes back ON.':'Nobody goes out before their own padlock is closed and its key is out.')
@@ -649,13 +787,13 @@ function status(s){
  else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.localEstop||s.transfer.estop?'Pull it out at that panel (click it) once it is safe':'The E-stop on the rear load box is in. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels[myPanel()]?.estop?'Pull your E-stop out once it is safe (click it on the box).':'An E-stop out by the ride is in.'}
  else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the message (N), then RIDE START (I).':'The booth is re-arming the ride.'}
  else if(fault&&!fault.major){title=(fault.err==='train'?'Train error · ':'Ride error · ')+fault.text;const left=fault.needsTech?Math.max(1,Math.ceil((fault.fixAt??s.time+30)-s.time)):0,seen=!s.alarms.includes(fault.text)
-  hint=(fault.needsTech?(fault.here?'Maintenance is working on it':'Maintenance is on the way')+', about '+left+' s to go. ':fault.cause()?'It clears by itself in a moment. ':'Repaired. ')+(op?(seen?'':'Press ACKNOWLEDGE (N). ')+(s.run&&!s.stopping?'':'RIDE START (I) once it is clear.'):'')}
+  hint=(fault.needsTech&&fault.own?'It is yours: lock out, find the cause, repair it. ':fault.needsTech?tech1+(fault.here?' is working on it':' is on the way')+', about '+left+' s to go. ':fault.cause()?'It clears by itself in a moment. ':'Repaired. ')+(op?(seen?'':'Press ACKNOWLEDGE (N). ')+(s.run&&!s.stopping?'':'RIDE START (I) once it is clear.'):'')}
  else if(s.alarms.length){title='Message';hint=op?'Read it at the bottom of the PanelView and press ACKNOWLEDGE (N).':'The operator is acknowledging a message.'}
  else if(s.loggedOut){title='Operator logged out';hint='Logging out on the main screen takes the ride down until maintenance has entered its password. They are on the way.'}
  else if(d.mode==='transfer'){[title,hint]=transferHint(s,op)}
  else if(s.weatherHold){title='Weather hold';hint='Park Ops has the ride on hold: unload, no new riders.'}
  else if(s.stopping){title='Ride stopping';hint='No more dispatches. Trains out on the ride run home to their brakes, then the drives stop.'}
- else if(s.manual.on){title='Manual ride activation';hint=op?'The PanelView can open the brakes one by one now: hold PANELVIEW ENABLE (H) and touch them. Turn it off again before RIDE START (I).':'Maintenance is working the brakes by hand.'}
+ else if(s.manual.on){title='Manual ride activation';hint=op?'The PanelView can open the brakes one by one now: hold PANELVIEW ENABLE (H) and touch them. Turn it off again before RIDE START (I).':tech1+' is working the brakes by hand.'}
  else if(!s.run){title='Ride stopped';hint=op?'Press RIDE START (I). In MANUAL, LIFT START (O) starts the chain'+(d.mode==='manual'?'; at the box at the lift, hold JOG LIFT (C) or JOG FEEDER (Z) to creep a train on.':'.'):'The operator restarts the ride.'}
  else if(!s.liftRun){title='Lift stopped';hint=op?'Press LIFT START (O).':'The operator starts the lift.'}
  else if(st&&!st.v)[title,hint]=stationText(s,st,op)
@@ -671,7 +809,7 @@ function status(s){
   if(c.action)hint=c.action.kind==='panel'?doing.panel[c.action.button]:doing[c.action.kind]??hint
  }
  // Riders stranded or being walked off comes before everything else.
- const lead=job.guide()??(s.estopIn||s.latched?null:crossHint(s,op)),swap=lead?null:trainsHint(s,op);if(lead)[title,hint]=lead
+ const lead=job.guide()??mechLead(s,op)??(s.estopIn||s.latched?null:crossHint(s,op)),swap=lead?null:trainsHint(s,op);if(lead)[title,hint]=lead
  if(swap?.title)[title,hint]=[swap.title,swap.hint];else if(swap?.more)hint=(hint?hint+' ':'')+swap.more
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
  if(op&&!atDesk()&&performance.now()>=noteUntil&&(!lead&&s.run&&!s.shutdown&&!/back to the desk/i.test(hint)||needsDesk(hint)))hint='Away from the desk (G goes back). '+hint
@@ -696,20 +834,22 @@ function frame(now){
  const stop=blocked()
  keyHold()
  if(!stop){
-  if(role!=='staff')move(dt)
+  if(role!=='staff'){move(dt);handLead(dt)}
+  savePlant(sim)
   const steps=Math.max(1,Math.ceil(dt*speed*30))
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
  sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100})
- v.draw(sim,role,ui)
+ ui.torch=torch;card.paint(role==='maintenance'||!atDesk());v.draw(sim,role,ui)
  if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
- job.paint();status(sim)
+ job.paint();paintWrench();status(sim)
  requestAnimationFrame(frame)
 }
+window.addEventListener('pagehide',()=>savePlant(sim,true))
 syncViews();configureRole()
-if(debug)window.__su={get sim(){return sim},view:v,startShift,ui,sound}
+if(debug)window.__su={places:sheetData,travel,visit:p=>arrive(sim.goItem(p),p),look:lookAt,gateById,get sim(){return sim},view:v,startShift,ui,sound}
 roles.showModal()
 requestAnimationFrame(frame)

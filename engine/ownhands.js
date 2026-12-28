@@ -110,3 +110,10 @@ export function makeOwnhands({world,cam,S,gateworks,gateById,placeOf,pointById})
   }
  }
 }
+// Going down on a knee or up a ladder the eyes stay on the work: the view turns
+// by as much as the work moved in it.
+export function keepSight(look,q,from,to){
+ const at=e=>{const x=q.x-e.x,z=q.z-e.z,d=Math.hypot(x,z);return {d,yaw:Math.atan2(x,z),pitch:Math.atan2(q.y-e.y,Math.max(.12,d))}},a=at(from),b=at(to)
+ if(a.d>.12&&b.d>.12)look.yaw+=Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw))
+ look.pitch+=b.pitch-a.pitch
+}

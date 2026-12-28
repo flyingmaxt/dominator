@@ -20,7 +20,7 @@ export const stepsFor=name=>({
  on:{where:'switch',len:1,label:'Turn the '+name+' switch ON'},
  hang:{where:'holder',len:1.2,label:'Hang it back on the holder'}
 })
-const who2=who=>who==='maintenance'?'maintenance':who==='op'?'the operator':'an attendant'
+const who2=who=>who==='maintenance'?'maintenance':who==='second'?'the second technician':who==='op'?'the operator':'an attendant'
 export const rest=()=>({on:true,hasp:false,locks:[],hands:{},work:{}})
 // points: the switch's and the holder's places (a ride's lockout.js).
 export const lockHands=(points,lockSteps)=>({

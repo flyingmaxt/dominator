@@ -13,6 +13,7 @@ import {radio,feed} from '../../engine/messages.js'
 import {CARS,SEATS,RAIL,at,crestS,sensors,clamps,tyreSets} from './track.js'
 import {panelIds,station} from './platform.js'
 import {lockOffTime} from './lockout.js'
+import {kinds} from './defects.js'
 const crestY=at(crestS).y
 const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 
@@ -31,12 +32,12 @@ export const faultKinds=[
  {id:'hold',per:.2,text:'LIFT MOTOR BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the lift motor brake was out of line.',at:'drive'},
  {id:'comm',per:.75,make(s){return {why:s.choose(['A bird sat in front of the reader at the end of the station. It is gone and the lens is wiped.','The reader at the end of the station had fogged over. Dried off.','The reader was a hair out of line with the lamp on the train. Set again.'])}},text:'TRAIN COMM LOST',stop:false,fix:[14,28],at:'comm'},
  {id:'floor',per:.25,text:'FLOOR PROX FAULT',stop:false,fix:[16,32],work:'Mud on the floor switch, cleaned off.',at:'floor'},
- {id:'queueGate',per:.2,make(s){const r=Math.floor(s.random()*CARS);return {text:'QUEUE GATE '+(r+1)+' SWITCH',r}},stop:false,fix:[14,28],work:'The gate switch bracket is tight again.',at:'gate'},
+ {id:'queueGate',per:.2,make(s,o){const r=o.part?+o.part.slice(1)-1:Math.floor(s.random()*CARS);return {text:'QUEUE GATE '+(r+1)+' SWITCH',r,part:'G'+(r+1)}},stop:false,fix:[14,28],work:'The gate switch bracket is tight again.',at:'gate'},
  {id:'sam',per:.22,text:'SAM DRIVE OVERLOAD',stop:false,fix:[18,36],work:'Overload reset, the beams run free in their guides again.',at:'sam'},
  {id:'samProx',per:.18,text:'SAM DOWN PROX MISSING',stop:false,fix:[16,32],work:'The switch on a guide post had worked loose.',at:'sam'},
- {id:'block',per:.25,make(s){const q=s.choose(sensors.filter(p=>!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[20,40],work:'Gap reset on the block switch.',at:'brakes'},
- {id:'clamp',per:.2,make(s){const q=s.choose(clamps);return {text:'BRAKE '+q.id+' NOT PROVEN CLOSED',part:q.id}},stop:true,fix:[22,44],work:'Valve swapped, the brake proves closed.',at:'brakes'},
- {id:'tire',per:.25,make(s){const q=s.choose(tyreSets);return {text:'DRIVE TIRE '+q.id+' OVERLOAD',part:q.id}},stop:true,fix:[18,38],work:'Tire pressure was low; pumped up and the overload is reset.',at:'brakes'},
+ {id:'block',per:.25,make(s,o){const q=sensors.find(p=>p.id===o.part)??s.choose(sensors.filter(p=>!p.table));return {text:q.id+' BLOCK SWITCH DISAGREES',part:q.id}},stop:true,fix:[20,40],work:'Gap reset on the block switch.',at:'brakes'},
+ {id:'clamp',per:.2,make(s,o){const q=clamps.find(p=>p.id===o.part)??s.choose(clamps);return {text:'BRAKE '+q.id+' NOT PROVEN CLOSED',part:q.id}},stop:true,fix:[22,44],work:'Valve swapped, the brake proves closed.',at:'brakes'},
+ {id:'tire',per:.25,make(s,o){const q=tyreSets.find(p=>p.id===o.part)??s.choose(tyreSets);return {text:'DRIVE TIRE '+q.id+' OVERLOAD',part:q.id}},stop:true,fix:[18,38],work:'Tire pressure was low; pumped up and the overload is reset.',at:'brakes'},
  {id:'pin',per:.12,text:'TRANSFER LOCK PIN PROX',stop:true,fix:[18,34],work:'The pins are home; the switch was loose.',at:'transfer'},
  {id:'estopChain',per:.2,text:'E-STOP CIRCUIT DROPPED OUT',stop:'estop',latch:true,self:6},
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
@@ -45,9 +46,9 @@ export const faultKinds=[
  {id:'motorTemp',per:.12,text:'LIFT MOTOR TEMPERATURE HIGH',stop:false,fix:[24,44],work:'The cooling fan was choked with dust. Cleaned, the temperature is coming down.',at:'drive'},
  {id:'oiler',per:.1,text:'CHAIN OILER LEVEL LOW',stop:false,fix:[16,30],work:'Oiler topped up.',at:'lift'},
  {id:'cabinet',per:.08,text:'CONTROL CABINET TEMPERATURE HIGH',stop:false,fix:[20,36],work:'New fan in the cabinet door.',at:'room'},
- {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' HARNESS PROX',seat:k,quiet:seatText(k)}},stop:false,err:'train',fix:[16,30],work:'Pin switch adjusted.',at:'seat'},
- {id:'flapProx',per:.4,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' FLAP PROX',seat:k}},stop:false,err:'train',fix:[14,26],work:'The switch under the foot flaps was bent. Set again.',at:'seat'},
- {id:'chassisProx',per:.3,seat:true,make(s){const r=Math.floor(s.random()*CARS);return {text:'ROW '+(r+1)+' CHASSIS PIN PROX',r}},stop:false,err:'train',fix:[16,30],work:'The pin was home; its switch had slipped.',at:'seat'},
+ {id:'prox',per:.5,seat:true,make(s,o){const k=o.car??Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' HARNESS PROX',seat:k,car:k,quiet:seatText(k)}},stop:false,err:'train',fix:[16,30],work:'Pin switch adjusted.',at:'seat'},
+ {id:'flapProx',per:.4,seat:true,make(s,o){const k=o.car??Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' FLAP PROX',seat:k,car:k}},stop:false,err:'train',fix:[14,26],work:'The switch under the foot flaps was bent. Set again.',at:'seat'},
+ {id:'chassisProx',per:.3,seat:true,make(s,o){const r=o.car??Math.floor(s.random()*CARS);return {text:'ROW '+(r+1)+' CHASSIS PIN PROX',r,car:r}},stop:false,err:'train',fix:[16,30],work:'The pin was home; its switch had slipped.',at:'seat'},
  // The ones that take long: a loaded train is stranded and has to be
  // evacuated (evac.js). major: where the train stands when it happens.
  {id:'gearbox',per:.05,major:'lift',text:'LIFT GEARBOX OIL PRESSURE LOW',stop:'lift',at:'drive',say:'an oil line on the lift gearbox has let go. This is not a quick fix.',work:'New oil line on, pressure is good.'},
@@ -81,8 +82,9 @@ export const faultMethods={
   if(f.stop==='estop')this.halt(f.text,!!f.latch)
   else if(f.stop)this.rideStop(f.text)
  },
- // One kind by name (the tests and the training drills use it too).
- breakdown(id,now=false){
+ // One kind by name (the tests and the training drills use it too). o: on
+ // which part, seat or row it shows, and the worn part behind it (upkeep.js).
+ breakdown(id,now=false,o={}){
   const k=faultKinds.find(k=>k.id===id);if(!k)return false
   if(k.crew)return this.crewFault(k.id)
   if(this.fault(k.id))return false
@@ -90,8 +92,9 @@ export const faultMethods={
   // Waits for a loaded train in the right place.
   if(k.major&&!now){this.pendingMajor??={id,h:.3+.28*this.random()};return true}
   k.start?.(this)
-  this.addFault({...k,...k.make?.(this),needsTech:!!k.fix||!!k.major,endsAt:k.self?this.time+k.self:null,cause:()=>false})
+  this.addFault({...k,...k.make?.(this,o),...k.seat?{train:this.stationTrain.id}:{},...o.defect?{defect:o.defect}:{},needsTech:!!k.fix||!!k.major,endsAt:k.self?this.time+k.self:null,cause:()=>false})
   const f=this.fault(k.id);if(k.self)f.cause=()=>this.time<f.endsAt
+  if(this.wrench)this.rootCause(f)
   return true
  },
  crewFault(id){
@@ -102,27 +105,34 @@ export const faultMethods={
    const ks=t.seats.map((x,k)=>k).filter(k=>t.seats[k].p&&!t.seats[k].out)
    if(!ks.length)return false
    // desk: UNLOCKs until it lets go; null, only the release keys open it.
-   t.seats[this.choose(ks)].stuck={desk:this.choose([1,1,2,null,null]),tries:0};return true
+   const k=this.choose(ks);t.seats[k].stuck={desk:this.choose([1,1,2,null,null]),tries:0};this.behind('stuck',t,k);return true
   }
   // A car's release valve hangs: the whole row stays shut.
   if(id==='contact'){
    const t=this.trains.find(t=>t.seats.some(x=>x.p?.state==='riding')&&t.phase!=='station');if(!t||t.seats.some(x=>x.stuck))return false
    const r=this.choose(Array.from({length:CARS},(_,r)=>r).filter(r=>t.seats.slice(r*SEATS,r*SEATS+SEATS).some(x=>x.p))),desk=this.choose([1,2,null])
-   for(let i=0;i<SEATS;i++)t.seats[r*SEATS+i].stuck={desk,tries:0,row:true};return true
+   for(let i=0;i<SEATS;i++)t.seats[r*SEATS+i].stuck={desk,tries:0,row:true}
+   this.behind('contact',t,r);return true
   }
   // On the next train in: a wheel that knocks, a harness that slips up again
-  // after the latch, a foot flap that does not stay shut (upkeep.js).
+  // after the latch, a foot flap that does not stay shut (visits.js).
   if(['wheel','leak','loose'].includes(id)){
    const t=this.trains.find(t=>t.phase!=='station'&&t.phase!=='storage'&&t.seats.some(x=>x.p))
    if(!t||t.knock!=null||t.seats.some(x=>x.leak||x.loose))return false
-   if(id==='wheel'){t.knock=Math.floor(this.random()*CARS);return true}
-   const k=this.choose(t.seats.map((x,k)=>k).filter(k=>!t.seats[k].out));t.seats[k][id]={seen:0};return true
+   if(id==='wheel'){t.knock=Math.floor(this.random()*CARS);this.behind('wheel',t,t.knock);return true}
+   const k=this.choose(t.seats.map((x,k)=>k).filter(k=>!t.seats[k].out));t.seats[k][id]={seen:0};this.behind(id,t,k);return true
   }
   if(id==='lamp'){const free=panelIds.filter(k=>!g.lamps[k]);if(!free.length)return false;g.lamps[this.choose(free)]={until:this.time+90+this.random()*120};return true}
   if(id==='loadGate'){if(g.gate!=null)return false;g.gate={r:Math.floor(this.random()*CARS)};return true}
   if(id==='camera'){if(g.camera)return false;g.camera={n:Math.floor(this.random()*4),until:this.time+45+this.random()*75};return true}
   if(id==='screen'){if(this.screenBack>this.time)return false;this.screenBack=this.time+24;this.record('PANELVIEW RESTART');radio(this,'Booth','The PanelView has restarted itself. The desk buttons still work.');return true}
   return false
+ },
+ // The worn part behind what the crew will find on a train, for the player who
+ // does the maintenance.
+ behind(what,t,car){
+  if(!this.wrench)return
+  const l=kinds.filter(k=>what==='wheel'?k.on==='wheel'&&k.f==='slow':k.seat===what),k=l.length?this.choose(l):null;if(k)this.addDefect(k.id,{train:t.id,car})
  },
  faultStep(dt){
   if(!this.faultRate||!this.run)return
@@ -148,20 +158,20 @@ export const faultMethods={
   this.majorStep()
   for(const f of this.activeFaults){
    if(!f.needsTech)continue
+   // The player's own to find and to put right.
+   if(this.wrench&&!f.helper){this.rootCause(f);this.ownFault(f);continue}
    if(f.callAt==null){
     const [a,b]=f.fix??[20,45]
     f.callAt=this.time;f.fixAt=f.major?null:this.time+a+(b-a)*this.random();f.hereAt=this.time+(f.major?8:Math.min(9,(f.fixAt-this.time)*.3))
     radio(this,'Booth','Maintenance to Superman: '+f.text.toLowerCase()+'.')
    }
    const out=this.trackFault(f)
-   if(out&&!f.wentOut&&!this.roomTech&&this.lockedOut('maintenance','room')){f.wentOut=true;if(f.fixAt!=null)f.fixAt=Math.max(f.fixAt,this.time+lockOffTime+5)}
+   if(out&&!f.wentOut&&!this.roomTech&&this.lockedOut(this.techId,'room')){f.wentOut=true;if(f.fixAt!=null)f.fixAt=Math.max(f.fixAt,this.time+lockOffTime+5)}
    if(!f.here&&this.time>=f.hereAt&&(!out||f.major||f.wentOut)){f.here=true;feed(this,'Maintenance is on site for '+f.text.toLowerCase()+'.',{who:'Maintenance'})}
    if(f.major&&!f.verdict&&!this.run&&this.time>=f.hereAt+8){f.verdict=true;radio(this,'Maintenance','Superman, '+f.say+' The riders have to come off the train.')}
    if(f.major&&f.verdict&&f.fixAt==null&&!this.run&&!this.evac&&!this.stranded.length)f.fixAt=this.time+28+24*this.random()
-   if(f.fixAt!=null&&this.time>=f.fixAt&&(!out||f.wentOut&&(this.evac||!this.lockBusy('room','maintenance')||this.techWant))){
-    f.needsTech=false;f.here=false;f.cause=()=>false;f.done?.(this)
-    radio(this,'Maintenance','Superman, '+f.text.toLowerCase()+': '+(w=>w?w[0].toLowerCase()+w.slice(1):'fixed.')(f.work??f.why)+(this.alarms.includes(f.text)?' Acknowledge it':' It is reset')+(this.run?'.':' and restart when ready.'))
-    this.record('MAINTENANCE CLEAR · '+f.text)
+   if(f.fixAt!=null&&this.time>=f.fixAt&&(!out||f.wentOut&&(this.evac||!this.lockBusy('room',this.techId)||this.techWant))){
+    if(this.wrench&&f.defect&&!f.defect.done)this.defectDone(f.defect,'the second technician');else this.clearFault(f)
    }
   }
   // One that was acknowledged while it stood goes away with its cause; one
@@ -182,6 +192,7 @@ export const faultMethods={
   // Seats closed after a release with the keys: looked at between trains.
   for(const t of this.trains)t.seats.forEach((x,k)=>{
    if(!x.out)return
+   if(this.wrench&&(this.seatDefect(t.id,k)||this.defects.some(d=>!d.done&&d.train===t.id&&d.kind.seat==='contact'&&d.car===Math.floor(k/SEATS))))return
    x.outUntil??=this.time+90+this.random()*90
    if(this.time>=x.outUntil&&!x.p){x.out=false;x.outUntil=null;feed(this,'Train '+(t.id+1)+' '+seatText(k).toLowerCase()+' · checked by maintenance and back in use.',{who:'Maintenance'})}
   })

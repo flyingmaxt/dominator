@@ -498,7 +498,7 @@ export function castFor(ride,{world,cam,post,panel}){
  function onCall(s,t,o){
   const f=s.faults.find(f=>f.active&&f.here)??(s.visit?.here&&s.stationTrain?{at:'visit'}:null)
   // Out by the track only behind their own lock (lockout.js).
-  const q=f&&(!outside.has(f.at)||s.lockedOut('maintenance'))&&ride.calls[f.at]?.(f,s)
+  const q=f&&(!outside.has(f.at)||s.lockedOut(s.techId??'maintenance'))&&ride.calls[f.at]?.(f,s)
   callFig.root.visible=!!q&&!(o.mode==='crest'&&f.at==='top');if(!q){callFig.mv=called=null;return}
   dress(callFig,undefined,away(q.x,q.y,q.z))
   // Walks from one place to the next at the same level.
@@ -520,7 +520,7 @@ export function castFor(ride,{world,cam,post,panel}){
 
  const cheers=[['hair',''],['','hip'],null,null,null,null,null,null]
  return {
-  opFig,crewFigs,pack,tool,
+  opFig,crewFigs,techFig,callFig,pack,tool,
   get fieldAt(){return fieldAt},
   begin(){measured=0;for(const f of riderPool.values())f.used=false},
   // Seats someone's hands are on, by the train in the station.

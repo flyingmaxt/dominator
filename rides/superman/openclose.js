@@ -21,9 +21,10 @@ export const emptyTrains=4       // two laps for each train (the guides say thre
 export function installDay(s){s.opening=null;s.shutdown=null}
 // dark: from the cabinets up. Otherwise the ride is already powered and both
 // trains are on, and only the crew's own checks are left.
-export function startOpening(s,dark){
+// shed: both trains lie in storage, for the player's own morning sheet.
+export function startOpening(s,dark,shed=false){
  s.testCycles=emptyTrains/2*s.inService.length;s.opening={full:dark}
- if(dark){lieDark(s);lieLocked(s)}
+ if(dark){lieDark(s,shed);lieLocked(s)}
 }
 const home=t=>t.phase==='station'||t.phase==='sfHold'||t.phase==='tableHold'||t.phase==='storage'
 export const dayMethods={
@@ -42,12 +43,13 @@ export const dayMethods={
   const left=(o.estopsLeft??[]).map(k=>({desk:'desk',transfer:'transfer panel',lift:'box at the lift'})[k]??station.panels[k].name.toLowerCase()+' box'),stops=[...new Set(left)]
   return [
    ...o.full?[
-    ['lock','Track walk done, maintenance takes its lock off, LOCKOUT ON'],
+    ...this.wrench?[['walk','Morning sheet signed · '+(this.sheetPoints.length-this.sheetLeft.length)+' of '+this.sheetPoints.length+(this.stoppers.length?' · '+this.stoppers.length+' to repair':'')]]:[],
+    ['lock',this.wrench?'Your lock off, LOCKOUT ON':'Track walk done, maintenance takes its lock off, LOCKOUT ON'],
     ['power','Cabinets under the station on, brake air up'],
     ['desk','PANEL key in and on ENABLE, E-stop reset, messages acknowledged'],
     ['brakes','Brake test: every brake open and shut'],
     ['lift','Lift: chain run empty in MANUAL while maintenance looks along it'],
-    ['train',this.inService.length>1?'Train 2 out of storage, transfer track locked':'One train today: the other one stays in storage, transfer track locked']]:[],
+    ['train',this.wrench?(this.inService.length>1?'Both trains':'Train '+(this.inService[0].id+1))+' out of storage, transfer track locked':this.inService.length>1?'Train 2 out of storage, transfer track locked':'One train today: the other one stays in storage, transfer track locked']]:[],
    ['estops','Every E-stop'+(stops.length?' · left: '+stops.join(', '):'')],
    ['pa','Microphone'],
    ['floor','Floor and seats, up and down again'],
@@ -62,8 +64,9 @@ export const dayMethods={
   const st=this.stationTrain
   o.seen??={};o.verified??={}
   if(o.full){
-   if(!o.asked0&&this.time>2){o.asked0=true;if(this.lockedOut('maintenance','room'))this.sendField('lockOff')}
-   if(this.lockRest('room'))o.lock=true
+   if(this.wrench)o.walk||=o.lock||this.walkDone&&this.time>2
+   else if(!o.asked0&&this.time>2){o.asked0=true;if(this.lockedOut('maintenance','room'))this.sendField('lockOff')}
+   if(this.lockRest('room')&&(!this.wrench||o.walk))o.lock=true
    if(this.supplyReady&&this.airBase>=lowAir)o.power=true
    if(this.desk.power&&this.time>=this.screenBack&&!this.latched&&!this.estopIn&&!this.alarms.length)o.desk=true
    if(this.brakeTestAt!=null)o.brakes=true
@@ -193,7 +196,7 @@ export const dayMethods={
  // The desk is dark: the cabinets first, then the key.
  darkAI(){
   if(this.closingAI())return
-  if(this.supply.ready.plc<1){if(!this.field&&(!this.opening||this.opening.lock))this.sendField('cabinetsOn');return}
+  if(this.supply.ready.plc<1){if(!this.field&&(!this.opening||this.opening.lock)&&(!this.wrench||this.cabinetsFree))this.sendField('cabinetsOn');return}
   if(this.opening?.full&&!this.opening.done&&!this.opening.power)return
   if(!this.desk.panelKey)this.turnKey('panelPower',true)
   this.ai.wait=1.4

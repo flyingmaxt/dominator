@@ -412,7 +412,7 @@ function arrive(why,p=null){
 // The eyes go to what is to be looked at there, or along the way they came.
 function lookAt(p){
  const o=body(),q=p&&sim.spotOf(p);if(!q)return v.turnTo(o.heading??0,-.12)
- const y=(o.y??P)+1.6,d=Math.hypot(q.x-o.x,q.z-o.z);v.turnTo(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.1,Math.min(.7,Math.atan2(q.y-y,Math.max(.3,d)))))
+ const y=(o.y??P)+1.66,d=Math.hypot(q.x-o.x,q.z-o.z);v.turnTo(Math.atan2(q.x-o.x,q.z-o.z),Math.max(-1.1,Math.min(.7,Math.atan2(q.y-y,Math.max(.3,d)))))
 }
 function travel(z){if(!sim.wrench)return;releaseInputs();if(z==='booth'&&role==='operator')return goDesk();arrive(sim.mechGo(z))}
 // Across the track: ask the booth for its hands, or let it be.

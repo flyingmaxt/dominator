@@ -14,7 +14,7 @@ import {station} from './platform.js'
 import {stairs,ramps} from './stairs.js'
 import {columns,svcStairs} from './outside.js'
 import {room} from './power.js'
-import {shop} from './defects.js'
+import {shop} from './shed.js'
 import {trees} from './survey.js'
 import * as at from './layout.js'
 import {gate as G,setGates,piecesOf,makeField,heights,within} from '../../engine/fences.js'
@@ -54,10 +54,10 @@ export const cage={h:2.6,pts:[svcStairs.place(1.25,2.42),svcStairs.place(-.55,2.
 const railY={y:P,kind:'rail'}
 // ---- Gates; engine/fences.js says what each field is.
 export const gates=[
- G('lift','Gate to the lift','guard',{at:[station.front-.2,2.05],turn:-PI/2,w:.62,opens:'out',inside:[14,2.05],short:'lift gate',...railY}),
+ G('lift','Gate to the lift','guard',{at:[station.front-.2,2.05],turn:PI/2,w:.62,opens:'out',inside:[14,2.05],short:'lift gate',...railY}),
  G('liftX','Gate to the lift, beside the booth','guard',{at:[station.front-.04,-1.96],turn:PI/2,w:.44,opens:'out',inside:[14,-1.96],short:'gate beside the booth',...railY}),
- G('rear','Gate to the transfer track and the safety brake','guard',{at:[station.rear+.12,2.07],turn:-PI/2,w:.66,opens:'out',inside:[-14,2.07],short:'transfer gate',...railY}),
- G('rearX','Gate to the transfer track, exit side','guard',{at:[station.rear+.12,-2.07],turn:PI/2,w:.66,opens:'out',inside:[-14,-2.07],short:'transfer gate, exit side',...railY}),
+ G('rear','Gate to the transfer track and the safety brake','guard',{at:[station.rear+.12,2.07],turn:PI/2,w:.66,opens:'out',inside:[-14,2.07],short:'transfer gate',...railY}),
+ G('rearX','Gate to the transfer track, exit side','guard',{at:[station.rear+.12,-2.07],turn:-PI/2,w:.66,opens:'out',inside:[-14,-2.07],short:'transfer gate, exit side',...railY}),
  G('mcbr','Gate to the service brake (MCBR) and the pretzel loop','guard',{at:[-37.2,18.4],turn:0,kind:'mesh',w:1.1,inside:[-39,16],short:'MCBR gate'}),
  G('cage','Cage at the service brake stairs','padlock',{at:svcStairs.place(-.55,1.68),turn:0,w:.92,h:2.05,kind:'cage',opens:'out',inside:foot,short:'stair cage'}),
  G('field','Gate to the ground under the turns','guard',{at:[-38.2,22.4],turn:0,kind:'mesh',w:1.1,inside:[-36,24],short:'field gate'}),
@@ -65,7 +65,7 @@ export const gates=[
  G('crew','Crew gate at the end of the walk','padlock',{fence:'crew',at:[3.1,-13.45],turn:PI/2,kind:'mesh',both:true,inside:[5,-13.45],short:'crew gate'}),
  G('yard','Gate of the shed\'s yard','padlock',{fence:'yard',at:[yardX,-4.2],turn:PI/2,kind:'mesh',inside:[yardX-1.4,-4.2],short:'yard gate'}),
  G('road','Gate from the ride area to the service road','padlock',{fence:'ring',at:[-46,null],turn:PI,w:3.3,kind:'mesh',leaves:2,from:'inside',opens:'out',short:'service road gate'}),
- G('stores','Door of the spare parts store','door',{at:[sf,shop.door.z],turn:PI/2,w:shop.door.w,h:shop.door.h,kind:'door',opens:'out',inside:[sf-.6,shop.door.z],short:'store door'}),
+ G('stores','Door of the spare parts store','door',{y:shop.low,at:[sf,shop.door.z],turn:PI/2,w:shop.door.w,h:shop.door.h,kind:'door',opens:'out',inside:[sf-.6,shop.door.z],short:'store door'}),
  G('power','Door of the electrical room','door',{at:[room.wall,(room.door.z0+room.door.z1)/2],turn:-PI/2,w:room.door.z1-room.door.z0-.04,kind:'own',opens:'out',inside:[room.wall-.6,(room.door.z0+room.door.z1)/2],short:'electrical room door'})
 ]
 // ---- The pickets, piece by piece: [ax, az, bx, bz].

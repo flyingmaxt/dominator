@@ -18,6 +18,7 @@ import {station} from './platform.js'
 import {room as plant} from './power.js'
 import {points as lockPoints} from './lockout.js'
 import {lockSound} from '../../engine/lockout.js'
+import {toolSound,doorSound} from '../../engine/toolsound.js'
 import {fieldSpots} from './footway.js'
 import {lightSpot} from './booth.js'
 import room from './audio/room.mp3'
@@ -191,6 +192,13 @@ export function soundscape(){
    // The electrical room: a disconnect going over.
    if(e==='breaker'){const v=near(roomAt,4);burst({freq:620,q:1.1,dur:.09,vol:.75*v});tone({freq:120,dur:.13,vol:.45*v,type:'triangle'});burst({freq:2300,q:2.5,dur:.03,vol:.35*v,at:.012});burst({freq:380,q:1.2,dur:.12,vol:.35*v,at:.16})}
    // Locking out: the switch turning over, the hasp, a padlock, its key.
+   if(e==='cabinetOpen'||e==='cabinetShut')doorSound(e==='cabinetShut',near(roomAt,4),{burst,tone})
+   // Maintenance's hands and tools. A harness pulled down by hand: its pins, then
+   // the foam against the seat.
+   if(e.startsWith('fix:')||e.startsWith('check:')||e.startsWith('gate:'))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>{
+    if(n==='barHome'){burst({freq:210,q:.8,dur:.12,vol:.8*v,at});tone({freq:96,dur:.12,vol:.4*v,type:'triangle',at})}
+    else{burst({freq:2000+Math.random()*700,q:5,dur:.018,vol:.7*v,at});burst({freq:850,q:2,dur:.025,vol:.35*v,at})}
+   }})
    if(e.startsWith('lockout:')){
     const [,what,where]=e.split(':'),v=near(lockPoints[where].switch.at,3)
     lockSound(what,v,{burst,tone})

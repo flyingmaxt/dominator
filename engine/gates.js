@@ -77,7 +77,7 @@ export function makeGates({gates,gateById,ways,walk,room,trapped='The key'}){
    if(this.evac&&(this.crews.some(c=>!c.player&&near(c,1.7))||this.walkers.some(w=>w.state==='evac'&&near(w,2))))return true
    if(this.crews.some(c=>!c.player&&near(c,1.2)&&(g.lock==='door'||sideOf(g,c.x,c.z)>-.1)))return true
    if(g.id===room&&this.roomTech&&near({...this.roomTech,y:0},1.35))return true
-   return this.role==='operator'&&!this.hands&&g.lock!=='padlock'&&near(this.op,1.35)&&(g.lock!=='guard'||this.mayEnter())
+   return this.role==='operator'&&!this.hands&&g.lock!=='padlock'&&near(this.op,1.35)&&(g.lock!=='guard'||this.mayEnter(this.me))
   },
   gatesStep(dt){
    for(const g of gates){

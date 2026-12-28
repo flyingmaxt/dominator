@@ -443,6 +443,7 @@ Open `dist/Superman.html` offline or use the ride selector. Superman: Ultimate F
 
 - **Operator.** The booth stands at the front end of the exit side and looks down the platform; its front is open, only the sides have glass. On the green plate: hold a ROW (**1** to **8**) or ALL ROWS (**9**) and press UNLOCK HARNESS (**U**), FLAP UNLOCK (**F**), LATCH HARNESS (**K**) or LOCK HARNESS (**L**); ADVANCE DISPATCH (**Space**), PANELVIEW ENABLE (hold **H**). On the red plate: RIDE START (**I**) and STOP (**X**), LIFT START (**O**) and STOP (**J**), CHASSIS UP (**E**) and DOWN (**C**, hold), ACKNOWLEDGE (**N**), E-STOP (**Esc** or **Backspace**) and its RESET (**T**), and the keys OPERATION (**M**), TRANSFER (**R**), MAINTENANCE (**B**), TRAIN ERROR BYPASS (**Z**) and PANEL. **,** and **.** page the PanelView, or touch it. **P** is the microphone, **Y** the phone, **/** the list of trains, **Q** shows both hands off the panel for somebody who wants to cross. **-** hides the console, **=** the event log, **0** is full screen.
 - **Load attendant.** Open the queue gates (**G**), walk with **WASD** and press **F** at a seat, or click it: push the harness, look at both foot flaps. Pull up on the seats the booth calls out. Open and close your hand (**O**) to have a row opened again, a closed fist (**C**) once it is shut. Then ENABLE (hold **N**) with a thumb up (**H**) until the train has cleared the station, and again for the train that comes in until its seats are down. **J** asks to cross the track between two cars of a parked train: wait until the operator shows both hands off the panel, then go straight over.
+- **Maintenance** and **Operator and maintenance**: see [below](#maintenance-on-superman).
 - **Two, three or four attendants**, or **Watch the crew**.
 
 ### A cycle
@@ -459,6 +460,19 @@ Open `dist/Superman.html` offline or use the ride selector. Superman: Ultimate F
 **Guests cost time**: at the gate, at the seat, during the check, after getting off, and when somebody comes up the exit ramp to board. The shift report says what held up a waiting train.
 
 **Out on the ride** are the transfer panel behind the station and the box at the foot of the lift. Walk there, or choose the view. **Practice** on the start card begins with a train stopped on the lift or in the safety brake: phone, lockout, then the long crank and the two keys from their hooks in the booth, one row after the other from the back. **Opening and closing**: start at 9:30 or at 21:45.
+
+### Maintenance on Superman
+
+As **Maintenance** you look after the ride while a crew runs it. As **Operator and maintenance** you do both: run the panel, and when something breaks stop the ride, lock it out, find it, repair it and start again.
+
+- **Morning sheet** (8:30 start): 29 lines with 233 things to look at or measure: the lift's drive and chain, the chassis pins, tires, brakes, switches, the transfer track, the beams that move the seats, the cabinets, and on both trains in the storage shed every wheel, harness, foot flap and chassis pin. Hold **H** to look and measure, compare with the limit, press **Needs work** on what is wrong, sign with **Enter**. What you sign for and did not notice comes back during the day.
+- **130 issues**, each with its own damage to see and its own repair, step by step on the work card: hold **H** for the work, turn with **A** and **D** until a setting is right, let go of the torque wrench at the click, measure and choose (**1** to **9**), fetch parts from the store under the shed, open cabinets with **C**.
+- **Lock out first.** Phone the booth (**Call the booth**, or **H** at the work); it brings the trains in and stops the ride. Then LOCKOUT switch OFF, hasp and your own padlock in the electrical room, one step for each **F**. Now the gates to the track open for you. Afterwards the same in reverse, and tell the booth it can have the ride back. With both jobs you stop it yourself and lock out in the booth or in the electrical room.
+- **On foot** you can go everywhere: beside and under the lift and up the ladder to its drive, along the service brake, the safety brake and the transfer track, into the pit under the pretzel loop, through the shed and up its walkway between the trains. Thirteen gates close off what the trains run in. Seven have a bolt that lets go only behind your own lock, and the ride does not start while one stands open; four have padlocks, two are doors. Stand at a lock and hold **H**.
+- **A second technician** can take over a fault or the rest of the sheet.
+- **It stays**: wear of every wheel, pin and harness, and what you put off, on this device. **Service record** on the start card turns that off.
+
+**.** opens the list of places to go to, **,** the sheet, **V** is the flashlight; with both jobs also **[**, **]** and **\\**, because at the desk the other keys belong to the panel. **Tab** takes the next thing in reach, **J** crosses the track by hand signal.
 
 The panel is that of the sister ride at Six Flags Great America, because no photograph of Great Adventure's own has been found yet. REALISM.md says what is measured and what is assumed.
 
@@ -505,6 +519,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - passengers.js handles parties and gate encounters. public-address.js plays the bundled PA and optional local microphone audio. The original scripts in pa/generate.py use FFmpeg with Carnegie Mellon Flite's slt voice to regenerate the bundled clips.
 - jerseydevil-gates-tests.mjs opens and locks every gate of the Jersey Devil Coaster, walks a flood of real steps to every place with the gates open and with them locked, climbs the spiral stairs and crosses the track at every post.
 - superman-tests.mjs checks the track of Superman: Ultimate Flight, superman-ops-tests.mjs (parts 1 to 4) its desk, seats, blocks, transfer track, evacuations, opening and closing.
+- superman-maintenance-tests.mjs lets a robot that uses only what a player has repair all 130 issues of Superman in the morning and find the causes of its faults during the day; superman-gates-tests.mjs opens, locks and walks through its thirteen gates and crosses the track.
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.

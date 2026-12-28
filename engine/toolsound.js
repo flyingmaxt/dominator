@@ -1,5 +1,11 @@
 // The sounds of maintenance's hands and tools, made from noise and tones: none of
 // it is a recording. hit plays a ride's own recorded clicks, where it has them.
+// A cabinet's door: the swing handle turns its three-point latch out, the sheet
+// steel gives; shut again on its gasket, then the latch.
+export function doorSound(shut,v,{burst,tone}){
+ const latch=at=>{burst({freq:1900,q:3,dur:.03,vol:.3*v,at});tone({freq:310,dur:.07,vol:.16*v,type:'triangle',at:at+.02});burst({freq:900,q:1.6,dur:.05,vol:.34*v,at:at+.09})}
+ if(shut){burst({freq:150,q:.8,dur:.16,vol:.7*v,at:.62});tone({freq:88,dur:.22,vol:.4*v,type:'triangle',at:.62});latch(.8)}else{latch(0);burst({freq:240,q:.8,dur:.12,vol:.35*v,at:.2});burst({freq:3100,q:9,dur:.3,attack:.12,vol:.035*v,at:.45})}
+}
 export function toolSound(e,v,{burst,tone,hit}){
  const [,what,more]=e.split(':'),b=(freq,q,dur,vol,at=0,o={})=>burst({freq,q,dur,vol:vol*v,at,...o}),t=(freq,dur,vol,at=0,type='sine')=>tone({freq,dur,vol:vol*v,at,type}),r=Math.random
  const beep=()=>{t(2650,.06,.09,0,'square')},ratchet=(n=4,f=2500,gap=.055)=>{for(let i=0;i<n;i++)b(f+200*r(),4,.016,.24,i*gap)}

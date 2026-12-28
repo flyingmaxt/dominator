@@ -65,7 +65,7 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit,ride,data:{p
  }
  function paint(show){
   const s=sim();if(!s.wrench||!show){if(!box.hidden){box.hidden=true;key=''}return}
-  const k=s.keyOffer,n=s.near,d=s.fixing,p=s.checking,l=s.locking,q=d?.kind.steps[d.step],own=s.activeFaults.find(f=>f.own&&f.needsTech)
+  const k=s.keyOffer?.soft?null:s.keyOffer,n=s.near,d=s.fixing,p=s.checking,l=s.locking,q=d?.kind.steps[d.step],own=s.activeFaults.find(f=>f.own&&f.needsTech)
   const id=[k?.do,n?.type,n?.id,d&&[d.step,d.later,d.found,s.stepWhy(d),d.st.at,d.st.reads?.length&&d.st.reads.join('|')].join(),p&&[Object.keys(s.sheet[p.id].reads).length,s.sheet[p.id].signed,s.nextItem(p)?.id,s.reachWhy(p),s.defects.filter(d=>d.found&&!d.done&&d.p===p.id).length].join(),n?.type==='stores'&&s.carry+s.storesList.map(q=>q.id),l&&[s.gates[l.id].open,s.gateWhy(l),!!s.unlocking].join(),s.around.length,own?.id,s.helper!=null].join(';')
   if(id!==key){
    key=id;bar=zone=needle=num=hold=lis=null
@@ -98,6 +98,6 @@ export function workCard({box,sheetBox,sheetDialog,sim,travel,visit,ride,data:{p
    ...s.repairs.length?[E('h3','','Repaired this shift'),...s.repairs.map(r=>E('p','fixed',r.name+(r.by==='you'?'':' · '+r.by)))]:[])
   if(!sheetDialog.open)sheetDialog.showModal()
  }
- const places=()=>{const s=sim(),n=s.upkeepHint?.go,where=n&&(zones[n]?n:null);return [...n?[{id:'next',label:'Where the next job is'+(where?' · '+zones[where].name:pointById[n]?' · '+pointById[n].name:'')}]:[],...go.map(z=>({id:z,label:zones[z].name+(restricted.has(z)&&!s.mayEnter()?' · '+closed:'')}))]}
+ const places=()=>{const s=sim(),n=s.upkeepHint?.go,where=n&&(zones[n]?n:null);return [...n?[{id:'next',label:'Where the next job is'+(where?' · '+zones[where].name:pointById[n]?' · '+pointById[n].name:'')}]:[],...go.map(z=>({id:z,label:zones[z].name+(restricted.has(z)&&!s.mayEnter(s.me)?' · '+closed:'')}))]}
  return {paint,confirm,digit,cycle,sheet,places,reset(){key=''}}
 }

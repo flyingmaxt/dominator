@@ -19,17 +19,17 @@ const pushed=(s,id)=>s.touched?.id===id&&s.time-s.touched.at<.35
 const bad=(s,id,part)=>{const f=s.fault(id);return !!f&&(part==null||f.part===part)}
 const free=['SPARE',null]
 const fill=(list,n=16)=>[...list,...Array(Math.max(0,n-list.length)).fill(free)]
-const px=(q,i,a)=>[q.id+' '+q.label,s=>s.made[i]!==(a&&bad(s,'block',q.id))]
+const px=(q,i,a)=>[q.id+' '+q.label,s=>s.headShown(q.id,null,s.made[i])!==(a&&bad(s,'block',q.id))]
 // What comes over the train's optical link, a bit for a row: harnesses locked,
 // flaps shut, chassis pins and swing arms.
 const here=(s,f)=>{const t=s.stationTrain;return !!t&&!t.v&&s.trainComm&&f(t)}
-const rowAll=(t,r,f)=>t.seats.slice(r*SEATS,r*SEATS+SEATS).every(f),at=(s,id,r)=>{const f=s.fault(id);return !!f&&Math.floor(f.seat/SEATS)===r}
+const rowAll=(t,r,f)=>t.seats.slice(r*SEATS,r*SEATS+SEATS).every(f),at=(s,id,r)=>{const f=s.trainFault(id,s.stationTrain);return !!f&&Math.floor(f.seat/SEATS)===r}
 const harness=a=>[
  ...Array.from({length:CARS},(_,r)=>['HARNESS ROW '+(r+1),s=>here(s,t=>rowAll(t,r,x=>x.pin===2))&&!(a&&at(s,'prox',r))]),
  ...Array.from({length:CARS},(_,r)=>['FLAPS ROW '+(r+1),s=>here(s,t=>rowAll(t,r,x=>x.flap>.95))&&!(a&&at(s,'flapProx',r))])
 ]
 const chassis=a=>[
- ...Array.from({length:CARS},(_,r)=>['CHASSIS '+(r+1)+' PINNED',s=>here(s,t=>t.pins[r]>.995)&&!(a&&s.fault('chassisProx')?.r===r)]),
+ ...Array.from({length:CARS},(_,r)=>['CHASSIS '+(r+1)+' PINNED',s=>here(s,t=>t.pins[r]>.995)&&!(a&&s.trainFault('chassisProx',s.stationTrain)?.r===r)]),
  ...Array.from({length:CARS},(_,r)=>['CHASSIS '+(r+1)+' DOWN',s=>here(s,t=>t.up[r]<.005)])
 ]
 // Floor, SAM and transfer track: switches to each end position.

@@ -7,7 +7,7 @@
 // transfer track and the safety brake. The service brake has one of its own
 // that nothing on foot leads to. So a train on the lift or in the safety brake
 // is reached from the platform on the level.
-import {P,RAIL,frame,sAt,joints,walks,ramp,liftWalk,liftTop,stairFoot,topS,carS,wrap,ground,L,crestS} from './track.js'
+import {P,RAIL,liftDrive,frame,sAt,joints,walks,ramp,liftWalk,liftTop,stairFoot,topS,carS,wrap,ground,L,crestS} from './track.js'
 import {station,levelAt} from './platform.js'
 
 const right=t=>{const n=Math.hypot(t[0],t[2])||1;return [-t[2]/n,t[0]/n]}
@@ -57,6 +57,15 @@ export function footAt(x,z){
  const w=onWay(x,z);if(w&&Math.abs(w.lat)<w.w+.5)return footY(w)
  return levelAt(x,z)
 }
+// ---- The platform of the lift's drive, over the spine at the lift's foot, and
+// the ladder up to it from the walkway (trackwork.js). Its own frame: u along the
+// track, v to a rider's right.
+const D=(()=>{const {p,t}=frame(liftDrive.s),n=Math.hypot(t[0],t[2]);return {x:p[0],z:p[2],a:t[0]/n,b:t[2]/n}})()
+export const driveAt=(u,v,y=0)=>({x:D.x+D.a*u-D.b*v,y:liftDrive.y+y,z:D.z+D.b*u+D.a*v})
+export const driveOf=(x,z)=>[(x-D.x)*D.a+(z-D.z)*D.b,-(x-D.x)*D.b+(z-D.z)*D.a]
+export const driveDeck={u:[-1.4,1.62],v:[.74,1.52]},driveHead=Math.atan2(D.a,D.b)
+// u: its middle; v: the rungs, whoever is on it, and the edge they step over.
+export const ladder={u:-.75,rungs:1.9,v:2.22,edge:1.52,low:walks.turn.y,high:liftDrive.y}
 // ---- The boxes out on the ride. The one at the foot of the lift is in the
 // operators' video (three devices on a post beside the stairs); the transfer
 // panel's place is an assumption: on the walkway's handrail by the station,

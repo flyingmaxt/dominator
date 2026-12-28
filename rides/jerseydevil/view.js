@@ -28,7 +28,7 @@ import {makeUnloadBox} from './unloadbox.js'
 import {makeLever} from './lever.js'
 import {makeWorkshop} from './workshop.js'
 import {makeGateworks} from './gateworks.js'
-import {makeOwnhands} from '../../engine/ownhands.js'
+import {makeOwnhands,keepSight} from '../../engine/ownhands.js'
 import {gateById} from './fences.js'
 import {eyesFor,pointById,placeOf,shop} from './defects.js'
 
@@ -116,7 +116,8 @@ export function view(canvas){
   const bend=o=>{
    const g=s.wrench?s.gauge:null,d=g?.d,p=d?pointById[d.p]:g?.p,i=d?p.items.find(i=>i.id===d.item):g?.item,busy=i&&(s.gripping||s.turning||g?.q),hands=i&&(s.gripping||s.turning),y=o.y??0,ease=steady?1:1-Math.exp(-Math.min(200,frameMs)/260)
    const k=g?.kind==='gate'&&s.unlocking?g.g.lockAt:null,w=k??(busy?placeOf(s,p,i):null),want=k?1.52:busy?eyesFor(i,w,y):1.66,dx=w?w.x-o.x:0,dz=w?w.z-o.z:0,far=Math.hypot(dx,dz)||1,near=hands||k?Math.min(.75,Math.max(0,far-Math.sqrt(Math.max(.04,.36-(y+want-w.y)**2)))):0
-   eyeUp+=(want-eyeUp)*ease;lean.x+=(dx/far*near-lean.x)*ease;lean.z+=(dz/far*near-lean.z)*ease;return V(o.x+lean.x,y+eyeUp,o.z+lean.z)
+   const was=V(o.x+lean.x,y+eyeUp,o.z+lean.z);eyeUp+=(want-eyeUp)*ease;lean.x+=(dx/far*near-lean.x)*ease;lean.z+=(dz/far*near-lean.z)*ease
+   const e=V(o.x+lean.x,y+eyeUp,o.z+lean.z);if(w)keepSight(look,w,was,e);return e
   }
   if(mode==='booth'){
    // The operator's own eyes, at the panel, in the booth or out on foot.
@@ -276,7 +277,7 @@ export function view(canvas){
   get eye(){return mode==='mech'||mode==='booth'?eyeUp:1.66},
   lean,
   turnBy(a){look.yaw+=a},
-  turnTo(yaw,pitch=0,dist=1){look.yaw=yaw;look.pitch=pitch+.08;look.dist=dist},
+  turnTo(yaw,pitch=0,dist=1){eyeUp=1.66;lean.x=lean.z=0;look.yaw=yaw;look.pitch=pitch+.08;look.dist=dist},
   pickField(nx,ny){return mode==='booth'?fields.pick(nx,ny,cam):null},
   debug:{fields,spots,seatX,post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,plant,workshop,gateworks,ownhands,T}
  }

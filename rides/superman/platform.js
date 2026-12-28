@@ -297,7 +297,8 @@ export const platformMethods={
     else to=0
    }
    // Latched, whoever is in it still pulls it down, a click at a time.
-   else if(x.pin===1&&down&&p?.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>p.ready)to=Math.max(x.h,stop-p.slack)}
+   // A worn latch pin does not hold what they gain.
+   else if(x.pin===1&&down&&!x.leak&&p?.state==='seated'&&!p.off){p.sitT+=dt;if(p.sitT>p.ready)to=Math.max(x.h,stop-p.slack)}
    if(x.push>0){x.push-=dt;if(x.pin<2)to=Math.max(to,stop)}
    if(x.lock)to=Math.max(to,x.h)
    const was=x.h;x.h+=Math.max(-dt/1.2,Math.min(dt/.8,to-x.h))
@@ -321,9 +322,9 @@ export const platformMethods={
    x.flapTo=flapTo;x.flap+=Math.max(-dt/.5,Math.min(dt/.4,flapTo-x.flap))
    if(x.h<.3)x.flapOpen=false
    // What the switches in the car say.
-   const f=here?this.fault('prox'):null
+   const f=here?this.trainFault('prox',t):null
    x.sensed=x.pin===2&&!(f&&f.seat===k)
-   x.flapIn=x.flap>.95&&!(here&&this.fault('flapProx')?.seat===k)
+   x.flapIn=x.flap>.95&&!(here&&this.trainFault('flapProx',t)?.seat===k)
   }
   // Unloading: once their harness is free, riders push it up, step out of the
   // flaps and leave toward the exit side, each in their own time.
@@ -671,10 +672,14 @@ export const platformMethods={
   // Whatever is repaired is acknowledged right away, even with another fault
   // still open: maintenance may be waiting for the ride to come to rest.
   if(this.alarms.length&&this.activeFaults.some(f=>!f.needsTech&&!f.cause()&&this.alarms.includes(f.text))){this.press('ack');return}
-  if(this.alarms.length&&!this.activeFaults.some(f=>f.needsTech)){this.press('ack');return}
-  if(this.activeFaults.some(f=>f.needsTech))return
-  if(!this.alarms.length&&this.activeFaults.length){if(this.activeFaults.every(f=>!f.cause()))this.press('ack');return}
+  const f=this.standing
+  if(this.alarms.length&&!f.some(f=>f.needsTech)){this.press('ack');return}
+  // Maintenance has asked for the ride to stand.
+  if(this.wantStop&&this.run){if(!this.stopping)this.press('rideStop');return}
+  if(f.some(f=>f.needsTech)){if(this.role==='maintenance')this.letOff();return}
+  if(!this.alarms.length&&f.length){if(f.every(f=>!f.cause()))this.press('ack');return}
   if(this.alarms.length){this.press('ack');return}
+  if(this.wantStop||!this.run&&(this.techOut||this.wrench&&this.gateOpen))return
   if(this.openingAI()||this.closingAI())return
   if(this.handsOff.on||this.changeAI())return
   if(d.transferKey){this.turnKey('transferKey',false);return}

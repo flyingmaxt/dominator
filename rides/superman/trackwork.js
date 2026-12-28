@@ -12,6 +12,8 @@
 import * as T from 'three'
 import {L,frame,ground,sAt,RAIL,joints,lanes,shed,xferFrame,clamps,tyreSets,sensors,chainStart,chainEnd,crestS,liftPortals,liftFrames,crestFrame,liftWalk,liftDrive,liftTop,stairFoot,walks,ramp,brakePortals,spineUp} from './track.js'
 import {supports} from './supports.js'
+import {svcStairs} from './outside.js'
+import {shop} from './shed.js'
 import {treadRise} from './footway.js'
 import {steel,gauge,railR,spine} from './steel.js'
 import {prep,bx,cy,tube,extrude} from '../../engine/along.js'
@@ -232,7 +234,7 @@ export function trackwork(world,st){
   }
   // The air line along the spine with a valve box at each unit.
   for(const [a,b] of [[782,816],[.4,20]]){for(const [z,d] of [[.36,.03],[.42,.02],[-.37,.024]])root.add(bar(a,b,d,s=>.55+spineUp(s),z,z<0?dark:zinc,{step:2.5,seg:7}))}
-  many(prep([bx(.34,.26,.14,.2,.52,-.48),cy(.03,.12,'y',.1,.7,-.48,10),cy(.03,.12,'y',.3,.7,-.48,10)]),grey,clamps.map(c=>on(c.s)))
+  for(const k of [-1,1])many(prep([bx(.34,.26,.14,.2,.52,k*.48),cy(.03,.12,'y',.1,.7,k*.48,10),cy(.03,.12,'y',.3,.7,k*.48,10)]),grey,clamps.filter(c=>(k>0)===c.id.startsWith('SF')).map(c=>on(c.s)))
   many(prep([cy(.13,.8,'x',-.2,1.08,0,18),bx(.3,.05,.3,-.4,.94,0),bx(.3,.05,.3,.1,.94,0)]),blueS,clamps.filter((c,i)=>i%3===1).map(c=>on(c.s)))
  }
  // ---- Drive tires: a pair to a set, lying flat, pinching the fin from both
@@ -271,7 +273,7 @@ export function trackwork(world,st){
   const m=Math.max(1,Math.round((b-a)/post));for(let i=0;i<=m;i++){const s=a+(b-a)*i/m;beam(root,mat,q(s,z(s),-.2),q(s,z(s),Math.max(...hs)),.05,.05,{round:true})}
  }
  const joists=(q,a,b,l,r,every=2.4)=>{for(let s=a+.2;s<b;s+=every)beam(root,redD,q(s,l(s),-.18),q(s,r(s),-.18),.12,.16)}
- for(const [a,b,near] of [[...walks.sv,walks.brake.w],[walks.sf[0],L,walks.brake.w],[0,walks.sf[1]-2.4,walks.beside],[walks.sf[1]-2.4,walks.sf[1],walks.brake.w]]){const {q,l,r}=slab(a,b,k=>()=>k<0?-near:walks.brake.w,walks.brake.y),i=k=>s=>k<0?-near+.04:walks.brake.w-.04;for(const k of [-1,1])fence(q,i(k),a,b);for(const z of [-Math.min(1.5,near-.1),1.5])root.add(sweep(a,b,rect(walks.brake.y-.42,walks.brake.y-.2,z-.08,z+.08),redM,{step:2,along:3,across:1}));joists(q,a,b,l,r)}
+ for(const [a,b,near] of [[...walks.sv,walks.brake.w],[walks.sf[0],L,walks.brake.w],[0,walks.sf[1]-2.4,walks.beside],[walks.sf[1]-2.4,walks.sf[1],walks.brake.w]]){const {q,l,r}=slab(a,b,k=>()=>k<0?-near:walks.brake.w,walks.brake.y),i=k=>s=>k<0?-near+.04:walks.brake.w-.04;for(const k of [-1,1])if(k>0&&a===walks.sv[0]){fence(q,i(k),a,svcStairs.s);fence(q,i(k),svcStairs.s+svcStairs.top,b)}else fence(q,i(k),a,b);for(const z of [-Math.min(1.5,near-.1),1.5])root.add(sweep(a,b,rect(walks.brake.y-.42,walks.brake.y-.2,z-.08,z+.08),redM,{step:2,along:3,across:1}));joists(q,a,b,l,r)}
  // Across the end of each.
  for(const s of [walks.sv[1]]){for(const h of [.38,.73,1.08]){const f=frameAt(s),e=k=>{const p=f.p.clone().addScaledVector(f.h,k*(walks.brake.w-.04));p.y+=walks.brake.y+h;return p};beam(root,redS,e(-1),e(1),.045,.045,{round:true})}}
  {
@@ -302,7 +304,7 @@ export function trackwork(world,st){
 
  // ---- The transfer track's frame: blue columns, beams across that carry the
  // section on trolleys, a diagonal in plan (measured), and its drive.
- const trolleys=[],xf=xferFrame
+ const trolleys=[],pins=[],xf=xferFrame
  {
   const X=[xf.x0,(xf.x0+xf.x1)/2,xf.x1],y=xf.top,box=(a,b,w=.3,h=.42)=>beam(root,blueM,a,b,w,h)
   for(const x of X){
@@ -314,9 +316,9 @@ export function trackwork(world,st){
   for(const z of [xf.z0,xf.z1])box([xf.x0-.18,y-.21,z],[xf.x1+.18,y-.21,z]);beam(root,blueM,[xf.x0,y-.2,-9.6],[xf.x1,y-.2,-2.6],.22,.26);beam(root,blueM,[xf.x0,ground(xf.x0,xf.z0)+.8,xf.z0],[X[1],y-.5,xf.z0],.2,.2)
   // On the section: a girder over the spine and the trolleys.
   const half=(xf.x1-xf.x0)/2+.7;B(table,redM,(xf.x0+xf.x1)/2,TOP+.28,0,2*half,.34,.3);for(const x of X){B(table,redS,x,TOP+.05,0,.5,.12,.6);B(table,redS,x,y-1.03,0,.5,.12,1.9);for(const z of [-.75,.75])for(const k of [-1,1]){const w=new T.Mesh(new T.CylinderGeometry(.085,.085,.05,16).rotateZ(pi/2),dark);w.position.set(x+k*.09,y-.77,z);table.add(w);trolleys.push(w)}for(const z of [-.75,.75]){B(table,redS,x-.16,y-.88,z,.03,.4,.22);B(table,redS,x+.16,y-.88,z,.03,.4,.22)}}
-  merged([bx(.4,.34,.4,X[1]+.5,y-1.0,-.4),cy(.14,.5,'z',X[1]+.5,y-.95,.05,18)],blueD,table);merged([cy(.15,.04,'z',X[1]+.5,y-.95,.22,18)],grey,table)
+  merged([bx(.4,.34,.4,X[1]+.5,y-1.0,-.4),cy(.14,.5,'z',X[1]+.5,y-.95,.05,18)],blueD,table);merged([cy(.115,.03,'x',X[1]+.5,y-.985,.24,20),cy(.03,.3,'x',X[1]+.4,y-.985,.24,14),bx(.26,.24,.2,X[1]+.24,y-.95,.2)],grey,table)
   // Pins that hold the section in line, one at each joint.
-  for(const x of joints){const k=x<-20?-1:1;B(root,yellow,x+k*.34,TOP+.2,0,.44,.18,.22);B(table,zinc,x-k*.2,TOP+.2,0,.3,.1,.12)}
+  for(const x of joints){const k=x<-20?-1:1;B(root,yellow,x+k*.34,TOP+.2,0,.44,.18,.22);B(table,redS,x-k*.32,TOP+.2,0,.2,.15,.19);const pin=new T.Mesh(cy(.045,.5,'x',0,0,0,18),zinc);pin.castShadow=true;pin.position.set(0,TOP+.2,0);pin.userData.keep=true;table.add(pin);pins.push({pin,x,k})}
  }
  // ---- The storage tracks and the shed over them.
  {
@@ -329,7 +331,9 @@ export function trackwork(world,st){
   const plinth=M(0x5d5a58,.9,0),gy=.1,mid=2.9
   for(const [z,k] of [[z0,-1],[z1,1]]){wall((x0+x1)/2,(top+mid)/2,z,x1-x0,top-mid,.12);wall((x0+x1)/2,(mid+gy)/2-.2,z,x1-x0,mid-gy+.4,.2,plinth)}
   wall(x0,(top+mid)/2,(z0+z1)/2,.12,top-mid,z1-z0);wall(x0,(mid+gy)/2-.2,(z0+z1)/2,.2,mid-gy+.4,z1-z0,plinth)
-  wall(x1,(mid+gy)/2+.2,(z0+z1)/2,.2,mid-gy+1.2,z1-z0,plinth);wall(x1,top-.35,(z0+z1)/2,.12,.7,z1-z0)
+  // The front of the plinth, with the door of the store under the floor.
+  {const {z,w,h}=shop.door,a=z-w/2-.02,b=z+w/2+.02,y0=gy-.4,y1=mid+.8,hi=shop.low+h+.02;for(const [p,q,u,v] of [[z0,a,y0,y1],[b,z1,y0,y1],[a,b,hi,y1],[a,b,y0,shop.low]])wall(x1,(u+v)/2,(p+q)/2,.2,v-u,q-p,plinth)}
+  wall(x1,top-.35,(z0+z1)/2,.12,.7,z1-z0)
   B(root,M(0x6b6a68,.7,.2),(x0+x1)/2,top+.06,(z0+z1)/2,x1-x0+.5,.14,z1-z0+.5);B(root,redS,(x0+x1)/2,mid,z1+.09,x1-x0,.2,.04);B(root,redS,x1+.09,mid+.9,(z0+z1)/2,.04,.2,z1-z0)
   B(root,M(0x8d8b86,.9,0),(x0+x1)/2,3.6,(z0+z1)/2,x1-x0-.3,.16,z1-z0-.3)
   for(const z of [z0+.1,(z0+z1)/2,z1-.1])beam(root,blueS,[x1,mid+.6,z],[x1,top-.5,z],.22,.22)
@@ -345,6 +349,8 @@ export function trackwork(world,st){
    const off=s.table?.z??0;table.position.z=off
    chainRun=(chainRun+(s.chainV??0)*dt)%.3048;chainTex.offset.y=-chainRun/.3048
    for(const w of trolleys)w.rotation.x=off/.085
+   // Home at 0: driven through both tracks' ends; drawn back while it travels.
+   const home=Math.abs(off)<.004?1:0;for(const p of pins){p.out=(p.out??home)+(home-(p.out??home))*Math.min(1,dt*3);p.pin.position.x=p.x-p.k*(.3-.24*p.out)}
    for(const {c,pair} of pads){const shut=s.brakeShut?.(c.brake)??1;for(const {pad,k} of pair)pad.position.z=k*(1-shut)*.035}
    tyres.forEach((t,i)=>{t.a+=(s.tyreV?.(t.d.id)??0)*dt/tyreR;spin.setFromAxisAngle(up,-t.k*t.a);pos.copy(t.p);if(t.d.table)pos.z+=off;m4.compose(pos,t.q.clone().multiply(spin),one);treadMesh.setMatrixAt(i,m4);hubMesh.setMatrixAt(i,m4)});treadMesh.instanceMatrix.needsUpdate=hubMesh.instanceMatrix.needsUpdate=true
    for(const {e,l} of leds)l.material.color.setHex(s.sensed?.(e.id)?0xffa020:0x2a1005)

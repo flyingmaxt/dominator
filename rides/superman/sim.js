@@ -27,7 +27,7 @@
 // reconstruction, not the ride's program (REALISM.md).
 import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {P,L,marks,zones,blocks,carS,carHalf,wrap,speeds,slope,drag,g,chainEnd,CARS,SEATS,sAt,half,between} from './track.js'
+import {P,L,marks,zones,blocks,carS,carHalf,wrap,speeds,slope,drag,g,chainEnd,CARS,SEATS,sAt,half,between,sensors} from './track.js'
 import {installPlatform,platformMethods,station,panelIds,rowOf,callName} from './platform.js'
 import {installEquipment,equipmentMethods,fieldPanels} from './equipment.js'
 import {guestMethods,emptyStop,proven,rowLimit} from './guests.js'
@@ -38,7 +38,10 @@ import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
 import {installEvac,evacMethods} from './evac.js'
 import {installRelease,releaseMethods} from './release.js'
+import {installVisits,visitMethods} from './visits.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
+import {installGates,gateMethods} from './gates.js'
+import {newPlant} from './service.js'
 import {installRunlog,runlogMethods} from './runlog.js'
 import {dutyMethods,installDuty} from './duty.js'
 import {installPower,powerMethods,cabinetMethods} from './power.js'
@@ -60,7 +63,8 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const ease=(x,to,d)=>x<to?Math.min(to,x+d):Math.max(to,x-d)
 const all=n=>Array.from({length:CARS},()=>n)
 // Phases a train can be in. 'stopped' remembers where it stopped.
-const coast=t=>-g*slope(t.s)-drag.roll-drag.air*t.v*t.v
+// rough: how much worn wheels hold it back (upkeep.js).
+const coast=(t,rough=0)=>-g*slope(t.s)-drag.roll*(1+1.5*rough)-drag.air*t.v*t.v
 // The circuit is closed; a car counts for a block a little beyond its ends.
 export const onBlock=(t,b)=>carS(t.s).some(c=>between(wrap(c),wrap(b.from-carHalf),wrap(b.to+carHalf)))
 const moving=new Set(['depart','entry','lift','course','sv','turn','sf','advance'])
@@ -100,7 +104,7 @@ export class Superman{
   installPlatform(this);installDelays(this);installTrains(this,trains);installCross(this)
   installDuty(this)
   installRelease(this);installStool(this)
-  installUpkeep(this)
+  installVisits(this);installUpkeep(this);installGates(this);this.plant=newPlant()
   installRunlog(this)
   installPower(this)
   installDay(this)
@@ -145,18 +149,22 @@ export class Superman{
  get changeSafe(){return this.postFree}
  get waiting(){return this.onTransfer??this.trains.find(t=>t.phase==='sfHold')??null}
  get activeFaults(){return this.faults.filter(f=>f.active)}
+ // Those the ride does not go on with; a slow train is only noted.
+ get standing(){return this.activeFaults.filter(f=>!f.note)}
+ // A fault of one train, for the train that stands there.
+ trainFault(id,t){const f=this.fault(id);return f&&(f.train==null||f.train===t.id)?f:null}
  // ---- What the PLC senses (the screen shows only these).
  get sensed(){
   const st=this.stationTrain
   return {
    blocks:Object.fromEntries(blocks.map(b=>[b.id,this.occupied(b.id)])),
    locks:st?st.seats.map(x=>x.sensed):null,cycled:st?st.seats.map(x=>x.cycled):null,latch:st?st.seats.map(x=>x.pin>0):null,flaps:st?st.seats.map(x=>x.flapIn):null,
-   rowUp:st?st.up.map((u,r)=>u>.995&&!(this.fault('chassisProx')?.r===r)):null,rowDown:st?st.up.map(u=>u<.005):null,pinsOut:st?st.pins.map(p=>p>.995):null,pinsIn:st?st.pins.map(p=>p<.005):null,
+   rowUp:st?st.up.map((u,r)=>u>.995&&!(st&&this.trainFault('chassisProx',st)?.r===r)):null,rowDown:st?st.up.map(u=>u<.005):null,pinsOut:st?st.pins.map(p=>p>.995):null,pinsIn:st?st.pins.map(p=>p<.005):null,
    comm:this.trainComm,floorUp:this.floor>.995,floorDown:this.floor<.005,sam:this.sam>.995?'up':this.sam<.005?'down':'moving',
    estops:Object.fromEntries(panelIds.map(k=>[k,this.panels[k].estop])),enables:this.enables,enablesNeeded:this.enablePanels,
    airGates:this.rowGates.every(g=>g<.02)?'closed':this.rowGates.some(g=>g>.05)&&this.panels.backLoad.airGates?'open':'moving',
    table:this.tableAt,tableLocked:this.table.lock>.995,transferEnabled:this.transfer.enabled,
-   made:this.made,grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyres,chainV:this.chainV,
+   made:this.made.map((on,i)=>this.headShown(sensors[i].id,null,on)),grips:this.grips.map(k=>k>.98?'closed':k<.02?'open':'moving'),tyres:this.tyres,chainV:this.chainV,
    chain:this.chainOn,chainTo:Math.abs(this.chainTarget),hold:!!this.liftHeld,
    speed:Math.max(...this.trains.filter(t=>t.phase!=='storage').map(t=>Math.abs(t.v)),0),
    parked:st&&!st.v?this.time-this.parkedAt:null,
@@ -210,7 +218,7 @@ export class Superman{
   if(this.loggedOut)out.push('OPERATOR NOT LOGGED IN')
   if(this.estopIn)out.push(this.estopText)
   else if(this.latched)out.push('E-STOP RESET NEEDED')
-  if(this.activeFaults.length&&!(d.trainBypass&&d.mode==='manual'&&this.activeFaults[0].err==='train'))out.push(this.activeFaults[0].text)
+  const f=this.standing[0];if(f&&!(d.trainBypass&&d.mode==='manual'&&f.err==='train'))out.push(f.text)
   if(this.supplyBlock)out.push(this.supplyBlock)
   if(!this.tableHome)out.push(this.tableAt==='ride'?'TRANSFER TRACK NOT LOCKED':'TRANSFER TRACK NOT AT RIDE')
   if(!this.run||this.stopping)out.push(this.stopping?'RIDE STOPPING':'RIDE NOT STARTED')
@@ -352,7 +360,8 @@ export class Superman{
   const d=this.desk
   if(this.loggedOut)return this.refuse('RIDE START REFUSED · OPERATOR NOT LOGGED IN')
   if(this.stopBlock)return this.refuse('RIDE START REFUSED · '+this.stopBlock)
-  if(this.activeFaults.length&&!(d.trainBypass&&this.activeFaults.every(f=>f.err==='train')))return this.refuse('RIDE START REFUSED · '+this.activeFaults[0].text)
+  const hold=this.standing;if(hold.length&&!(d.trainBypass&&hold.every(f=>f.err==='train')))return this.refuse('RIDE START REFUSED · '+hold[0].text)
+  if(this.wrench&&this.gateOpen)return this.refuse('RIDE START REFUSED · '+this.gateOpen.short.toUpperCase()+' OPEN')
   if(this.alarms.length)return this.refuse('RIDE START REFUSED · ACKNOWLEDGE MESSAGES')
   if(this.supplyBlock)return this.refuse('RIDE START REFUSED · '+this.supplyBlock)
   if(this.manual.on)return this.refuse('RIDE START REFUSED · MANUAL RIDE ACTIVATION ON')
@@ -664,7 +673,7 @@ export class Superman{
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
   this.platformStep(dt);this.trainWatch();this.passStep()
-  this.lockStep(dt);this.releaseStep();this.upkeepStep();this.stoolStep(dt);this.evacTick(dt);this.logStep();this.estopTestStep(dt)
+  this.lockStep(dt);this.releaseStep();this.visitStep();this.upkeepStep(dt);this.gatesStep(dt);this.stoolStep(dt);this.evacTick(dt);this.logStep();this.estopTestStep(dt)
   this.openingStep();this.closingStep();this.fieldStep(dt);this.loginStep();this.runlogStep()
  }
  // Logged out on the main screen, the ride waits for maintenance and their
@@ -708,7 +717,7 @@ export class Superman{
    // Round the turn on its own weight, the feeder tires hold and push it up
    // to the chain.
    case 'entry':{
-    t.v=Math.max(t.v+coast(t)*dt,speeds.launch*.8)
+    t.v=Math.max(t.v+coast(t,this.wheelDrag(t))*dt,speeds.launch*.8)
     const cars=carS(t.s);if(cars[0]>75)toward(speeds.feed,3.2)
     if(cars[0]>=zones.chain[0]+1){t.phase='lift';this.event('catch')}
     break
@@ -716,7 +725,7 @@ export class Superman{
    case 'lift':{
     // The chain pushes and the anti-rollbacks hold; neither keeps a train
     // back once more of it hangs over the top than behind it.
-    const free=t.v+coast(t)*dt
+    const free=t.v+coast(t,this.wheelDrag(t))*dt
     toward(this.chainTarget,this.chainTarget?1.2:5)
     if(t.s>marks.lift&&free>t.v)t.v=free
     if(carS(t.s)[CARS-1]>=chainEnd-.5||t.v>speeds.chain+.8){t.phase='course';this.event('crest')}
@@ -724,7 +733,7 @@ export class Superman{
    }
    case 'course':{
     // Nothing but its own weight and drag, all the way round to the brakes.
-    t.v=Math.max(2,t.v+coast(t)*dt)
+    t.v=Math.max(2,t.v+coast(t,this.wheelDrag(t))*dt)
     if(carS(t.s)[0]>=zones.sv[0]+2){t.phase='sv';this.event('return')}
     break
    }
@@ -737,7 +746,7 @@ export class Superman{
    }
    // Down round the turn behind the station.
    case 'turn':{
-    t.v=Math.max(t.v+coast(t)*dt,t.v<1.6?t.v+.5*dt:1.6)
+    t.v=Math.max(t.v+coast(t,this.wheelDrag(t))*dt,t.v<1.6?t.v+.5*dt:1.6)
     if(t.s+t.v*dt>=L-half-1){t.phase='sf';this.event('return2')}
     break
    }
@@ -776,7 +785,8 @@ export class Superman{
    this.riders+=n;this.tally(n)
   }
   this.arrivedPlatform(t)
+  if(t.dispatchedAt>0)this.upkeepLap(t)
  }
 }
 const beyond=t=>past.has(t.phase)||t.phase==='stopped'&&past.has(t.resume)
-for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,stoolMethods,cabinetMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,stoolMethods,cabinetMethods,dayMethods,releaseMethods,visitMethods,upkeepMethods,gateMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))

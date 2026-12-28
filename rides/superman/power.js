@@ -42,12 +42,14 @@ export function installPower(s){
 // How the ride stands overnight: everything off, one train in the station and
 // the other on a storage track beside the transfer track, the receiver bled
 // down.
-export function lieDark(s){
+// shed: maintenance has both trains in storage, to go over them in the morning.
+export function lieDark(s,shed=false){
  Object.assign(s.supply,{main:false,plc:false,lift:false,tires:false,sam:false,air:false,ready:{plc:0,lift:0,tires:0,sam:0}})
  s.airBase=s.air=0;s.latched=true;s.desk.power=s.desk.panelKey=s.desk.keys.panelPower=false;s.screenCold=true
  if(s.trains[1].phase!=='storage')s.toStorage(s.trains[1],0)
  for(const x of s.trains[0].seats)Object.assign(x,{h:emptyStop,cmd:2,pin:2,lock:true,sensed:true,flapOpen:false,flapHung:false,flapTo:1,flap:1,flapIn:true})
  s.locked=true
+ if(shed){s.toStorage(s.trains[0],[0,1].find(l=>!s.storedIn(l)));s.floor=s.floorCmd=0}
 }
 
 // ---- Maintenance's jobs, step by step: each yields until the next tick.
@@ -101,12 +103,20 @@ const jobs={
  },
  *bring(s,f){
   yield*wait(6);f.at='transfer';let n=null
-  if(s.stored&&s.stored.duty!=='off'&&!s.onTransfer){
-   const lane=s.stored.lane;n=s.stored.id+1
-   while(!s.transferLive)yield
-   yield*slide(s,lane+1)
-   while(s.tableStored!==lane)yield
-   yield*wait(.8);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!s.storedIn(lane)&&!!s.onTransfer)
+  const next=()=>s.trains.find(t=>t.phase==='storage'&&t.duty!=='off')
+  while(next()||s.onTransfer&&!s.stationTrain){
+   if(!s.onTransfer){
+    const {lane,id}=next();n=id+1
+    while(!s.transferLive)yield
+    yield*slide(s,lane+1)
+    while(s.tableStored!==lane)yield
+    yield*wait(.8);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!s.storedIn(lane)&&!!s.onTransfer)
+   }
+   if(s.stationTrain)break
+   // Both come out in the morning: the first one goes on into the station.
+   yield*home(s);yield*hold(s,'forward',()=>s.jogBlock(1),()=>!!s.stationTrain)
+   while(s.arrival||s.stationTrain?.v)yield
+   n=null;yield*wait(1.5)
   }
   yield*home(s);if(s.opening&&!s.opened)yield*tryStop(s,'transfer')
   radio(s,'Maintenance','Superman, '+(n||s.onTransfer?'train '+(n??2)+' is on the transfer track and the track':'the transfer track')+' is locked to the ride.'+(s.opening&&!s.opened?' I tried the E-stop on the transfer panel, it is out again.':'')+(n||s.onTransfer?' She is yours.':''))
@@ -154,7 +164,7 @@ export const powerMethods={
   const on=value??!q[id];if(on===q[id])return false
   // Nothing goes on while anybody is still locked out.
   const l=on&&this.lockout.room.locks[0]
-  if(l){this.tell(l.who==='op'?'Your lock is still on the LOCKOUT switch. Take it off first.':"Maintenance's lock is on the LOCKOUT switch: somebody may still be on the track. Nothing goes on until they take it off.");return false}
+  if(l){this.tell(l.who===(this.wrench?this.me:'op')?'Your lock is still on the LOCKOUT switch. Take it off first.':"Maintenance's lock is on the LOCKOUT switch: somebody may still be on the track. Nothing goes on until they take it off.");return false}
   if(on&&id!=='plc')this.shutCabinet(id)
   q[id]=on;this.event('breaker')
   // The controller logs what it can still see.
@@ -167,7 +177,7 @@ export const powerMethods={
  // main down in the morning, off from the far end up at night.
  get nextSwitch(){
   const q=this.supply,name=id=>cabinets.find(c=>c.id===id).name
-  if(this.lockout.room.locks.length||this.lockBusy('room','maintenance')||this.field?.kind.startsWith('cabinets'))return null
+  if(this.lockout.room.locks.length||this.lockBusy('room',this.techId)||this.wrench&&this.lockBusy('room',this.me)||this.field?.kind.startsWith('cabinets'))return null
   if(this.shutdown){
    if(this.desk.panelKey)return null
    const c=[...cabinets].reverse().find(c=>q[c.id])
