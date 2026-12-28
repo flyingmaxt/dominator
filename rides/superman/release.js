@@ -118,7 +118,7 @@ export const releaseMethods={
   this.rowPress(rowOf(k),'unlockHarness')
   this.ai.wait=1.8;return true
  },
- // ---- The crank and the keys wherever they are at work, for the picture and
+ // ---- The two keys wherever they are at work, for the picture and
  // the sound.
  get packWork(){
   const e=this.evac,q=this.rescue

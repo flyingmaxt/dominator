@@ -56,7 +56,7 @@ export const station={
  // estimate.
  booth:{x0:9.35,x1:11.2,z0:-4.85,z1:-2.2,top:P+2.58,door:{z0:-4.78,z1:-3.62}},
  console:{x:10.33,z:-2.94,face:-Math.PI/2},
- desks:{console:{x0:9.37,x1:9.95,z0:-3.6,z1:-2.28},counter:{x0:9.98,x1:11.11,z0:-2.61,z1:-2.27},shelf:{x0:10.12,x1:11.11,z0:-4.78,z1:-4.46}},
+ desks:{console:{x0:9.37,x1:9.95,z0:-3.6,z1:-2.28},counter:{x0:9.98,x1:11.11,z0:-2.61,z1:-2.27},shelf:{x0:10.12,x1:11.11,z0:-4.78,z1:-4.46},stool:{x0:10.65,x1:10.89,z0:-2.67,z1:-2.4}},
  // The only ENABLE on the platform (the player): on the wall at the rear end of
  // the load side, facing down the platform. In the same box the switch for the
  // queue gates and an E-stop. Its height is an estimate.
@@ -659,6 +659,8 @@ export const platformMethods={
   if(ai.lockGoal!=null)return
   // Arms crossed on the platform and the ENABLE still down: the E-stop.
   if(!this.estopIn&&(this.sequence||this.clearing)&&this.crews.some(c=>c.signal==='stop'&&this.time-(c.signalAt??0)>1.3)){this.press('estop');return}
+  // Up off the stool before anything that takes them away from the panel.
+  if(this.op.sit>0&&!this.op.sits){ai.wait=.1;return}
   if((this.evac||this.op.out||this.op.path?.length||this.activeFaults.some(f=>f.major))&&this.evacOperator())return
   if(this.lockBusy('booth','op')||!this.lockout.booth.on&&!this.lockout.booth.locks.length){ai.lockGoal=false;return}
   if(!d.power){this.darkAI();return}

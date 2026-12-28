@@ -25,10 +25,10 @@ const seatText=k=>'ROW '+(Math.floor(k/SEATS)+1)+' SEAT '+(k%SEATS+1)
 // the PanelView counts as a train error.
 export const faultKinds=[
  {id:'air',per:.3,quiet:true,start(s){s.airTarget=86},text:'BRAKE AIR COMPRESSOR TRIPPED',stop:false,warn:true,fix:[24,44],done(s){s.airTarget=118},work:'The compressor tripped on its thermal switch. It is running again.',at:'room'},
- {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[26,52],work:'Overload reset, motor current is normal.',at:'lift'},
+ {id:'lift',per:.3,text:'LIFT MOTOR OVERLOAD',stop:'estop',fix:[26,52],work:'Overload reset, motor current is normal.',at:'drive'},
  {id:'liftComm',per:.25,text:'LIFT DRIVE COMMUNICATION LOST',stop:'estop',self:9},
  {id:'chain',per:.12,text:'CHAIN TENSION SWITCH',stop:true,fix:[32,56],work:'The take-up is back in its range.',at:'lift'},
- {id:'hold',per:.2,text:'LIFT MOTOR BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the lift motor brake was out of line.',at:'lift'},
+ {id:'hold',per:.2,text:'LIFT MOTOR BRAKE NOT PROVEN OPEN',stop:true,fix:[22,44],work:'A switch on the lift motor brake was out of line.',at:'drive'},
  {id:'comm',per:.75,make(s){return {why:s.choose(['A bird sat in front of the reader at the end of the station. It is gone and the lens is wiped.','The reader at the end of the station had fogged over. Dried off.','The reader was a hair out of line with the lamp on the train. Set again.'])}},text:'TRAIN COMM LOST',stop:false,fix:[14,28],at:'comm'},
  {id:'floor',per:.25,text:'FLOOR PROX FAULT',stop:false,fix:[16,32],work:'Mud on the floor switch, cleaned off.',at:'floor'},
  {id:'queueGate',per:.2,make(s){const r=Math.floor(s.random()*CARS);return {text:'QUEUE GATE '+(r+1)+' SWITCH',r}},stop:false,fix:[14,28],work:'The gate switch bracket is tight again.',at:'gate'},
@@ -40,9 +40,9 @@ export const faultKinds=[
  {id:'pin',per:.12,text:'TRANSFER LOCK PIN PROX',stop:true,fix:[18,34],work:'The pins are home; the switch was loose.',at:'transfer'},
  {id:'estopChain',per:.2,text:'E-STOP CIRCUIT DROPPED OUT',stop:'estop',latch:true,self:6},
  {id:'power',per:.1,text:'SUPPLY VOLTAGE DIP',stop:'estop',latch:true,self:14},
- {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug had water in it.',at:'lift'},
+ {id:'wind',per:.12,text:'ANEMOMETER SIGNAL LOST',stop:false,fix:[18,36],work:'The wind gauge plug had water in it.',at:'top'},
  {id:'floorDrive',per:.15,text:'FLOOR DRIVE OVERLOAD',stop:false,fix:[16,30],work:'A phone case was jammed in the hinge of a floor plate. It is out and the overload is reset.',at:'floor'},
- {id:'motorTemp',per:.12,text:'LIFT MOTOR TEMPERATURE HIGH',stop:false,fix:[24,44],work:'The cooling fan was choked with dust. Cleaned, the temperature is coming down.',at:'lift'},
+ {id:'motorTemp',per:.12,text:'LIFT MOTOR TEMPERATURE HIGH',stop:false,fix:[24,44],work:'The cooling fan was choked with dust. Cleaned, the temperature is coming down.',at:'drive'},
  {id:'oiler',per:.1,text:'CHAIN OILER LEVEL LOW',stop:false,fix:[16,30],work:'Oiler topped up.',at:'lift'},
  {id:'cabinet',per:.08,text:'CONTROL CABINET TEMPERATURE HIGH',stop:false,fix:[20,36],work:'New fan in the cabinet door.',at:'room'},
  {id:'prox',per:.5,seat:true,make(s){const k=Math.floor(s.random()*CARS*SEATS);return {text:seatText(k)+' HARNESS PROX',seat:k,quiet:seatText(k)}},stop:false,err:'train',fix:[16,30],work:'Pin switch adjusted.',at:'seat'},
@@ -50,7 +50,7 @@ export const faultKinds=[
  {id:'chassisProx',per:.3,seat:true,make(s){const r=Math.floor(s.random()*CARS);return {text:'ROW '+(r+1)+' CHASSIS PIN PROX',r}},stop:false,err:'train',fix:[16,30],work:'The pin was home; its switch had slipped.',at:'seat'},
  // The ones that take long: a loaded train is stranded and has to be
  // evacuated (evac.js). major: where the train stands when it happens.
- {id:'gearbox',per:.05,major:'lift',text:'LIFT GEARBOX OIL PRESSURE LOW',stop:'lift',at:'top',say:'an oil line on the lift gearbox has let go. This is not a quick fix.',work:'New oil line on, pressure is good.'},
+ {id:'gearbox',per:.05,major:'lift',text:'LIFT GEARBOX OIL PRESSURE LOW',stop:'lift',at:'drive',say:'an oil line on the lift gearbox has let go. This is not a quick fix.',work:'New oil line on, pressure is good.'},
  {id:'guide',per:.04,major:'lift',text:'CHAIN GUIDE SWITCH TRIPPED',stop:'lift',at:'top',say:'the chain has climbed out of its guide near the top. That takes a while.',work:'The chain is back in its guide and the switch is reset.'},
  {id:'clampAir',per:.05,major:'brakes',text:'SAFETY BRAKE NOT PROVEN OPEN',stop:'estop',at:'brakes',say:'the air valve for the safety brake has seized. The brakes will not open for a while.',work:'New valve in, the brakes open and close.'},
  // The crew's own to notice; nothing on the screen.

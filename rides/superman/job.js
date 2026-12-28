@@ -1,8 +1,8 @@
 // The page's side of the operator's job: the microphone and phone menus, what
 // was just said, the lists of an evacuation and of the opening checks, working
-// the crank and the release keys, and the shift report. The words and rules come from the
+// the two release keys, and the shift report. The words and rules come from the
 // sim (duty.js, evac.js).
-import {evacZone as zone,crankHold,raiseHold} from './evac.js'
+import {evacZone as zone,holds} from './evac.js'
 import {cabinets,cabinetSpot,lowAir} from './power.js'
 import {SEATS} from './track.js'
 import {fieldPanels} from './equipment.js'
@@ -36,7 +36,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  id('speak').onchange=e=>{voice=e.target.checked;if(!voice&&'speechSynthesis' in window)speechSynthesis.cancel()}
  id('paOpen').onclick=()=>open('pa');id('phoneOpen').onclick=()=>open('phone');id('trainsOpen').onclick=()=>open('trains')
  id('handsOpen').onclick=()=>getSim().showHands()
- // ---- The crank and the release keys: F, or the button.
+ // ---- The two release keys: F, or the button.
  const near=()=>{const s=getSim(),k=by();return k!==-1&&k!=null?s.packNear(k):null}
  function use(on){
   const s=getSim()
@@ -104,22 +104,28 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(!o&&!s.lockedOut(by())&&!e.counted&&(mine||!e.pack&&!e.sent&&r!=null))return say(zone(s.crews[by()])===2?'Your own padlock first: '+(locking()?.label.toLowerCase()??'on the hasp at the LOCKOUT switch')+' (F).':'To go out there, hang a padlock of your own on the hasp in the booth first (F). Or send the exit attendant.')
   if(e.counted&&!e.pack&&r==null&&s.lockout.booth.locks.some(l=>l.who===by())&&(!o||s.lockRest('room')))return say('Everybody is off the track. Take your own lock off in the booth again'+(locking()?': '+locking().label.toLowerCase()+' (F).':'.'))
   const here=near()?.id
-  if(e.swing?.to)return say('The empty seats go back up and lock.')
-  if(e.swing!=null)return say('The seats of the row swing down by their own weight, damped, until the riders sit upright.')
-  if(e.open!=null&&e.rows[e.open]==='open')return say('Row '+(e.open+1)+' is getting out one by one and '+(e.site==='lift'?'coming down the stairs beside the lift, on the handrail.':'walking forward to the station.')+' The other rows stay as they are.')
+  const lift=e.site==='lift'
+  if(r!=null&&e.sent&&s.carrier.v)return say(lift?'The platform climbs its rack beside the stairs, up under row '+(r+1)+', with the attendants on it.':'The attendant rolls the step under row '+(r+1)+'.')
+  if(e.open!=null&&e.rows[e.open]==='open')return say('Row '+(e.open+1)+' ducks out from under the seats one by one and '+(e.site==='lift'?'goes down the stairs beside the lift, a hand on the rail.':'walks forward to the station.')+' The other rows stay as they hang.')
   if(mine&&r!=null){
-   const q=e.rows[r],nm='row '+(r+1)
-   if(next==='strap')return say('Wait for the strap on the rear car and the step in front of '+nm+'.')
-   if(q==='on')return say(here==='crank'?'Hold the crank (F) until the pins of '+nm+' are out and its seats come down.':'Take the crank to the back of the '+nm+' car: '+(e.site==='lift'?'off the front of the platform, along the walkway and up beside the lift.':'off the back of the platform, along the walkway.')+' The rows go from the back of the train to the front.')
-   if(q==='down')return say(here==='pins'?'Pin key (F): it frees the lock pins of the harnesses.':'Go round to the front of '+nm+' with the two keys.')
-   if(q==='pins')return say(here==='vests'?'Vest key (F): it opens the harnesses.':'Back to the front of '+nm+': the second key opens the harnesses.')
-   if(q==='off')return say(!e.closed[r]?'The other attendant pushes the empty harnesses of '+nm+' shut.':here==='raise'?'Hold the crank (F): '+nm+' goes back up before the next one comes down.':nm[0].toUpperCase()+nm.slice(1)+' is empty and shut. Crank it back up from behind the car.')
+   const q=e.rows[r],nm='row '+(r+1),Nm='Row '+(r+1)
+   if(e.board!==r){
+    const other=s.crews[e.b],aboard=!lift||e.b===by()||!!s.onDeckOf(s.crews[by()]??s.op)
+    if(s.carrier.v)return say(lift?'Up it goes, under '+nm+'. Keep your head down below the seats.':'The step rolls under '+nm+'.')
+    if(zone(other)!==(lift?1:-1)||!s.lockedOut(e.b,'booth'))return say('With the keys '+(lift?'off the front of the platform and along the walkway to the silver platform at the foot of the lift.':'off the back of the platform and along the walkway.')+' The other attendant hangs a padlock too and follows.')
+    if(!aboard)return say('Step onto the silver platform: it carries you both up under '+nm+'. Or climb the stairs beside it; it follows.')
+    return say('The other attendant '+(lift?'drives the platform up and puts':'pushes the step under and sets')+' the step for their feet under '+nm+'. The rows go from the back of the train to the front.')
+   }
+   if(q==='on')return say(here==='flaps'?'Hold F: seat by seat you let the foot flaps go, and their feet come down on the step.':'The step is up. Go behind '+nm+' to let the foot flaps go: feet first, the harness later.')
+   if(q==='flaps')return say(here==='pins'?Nm+' stands on the step, still held by the harness. Pin key (F): it frees the lock pins.':'Their feet are on the step. Go to the '+(lift?'stairs\'':'walkway\'s')+' end of '+nm+' with the two keys.')
+   if(q==='pins')return say(here==='vests'?'Tell them to hold on and keep their heads down. Vest key (F): it opens the harnesses.':'Back to the end of '+nm+': the second key opens the harnesses.')
+   if(q==='off')return say(!e.closed[r]?(here==='shut'?'Hold F: push the empty harnesses of '+nm+' shut again.':Nm+' is empty. From in front of it, push the harnesses back up and shut.'):e.shutting?'The last harness clicks shut.':'The other attendant folds the step away, then on to the next row.')
   }
-  if(!e.pack&&r!=null&&!e.sent)return say('The crank and the two release keys hang '+(o?'on the booth\'s wall behind you':'in the booth')+(here==='take'?' (F).':'. Take them (F there)')+' Or send the exit attendant for them.')
-  if(r!=null)return say(next==='strap'?'The exit attendant straps the rear car to the track and sets the step in front of the last row.':'The attendant works from the back of the train: crank the row down, two keys, everybody out, harnesses shut, crank it back up.')
+  if(!e.pack&&r!=null&&!e.sent)return say('The two release keys hang '+(o?'on the wall behind you, beside the way out':'in the booth')+(here==='take'?' (F).':'. Take them (F there)')+' Or send an attendant with them.')
+  if(r!=null)return say(e.board==null?(lift?'The attendants ride the silver platform up from the foot of the lift, under the last row.':'The attendants roll the step on wheels under the last row.'):'From the back of the train to the front: feet down on the step, two keys, everybody out from under the seats, harnesses shut, next row.')
   if(next==='count')return say(e.out<e.n?'The last riders are on their way in. '+e.out+' of '+e.n+' out.':o?'Everybody is out: '+e.out+' of '+e.n+'. Phone Park Ops the head count (Y).':'Everybody is out. The booth reports the head count.')
-  if(mine)return say('Hang the crank and the keys back on their hooks in the booth'+(here==='hang'?' (F).':'.'))
-  if(next==='clear')return say('The attendants take the step and the strap off the train and come back in.')
+  if(mine)return say('Hang the two keys back on their hooks in the booth'+(here==='hang'?' (F).':'.'))
+  if(next==='clear')return say(''+(lift?'The platform goes back down to the foot of the lift':'The step on wheels goes back to its place')+', then the attendants come in.')
   if(next==='fix')return say('Maintenance makes the repair, then takes their lock off in the electrical room.'+(o&&s.lockout.booth.locks.length?' Yours comes off last.':''))
   return say('Everybody off the track; then the ride can be started again.')
  }
@@ -240,11 +246,12 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   }
   id('paOpen').classList.toggle('lit',o&&atDesk()&&(!!s.evac&&!s.evac.told||s.toCall.length>0||s.filming&&s.filming.told==null||s.trains.some(t=>t.stuckAt!=null&&s.time-Math.max(t.stuckAt,s.paAt,t.talkedAt??0)>25)))
   id('trainsOpen').classList.toggle('lit',o&&!!s.wish&&s.time-s.wish.at<120)
+  id('sitOpen').textContent=(s.op.sits?'Stand up':'Sit down')+' · ;'
   {const c=s.passage,h=id('handsOpen'),t=(s.handsOff.on?'Hands back':'Hands off')+' · Q';h.hidden=!o||!c&&!s.handsOff.on;h.classList.toggle('lit',!!c&&(c.phase==='ask'&&!s.handsOff.on||c.phase==='over'&&s.handsOff.on));if(h.textContent!==t)h.textContent=t}
   id('phoneOpen').classList.toggle('lit',o&&s.phoneList.some(q=>q.id==='ready'||q.id==='closed'||q.id==='count'&&s.evac?.out>=s.evac?.n||q.id==='evac'&&s.activeFaults.some(f=>f.verdict)))
   // What F does right here.
   const q=lockFirst()&&locking()||near()||nextCabinet(),e=s.evac,sec=s.packWork?.hold??0,uk=q?q.label+(q.hold?Math.round(sec*20):''):''
-  if(uk!==useKey){useKey=uk;work.hidden=!q;if(q){work.textContent=q.label+' · F';work.style.background=q.hold?'linear-gradient(90deg,#2f8f55 '+Math.round(sec/(q.id==='raise'?raiseHold:crankHold)*100)+'%,#304258 0)':'#304258'}}
+  if(uk!==useKey){useKey=uk;work.hidden=!q;if(q){work.textContent=q.label+' · F';work.style.background=q.hold?'linear-gradient(90deg,#2f8f55 '+Math.round(sec/(holds[q.id]??3)*100)+'%,#304258 0)':'#304258'}}
   id('sendPack').hidden=!(e&&!e.pack&&!e.sent&&getRole()!=='staff'&&e.order.some(r=>e.rows[r]!=='off')||!e?.pack&&s.rescue&&!s.rescue.pack&&s.rescue.by==null&&getRole()!=='staff')
   // The lists.
   const open=s.opened?null:s.opening,shut=s.shutdown&&getRole()!=='attendant'

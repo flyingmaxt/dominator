@@ -386,10 +386,10 @@ export class Person{
   }
   const [q1,q2,q3]=fingerTurns
   for(const [k,f] of ['f2','f3','f4','f5'].entries()){
-   const F=P.finger[k],more=1+(.045-.029*ad)*k*Math.sign(c.f)
-   q1.setFromAxisAngle(F.ax,c.f*more).premultiply(tmpQ.setFromAxisAngle(P.normal,F.close*ad))
-   q2.setFromAxisAngle(F.ax,(c.t??0)*more)
-   q3.setFromAxisAngle(F.ax,(c.d??(c.t??0)*.6)*more)
+   const F=P.finger[k],more=1+(.045-.029*ad)*k*Math.sign(c.f),fold=k&&c.point||0      // point: the index stays out, the others fold in
+   q1.setFromAxisAngle(F.ax,(c.f+.75*fold)*more).premultiply(tmpQ.setFromAxisAngle(P.normal,F.close*ad))
+   q2.setFromAxisAngle(F.ax,((c.t??0)+1.05*fold)*more)
+   q3.setFromAxisAngle(F.ax,((c.d??(c.t??0)*.6)+.5*fold)*more)
    chain([f,f+'t',f+'d'],[q1,q2,q3])
   }
   // The handles have a fixed radius. Smaller hands abduct the thumb
@@ -691,6 +691,8 @@ export function gaze(t,id,{range=.6,rest=0,down=0}={}){
 export function gaitPose(person,d,v,extra={}){
  person.hold(null)
  const {legs,arms,hips,amp,mid,c}=gait(person,d,v)
+ // Bent knees, under something low.
+ if(extra.drop){const s=person.height/1.75;hips.y-=extra.drop*s;hips.z-=.35*extra.drop*s}
  person.pose({hips,pitch:.03*amp,yaw:-.075*amp*c,twist:.2*amp*c,sway:.018*Math.cos(mid),roll:.02*amp*Math.cos(mid),lean:.03+.03*amp+(extra.lean||0),
   look:(extra.look||0),nod:extra.nod||0,blink:extra.blink||0,legs,arms:{...arms,...extra.arms}})
 }
@@ -749,6 +751,19 @@ function gestureArm(person,g,d,t,id){
  return null
 }
 const gestures=[['',''],['',''],['pocket',''],['pocket','pocket'],['hip',''],['','hip'],['clasp','clasp'],['cross','cross'],['','phone'],['hair',''],['','']]
+// On a stool: hips on its seat (top: how high it is, back: how far behind the
+// person's own place, u: how far down they are), one shoe on the floor, the
+// other on the ring round its legs, now and then the other way round.
+// {hips, legs, drop}, drop being how far the shoulders come down.
+function seated(person,{top,back,u,ring=.25},t,id){
+ const s=person.height/1.75,rest=person.rest[0],hips=rest.clone(),legs={},side=t/23+noise(id,71)*9,n=Math.floor(side),up=q=>noise(id,q+130)<.5?-1:1,which=up(n-1)+(up(n)-up(n-1))*smooth((side-n)*23/1.2)
+ hips.y+=(Math.min(rest.y,top+.1*s)-rest.y)*u;hips.z-=back*u
+ for(const [k,d] of [['L',1],['R',-1]]){
+  const r=person.at('foot.'+k),on=Math.max(0,which*d)*u,arc=Math.sin(Math.PI*Math.min(1,on))*.06
+  legs[k]={foot:V(d*(.1*s+.07*u),r.y+(ring+.02)*on+arc,r.z+(.13*(1-on)-(back-.13)*on)*u),knee:V(d*(.12+.3*u),0,1),sole:[0,d*(.14+.1*u)]}
+ }
+ return {hips,legs,drop:rest.y-hips.y}
+}
 // Standing about: weight on one leg, feet flat, now and then something else
 // to do with the hands. extra.arms or extra.gesture ([left, right]) fixes them.
 export function idlePose(person,t,id=0,extra={}){
@@ -764,6 +779,7 @@ export function idlePose(person,t,id=0,extra={}){
   legs[side]={foot:V(d*(.1*s+.012+.03*free+.025*noise(id,30)),r.y,r.z+.055*free*(noise(id,31)<.7?1:-.6)),knee:V(d*(.12+.12*free),0,1),sole:[0,d*(.13+.16*free)]}
   arms[side]=gestureArm(person,g[d>0?0:1],d,t,id)||{swing:.025*(d*w>0?1:-.3),out:.018+.012*noise(id,33+d),fingers:'relaxed'}
  }
+ if(extra.sit?.u>0){const q=seated(person,extra.sit,t,id),u=extra.sit.u;person.pose({...life,hips:hips.lerp(q.hips,u),twist:life.twist,look:eye.look,nod:eye.nod+(extra.nod||0),tilt:life.tilt,pitch:.06*u,lean:(extra.lean||0)+.05*u,legs:u>.02?q.legs:legs,arms:extra.arms||arms});return}
  person.pose({...life,hips,roll:.05*w,sway:-.055*w,yaw:.07*w,twist:life.twist-.05*w,look:eye.look,nod:eye.nod+(extra.nod||0),tilt:life.tilt-.02*w,lean:extra.lean||0,legs,arms:extra.arms||arms})
 }
 // A guest of a given height: the body nearest in build, and how much to scale
@@ -813,13 +829,14 @@ export function crewPose(person,p,t){
   into=Math.max(0,Math.min(.3,(Math.hypot(p.pressAt.x-from.x-side[press]*pad.along*.8,p.pressAt.y-from.y,p.pressAt.z-from.z-.05)-pad.out-arm*.93)/.42))
  }
  const pitch=((atSeat?.12:.23)+.45*bend)*reach+into,go=p.gait&&gait(person,p.gait.d,p.gait.v)
- const hips=go?go.hips:person.rest[0].clone()
+ const hips=go?go.hips:person.rest[0].clone(),sat=!go&&p.sit?.u>0?seated(person,p.sit,t,person.variant):null
  hips.y-=.012*Math.abs(swing)+(.05+.06*belt+.03*bend)*reach;hips.z-=(.065+.1*bend)*reach
  // All the way down on both feet (down, 0 to 1): the heels stay on the floor,
  // the knees come up in front, the back leans over them.
  const down=go||stride?0:smooth(p.down||0),fold=[.24*down,.4*down]
  if(down){hips.y+=(.3*s-hips.y)*down;hips.z+=(-.2*s-hips.z)*down}
- const back=person.rest[6].y-person.rest[0].y,shoulderY=person.rest[6].y-(down?person.rest[0].y-hips.y+back*(1-Math.cos(fold[0]+fold[1])):0)
+ if(sat){hips.y-=sat.drop;hips.z+=sat.hips.z-person.rest[0].z}
+ const back=person.rest[6].y-person.rest[0].y,shoulderY=person.rest[6].y-(sat?.drop??0)-(down?person.rest[0].y-hips.y+back*(1-Math.cos(fold[0]+fold[1])):0)
  const legs={},arms={}
  for(const k of ['L','R']){
   const d=side[k],w=d*swing
@@ -829,6 +846,7 @@ export function crewPose(person,p,t){
   const on=p.tread?.[k]
   legs[k]=go?go.legs[k]:!stride?{foot:V(d*(.1*s+.02+.025*reach+.04*down)+(on?on[0]:0),r.y+(on?on[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(on?on[2]:0)),knee:V(d*(.14+.26*down),0,1),sole:[0,d*(.15+.2*down)]}:
    {thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
+  if(sat)legs[k]=sat.legs[k]
   const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
   arms[k]=go?go.arms[k]:{swing:-.16*d*swing*stride,out:.02}
   // A hand with nothing to do rests on the knee.

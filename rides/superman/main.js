@@ -122,6 +122,16 @@ function lockName({at,what}){
 const flip=()=>{sim.boothLight=!sim.boothLight;sim.events.push('lightSwitch')}
 const byLight=()=>role==='operator'&&!atDesk()&&sim.inBooth(sim.op)&&Math.hypot(sim.op.x-lightSpot.x,sim.op.z-lightSpot.z)<.55
 function lightGo(){if(role!=='operator'||byLight())flip();else stroll={to:lightSpot,face:Math.atan2(v.lightAt.x-lightSpot.x,v.lightAt.z-lightSpot.z),eye:v.lightAt,then:flip}}
+// The stool: over to the panel if need be, then down on it; or up again.
+function sitGo(){
+ if(role!=='operator')return
+ if(sim.op.sits)return sim.standUp()
+ const c=station.console,there=()=>{const why=sim.sitDown();if(why)note(why)}
+ if(Math.abs(sim.op.y-P)>.3||!sim.inBooth(sim.op))return note('The stool is in the booth, at the panel (G goes there).')
+ if(v.mode!=='booth'){v.setMode('booth');syncViews()}
+ if(Math.hypot(sim.op.x-c.x,sim.op.z-c.z)<.05)there();else stroll={to:{x:c.x,z:c.z},face:c.face,then:there}
+}
+id('sitOpen').onclick=sitGo
 // A few steps by itself to where a hand reaches, then what it came for.
 let stroll=null
 function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
@@ -142,7 +152,7 @@ function touch(x,y){
  const l=pickLock(x,y)
  if(l){lockGo(l.at,sim.lockTouch(l.at,l.what,who()));return true}
  const m=v.pickMonitor(x,y)
- if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(m.kind==='light')lightGo();else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return true}
+ if(m){if(m.kind==='cctv')v.toggleMonitor(m.i);else if(m.kind==='light')lightGo();else if(m.kind==='stool')sitGo();else if(role==='operator'){if(m.kind==='key'){if(atDesk())sim.putKey(m.id)}else job.open(m.kind==='mic'?'pa':'phone')}return true}
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null
  if(hit){if(isEnable(hit)){holdKey='pointer';drag={enable:true}}request(hit);return true}
  return false
@@ -286,6 +296,7 @@ addEventListener('keydown',e=>{
   if(job.digit(k))return
   if(job.menu&&e.key==='Escape'){job.close();return}
   if(k==='G'){goDesk();return}
+  if(k===';'){sitGo();return}
   if(k==='F'&&byLight()){flip();return}
   if(k==='F'&&(!atDesk()||job.locking()||job.near())){job.use(true);return}
  }
@@ -392,6 +403,8 @@ function move(dt){
   if(pending&&!c.path.length){const h=pending;pending=null;act(h);return}
  }
  const ax=(a,b)=>Number(moves.has(a))-Number(moves.has(b)),f=ax('W','S'),r=ax('D','A')
+ // Up off the stool first.
+ if(op&&c.sit>0&&(f||r||stroll)){sim.standUp();return}
  if(!f&&!r&&stroll){
   const q=stroll,dx=q.to.x-c.x,dz=q.to.z-c.z,d=Math.hypot(dx,dz),k=Math.min(d,1.9*dt),away=q.eye?v.face(q.eye,1-Math.exp(-7*dt)):0
   if(d>.04){const x=c.x,z=c.z;walkStep(sim,c,dx/d*k,dz/d*k);c.stride=1;c.heading=Math.atan2(dx,dz);if(Math.hypot(c.x-x,c.z-z)<k*.2)stroll=null}
@@ -459,7 +472,7 @@ function paintAttendant(){
  id('turnAway').hidden=!s.measuring||!s.lanes[s.measuring.r]?.some(g=>g.id===s.measuring.id)
 }
 
-// ---- The microphone, the phone, the crank and keys, and the lists: job.js.
+// ---- The microphone, the phone, the release keys, and the lists: job.js.
 const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs,volume:()=>+id('volume').value/100,walkTo:(to,then)=>{stroll={to,then}},lockGo})
 // ---- Status.
 let noteText='',noteUntil=0,lastNotice=null

@@ -13,6 +13,7 @@ import {station,levelAt} from './platform.js'
 import {CARS,CAR,rowX,P,RAIL,carS,wrap,carBox,girth,at,ground} from './track.js'
 import {stairs,onStairs} from './stairs.js'
 import {onWay,footAt,rear,rearY,rearSide,underTrack} from './footway.js'
+import {lup,deckPlane,floorBy,depth,boxes} from './lup.js'
 import {room} from './power.js'
 import {middle} from './cross.js'
 const closed='Restricted area. Lock the ride out first: LOCKOUT switch OFF (in the booth), hasp on, your padlock closed and its key out. With the power on it is only open for the transfer panel, with TRANSFER on, or for the box at the lift, with the ride stopped in MANUAL.'
@@ -20,6 +21,10 @@ const box=(x0,x1,z0,z1,o={})=>({x0,x1,z0,z1,...o})
 const away='Stay clear of the track while a train is moving.'
 // The steel posts on both sides of the track.
 const posts=station.columns.flatMap(x=>[1,-1].map(k=>({x,y:P,z:k*station.columnZ,front:.13,back:-.13,side:.13})))
+const onDeck=s=>{
+ const p=deckPlane(s.lup.s),e=s.evac?.site==='lift'&&s.evac.board!=null?s.stepAhead(s.evac.board):null,end=e==null?0:boxes('lift',s.lup.s,1).at(-1)[0]-.12
+ return (x,z)=>{const q=p.at(x,z);return Math.abs(q.d)<lup.half-.1&&q.lat>-2.16&&q.lat<lup.lat[1]-.22&&(e==null||q.d<e+depth[0]-.16||q.d>e+depth[1]+.16||q.lat<end-.1)}
+}
 // who: 'op' or an attendant's number; left out, the closed areas are closed.
 export function areas(s,{who}={}){
  const t=s.stationTrain,parked=!!t&&!t.v&&s.floor>.995&&t.tilt<.01&&!s.sequence,off=!s.run||s.desk.mode==='transfer'
@@ -44,6 +49,8 @@ export function areas(s,{who}={}){
   // the back to the transfer track and the safety brake.
   ...[1,-1].map(k=>box(10.9,12,k>0?1.74:-1.98,k>0?1.98:-1.74,{no,y:x=>x<=station.front?P:footAt(x,0)})),
   {...box(station.front,22,-3,80),no,in:(x,z)=>{const q=onWay(x,z);return !!q&&Math.abs(q.lat)<=q.w},y:footAt},
+  // On the platform for the evacuation, wherever it stands, round the step on it.
+  ...(s.lup?[{...box(station.front,24,-3,80),no,in:onDeck(s),y:(x,z)=>floorBy(s.lup.s,x,z)}]:[]),
   ...[1,-1].map(k=>box(-9.6,-8.7,k>0?1.6:-1.98,k>0?1.98:-1.6,{no,y:x=>x>=station.rear?P:rearY(x)})),
   {...box(rear.x0+.3,station.rear,-2.3,2.3),no,in:(x,z)=>{const [a,b]=rearSide(x);return z>=a&&z<=b},y:rearY},
   // Down on the ground, round the corner of the platform to the electrical

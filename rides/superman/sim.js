@@ -36,13 +36,14 @@ import {installTrains,trainMethods} from './trains.js'
 import {installCross,crossMethods} from './cross.js'
 import {walkMethods} from './walk.js'
 import {faultMethods} from './faults.js'
-import {evacMethods} from './evac.js'
+import {installEvac,evacMethods} from './evac.js'
 import {installRelease,releaseMethods} from './release.js'
 import {installUpkeep,upkeepMethods} from './upkeep.js'
 import {installRunlog,runlogMethods} from './runlog.js'
 import {dutyMethods,installDuty} from './duty.js'
 import {installPower,powerMethods,cabinetMethods} from './power.js'
 import {installLockout,lockMethods} from './lockout.js'
+import {installStool,stoolMethods} from './stool.js'
 import {installDay,dayMethods} from './openclose.js'
 import {ioMethods} from './io.js'
 export {station,panelIds}
@@ -94,10 +95,11 @@ export class Superman{
   // The other train waits, flying, in the safety brake.
   const b=this.trains[1];Object.assign(b,{s:marks.sf,phase:'sfHold',up:all(1),pins:all(1),tilt:1})
   for(const x of b.seats)Object.assign(x,{h:emptyStop,flap:1,flapTo:1,flapIn:true,sensed:true})
+  installEvac(this)
   installEquipment(this)
   installPlatform(this);installDelays(this);installTrains(this,trains);installCross(this)
   installDuty(this)
-  installRelease(this)
+  installRelease(this);installStool(this)
   installUpkeep(this)
   installRunlog(this)
   installPower(this)
@@ -662,7 +664,7 @@ export class Superman{
    this.run=false;this.liftRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null;this.event('chainStop')
   }
   this.platformStep(dt);this.trainWatch();this.passStep()
-  this.lockStep(dt);this.releaseStep();this.upkeepStep();this.evacTick(dt);this.logStep();this.estopTestStep(dt)
+  this.lockStep(dt);this.releaseStep();this.upkeepStep();this.stoolStep(dt);this.evacTick(dt);this.logStep();this.estopTestStep(dt)
   this.openingStep();this.closingStep();this.fieldStep(dt);this.loginStep();this.runlogStep()
  }
  // Logged out on the main screen, the ride waits for maintenance and their
@@ -777,4 +779,4 @@ export class Superman{
  }
 }
 const beyond=t=>past.has(t.phase)||t.phase==='stopped'&&past.has(t.resume)
-for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,cabinetMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [equipmentMethods,platformMethods,guestMethods,delayMethods,trainMethods,crossMethods,faultMethods,walkMethods,evacMethods,dutyMethods,powerMethods,lockMethods,stoolMethods,cabinetMethods,dayMethods,releaseMethods,upkeepMethods,runlogMethods,ioMethods])Object.defineProperties(Superman.prototype,Object.getOwnPropertyDescriptors(m))

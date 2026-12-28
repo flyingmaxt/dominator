@@ -37,6 +37,8 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const turn=(a,b)=>((b-a+pi)%(2*pi)+2*pi)%(2*pi)-pi
 const noise=(a,b)=>{const q=Math.sin(a*91.7+b*47.3)*9871.37;return q-Math.floor(q)}
+// What a crew member's hands do while nothing is up: never a phone.
+const atEase=(i,t)=>[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clasp'],['','']][Math.floor(noise(i,Math.floor(t/9))*6)]
 
 export function castFor(ride,{world,cam,post,panel}){
  const {station,P,SEATS,levelAt,bodyOf,holdPoints,fitOf,fitted,phases,handrail,climbing,charger,points:lockPoints,lockSteps,outside,cabinets,cabinetSpot,room}=ride,{W:deskW,H:deskH,controls}=ride.desk
@@ -165,9 +167,14 @@ export function castFor(ride,{world,cam,post,panel}){
  function evacuee(p,t){
   const y=p.y??levelAt(p.x,p.z);if(Math.hypot(p.x-cam.position.x,p.z-cam.position.z)>80)return
   const f=fig(p.id,sizeOf(p)),s=f.height/1.75,Y=f.rest[6].y;dress(f,p.id,away(p.x,y,p.z));react(f,p,t,0,p.nerves>0&&p.froze?.9:.35,0)
-  const inRow=ride.inRow(p),held=p.froze&&p.nerves>0,m=motion(f,p.x,p.z,t,held?ride.rowHeading(p):p.heading??0,inRow?5:7),up=climbing(p.x,p.z);f.root.position.set(p.x,y,p.z);f.root.rotation.y=m.h
+  const inRow=ride.inRow(p),bend=ride.bend?.(p),held=p.froze&&p.nerves>0,m=motion(f,p.x,p.z,t,held?ride.rowHeading(p):p.heading??0,inRow?5:7),up=climbing(p.x,p.z);f.root.position.set(p.x,y,p.z);f.root.rotation.y=m.h
   const rail=!inRow&&(up||noise(p.id,51)<.55)?handrail(f,p.x,y,p.z,m.h,.2):null,near=rail?.k,arms={}
   if(rail)arms[near]=rail.arm
+  if(bend){
+   // Ducking out from under the seats: hands low in front, for balance.
+   for(const [k,d] of [['L',1],['R',-1]])arms[k]={hand:V(d*.25*s,Y-(.62+bend.drop)*s+.05*Math.sin(p.id+d+(p.x+p.z)*5),(.12+.42*Math.sin(Math.min(1.2,bend.lean)))*s),fdir:V(-d*.15,-.75,.6),palm:V(-d*.5,-.5,-.6),elbow:V(d*.7,-.3,-.6),fingers:'relaxed'}
+   f.transitionTo('bent',t,p.id,.25);gaitPose(f,m.d,m.v,{lean:bend.lean,drop:bend.drop,nod:bend.nod,look:0,arms});return
+  }
   if(inRow){
    // The seats are on their right: a hand on them, the other out for balance.
    arms.R={hand:V(-.33*s,Y-.42*s,.17+.05*Math.sin(p.z*9)),fdir:V(-.5,-.55,.65),palm:V(-.1,-.85,-.45),elbow:V(-.55,-.7,-.6),fingers:'lap'}
@@ -229,7 +236,7 @@ export function castFor(ride,{world,cam,post,panel}){
   const e=gaze(t,p.id,{range:stuck?.85:riding?(tr.phase==='lift'||tr.phase.startsWith('br')?.6:.3):.62})
   const down=riding&&phases.top(tr)?.3+.12*noise(p.id,33):tr.phase==='lift'&&riding&&!stuck?-.14*noise(p.id,34):stuck?.22*Math.max(0,Math.sin(t*.4+p.id)):0
   const drop=riding&&phases.fast.includes(tr.phase),fast=drop?Math.min(1,tr.v/22):0
-  poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:ride.along(noise(p.id,31),size.tall),walk:0,g,foot:p.feet?ride.feetOut?.(k,tr,t):undefined,
+  poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:ride.along(noise(p.id,31),size.tall),walk:0,g,foot:p.feet||p.step?ride.feetOut?.(k,tr,t,p,seat):undefined,
    look:drop?0:e.look,nod:down,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    // Feet swing out from what is under the knees, never back into it.
    swing:harness.bend>1?0:riding?.03+.03*Math.sin(t*2.6+k):noise(p.id,20)<.35?.04+.04*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.02})
@@ -286,7 +293,7 @@ export function castFor(ride,{world,cam,post,panel}){
   if(m.v>.2&&!a&&!hold&&!c.signal){
    const arms={...carrying?packArm(f,false):barIn?barArm(f):{}};
    if(out){const q=handrail(f,c.x,y,c.z,facing,.2);if(q&&!arms[q.k])arms[q.k]=q.arm}
-   f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{look:e.look*.7,lean:out&&Math.abs(c.y-(c.wasY??c.y))>.002?.06:0,arms});c.wasY=c.y
+   f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{look:e.look*.7,lean:(out&&Math.abs(c.y-(c.wasY??c.y))>.002?.06:0)+.85*(c.stoop||0),drop:.3*(c.stoop||0),nod:-.3*(c.stoop||0),arms});c.wasY=c.y
    if(barIn)carryBar(f)
    if(carrying)hangPack(f,i,false);return
   }
@@ -334,7 +341,7 @@ export function castFor(ride,{world,cam,post,panel}){
    o.hands={R:V(-.17+.12*Math.sin(w)*g,1.1+.1*Math.sin(w*.7+1),.42+.05*Math.cos(w)),L:V(.17,1.0+.03*Math.sin(w*.4),.34)};o.look=e.look*.2;crewPose(f,o,t);return
   }
   if(c.signal||o.down){afoot();o.look=e.look*.3;crewPose(f,o,t);return}
-  idlePose(f,t,id,{gesture:[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clasp'],['','']][Math.floor(noise(i,Math.floor(t/9))*6)],look:e.look*.4})
+  idlePose(f,t,id,{gesture:atEase(i,t),look:e.look*.4})
  }
 
  // A hand at the LOCKOUT switch or its holder: at, from lockout.js.
@@ -344,10 +351,15 @@ export function castFor(ride,{world,cam,post,panel}){
  const sock=V()
  function evacWork(s,f,c,i,t,a,carrying,id,trains){
   const e=s.evac,w0=s.packWork,size=f.height/1.75,Y=f.rest[6].y,u=a?a.t/a.len:0,in01=smooth(u/.16)*(1-smooth((u-.86)/.14)),job=a?.job
-  f.transitionTo('evac:'+(job||(carrying?'pack':'stand')),t,id,.35)
   const low=(d,x,y,z)=>({hand:V(d*x*size,y*size,z*size),fdir:V(-d*.25,-.75,.6),palm:V(-d*.85,-.2,-.45),elbow:V(d*.8,-.3,-.5),fingers:'grip'})
   if(lockJob[job])return void crewPose(f,lockHand(f,lockPoints.booth[lockJob[job]].at),t)
+  // A ride's own tools blend into their own poses.
   if(tools?.work({s,f,c,i,t,a,id,trains,by:i}))return
+  // idlePose without arms of its own changes over by itself.
+  if(job==='shut'&&a.seat==null&&!(f.mv.v>.12))return void idlePose(f,t,id,{gesture:['',''],lean:.1})
+  const by=e?.file.find(w=>!w.done&&Math.hypot(w.x-c.x,w.z-c.z)<1.5)
+  if(!by&&!job&&!carrying)return void idlePose(f,t,id,{gesture:atEase(i,t),look:gaze(t,id,{range:.5}).look})
+  f.transitionTo('evac:'+(job||(carrying?'pack':'stand')),t,id,.35)
   if(job==='strap'||job==='strapOff'){
    // Pumping the ratchet, or letting it off.
    const w=.5+.5*Math.sin(t*(job==='strap'?7:3));crouch(f,t,id,in01,{R:low(-1,.05,.3+.2*w*in01,.55),L:low(1,.14,.26,.56)});return
@@ -384,13 +396,12 @@ export function castFor(ride,{world,cam,post,panel}){
    const watch=gaze(t,id,{range:.35});idlePose(f,t,id,{arms,look:on?0:watch.look,nod:on?.34:.12,lean:.04});hangPack(f,i,true);return
   }
   // Beside the row: a hand out to whoever comes past, the other on the rail.
-  const by=e?.file.find(w=>!w.done&&Math.hypot(w.x-c.x,w.z-c.z)<1.5),arms={}
   if(by){
-   const h=Math.atan2(by.x-c.x,by.z-c.z),d=turn(f.root.rotation.y,h),k=d>=0?1:-1
+   const arms={},h=Math.atan2(by.x-c.x,by.z-c.z),d=turn(f.root.rotation.y,h),k=d>=0?1:-1
    arms[k>0?'L':'R']={hand:V(k*.33*size,Y-.27*size+.02*Math.sin(t*2),.36*size),fdir:V(k*.45,.12,.85),palm:V(-k*.25,.85,.1),elbow:V(k*.7,-.8,-.3),fingers:'open'}
    idlePose(f,t,id,{arms:{L:arms.L||{swing:.02,out:.02},R:arms.R||{swing:.02,out:.02}},look:Math.max(-1,Math.min(1,d)),nod:.12});return
   }
-  idlePose(f,t,id,{look:gaze(t,id,{range:.5}).look})
+  idlePose(f,t,id,{arms:{L:{swing:.02,out:.02},R:{swing:.02,out:.02}},look:gaze(t,id,{range:.5}).look})
  }
 
  // ---- The operator: hands on the desk, reaching for whatever is pressed.
@@ -400,7 +411,12 @@ export function castFor(ride,{world,cam,post,panel}){
   f.root.visible=!hidden;if(hidden){f.mv=null;return}
   dress(f,undefined,away(o.x,o.y,o.z))
   const m=motion(f,o.x,o.z,t,atDesk?ride.deskHeading??pi:o.heading,8)
-  f.root.position.set(o.x,o.y,o.z);f.root.rotation.y=m.h
+  // Close up to the panel, on a ride whose own spot is further back (deskStep).
+  const near=ride.deskStep?f.near=Math.max(0,Math.min(1,(f.near??0)+(atDesk&&m.v<.2?1:-1)*Math.min(.05,Math.abs(t-(f.nearT??t)))/.45)):0;f.nearT=t
+  const up=near*near*(3-2*near)*(ride.deskStep??0)
+  f.root.position.set(o.x+Math.sin(m.h)*up,o.y,o.z+Math.cos(m.h)*up);f.root.rotation.y=m.h
+  // On the stool at the panel, where a ride has one: every pose below from there.
+  const sat=ride.sitting?.(s)
   const carrying=s.packWork?.by==='op',barIn=!!ride.bar&&s.lever.by==='op'
   if(m.v>.2){f.transitionTo('walk',t,id,.3);gaitPose(f,m.d,m.v,{arms:carrying?packArm(f,false):barIn?barArm(f):{}});if(carrying)hangPack(f,'op',false);if(barIn)carryBar(f);return}
   if(barIn&&!atDesk){barWork(f,t,id,s);return}
@@ -408,12 +424,12 @@ export function castFor(ride,{world,cam,post,panel}){
   const lock=s.role!=='operator'&&s.lockout?.booth.work.op?.step
   if(lock)return void crewPose(f,lockHand(f,lockPoints.booth[lockSteps[lock].where].at),t)
   // Both hands up and clear of the panel, for somebody who crosses the track.
-  if(s.handsOff?.on&&atDesk){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:'handsup',signalT:t-s.handsOff.at,seat:-1,look:0},t)}
+  if(s.handsOff?.on&&atDesk){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:'handsup',signalT:t-s.handsOff.at,seat:-1,look:0,sit:sat},t)}
   // A sign from the booth to the platform: arms crossed, or a thumb up.
   const q=s.signShown
-  if(q){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:q.kind==='off'?'stop':'clear',signalT:t-q.at,seat:-1,look:0},t)}
+  if(q){f.transitionTo('sign',t,id,.2);return void crewPose(f,{signal:q.kind==='off'?'stop':'clear',signalT:t-q.at,seat:-1,look:0,sit:sat},t)}
   if(!atDesk){
-   if(carrying&&tools){f.transitionTo('pack',t,id,.35);if(!tools.work({s,f,c:o,i:'op',t,a:null,id,trains,by:'op'})){idlePose(f,t,id,{arms:packArm(f,true)});hangPack(f,'op',true)}}
+   if(carrying&&tools){if(!tools.work({s,f,c:o,i:'op',t,a:null,id,trains,by:'op'})){f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms:packArm(f,true)});hangPack(f,'op',true)}}
    else if(carrying){const arms=packArm(f,true);const q=s.packWork;if(q.plug!=null)arms.R=releaseArm(f,q.holding?1:0);f.transitionTo('pack',t,id,.35);idlePose(f,t,id,{arms,nod:q.holding?.34:.1});hangPack(f,'op',true)}
    else idlePose(f,t,id)
    return
@@ -423,16 +439,28 @@ export function castFor(ride,{world,cam,post,panel}){
   const talking=s.pa&&t-s.pa.at<Math.min(9,s.pa.text.length/16),mic=ride.deskMic
   const both=s.desk.dispatchL&&s.desk.dispatchR,last=s.touched&&t-s.touched.at<.9&&controls.find(q=>q.id===s.touched.id)
   const rest=k=>({hand:V(k*.26,1.0,.3),fdir:V(-k*.25,-.25,1),palm:V(0,-1,.05),elbow:V(k*.7,-.5,-.7),fingers:'relaxed'})
-  const reachTo=q=>{const p=spot(q),k=p.x>=0?1:-1;return {k,arm:{hand:p.add(V(k*.015,.085,-.11)),fdir:V(-k*.05,-.62,.78),palm:V(-k*.1,-.78,-.62),elbow:V(k*.75,-.6,-.5),forward:.12,fingers:{f:.5,t:.6,d:.3,th:.2,tt:.2,ad:.9}}}}
+  // The index finger goes down on it: the wrist as far off as the fingertip
+  // reaches (along the hand, out of the palm, toward the thumb's side).
+  const reachTo=q=>{const p=spot(q),k=p.x>=0?1:-1,fdir=V(-k*.05,-.74,.67).normalize(),palm=V(-k*.1,-.67,-.74).normalize();return {k,arm:{hand:p.addScaledVector(fdir,-.159).add(V(k*.032,0,0)),fdir,palm,elbow:V(k*.75,-.6,-.5),forward:.12,fingers:{f:.2,t:.3,d:.18,th:.45,tt:.5,ad:.3,point:1}}}}
   const arms={L:rest(1),R:rest(-1)}
-  if(both){for(const n of ['dispatchL','dispatchR']){const r=reachTo(controls.find(q=>q.id===n));arms[r.k>0?'L':'R']=r.arm}}
-  else if(last){const r=reachTo(last);arms[r.k>0?'L':'R']=r.arm}
-  else if(talking){const r=mic.clone();local(f,r);arms.L={hand:r.add(V(.02,.07,-.13)),fdir:V(0,-.55,.83),palm:V(-.1,-.8,-.6),elbow:V(.8,-.5,-.5),fingers:{f:.4,t:.4,d:.3,th:.2,tt:.2,ad:.9}}}
+  // How far they have to lean in for a hand to get there.
+  const leanTo=(least,...sides)=>{
+   let l=least
+   for(const n of sides){
+    const w=arms[n].hand,h=f.rest[0],sh=f.rest[n==='L'?6:13],up=sh.y-h.y,arm=(f.len['upperarm.'+n]+f.len['forearm.'+n])*.97,y0=h.y-(sat?.u>0?sat.u*Math.max(0,h.y-sat.top-.1*f.height/1.75):0),z0=-(sat?.u>0?sat.back*sat.u:0)
+    while(l<.8&&Math.hypot(w.x-sh.x-(n==='L'?.055:-.055),w.y-y0-up*Math.cos(l*.85),w.z-z0-up*Math.sin(l*.85))>arm)l+=.02
+   }
+   return l
+  }
+  let lean=.07
+  if(both){for(const n of ['dispatchL','dispatchR']){const r=reachTo(controls.find(q=>q.id===n));arms[r.k>0?'L':'R']=r.arm}lean=leanTo(.16,'L','R')}
+  else if(last){const r=reachTo(last),n=r.k>0?'L':'R';arms[n]=r.arm;lean=leanTo(.16,n)}
+  else if(talking){const r=mic.clone();local(f,r);arms.L={hand:r.add(V(.02,.07,-.13)),fdir:V(0,-.55,.83),palm:V(-.1,-.8,-.6),elbow:V(.8,-.5,-.5),fingers:{f:.4,t:.4,d:.3,th:.2,tt:.2,ad:.9}};lean=.16+.16*(sat?.u??0)}
   else if(noise(5,Math.floor(t/11))<.4)arms.L={swing:.02,out:.02}
   // Eyes: the platform to their left (or as the ride has it), the desk, the lift.
   const n=Math.floor(t/3.4),looks=ride.deskLooks??[1.05,.9,0,.25,1.1,-.45],look=last||both?0:looks[Math.floor(noise(8,n)*6)],prev=looks[Math.floor(noise(8,n-1)*6)],u=smooth((t/3.4-n)*3.4/.45)
   f.transitionTo('desk:'+(both?'both':last?last.id:talking?'mic':arms.L.hand?'rest':'one'),t,id,.22)
-  idlePose(f,t,id,{arms,look:last||both||talking?0:prev+(look-prev)*u,nod:last||both||look===0?.3:.03,lean:last||both||talking?.16:.07})
+  idlePose(f,t,id,{arms,look:last||both||talking?0:prev+(look-prev)*u,nod:(last||both||look===0?.3:.03)-(sat?.u??0)*.06,lean,sit:sat})
  }
 
  // ---- Maintenance in the electrical room, at a panel, and on a call.

@@ -30,7 +30,7 @@ export const way=(()=>{
  let a=0;q.forEach((p,i)=>{if(i)a+=Math.hypot(p.x-q[i-1].x,p.z-q[i-1].z);p.a=a})
  return q
 })()
-const box={x0:Math.min(...way.map(p=>p.x))-2.6,x1:Math.max(...way.map(p=>p.x))+2.6,z0:-2.6,z1:way.at(-1).z+1}
+const box={x0:Math.min(...way.map(p=>p.x))-5,x1:Math.max(...way.map(p=>p.x))+2.6,z0:-2.6,z1:way.at(-1).z+1}
 // The nearest place on it: {a,lat (to the right going up),y,w,s}.
 export function onWay(x,z){
  if(x<station.front||x<box.x0||x>box.x1||z<box.z0||z>box.z1)return null
@@ -39,7 +39,8 @@ export function onWay(x,z){
   const p=way[i-1],q=way[i],dx=q.x-p.x,dz=q.z-p.z,n=dx*dx+dz*dz,k=Math.max(0,Math.min(1,((x-p.x)*dx+(z-p.z)*dz)/n)),ex=x-p.x-dx*k,ez=z-p.z-dz*k,d=Math.hypot(ex,ez)
   if(d<bd-1e-9){bd=d;const l=Math.sqrt(n);best={a:p.a+k*(q.a-p.a),lat:(-ex*dz+ez*dx)/l,off:d,y:p.y+(q.y-p.y)*k,w:p.w+(q.w-p.w)*k,s:p.s==null||q.s==null?q.s??null:p.s+(q.s-p.s)*k}}
  }
- return best&&best.off<3?best:null
+ // Beside the lift as far out as the far girder: the platform between them.
+ return best&&best.off<(best.s==null?3:4.7)?best:null
 }
 export const wayAt=a=>{let i=1;while(i<way.length-1&&way[i].a<a)i++;const p=way[i-1],q=way[i],k=Math.max(0,Math.min(1,(a-p.a)/(q.a-p.a)));return {x:p.x+(q.x-p.x)*k,z:p.z+(q.z-p.z)*k,y:p.y+(q.y-p.y)*k}}
 // Treads are level: a foot stands on one or the next.

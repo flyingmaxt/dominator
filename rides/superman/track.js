@@ -140,6 +140,9 @@ export const ramp={y:P-floorDrop,front:[11.4,11.95,12.45],rear:[-9.1,-9.12,-9.9]
 // side under the rails' middle. They come up from the walkway's end in one
 // straight line while the rails still curve, and keep closer to the rails over
 // the top; the treads lie .13 above. (Scan, and the front-row video.)
+// The lift's drive stands over the spine at its foot, on a platform of its own:
+// where along the track, and how high its deck is.
+export const liftDrive={s:86.2,y:7.78}
 export const liftWalk={z0:-3,z1:-1.8,tread:.13,beam:[1.97,2.45]}
 const topKnots=[[140,-2.74],[145,-2.62],[148,-2.54],[151,-2.45],[155,-2.38],[161,-2.5]]
 const liftLine=(()=>{const {p,t,u}=frame(100);return {p:p.map((v,i)=>v-2.74*u[i]),u,t}})()

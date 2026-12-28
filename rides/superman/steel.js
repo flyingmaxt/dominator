@@ -26,12 +26,12 @@ export function steel(st){
   for(const [u,d] of [[.25,.1],[.5,.08],[.75,.1]]){const q=g.createLinearGradient((u-d)*w,0,(u+d)*w,0);for(const [k,c] of [[0,'rgba(120,30,34,0)'],[.25,'rgba(122,40,42,.9)'],[.5,'rgba(176,110,108,1)'],[.75,'rgba(122,40,42,.9)'],[1,'rgba(120,30,34,0)']])q.addColorStop(k,c);g.fillStyle=q;g.fillRect((u-d)*w,0,2*d*w,h)}
  })
  const railM=new T.MeshStandardMaterial({map:railTex,roughness:.3,metalness:.25})
- // The walkways' plates: red gone pink in the sun, worn through to gray along
- // the middle, a seam every 2.4 m. One tile is a sheet 1.2 m wide.
+ // The walkways' plates: red gone pink in the sun, grimy where people walk,
+ // a seam every 2.4 m. One tile is a sheet 1.2 m wide.
  const walkTex=canvasTex(512,1024,(g,w,h)=>{
-  g.fillStyle='#c8555c';g.fillRect(0,0,w,h)
+  g.fillStyle='#c25c5c';g.fillRect(0,0,w,h)
   for(let i=0;i<1500;i++){const v=rnd();g.fillStyle=v<.5?`rgba(150,52,58,${rnd()*.13})`:`rgba(232,150,150,${rnd()*.12})`;g.fillRect(rnd()*w,rnd()*h,2+rnd()*26,2+rnd()*50)}
-  for(let i=0;i<26;i++){const x=rnd()*w,y=rnd()*h,r=8+rnd()*rnd()*60;g.fillStyle=`rgba(158,150,144,${.25+rnd()*.5})`;for(let k=0;k<9;k++){g.beginPath();g.ellipse(x+(rnd()-.5)*r*1.6,y+(rnd()-.5)*r*2.2,r*(.15+rnd()*.35),r*(.1+rnd()*.3),rnd()*3,0,7);g.fill()}}
+  for(let i=0;i<26;i++){const x=rnd()*w,y=rnd()*h,r=8+rnd()*rnd()*60;g.fillStyle=`rgba(${rnd()<.6?'122,88,82':'104,96,84'},${.1+rnd()*.22})`;for(let k=0;k<9;k++){g.beginPath();g.ellipse(x+(rnd()-.5)*r*1.6,y+(rnd()-.5)*r*2.2,r*(.15+rnd()*.35),r*(.1+rnd()*.3),rnd()*3,0,7);g.fill()}}
   for(let i=0;i<60;i++){g.fillStyle=`rgba(120,24,34,${.15+rnd()*.25})`;g.beginPath();g.arc(rnd()*w,rnd()*h,2+rnd()*9,0,7);g.fill()}
   g.fillStyle='rgba(70,18,24,.8)';g.fillRect(0,0,w,3);g.fillRect(0,0,2.5,h)
  },true)

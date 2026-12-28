@@ -62,6 +62,10 @@ export const axle=V(0,h0[0],h0[1])                    // the harness turns about
 export const openTurn=.95
 export const turnOf=x=>(x.h-1)*openTurn-(x.pull||0)*.03
 
+// The two locks the release keys go into, one over the other in either end of
+// the plate over the lap: across, ahead of the pin, over the floor.
+export const lockAt={x:.228,pin:[.762,1.002],vest:[.77,.954]}
+
 const slab=(pts,depth,bevel=0)=>{const g=new T.ExtrudeGeometry(new T.Shape(pts.map(p=>new T.Vector2(...p))),{depth:depth-2*bevel,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:2});return g.translate(0,0,-depth/2+bevel)}
 const rod=(r,l,axis,x,y,z,n=14,r2=r)=>{const g=new T.CylinderGeometry(r2,r,l,n);if(axis==='x')g.rotateZ(-pi/2);if(axis==='z')g.rotateX(pi/2);return g.translate(x,y,z)}
 const box=(w,h,d,x,y,z)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
@@ -294,6 +298,7 @@ export function harnessKit(){
  for(const d of [-1,1]){const g=hl([d*lapHalf*.8,.816,.975]);k.add('hole',new T.SphereGeometry(.008,8,6),place(...g))}
  {const g=hl([0,.806,.985]);k.add('hole',chip(.012,.034,.012,.004,0,0,0),place(g[0],g[1],g[2],-.35))}
  for(const d of [-1,1])k.add('steel',rod(.019,.02,'y',0,0,0,14),place(...hl([d*.17,.735,1.06]),.5))
+ for(const d of [-1,1])for(const [l,y] of [lockAt.pin,lockAt.vest]){const g=hl([d*lockAt.x,l,y]);k.add('steel',rod(.013,.008,'x',...g,16));k.add('hole',chip(.009,.015,.004,.0015,0,0,0),place(...g))}
  return k
 }
 

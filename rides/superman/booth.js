@@ -5,11 +5,12 @@
 // narrower body) with the gray speaker box on a post of its own to the
 // operator's left; under the pane toward the track a counter with the phone,
 // the microphone and the keys; a monitor hung from the ceiling in the corner
-// between the two; across from it a shelf with the manual, a fan and a stool;
+// between the two; across from it a shelf with the manual and a fan; a stool
+// under the counter, which the operator pulls up to the panel (stool.js);
 // one light and its switch on the post at the way in. How Great Adventure's
 // booth is laid out inside is an estimate (REALISM.md). The shell is in
-// station.js, the LOCKOUT switch in lockgear.js, the crank and its keys in
-// crankgear.js.
+// station.js, the LOCKOUT switch in lockgear.js, the release keys in
+// relkeys.js.
 //
 // Everything stands in a group turned to face the way the operator does: x to
 // their left (the world's z), y up, z ahead of them (against the world's x).
@@ -19,6 +20,7 @@ import {P,RAIL,at} from './track.js'
 import {station} from './platform.js'
 import {glass} from './station.js'
 import {sheet,audioBox,midX} from './desk.js'
+import {stool,stoolAt} from './stool.js'
 import {boothDesk} from '../iron-menace/boothdesk.js'
 
 const pi=Math.PI,V=(...a)=>new T.Vector3(...a)
@@ -89,13 +91,23 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
  }
  // In the world's axes: view.js takes it down to the electrical room.
  const lamp=new T.PointLight(0xfff3e2,1,5,1.5);lamp.position.set(-(z0+z1)/2,ceil-.14,(x0+x1)/2);world.add(lamp)
+ // ---- The stool: a round pad on four legs with a ring for the feet. Its own
+ // middle is the pad's.
+ const seat=new T.Group(),seatHit={kind:'stool',label:''};g.add(seat)
+ {
+  const pad=M(0x25282b,.8,0,null),chrome=M(0xb9bdc1,.25,.9,null),y=-stool.top,r=stool.r
+  const s=new T.Shape([[0,-.05],[r-.012,-.05],[r,-.038],[r,-.014],[r-.02,0],[0,.004]].map(p=>new T.Vector2(...p))),o=new T.Mesh(new T.LatheGeometry(s.getPoints(),36),pad);o.castShadow=o.receiveShadow=true;seat.add(o)
+  const rim=new T.Mesh(new T.TorusGeometry(r-.004,.006,8,40).rotateX(pi/2),chrome);rim.position.y=-.046;seat.add(rim)
+  const foot=new T.Mesh(new T.TorusGeometry(.148,.009,8,36).rotateX(pi/2),chrome);foot.position.y=y+.25;foot.castShadow=true;seat.add(foot)
+  for(let i=0;i<4;i++){const a=pi/4+i*pi/2,c=Math.cos(a),q=Math.sin(a);beam(seat,chrome,[c*.1,-.05,q*.1],[c*.178,y+.012,q*.178],.021,.021,{round:true});B(seat,0x17191b,c*.178,y+.008,q*.178,.03,.016,.03)}
+ }
  // ---- The counter under the pane toward the track: built along x like the
  // other ride's and turned to face it (x there runs toward the desk).
  const turned=new T.Group();turned.rotation.y=-pi/2;g.add(turned)
  const half=counter.z1-.44,run=(a,c)=>({x0:a,x1:c,z0:-counter.x1,z1:-counter.x0})
  const eye={x:con.x,y:P+1.62,z:con.z},hung={x:x1-.42,y:ceil-.21,z:z1-.38},dx=eye.x-hung.x,dz=eye.z-hung.z
  turned.userData.consoleTop=top
- const cctv=boothDesk({g:turned,world,scene,renderer,B,M,canvasTex,booth:b,sky,cam,more:[{g:light.plate,hit:light.hit,r:.09,up:0}],
+ const cctv=boothDesk({g:turned,world,scene,renderer,B,M,canvasTex,booth:b,sky,cam,more:[{g:light.plate,hit:light.hit,r:.09,up:0},{g:seat,hit:seatHit,r:.16,up:0}],
   place:{P,name:'Superman',cams,keys,wall:true,station:{console:{x:con.z,z:-con.x},desks:{left:run(counter.z0,half),right:run(half,counter.z1)}},
    hang:{x:hung.z,y:hung.y,z:-hung.x,turn:Math.atan2(dx,dz)+pi/2,tilt:Math.atan2(hung.y-eye.y,Math.hypot(dx,dz)),ceil}}})
  // ---- The shelf across from it, on brackets: the binder with the ride's manual,
@@ -114,13 +126,6 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
   for(let i=0;i<14;i++){const a=i*2*pi/14,c=Math.cos(a),q=Math.sin(a);beam(head,wire,[c*.012,q*.012,.034],[c*.1,q*.1,.02],.0018,.0018,{shadow:false});beam(head,wire,[c*.1,q*.1,.02],[c*.1,q*.1,-.012],.0018,.0018,{shadow:false})}
   const blades=light.blades=new T.Group();head.add(blades);for(let i=0;i<4;i++){const o=new T.Mesh(new T.CircleGeometry(.05,18),new T.MeshStandardMaterial({color:0x55595c,roughness:.4,metalness:.4,side:T.DoubleSide}));o.scale.y=.62;const k=new T.Group();k.rotation.z=i*pi/2;o.position.x=.044;o.rotation.x=.5;k.add(o);blades.add(k)}
  }
- // A round stool, pushed right under the shelf.
- {
-  const x=(shelf.x0+shelf.x1)/2+.02,z=shelf.z0+.42,pad=M(0x25282b,.8,0,null),chrome=M(0xb9bdc1,.25,.9,null)
-  const o=new T.Mesh(new T.CylinderGeometry(.165,.16,.06,32),pad);o.position.set(x,P+.62,z);o.castShadow=true;g.add(o)
-  const foot=new T.Mesh(new T.TorusGeometry(.13,.009,8,32).rotateX(pi/2),chrome);foot.position.set(x,P+.25,z);g.add(foot)
-  for(let i=0;i<4;i++){const a=pi/4+i*pi/2,c=Math.cos(a),q=Math.sin(a);beam(g,chrome,[x+c*.1,P+.595,z+q*.1],[x+c*.155,P+.01,z+q*.155],.02,.02,{round:true})}
- }
  // ---- The sky's light reaches everything alike; under this roof only part of
  // it does.
  const lit=new Map(),px=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);px.needsUpdate=true
@@ -135,6 +140,7 @@ export function makeBooth({S,world,scene,renderer,panel,sky,cam}){
   for(const m of lit.values())m.aoMapIntensity=.9-.42*day
   lamp.intensity=on?1.2:0;light.glow.emissiveIntensity=on?1:0;light.lever.rotation.z=on?.5:-.5
   light.hit.label='Light switch · '+(on?'turn the light off':'turn the light on')
+  {const q=stoolAt(s);seat.position.set(q.z,P+stool.top,-q.x);seat.rotation.y=.3+1.1*(s.op.sit??0);seatHit.label=s.op.sits?'Stool · stand up':'Stool · sit down at the panel'}
   light.blades.rotation.z=(s.time*31)%(2*pi)
  }
  return {g,top,cctv,light,lamp,lightAt:V(-light.at.z,light.at.y,light.at.x),update}

@@ -1,6 +1,6 @@
 // Superman in three.js: puts the ride together from trackwork.js (track,
 // brakes, lift, supports), station.js, booth.js, panel.js, boxes.js,
-// fieldpanels.js, train.js, grounds.js, crankgear.js and cast.js, and has the
+// fieldpanels.js, train.js, grounds.js, relkeys.js, lupworks.js and cast.js, and has the
 // cameras, the light and what the pointer can touch. What each part is built
 // from stands in its own file.
 import * as T from 'three'
@@ -18,13 +18,15 @@ import {points as lockPoints,hung} from './lockout.js'
 import {at,frame,wrap,ground,P,RAIL,CARS,SEATS,seatZ,rowX,carS,speeds,crestS,sAt} from './track.js'
 import {fieldSpots,liftPlace,footAt,stairFoot,topS} from './footway.js'
 import {station,crewSeats} from './platform.js'
+import {stool,seatedBy} from './stool.js'
 import {trackwork} from './trackwork.js'
 import {buildStation} from './station.js'
 import {makeBooth} from './booth.js'
 import {makePanel} from './panel.js'
 import {makeBoxes,buttonAt} from './boxes.js'
 import {makeFieldPanels} from './fieldpanels.js'
-import {makeCrankGear} from './crankgear.js'
+import {makeKeys} from './relkeys.js'
+import {makeLup} from './lupworks.js'
 import {grounds} from './grounds.js'
 import {makeTrains} from './train.js'
 import {seatMatrix} from './seat.js'
@@ -74,7 +76,7 @@ export function view(canvas){
  // The crew in the operators' video: royal blue polos, khaki shorts.
  setUniform('crew',{shirt:[28,62,150],tag:[236,238,240]})
  const cast=makeCast({world,cam,post:lod,panel,cabinet:id=>cabs.handle(id),deskMic:cctv.micTop})
- const gear=makeCrankGear({world,M,cam,canvasTex})
+ const gear=makeKeys({world,M,cam,canvasTex}),lupW=makeLup({world,M,canvasTex,S:tw.S,rail:tw.innerRail})
  const locks=makeLockGear({world,M,canvasTex,lock:{points:{booth:lockPoints.booth},hung,room}})
  // What the guests put down on the exit platform: bags, shoes, phones.
  const bagM=[0x283a5a,0x5a2830,0x2f4a2a,0x4a3a28,0x222222].map(c=>M(c,.8,.05,null)),phoneM=M(0x141517,.25,.4,null),shoeM=[0xe6e4df,0x24262a,0x8c6a4a,0x34507c].map(c=>M(c,.75,.02,null))
@@ -99,6 +101,9 @@ export function view(canvas){
   const ratio=post.scale()*Math.min(1.75,devicePixelRatio,Math.sqrt(1700000/(w*h)))
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h;cam.updateProjectionMatrix()
  }
+ // How far the player bows under the seats on the platform, easing.
+ let bowed=0
+ const bow=(s,me)=>{const to=s.evac&&s.stoopAt?s.stoopAt(me):0;bowed+=(to-bowed)*.12;return Math.max(to>.98?.8*bowed:0,bowed)}
  const tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
  // A car's origin is the middle of the rails, its y toward the spine; it runs
  // on two axles close together, so its own frame of the track will do.
@@ -124,9 +129,9 @@ export function view(canvas){
   if(mode==='booth'){
    // The operator's own eyes, at the desk or out on foot.
    const o=s.op,d=station.console,off=smooth((Math.hypot(o.x-d.x,Math.max(0,Math.abs(o.z-d.z)-.3))-.15)/1.5)
-   aim(V(o.x+.1*(1-off),o.y+1.66,o.z),d.face+.2,-.4+.32*off,78)
+   const sat=seatedBy(s);aim(V(o.x+.1*(1-off)+sat*.06,o.y+1.66-stool.low*sat,o.z),d.face+.2,-.4+.32*off,78)
   }else if(mode==='platform'){
-   const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64-.68*smooth(me.down??0),me.z),me.side?0:pi,-.2,74)
+   const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64-.68*Math.max(smooth(me.down??0),bow(s,me)),me.z),me.side?0:pi,-.2,74)
   }else if(mode==='station')aim(V(station.rear+.7,P+2.1,-5.1),pi/2-.6,-.15,74)
   else if(mode==='lift'){const q=liftPlace(stairFoot-3,-6.2);aim(V(q.x,Math.max(ground(q.x,q.z),0)+5.6,q.z),liftHeading-.14,.24,70)}
   else if(mode==='top'){const q=liftPlace(crestS-9,-2.3);aim(V(q.x,footAt(q.x,q.z)+1.75,q.z),liftHeading-.12,-.06,72)}
@@ -205,7 +210,7 @@ export function view(canvas){
   }
   {
    const e=pack??s.evac,by=pack?.by,mine=by==='op'?mode==='booth':by!=null&&by===s.playerCrew&&mode==='platform'
-   gear.update(s,{cars:e&&trains[e.train],pack:cast.pack,mine,t})
+   gear.update(s,{pack:cast.pack,mine});lupW.update(s)
   }
   {
    const n={};let i=0

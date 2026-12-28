@@ -33,7 +33,7 @@ export const lockSteps=stepsFor('E STOP LOCKOUT')
 export const lockOffTime=5.6     // about what taking it all off again takes
 const pace=1.3
 // Where maintenance has to be on or beside the track for a repair.
-export const outside=new Set(['lift','top','brakes','transfer','floor','sam'])
+export const outside=new Set(['lift','drive','top','brakes','transfer','floor','sam'])
 const moving=new Set(['depart','entry','lift','course','sv','turn','sf','advance','shunt'])
 
 export function installLockout(s){

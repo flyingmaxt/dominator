@@ -53,9 +53,7 @@ function carrier(k,x0){
 // between the rails above and the shell, which in flight lies level some 8 cm
 // under the pins.
 const at=new T.Matrix4().makeTranslation(pin.x,pin.y,0),strutZ=1.2
-// Where the hand crank takes hold: at the back of the rear cross beam.
-const gearX=-1.02
-export const socketAt=side=>V(pin.x+gearX-.105,pin.y+.24,side*.5)
+const gearX=-1.02      // the gears at the back of the rear cross beam
 function chassis(k,lead,last){
  const L=kit(),C=kit()
  // The side plate with the car's number: it carries the pin and reaches down
@@ -74,7 +72,7 @@ function chassis(k,lead,last){
  C.add('silver',chip(.125,.165,2*strutZ-.06,.01,0,.018,0));C.add('carrier',rod(.055,1.62,'z',-.5,.05,0,20));C.add('silver',chip(.11,.13,2*pinZ-.16,.01,gearX+.045,.24,0))
  for(const z of [-.98,.98])C.add('silver',box(.94,.07,.05,-.5,.075,z))
  // Behind it the small gears that draw the chassis pins by hand, with the
- // hexagon the crank goes over (socketAt).
+ // hexagon for maintenance's crank (the operators' video of the sister ride).
  for(const s of [-1,1]){C.add('zinc',chip(.09,.15,.16,.012,gearX-.045,.24,s*.5));C.add('steel',rod(.042,.03,'x',gearX-.095,.24,s*.5,22));C.add('hole',rod(.032,.004,'x',gearX-.111,.24,s*.5,6));for(const y of [.185,.295])for(const z of [.44,.56])C.add('bolt',rod(.01,.01,'x',gearX-.093,y,s*z,6))}
  // The beam along to the car behind and its joint, on it the fin that brakes
  // and drive tires close on.

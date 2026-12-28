@@ -11,9 +11,10 @@ const {newShift}=await import('./rides/superman/shift.js')
 const {station,crewSeats}=await import('./rides/superman/platform.js')
 const {onBlock}=await import('./rides/superman/sim.js')
 const {firstNotch,rowLimit}=await import('./rides/superman/guests.js')
-const {areas}=await import('./rides/superman/walk.js')
+const {areas,footing}=await import('./rides/superman/walk.js'),{kit}=await import('./rides/superman/evac.js'),{points:lockPoints}=await import('./rides/superman/lockout.js')
 const {lamps}=await import('./rides/superman/desk.js')
 const F=await import('./rides/superman/footway.js')
+const U=await import('./rides/superman/lup.js')
 const {CARS,SEATS,P}=T
 const dt=.05,calm={faultRate:0,issueRate:0,seed:5},part=+process.argv[2]||0
 const blocks=[],block=(n,name,f)=>blocks.push([n,name,f])
@@ -140,14 +141,19 @@ const evacuate=(major,phase)=>{
  const s=newShift({role:'staff',hour:12,...calm});assert(run(s,900,s=>s.dispatches>1));s.nextMajor=null
  assert(run(s,900,s=>s.trains.some(t=>t.phase===phase&&t.seats.some(x=>x.p)&&(phase!=='lift'||t.s>118&&t.s<128))),'a loaded train there')
  const t=s.trains.find(t=>t.phase===phase),n=t.seats.filter(x=>x.p).length;assert(s.breakdown(major),major)
- const order=[];let sizes=0,low=0
+ const order=[],tilt=t.tilt;let sizes=0,low=0,moved=0
  assert(run(s,1500,s=>{const e=s.evac;if(!e)return s.evacLog.length>0&&s.dispatches>4;if(e.open!=null&&order.at(-1)!==e.open)order.push(e.open)
   // One row at a time, the others hang where they are; nobody walks on air.
   if(e.open!=null)assert(e.rows.filter(r=>r==='open').length===1)
   for(const w of e.file)if(!w.done&&w.walkway){const y=F.footAt(w.x,w.z);if(!(Math.abs(w.y-y)<.05))low++;sizes++}
-  for(const c of s.crews)if(c.y!=null&&c.action?.job!=='shut'&&Math.abs(c.y-F.footAt(c.x,c.z))>2.2)low++
+  // The crew stand on the platform's deck or the stairs. The seats stay as they
+  // fly, nobody's harness opens before their feet are down on the step, and the
+  // step is under that row and no other.
+  if(e.site==='lift')for(const c of s.crews)if(c.y!=null&&c.y>P+.5&&Math.abs(c.y-U.floorBy(s.lup.s,c.x,c.z))>.05)low++
+  const u=s.trains[e.train];assert(!phase||u.tilt===tilt&&u.tilt>.98,'the seats stay up: '+u.tilt);u.seats.forEach((x,k)=>{if(x.p&&x.h<.6){assert(x.p.legs>=1&&x.flap<.4,'feet first '+k);assert.equal(e.board,Math.floor(k/4))}})
+  if(s.lup.v||s.cart.v){moved++;assert(e.open==null&&e.board==null&&!e.file.some(w=>!w.done&&!w.walkway),'the platform moves with somebody getting off')}
  }),'evacuated and running again: '+JSON.stringify(s.evacList?.filter(q=>!q.done)))
- assert.deepEqual(order,[...order].sort((a,b)=>b-a),'from the back to the front '+order);assert.equal(low,0);assert(sizes>200)
+ assert.deepEqual(order,[...order].sort((a,b)=>b-a),'from the back to the front '+order);assert.equal(low,0);assert(sizes>200&&moved>200);assert(s.carrierHome,'the platform is back')
  const l=s.evacLog[0];assert.equal(l.n,n);assert(l.seconds>150&&l.seconds<900,'took '+l.seconds)
  assert.equal(s.conduct.length,0,s.conduct.map(c=>c.kind+c.detail).join());assert.equal(s.trains.filter(t=>t.phase==='storage').length,0)
  return s
@@ -167,6 +173,33 @@ block(2,'the box at the foot of the lift: its E-stop always, the jog buttons onl
 })
 block(2,'evacuation from the lift',()=>{evacuate('gearbox','lift')})
 block(3,'evacuation from the safety brake',()=>{evacuate('clampAir','sf')})
+// The player as attendant does the keys' part by hand: their own padlock, the
+// keys, every row, the keys back. They only go where they can stand.
+const byHand=(practice,part)=>block(part,'evacuation by hand, the player with the two keys: '+practice,()=>{
+ const s=newShift({role:'staff',hour:12,...calm,practice}),n=0,c=s.crews[n],did=[];let e=null
+ const go=(q,why)=>{let h=null;for(let d=0;d<.4&&h==null;d+=.05)for(let a=0;a<6.3&&h==null;a+=.52){Object.assign(c,{x:q.x+d*Math.cos(a),z:q.z+d*Math.sin(a),y:q.y??P,path:[]});h=footing(s,c.x,c.z,c.y,{who:n})}
+  assert(h!=null&&Math.abs(h-c.y)<.35,'can stand at '+why+' '+[c.x,c.z,c.y].map(q=>q.toFixed(2))+' floor '+h)}
+ assert(run(s,2600,s=>{
+  if(!s.evac)return !!e
+  if(!e){s.role='attendant';s.playerCrew=n;Object.assign(c,{player:true,path:[],action:null})}
+  e=s.evac;if(c.action)return
+  const near=s.packNear(n),lock=s.lockOffer(n),r=s.evacRow
+  if(e.holding&&!near?.hold)s.packUse(n,false)
+  if(near&&(near.id==='hang'||s.lockedOut(n)||!s.keyOut)){if(!near.hold||!e.holding){if(!s.packUse(n)&&did.at(-1)!==near.id+(near.r??''))did.push(near.id+(near.r??''))}return}
+  if(s.keyOut&&e.ok&&(e.clear?s.lockBusy('booth',n):!s.lockedOut(n)&&s.lockedOut('op','booth'))){if(lock)s.lockDo(lock.at,lock.step,n);else go({...lockPoints.booth.switch.spot},'the LOCKOUT switch');return}
+  if(!s.lockedOut(n)||s.carrier.v)return
+  if(!e.pack){if(r!=null&&!e.sent)go({...kit.spot},'the hooks');return}
+  if(e.pack.by!==n)return
+  if(r==null){if(e.out>=e.n)go({...kit.spot},'the hooks');return}
+  if(e.board!==r)return
+  const q=e.rows[r],at=q==='on'?'behind':q==='off'?'shut':q==='open'?'hold':'keys'
+  if(q==='off'&&e.closed[r])return
+  go(s.evacSpot(at,at==='behind'||at==='shut'?e.site==='lift'?-.33:.33:undefined),at+' row '+(r+1))
+ }),'to its end; '+JSON.stringify([did.slice(-4),e?.rows,e?.board,s.evacList?.filter(q=>!q.done).map(q=>q.id)]))
+ assert.deepEqual(did,['take',...[7,6,5,4,3,2,1,0].filter(r=>did.includes('pins'+r)).flatMap(r=>['flaps','pins','vests','shut'].map(k=>k+r)),'hang'])
+ assert.equal(e.out,e.n,'everybody off');assert(run(s,900,s=>s.dispatches>0),'running again')
+})
+byHand('lift',2);byHand('brakes',4)
 block(4,'the station first: riders already checked have their feet held again, and the desk says so',()=>{
  const s=newShift({role:'operator',practice:'brakes',hour:12,seed:5}),st=s.stationTrain
  assert(run(s,300,s=>{if(s.alarms.length)assert(s.press('ack'),last(s));return s.activeFaults.some(f=>f.verdict)&&s.phone('evac')}),'approved: '+s.phoneList.map(q=>q.id));assert(s.evac)
@@ -272,6 +305,16 @@ block(3,'across the track by hand signal: the crew and the player, and nobody wi
  // The player at the panel: an attendant asks; whatever is pressed brings the hands back.
  const o=newShift({role:'operator',hour:12,...calm});assert(run(o,20,s=>s.stands));o.passage={by:1,r:2,x:gapX[2],side:0,phase:'walk',at:o.time};o.walk(o.crews[1],gapX[2],-1.55,0)
  assert(run(o,20,s=>s.passage?.phase==='ask'));run(o,3);assert.equal(o.passage.phase,'ask','waits for the hands');assert(o.showHands());assert(run(o,6,s=>s.passage?.phase==='go'));o.press('ack');assert(!o.handsOff.on);assert(o.conduct.some(q=>/Hands back/.test(q.text)),'noted')
+})
+block(1,'the stool: down only at the panel, up for whatever has to be done on foot, and a dispatch sitting down',()=>{
+ const s=parked();s.op.x+=1;assert(s.sitDown(),'not from across the booth');s.op.x-=1
+ assert.equal(s.sitDown(),null);run(s,1.2);assert.equal(s.op.sit,1);send(s);assert(run(s,30,s=>s.stationTrain?.phase==='depart'||!s.stationTrain),'dispatched from the stool')
+ s.op.z+=.5;run(s,1.2);assert.equal(s.op.sit,0,'walking away gets them up')
+ // The simulated one sits for a while in between, and is up for a breakdown.
+ const q=newShift({role:'staff',hour:14,crowd:.6,...calm});assert(run(q,900,q=>q.op.sit===1),'sits down');const n=q.dispatches
+ assert(run(q,900,q=>!q.op.sits),'and gets up again');assert(q.dispatches>n,'having worked from there')
+ assert(run(q,900,q=>q.op.sit===1));assert(run(q,300,q=>q.trains.some(t=>t.phase==='lift'&&t.s>100)))
+ q.nextMajor=null;assert(q.breakdown('gearbox'));assert(run(q,900,q=>{assert(!q.op.path?.length||!q.op.sit,'never walks off sitting');return !!q.evac&&q.op.out}),'out on foot')
 })
 block(4,'every breakdown is put right again',()=>{
  for(const kind of ['air','lift','liftComm','chain','hold','comm','floor','queueGate','sam','samProx','block','clamp','tire','pin','prox','flapProx','chassisProx','estopChain','power','floorDrive','motorTemp','oiler','cabinet','stuck','contact','wheel','leak','loose']){

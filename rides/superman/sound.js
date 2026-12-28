@@ -13,7 +13,7 @@
 // queue gates, the harnesses and foot flaps, hands on a harness, the transfer
 // track and the electrical room.
 import {toSpeakers} from '../../engine/limiter.js'
-import {at,carS,marks,zones,joints,speeds,P,RAIL,crestS,CARS} from './track.js'
+import {at,carS,frame,marks,zones,joints,speeds,P,RAIL,crestS,CARS} from './track.js'
 import {station} from './platform.js'
 import {room as plant} from './power.js'
 import {points as lockPoints} from './lockout.js'
@@ -36,7 +36,7 @@ const looped={room:.8,lift:.6,liftBelow:.8,roar:.8,tires:.5}
 export function soundscape(){
  let ctx,master,noise,sim,cam,volume=.7
  const loops={},buffers={},playing=new Set()
- let hum=null,motor=null,fan=null,idle=null,sam=null,thumpAt=0,braked=null,rolled=null
+ let hum=null,rack=null,motor=null,fan=null,idle=null,sam=null,thumpAt=0,braked=null,rolled=null
  let samWas=null,samAt=0,samV=0
  const once=new Map(),passing=new Map()
  function start(){
@@ -56,6 +56,8 @@ export function soundscape(){
   // The transfer track's drive: a low motor hum.
   const osc=ctx.createOscillator(),f=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.value=62;f.type='lowpass';f.frequency.value=420
   hum=out();osc.connect(f).connect(hum.g);osc.start()
+   // The evacuation platform's motor and its pinion in the rack.
+   {const o=ctx.createOscillator(),w=ctx.createOscillator(),q=ctx.createBiquadFilter(),g=ctx.createGain();o.type='sawtooth';o.frequency.value=47;w.type='square';w.frequency.value=19;g.gain.value=.35;q.type='lowpass';q.frequency.value=520;rack=out();o.connect(q);w.connect(g).connect(q);q.connect(rack.g);o.start();w.start()}
   // The drive that swings the seats, under the train: a geared motor, its pitch
   // and loudness with its speed.
   {const o=ctx.createOscillator(),w=ctx.createOscillator(),q=ctx.createBiquadFilter(),g=ctx.createGain();o.type='sawtooth';w.type='triangle';q.type='lowpass';q.frequency.value=900;g.gain.value=.22
@@ -174,6 +176,8 @@ export function soundscape(){
    // One tooth of a harness's ratchet.
    if(e==='click'&&teeth++<5){const v=near(deck,6);burst({freq:2100+Math.random()*700,q:5,dur:.018,vol:.24*v,at:Math.random()*.03});burst({freq:850,q:2,dur:.025,vol:.12*v})}
    // Somebody pulls on a harness.
+   // The stool's feet over the floor in two goes, then the pad under weight.
+   if(e==='stool'){const v=near({x:station.console.x,y:P+.2,z:station.console.z},5);for(const [at,f,l] of [[0,520,.17],[.24,430,.12]]){burst({freq:f,q:2.2,dur:l,vol:.3*v,at});burst({freq:f*3.1,q:5,dur:l*.8,vol:.07*v,at:at+.01})}burst({freq:240,q:1.2,dur:.12,vol:.2*v,at:.62})}
    if(e==='lightSwitch'){const v=near({x:lightSpot.x,y:P+1.3,z:lightSpot.z},4);burst({freq:2700,q:3,dur:.018,vol:.4*v});burst({freq:1300,q:2,dur:.03,vol:.3*v,at:.012})}
    if(e==='tug'){const v=near(deck,5);burst({freq:340,q:.7,dur:.12,attack:.02,vol:.22*v});burst({freq:300,q:.7,dur:.12,attack:.02,vol:.16*v,at:.24})}
    if(e==='deny')tone({freq:330,dur:.35,vol:.16*near(desk,4),type:'square'})
@@ -195,13 +199,14 @@ export function soundscape(){
    if(e==='pa'){const v=Math.max(near(speaker,16),near(desk,5));[[659,0],[523,.28]].forEach(([f,at])=>{tone({freq:f,dur:1.1,vol:.2*v,at});tone({freq:f*2.01,dur:.7,vol:.05*v,at})})}
    // The phone: somebody else speaks.
    if(e==='radio'&&s.radio[0]?.from!=='Booth'){const v=near(desk,3);for(const at of [0,.09,.18,.27])tone({freq:at%.18?1180:940,dur:.08,vol:.1*v,type:'triangle',at})}
-   // An evacuation: the crank and the keys off their hooks, a key turned.
+   // An evacuation: the keys off their hooks, a key turned; the step set up or
+   // the platform stopping.
    if(e==='packTake'||e==='relKey'){
     const by=s.evac?.pack?.by??s.rescue?.pack?.by,w=by==='op'?s.op:s.crews[by],v=w?near({x:w.x,y:(w.y??P)+1,z:w.z},5):.4*near(desk,5)
     if(e==='packTake'){burst({freq:2600,q:4,dur:.06,vol:.2*v});tone({freq:1480,dur:.18,vol:.05*v,at:.02});burst({freq:700,q:1.3,dur:.08,vol:.3*v,at:.08})}
     else{burst({freq:3200,q:4,dur:.02,vol:.3*v});burst({freq:1200,q:2,dur:.05,vol:.35*v,at:.18});tone({freq:160,dur:.08,vol:.2*v,type:'triangle',at:.2})}
    }
-   if(e==='strap'&&s.evac){const c=s.crews[s.evac.b],v=c?near({x:c.x,y:c.y??P,z:c.z},7):0;for(let i=0;i<7;i++)burst({freq:2300-i*60,q:5,dur:.03,vol:.3*v,at:i*.075+(i>3?.18:0)})}
+   if(e==='stepUp'&&s.evac){const c=s.crews[s.evac.b],v=c?near({x:c.x,y:c.y??P,z:c.z},7):0;tone({freq:95,dur:.16,vol:.3*v,type:'triangle'});for(let i=0;i<4;i++)burst({freq:1500-i*180,q:3,dur:.045,vol:.32*v,at:i*.09})}
    // The small panels beside the lift, the brakes and on the transfer track:
    // whichever of them the camera is at.
    if(e==='panelButton'){const v=Math.max(...Object.keys(fieldSpots).map(k=>near(boxAt(k),3)));burst({freq:2400,q:3,dur:.03,vol:.3*v});burst({freq:1500,q:3,dur:.03,vol:.2*v,at:.05})}
@@ -262,6 +267,7 @@ export function soundscape(){
     if(s.time!==samAt){samV+=(v-samV)*.2;samWas=m;samAt=s.time}
     ease(sam.g.gain,.2*samV*near(below,11),.07);ease(sam.o.frequency,48+62*samV,.1);ease(sam.w.frequency,230+300*samV,.1);if(sam.p)ease(sam.p.pan,side(below),.1)}
    {const v=near(roomAt,3.2);ease(motor.g.gain,s.pumping?.5*v:0,.12);if(s.pumping&&v>.02&&(s.time>=thumpAt||thumpAt-s.time>1)){thumpAt=s.time+.085;tone({freq:88,dur:.05,vol:.3*v,type:'triangle'});burst({freq:900,q:.8,dur:.03,vol:.1*v})}ease(fan.g.gain,s.supply.ready.lift>0?.07*v:0,.3)}
+   {const v=s.lup?.v?s.lup:null,p=v&&frame(v.s).p,at=p&&{x:p[0],y:p[1]-3,z:p[2]};ease(rack.g.gain,at?.3*near(at,8):0,.12);if(at&&rack.p)ease(rack.p.pan,side(at),.1)}
    const tq2=tableAt(s);ease(hum.g.gain,s.table.moving?.16*near(tq2,10):0,.06)
    oneShots(s,events)
   }
