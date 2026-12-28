@@ -24,7 +24,7 @@ export function makeCast({world,cam,post,panel,micTop}){
  // By a part of the ride: on the platform where it lies in the station.
  const at=q=>{
   const side=q.side??1,x=q.x
-  if(Math.abs(x)<station.front&&q.s<sAt(station.front))return {x,z:side*(station.middle-.35),y:P,h:side>0?0:pi,low:true}
+  if(x>station.rear&&x<station.front&&q.s<sAt(station.front))return {x,z:side*(station.middle-.35),y:P,h:side>0?0:pi,low:true}
   return reach(beside(q.s,side,1.5))
  }
  const calls={

@@ -653,9 +653,10 @@ Synthesized: the seats' drive, the pins, the floor, gates, harnesses and flaps, 
 ### Measured
 
 - **Track**: 950 m along the rails (3,117 ft), top 456 ft over the ground. Every section is one smooth curve fitted to the scan: 4 cm rms on the launch, 8 on the hill, 12 on the pull-up.
-- **Tower, columns, storage tracks, both switches, station roof and platforms, bridges and the winch hall's outline**: from the scan. Platforms 1.76 m over the ground outside, bridges and booth floor 3.96 m.
+- **Tower, columns, storage tracks, both switches, station roof and platforms, bridges and the winch hall's outline**: from the scan. Platforms 1.76 m over the ground outside, the front bridge 4.03 m, the rear one 4.1 m, the landing before the booth 4.6 m; seven roof frames 4.36 m apart.
+- **Station, booth and the crew's panels**: from two photographs, one of the hall's inside (2008) and one of its front (2005). Both cameras are solved against the scan, so that what they show can be measured: columns, ties, beams, fences, lamps and signs; the three flights from the middle platform round to the front bridge; the booth, in the middle right under the front gable, 0.6 m above the bridge, its doorway, sill and lattice; and the crew's panel at the platform's edge between rows 1 and 2 of the train in front.
 - **Launch panel**: place, color and hardware of every control from the photographs.
-- **Trains**: outline and pitch off a photograph of a train going over the top, seats and restraints off four more, scaled by the seats' pitch.
+- **Trains**: outline and pitch off a photograph of a train going over the top, seats and restraints off four more. A car every 2.25 m, 13.1 m over all, headrests 1.5 m over the rails: from two photographs that agree, one of them the solved one of the hall.
 
 ### How it is operated
 
@@ -666,8 +667,8 @@ From operators' posts: a train loads and unloads in its own place, two of the cr
 - **Labels that cannot be read** in the photographs: the ends of the OPERATION and warm-up keys' labels, MANUAL MODE ENABLE, LAUNCH TRACK BRAKES, LAUNCH RESET, the boost key, button and level, RIDE STOP and the trolley's jog buttons. `guess` in `controls.js` marks them.
 - **What the buttons do beyond their labels**, block logic, interlocks, the block resets after a stop, warning lamps and all times that are not published.
 - **Launch speeds.** Scatter from launch to launch, what wind, cold and an empty train cost, how much boost adds, and how far a launch may fall short before the train comes back. Rollbacks are rare: with an ordinary day's faults about one in 200 to 250 launches, most of them after the winch has lost some pressure.
-- **Station.** That the panels stand on the middle platform and which of the two operators has one; how the boxes lean; DISPATCH on both panels of a side; what ADVANCE does; where the stairs stand; the queue's switchbacks; the rear gable, the roof from inside and the furniture.
-- **Booth.** That it stands between the front stairs and the left track, and how its walls, windows and door sit. What the photographs show round the panel (phone, microphone box, rack, list, crates) is there.
+- **Station.** That the other three crew panels stand to their trains as the one in the photograph does; which of the two operators has it; how the boxes lean; DISPATCH on both panels of a side; what ADVANCE does; where the fences open; the queue's switchbacks; the rear gable, bins, fans and speakers.
+- **Booth.** That the launch panel stands under the window right of the doorway: the player's photographs show the door's frame, the telephone and the panel side by side on one wall, and the front has its only doorway at the left of the window. In those photographs the corner at the right is nearer to the panel than here. The left and right windows.
 - **Crew.** Eight on the platforms and one at the launch. That the operator at the gates gives a thumb to the partner at the panel. The uniform.
 - **Winch hall.** The number of motors, where drum, accumulators, tank and doors stand, and the nitrogen tank.
 - **Track details.** The turquoise ladder track in the turn behind the station and in it, the columns of the return line close to the station, a strut at the foot of the pull-up, the chassis behind the trains' side panels, the teal train's nose.

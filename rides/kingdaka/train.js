@@ -12,11 +12,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {levelled} from '../../engine/lod.js'
 import {loft,chaikin,patch,crisp,facing} from '../../engine/shapes.js'
-import {CARS,carOffset} from './track.js'
+import {CARS,carOffset,rowIn} from './track.js'
 import {gauge,railR} from './steel.js'
 import {kit,kits,paintwork} from './paint.js'
 import {prep} from '../../engine/along.js'
-import {seatKit,restraintKit,seatMatrix,inward,hinge,strap,belt,floorY,rowIn} from './seat.js'
+import {seatKit,restraintKit,seatMatrix,inward,hinge,strap,belt,floorY} from './seat.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
@@ -65,7 +65,7 @@ const noseTex=(canvasTex,[panel,rim,body])=>canvasTex(1024,1024,(g,W,H)=>{
 const quad=(q,[x,y,w,h],[u0,u1,v0,v1]=[0,1,0,1])=>{const g=new T.BufferGeometry(),c=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([p,s])=>[(x+p*w)/1024,1-(y+h-s*h)/512]),i=[0,1,2,0,2,3];g.setAttribute('position',new T.Float32BufferAttribute(i.flatMap(k=>q[k]),3));g.setAttribute('uv',new T.Float32BufferAttribute(i.flatMap(k=>c[k]),2));g.computeVertexNormals();return g}
 
 // ---- The nose: sections across it, boxy at the seats, rounder forward.
-const nose={x0:.93,x1:2.2,top:.735,half:.665,bottom:.055}
+const nose={x0:.93,x1:2.45,top:.735,half:.665,bottom:.055}
 const noseAt=t=>({W:nose.half*(1+.06*Math.sin(pi*t*.8))*(1-t**7)**(1/2.6),H:nose.bottom+(nose.top-nose.bottom)*(1-.3*t**1.6)*(1-t**5.5)**(1/2.3),n:mix(5.5,3.6,t)})
 const noseP=(u,t,o=0)=>{const {W,H,n}=noseAt(t),a=pi*(1-u),c=Math.cos(a),s=Math.sin(a);return [mix(nose.x0,nose.x1,t)+o*t,nose.bottom+(H-nose.bottom)*Math.abs(s)**(2/n)+o*s,Math.sign(c)*Math.abs(c)**(2/n)*W+o*c]}
 function noseSkin(){
@@ -79,18 +79,18 @@ function noseKit(k){
  // Its rim toward the seats, its inside, the opening for the lamp, slots.
  const e=t=>Array.from({length:33},(_,i)=>noseP(i/32,t))
  k.add('iron',facing(patch((u,v)=>{const [x,y,z]=noseP(u,.02);return [x,mix(y,nose.bottom+.02,v),z*mix(1,.98,v)]},32,1),[-1,0,0]))
- const x=2.1,y=.18;k.add('hole',rod(.1,.16,'x',x,y,0,30,.094));k.add('lamp',rod(.07,.03,'x',x+.083,y,0,30,.066));k.add('iron',rod(.082,.02,'x',x+.076,y,0,30));for(let i=0;i<19;i++){const a=i*2.4,r=.0135*Math.sqrt(i);k.add('lamp',rod(.0075,.008,'x',x+.1,y+Math.sin(a)*r,Math.cos(a)*r,8))}
- for(const s of [-1,1])k.add('hole',box(.3,.14,.04,2.05,.11,s*.2))
- k.add('dark',box(1.1,.02,1.1,1.45,nose.bottom-.0,0));k.add('dark',box(.18,.02,.7,2.0,nose.bottom,0))
+ const x=2.35,y=.18;k.add('hole',rod(.1,.16,'x',x,y,0,30,.094));k.add('lamp',rod(.07,.03,'x',x+.083,y,0,30,.066));k.add('iron',rod(.082,.02,'x',x+.076,y,0,30));for(let i=0;i<19;i++){const a=i*2.4,r=.0135*Math.sqrt(i);k.add('lamp',rod(.0075,.008,'x',x+.1,y+Math.sin(a)*r,Math.cos(a)*r,8))}
+ for(const s of [-1,1])k.add('hole',box(.3,.14,.04,2.3,.11,s*.2))
+ k.add('dark',box(1.3,.02,1.1,1.58,nose.bottom-.0,0));k.add('dark',box(.18,.02,.7,2.25,nose.bottom,0))
 }
 // ---- The tail: a long lid behind the last seats, round at its end, open
 // below in the middle.
-const tail={x0:-.05,x1:-1.5,top:.675,half:.745,bottom:.13}
+const tail={x0:-.05,x1:-1.65,top:.675,half:.745,bottom:.13}
 function tailKit(k){
  const at=(u,t)=>{const x=mix(tail.x0,tail.x1,t),W=mix(inside-.01,tail.half,smooth((-.8-x)/.12))*(1-t**7)**(1/3),H=tail.bottom+(tail.top-tail.bottom)*(.985-.05*t)*(1-Math.max(0,(t-.35)/.65)**3)**(1/2.6),n=mix(7,3.4,smooth(t*1.2)),a=pi*u,c=Math.cos(a),s=Math.sin(a);return [x,tail.bottom+(H-tail.bottom)*Math.abs(s)**(2/n),Math.sign(c)*Math.abs(c)**(2/n)*W]}
  k.add('body',facing(patch((u,v)=>at(u,.999*(1-(1-v)**1.6)),40,26),null,[-.7,.1,0]))
- k.add('hole',box(.2,.24,.4,-1.4,.22,0));k.add('iron',box(.04,.17,.16,-1.49,.23,0));k.add('dark',box(1.2,.02,1.2,-.7,tail.bottom+.005,0))
- for(const s of [-1,1])for(let i=0;i<5;i++)k.add('bolt',rod(.011,.006,'y',-.6-i*.13,at(.5-s*.13,(.55+i*.13)/1.45)[1]+.002,s*.24,10))
+ k.add('hole',box(.2,.24,.4,-1.55,.22,0));k.add('iron',box(.04,.17,.16,-1.64,.23,0));k.add('dark',box(1.35,.02,1.2,-.77,tail.bottom+.005,0))
+ for(const s of [-1,1])for(let i=0;i<5;i++)k.add('bolt',rod(.011,.006,'y',-.6-i*.13,at(.5-s*.13,(.55+i*.13)/1.6)[1]+.002,s*.24,10))
  for(let i=0;i<7;i++)k.add('bolt',rod(.011,.006,'y',-.52,at(.5,.33)[1]+.002,-.54+i*.18,10))
 }
 // ---- Sides, floor and what carries them. last: the car with one row.

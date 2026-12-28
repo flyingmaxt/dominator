@@ -21,7 +21,7 @@ export function depth(pts,turn){
 function more(q,{pts}){
  let top=0,front=0
  for(let i=0;i<pts.length;i+=4){const x=Math.abs(pts[i]),y=pts[i+1],z=pts[i+2];if(x>.105&&x<.165&&z>.1&&z<.32&&y<1.62)top=Math.max(top,y-Math.max(0,z-.2)*.2);if(x<.13&&y>1.27&&y<1.42)front=Math.max(front,z)}
- q.up=clamp(top-(hinge.y+.058)+.014,-.16,.14);q.out=clamp(front-(hinge.z+.335)+.012,-.12,.12)
+ q.up=clamp(top-(hinge.y-.032)+.014,-.16,.14);q.out=clamp(front-(hinge.z+.335)+.012,-.12,.12)
 }
 export const {level,seatLegs,fitted,fitOf,closedOn}=seatFit({pan,rake:RAKE,heel:.12,harness,depth,open:openTurn,most:.2,turnOf,more})
 

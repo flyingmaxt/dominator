@@ -11,7 +11,7 @@ import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {makeEyes} from '../../engine/eyes.js'
 import {frame,ground,wrap,P,RAIL,CARS,SEATS,carS,storage,launch,top,hillTop,marks,sAt,docks} from './track.js'
-import {station,seatsOf,rowX,UP} from './layout.js'
+import {station,seatsOf,rowX,HIGH} from './layout.js'
 import {trackwork} from './trackwork.js'
 import {tower} from './tower.js'
 import {buildStation} from './station.js'
@@ -130,7 +130,7 @@ export function view(canvas){
   const c=cam.position,hall=inHall(c)
   // The eye opens up under the roof, as the cameras do.
   {
-   const d=Math.max(roof.x0-c.x,c.x-roof.x1,-wide-c.z,c.z-wide,c.y-roof.ridge,0),want=1+(mode==='booth'&&s.op.y>UP-.5?.1:.36)*Math.max(0,1-d/4)
+   const d=Math.max(roof.x0-c.x,c.x-roof.x1,-wide-c.z,c.z-wide,c.y-roof.ridge,0),want=1+(mode==='booth'&&s.op.y>HIGH-.3?.1:.36)*Math.max(0,1-d/4)
    adapt+=(want-adapt)*(steady||ms>900?1:1-Math.exp(-ms/450));renderer.toneMappingExposure=adapt
   }
   // Sun and sky.
@@ -195,7 +195,7 @@ export function view(canvas){
   if(me.post==='panel')for(const b of panelButtons){const {p}=buttonAt(D.id,b);tryAt(p,{kind:'panel',k:b},Math.min(.07,.045/Math.max(.35,p.distanceTo(c0))))}
   if(best)return best
   const t=D.train
-  if(t)for(const k of seatsOf(D,me.post)){const x=t.seats[k],q=seatTop(k%perCar);tryAt(V(D.x+q.x+(2-Math.floor(k/perCar))*2,RAIL+q.y,D.side*5.6+q.z),{kind:x.dirty&&!x.p?'clean':'check',k})}
+  if(t)for(const k of seatsOf(D,me.post)){const x=t.seats[k],q=seatTop(k%perCar);tryAt(V(D.x+q.x+carOffset(Math.floor(k/perCar)),RAIL+q.y,D.side*5.6+q.z),{kind:x.dirty&&!x.p?'clean':'check',k})}
   return best
  }
 

@@ -5,7 +5,7 @@
 // wind with the train, drive tires, switches, gates and panels in the station.
 import {soundKit} from '../../engine/soundkit.js'
 import {frame,carS,P,CARS,docks,launch,launchFins,marks,brakeRun,sAt} from './track.js'
-import {station,UP} from './layout.js'
+import {station,HIGH} from './layout.js'
 const point=(s,side)=>{const {p}=frame(s,side);return {x:p[0],y:p[1]+.8,z:p[2]}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 
@@ -22,7 +22,7 @@ export function soundscape(drum){
    winch:hum([[1,.5],[2.01,.35],[4.03,.3],[7.1,.12]],{cut:9}),oil:hiss({q:1.4}),pumps:hum([[1,.5],[2,.4],[3.98,.2]],{cut:7}),cable:hiss({q:2.4}),
    tires:hum([[1,.5],[2.02,.3],[5.9,.14]],{cut:10}),tread:hiss({q:.9}),table:hum([[1,.5],[2,.35]],{cut:6})}
  }
- const deck=D=>({x:D.x,y:P+1,z:D.side*5.6}),desk={x:station.desk.x,y:UP+1.1,z:station.desk.z},horn={x:6,y:P+4,z:0},launchHorn=point(marks.launch+4)
+ const deck=D=>({x:D.x,y:P+1,z:D.side*5.6}),desk={x:station.desk.x,y:HIGH+1.1,z:station.desk.z},horn={x:6,y:P+4,z:0},launchHorn=point(marks.launch+4)
  // Where a train is heard from: its car nearest the camera.
  const follow=t=>{let best=null,d=1e9;for(let i=0;i<CARS;i+=2){const q=point(carS(t.s)[i],t.side),e=cam?dist(q,cam.position):0;if(e<d){d=e;best=q}}return best}
  const nearest=list=>list.map(s=>typeof s==='number'?point(s):s).sort((a,b)=>near(b)-near(a))[0]

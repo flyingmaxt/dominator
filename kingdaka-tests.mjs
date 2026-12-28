@@ -252,7 +252,7 @@ part('hints attendant',()=>{
   if(k&&boxKeys[k]&&k!=='Escape'){to(crewSpots[0]);s.attendantAction('panel',boxKeys[k])}
   else if(k==='H'){to(crewSpots[0]);s.signal('clear')}
   else if(k==='F'||k==='O'){
-   const t=D.train,mine=seatsOf(D,c.post),n=t&&(/Clean/.test(title)?mine.find(k=>t.seats[k].dirty&&!t.seats[k].p):k==='O'?mine.find(k=>t.seats[k].p?.issue?.found&&!t.seats[k].p.off):mine.find(k=>!c.checked.has(k))??mine.find(k=>!proven(t.seats[k])))
+   const t=D.train,mine=seatsOf(D,c.post),n=t&&(/Clean/.test(title)?mine.find(k=>t.seats[k].dirty&&!t.seats[k].p):k==='O'?mine.find(k=>title.endsWith('Row '+(Math.floor(k/2)+1)+' seat '+(k%2+1))):mine.find(k=>!c.checked.has(k))??mine.find(k=>!proven(t.seats[k])))
    if(n==null)continue;to(seatSpot(D,n,c.post));if(k==='O')s.signal('open');else s.attendantAction(/Clean/.test(title)?'clean':'check',n)
   }
  }
@@ -264,8 +264,8 @@ part('walk',()=>{
  for(let i=0;i<q.length;i++)for(const [dx,dz] of [[g,0],[-g,0],[0,g],[0,-g]]){const m={...q[i]};step({},m,dx,dz);if(Math.hypot(m.x-q[i].x-dx,m.z-q[i].z-dz)>.01||seen.has(key(m)))continue;seen.add(key(m));q.push(m)}
  const near=(n,x,z)=>assert(q.some(p=>Math.hypot(p.x-x,p.z-z)<.45),n+' cannot be reached on foot')
  for(const c of crewSpots)near('post at '+c.x.toFixed(1)+' '+c.z.toFixed(1),c.x,c.z)
- near('front bridge',16.5,-7);near('rear bridge',-15,0);near('ground in front',30,18);near('ground behind',-25,14)
- for(const p of q)assert(!docks.some(d=>Math.abs(Math.abs(p.z)-5.6)<.7&&p.x>-11&&p.x<11&&p.y<3),'on the track at '+p.x+' '+p.z)
+ near('front bridge',16.2,-6.9);near('rear bridge',-16,0);near('ground in front',30,18);near('ground behind',-20,17);near('ground by the storage tracks',22,-10);near('booth from its landing',13.4,-1.2)
+ for(const p of q)assert(!docks.some(d=>Math.abs(Math.abs(p.z)-5.6)<.85&&p.x>-14&&p.x<13.5&&p.y<3),'on the track at '+p.x+' '+p.z)
 })
 let bad=0
 for(const [name,f] of parts){if(!name.includes(only))continue;const t=Date.now();try{f();console.log('ok   '+name+' '+(Date.now()-t)+' ms')}catch(e){bad++;console.log('FAIL '+name+' · '+(e.message||e).toString().slice(0,600)+'\n'+(e.stack||'').split('\n').filter(l=>/kingdaka/.test(l)).slice(0,3).join('\n'))}}
