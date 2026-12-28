@@ -24,7 +24,8 @@ export const codes={
  crossUnsafe:{points:12,title:'Showed hands off with a train rolling toward whoever crossed'},
  bypassRiders:{points:12,title:'Dispatched riders with the maintenance bypass on'},
  lockUnchecked:{points:4,title:'Locked a row before both sides had checked it'},
- feetOut:{points:8,title:'Dispatched with a rider\'s feet outside the foot flaps'}
+ feetOut:{points:8,title:'Dispatched with a rider\'s feet outside the foot flaps'},
+ notUnder:{points:2,title:'Did not crouch to look under the seats while a train left'}
 }
 export function noteConduct(s,code,detail='',role){
  if(role&&s.role!==role)return null

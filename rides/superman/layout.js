@@ -10,9 +10,10 @@
 export const entrance=[-92,50.5]
 export const queuePath=[[-92,50.6],[-86,50],[-73,53.2],[-78,58.6],[-76,60.6],[-49.2,78.4],[-30.2,90.9],[-27.4,93.2],[-25.4,95.3],[-20.6,90],[-17.5,87.7],[-10,85],[.6,71.2],[-1.4,67.4],[.2,59.5],[2.6,51],[6.2,43.4],[9.2,35.2],[8.9,32.6]]
 export const exitPath=[[3,-13.4],[-8,-13.4],[-24.6,-13.8],[-24.8,-6],[-24.8,2],[-25.5,11.4],[-35,17.6],[-40.2,23],[-47,31.2],[-48.6,33.4],[-45.8,48],[-50.2,54.6],[-57,54.4],[-64.2,52.6],[-73,53.2]]
-// From the way out to the foot of the stairs, and the one from the emergency
-// stairs back to the first shelter.
-export const sidePaths=[[[-22.6,5.6],[-11,5.6],[-11,16.6],[-6.5,16.6]],[[3.4,11],[3.4,18.5]]]
+// From the way out to the foot of the stairs, the one from the emergency
+// stairs back to the first shelter, and from the foot of the ramp to the way
+// out (where the guests of both cameras walk; its paving is an estimate).
+export const sidePaths=[[[-24.8,5.6],[-11,5.6],[-11,16.6],[-6.5,16.6]],[[3.4,11],[3.4,18.5]],[[-18.75,-8.72],[-24.75,-8.72]]]
 export const width={queue:1.7,exit:1.9,side:1.5}
 // Half pipes of blue sheet over the walks where the train passes: middle,
 // direction, length. Radius 1.5 m, 3.95 m high in the scan.

@@ -7,8 +7,10 @@ import {frame} from './track.js'
 
 const pi=Math.PI
 // Fitted to some 9,900 returns of the laser scan: the rails 1.3 m apart, the
-// box spine above them. All up from the middle between the rails.
-export const gauge=.65,railR=.11
+// box spine above them, as along the course (track.js, spineUp: how much higher
+// it stands elsewhere). All up from the middle between the rails. The rails'
+// thickness: against the wheels in the off-ride video.
+export const gauge=.65,railR=.085
 export const spine={w:.31,lo:.185,hi:.735}
 export function steel(st){
  const {M,canvasTex,diamond,link,weather,rnd}=st

@@ -10,17 +10,17 @@
 import * as T from 'three'
 import {SEATS} from './track.js'
 import {kit,lanes} from './evac.js'
+import {socketAt} from './train.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),pi=Math.PI,X=V(1,0,0),smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)}
 // ---- The crank, from its square end along +x: the shaft with a loose sleeve
 // for the left hand, the arm, the turning handle. A key: from its tip along +x
 // to a T handle.
-export const crank={shaft:.7,arm:.16,handle:.13,sleeve:.46},key={shaft:.24,bar:.1}
+export const crank={shaft:.8,arm:.16,handle:.13,sleeve:.46},key={shaft:.24,bar:.1}
 const total=crank.shaft+crank.handle
-// Where the crank goes in: a hexagon at either end of the cross beam at the
-// back of the car, in the car's own axes. Where a key goes in: beside the hood
+// Where the crank goes in: a hexagon on either side of the cross beam at the
+// back of the car (train.js, socketAt). Where a key goes in: beside the hood
 // over the seat, from the side or from in front, in the seat's axes.
-export const socketAt=side=>V(-1.05,-.97,side*.72)
 export const keyhole=(from,x)=>from==='side'?V(Math.sign(x)*.35,1.4,.02):V(Math.sign(x||1)*.2,1.44,.2)
 
 // ---- How it all lies in people's hands, for engine/cast.js. pack: where the
@@ -117,9 +117,9 @@ export function makeCrankGear({world,M,cam,canvasTex}){
   const g=straps[site]=new T.Group();g.matrixAutoUpdate=false;g.visible=false;world.add(g)
   const band=(a,b,w=.05)=>{const p=V(...a),q=V(...b),o=new T.Mesh(new T.BoxGeometry(p.distanceTo(q),.005,w),webM);o.position.copy(p).lerp(q,.5);o.quaternion.setFromUnitVectors(X,q.clone().sub(p).normalize());o.castShadow=true;g.add(o)}
   const z1=lanes[site].crew-.46
-  for(const s of [-1,1]){band([-1.0,-.72,s*.42],[-1.42,-.08,s*.52]);band([-1.42,-.08,s*.52],[-1.42,.125,s*.6]);band([-1.42,.125,s*.6],[-1.42,.125,s*.7]);band([-1.42,.125,s*.7],[-1.42,-.08,s*.78]);band([-1.42,-.08,s*.78],[-1.0,-.74,s*.6])}
-  band([-1.42,-.08,sg*.78],[-1.32,-1.5,sg*z1]);const r=new T.Group();r.position.set(-1.32,-1.56,sg*z1);g.add(r)
-  mesh(r,new T.BoxGeometry(.07,.13,.035),steel);const h=mesh(r,new T.BoxGeometry(.055,.13,.014),redM,0,.0,sg*.032);h.rotation.x=-sg*.35;band([-1.32,-1.62,sg*z1],[-1.3,-2.3,sg*z1])
+  for(const s of [-1,1]){band([-1.28,-.29,s*.46],[-1.42,-.06,s*.55]);band([-1.42,-.06,s*.55],[-1.42,.09,s*.61]);band([-1.42,.09,s*.61],[-1.42,.09,s*.69]);band([-1.42,.09,s*.69],[-1.42,-.06,s*.75]);band([-1.42,-.06,s*.75],[-1.28,-.3,s*.66])}
+  band([-1.42,-.06,sg*.75],[-1.32,-1.25,sg*z1]);const r=new T.Group();r.position.set(-1.32,-1.31,sg*z1);g.add(r)
+  mesh(r,new T.BoxGeometry(.07,.13,.035),steel);const h=mesh(r,new T.BoxGeometry(.055,.13,.014),redM,0,.0,sg*.032);h.rotation.x=-sg*.35;band([-1.32,-1.37,sg*z1],[-1.3,-2.08,sg*z1])
  }
  // ---- The step: a folding platform across the front of the row, level with
  // the walkway beside it. On the lift nothing is under it: its near end hooks

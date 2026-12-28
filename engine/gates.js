@@ -38,7 +38,7 @@ export function makeGates({gates,gateById,ways,walk,room,trapped='The key'}){
   atGateLock(g){
    const o=this.mech,y=o.y??0;if(Math.abs(y-g.y)>.7)return null
    const open=this.gates[g.id].open,q=open&&g.lock!=='door'?{x:g.at[0],z:g.at[1]}:g.lockAt,d=Math.hypot(o.x-q.x,o.z-q.z),side=sideOf(g,o.x,o.z)
-   if(g.lock==='padlock'&&(g.from==='inside'?side<0:side>0)&&!open)return null
+   if(g.lock==='padlock'&&!g.both&&(g.from==='inside'?side<0:side>0)&&!open)return null
    return d<(open?g.w*.6+.95:1.12)?d:null
   },
   gateWhy(g){

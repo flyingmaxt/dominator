@@ -22,6 +22,7 @@ import {stairs,onStairs,onRamp,rampFoot} from './stairs.js'
 import {guestIssues,proven,firstNotch} from './guests.js'
 import {calfFlap} from './delays.js'
 
+export const lowTime=.8                  // seconds down on their haunches, and up again
 export const beforeRow=1.12              // where somebody stands in front of a row, from its middle
 const gateLine=3.2,fence=-7.72
 export const station={
@@ -85,7 +86,7 @@ export function installPlatform(s){
   lanes:Array.from({length:CARS},()=>[]),rowGates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
-  crews:station.crews[s.attendants].map(({panel,rows})=>{const {side,spot,watch}=station.panels[panel];return {panel,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,t:0}}),
+  crews:station.crews[s.attendants].map(({panel,rows})=>{const {side,spot,watch}=station.panels[panel];return {panel,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,low:false,down:0,looked:0,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:P,heading:station.console.face,stride:0},
   playerCrew:-1,ai:{wait:0}
  })
@@ -370,7 +371,7 @@ export const platformMethods={
   this.lastDispatch=this.time
  },
  arrivedPlatform(t){for(const c of this.crews){c.checked.clear();c.early=false;c.offAt=null}for(const x of t.seats)x.checked=x.called=false;this.rideAftermath(t)},
- signalsReset(){this.dropEnables();for(const c of this.crews){c.signal=null;c.checked.clear();c.early=false;c.offAt=null}},
+ signalsReset(){this.dropEnables();for(const c of this.crews){c.signal=null;c.checked.clear();c.early=c.low=false;c.offAt=null}},
  // Checked from both sides, so its harnesses may be locked.
  rowChecked(r){return this.crews.length>0&&Array.from({length:SEATS},(_,i)=>r*SEATS+i).every(k=>this.crews.some(c=>c.checked.has(k)))},
  // What the operator cannot see on the screen but answers for.
@@ -382,6 +383,7 @@ export const platformMethods={
   const mine=this.playerCrew>=0?crewSeats(this.crews[this.playerCrew]).map(k=>t.seats[k]):t.seats,by=this.playerCrew>=0?'attendant':'operator'
   if(mine.some(loose))noteConduct(this,'missedLoose','',by)
   if(mine.some(feet))noteConduct(this,'feetOut','',by)
+  if(by==='attendant'&&t.seats.some(x=>x.p)&&!(this.crews[this.playerCrew].looked>0))noteConduct(this,'notUnder','','attendant')
   if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
   for(const x of t.seats)if(loose(x)){this.lostItems++;this.riderStats.items++;x.p.keepsItem=false;x.p.item=null}
  },
@@ -395,7 +397,8 @@ export const platformMethods={
   for(const c of this.crews){
    c.t+=dt
    if(c.holding&&(c.path.length||c.action||dist(c,station.panels[c.holding].spot)>1.1||!c.player&&(!this.enablePermit&&!clearing||!this.panels[c.holding].made))){this.releaseEnable(c);if(!c.player&&c.signal==='clear'&&!clearing)c.signal=null}
-   if(c.path.length&&!this.letsBy(c,dt)){stepWalk(c,dt,1.5);if(!c.path.length&&c.face!=null)c.heading=c.face}
+   this.lowStep(c,dt)
+   if(c.path.length&&!(c.down>.3)&&!this.letsBy(c,dt)){stepWalk(c,dt,1.5);if(!c.path.length&&c.face!=null)c.heading=c.face}
    if(c.path.length&&!c.player&&(c.y==null||c.y===P))this.makeRoom(c)
    if(c.action){
     const a=c.action,was=a.t
@@ -408,6 +411,38 @@ export const platformMethods={
    if((this.evac||c.y!=null&&c.y!==P)&&this.evacCrew(c))continue
    this.crewAI(c,st)
   }
+ },
+ // ---- Down on their haunches while the seats go up and the train leaves, an
+ // arm up, to look along under it (the player, and the one at the exit in the
+ // off-ride video, who is up again once the last car has passed). What they
+ // look for is told by the operators' video of the sister ride: legs that hang
+ // down, because the foot flaps shut without them. Then they let go of ENABLE
+ // and cross their arms, and the seats come down again.
+ get lookUnder(){const q=this.sequence;return !!q&&q.stage!=='floor'||this.clearing},
+ get hangingLegs(){const t=this.trainIn('station');return t&&this.lookUnder?t.seats.flatMap((x,k)=>x.p?.feet&&t.up[rowOf(k)]>.6?[k]:[]):[]},
+ lowStep(c,dt){
+  if(!c.player)c.low=!!c.holding&&this.lookUnder&&!c.path.length
+  else if(c.low&&(c.path.length||c.action&&c.action.kind!=='panel'))c.low=false
+  c.down=Math.max(0,Math.min(1,(c.down??0)+(c.low?1:-1)*dt/lowTime))
+  const t=this.trainIn('station'),looking=!!t&&this.lookUnder&&c.down>.85&&t.tilt>.6
+  c.looked=looking?(c.looked??0)+dt:this.lookUnder?c.looked:0
+  if(!looking||c.player||c.looked<.8+.5*sway(t.id,this.crews.indexOf(c)))return
+  const ks=this.hangingLegs;if(!ks.length||c.signal==='stop')return
+  feed(this,seatName(ks[0])+' · legs hang down under the seat, out of the foot flaps. Stopped.',{who:c.side?'Exit':'Load'})
+  this.releaseEnable(c);this.thumb(c,'stop');c.stopFor='legs';c.low=false
+  if(this.clearing)c.action={kind:'panel',id:c.panel,button:'estop',t:0,len:.35}
+ },
+ // Seen from below: that seat has to be looked at once more, with the seats
+ // down again and the feet put back behind the flaps.
+ legsFound(ks){
+  const t=this.trainIn('station')
+  for(const k of ks){const x=t.seats[k],i=x.p.issue;x.checked=false;if(i){i.seen=true;i.done=false}for(const c of this.crews)c.checked.delete(k)}
+ },
+ // The player as attendant: down, or up again.
+ crouchDown(){
+  const c=this.crews[this.playerCrew];if(!c)return
+  if(!c.low&&(c.path.length||c.action))return
+  c.low=!c.low;this.event('step')
  },
  // On their way, they stop for a guest crossing just ahead of them.
  letsBy(c,dt){
@@ -433,6 +468,8 @@ export const platformMethods={
   if(this.crosser===c)return
   if(c.action||c.path.length)return
   if(c.holding)return
+  // Arms crossed until the seats are down again.
+  if(c.stopFor==='legs'){if(st&&(st.v||this.floor<.995||st.tilt>.001))return;c.stopFor=null;if(c.signal==='stop')c.signal=null}
   const row=this.rowAt(c)
   if(row!=null&&this.comingOut(row)&&c.signal!=='open'){const q=this.aside(row,c.side);this.walk(c,q.x,q.z,null);return}
   this.findTask(c,st)
@@ -464,6 +501,7 @@ export const platformMethods={
   if(call!=null&&this.locked&&!this.comingOut(rowOf(call))){this.reach(c,'pull',call);return}
   if(!this.locked){home();return}
   if(this.boardingNow()||!st.unlocked&&!this.gateNeeded||this.reopened)return
+  if(this.chassisStuck||this.sequence){if(!this.sequence)home();return}
   // Down the train, a row at a time: harness, flaps and feet at every seat.
   const next=this.nextCheck(c,st)
   if(next!=null){

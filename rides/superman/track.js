@@ -20,13 +20,16 @@
 // lift and the queue; -z the exit side, toward the parking lot); zero under the
 // middle of the train as it loads. s: meters along the rails from just before
 // the safety brake.
-import {L,frame,rise,ground,wrap,hang} from './course.js'
-export {L,frame,rise,ground,wrap,hang}
+import {L,frame,rise,ground,wrap,hang,spineUp} from './course.js'
+export {L,frame,rise,ground,wrap,hang,spineUp}
 export const FT=.3048
 // The rails' middle in the station, the platform, and the floor under the
-// train when it is down: level with the red walkway in front of the station
-// (measured, 3.97 m); the platform is one step higher.
-export const RAIL=7.37,P=4.28,floorDrop=.3
+// train when it is down. Measured: the platform's edges, which the laser
+// reached under the eaves on both sides, lie at 4.62 m, the end of the lowered
+// floor at 4.32; from there a short ramp goes down to the red walkway in front.
+// The rails 2.33 m over the platform agree with the off-ride video, where the
+// seated row's size gives 2.38.
+export const RAIL=6.95,P=4.62,floorDrop=.3
 export const CARS=8,SEATS=4
 export const CAR=2.56
 export const SEAT=.66                 // seat pitch across a row (the front car in the off-ride video against a rider)
@@ -104,7 +107,7 @@ export const sensors=[
  {id:'PX1',s:21.6,z:.6,label:'SAFETY BRAKE STOP',block:'sf'},{id:'PX2',s:L-3.2,z:-.6,label:'SAFETY BRAKE ENTRY',block:'sf'},
  {id:'PX3',x:-30,z:.6,label:'TRANSFER ENTRY',block:'tt',table:true},{id:'PX4',x:-20.5,z:-.6,label:'TRANSFER MIDDLE',block:'tt',table:true},{id:'PX5',x:-11,z:.6,label:'TRANSFER EXIT',block:'tt',table:true},
  {id:'PX6',x:-8.6,z:-.6,label:'STATION ENTRY',block:'station'},{id:'PX7',x:6.6,z:.6,label:'STATION SLOW',block:'station'},{id:'PX8',x:9.3,z:.6,label:'STATION STOP',block:'station'},{id:'PX9',x:10.55,z:-.6,label:'STATION OVERRUN',block:'station'},
- {id:'PX10',s:74,z:.6,label:'LIFT ENTRY',block:'lift'},{id:'PX11',s:90,z:-.6,label:'LIFT FOOT',block:'lift'},{id:'PX12',s:marks.lift+half,z:.6,label:'LIFT STOP',block:'lift'},{id:'PX13',s:154.5,z:-.6,label:'LIFT CLEAR',block:'lift'},
+ {id:'PX10',s:74,z:.6,label:'LIFT ENTRY',block:'lift'},{id:'PX11',s:90,z:-.6,label:'LIFT FOOT',block:'lift'},{id:'PX12',s:marks.lift+half,z:-.6,label:'LIFT STOP',block:'lift'},{id:'PX13',s:154.5,z:-.6,label:'LIFT CLEAR',block:'lift'},
  {id:'PX14',s:779,z:.6,label:'SERVICE BR. ENTRY',block:'sv'},{id:'PX15',s:798.8,z:-.6,label:'SERVICE BR. SPEED',block:'sv'},{id:'PX16',s:marks.sv+half,z:.6,label:'SERVICE BR. STOP',block:'sv'}
 ]
 for(const e of [...clamps,...tyreSets,...sensors]){e.s??=sAt(e.x);e.x??=frame(e.s).p[0]}
@@ -116,8 +119,11 @@ export const carS=s=>Array.from({length:CARS},(_,r)=>s+rowOffset(r))
 // ---- The walkways under the track, measured: their floor below the rails'
 // middle and half their width. Beside the lift the stairs, on a rider's left.
 // beside: how far it reaches toward the storage shed, along its wall.
-export const walks={brake:{y:-2.87,w:1.95},beside:.95,transfer:{y:4.09,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.2)],front:[sAt(11.4),88]}
-export const liftWalk={z0:-3,z1:-1.8,y:-2.95,beam:[1.95,2.35]}
+// At both ends of the station the plates start level with the lowered floor and
+// go down to them in a short ramp (x where it starts and ends, seen in the scan).
+export const walks={brake:{y:-2.59,w:1.95},beside:.95,transfer:{y:4.05,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.9)],front:[sAt(12.45),88]}
+export const ramp={y:P-floorDrop,front:[11.4,11.95,12.45],rear:[-9.1,-9.12,-9.9]}
+export const liftWalk={z0:-3,z1:-1.8,y:-2.75,beam:[1.95,2.35]}
 export const brakePortals=[788,799,812.8,L-.1,13,21.5]
 // Speeds in m/s. Chain: measured. The train rolls through the service brake
 // at some 10 m/s in the front-row video when the way is clear; the others are

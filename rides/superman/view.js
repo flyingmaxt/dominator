@@ -126,7 +126,7 @@ export function view(canvas){
    const o=s.op,d=station.console,off=smooth((Math.hypot(o.x-d.x,Math.max(0,Math.abs(o.z-d.z)-.3))-.15)/1.5)
    aim(V(o.x+.1*(1-off),o.y+1.66,o.z),d.face+.2,-.4+.32*off,78)
   }else if(mode==='platform'){
-   const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64,me.z),me.side?0:pi,-.2,74)
+   const me=s.crews[Math.max(0,s.playerCrew)];aim(V(me.x,(me.y??P)+1.64-.68*smooth(me.down??0),me.z),me.side?0:pi,-.2,74)
   }else if(mode==='station')aim(V(station.rear+.7,P+2.1,-5.1),pi/2-.6,-.15,74)
   else if(mode==='lift'){const q=liftPlace(stairFoot-3,-6.2);aim(V(q.x,Math.max(ground(q.x,q.z),0)+5.6,q.z),liftHeading-.14,.24,70)}
   else if(mode==='top'){const q=liftPlace(crestS-9,-2.3);aim(V(q.x,footAt(q.x,q.z)+1.75,q.z),liftHeading-.12,-.06,72)}

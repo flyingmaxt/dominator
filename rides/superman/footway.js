@@ -7,7 +7,7 @@
 // transfer track and the safety brake. The service brake has one of its own
 // that nothing on foot leads to. So a train on the lift or in the safety brake
 // is reached from the platform on the level.
-import {P,RAIL,frame,sAt,joints,walks,liftWalk,carS,wrap,ground,L,crestS} from './track.js'
+import {P,RAIL,frame,sAt,joints,walks,ramp,liftWalk,carS,wrap,ground,L,crestS} from './track.js'
 import {station,levelAt} from './platform.js'
 
 const right=t=>{const n=Math.hypot(t[0],t[2])||1;return [-t[2]/n,t[0]/n]}
@@ -22,7 +22,7 @@ export function underTrack(s,lat){const {p,t}=frame(wrap(s)),[hx,hz]=right(t);re
 // w: half its width; s: the ride's, on the stairs.
 export const stairFoot=90.6,topS=159
 export const way=(()=>{
- const q=[];for(let s=walks.front[0];s<=walks.front[1]-1.2;s+=.6)q.push({...underTrack(s,0),y:walks.turn.y,w:walks.turn.w-.25})
+ const q=ramp.front.map((x,i)=>({x,z:0,y:i<2?ramp.y:walks.turn.y,w:walks.turn.w-.4}));for(let s=walks.front[0]+.4;s<=walks.front[1]-1.2;s+=.6)q.push({...underTrack(s,0),y:walks.turn.y,w:walks.turn.w-.25})
  const e=liftPlace(stairFoot),b=underTrack(walks.front[1]-.4,-1.7)
  q.push({...b,y:walks.turn.y,w:.6})
  for(let k=1;k<6;k++)q.push({x:b.x+(e.x-b.x)*k/6,z:b.z+(e.z-b.z)*k/6,y:walks.turn.y+(e.y-walks.turn.y)*k/6,w:.5})
@@ -48,7 +48,7 @@ const footY=w=>w.s==null?w.y:way.find(p=>p.s!=null).y+treadRise*Math.floor((w.y-
 // ---- Behind the station, by x: the transfer track's walkway, a step, and the
 // safety brake's, sloping with the rails.
 export const rear={x0:-58.6,x1:station.rear,sf:-31.2}
-export function rearY(x){return x>=rear.x1?P:x>=rear.sf?walks.transfer.y:frame(wrap(sAt(x))).p[1]+walks.brake.y}
+export function rearY(x){return x>=rear.x1?P:x>ramp.rear[2]?ramp.y+(walks.transfer.y-ramp.y)*(ramp.rear[1]-x)/(ramp.rear[1]-ramp.rear[2]):x>=rear.sf?walks.transfer.y:frame(wrap(sAt(x))).p[1]+walks.brake.y}
 export const rearSide=x=>x>=rear.sf?[-walks.transfer.w+.25,walks.transfer.w-.25]:x>-33.6?[-walks.brake.w+.25,walks.brake.w-.25]:[-walks.beside+.2,walks.brake.w-.25]
 // The floor under somebody's feet, wherever the crew goes on foot.
 export function footAt(x,z){

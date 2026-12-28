@@ -46,4 +46,16 @@ const {supports}=await import('./rides/superman/supports.js')
  for(const b of B){assert(len(b)>19,b.id+' holds a train');assert.equal(B.filter(c=>Math.abs(c.from-b.to)<.01).length,1,b.id+' has one next')}
  for(const [k,id] of [['sf','sf'],['station','station'],['sv','sv']]){const m=T.marks[k],b=B.find(b=>b.id===id);assert(T.between(T.wrap(m-T.half+.4),b.from,b.to)&&T.between(m+T.half-.4,b.from,b.to),'a train standing in '+k+' is all in it')}
 }
+// ---- The seats' swing, as measured in the off-ride video: about 88 degrees, the
+// rider's back level under the track; and the maintenance points on a seat are
+// where the seat's own parts are.
+{
+ const {pin,swing,tiltPoint}=await import('./rides/superman/seat.js'),{lap,flap}=await import('./rides/superman/defects.js')
+ assert(swing>86*Math.PI/180&&swing<89*Math.PI/180,'swing '+swing*180/Math.PI)
+ for(const [q,at] of [[lap,[.73,-.95]],[flap,[.85,-1.4]]])for(const [k,u] of [['sit',0],['fly',1]]){
+  const [x,y]=tiltPoint(at,u*swing);assert(Math.hypot(pin.x+x-q[k][0],pin.y+y-q[k][1])<.04,'maintenance point '+k+' '+[pin.x+x,pin.y+y].map(v=>v.toFixed(2)))
+ }
+ // Sitting, the feet hang clear of the floor; flying, everything over the walkways.
+ assert(pin.y+tiltPoint([.9,-1.82],0)[1]+T.RAIL>T.P,'feet over the floor')
+}
 console.log('superman: all passed')

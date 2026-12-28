@@ -295,6 +295,7 @@ addEventListener('keydown',e=>{
   if(k==='C'){sim.signal('fist');return}
   if(k==='T'){turnAway();return}
   if(k==='J'){askCross();return}
+  if(k==='K'){sim.crouchDown();return}
   if(k==='B'){goPost();return}
  }
  if(k==='V'){const m=views[(views.indexOf(v.mode)+(e.shiftKey?views.length-1:1))%views.length];v.setMode(m);syncViews();return}
@@ -395,7 +396,7 @@ function move(dt){
  }
  if(!f&&!r){if(op)c.stride=0;return}
  stroll=null
- if(!op)c.path.length=0
+ if(!op){c.path.length=0;c.low=false;if(c.down>.3)return}
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
  // Other people are stepped round.
@@ -436,6 +437,7 @@ id('crossSig').onclick=askCross
 id('stopSig').onclick=()=>sim.signal('stop')
 id('openSig').onclick=()=>sim.signal('open')
 id('fistSig').onclick=()=>sim.signal('fist')
+id('crouch').onclick=()=>sim.crouchDown()
 function paintAttendant(){
  const s=sim,c=me(),st=s.stationTrain,sw=s.panels.backLoad
  ;[...id('attGates').children].forEach(b=>{
@@ -447,6 +449,7 @@ function paintAttendant(){
  const mine=crewSeats(c)
  ;[...id('attSeats').children].forEach((b,n)=>{const k=mine[n],x=st?.seats[k],todo=x&&seatJob(k)!=='check';b.className=todo?'open':c.checked.has(k)?'done':pending?.k===k?'current':'';b.disabled=!st||!s.locked&&!todo;b.dataset.empty=x&&!x.p?'1':''})
  id('seatTitle').textContent='Your seats · '+mine.filter(k=>c.checked.has(k)).length+' / '+mine.length+' checked'
+ id('crouch').textContent=(c.low?'Stand up':'Crouch')+' · K';id('crouch').classList.toggle('lit',c.low)
  for(const [b,k] of [['clear','clear'],['stopSig','stop'],['openSig','open'],['fistSig','fist']])id(b).classList.toggle('lit',c.signal===k)
  {const b=id('crossSig'),q=sim.passage,u=q?.mine?'Let it be · J':'Cross the track · J';b.classList.toggle('lit',!!q?.mine);b.disabled=!q?.mine&&!sim.mayAsk;if(b.textContent!==u)b.textContent=u}
  id('turnAway').hidden=!s.measuring||!s.lanes[s.measuring.r]?.some(g=>g.id===s.measuring.id)
@@ -524,6 +527,7 @@ function stationText(s,st,op){
  }
  if(s.chassisStuck){
   const r=st.heavy
+  if(crews.some(c=>c.stopFor==='legs'))return ['Legs hanging under the seats','The attendant who looks under the train has let go of ENABLE and crossed their arms. '+(op?'Hold CHASSIS DOWN (C) until the seats are down and the floor is up. They put the feet back behind the flaps, then every ENABLE again.':'The booth takes the seats down again; the feet go back behind the flaps.')]
   return [r!=null&&r>=0?'Row '+(r+1)+' did not come up':'Seats part of the way',(r!=null&&r>=0?'Too much weight on that car. ':'')+(op?'Hold CHASSIS DOWN (C) until the seats are down and the floor is up again.':'The booth takes the seats down again by hand.')+(r!=null&&r>=0?' Then the attendants move somebody to another row.':'')]
  }
  if(st.heavy!=null&&st.heavy>=0&&riders)return ['Row '+(st.heavy+1)+' is too heavy','The attendant at that row picks somebody to move. '+(op?'When they open and close a hand at the row: hold ROW '+(st.heavy+1)+' and press UNLOCK HARNESS (U), then FLAP UNLOCK (F).':'')]
@@ -572,7 +576,7 @@ function loadText(s,st,title,hint){
  if(s.arrivalPermit&&!s.enables[c.panel])return [s.arrival?'Hold your ENABLE':'Train coming in','Look down the train: nobody near it, no feet or hands in the way. Then hold your green ENABLE (N) until the seats are down and the floor is up.']
  if(s.arrivalPermit)return ['Holding ENABLE',s.arrival?.stage==='floor'?'Seats down, the floor is coming up. Keep holding until it is up.':'Keep holding while the seats swing down.'+(s.allEnabled?'':' Still waiting on '+waitingOn(s)+'.')]
  if(!st)return s.panels[c.panel].enable?['Station clear','Let go of ENABLE. The next train is on its way in.']:[title,hint]
- if(st.v)return s.clearing&&c.signal==='clear'?['Train leaving',s.enables[c.panel]?'Keep holding ENABLE with your thumb up until the train has cleared the station.':'You let go early: hold ENABLE until the train has cleared the station.']:[title,hint]
+ if(st.v)return s.clearing&&c.signal==='clear'?['Train leaving',s.enables[c.panel]?'Stay down, keep holding ENABLE with your thumb up until the last car is out. You stand up by yourself after that.':'You let go early: hold ENABLE until the train has cleared the station.']:[title,hint]
  if(s.chassisStuck)return [title,hint]
  const busy=k=>crews.some(o=>o!==c&&(o.task?.k===k||o.action?.k===k))
  const stuck=s.stuckSeats[0]
@@ -600,7 +604,7 @@ function loadText(s,st,title,hint){
   return s.enableWanted(c.panel)?['Thumb up, and hold your ENABLE','Every harness is locked and the green ENABLE is flashing. Hold it down (N) with your thumb up (H) until the train has cleared the station.']:['Back to your ENABLE','Your seats are checked. The ENABLE flashes once every row is locked and every flap is shut.']
  }
  if(c.signal==='clear'&&!s.enables[c.panel]&&s.enablePermit)return ['Hold your ENABLE',s.sequence?hint:'The booth cannot dispatch until you hold the green ENABLE (N). Keep it down until the train has cleared the station.']
- if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?'Keep holding: the floor drops and the seats swing up. Letting go stops the dispatch.':s.allEnabled?'Keep holding. The booth has its flashing ADVANCE DISPATCH.':'Keep holding. Every ENABLE has to be held; still waiting on '+waitingOn(s)+'.']
+ if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?c.down<.5?'The floor drops and the seats swing up. Crouch down (K) and look along under the seats: no legs may hang. Keep holding.':'Look along under the seats. If legs hang down, let go of ENABLE and cross your arms (X): that stops the dispatch. Otherwise keep holding, thumb up.':s.allEnabled?'Keep holding. The booth has its flashing ADVANCE DISPATCH.':'Keep holding. Every ENABLE has to be held; still waiting on '+waitingOn(s)+'.']
  return [title,hint]
 }
 const doing={check:'Pulling on the harness and looking at the flaps.',pull:'Pulling up on the harness.',clean:'Cleaning the seat.',talk:'Talking to the guest.',measure:'Height stick.',panel:{airGates:'Turning the QUEUE GATES switch.',enable:'Pressing ENABLE.',estop:'Hitting the E-stop.'}}

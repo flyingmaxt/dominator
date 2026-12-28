@@ -815,17 +815,24 @@ export function crewPose(person,p,t){
  const pitch=((atSeat?.12:.23)+.45*bend)*reach+into,go=p.gait&&gait(person,p.gait.d,p.gait.v)
  const hips=go?go.hips:person.rest[0].clone()
  hips.y-=.012*Math.abs(swing)+(.05+.06*belt+.03*bend)*reach;hips.z-=(.065+.1*bend)*reach
- const legs={},arms={},shoulderY=person.rest[6].y
+ // All the way down on both feet (down, 0 to 1): the heels stay on the floor,
+ // the knees come up in front, the back leans over them.
+ const down=go||stride?0:smooth(p.down||0),fold=[.24*down,.4*down]
+ if(down){hips.y+=(.3*s-hips.y)*down;hips.z+=(-.2*s-hips.z)*down}
+ const back=person.rest[6].y-person.rest[0].y,shoulderY=person.rest[6].y-(down?person.rest[0].y-hips.y+back*(1-Math.cos(fold[0]+fold[1])):0)
+ const legs={},arms={}
  for(const k of ['L','R']){
   const d=side[k],w=d*swing
   // Standing, both shoes stay flat on the floor whatever the hips do, one
   // half a step ahead when leaning to a seat.
   const r=person.at('foot.'+k)
   const on=p.tread?.[k]
-  legs[k]=go?go.legs[k]:!stride?{foot:V(d*(.1*s+.02+.025*reach)+(on?on[0]:0),r.y+(on?on[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(on?on[2]:0)),knee:V(d*.14,0,1),sole:[0,d*.15]}:
+  legs[k]=go?go.legs[k]:!stride?{foot:V(d*(.1*s+.02+.025*reach+.04*down)+(on?on[0]:0),r.y+(on?on[1]:0),r.z+(atSeat?d*.075+.01:.02*d)*reach+(on?on[2]:0)),knee:V(d*(.14+.26*down),0,1),sole:[0,d*(.15+.2*down)]}:
    {thigh:-pitch-.42*stride*w,knee:.04+.4*Math.max(0,-w)*stride+.12*reach+.11*belt,ankle:.05*reach,spread:person.stance+.2*sideways*w*d}
   const hang=V(person.rest[k==='L'?6:13].x+d*.055,shoulderY-.47*s,.07)
   arms[k]=go?go.arms[k]:{swing:-.16*d*swing*stride,out:.02}
+  // A hand with nothing to do rests on the knee.
+  if(down)arms[k]={hand:V(d*.21*s,.55*s,.27*s),from:V(hang.x,hang.y+.1*s,hang.z),mix:down,fdir:V(-d*.35,-.55,.8),palm:V(-d*.1,-1,-.5),elbow:V(d*.85,-.2,-.5),fingers:'relaxed'}
   if(reach>0){
    // The left hand steadies the padded crossbar. The right drops to the
    // belt and pulls the webbing towards the checker on the second tug.
@@ -893,7 +900,7 @@ export function crewPose(person,p,t){
    // Or stretched out at whoever is to see it, thumb up: p.toward is the way
    // there, 0 straight ahead, to the left positive.
    if(p.toward!=null){
-    const a=Math.max(-.3,Math.min(1.45,p.toward*d)),up=.4,h=V(d*Math.sin(a),0,Math.cos(a)),tip=up-.42
+    const a=Math.max(-.3,Math.min(1.45,p.toward*d)),up=.4+.4*down,h=V(d*Math.sin(a),0,Math.cos(a)),tip=up-.42
     const hand=V(sh.x+d*.055,shoulderY-len*.95,.07).lerp(V(sh.x,shoulderY+.03*s+len*.945*Math.sin(up),0).addScaledVector(h,len*.945*Math.cos(up)),u)
     hand.addScaledVector(h,.1*s*arc)
     arms[k]={hand,follow:true,mix:smooth((u-.3)/.6),fdir:h.clone().multiplyScalar(Math.cos(tip)).add(V(0,Math.sin(tip),0)),palm:V(-d*Math.cos(a),-.06,Math.sin(a)),lift:.12*u,forward:.12*u*Math.cos(a),
@@ -922,8 +929,8 @@ export function crewPose(person,p,t){
    elbow:V(d*(.45+.48*u),-.25,-.85+.66*u),fingers:blendHands('relaxed',shape,smooth((u-.1)*1.45))}
  }
  const breath=idle(t,person.variant)
- person.pose({...breath,hips,pitch,lean:((atSeat?.3:.45)+.55*bend)*reach+.08*belt,twist:(p.twist||0)+(signal?0:-.12*swing*stride+breath.twist),
-  look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:(.25-.25*bend)*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
+ person.pose({...breath,hips,pitch:pitch+fold[0],lean:((atSeat?.3:.45)+.55*bend)*reach+.08*belt+fold[1],twist:(p.twist||0)+(signal?0:-.12*swing*stride+breath.twist),
+  look:p.look??(signal?0:(1-reach)*.18*Math.sin(t*.94)),nod:(p.nod||0)-.45*(fold[0]+fold[1])+(.25-.25*bend)*reach+.11*belt+.024*Math.cos(t*1.3),legs,arms})
 }
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 

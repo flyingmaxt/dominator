@@ -229,7 +229,7 @@ export function castFor(ride,{world,cam,post,panel}){
   const e=gaze(t,p.id,{range:stuck?.85:riding?(tr.phase==='lift'||tr.phase.startsWith('br')?.6:.3):.62})
   const down=riding&&phases.top(tr)?.3+.12*noise(p.id,33):tr.phase==='lift'&&riding&&!stuck?-.14*noise(p.id,34):stuck?.22*Math.max(0,Math.sin(t*.4+p.id)):0
   const drop=riding&&phases.fast.includes(tr.phase),fast=drop?Math.min(1,tr.v/22):0
-  poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:ride.along(noise(p.id,31),size.tall),walk:0,g,
+  poseRider(f,{p,ticket:p.id,prop:p.filming?'phone':undefined,raise:!!p.filming,size,t,bar:Math.min(1.05,x.h+.06),turn:turned,harness,hands:handsOf(p,x,k,tr,t,busy),along:ride.along(noise(p.id,31),size.tall),walk:0,g,foot:p.feet?ride.feetOut?.(k,tr,t):undefined,
    look:drop?0:e.look,nod:down,floorOffset:0,standTravel:0,lean:0,squint:.8*fast,moving:false,phase:0,
    // Feet swing out from what is under the knees, never back into it.
    swing:harness.bend>1?0:riding?.03+.03*Math.sin(t*2.6+k):noise(p.id,20)<.35?.04+.04*Math.sin(t*(1.6+noise(p.id,21))+p.id):0,kick:.02})
@@ -270,7 +270,7 @@ export function castFor(ride,{world,cam,post,panel}){
   const facing=hold?side:a?c.heading:c.signal&&c.signal!=='cross'&&!c.path.length?booth:c.heading
   const m=motion(f,c.x,c.z,t,facing,9)
   f.root.position.set(c.x,y,c.z);f.root.rotation.y=m.h
-  const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point',cross:'cross'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1}
+  const o={signal:c.signal?{clear:'clear',stop:'stop',open:'release',fist:'point',cross:'cross'}[c.signal]:'',signalT:t-(c.signalAt??0),seat:-1,down:c.down||0}
   // Holding a button for it, they give the thumb straight up instead where the
   // ride wants that (station.holdHigh).
   if(c.signal==='clear'&&station.thumbsOut){if(press&&station.holdHigh)o.high=true;else o.toward=turn(m.h,booth)}
@@ -333,7 +333,7 @@ export function castFor(ride,{world,cam,post,panel}){
    afoot();const n=Math.floor(t/1.9+i),w=t*2.1,g=noise(i,n);o.seat=0;o.reach=smooth(a.t/.45)*(1-smooth((a.t-a.len+.45)/.45))*(.62+.2*g)
    o.hands={R:V(-.17+.12*Math.sin(w)*g,1.1+.1*Math.sin(w*.7+1),.42+.05*Math.cos(w)),L:V(.17,1.0+.03*Math.sin(w*.4),.34)};o.look=e.look*.2;crewPose(f,o,t);return
   }
-  if(c.signal){afoot();o.look=e.look*.3;crewPose(f,o,t);return}
+  if(c.signal||o.down){afoot();o.look=e.look*.3;crewPose(f,o,t);return}
   idlePose(f,t,id,{gesture:[['',''],['clasp','clasp'],['',''],['hip',''],['clasp','clasp'],['','']][Math.floor(noise(i,Math.floor(t/9))*6)],look:e.look*.4})
  }
 

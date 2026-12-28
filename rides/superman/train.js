@@ -26,99 +26,117 @@ const rod=(r,l,axis,x,y,z,n=14,r2=r)=>{const g=new T.CylinderGeometry(r2,r,l,n);
 const side=(pts,t,z,b=0)=>new T.ExtrudeGeometry(new T.Shape(pts.map(p=>new T.Vector2(...p))),{depth:t-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:2}).translate(0,0,z-t/2+b)
 const arc=(x,y,r,a0,a1,n=8)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [x+r*Math.cos(a),y+r*Math.sin(a)]})
 
-// ---- The wheels round a rail: two on top that carry the train, two outside,
-// two under it.
-export const wheels={load:{r:.15,w:.085,x:[-.19,.17],y:railR+.15},guide:{r:.085,w:.06,x:[-.17,.15]},stop:{r:.075,w:.06,x:[-.13,.11]}}
-const axleX=pin.x+.1,leadX=pin.x+.62
+// ---- The wheels round a rail, seen square from the side in the off-ride video
+// (29 s): two on top that carry the train and two under it, all four of one
+// size, and two dark ones lying flat outside. One set of six a side to a car.
+export const wheels={load:{r:.15,w:.085,x:[-.235,.235],y:railR+.15},guide:{r:.11,w:.07,x:[-.2,.2]},stop:{r:.15,w:.085,x:[-.235,.235],y:-railR-.15}}
+export const axleX=pin.x-.5
+const wheelZ=gauge+.02
 function carrier(k,x0){
- const L=kit(),{load,guide,stop}=wheels,out=gauge+railR+2*guide.r,z=gauge+.1
- // The triangle outside the road wheels, down past the guide wheels.
- L.add('carrier',crisp(side([...arc(load.x[1],load.y,.075,-.3*pi,.5*pi),...arc(load.x[0],load.y,.075,.5*pi,1.3*pi),[-.12,.05],[.1,.05]],.026,z+.012,.003),40))
- for(const x of load.x){L.add('hub',rod(.075,.02,'z',x,load.y,z+.035,18));L.add('bolt',rod(.03,.03,'z',x,load.y,z+.05,6))}
- L.add('carrier',box(.2,.04,.15,-.01,.07,z+.07));L.add('carrier',crisp(side([[-.13,.09],[.11,.09],[.15,-.03],[.1,-.24],[-.12,-.24],[-.17,-.03]],.03,out+.0),40))
- for(const y of [.05,-.05])L.add('carrier',chip(.44,.014,.12,.004,-.01,y,out-.055))
- for(const x of guide.x)L.add('bolt',rod(.02,.14,'y',x,0,gauge+railR+guide.r,8))
- // Under the rail with the up-stop wheels, then down to the train's beam.
- L.add('carrier',crisp(loft([[-.2,out],[-.3,gauge+.12],[-.36,gauge+.04]].map(([y,q],i)=>{const w=[.11,.13,.15][i];return [[-w,y-.02,q-.02],[w,y-.02,q-.02],[w,y+.02,q+.02],[-w,y+.02,q+.02]]}))))
- L.add('carrier',crisp(side([[-.19,-.13],[.17,-.13],[.17,-.24],[.09,-.36],[-.11,-.36],[-.19,-.24]],.022,gauge+.05),40))
- for(const x of stop.x)L.add('bolt',rod(.02,.09,'z',x,-railR-stop.r,gauge+.03,6))
- L.add('zinc',rod(.055,.13,'z',-.01,-.42,gauge-.02,20));L.add('carrier',chip(.2,.3,.16,.012,-.01,-.5,gauge-.02))
+ const L=kit(),{load,guide,stop}=wheels,z=wheelZ+load.w/2+.024,out=gauge+railR+guide.r
+ // A slate-blue frame outside the wheels: the column with its rib, tapered
+ // arms out to the four axles.
+ L.add('carrier',crisp(side([[-.085,.345],[.085,.345],[.075,.12],[.05,-.02],[.075,-.14],[.085,-.37],[-.085,-.37],[-.075,-.14],[-.05,-.02],[-.075,.12]],.045,z+.012,.004),40))
+ L.add('carrier',crisp(side([[-.02,.3],[.03,.3],[.03,-.33],[-.02,-.33]],.13,z+.09,.004),40));L.add('carrier',box(.17,.05,.12,0,.32,z+.05))
+ for(const w of [load,stop])for(const s of [-1,1]){
+  const u=Math.sign(w.y)
+  L.add('carrier',crisp(side([...arc(s*.235,w.y,.044,s>0?-pi/2:pi/2,s>0?pi/2:1.5*pi,8),...(s>0?[[.06,w.y+.085],[.06,w.y-.1]]:[[-.06,w.y-.1],[-.06,w.y+.085]])],.032,z+.006,.004),40))
+  L.add('silver',rod(.03,.02,'z',s*.235,w.y,z+.03,6));L.add('bolt',rod(.016,.036,'z',s*.235,w.y,z+.035,10));L.add('bolt',rod(.013,.02,'z',s*.1,w.y-u*.055,z+.026,8))
+ }
+ // The guide wheels between two dark plates, held in silver clevises.
+ for(const s of [-1,1]){for(const y of [.052,-.052])L.add('plate',chip(.2,.014,.15,.004,s*.13,y,out-.035));L.add('zinc',box(.018,.1,.13,s*.066,0,out-.02));L.add('bolt',rod(.02,.14,'y',s*.2,0,out,8))}
+ // Under the rail and in to the tube that joins both sides.
+ L.add('carrier',box(.13,.12,.11,0,-.4,z-.03))
  const m=new T.Matrix4().makeTranslation(x0,0,0);for(const g of L.list){const a=g.clone().applyMatrix4(m);k.list.push(a,mirrored(a))}
 }
-// ---- What each car hangs its row on. Numbers from the pin.
-const at=new T.Matrix4().makeTranslation(pin.x,pin.y,0),strutZ=1.2,postZ=1.12
+// ---- What each car hangs its row on. Numbers from the pin. It all has to fit
+// between the rails above and the shell, which in flight lies level some 8 cm
+// under the pins.
+const at=new T.Matrix4().makeTranslation(pin.x,pin.y,0),strutZ=1.2
+// Where the hand crank takes hold: at the back of the rear cross beam.
+const gearX=-1.02
+export const socketAt=side=>V(pin.x+gearX-.105,pin.y+.24,side*.5)
 function chassis(k,lead,last){
  const L=kit(),C=kit()
- // The uprights by the pins, from the beam across down to the shell's hinge,
- // and the plate back to the cylinder.
- L.add('silver',crisp(side([[-.05,.56],[.15,.56],[.105,.12],[.1,-.18],...arc(hinge.x-.02,hinge.y,.056,0,-pi,8),[-.035,-.1]],.03,postZ,.003),34));L.add('silver',box(.14,.19,strutZ-postZ,.03,.42,(strutZ+postZ)/2))
- L.add('silver',crisp(side([[-.02,.5],[-.72,.33],[-.93,.27],[-.95,.17],[-.86,.1],[-.62,.06],[-.4,-.1],[-.34,-.2],[-.24,-.21],[-.2,-.12],[-.02,-.06]],.022,strutZ-.004,.003),34))
- L.add('steel',rod(.05,.03,'z',-.29,-.155,strutZ+.008,20));L.add('hole',rod(.03,.032,'z',-.29,-.155,strutZ+.009,16))
- L.add('silver',rod(.066,.13,'z',0,0,strutZ-.04,22));L.add('steel',rod(.04,.16,'z',0,0,strutZ+.02,20));L.add('steel',rod(.045,.07,'z',hinge.x-.02,hinge.y,postZ,20))
- for(const x of [.02,.075])for(const y of [.2,.3])L.add('bolt',rod(.013,.045,'z',x,y,postZ,6))
- // The cylinder's rear mount.
- for(const o of [-.045,.045])L.add('silver',crisp(side([...arc(ram.x,ram.y,.05,-.1*pi,1.1*pi),[ram.x-.07,ram.y-.12],[ram.x+.09,ram.y-.12]],.016,pinZ+o),34))
- L.add('steel',rod(.022,.13,'z',ram.x,ram.y,pinZ,14));L.add('silver',box(.2,.03,.13,ram.x+.02,ram.y-.11,pinZ-.015))
+ // The side plate with the car's number: it carries the pin and reaches down
+ // to the shell's hinge.
+ L.add('silver',crisp(side([[-.744,.123],[-.55,-.071],[-.089,-.071],[-.061,-.09],[-.03,-.2],...arc(hinge.x,hinge.y,.056,-pi,0,8),[.074,-.069],[.075,.02],[.05,.075],[-.006,.09],[-.116,.1]],.028,strutZ,.003),34))
+ L.add('silver',rod(.075,.14,'z',0,0,strutZ-.075,24));L.add('steel',rod(.04,.16,'z',0,0,strutZ+.02,20));L.add('steel',rod(.042,.05,'z',hinge.x,hinge.y,strutZ-.0,20));L.add('hole',rod(.018,.054,'z',hinge.x,hinge.y,strutZ,6))
+ // The cylinder's cast mount, its bolts, and the pin through it.
+ for(const o of [-.052,.052])L.add('silver',crisp(side([[-1.028,.315],[-.943,.337],[-.79,.322],[-.752,.29],[-.756,.232],[-.856,.173],[-.966,.25]],.018,pinZ+o,.003),34))
+ for(const [x,y] of [[-.985,.3],[-.92,.305],[-.945,.262],[-.875,.21]])L.add('bolt',rod(.014,.136,'z',x,y,pinZ,8))
+ L.add('steel',rod(.026,.14,'z',ram.x,ram.y,pinZ,16));L.add('silver',box(.12,.1,.12,-.95,.25,pinZ-.045))
+ // Behind link and arm the end of the blue cover.
+ L.add('blue',crisp(side([[-.942,.171],[-.923,-.05],[-.558,-.055],[-.45,-.02],[-.743,.103],[-.832,.161]],.3,1.0,.012),36))
  for(const g of L.list){const a=g.clone().applyMatrix4(at);k.list.push(a,mirrored(a))}
- // The beam across, the beam along to the car behind and its joint.
- C.add('silver',chip(.2,.19,2*strutZ-.02,.012,.075,.46,0));C.add('silver',chip(.16,.13,2*strutZ-.1,.01,-.66,.25,0))
- for(const z of [-.62,.62])C.add('silver',box(.7,.1,.1,-.28,.37,z))
- // Behind them the small gears that draw the chassis pins by hand, with the
- // hexagon the crank goes over (crankgear.js, socketAt).
- for(const s of [-1,1]){C.add('zinc',chip(.13,.16,.17,.014,-.655,.265,s*.7));C.add('silver',box(.05,.09,.1,-.62,.36,s*.66));C.add('steel',rod(.042,.05,'x',-.742,.25,s*.72,22));C.add('hole',rod(.032,.004,'x',-.768,.25,s*.72,6));for(const y of [.2,.33])for(const z of [.635,.765])C.add('bolt',rod(.011,.012,'x',-.724,y,s*z,6))}
- C.add('silver',chip(last?.95:CAR-.32,.2,.22,.01,last?-.4:-(CAR-.32)/2+.02,.47,0))
- if(!last){C.add('zinc',chip(.2,.15,.15,.02,-CAR+.33,.47,0));C.add('steel',rod(.05,.26,'y',-CAR+.29,.47,0,18));C.add('zinc',box(.12,.05,.3,-CAR+.24,.56,0));C.add('zinc',box(.12,.05,.3,-CAR+.24,.38,0))}
- // Plates under the beam for the station's contact fingers and the fins the
- // brakes close on, valve block and hydraulic pump in a gray box.
- C.add('steel',box(1.5,.09,.012,-1.05,.33,0));C.add('zinc',chip(.42,.2,.36,.015,-.42,.46,.42));C.add('plate',chip(.3,.16,.26,.012,-.4,.47,-.4));C.add('hose',pipe([[-.25,.5,.5],[.0,.6,.6],[.0,.62,1.0],[-.1,.5,1.12]],.014,16,6));C.add('hose',pipe([[-.25,.45,-.45],[.0,.6,-.6],[.0,.62,-1.0],[-.1,.5,-1.12]],.014,16,6))
- // The blue cover over the row, pointed in front; under it the red wedge.
- const cover=[[-.62,.66,.3,.22],[-.42,.78,.3,.17],[0,.8,.275,.13],[.25,.68,.23,.1],[.45,.46,.165,.06],[.58,.27,.115,.035],[.65,.12,.08,.03],[.675,.03,.06,.04]]
+ // The beam from pin to pin, the tube between the wheel carriers and the beam
+ // the cylinders push against.
+ C.add('silver',chip(.125,.165,2*strutZ-.06,.01,0,.018,0));C.add('carrier',rod(.055,1.62,'z',-.5,.05,0,20));C.add('silver',chip(.11,.13,2*pinZ-.16,.01,gearX+.045,.24,0))
+ for(const z of [-.98,.98])C.add('silver',box(.94,.07,.05,-.5,.075,z))
+ // Behind it the small gears that draw the chassis pins by hand, with the
+ // hexagon the crank goes over (socketAt).
+ for(const s of [-1,1]){C.add('zinc',chip(.09,.15,.16,.012,gearX-.045,.24,s*.5));C.add('steel',rod(.042,.03,'x',gearX-.095,.24,s*.5,22));C.add('hole',rod(.032,.004,'x',gearX-.111,.24,s*.5,6));for(const y of [.185,.295])for(const z of [.44,.56])C.add('bolt',rod(.01,.01,'x',gearX-.093,y,s*z,6))}
+ // The beam along to the car behind and its joint, on it the fin that brakes
+ // and drive tires close on.
+ C.add('silver',chip(last?1.1:CAR-.32,.16,.2,.01,last?-.5:-(CAR-.32)/2+.02,.3,0));C.add('steel',box(last?1.2:CAR-.5,.165,.012,last?-.5:-(CAR-.5)/2,.46,0))
+ for(let x=last?-1:-(CAR-.7);x<.0;x+=.42)C.add('steel',box(.1,.012,.13,x,.386,0))
+ if(!last){C.add('zinc',chip(.2,.13,.15,.02,-CAR+.33,.3,0));C.add('steel',rod(.045,.24,'y',-CAR+.29,.3,0,18));C.add('zinc',box(.12,.04,.26,-CAR+.24,.385,0));C.add('zinc',box(.12,.04,.26,-CAR+.24,.215,0))}
+ // Hydraulic pump and valve block on the cover between the wheels, their
+ // hoses back to the cylinders.
+ C.add('zinc',chip(.4,.16,.3,.015,-.5,.35,.36));C.add('plate',chip(.3,.14,.24,.012,-.48,.34,-.36))
+ for(const s of [-1,1])C.add('hose',pipe([[-.7,.34,s*.4],[-.86,.34,s*.46],[-.99,.335,s*.62],[-1.0,.335,s*.95],[-.96,.36,s*1.12],[-.86,.35,s*1.2]],.014,24,6))
+ // The blue cover: raised between the wheels, low under them; ahead of them it
+ // widens over the beam and runs out to a point. Under that the red wedge.
+ const hump=[[-.94,.9,-.03,.045,.13],[-.84,.93,-.035,.055,.25],[-.3,.93,-.03,.055,.28],[-.14,.92,.0,.06,.28],[-.085,.9,.03,.065,.28]]
+ C.add('blue',crisp(loft(hump.map(([x,w,b,t,c])=>[[-w,b],[w,b],[w,t],[.6,t],[.53,c],[-.53,c],[-.6,t],[-w,t]].map(([z,y])=>[x,y,z]))),40))
+ const cover=[[-.09,.96,.27,.1],[0,.97,.255,.105],[.12,.86,.235,.1],[.25,.7,.21,.09],[.45,.46,.16,.06],[.58,.27,.115,.035],[.65,.12,.08,.03],[.675,.03,.06,.04]]
  C.add('blue',crisp(loft(cover.map(([x,w,t,b])=>chaikin([[-w,mix(b,t,.35)],[-w*.72,b],[w*.72,b],[w,mix(b,t,.35)],[w*.8,mix(b,t,.85)],[w*.3,t],[-w*.3,t],[-w*.8,mix(b,t,.85)]],1).map(([z,y])=>[x,y,z]))),44))
- C.add('red',crisp(side([[-.42,.17],[-.42,-.03],[-.3,-.03],[.28,.085],[.28,.12]],.5,0),30));for(const y of [.04,.1])for(const z of [-.2,.2])C.add('bolt',rod(.012,.01,'x',-.424,y,z,6))
+ C.add('red',crisp(side([[.07,.13],[.07,-.05],[.13,-.05],[.42,.05],[.42,.09]],.5,0),30));for(const y of [0,.07])for(const z of [-.2,.2])C.add('bolt',rod(.012,.01,'x',.066,y,z,6))
  // The cable's black hose down to the row, close to the hinge.
- C.add('hose',pipe([[.22,.1,-.86],[.3,.02,-.86],[.28,-.1,-.86],[.17,-.2,-.86],[.06,-.22,-.86]],t=>.021+.003*Math.sin(t*150),60,8))
+ C.add('hose',pipe([[.2,.11,-.86],[.27,.03,-.86],[.25,-.08,-.86],[.15,-.17,-.86],[.05,-.19,-.86]],t=>.021+.003*Math.sin(t*150),60,8))
  if(lead){
   // The front car's nose: the bumper on its blue block, the optical link's eye.
-  C.add('blue',crisp(side([[.22,.18],[.33,.36],[.5,.38],[.56,.24],[.56,.08]],.26,0,.01),30));C.add('rubber',rod(.095,.12,'x',.6,.25,0,28,.09));C.add('rubber',rod(.1,.02,'x',.55,.25,0,28))
-  C.add('silver',chip(.72,.18,.2,.01,.3,.47,0));C.add('plate',chip(.07,.06,.09,.008,.68,.47,.0));C.add('hole',rod(.02,.01,'x',.718,.47,0,14))
+  C.add('blue',crisp(side([[.22,.16],[.33,.33],[.5,.35],[.56,.22],[.56,.08]],.26,0,.01),30));C.add('rubber',rod(.095,.12,'x',.6,.23,0,28,.09));C.add('rubber',rod(.1,.02,'x',.55,.23,0,28))
+  C.add('silver',chip(.4,.12,.18,.01,.12,.3,0));C.add('plate',chip(.07,.06,.09,.008,.42,.375,.0));C.add('hole',rod(.02,.01,'x',.458,.375,0,14))
  }
- if(last){C.add('rubber',rod(.09,.1,'x',-.93,.47,0,28));C.add('zinc',box(.03,.2,.24,-.87,.47,0))}
+ if(last){C.add('rubber',rod(.09,.1,'x',-1.12,.3,0,28));C.add('zinc',box(.03,.18,.24,-1.06,.3,0))}
  for(const g of C.list)k.list.push(g.clone().applyMatrix4(at))
- carrier(k,axleX);if(lead)carrier(k,leadX)
+ carrier(k,axleX)
 }
 // ---- The parts that turn with the tilt, a pair each, about their own pivots.
 function movers(){
  const pair=f=>{const L=kit(),k=kit();f(L);for(const g of L.list)k.list.push(g,mirrored(g));return k.build([.02,.05])}
  const [tx,ty]=armTop
  return {
-  // The arm, about the big pin: wide at the top, down to the link.
+  // The arm, about the big pin, as it stands with the seats down: down to the
+  // link, up to the cylinder's rod and the horn.
   arm:pair(L=>{
-   L.add('silver',crisp(side([[-.32,.03],[-.29,.07],[-.13,.17],[.1,.275],[.25,.29],[.32,.26],[.335,.2],[.29,.15],[.13,.09],[.085,-.05],[.03,-.2],...arc(tx,ty,.045,.05*pi,-.95*pi,8),[-.24,-.3]],.042,pinZ,.005),34))
-   L.add('silver',crisp(side([[-.25,-.12],[-.13,-.12],[tx+.02,ty+.12],[tx-.03,ty+.12]],.075,pinZ,.004),34))
+   L.add('silver',crisp(side([[-.268,-.817],[-.29,-.769],[-.27,-.528],[-.249,-.254],[-.255,-.114],[-.315,-.055],[-.312,-.01],[-.267,.083],[-.217,.111],[-.095,.152],[.016,.225],[.06,.29],[.11,.306],[.155,.28],[.16,.235],[.115,.165],[.086,.087],[.066,-.006],[-.006,-.092],[-.197,-.727],[-.205,-.8],[-.235,-.822]],.036,pinZ,.005),34))
+   L.add('silver',crisp(side([[-.24,-.2],[-.16,-.13],[-.03,-.06],[.03,.02],[.04,.1],[-.06,.12],[-.2,.06],[-.235,-.06]],.06,pinZ,.004),34))
    // Its horn carries the roller that runs in the station's channel.
-   L.add('steel',rod(.03,roller.z-pinZ,'z',roller.x,roller.y,(roller.z+pinZ)/2,16));L.add('steel',rod(.05,.03,'z',roller.x,roller.y,pinZ+.035,18));L.add('zinc',rod(roller.r,.055,'z',roller.x,roller.y,roller.z,26));L.add('steel',rod(.034,.064,'z',roller.x,roller.y,roller.z,16))
-   L.add('steel',rod(.078,.022,'z',0,0,pinZ+.033,26));for(let i=0;i<4;i++)L.add('bolt',rod(.013,.014,'z',.03*Math.cos(i*pi/2+.4),.03*Math.sin(i*pi/2+.4),pinZ+.048,8))
-   L.add('steel',rod(.03,.075,'z',...ram.on,pinZ,16));L.add('bolt',rod(.017,.09,'z',...ram.on,pinZ,6));L.add('steel',rod(.034,.012,'z',tx,ty,pinZ+.045,18));L.add('bolt',rod(.018,.02,'z',tx,ty,pinZ+.055,6))
+   L.add('steel',rod(.026,roller.z-pinZ,'z',roller.x,roller.y,(roller.z+pinZ)/2,16));L.add('steel',rod(.045,.03,'z',roller.x,roller.y,pinZ+.03,18));L.add('rubber',rod(roller.r,.055,'z',roller.x,roller.y,roller.z,26));L.add('hub',rod(.045,.06,'z',roller.x,roller.y,roller.z,20));L.add('hole',rod(.016,.064,'z',roller.x,roller.y,roller.z,12))
+   L.add('steel',rod(.056,.022,'z',0,0,pinZ+.036,26));for(let i=0;i<3;i++)L.add('bolt',rod(.012,.014,'z',.022*Math.cos(i*2*pi/3+.4),.022*Math.sin(i*2*pi/3+.4),pinZ+.05,8))
+   L.add('steel',rod(.026,.075,'z',...ram.on,pinZ,16));L.add('bolt',rod(.016,.09,'z',...ram.on,pinZ,6));L.add('steel',rod(.03,.012,'z',tx,ty,pinZ+.05,18));L.add('bolt',rod(.016,.02,'z',tx,ty,pinZ+.058,6))
   }),
   // The link, from its upper pivot along +x.
-  link:pair(L=>{for(const o of [-.034,.034])L.add('silver',crisp(side([...arc(0,0,.04,.5*pi,1.5*pi),...arc(linkLength,0,.036,-.5*pi,.5*pi)],.014,pinZ+o,.002),34));L.add('silver',box(linkLength-.13,.045,.06,linkLength/2,0,pinZ));L.add('steel',rod(.03,.095,'z',linkLength,0,pinZ,18))}),
+  link:pair(L=>{for(const o of [-.038,.038])L.add('silver',crisp(side([...arc(0,0,.038,.5*pi,1.5*pi),...arc(linkLength,0,.036,-.5*pi,.5*pi)],.014,pinZ+o,.002),34));L.add('silver',box(linkLength-.13,.045,.06,linkLength/2,0,pinZ));L.add('steel',rod(.03,.095,'z',linkLength,0,pinZ,18))}),
   // The cylinder from its rear mount along +x, and its rod from the front end back.
-  barrel:pair(L=>{L.add('silver',rod(.058,.36,'x',.22,0,pinZ,22));L.add('steel',rod(.062,.035,'x',.39,0,pinZ,22));L.add('silver',rod(.042,.03,'z',0,0,pinZ,18));L.add('silver',box(.07,.05,.045,.03,0,pinZ));L.add('zinc',pipe([[.08,.055,pinZ],[.1,.085,pinZ],[.32,.085,pinZ],[.35,.055,pinZ]],.008,12,6))}),
-  rod:pair(L=>{L.add('chrome',rod(.02,.42,'x',-.24,0,pinZ,14));L.add('steel',rod(.036,.032,'z',0,0,pinZ,18));L.add('steel',box(.05,.04,.032,-.04,0,pinZ))})
+  barrel:pair(L=>{L.add('silver',rod(.047,.41,'x',.25,0,pinZ,24));L.add('steel',rod(.05,.03,'x',.45,0,pinZ,24));L.add('silver',rod(.042,.03,'z',0,0,pinZ,18));L.add('silver',box(.07,.05,.045,.03,0,pinZ));L.add('zinc',pipe([[.08,.045,pinZ],[.1,.066,pinZ],[.38,.066,pinZ],[.41,.045,pinZ]],.007,12,6))}),
+  rod:pair(L=>{L.add('chrome',rod(.019,.27,'x',-.155,0,pinZ,14));L.add('steel',rod(.036,.032,'z',0,0,pinZ,18));L.add('steel',box(.05,.04,.032,-.04,0,pinZ))})
  }
 }
 function wheelSet(){
- const of=(rim,hub)=>{const k=kit(),spin=pts=>new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),28).rotateX(pi/2)
+ const of=(rim,hub,n)=>{const k=kit(),spin=pts=>new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),28).rotateX(pi/2)
   k.add(rim,spin([[.8,-.5],[.95,-.5],[1,-.38],[1,.38],[.95,.5],[.8,.5]]));k.add(hub,spin([[.001,-.34],[.3,-.34],[.34,-.2],[.7,-.2],[.78,-.47],[.8,-.47],[.8,.47],[.78,.47],[.7,.2],[.34,.2],[.3,.34],[.001,.34]]))
-  for(let i=0;i<5;i++){const a=i*2*pi/5;for(const s of [-1,1])k.add('hole',rod(.09,.02,'z',.53*Math.cos(a),.53*Math.sin(a),s*.2,10))}
+  for(let i=0;i<n;i++){const a=i*2*pi/n;for(const s of [-1,1])k.add('hole',rod(n>8?.055:.09,.02,'z',.55*Math.cos(a),.55*Math.sin(a),s*.2,8))}
   return k.build([.2,.5])}
- return {tread:of('tread','hub'),steel:of('steel','zinc')}
+ return {tread:of('tread','hub',12),dark:of('rubber','plate',5)}
 }
 // The number on each car's plates.
 function numbers(canvasTex,train){
  const tex=canvasTex(512,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='#17181a';c.textAlign='center';c.textBaseline='middle';c.font='bold 44px Arial';for(let i=0;i<CARS;i++)c.fillText(train+'-'+(i+1),64+128*(i%4),32+64*(i>>2))})
  const m=new T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.05,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
- return {m,car(i){const l=[];for(const s of [-1,1]){const g=new T.PlaneGeometry(.16,.08),u=g.attributes.uv;for(let j=0;j<4;j++)u.setXY(j,(128*(i%4)+128*u.getX(j))/512,1-(64*(i>>2)+64*(1-u.getY(j)))/128);if(s<0)g.rotateY(pi);l.push(g.translate(pin.x-.4,pin.y+.0,s*(strutZ+.0095)))}return mergeGeometries(l)}}
+ return {m,car(i){const l=[];for(const s of [-1,1]){const g=new T.PlaneGeometry(.13,.065),u=g.attributes.uv;for(let j=0;j<4;j++)u.setXY(j,(128*(i%4)+128*u.getX(j))/512,1-(64*(i>>2)+64*(1-u.getY(j)))/128);if(s<0)g.rotateY(pi);l.push(g.translate(pin.x-.47,pin.y-.036,s*(strutZ+.0155)))}return mergeGeometries(l)}}
 }
 
 export function makeTrains({world,canvasTex}){
@@ -132,23 +150,23 @@ export function makeTrains({world,canvasTex}){
   for(let c=0;c<2;c++)for(let i=0;i<N;i++)for(let j=0;j<R;j++){const a=c*n+i*R+j,b=c*n+i*R+(j+1)%R;idx.push(a,b,a+R,b,b+R,a+R)}g.setIndex(idx);g.boundingSphere=new T.Sphere(V(pin.x,pin.y,0),1.6);return g}
  const curve=new T.CatmullRomCurve3([V(),V(),V(),V()],false,'centripetal'),p=V(),t=V()
  function drape(g,a){
-  const P=g.attributes.position,Q=g.attributes.normal,e=tiltPoint([-.215,-.19],a),q=curve.points
-  q[0].set(pin.x-.3,pin.y+.2,0);q[3].set(pin.x+e[0],pin.y+e[1],0);q[1].set(pin.x-.37,pin.y+.08,0);q[2].set(mix(pin.x-.36,q[3].x-.05,.4),mix(pin.y-.04,q[3].y,.3)+.01,0);curve.updateArcLengths()
+  const P=g.attributes.position,Q=g.attributes.normal,e=tiltPoint([-.1,-.32],a),q=curve.points,u=a/swing
+  q[0].set(pin.x-.3,pin.y-.02,0);q[3].set(pin.x+e[0],pin.y+e[1],0);q[1].set(pin.x-.31+.05*u,pin.y-.11+.055*u,0);q[2].set(q[3].x-.12,q[3].y-.03*(1-u)+.012,0);curve.updateArcLengths()
   for(let c=0;c<2;c++)for(let i=0;i<=N;i++){curve.getPointAt(i/N,p);curve.getTangentAt(i/N,t);for(let j=0;j<R;j++){const b=2*pi*j/R,o=Math.cos(b),z=Math.sin(b),k=(c*(N+1)+i)*R+j;P.setXYZ(k,p.x-t.y*o*.022,p.y+t.x*o*.022,(c?-1:1)*.86+z*.03);Q.setXYZ(k,-t.y*o,t.x*o,z)}}
   P.needsUpdate=Q.needsUpdate=true
  }
  const local=[]
- for(let k=0;k<CARS;k++)for(const x0 of k?[axleX]:[axleX,leadX])for(const s of [-1,1])for(const e of [0,1]){
-  const {load,guide,stop}=wheels
-  local.push({k,r:load.r,dir:-1,m:new T.Matrix4().makeTranslation(x0+load.x[e],load.y,s*(gauge+.02)),scale:V(load.r,load.r,load.w)})
-  local.push({k,r:stop.r,dir:1,bright:true,m:new T.Matrix4().makeTranslation(x0+stop.x[e],-railR-stop.r,s*gauge),scale:V(stop.r,stop.r,stop.w)})
-  local.push({k,r:guide.r,dir:s,bright:true,m:new T.Matrix4().makeRotationX(-pi/2).setPosition(x0+guide.x[e],0,s*(gauge+railR+guide.r)),scale:V(guide.r,guide.r,guide.w)})
+ for(let k=0;k<CARS;k++)for(const s of [-1,1])for(const e of [0,1]){
+  const {load,guide,stop}=wheels,x0=axleX
+  local.push({k,r:load.r,dir:-1,m:new T.Matrix4().makeTranslation(x0+load.x[e],load.y,s*wheelZ),scale:V(load.r,load.r,load.w)})
+  local.push({k,r:stop.r,dir:1,m:new T.Matrix4().makeTranslation(x0+stop.x[e],stop.y,s*wheelZ),scale:V(stop.r,stop.r,stop.w)})
+  local.push({k,r:guide.r,dir:s,flat:true,m:new T.Matrix4().makeRotationX(-pi/2).setPosition(x0+guide.x[e],0,s*(gauge+railR+guide.r)),scale:V(guide.r,guide.r,guide.w)})
  }
  const turned=new T.Matrix4(),size=new T.Matrix4(),res=new T.Matrix4(),c0=V()
  const fleet=(g,n,far)=>{const o=levelled(new T.InstancedMesh(g,mat,n),far);o.castShadow=o.receiveShadow=true;o.boundingSphere=new T.Sphere(V(),13);world.add(o);return o}
  // What is drawn once for the whole train: wheels, arms, links, cylinders.
  function gear(){
-  const sets=[[ws.tread,local.filter(l=>!l.bright)],[ws.steel,local.filter(l=>l.bright)]].map(([g,l])=>[fleet(g,l.length,[16,34]),l])
+  const sets=[[ws.tread,local.filter(l=>!l.flat)],[ws.dark,local.filter(l=>l.flat)]].map(([g,l])=>[fleet(g,l.length,[16,34]),l])
   const parts=Object.fromEntries(Object.entries(mv).map(([k,g])=>[k,fleet(g,CARS,[14,30])]));let was=null
   const put=(o,i,car,x,y,a)=>{turned.makeRotationZ(a).setPosition(pin.x+x,pin.y+y,0);res.copy(car).multiply(turned);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)}
   return {wheels:sets.map(q=>q[0]),parts,update(cars,s){

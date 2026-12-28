@@ -6,7 +6,7 @@
 // rear corner of the exit side, runs forward along the outside to x 14.5 and
 // comes back between itself and the building; the emergency stairs at the
 // front of the load side, down to a landing 2.2 m up and back to the ground.
-// How the platform meets the ramp (three steps) and the steps' size are
+// How the platform meets the ramp (four steps) and the steps' size are
 // estimates.
 import {P,ground} from './track.js'
 // A flight: its lowest riser at x,z, climbing along dx,dz from y in n risers
@@ -15,7 +15,7 @@ const up=(n,o)=>({y:0,n,...o})
 export const landingY=3.86,mid=2.25
 export const stairs={
  load:{flights:[up(24,{x:-6.55,z:15.9,dx:0,dz:-1,y:.22,h:(P-.22)/24,g:.33,w:2})],landings:[]},
- exit:{flights:[up(3,{x:-8.05,z:-8.5,dx:0,dz:1,y:landingY,h:(P-landingY)/3,g:.3,w:1.5})],landings:[{x0:-9.3,x1:-6.9,z0:-10.9,z1:-8.5,y:landingY}]},
+ exit:{flights:[up(4,{x:-8.05,z:-8.95,dx:0,dz:1,y:landingY,h:(P-landingY)/4,g:.3,w:1.5})],landings:[{x0:-9.3,x1:-6.9,z0:-10.9,z1:-8.5,y:landingY}]},
  out:{flights:[up(12,{x:6.45,z:8.75,dx:-1,dz:0,y:mid,h:(P-mid)/12,g:.24,w:1.1}),up(12,{x:3.5,z:10.2,dx:1,dz:0,y:.2,h:(mid-.2)/12,g:.245,w:1.1})],landings:[{x0:6.45,x1:8.1,z0:8.1,z1:10.8,y:mid},{x0:2.5,x1:3.57,z0:8,z1:9.3,y:P}]}
 }
 // The ramp's two legs and the landing between them: from x0 (height y0) to x1.

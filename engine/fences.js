@@ -10,7 +10,7 @@ export const heights={mesh:1.86,stockade:1.95,cedar:1.95,picket:1.04}
 // lock: 'prosafe' takes a trapped key and keeps it while the gate is open;
 // 'guard' a bolt with a key switch that lets go only while trains cannot be
 // sent; 'padlock' and 'door' for the keys on the ring. inside: a point on the
-// side that is kept closed.
+// side that is kept closed. both: a chain that is reached from either side.
 export const gate=(id,name,lock,o)=>({id,name,lock,y:0,w:1.1,opens:'in',leaves:1,...o})
 export function setGates(fences,gates){
  // Those in a fence stand square in it.

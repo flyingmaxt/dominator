@@ -4,7 +4,7 @@
 //
 // up points from the rails to the spine. The train hangs on the other side:
 // its riders are at -up.
-import {heart,up,land} from './survey.js'
+import {heart,up,land,raised} from './survey.js'
 const N=heart.length
 export const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 export const along=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],unit=a=>{const l=Math.hypot(...a);return [a[0]/l,a[1]/l,a[2]/l]}
@@ -17,16 +17,16 @@ const curve=(points,u)=>{
  return q
 }
 const fine=N*16
-const raw=Array.from({length:fine},(_,i)=>({r:curve(heart,i/16),u:curve(up,i/16)}))
+const high=raised.map(h=>[h,0,0]),raw=Array.from({length:fine},(_,i)=>({r:curve(heart,i/16),u:curve(up,i/16),h:curve(high,i/16)[0]}))
 raw.forEach((q,i)=>{const t=unit(sub(raw[(i+1)%fine].r,raw[(i+fine-1)%fine].r));q.up=unit(along(q.u,t,-dot(q.u,t)))})
 const run=[0];for(let i=0;i<fine;i++)run.push(run[i]+Math.hypot(...sub(raw[(i+1)%fine].r,raw[i].r)))
 // Once round along the rails.
 export const L=run[fine]
-const M=Math.round(L*4),step=L/M,P=[],U=[]
+const M=Math.round(L*4),step=L/M,P=[],U=[],H=[]
 for(let i=0,j=0;i<M;i++){
  const x=i*step;while(run[j+1]<x)j++
  const w=(x-run[j])/(run[j+1]-run[j]),a=raw[j],b=raw[(j+1)%fine]
- P.push(along(a.r,sub(b.r,a.r),w));U.push(along(a.up,sub(b.up,a.up),w))
+ P.push(along(a.r,sub(b.r,a.r),w));H.push(a.h+(b.h-a.h)*w);U.push(along(a.up,sub(b.up,a.up),w))
 }
 const T=P.map((p,i)=>unit(sub(P[(i+1)%M],P[(i+M-1)%M])))
 U.forEach((u,i)=>{U[i]=unit(along(u,T[i],-dot(u,T[i])))})
@@ -38,9 +38,11 @@ export function frame(s){
  for(let n=0;n<3;n++){p[n]=a*P[i][n]+b*T[i][n]+c*P[k][n]+e*T[k][n];t[n]=T[i][n]*(1-w)+T[k][n]*w;u[n]=U[i][n]*(1-w)+U[k][n]*w}
  const d=unit(t);return {p,t:d,u:unit(along(u,d,-dot(u,d)))}
 }
+// How much higher the spine stands over the rails there than along the course.
+export const spineUp=s=>{const x=wrap(s)/step,i=Math.min(M-1,Math.floor(x));return H[i]+(H[(i+1)%M]-H[i])*(x-i)}
 // Height of the train's own mass, hung well below the rails, and how steeply
 // it climbs per meter of rail.
-export const hang=1.15
+export const hang=.95
 const mass=P.map((p,i)=>p[1]-U[i][1]*hang)
 export function rise(s){const x=wrap(s)/step-.5+M,i=Math.floor(x),w=x-i,g=n=>(mass[(n+1)%M]-mass[n%M])/step;return g(i)*(1-w)+g(i+1)*w}
 // ---- The ground.

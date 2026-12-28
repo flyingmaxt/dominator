@@ -24,6 +24,8 @@ import {CARS,SEATS} from './track.js'
 import {station,sideSeats,clearZ,rowOf,offRow} from './platform.js'
 import {delays,pocketStop} from './delays.js'
 
+// Share of feet in front of the flaps that a check does not notice (a game value).
+export const overlooked=.04
 export const firstNotch=.84,emptyStop=1.135
 // A seat counts for a dispatch: its pins sensed all the way out, and drawn in
 // at least once since the train came in, so that a switch that is stuck shows.
@@ -111,11 +113,13 @@ export const guestMethods={
  // The row whose seats the SAM cannot lift, or -1.
  tooHeavy(t){return rowLimit.findIndex((m,r)=>this.rowKg(t,r)>m)},
  // ---- What an attendant finds at a seat.
- trouble(x){
+ // c: who looks. Now and then one of the crew does not notice feet in front of
+ // the flaps: the switch says shut, and from above the harness is in the way.
+ trouble(x,c){
   const p=x.p;if(p&&p.state==='seated'){
    const i=p.issue
    if(i&&guestIssues[i.kind]?.off&&!i.done)return i.kind
-   if(i&&!i.done&&guestIssues[i.kind]?.fix&&!guestIssues[i.kind].gate)return i.kind
+   if(i&&!i.done&&guestIssues[i.kind]?.fix&&!guestIssues[i.kind].gate&&!(i.kind==='feet'&&!i.seen&&c&&!c.player&&(i.missed??=this.random()<overlooked)))return i.kind
    if(p.item&&p.keepsItem)return 'item'
   }
   if(x.flap<.5&&x.h>.6)return 'flap'
@@ -124,7 +128,7 @@ export const guestMethods={
  // The attendant's hands have been over seat k: fix what can be fixed there
  // and then; true if the guest has to come off.
  settleSeat(c,k){
-  const x=this.stationTrain.seats[k],p=x.p,who={who:c.side?'Exit':'Load'},kind=this.trouble(x),say=t=>{feed(this,t,who);if(c.player)this.tell(t)}
+  const x=this.stationTrain.seats[k],p=x.p,who={who:c.side?'Exit':'Load'},kind=this.trouble(x,c),say=t=>{feed(this,t,who);if(c.player)this.tell(t)}
   if(!kind)return false
   // Whatever else is wrong at the same seat is dealt with too.
   const more=()=>this.settleSeat(c,k)

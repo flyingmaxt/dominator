@@ -567,6 +567,7 @@ export class Superman{
  }
  stopSequence(why){
   if(!this.sequence)return
+  if(this.crews.some(c=>c.looked>0))this.legsFound(this.hangingLegs)
   this.sequence=null;this.record('DISPATCH STOPPED · '+why);this.event('deny')
  }
  depart(t,text){

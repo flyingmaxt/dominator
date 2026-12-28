@@ -2,11 +2,12 @@
 // four seats, the seats, the arms between them, the harness and the flaps
 // round the legs. B&M flying coaster, 2003.
 //
-// Sizes: two frames of the player's off-ride video, one with the seats down
-// (9 s) and one with them up (156 s). Their cameras were worked out from the
-// parts that repeat every 2.56 m along the train and from the row of
-// headrests; both frames together give the hinge, the arm's linkage and the
-// tilt (REALISM.md).
+// Sizes: frames of the player's off-ride video, one with the seats down (9 s),
+// one with a train flying past square to the camera (29 s). Their cameras were
+// worked out from the parts that repeat every 2.56 m along the train and from
+// the row of headrests; what shows in both, the link's lug, the outer armrest
+// and the shell's foot, gives the hinge and the tilt: 88 degrees, the riders
+// flat under the track (REALISM.md).
 //
 // Sets of axes. The car's: x forward from the row's middle, y up from the
 // middle of the rails, z to a rider's right, the seats standing upright. Most
@@ -23,17 +24,17 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return 
 export const kit=kitOf({
  red:[0xc9101f,.3,.02,.8],redD:[0x7c0a12,.42,.02,.4],yellow:[0xe39a02,.34,.02,.5],blue:[0x0d3fa0,.32,.03,.7],blueD:[0x0a2e78,.4,.03,.4],
  silver:[0xcdd0d2,.42,.35,.25],steel:[0xaeb3b6,.34,.85,0],chrome:[0xdadde0,.16,1,0],shell:[0xd3d3cf,.5,.05,.2],zinc:[0x8f979b,.5,.6,0],
- rubber:[0x17181a,.6,.02,.05],vest:[0x2c2e31,.72,.02,0],hose:[0x101112,.8,0,0],bronze:[0x6b563a,.45,.5,0],gold:[0xd9a63a,.35,.8,0],bolt:[0x9a9ea0,.38,.8,0],hole:[0x060607,.95,0,0],carrier:[0x7c8285,.52,.35,0],tread:[0xc27a22,.45,.02,.2],hub:[0xd9b52a,.45,.05,.3],plate:[0x3a3c3e,.5,.5,0]
+ rubber:[0x17181a,.6,.02,.05],vest:[0x2c2e31,.72,.02,0],hose:[0x101112,.8,0,0],bronze:[0x6b563a,.45,.5,0],gold:[0xd9a63a,.35,.8,0],bolt:[0x9a9ea0,.38,.8,0],hole:[0x060607,.95,0,0],carrier:[0x59646f,.5,.3,.1],tread:[0xb3b2a9,.5,.02,.15],hub:[0xc9ced0,.36,.5,.1],plate:[0x3a3c3e,.5,.5,0]
 })
 
 // ---- Where things are. The big pin, the shell's own hinge and the arm.
 export const pin={x:-.3,y:P-RAIL+1.87},pinZ=1.25
-export const swing=1.13                             // sitting to flying
-export const hinge={x:.06,y:-.21}                   // of the shell, from the pin
-const lug0=[-.05,-1.02],top0=[-.235,-.755],armL=Math.hypot(...top0),linkL=Math.hypot(top0[0]-lug0[0],top0[1]-lug0[1])
+export const swing=1.54                             // sitting to flying
+export const hinge={x:.03,y:-.2}                    // of the shell, from the pin
+const lug0=[-.054,-1.021],top0=[-.235,-.775],armL=Math.hypot(...top0),linkL=Math.hypot(top0[0]-lug0[0],top0[1]-lug0[1])
 const spin=([x,y],a)=>[hinge.x+(x-hinge.x)*Math.cos(a)+(y-hinge.y)*Math.sin(a),hinge.y-(x-hinge.x)*Math.sin(a)+(y-hinge.y)*Math.cos(a)]
 export const tiltPoint=spin
-export const ram={x:-.80,y:.17,on:[-.258,-.008]}      // the cylinder's rear mount, its lug on the arm
+export const ram={x:-.805,y:.26,on:[-.279,-.049]}      // the cylinder's rear mount, its lug on the arm
 // The linkage at a tilt: how far the arm has turned, where its lower pivot
 // and the shell's lug are, the link's and the cylinder's angles.
 export function linkage(a){
@@ -45,7 +46,7 @@ export function linkage(a){
 export const linkLength=linkL,armTop=top0
 // The roller on the arm that runs in the station's channel (sam.js), from the
 // big pin with the seats down; z: across, in the channel.
-export const roller={x:.27,y:.22,z:1.625,r:.075}
+export const roller={x:.11,y:.25,z:1.625,r:.063}
 
 // ---- Seat space.
 export const RAKE=.2
@@ -71,21 +72,24 @@ const line=(keys,x)=>{let i=0;while(i<keys.length-2&&x>keys[i+1][0])i++;const [a
 // end a wing reaches out past the arm, yellow in front, red behind.
 const inner=1.17,outer=1.53
 const wing=z=>smooth((Math.abs(z)-inner)/(outer-inner))
-const front=(y,z)=>.06+.204*(-.47-y)+wing(z)*(.1-.06*clamp((-.34-y)/.96))
+const front=(y,z)=>.06+.204*(-.47-y)+wing(z)*(.17-.18*clamp((-.2-y)/1.1))
 const bottom=z=>-1.27-.14*wing(z)
 // The lower edge of the hood: down between the seats, up over each headrest
 // and round the two holes the harness comes out of.
 const scallop=z=>{const a=Math.abs(z)-.985+(Math.abs(z)<.6575?SEAT:0),r=Math.abs(a);if(Math.abs(z)>1.17)return 0;return r<.112?.105:r<.128?mix(.105,0,(r-.112)/.016):r<.145?0:r<.205?.075*Math.sin(pi*(r-.145)/.06)**.5:0}
 const lip=z=>-.385+scallop(z)
-// Over the top, u 0 at the front edge to 1 behind; deepest in the middle.
+// Over the top, u 0 at the front edge to 1 behind. Its back is flat and leans
+// forward at the top: flying it lies close under the beam between the pins.
 function hood(z,u){
- const a=Math.abs(z),mid=Math.cos(clamp(a/.95)*pi/2)**2,end=smooth((a-1)/.17),c=-.14+.01*Math.cos(2*pi*(a-.33)/SEAT)*(1-end),y0=lip(z),x0=.105-.03*end,xc=-.12-.17*mid,xr=-.265-.12*mid+.05*end,yr=-.3
+ const a=Math.abs(z),mid=Math.cos(clamp(a/.95)*pi/2)**2,end=smooth((a-1)/.17),c=-.145+.01*Math.cos(2*pi*(a-.33)/SEAT)*(1-end),y0=lip(z),x0=.105-.03*end,xc=.0,xr=-.085-.01*mid+.06*end,yr=-.32
  if(u<.6){const t=u/.6*pi/2;return [mix(xc,x0,Math.cos(t)**.75),mix(y0,c,Math.sin(t)),z]}
  const t=(u-.6)/.4*pi/2;return [mix(xc,xr,Math.sin(t)),mix(yr,c,Math.cos(t)),z]
 }
-const thick=z=>{const a=Math.abs(z);return mix(.17,.05,smooth((a-1.08)/.12))}
+// The back's line from the side; near the ends the shell thins to its skin.
+const backLine=[[-1.32,-.01],[-1.24,-.09],[-1.157,-.119],[-.864,-.133],[-.55,-.118],[-.32,-.09]]
+const backX=(y,z)=>mix(line(backLine,y),front(y,z)-.05,smooth((Math.abs(z)-1.08)/.12))
 function rear(z,v){                                  // v 0 at the hood, 1 at the bottom
- const h=hood(z,1),y=mix(h[1],bottom(z),v),x=mix(h[0],front(y,z)-thick(z),smooth(v/.3)),d=Math.abs(z)
+ const h=hood(z,1),y=mix(h[1],bottom(z),v),x=mix(h[0],backX(y,z),smooth(v/.16)),d=Math.abs(z)
  // Two shallow scoops a side, as deep as they show from behind.
  let o=0;for(const [c,yc] of [[.33,-.72],[.62,-.78]]){const e=((d-c)/.085)**2+((y-yc)/.2)**2;if(e<1)o-=.035*(1-e)}
  return [x+o,y,z]
@@ -110,17 +114,30 @@ function shell(k){
  const ring=(z,y0,th)=>{const t=top(z)[0],n=20,f=[];for(let i=0;i<=n;i++){const y=mix(y0,t,1-(1-i/n)**1.35);f.push([skin(y,z),y])}
   const r=f.slice(0,-1).map(([x,y])=>[x-th*(1-.6*clamp((y-t+.05)/.05)**2),y]).reverse();return [...f,...r].map(([x,y])=>[x,y,warp(z,y)])}
  L.add('red',crisp(loft([.96,1.0,1.04,1.08,1.12,1.172].map(z=>ring(z,-.235,.05))),40))
- L.add('red',crisp(loft([[inner,1],[1.22,1],[1.27,1],[1.32,1],[1.37,1],[1.42,1],[1.46,1],[1.495,.9],[1.515,.65],[out,.25]].map(([z,k])=>ring(z,bottom(z),.055*k).map(p=>[p[0]-.055*(1-k)/2,p[1],p[2]]))),40))
+ L.add('red',crisp(loft([[inner,1],[1.22,1],[1.27,1],[1.32,1],[1.37,1],[1.42,.8],[1.46,.5],[1.495,.3],[1.515,.2],[out,.12]].map(([z,k])=>ring(z,bottom(z),.055*k))),40))
  const face=(y,u)=>{const z=mix(inner,out-.012,u);return [skin(y,z)+.003+.016*smooth((y+.42)/.1),y,warp(z,y)]}
  const inset=y=>line([[-1.41,0],[-1.33,.16],[-1.0,.5],[-.7,.66],[-.45,.76],[-.38,.72],[-.31,.42],[-.25,.02],[-.235,0]],y),blue=y=>line([[-1.41,0],[-1.0,.5],[-.9,.53],[-.7,.72],[-.45,.86],[-.36,.84],[-.28,.55],[-.225,.06],[-.215,0]],y)
  const band=(paint,a,b)=>L.add(paint,facing(patch((u,v)=>{const y=mix(-1.41,-.215,v);return face(y,mix(a(y),b(y),u))},6,40),[1,0,0]))
  band('yellow',()=>0,inset);band('blue',inset,blue)
+ // Its side: from the wing's front edge a wall runs back outside arm and link,
+ // flared out toward the front; its rear edge leaves the arm its room. On it,
+ // at the front edge, the yellow field with the blue line. Outline from the
+ // train flying past square to the camera (29 s).
+ {
+  const zE=y=>y<-.26?edge(y):line([[-.26,1.53],[-.215,1.5],[-.14,1.42],[-.07,1.32]],y)-.004,low=-1.39,high=-.215
+  const xb=y=>line([[-1.39,.03],[-1.34,-.012],[-1.06,-.015],[-1.0,-.056],[-.82,-.092],[-.61,-.108],[-.45,-.025],[-.26,.068],[-.16,.112],[-.1,.14]],y),xf=y=>skin(y,zE(y))-(y<-1.33?.05*((-1.33-y)/.06)**2:0)
+  const wall=(x,y,d=0)=>{const e=zE(y),z0=Math.min(1.315,e-.02),t=clamp((x-xb(y))/(xf(y)-xb(y)));return [x,y,mix(z0,e+.004,.82*t+.18*t**3)-d]}
+  const by=y=>{const f=xf(y);return y<-.7||y>-.2?f:Math.min(f,line([[-.7,.215],[-.63,.162],[-.469,.102],[-.345,.078],[-.259,.105],[-.2,.217]],y))},yy=y=>{const f=xf(y);return y<-.71||y>-.23?f:Math.min(f,line([[-.71,.21],[-.55,.14],[-.386,.112],[-.302,.118],[-.266,.158],[-.23,.225]],y))}
+  const part=(paint,a,b,n,d=0,o=1)=>L.add(paint,crisp(facing(patch((u,v)=>{const y=mix(low,high,v);return wall(mix(a(y),b(y),u),y,d)},n,64),[0,0,o]),50))
+  part('red',xb,by,14);part('blue',by,yy,4);part('yellow',yy,xf,6);part('redD',xb,xf,14,.016,-1)
+  L.add('red',facing(patch((u,v)=>{const y=mix(low,high,v),p=wall(xb(y),y,.016*u);return p},1,64),[-1,0,0]))
+ }
  grid('red',0,.62,30,(z,v)=>rear(z,mix(low(z),1,v)),16,[-1,0,0]);grid('yellow',0,.62,30,(z,v)=>rear(z,v*low(z)),5,[-1,0,0]);grid('red',.62,inner,24,(z,v)=>rear(z,v),16,[-1,0,0])
  L.add('red',facing(patch((u,v)=>{const p=rear(inner,v);return [mix(p[0],front(p[1],inner)-.02,u),p[1],inner-.001]},2,16),[0,0,1]))
  // The white strip under the back, the seams and their bolts.
- L.add('shell',facing(patch((u,v)=>{const z=mix(0,1.16,u),y=mix(-1.31,-1.19,v);return [front(y,z)-.178,y,z]},8,1),[-1,0,0]))
- L.add('shell',facing(patch((u,v)=>{const z=mix(0,1.16,u);return [mix(front(-1.31,z)-.178,front(-1.31,z)+.01,v),mix(-1.31,-1.27,v),z]},8,1),[0,-1,0]))
- for(const z of [.13,.5,.87,1.1])L.add('bolt',rod(.012,.012,'x',front(-1.25,z)-.182,-1.25,z,6))
+ L.add('shell',facing(patch((u,v)=>{const z=mix(0,1.16,u),y=mix(-1.31,-1.19,v);return [backX(y,z)-.008,y,z]},8,1),[-1,0,0]))
+ L.add('shell',facing(patch((u,v)=>{const z=mix(0,1.16,u);return [mix(backX(-1.31,z)-.008,front(-1.31,z)+.01,v),mix(-1.31,-1.27,v),z]},8,1),[0,-1,0]))
+ for(const z of [.13,.5,.87,1.1])L.add('bolt',rod(.012,.012,'x',backX(-1.25,z)-.012,-1.25,z,6))
  for(const [y,z] of [[-.42,.05],[-.42,.45],[-.42,.85],[-.75,.05],[-1.05,.05],[-1.1,.6],[-1.1,1.0],[-.55,1.05],[-.8,1.08]]){const v=clamp((y-hood(z,1)[1])/(bottom(z)-hood(z,1)[1])),p=rear(z,v);L.add('bolt',rod(.0095,.008,'x',p[0]-.003,y,z,8))}
  for(const y of [-.42,-.68,-.96,-1.16])for(const z of [1.2,1.13])L.add('bolt',rod(.011,.008,'x',front(y,z)+.003,y,z,10))
  // Bolts on the hood between the seats.
@@ -128,7 +145,9 @@ function shell(k){
  // The bracket on its back the link takes hold of, and the locking lug lower in.
  L.add('silver',crisp(slab([[lug0[0]-.045,lug0[1]+.02],[lug0[0],lug0[1]+.05],[lug0[0]+.055,lug0[1]+.03],[.085,-1.2],[.1,-1.36],[.05,-1.36],[-.01,-1.2]],.035,.005)),place(0,0,pinZ))
  L.add('steel',rod(.032,.05,'z',...lug0,pinZ,18));L.add('bolt',rod(.02,.062,'z',...lug0,pinZ,6))
- L.add('zinc',box(.09,.1,.05,front(-1.13,.93)-.2,-1.13,.93));L.add('steel',rod(.035,.08,'z',front(-1.13,.93)-.25,-1.12,.93,18))
+ L.add('zinc',box(.09,.1,.05,backX(-1.13,.93)-.02,-1.13,.93));L.add('steel',rod(.035,.08,'z',backX(-1.13,.93)-.06,-1.12,.93,18))
+ // The white cheek it is hung by, on its hinge.
+ L.add('silver',crisp(slab([[-.03,-.56],[-.085,-.4],[-.02,-.17],[.0,-.15],[.06,-.15],[.085,-.18],[.07,-.3]],.03,.004)),place(0,0,1.165));L.add('steel',rod(.034,.1,'z',hinge.x,hinge.y,1.185,18));L.add('bolt',rod(.02,.115,'z',hinge.x,hinge.y,1.187,6))
  // A split down the middle of its back.
  L.add('hole',facing(patch((u,v)=>{const p=rear(.004*u,v);p[0]-=.0015;return p},1,12),[-1,0,0]))
  for(const g of L.list){const m=new T.Matrix4().makeTranslation(pin.x,pin.y,0),a=g.clone().applyMatrix4(m);k.list.push(a,mirrored(a))}
@@ -145,10 +164,13 @@ function cushions(k,M){
  const pr=[[.3,.2,.6,.55],[.33,.212,.588,.52],[.4,.216,.583,.505],[.5,.216,.583,.5],[.56,.214,.584,.505],[.6,.21,.578,.515],[.625,.2,.562,.53],[.632,.19,.548,.538]]
  k.add('blue',loft(pr.map(([z,w,t,b])=>{const h=[[.02,t+.012],[.3*w,t+.002],[.62*w,t],[.88*w,t+.014],[w,t+.004],[w,b]];return chaikin([...h,...h.map(([x,y])=>[-x,y]).reverse()],1).map(([x,y])=>[x,y,z])})),M)
  k.add('shell',loft([[.27,.16,.52,.46],[.4,.18,.51,.455],[.52,.18,.508,.46],[.61,.16,.515,.48]].map(([z,w,t,b])=>chaikin([[-w,t],[w,t],[w*.9,b],[-w*.9,b]],1).map(([x,y])=>[x,y,z]))),M)
- // The yellow keel under it, back into the shell's foot, and the blue post
- // that comes down between the shins.
- const keel=[[.19,.66,.6,.2],[.23,.655,.51,.23],[.32,.6,.44,.225],[.44,.55,.385,.18],[.54,.52,.35,.125],[.6,.5,.342,.085],[.63,.47,.36,.055]]
- k.add('yellow',crisp(loft(keel.map(([x,t,b,w])=>chaikin([[-w,t],[w,t],[w*.8,mix(t,b,.6)],[w*.35,b],[-w*.35,b],[-w*.8,mix(t,b,.6)]],1).map(([a,y])=>{const r=q(x,y);return [a,r[0],r[1]]}))),48),M)
+ // The arm under it, from the shell's foot down to the post between the shins:
+ // a silver box, along its back a yellow cover. [ahead, inner, outer edge, half width]
+ const keel=[[[.075,.625],[-.005,.6],.075],[[.096,.61],[.008,.578],.075],[[.204,.51],[.053,.421],.072],[[.33,.469],[.17,.357],.068],[[.447,.428],[.327,.336],.064],[[.584,.371],[.52,.313],.058],[[.7,.31],[.69,.254],.052]]
+ const on=(a,x,y)=>{const r=q(x,y);return [a,r[0],r[1]]}
+ k.add('silver',crisp(loft(keel.map(([i,o,w])=>[on(-w,...i),on(w,...i),on(w,...o),on(-w,...o)])),30),M)
+ k.add('yellow',crisp(loft(keel.map(([i,o,w],n)=>{const d=[i[0]-o[0],i[1]-o[1]],m=Math.hypot(...d),b=[.012,.03,.034,.034,.03,.026,.012][n],p=(a,u)=>on(a,o[0]+d[0]/m*u,o[1]+d[1]/m*u);return chaikin([p(-w-.006,.014),p(w+.006,.014),p(w*.9,-b*.55),p(w*.45,-b),p(-w*.45,-b),p(-w*.9,-b*.55)],1)})),40),M)
+ for(const s of [-1,1])for(const [x,y] of [[.62,.33],[.655,.3]]){const c=on(s*.056,x,y);k.add('bolt',rod(.009,.008,'x',...c,8),M)}
  k.add('blue',crisp(loft([[.6,.5,.045,.05],[.66,.47,.043,.055],[.72,.42,.04,.055],[.755,.35,.036,.05],[.765,.29,.032,.045]].map(([x,y,w,d])=>chaikin([[-w,-d/2],[w,-d/2],[w,d/2],[-w,d/2]],1).map(([a,b])=>{const r=q(x+b,y+b*.3);return [a,r[0],r[1]]}))),40),M)
  // The kick lever: a slotted plate hanging ahead of the post, turned with it.
  const lv=q(.8,.3);k.add('steel',chip(.03,.15,.006,.002,.0,lv[0]-.03,lv[1]+.02),M);k.add('hole',box(.008,.08,.008,0,lv[0]-.045,lv[1]+.02),M)

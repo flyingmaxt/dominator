@@ -55,7 +55,7 @@ export function poseRider(fig,o){
   return
  }
  const thigh=fig.at('thigh.L').sub(fig.rest[0])
- const [hipY,hipZ]=harness.hip??[.946,.31],[footY,footZ]=harness.foot??[.47,.78]
+ const [hipY,hipZ]=harness.hip??[.946,.31],[footY,footZ]=o.foot??harness.foot??[.47,.78]
  const seated=own(V(0,hipY,hipZ)).setX(0).sub(thigh.clone().setX(0))
  const hips=seated.lerp(fig.rest[0].clone().setY(fig.rest[0].y-.02),w)
  const legs={},arms={}

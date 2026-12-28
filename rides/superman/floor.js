@@ -1,8 +1,8 @@
 // The floor of Superman's station in three.js: one deck of diamond plate over
 // the whole width between the platform's curbs, level with them for loading
 // and .3 m lower while seats tilt and trains move, when it lies level with the
-// red walkway in front (the player's front-row video, where its seams and
-// bolts show). What it rides on, frames with scissor legs and a cylinder each,
+// plate in front from which a short ramp goes down to the red walkway (the
+// player's front-row video, where its seams and bolts show, and the scan). What it rides on, frames with scissor legs and a cylinder each,
 // is under the plates and an estimate.
 import * as T from 'three'
 import {P,floorDrop} from './track.js'

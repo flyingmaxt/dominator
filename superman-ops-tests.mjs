@@ -276,12 +276,15 @@ block(4,'every breakdown is put right again',()=>{
   assert(run(s,700,s=>s.dispatches>=n+2&&!s.activeFaults.length&&!s.visit),kind+' · '+s.inhibits+' '+s.activeFaults.map(f=>f.text+f.needsTech)+' '+s.trains.map(t=>t.phase))
  }
 })
-block(4,'the player as attendant: the simulated operator waits for every one of their checks',()=>{
+block(4,'the player as attendant: the simulated operator waits for every one of their checks, and crouching is theirs to do',()=>{
  for(const post of [0,1]){
   const s=newShift({role:'attendant',hour:12,...calm});if(post!==s.playerCrew&&s.crews[post])s.takePost?.(post)
   const c=s.crews[s.playerCrew],go=(x,z)=>{c.x=x;c.z=z}
   let n=0,off=null,fist=false;assert(run(s,1500,s=>{
    if(c.action||s.evac)return s.dispatches>3
+   // One of the two goes down to look under the seats, the other one never does.
+   if(!post&&s.sequence&&s.sequence.stage!=='floor'&&!c.low)s.crouchDown()
+   if(s.clearing)assert(post?!c.down:c.down>.99,'down: '+c.down);else if(!s.sequence)assert(!c.low,'up by themselves')
    const st=s.stationTrain,box=station.panels[c.panel]
    if(s.panels.backLoad.airGates===false&&c.panel==='backLoad'&&st&&!s.locked&&s.floor>.99&&s.lanes.some(l=>l.length)&&!s.walkers.some(w=>w.state==='leave'&&w.z>-2.2)&&st.seats.every(x=>!x.p||x.p.state!=='riding')&&!s.boardingNow()&&!st.opened?.some(Boolean)){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
    if(s.panels.backLoad.airGates&&c.panel==='backLoad'&&!s.boardingNow()&&st?.opened?.some(Boolean)&&!s.lanes.some((l,r)=>l.length&&s.seatsFree(st,r))){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
@@ -299,7 +302,33 @@ block(4,'the player as attendant: the simulated operator waits for every one of 
    if(s.enableWanted(c.panel)&&!c.holding){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'enable'})}
    return s.dispatches>3
   }),'four trains: '+s.dispatches+' '+s.inhibits);assert(n>48,'checks '+n);assert(fist,'a row was opened again')
+  assert.equal(s.conduct.some(q=>q.code==='notUnder'),!!post,'the look under the seats counts')
  }
+})
+block(3,'at a dispatch every attendant crouches as the seats go up, and stays down until the last car is out',()=>{
+ for(const attendants of [2,3,4]){
+  const s=newShift({role:'staff',hour:13,...calm,attendants});let down=0,sent=0,was=null
+  run(s,1500,s=>{
+   const all=s.crews.every(c=>c.down>.99),none=s.crews.every(c=>!c.down)
+   if(s.sequence?.stage==='floor'||s.arrival)assert(none||s.arrival&&s.crews.every(c=>!c.low),'on their feet')
+   if(s.sequence?.stage==='go'){assert(all,'down before it goes: '+s.crews.map(c=>c.down));down++}
+   if(s.clearing){assert(s.crews.every(c=>c.low&&c.holding&&c.signal==='clear'),'down, holding, thumb up');sent++}
+   for(const c of s.crews)if(c.down>.35)assert(!was||Math.hypot(c.x-was.get(c)[0],c.z-was.get(c)[1])<1e-6,'nobody walks crouching')
+   was=new Map(s.crews.map(c=>[c,[c.x,c.z]]))
+  });assert(down&&sent,'seen');assert(run(s,300,s=>!s.sequence&&!s.clearing&&s.crews.every(c=>!c.down)),'up again')
+ }
+})
+block(3,'legs out of the foot flaps: seen from the crouch, the dispatch stops, the feet go back, then it leaves',()=>{
+ const s=newShift({role:'staff',hour:13,...calm});let k=null,stopped=0,refused=0
+ assert(run(s,900,s=>s.locked&&s.stationTrain?.seats.filter(x=>x.p?.state==='seated').length>12&&s.crews.every(c=>c.signal==='clear')),'a full train')
+ const t=s.stationTrain;k=t.seats.findIndex((x,k)=>x.p&&k>8);const p=t.seats[k].p;p.issue={kind:'feet',missed:true};p.feet=true
+ assert(run(s,60,s=>s.crews.some(c=>c.stopFor==='legs')),'arms crossed');assert(s.sequence||s.chassisStuck);stopped=s.dispatches
+ assert(run(s,30,s=>s.crews.every(c=>!c.checked.has(k))),'to be checked again');assert.equal(t.phase,'station')
+ assert(run(s,240,s=>s.dispatches>stopped),'and away');assert(!p.feet,'feet back');assert.equal(s.conduct.length,0,s.conduct.map(c=>c.code).join())
+ // Over a day the crew overlooks a few; none of them leaves the station.
+ const d=newShift({role:'staff',hour:11,faultRate:0,issueRate:9,seed:8});let out=0
+ run(d,3000,d=>{for(const q of d.trains)if(q.phase==='lift'&&q.seats.some(x=>x.p?.feet))out++;for(const c of d.crews)if(c.stopFor==='legs')refused++})
+ assert.equal(out,0,'nobody rides with loose legs');assert(refused,'it happens')
 })
 block(4,'hands all over the desk: whatever is pressed, no train moves with a seat open, no two trains meet',async()=>{
  const {controls}=await import('./rides/superman/desk.js')

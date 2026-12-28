@@ -80,6 +80,9 @@ export function makeCast({world,cam,post,panel,cabinet,deskMic}){
   spot:(s,button)=>{const p=fieldButton(id,button);return V(p.x,p.y,p.z)}})
  return castFor({
   station:{...station,crew:station.crews[4]},P,SEATS,levelAt:(x,z,y)=>{const f=footAt(x,z);return f===levelAt(x,z)?levelAt(x,z,y):f},bodyOf,fitOf,fitted,handrail,climbing:(x,z)=>!!onLift(x,z),charger:kit,points,lockSteps,outside,cabinets,cabinetSpot,room,calls,deskMic,tools:makeTools,
+  // Feet in front of the flaps: sitting, a little ahead of them; flying, the
+  // legs hang from the knees and swing (seat space, y and z).
+  feetOut(k,tr,t){const u=tr.up[Math.floor(k/SEATS)],w=u*(.03+.004*Math.min(12,Math.abs(tr.v)))*Math.sin(t*2.3+k);return [.23+.17*u+.8*w,1.0+.18*u+.6*w]},
   queueAt:d=>queuePath.at(d),desk:{W,H,controls},cabinetHandle:cabinet,holdPoints,
   // The operator looks down the platform, the train to their left.
   deskHeading:station.console.face,deskLooks:[.75,.3,0,.12,1.05,-.3],atDesk:o=>Math.abs(o.x-station.console.x)<.3&&Math.abs(o.z-station.console.z)<.5,
