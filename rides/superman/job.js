@@ -72,13 +72,13 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
  // the ride may run again. Returns [title, hint] or null.
  function guide(){
   const s=getSim(),e=s.evac,o=op(),f=s.activeFaults.find(f=>f.major)
-  if(s.estopTest)return ['Opening checks · E-stop',getRole()==='attendant'&&s.estopTest.n===s.playerCrew?'Your turn: press the E-stop on your box, then press it again to pull it out.':'The attendants press the E-stops on their boxes one after another and pull them out again.']
+  if(s.estopTest)return ['Opening checks · E-stop',getRole()==='attendant'&&s.estopTest.n===s.playerCrew?'Your turn: press the E-stop on the ENABLE box, then press it again to pull it out.':'The rear load attendant presses the E-stop on the ENABLE box and pulls it out again.']
   // Somebody holds up a phone on the lift.
   if(o&&!e&&s.filming&&s.filming.told==null)return ['Phone out on the lift','Row '+(Math.floor(s.filming.k/SEATS)+1)+' seat '+(s.filming.k%SEATS+1)+' is filming. Microphone (P): Phone away, please.']
   if(o&&!e&&!f){const q=s.shutdown?closeGuide(s):!s.opened?openGuide(s):null;if(q)return q}
   if(!e?.pack&&s.rescue&&!s.estopIn&&!s.latched){const q=rescueGuide(s,o);if(q)return q}
   if(!e){
-   if(!f)return s.visit&&!s.estopIn?['Maintenance at the train',(s.visit.find[0].toUpperCase()+s.visit.find.slice(1))+'. '+(s.visit.here?'Maintenance is working on it, about '+Math.max(1,Math.ceil(s.visit.fixAt-s.time))+' s to go. ':'Maintenance is on the way. ')+(s.visit.kind==='wheel'?'Riders get off as usual; nobody boards until it is done.':'The attendants hold their ENABLEs back until it is done.')]:null
+   if(!f)return s.visit&&!s.estopIn?['Maintenance at the train',(s.visit.find[0].toUpperCase()+s.visit.find.slice(1))+'. '+(s.visit.here?'Maintenance is working on it, about '+Math.max(1,Math.ceil(s.visit.fixAt-s.time))+' s to go. ':'Maintenance is on the way. ')+(s.visit.kind==='wheel'?'Riders get off as usual; nobody boards until it is done.':'The rear load attendant holds the ENABLE back until it is done.')]:null
    const where=s.stranded.length?s.stranded.map(t=>s.evacSite(t)==='lift'?'on the lift':'on the safety brake').join(' and '):null
    if(where){
     const t='Riders stopped '+where
@@ -173,7 +173,7 @@ export function jobPanel({getSim,getRole,atDesk,note,clockAt,releaseInputs,volum
   if(d.mode!=='auto')return [t+(o.brakes?'back to AUTO':'next check'),o.brakes?needMode(s,'auto')+'Then take the key out (hold the switch down).':'Still open: the brake test.']
   if(!o.estops&&!s.estopTest){
    const left=o.estopsLeft??[]
-   if(left.some(k=>s.panels[k]))return [t+'E-stops','Have the attendants try the E-stops on their boxes: the button under the list.']
+   if(left.some(k=>s.panels[k]))return [t+'E-stops','Have the rear load attendant try the E-stop on the ENABLE box: the button under the list.']
    if(left.includes('desk'))return [t+'E-stops','Now yours: E-STOP in (Esc), out again (Esc), E-STOP RESET (T), ACKNOWLEDGE (N).']
   }
   if(!o.pa)return [t+'microphone','Try the microphone (P): any announcement.']

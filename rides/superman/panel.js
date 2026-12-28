@@ -5,7 +5,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {hardwareSet,light,frame} from '../iron-menace/hardware.js'
-import {controls,audio,audioBox,plugs,plates,tablet,picture,cover,sheet,keyAngle,lamps,deskHit,W,H,midX,midY} from './desk.js'
+import {controls,audio,audioBox,plugs,plates,tablet,picture,sheet,keyAngle,lamps,deskHit,W,H,midX,midY} from './desk.js'
 import {hmiHit,drawHMI,hmiStamp} from './hmi.js'
 
 const flat=(color,map=null)=>new T.MeshBasicMaterial({color,map,toneMapped:false})
@@ -83,22 +83,6 @@ function makeTablet(root){
  screen.userData.screen=true
  return {lcd,screen,sw,sh}
 }
-// The lockout cover over the dispatch button this station does not use: two
-// halves of red plastic hinged on the right, a tab with the padlock's hole on
-// the left, a DANGER label on edge.
-function makeCover(root){
- const g=new T.Group();g.position.set(cover.x,cover.y,0);root.add(g)
- const red=new T.MeshStandardMaterial({color:0xb3141b,roughness:.42}),dark=new T.MeshStandardMaterial({color:0x6b0c11,roughness:.6})
- const w=cover.w-14,h=cover.h,c=13,s=new T.Shape();s.moveTo(-w/2+c,-h/2);for(const [x,y] of [[w/2-c,-h/2],[w/2,-h/2+c],[w/2,h/2-c],[w/2-c,h/2],[-w/2+c,h/2],[-w/2,h/2-c],[-w/2,-h/2+c]])s.lineTo(x,y);s.closePath()
- mesh(g,new T.ExtrudeGeometry(s,{depth:47,bevelEnabled:true,bevelThickness:3,bevelSize:3,bevelOffset:-3,bevelSegments:3}),red,0,0,3)
- pad(g,dark,-w/2-1,0,26,.8,h-20,42,.3)
- pad(g,red,-w/2-7,-4,26,17,13,7,2);mesh(g,new T.TorusGeometry(3.4,1.2,8,16),dark,-w/2-10,-4,30)
- for(const y of [17,-22])for(const k of [-1,0,1])mesh(g,new T.CylinderGeometry(4.2,4.2,7,14),red,w/2+5,y+k*7.6,36)
- const label=texture(260,560,(q,W2,H2)=>{q.fillStyle='#f1efe8';q.fillRect(0,0,W2,H2);q.save();q.translate(W2/2,H2/2);q.rotate(-Math.PI/2);q.fillStyle='#c01820';q.fillRect(-H2/2+14,-W2/2+14,H2-28,84);q.fillStyle='#fff';q.textAlign='center';q.textBaseline='middle';q.font='bold 64px Arial';q.fillText('DANGER',0,-W2/2+58);q.fillStyle='#17181a';q.font='bold 50px "Arial Narrow", Arial';q.fillText('LOCKED OUT',0,20);q.fillText('DO NOT REMOVE',0,82);q.restore()})
- mesh(g,new T.PlaneGeometry(27,58),new T.MeshStandardMaterial({map:label,roughness:.6}),3,-2,53.2)
- g.traverse(o=>{o.userData.fixed=true})
- return g
-}
 // The gray box on its own stand beside the desk.
 function makeAudioBox(root,set,ops){
  const {x0,y0,x1,y1}=audioBox,w=x1-x0,h=y1-y0,cx=(x0+x1)/2,cy=(y0+y1)/2
@@ -134,7 +118,6 @@ export function makePanel(){
  const set=hardwareSet(root),list=controls.map(c=>[c,set.add(c,c.x,c.y,c.plate)])
  makeAudioBox(root,set,list);set.finish()
  mesh(root,new T.PlaneGeometry(56,19),new T.MeshStandardMaterial({map:tape(),roughness:.6}),443,-161,.9).userData.fixed=true
- makeCover(root)
  const tab=makeTablet(root)
  const own=new Set();root.traverse(o=>{const m=o.material;if(m?.isMeshStandardMaterial&&!m.envMap&&!m.transparent)own.add(m)})
  // The side panel's own studio: the desk as the operator sees it.

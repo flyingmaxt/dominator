@@ -92,7 +92,7 @@ export const evacMethods={
   // The exit attendant has the strap and the step. The load attendant takes
   // crank and keys when they can cross: over the floor in front of a parked
   // train.
-  const b=this.crews.findIndex(c=>c.side&&!c.player),st=this.stationTrain,load=this.crews.findIndex(c=>c.panel==='backLoad'&&!c.player),a=load>=0&&st&&!st.v&&this.floor>.995&&st.tilt<.01?load:b
+  const b=this.crews.findIndex(c=>c.side&&!c.player),st=this.stationTrain,load=this.crews.findIndex(c=>c.panel&&!c.player),a=load>=0&&st&&!st.v&&this.floor>.995&&st.tilt<.01?load:b
   const all=[...Array(CARS).keys()]
   return {train:t.id,site,side:sideOfSite(site),from:last?.from??this.time,answerAt:this.time+(last?0:5),ok:!!last,n:t.seats.filter(x=>x.p).length,out:0,
    order:all.filter(loaded).reverse(),     // from the back of the train to the front
@@ -221,7 +221,7 @@ export const evacMethods={
   const e=this.evac,i=this.crews.indexOf(c),q=e?this.evacJob(i):null
   if(!q){
    if(!zone(c))return false
-   if(!c.path.length&&!c.action){const at=station.panels[c.panel];this.evacGo(c,{...at.spot,zone:0},at.watch)}
+   if(!c.path.length&&!c.action){const at=station.posts[c.post];this.evacGo(c,{...at.spot,zone:0},at.watch)}
    return true
   }
   if(c.action)return true

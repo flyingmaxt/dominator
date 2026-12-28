@@ -4,9 +4,9 @@
 // small gray push-button station with a black legend plate: EMERGENCY STOP, a
 // silver mushroom with a red middle, on top; under it a black selector with a
 // white pointer; at the bottom the guarded green dispatch button. A round
-// yellow sticker beside it says FOOT FLAPS FIRST! Here only the rear load box
-// has the selector, for the air gates, and where the four hang at Great
-// Adventure is an estimate (REALISM.md).
+// yellow sticker beside it says FOOT FLAPS FIRST! Great Adventure has one, on
+// the wall at the rear end of the load side (the player); that it looks like
+// this and holds the air gates' selector too is an estimate (REALISM.md).
 // Millimeters in the cabinet: x the attendant's right, y up, z toward them,
 // the middle of its opening at the origin. Needs the DOM (canvas textures).
 import * as T from 'three'
@@ -21,8 +21,8 @@ const holes=P0=>P0.airGates?{estop:[56,34],airGates:[1,30],enable:[-56,44]}:{est
 // In the world: {x,y,z} the face of the button, nx,ny,nz the way it is
 // pressed from.
 export function buttonAt(P0,id){
- const [y,h]=holes(P0)[id],o=P0.out
- return {x:P0.at.x+o*sx/1e3,y:P+P0.y+y/1e3,z:P0.at.z+o*(face+h)/1e3,nx:0,ny:0,nz:o}
+ const [y,h]=holes(P0)[id],a=Math.sin(P0.turn),b=Math.cos(P0.turn)
+ return {x:P0.at.x+(b*sx+a*(face+h))/1e3,y:P+P0.y+y/1e3,z:P0.at.z+(b*(face+h)-a*sx)/1e3,nx:a,ny:0,nz:b}
 }
 const tex=(w,h,draw,k=6)=>{const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const q=c.getContext('2d');q.scale(k,k);q.textAlign='center';q.textBaseline='middle';draw(q,w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 let seed=71;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
@@ -56,26 +56,27 @@ const materials=()=>mats??={
 }
 export function makeBox(P0){
  const M=materials(),at=holes(P0),n=Object.keys(at).length,g=new T.Group(),root=new T.Group(),near=new T.Group()
- g.position.set(P0.at.x,P+P0.y,P0.at.z);g.rotation.y=P0.out>0?0:pi;g.add(root);root.scale.setScalar(.001);root.add(near)
+ g.position.set(P0.at.x,P+P0.y,P0.at.z);g.rotation.y=P0.turn;g.add(root);root.scale.setScalar(.001);root.add(near)
  const add=(geo,m,x=0,y=0,z=0,to=root)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;to.add(o);return o}
  const bx=(m,x,y,z,w,h,d,to)=>add(new T.BoxGeometry(w,h,d),m,x,y,z,to)
  // The cabinet: five sheets, a rim turned in round its mouth, feet of angle
- // bolted to the fence behind it.
+ // bolted to the wall behind it.
  const mid=(back+front)/2,deep=front-back
  bx(M.steel,0,0,back,W,H,3)
  for(const s of [-1,1]){bx(M.steel,s*W/2,0,mid,3,H,deep);bx(M.steel,0,s*H/2,mid,W+3,3,deep);bx(M.lip,s*(W/2-rim/2+1.5),0,front,rim,H+3,3);bx(M.lip,0,s*(H/2-rim/2+1.5),front,W-2*rim+6,rim,3)}
  bx(M.lip,0,H/2+6,mid+6,W+26,3,deep+22).rotation.x=.05                    // a drip edge
  for(const s of [-1,1])bx(M.zinc,0,s*(H/2-60),back-9,W+110,36,6)
- // Its door, folded right back beside it: a pan with a latch.
+ // Its door, folded right back beside it: a pan with a latch. D: which side.
+ const D=P0.door??1
  {
-  const door=new T.Group();door.position.set(W/2+4,0,front+3);door.rotation.y=pi*.945;root.add(door)
-  bx(M.steel,-W/2,0,0,W,H,2.4,door);for(const s of [-1,1]){bx(M.lip,-W/2+s*(W/2-1.5),0,-7,3,H,14,door);bx(M.lip,-W/2,s*(H/2-1.5),-7,W,3,14,door)}
-  add(new T.CylinderGeometry(11,11,8,20).rotateX(pi/2),M.zinc,-W+26,0,4,door);bx(M.zinc,-W+26,0,12,7,46,8,door);bx(M.zinc,-W+18,0,-9,44,16,3,door)
+  const door=new T.Group();door.position.set(D*(W/2+4),0,front+3);door.rotation.y=D*pi*.945;root.add(door)
+  bx(M.steel,-D*W/2,0,0,W,H,2.4,door);for(const s of [-1,1]){bx(M.lip,-D*W/2+s*(W/2-1.5),0,-7,3,H,14,door);bx(M.lip,-D*W/2,s*(H/2-1.5),-7,W,3,14,door)}
+  add(new T.CylinderGeometry(11,11,8,20).rotateX(pi/2),M.zinc,D*(26-W),0,4,door);bx(M.zinc,D*(26-W),0,12,7,46,8,door);bx(M.zinc,D*(18-W),0,-9,44,16,3,door)
   for(const y of [-120,120])add(new T.CylinderGeometry(6,6,62,14),M.lip,0,y,0,door)
  }
  // The catch it closes on.
- for(const y of [-30,30])add(new T.CylinderGeometry(5,5,12,12).rotateZ(pi/2),M.zinc,-W/2+12,y,front-16,near)
- add(new T.CylinderGeometry(4,4,62,12),M.zinc,-W/2+20,0,front-16,near)
+ for(const y of [-30,30])add(new T.CylinderGeometry(5,5,12,12).rotateZ(pi/2),M.zinc,D*(12-W/2),y,front-16,near)
+ add(new T.CylinderGeometry(4,4,62,12),M.zinc,D*(20-W/2),0,front-16,near)
  // The white plate with its screws and two unused bolts, the rails, the station.
  bx(M.plate,-4,8,back+12,250,300,3)
  for(const x of [-120,112])for(const y of [-134,150])add(new T.CylinderGeometry(4,4,2.4,12).rotateX(pi/2),M.zinc,x,y,back+14.5,near)

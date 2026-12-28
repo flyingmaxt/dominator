@@ -93,7 +93,7 @@ export const releaseMethods={
   const q=this.rescue,i=this.crews.indexOf(c)
   if(!q||q.by!==i){
    if(this.evac||!zone(c))return false
-   if(!c.path.length&&!c.action){const at=station.panels[c.panel];this.evacGo(c,{...at.spot,zone:0},at.watch)}
+   if(!c.path.length&&!c.action){const at=station.posts[c.post];this.evacGo(c,{...at.spot,zone:0},at.watch)}
    return true
   }
   if(c.action)return true

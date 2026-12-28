@@ -76,7 +76,7 @@ export function conditions(s){
   ['CONTROL POWER',d.power],['OPERATOR LOGGED IN',!s.loggedOut],['E-STOP CIRCUIT',!s.stopBlock],['MESSAGES ACKNOWLEDGED',!s.alarms.length],['NO RIDE ERROR',!s.activeFaults.some(f=>f.err!=='train')],['NO TRAIN ERROR',!s.activeFaults.some(f=>f.err==='train')||over],
   ['SUPPLY OF ALL DRIVES',!s.supplyBlock],['TRANSFER TRACK LOCKED',s.tableHome],['MANUAL ACTIVATION OFF',!s.manual.on],['RIDE STARTED',s.run&&!s.stopping],['LIFT RUNNING',s.liftRun],
   ['TRAIN IN STATION',!!st&&!st.v],['TRAIN COMM',S.comm],['CHASSIS DOWN, FLOOR UP',!!st&&(!!s.sequence||!s.arrival&&!s.chassisStuck)],['HARNESSES '+locked+' / '+CARS*SEATS,!!st&&(locked===CARS*SEATS||over)],['FLAPS '+flaps+' / '+CARS*SEATS,!!st&&(flaps===CARS*SEATS||over)],
-  ['QUEUE GATES CLOSED',!s.panels.backLoad.airGates&&!s.rowGates.some(g=>g>.02)],['ENABLES '+held+' / '+need.length,!!st&&(held===need.length||d.bypass)],['LIFT HILL CLEAR',!S.blocks.lift||s.clearing],['SERVICE BRAKE CLEAR',!s.trains.some(t=>!s.aheadClear(t)&&t===st)],['WIND BELOW LIMIT',S.wind<=windLimit]
+  ['QUEUE GATES CLOSED',!s.panels.backLoad.airGates&&!s.rowGates.some(g=>g>.02)],['ENABLE HELD',!!st&&(held===need.length||d.bypass)],['LIFT HILL CLEAR',!S.blocks.lift||s.clearing],['SERVICE BRAKE CLEAR',!s.trains.some(t=>!s.aheadClear(t)&&t===st)],['WIND BELOW LIMIT',S.wind<=windLimit]
  ]
 }
 // What the system has to say: an unacknowledged message, a standing error, or
@@ -266,7 +266,7 @@ function paint(g,T,s,page,ui){
  }
  if(page==='daily'){
   const w=s.tested,at=v=>v==null?'--:--:--':clock(s,v),row=(t,v,y)=>{txt(t,60,y);txt(v==null?'NOT TESTED':'TESTED '+at(v),900,y,v==null?blink?col.red:col.yellow:col.green,'right')}
-  const stops=[['OPERATOR PANEL','desk'],...panelIds.filter(k=>s.crews.some(c=>c.panel===k)||w.stops[k]!=null).map(k=>[({backLoad:'REAR LOAD',frontUnload:'FRONT UNLOAD',frontLoad:'FRONT LOAD',backUnload:'REAR UNLOAD'})[k]+' BOX',k]),['TRANSFER PANEL','transfer'],['LIFT BOX','lift']]
+  const stops=[['OPERATOR PANEL','desk'],...panelIds.map(k=>[({backLoad:'REAR LOAD'})[k]+' BOX',k]),['TRANSFER PANEL','transfer'],['LIFT BOX','lift']]
   let y=92;for(const [t,k] of stops){row('E-STOP '+t,w.stops[k],y);y+=36}
   y+=10;row('SERVICE AND SAFETY BRAKES',s.brakeTestAt,y);y+=36
   for(const t of s.trains){row('HARNESSES AND FLAPS TRAIN '+(t.id+1),w.train[t.id],y);y+=36}

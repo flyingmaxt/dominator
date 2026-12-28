@@ -12,11 +12,11 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {levelled} from '../../engine/lod.js'
-import {loft,chaikin,pipe,crisp,place,mirrored} from '../../engine/shapes.js'
+import {loft,chaikin,pipe,crisp,place,mirrored,through} from '../../engine/shapes.js'
 import {paintwork} from '../hydra/paint.js'
 import {CARS,SEATS,seatZ,CAR} from './track.js'
 import {gauge,railR} from './steel.js'
-import {kit,pin,pinZ,hinge,swing,linkage,tiltPoint,ram,armTop,linkLength,rowKit,harnessKit,flapKit,flapHinge,flapOpen,seatMatrix,axle,roller} from './seat.js'
+import {kit,pin,pinZ,hinge,swing,linkage,tiltPoint,ram,armTop,linkLength,rowKit,harnessKit,vests,flapKit,flapHinge,flapOpen,seatMatrix,axle,roller} from './seat.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t
@@ -85,19 +85,22 @@ function chassis(k,lead,last){
  // hoses back to the cylinders.
  C.add('zinc',chip(.4,.16,.3,.015,-.5,.35,.36));C.add('plate',chip(.3,.14,.24,.012,-.48,.34,-.36))
  for(const s of [-1,1])C.add('hose',pipe([[-.7,.34,s*.4],[-.86,.34,s*.46],[-.99,.335,s*.62],[-1.0,.335,s*.95],[-.96,.36,s*1.12],[-.86,.35,s*1.2]],.014,24,6))
- // The blue cover: raised between the wheels, low under them; ahead of them it
- // widens over the beam and runs out to a point. Under that the red wedge.
- const hump=[[-.94,.9,-.03,.045,.13],[-.84,.93,-.035,.055,.25],[-.3,.93,-.03,.055,.28],[-.14,.92,.0,.06,.28],[-.085,.9,.03,.065,.28]]
+ // The blue cover: raised between the wheels, low under them. Ahead of them it
+ // stands as wide as it is behind, its top edge runs in from both shoulders to
+ // the middle, and from there it falls away hollow to a lip that reaches
+ // furthest in the middle. Under that a red wedge on the beam.
+ const hump=[[-.94,.8,-.03,.045,.13],[-.84,.83,-.035,.055,.25],[-.3,.83,-.03,.055,.28],[-.14,.83,.0,.06,.28],[-.085,.83,.03,.065,.27]]
  C.add('blue',crisp(loft(hump.map(([x,w,b,t,c])=>[[-w,b],[w,b],[w,t],[.6,t],[.53,c],[-.53,c],[-.6,t],[-w,t]].map(([z,y])=>[x,y,z]))),40))
- const cover=[[-.09,.96,.27,.1],[0,.97,.255,.105],[.12,.86,.235,.1],[.25,.7,.21,.09],[.45,.46,.16,.06],[.58,.27,.115,.035],[.65,.12,.08,.03],[.675,.03,.06,.04]]
- C.add('blue',crisp(loft(cover.map(([x,w,t,b])=>chaikin([[-w,mix(b,t,.35)],[-w*.72,b],[w*.72,b],[w,mix(b,t,.35)],[w*.8,mix(b,t,.85)],[w*.3,t],[-w*.3,t],[-w*.8,mix(b,t,.85)]],1).map(([z,y])=>[x,y,z]))),44))
- C.add('red',crisp(side([[.07,.13],[.07,-.05],[.13,-.05],[.42,.05],[.42,.09]],.5,0),30));for(const y of [0,.07])for(const z of [-.2,.2])C.add('bolt',rod(.012,.01,'x',.066,y,z,6))
+ const at3=through([[0,.42,.168,.62,.03],[.12,.37,.172,.622,.02],[.3,.2,.186,.6,-.003],[.5,.11,.192,.555,-.03],[.6,.075,.192,.47,.0],[.7,.04,.192,.344,.032],[.79,.0,.186,.2,.052],[.83,-.04,.13,.03,.075]])
+ const ring=z=>{const [xc,yc,xl,yl]=at3(Math.abs(z)),r=[[-.09,yl+.03],[-.09,yc+.05*Math.max(0,1-Math.abs(z)/.7)]];for(let i=0;i<=8;i++){const t=i/8;r.push([mix(xc,xl,t),mix(yc,yl,t)-.028*Math.sin(pi*t**.8)*(yc-yl)/.16])}r.push([xl-.02,yl-.012],[mix(-.09,xl,.6),yl-.004]);return r.map(([x,y])=>[x,y,z])}
+ const zs=[0,.06,.12,.2,.3,.4,.5,.55,.6,.65,.7,.75,.79,.815,.83];C.add('blue',crisp(loft([...zs.slice(1).reverse().map(z=>-z),...zs].map(ring)),38))
+ C.add('red',crisp(side([[.062,.1],[.062,-.06],[.12,-.06],[.36,.0],[.36,.03]],.19,0,.004),30));for(const z of [-.04,.04])C.add('bolt',rod(.012,.012,'y',.33,-.004,z,6))
  // The cable's black hose down to the row, close to the hinge.
  C.add('hose',pipe([[.2,.11,-.86],[.27,.03,-.86],[.25,-.08,-.86],[.15,-.17,-.86],[.05,-.19,-.86]],t=>.021+.003*Math.sin(t*150),60,8))
  if(lead){
   // The front car's nose: the bumper on its blue block, the optical link's eye.
-  C.add('blue',crisp(side([[.22,.16],[.33,.33],[.5,.35],[.56,.22],[.56,.08]],.26,0,.01),30));C.add('rubber',rod(.095,.12,'x',.6,.23,0,28,.09));C.add('rubber',rod(.1,.02,'x',.55,.23,0,28))
-  C.add('silver',chip(.4,.12,.18,.01,.12,.3,0));C.add('plate',chip(.07,.06,.09,.008,.42,.375,.0));C.add('hole',rod(.02,.01,'x',.458,.375,0,14))
+  C.add('blue',crisp(side([[.25,.13],[.29,.2],[.305,.262],[.33,.275],[.37,.272],[.4,.24],[.42,.16],[.47,.08],[.47,.04]],.2,0,.014),34));C.add('rubber',rod(.084,.17,'x',.485,.155,0,30,.08));C.add('rubber',rod(.088,.02,'x',.42,.155,0,30))
+  C.add('silver',chip(.3,.1,.18,.01,.06,.27,0));C.add('plate',chip(.05,.05,.08,.008,.285,.235,.0));C.add('hole',rod(.016,.01,'x',.312,.235,0,14))
  }
  if(last){C.add('rubber',rod(.09,.1,'x',-1.12,.3,0,28));C.add('zinc',box(.03,.18,.24,-1.06,.3,0))}
  for(const g of C.list)k.list.push(g.clone().applyMatrix4(at))
@@ -114,7 +117,7 @@ function movers(){
    L.add('silver',crisp(side([[-.268,-.817],[-.29,-.769],[-.27,-.528],[-.249,-.254],[-.255,-.114],[-.315,-.055],[-.312,-.01],[-.267,.083],[-.217,.111],[-.095,.152],[.016,.225],[.06,.29],[.11,.306],[.155,.28],[.16,.235],[.115,.165],[.086,.087],[.066,-.006],[-.006,-.092],[-.197,-.727],[-.205,-.8],[-.235,-.822]],.036,pinZ,.005),34))
    L.add('silver',crisp(side([[-.24,-.2],[-.16,-.13],[-.03,-.06],[.03,.02],[.04,.1],[-.06,.12],[-.2,.06],[-.235,-.06]],.06,pinZ,.004),34))
    // Its horn carries the roller that runs in the station's channel.
-   L.add('steel',rod(.026,roller.z-pinZ,'z',roller.x,roller.y,(roller.z+pinZ)/2,16));L.add('steel',rod(.045,.03,'z',roller.x,roller.y,pinZ+.03,18));L.add('rubber',rod(roller.r,.055,'z',roller.x,roller.y,roller.z,26));L.add('hub',rod(.045,.06,'z',roller.x,roller.y,roller.z,20));L.add('hole',rod(.016,.064,'z',roller.x,roller.y,roller.z,12))
+   L.add('steel',rod(.026,roller.z-pinZ,'z',roller.x,roller.y,(roller.z+pinZ)/2,16));L.add('steel',rod(.045,.03,'z',roller.x,roller.y,pinZ+.03,18));L.add('rubber',rod(roller.r,.056,'z',roller.x,roller.y,roller.z,26));L.add('hub',rod(.045,.06,'z',roller.x,roller.y,roller.z,20));L.add('hole',rod(.016,.064,'z',roller.x,roller.y,roller.z,12))
    L.add('steel',rod(.056,.022,'z',0,0,pinZ+.036,26));for(let i=0;i<3;i++)L.add('bolt',rod(.012,.014,'z',.022*Math.cos(i*2*pi/3+.4),.022*Math.sin(i*2*pi/3+.4),pinZ+.05,8))
    L.add('steel',rod(.026,.075,'z',...ram.on,pinZ,16));L.add('bolt',rod(.016,.09,'z',...ram.on,pinZ,6));L.add('steel',rod(.03,.012,'z',tx,ty,pinZ+.05,18));L.add('bolt',rod(.016,.02,'z',tx,ty,pinZ+.058,6))
   }),
@@ -142,7 +145,7 @@ function numbers(canvasTex,train){
 export function makeTrains({world,canvasTex}){
  const mat=paintwork(),far=[10,24],cells=[.02,.05]
  const row=rowKit().build(cells),frames=[[1,0],[0,0],[0,1]].map(([a,b])=>{const k=kit();chassis(k,a,b);return k.build(cells)}),bar=harnessKit().build(cells),flaps=[-1,1].map(d=>flapKit(d).build(cells)),mv=movers(),ws=wheelSet()
- const hoseM=new T.MeshStandardMaterial({color:0x101112,roughness:.85})
+ const hoseM=new T.MeshStandardMaterial({color:0x101112,roughness:.85}),vestM=new T.MeshStandardMaterial({color:0x26282b,roughness:.62})
  // Black cable chains behind the hood, from the frame to the shell: drawn
  // again when the row tilts.
  const N=12,R=6
@@ -189,15 +192,16 @@ export function makeTrains({world,canvasTex}){
    const turn=new T.Group(),cradle=new T.Group();turn.position.set(pin.x+hinge.x,pin.y+hinge.y,0);cradle.position.copy(turn.position).negate();turn.add(cradle);car.add(turn)
    const body=levelled(new T.Mesh(row,mat),far);body.castShadow=body.receiveShadow=true;cradle.add(body)
    const reach=new T.Sphere(V(pin.x+.4,pin.y-.7,0),1.9),many=(g,n)=>{const o=levelled(new T.InstancedMesh(g,mat,n),far);o.castShadow=o.receiveShadow=true;o.boundingSphere=reach;cradle.add(o);return o}
+   const vest=vests(),cloth=new T.Mesh(vest.geometry,vestM);cloth.castShadow=cloth.receiveShadow=true;cradle.add(cloth)
    const bars=many(bar,SEATS),leg=flaps.map(g=>many(g,SEATS)),seats=[]
    for(let i=0;i<SEATS;i++){
-    const seat=new T.Group(),M=seatMatrix(seatZ(i));M.decompose(seat.position,seat.quaternion,seat.scale);cradle.add(seat);let was=null,fw=null
-    seats.push({seat,pose(turn,x){
-     if(turn!==was){was=turn;bars.setMatrixAt(i,shut.copy(M).multiply(place(axle.x,axle.y,axle.z,turn)));bars.instanceMatrix.needsUpdate=true}
+    const seat=new T.Group(),M=seatMatrix(seatZ(i));M.decompose(seat.position,seat.quaternion,seat.scale);cradle.add(seat);let was=null,fw=null,worn=null
+    seats.push({seat,pose(turn,x,own=null){
+     if(turn!==was||own!==worn){was=turn;worn=own;bars.setMatrixAt(i,shut.copy(M).multiply(place(axle.x,axle.y,axle.z,turn)));bars.instanceMatrix.needsUpdate=true;vest.hang(i,turn,own)}
      const f=x.flap??1;if(f!==fw){fw=f;[-1,1].forEach((d,j)=>{const h=flapHinge(d);leg[j].setMatrixAt(i,shut.copy(M).multiply(place(h.x,h.y,h.z,0,d*(1-f)*flapOpen)));leg[j].instanceMatrix.needsUpdate=true})}
     }})
    }
-   const c={car,seats,cradle,tilt:-1,links:linkage(0),parts:{body,bars,signs:d,fixed,flaps:leg},lie(u){if(u===c.tilt)return;c.tilt=u;const a=u*swing;turn.rotation.z=-a;c.links=linkage(a);drape(cable.geometry,a)}}
+   const c={car,seats,cradle,tilt:-1,links:linkage(0),parts:{body,bars,cloth,signs:d,fixed,flaps:leg},lie(u){if(u===c.tilt)return;c.tilt=u;const a=u*swing;turn.rotation.z=-a;c.links=linkage(a);drape(cable.geometry,a)}}
    c.lie(0);cars.push(c)
   }
   cars.gear=gear()

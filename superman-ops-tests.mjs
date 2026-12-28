@@ -23,6 +23,8 @@ const key=(s,id,value)=>{s.putKey(id);return s.turn(id,value)}
 const parked=o=>{const s=newShift({role:'operator',hour:11,crowd:0,testCycles:3,...calm,...o});assert(s.press('rideStart'),last(s));return s}
 const all=(s,id)=>{s.press('allRows',true);const ok=s.press(id);s.press('allRows',false);return ok}
 const rowDo=(s,r,id)=>{s.press('row'+(r+1),true);const ok=s.press(id);s.press('row'+(r+1),false);return ok}
+// A hand on each ADVANCE DISPATCH, for a moment.
+const both=(s,on=['dispatchL','dispatchR'])=>{for(const k of on)s.press(k,true);run(s,.35);for(const k of on)s.press(k,false)}
 // An empty train, the way the desk does it: unlock, latch, lock, dispatch.
 const send=s=>{
  assert(run(s,200,s=>s.stationTrain&&!s.stationTrain.v&&s.floor>.995),'train and floor')
@@ -32,7 +34,7 @@ const send=s=>{
  assert(run(s,150,s=>s.crews.every(c=>crewSeats(c).every(k=>c.checked.has(k)))),'checked')
  assert(all(s,'lockHarness'),last(s))
  assert(run(s,60,s=>s.dispatchReady),'ready: '+s.inhibits)
- s.press('dispatch',true);run(s,.3);s.press('dispatch',false)
+ both(s)
 }
 
 block(1,'an hour with two trains: never two in one block, the pace, one gate opening a load',()=>{
@@ -58,9 +60,10 @@ block(1,'more hands, shorter intervals',()=>{
  const n=[2,4].map(attendants=>{const s=newShift({role:'staff',hour:13,...calm,attendants});run(s,2400);return s.dispatches})
  assert(n[1]>n[0]*1.1,'dispatches '+n)
 })
-block(1,'one dispatch button; the sequence takes about 8.5 seconds, floor first',()=>{
- const s=parked();s.press('dispatch',true);run(s,.3);assert.equal(s.dispatches,0);assert(/REFUSED/.test(last(s)));s.press('dispatch',false)
- assert.deepEqual(s.enablePanels,['backLoad','frontUnload'])
+block(1,'two dispatch buttons, one ENABLE box; the sequence takes about 8.5 seconds, floor first',()=>{
+ const s=parked(),n=s.history.length;for(const k of ['dispatchL','dispatchR']){both(s,[k]);assert.equal(s.history.length,n,'one hand does nothing')}
+ both(s);assert.equal(s.dispatches,0);assert(/REFUSED/.test(last(s)),last(s))
+ assert.deepEqual(s.enablePanels,['backLoad']);assert.deepEqual(Object.keys(station.panels),['backLoad'])
  send(s);assert(s.sequence||s.dispatches===0);const at={}
  const t0=s.time,t=s.stationTrain
  run(s,14,s=>{
@@ -68,13 +71,13 @@ block(1,'one dispatch button; the sequence takes about 8.5 seconds, floor first'
   if(t.phase==='depart'){at.go??=s.time-t0;assert(s.floor===0&&s.sam===0&&t.pins.every(p=>p===1),'moving before everything was clear');return true}
  })
  assert(at.floor<at.up&&at.up<at.top&&at.top<at.pins&&at.pins<at.go,JSON.stringify(at));assert(at.go>6.5&&at.go<9.5,'sequence '+at.go)
- // The next one: flying in, seats down with both ENABLEs held, floor last.
+ // The next one: flying in, seats down with ENABLE held, floor last.
  assert(run(s,90,s=>s.stationTrain?.id===1),'train 2 in');const b=s.stationTrain;assert(b.tilt===1&&s.floor===0)
  const p0=s.time,q={};run(s,20,s=>{if(b.tilt<.99)q.down??=s.time-p0;if(s.floor>.02)q.floor??=s.time-p0;if(b.tilt===0)q.flat??=s.time-p0;if(s.floor===1){q.end=s.time-p0;return true}})
  assert(q.down>4.5&&q.down<7.5,'seats start down '+q.down);assert(q.flat-q.down>1.8&&q.flat-q.down<3.2);assert(q.end>q.flat&&q.end<12,JSON.stringify(q))
 })
 block(1,'ENABLE let go: a dispatch stops, an arrival waits for CHASSIS DOWN',()=>{
- let s=parked();send(s);run(s,3);const c=s.crews[1];s.releaseEnable(c);c.wait=9;run(s,.3)
+ let s=parked();send(s);run(s,3);assert(!s.crews[1].holding&&s.crews[1].signal==='clear','only a thumb at the exit');s.releaseEnable(s.crews[0]);run(s,.3)
  assert(!s.sequence);assert.equal(s.dispatches,0);assert(s.chassisStuck);s.press('chassisDown',true);assert(run(s,15,s=>s.floor===1&&s.stationTrain.tilt===0),'down again');s.press('chassisDown',false)
  s=parked();send(s);assert(run(s,90,s=>s.stationTrain?.id===1&&s.arrival?.stage==='down'));run(s,.6);s.releaseEnable(s.crews[0]);run(s,.2)
  assert(!s.arrival&&s.chassisStuck&&s.stationTrain.tilt>.1,'stopped on the way');const at=s.stationTrain.tilt;run(s,3);assert.equal(s.stationTrain.tilt,at)
@@ -285,7 +288,7 @@ block(4,'the player as attendant: the simulated operator waits for every one of 
    // One of the two goes down to look under the seats, the other one never does.
    if(!post&&s.sequence&&s.sequence.stage!=='floor'&&!c.low)s.crouchDown()
    if(s.clearing)assert(post?!c.down:c.down>.99,'down: '+c.down);else if(!s.sequence)assert(!c.low,'up by themselves')
-   const st=s.stationTrain,box=station.panels[c.panel]
+   const st=s.stationTrain,box=station.posts[c.post]
    if(s.panels.backLoad.airGates===false&&c.panel==='backLoad'&&st&&!s.locked&&s.floor>.99&&s.lanes.some(l=>l.length)&&!s.walkers.some(w=>w.state==='leave'&&w.z>-2.2)&&st.seats.every(x=>!x.p||x.p.state!=='riding')&&!s.boardingNow()&&!st.opened?.some(Boolean)){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
    if(s.panels.backLoad.airGates&&c.panel==='backLoad'&&!s.boardingNow()&&st?.opened?.some(Boolean)&&!s.lanes.some((l,r)=>l.length&&s.seatsFree(st,r))){go(box.spot.x,box.spot.z);s.attendantAction('panel',{id:c.panel,button:'airGates'});return}
    const call=st&&crewSeats(c).find(k=>st.seats[k].called)
@@ -312,7 +315,7 @@ block(3,'at a dispatch every attendant crouches as the seats go up, and stays do
    const all=s.crews.every(c=>c.down>.99),none=s.crews.every(c=>!c.down)
    if(s.sequence?.stage==='floor'||s.arrival)assert(none||s.arrival&&s.crews.every(c=>!c.low),'on their feet')
    if(s.sequence?.stage==='go'){assert(all,'down before it goes: '+s.crews.map(c=>c.down));down++}
-   if(s.clearing){assert(s.crews.every(c=>c.low&&c.holding&&c.signal==='clear'),'down, holding, thumb up');sent++}
+   if(s.clearing){assert(s.crews.every(c=>c.low&&!!c.holding===!!c.panel&&c.signal==='clear'),'down, holding, thumb up');sent++}
    for(const c of s.crews)if(c.down>.35)assert(!was||Math.hypot(c.x-was.get(c)[0],c.z-was.get(c)[1])<1e-6,'nobody walks crouching')
    was=new Map(s.crews.map(c=>[c,[c.x,c.z]]))
   });assert(down&&sent,'seen');assert(run(s,300,s=>!s.sequence&&!s.clearing&&s.crews.every(c=>!c.down)),'up again')

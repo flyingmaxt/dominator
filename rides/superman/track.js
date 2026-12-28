@@ -54,6 +54,18 @@ export const crestY=frame(crestS).p[1]
 // The blue frames over the lift, measured, and the red one that carries the
 // platform at the top of the first drop.
 export const liftPortals=[84,96.5,110,123.5,137,150.8],crestFrame=161
+// How they stand, measured in the scan: across the track from its middle, to a
+// rider's left and right, where the bar on top ends (head), where the tube that
+// carries stairs and beam goes across (knee, tube: that far under the rails,
+// straight down) and on the ground; legs lean out more below the tube. brace: from
+// the left leg, at that height, to the right one's foot.
+export const liftFrames={
+ 96.5:{head:[-3.05,2.65],knee:[-3.35,2.95],foot:[-4.1,3.6],tube:4.36,brace:5.4,r:.23},
+ 110:{head:[-3.0,2.6],knee:[-3.2,3.0],foot:[-5,4.1],tube:4.4,brace:12.8,r:.23},
+ 123.5:{head:[-3.05,2.65],knee:[-3.8,3.05],foot:[-7.7,4.9],tube:4.42,brace:18.6,r:.25},
+ 137:{head:[-3.05,2.65],knee:[-3.55,3.15],foot:[-6.4,5.6],tube:4.42,brace:24.8,r:.27},
+ 150.8:{head:[-3.2,2.85],knee:[-3.35,2.95],foot:[-4.8,6.2],tube:3.28,brace:31.8,r:.27}
+}
 // ---- The transfer track: the length of track between the safety brake and the
 // station moves sideways, toward the parking lot, on the overhead beams of a
 // blue frame, and lines up with one of the two storage tracks in the shed.
@@ -121,9 +133,24 @@ export const carS=s=>Array.from({length:CARS},(_,r)=>s+rowOffset(r))
 // beside: how far it reaches toward the storage shed, along its wall.
 // At both ends of the station the plates start level with the lowered floor and
 // go down to them in a short ramp (x where it starts and ends, seen in the scan).
-export const walks={brake:{y:-2.59,w:1.95},beside:.95,transfer:{y:4.05,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.9)],front:[sAt(12.45),88]}
+export const walks={brake:{y:-2.59,w:1.95},beside:.95,transfer:{y:4.05,w:2.4},turn:{y:3.97,w:2.35},sv:[781,817],sf:[L-4.5,23.5],back:[23.5,sAt(-9.9)],front:[sAt(12.45),88.6]}
 export const ramp={y:P-floorDrop,front:[11.4,11.95,12.45],rear:[-9.1,-9.12,-9.9]}
-export const liftWalk={z0:-3,z1:-1.8,y:-2.75,beam:[1.95,2.35]}
+// Beside the lift: two red girders, a stairway along the left one, and between
+// them the platform that evacuations ride up on. liftTop(s): the girders' upper
+// side under the rails' middle. They come up from the walkway's end in one
+// straight line while the rails still curve, and keep closer to the rails over
+// the top; the treads lie .13 above. (Scan, and the front-row video.)
+export const liftWalk={z0:-3,z1:-1.8,tread:.13,beam:[1.97,2.45]}
+const topKnots=[[140,-2.74],[145,-2.62],[148,-2.54],[151,-2.45],[155,-2.38],[161,-2.5]]
+const liftLine=(()=>{const {p,t,u}=frame(100);return {p:p.map((v,i)=>v-2.74*u[i]),u,t}})()
+export function liftTop(s){
+ if(s<100){const {p,u}=frame(s),n=liftLine.u,d=liftLine.p.reduce((a,v,i)=>a+(v-p[i])*n[i],0);return d/u.reduce((a,v,i)=>a+v*n[i],0)}
+ if(s<=topKnots[0][0])return topKnots[0][1]
+ for(let i=1;i<topKnots.length;i++){const [a,x]=topKnots[i-1],[b,y]=topKnots[i];if(s<=b){const k=(s-a)/(b-a);return x+(y-x)*k}}
+ return topKnots.at(-1)[1]
+}
+// Where the first tread is, at the end of the walkway, and the last one.
+export const stairFoot=87.6,topS=159
 export const brakePortals=[788,799,812.8,L-.1,13,21.5]
 // Speeds in m/s. Chain: measured. The train rolls through the service brake
 // at some 10 m/s in the front-row video when the way is clear; the others are

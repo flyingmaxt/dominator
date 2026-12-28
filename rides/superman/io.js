@@ -44,7 +44,7 @@ const grips=a=>[
  ...clamps.map((c,i)=>[c.id+' CLOSED',s=>s.grips[i]>.98&&!(a&&bad(s,'clamp',c.id))]),
  ...['sv1','sv2','sf'].map(k=>[k.toUpperCase()+' ALL OPEN',s=>clamps.every((c,i)=>c.brake!==k||s.grips[i]<.02)])
 ]
-const boxName={backLoad:'REAR LOAD',frontUnload:'FRONT UNLOAD',frontLoad:'FRONT LOAD',backUnload:'REAR UNLOAD'}
+const boxName={backLoad:'REAR LOAD'}
 const rows=[...Array(CARS).keys()]
 const working=s=>!s.estopIn&&!s.latched&&s.supply.ready.tires===1
 const lampOf=(id,name)=>['LAMP '+name,s=>!!lamps(s,s.time)[id]]
@@ -67,7 +67,7 @@ export const racks=[
   ]),
   di('CONSOLE ROWS',[
    ['ALL ROWS',s=>s.desk.allRows],...rows.map(r=>['ROW '+(r+1),s=>s.desk['row'+(r+1)]]),
-   ['FLAP UNLOCK',s=>pushed(s,'flapUnlock')],['LOCK HARNESS',s=>pushed(s,'lockHarness')],['LATCH HARNESS',s=>pushed(s,'latchHarness')],['UNLOCK HARNESS',s=>pushed(s,'unlockHarness')],['ADVANCE DISPATCH',s=>s.desk.dispatch],['PV ENABLE',s=>s.desk.pvEnable]
+   ['FLAP UNLOCK',s=>pushed(s,'flapUnlock')],['LOCK HARNESS',s=>pushed(s,'lockHarness')],['LATCH HARNESS',s=>pushed(s,'latchHarness')],['UNLOCK HARNESS',s=>pushed(s,'unlockHarness')],['ADVANCE DISP L',s=>s.desk.dispatchL],['ADVANCE DISP R',s=>s.desk.dispatchR],['PV ENABLE',s=>s.desk.pvEnable]
   ]),
   di('PLATFORM, FIELD',[
    ...panelIds.map(k=>['ENABLE '+boxName[k],s=>s.panels[k].enable]),['GATES SWITCH',s=>s.panels.backLoad.airGates],
@@ -105,7 +105,7 @@ export const racks=[
    ['PERMIT HARNESS',s=>!!s.stationTrain&&!s.stationTrain.v],['PERMIT FLOOR',s=>working(s)&&!!s.stationTrain],['PERMIT TRANSFER',s=>s.transferLive],['COMPARE OK',s=>s.compareGood]
   ]),
   dq('LAMPS',[
-   ...rows.map(r=>lampOf('row'+(r+1),'ROW '+(r+1))),lampOf('dispatch','DISPATCH'),lampOf('chassisDown','CHASSIS DN'),lampOf('ack','ACK'),lampOf('estopReset','RESET'),
+   ...rows.map(r=>lampOf('row'+(r+1),'ROW '+(r+1))),lampOf('dispatchL','DISPATCH'),lampOf('chassisDown','CHASSIS DN'),lampOf('ack','ACK'),lampOf('estopReset','RESET'),
    lampOf('rideStart','RIDE START'),lampOf('rideStop','RIDE STOP'),lampOf('liftStart','LIFT START'),lampOf('liftStop','LIFT STOP')
   ]),
   {type:'1756-IF8',kind:'analog',name:'AIR, WIND, SPEED'},none,none

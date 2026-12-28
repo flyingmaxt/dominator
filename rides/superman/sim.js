@@ -14,7 +14,7 @@
 // up). Pins come out of the train and hold them there, and the train leaves,
 // its rollers running out of the channels' open ends. Coming home the train
 // parks, still flying, with its rollers in the channels; the pins draw in, the
-// beams go up and bring the seats down with the ENABLEs held, and the floor
+// beams go up and bring the seats down with ENABLE held, and the floor
 // comes up.
 //
 // From the off-ride video of this ride: a train moves about 8.5 s after the
@@ -74,7 +74,7 @@ export class Superman{
   this.cycles=0;this.riders=0;this.dispatches=0;this.firstDispatch=null;this.denied=0;this.repeats=0;this.lostItems=0
   this.riderStats={items:0,removed:0};this.stats={busyIntervals:[],served:0,wait:0}
   this.seedValue=(seed??(Math.random()*4294967296))>>>0
-  this.desk={power:true,panelKey:true,select:'auto',transferKey:false,get mode(){return this.transferKey?'transfer':this.select},bypass:false,trainBypass:false,estop:false,dispatch:false,page:'main',
+  this.desk={power:true,panelKey:true,select:'auto',transferKey:false,get mode(){return this.transferKey?'transfer':this.select},bypass:false,trainBypass:false,estop:false,dispatchL:false,dispatchR:false,page:'main',
    ...Object.fromEntries([...heldDown].map(k=>[k,false])),
    keys:{mode:false,transferKey:false,bypass:false,trainBypass:false,panelPower:true}}   // which keys stand in their switches
   this.boothLight=true;this.loggedOut=false
@@ -134,7 +134,7 @@ export class Superman{
   this.playerCrew=role==='attendant'?0:-1
   this.crews.forEach((c,i)=>{c.player=i===this.playerCrew;c.action=null;this.releaseEnable(c)})
   for(const k of heldDown)this.desk[k]=false
-  this.desk.dispatch=false;this.ai.up=null
+  this.desk.dispatchL=this.desk.dispatchR=false;this.twoHand=0;this.ai.up=null
  }
  get postFree(){const st=this.stationTrain;return !!st&&!this.estopIn&&!this.latched&&!st.seats.some(x=>x.p)&&!this.boardingNow()&&!this.arrival&&!this.sequence&&this.opened&&!this.shutdown}
  // The operator's day ends with the ride locked out; an attendant's with the
@@ -193,10 +193,10 @@ export class Superman{
  get arrivalPermit(){return this.live&&(!!this.arrival||this.trains.some(t=>t.phase==='advance'&&this.desk.mode!=='transfer'))}
  get live(){return this.desk.power&&!this.estopIn&&!this.latched}
  get enablePermit(){return this.dispatchPermit||this.arrivalPermit}
- // The dispatched train until it is out of the station block: the ENABLEs and
+ // The dispatched train until it is out of the station block: ENABLE and
  // arms stay up until then.
  get clearing(){const t=this.trainIn('station');return !!t&&(t.phase==='depart'||t.phase==='entry')&&!this.estopIn&&!this.latched}
- // Held at each box. A dispatch needs one from every attendant.
+ // The one box on the platform. Whoever holds it answers for all the crew.
  get enablePanels(){return panelIds.filter(k=>this.crews.some(c=>c.panel===k))}
  get enables(){const ok=this.enablePermit||this.clearing;return Object.fromEntries(panelIds.map(k=>[k,ok&&this.panels[k].made]))}
  get allEnabled(){const en=this.enables;return this.desk.bypass||this.enablePanels.every(k=>en[k])}
@@ -225,7 +225,7 @@ export class Superman{
     if(k)out.push(k+' HARNESS'+(k>1?'ES':'')+' NOT CYCLED')
     if(m)out.push(m+' FOOT FLAP'+(m>1?'S':'')+' OPEN')
    }
-   if(!d.bypass){const en=this.enables;for(const k of this.enablePanels)if(!en[k])out.push(station.panels[k].name+' NOT ENABLED')}
+   if(!d.bypass){const en=this.enables;if(this.enablePanels.some(k=>!en[k]))out.push('ENABLE NOT HELD')}
    if(this.panels.backLoad.airGates||this.rowGates.some(g=>g>.02))out.push('QUEUE GATES OPEN')
   }
   if(this.occupied('lift')&&!this.clearing)out.push('LIFT HILL OCCUPIED')
@@ -245,7 +245,8 @@ export class Superman{
   return st?this.dispatchReady:this.floor<.005&&this.tableHome&&!!this.waiting
  }
  // ---- Desk inputs. The rows' buttons, PANELVIEW ENABLE and the two CHASSIS
- // buttons count while they are held; ADVANCE DISPATCH when it goes down.
+ // buttons count while they are held; the two ADVANCE DISPATCH together
+ // (twoHands).
  press(id,on=true){
   const d=this.desk
   if(on&&this.handsOff?.on&&this.role==='operator')this.showHands(false,id==='estop'||id==='rideStop')
@@ -258,7 +259,7 @@ export class Superman{
    }
    return true
   }
-  if(id==='dispatch'){const was=d.dispatch;d.dispatch=on;return on&&!was?this.advanceDispatch():true}
+  if(id==='dispatchL'||id==='dispatchR'){d[id]=on;return true}
   if(!on)return false
   if(id in this.speakers)return this.speakerSwitch(id)
   if(id.startsWith('spiel'))return this.spiel(id)
@@ -381,7 +382,7 @@ export class Superman{
  halt(text,latch){
   if(latch)this.latched=true
   this.run=false;this.liftRun=false;this.stopping=null
-  this.desk.dispatch=false;this.sequence=null;this.arrival=null;this.dropEnables()
+  this.desk.dispatchL=this.desk.dispatchR=false;this.sequence=null;this.stoppedAt=this.time;this.arrival=null;this.dropEnables()
   for(const t of this.trains){
    // A train the transfer panel was jogging just stops: it is hold to run.
    if(this.desk.mode==='transfer'){if(t.phase==='advance'||t.phase==='shunt')t.v=0;continue}
@@ -525,7 +526,7 @@ export class Superman{
   if(!drive){return}
   const a=this.arrival,q=this.sequence
   // A train just in, flying: its link comes up, the pins draw in, and with
-  // every ENABLE held the seats come down; then the floor.
+  // ENABLE held the seats come down; then the floor.
   if(a){
    if(a.stage==='link'){if(!this.trainComm)return;if(this.time-a.at>linkTime){a.stage='unpin';this.event('chassisPin')}}
    else if(a.stage==='unpin'){if(this.pinning(t,0,dt)&&this.time-a.at>5.2){a.stage='wait'}}
@@ -577,8 +578,14 @@ export class Superman{
   this.record(text);this.event('dispatch')
   this.afterDispatch(t)
  }
- // ---- ADVANCE DISPATCH: sends the train in the station; with none there, in
- // MANUAL, it brings the waiting one in.
+ // ---- ADVANCE DISPATCH, a hand on each of the two buttons: a quarter of a
+ // second together sends the train in the station; with none there, in MANUAL,
+ // it brings the waiting one in. Then both have to come up again.
+ twoHands(dt){
+  const d=this.desk,was=this.twoHand??0
+  this.twoHand=d.dispatchL&&d.dispatchR?was+dt:0
+  if(was<.25&&this.twoHand>=.25)this.advanceDispatch()
+ }
  advanceDispatch(){
   const d=this.desk,t=this.stationTrain
   if(!d.power)return this.refuse('CONTROL POWER OFF')
@@ -645,7 +652,7 @@ export class Superman{
   this.supplyStep(dt)
   this.faultStep(dt);this.serviceStep()
   this.air=this.airBase*(1+Math.sin(this.time*.21)*.025)
-  this.samStep(dt)
+  this.twoHands(dt);this.samStep(dt)
   this.transferStep(dt)
   for(const t of this.trains)this.trainStep(t,dt)
   this.equipmentStep(dt)

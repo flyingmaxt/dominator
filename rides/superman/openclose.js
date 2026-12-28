@@ -73,7 +73,7 @@ export const dayMethods={
   }
   if(this.desk.estop)o.seen.desk=true;if(this.transfer.estop)o.seen.transfer=true;if(this.localEstop)o.seen[this.localEstop]=true
   for(const k of panelIds)if(this.panels[k].estop)o.seen[k]=true
-  const need=['desk',...this.crews.map(c=>c.panel).filter(k=>station.panels[k].estop),...o.full?['transfer','lift']:[]]
+  const need=['desk',...this.enablePanels.filter(k=>station.panels[k].estop),...o.full?['transfer','lift']:[]]
   o.estopsLeft=need.filter(k=>!o.seen[k]);if(!o.estopsLeft.length&&!this.estopIn)o.estops=true
   if(this.floor<.005&&o.up)o.dropped=true
   if(this.floor>.995){o.up=true;if(o.dropped)o.floor=true}

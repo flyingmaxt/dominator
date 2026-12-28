@@ -128,14 +128,15 @@ export const dutyMethods={
   if(!left)this.keyAt=null
   else if(this.role==='operator'&&this.keyAt!=='told'){this.keyAt??=this.time;if(this.time-Math.max(this.keyAt,this.touched?.at??0)>25){this.keyAt='told';this.tell('The '+left+' key is still in the panel. Hold the switch down to take the key out.')}}
  },
- // The E-stops on the platform's boxes, one after another: each attendant
- // presses their own once and pulls it out again.
+ // The E-stop on the platform's box: whoever stands there presses it once and
+ // pulls it out again.
  testEstops(){
   if(this.opened||this.estopTest||!this.desk.power||this.trains.some(t=>t.seats.some(x=>x.p)))return false
-  this.estopTest={t:0,n:0};feed(this,'The attendants try the E-stops on their boxes, one after the other.',{who:'Load'});return true
+  this.estopTest={t:0,n:0};feed(this,'The rear load attendant tries the E-stop on the ENABLE box.',{who:'Load'});return true
  },
  estopTestStep(dt){
   const q=this.estopTest;if(!q)return
+  while(this.crews[q.n]&&!this.crews[q.n].panel)q.n++
   const c=this.crews[q.n];if(!c){this.estopTest=null;return}
   const next=()=>{Object.assign(q,{t:0,n:q.n+1,on:false,told:false})}
   q.t+=dt

@@ -7,25 +7,25 @@
 // transfer track and the safety brake. The service brake has one of its own
 // that nothing on foot leads to. So a train on the lift or in the safety brake
 // is reached from the platform on the level.
-import {P,RAIL,frame,sAt,joints,walks,ramp,liftWalk,carS,wrap,ground,L,crestS} from './track.js'
+import {P,RAIL,frame,sAt,joints,walks,ramp,liftWalk,liftTop,stairFoot,topS,carS,wrap,ground,L,crestS} from './track.js'
 import {station,levelAt} from './platform.js'
 
 const right=t=>{const n=Math.hypot(t[0],t[2])||1;return [-t[2]/n,t[0]/n]}
 // A place beside the lift's rails: the tread's plane, lat to a rider's right.
 export function liftPlace(s,lat=(liftWalk.z0+liftWalk.z1)/2){
- const {p,t,u}=frame(s),[hx,hz]=right(t),d=liftWalk.y+.055
+ const {p,t,u}=frame(s),[hx,hz]=right(t),d=liftTop(s)+liftWalk.tread
  return {x:p[0]+u[0]*d+hx*lat,y:p[1]+u[1]*d,z:p[2]+u[2]*d+hz*lat}
 }
 export function underTrack(s,lat){const {p,t}=frame(wrap(s)),[hx,hz]=right(t);return {x:p[0]+hx*lat,z:p[2]+hz*lat}}
 // ---- The way from the front of the station to the top of the lift as one
 // line: under the track, over the plates, up the stairs. a: meters along it;
 // w: half its width; s: the ride's, on the stairs.
-export const stairFoot=90.6,topS=159
+export {stairFoot,topS}
 export const way=(()=>{
- const q=ramp.front.map((x,i)=>({x,z:0,y:i<2?ramp.y:walks.turn.y,w:walks.turn.w-.4}));for(let s=walks.front[0]+.4;s<=walks.front[1]-1.2;s+=.6)q.push({...underTrack(s,0),y:walks.turn.y,w:walks.turn.w-.25})
- const e=liftPlace(stairFoot),b=underTrack(walks.front[1]-.4,-1.7)
+ const q=ramp.front.map((x,i)=>({x,z:0,y:i<2?ramp.y:walks.turn.y,w:walks.turn.w-.4}));for(let s=walks.front[0]+.4;s<=walks.front[1]-1.8;s+=.6)q.push({...underTrack(s,0),y:walks.turn.y,w:walks.turn.w-.25})
+ const e=liftPlace(stairFoot),b=underTrack(walks.front[1]-1.1,-2.1)
  q.push({...b,y:walks.turn.y,w:.6})
- for(let k=1;k<6;k++)q.push({x:b.x+(e.x-b.x)*k/6,z:b.z+(e.z-b.z)*k/6,y:walks.turn.y+(e.y-walks.turn.y)*k/6,w:.5})
+ q.push({x:e.x-(e.x-b.x)*.3,z:e.z-(e.z-b.z)*.3,y:walks.turn.y,w:.5})
  for(let s=stairFoot;s<=topS;s+=.8)q.push({...liftPlace(s),w:.42,s})
  let a=0;q.forEach((p,i)=>{if(i)a+=Math.hypot(p.x-q[i-1].x,p.z-q[i-1].z);p.a=a})
  return q

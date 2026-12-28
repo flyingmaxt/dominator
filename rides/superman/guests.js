@@ -300,8 +300,15 @@ export const guestMethods={
   const moving=this.trains.some(x=>(x.phase==='advance'||x.phase==='depart')&&Math.abs(x.v)>.05)
   if(!o.stopped&&(this.estopIn||this.latched)){o.stopped=true;feed(this,'The ride is stopped. The guest is walked back behind the gate.',{who:'Load'})}
   if(!o.stopped&&!o.pressed&&o.t>1.4&&moving){
-   const c=this.crews.find(c=>!c.side&&!c.player)
-   if(c){o.pressed=true;c.task=null;c.path=[];if(!this.panels[c.panel].estop)this.panel(c.panel,'estop');o.panel=c.panel}
+   // At the box: its E-stop. Anybody else crosses their arms, and the booth stops.
+   const c=this.crews.find(c=>c.panel&&!c.player)??this.crews.find(c=>!c.player)
+   if(c){
+    o.pressed=true;c.task=null;c.path=[]
+    if(c.panel){if(!this.panels[c.panel].estop)this.panel(c.panel,'estop');o.panel=c.panel}
+    else{this.thumb(c,'stop');if(this.role!=='operator')o.booth=this.time+.9}
+   }
+  }
+  if(o.booth&&this.time>o.booth){o.booth=null;if(!this.desk.estop)this.press('estop')
   }
   if(o.t>9&&!o.back){o.back=true;this.returnGuest(o.w,o.r)}
   if(o.back&&o.w.state==='lane'){

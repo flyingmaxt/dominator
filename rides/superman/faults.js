@@ -175,7 +175,7 @@ export const faultMethods={
   if(this.airBase<100&&this.run&&!this.stopping&&airTo<100){this.alarm('LOW BRAKE AIR');this.rideStop('LOW BRAKE AIR')}
   const g=this.gremlins
   for(const [k,l] of Object.entries(g.lamps)){
-   if(!l.told&&this.enableWanted(k)&&!this.panels[k].enable){l.told=true;feed(this,station.panels[k].name.toLowerCase()+' box · the ENABLE lamp is burned out. The button still works; maintenance will bring a lamp.',{who:station.panels[k].side?'Exit':'Load'})}
+   if(!l.told&&this.enableWanted(k)&&!this.panels[k].enable){l.told=true;feed(this,'The ENABLE lamp on the '+station.panels[k].name.toLowerCase()+' box is burned out. The button still works; maintenance will bring a lamp.',{who:station.panels[k].side?'Exit':'Load'})}
    if(this.time>l.until&&!this.enables[k])delete g.lamps[k]
   }
   if(g.camera&&this.time>g.camera.until)g.camera=null

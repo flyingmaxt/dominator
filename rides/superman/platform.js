@@ -43,9 +43,9 @@ export const station={
  thumbsOut:true,
  // By how many work the platform. Two in the player's video: one a side.
  crews:{
-  2:[{panel:'backLoad',rows:[0,1,2,3,4,5,6,7]},{panel:'frontUnload',rows:[0,1,2,3,4,5,6,7]}],
-  3:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'frontUnload',rows:[0,1,2,3,4,5,6,7]},{panel:'frontLoad',rows:[0,1,2,3]}],
-  4:[{panel:'backLoad',rows:[4,5,6,7]},{panel:'frontUnload',rows:[0,1,2,3]},{panel:'frontLoad',rows:[0,1,2,3]},{panel:'backUnload',rows:[4,5,6,7]}]
+  2:[{post:'backLoad',rows:[0,1,2,3,4,5,6,7]},{post:'frontUnload',rows:[0,1,2,3,4,5,6,7]}],
+  3:[{post:'backLoad',rows:[4,5,6,7]},{post:'frontUnload',rows:[0,1,2,3,4,5,6,7]},{post:'frontLoad',rows:[0,1,2,3]}],
+  4:[{post:'backLoad',rows:[4,5,6,7]},{post:'frontUnload',rows:[0,1,2,3]},{post:'frontLoad',rows:[0,1,2,3]},{post:'backUnload',rows:[4,5,6,7]}]
  },
  // The booth at the front of the exit side, measured in the player's off-ride
  // video (2:44): cream walls to the waist with one tall pane each toward the
@@ -57,13 +57,23 @@ export const station={
  booth:{x0:9.35,x1:11.2,z0:-4.85,z1:-2.2,top:P+2.58,door:{z0:-4.78,z1:-3.62}},
  console:{x:10.33,z:-2.94,face:-Math.PI/2},
  desks:{console:{x0:9.37,x1:9.95,z0:-3.6,z1:-2.28},counter:{x0:9.98,x1:11.11,z0:-2.61,z1:-2.27},shelf:{x0:10.12,x1:11.11,z0:-4.78,z1:-4.46}},
+ // The only ENABLE on the platform (the player): on the wall at the rear end of
+ // the load side, facing down the platform. In the same box the switch for the
+ // queue gates and an E-stop. Its height is an estimate.
  panels:{
-  backLoad:{side:0,name:'REAR LOAD',at:{x:-6.62,z:gateLine-.2},y:1.14,out:-1,spot:{x:-6.62,z:2.56},face:0,watch:2.3,hand:'L',estop:true,airGates:true},
-  frontUnload:{side:1,name:'FRONT UNLOAD',at:{x:5.02,z:fence+.2},y:1.14,out:1,spot:{x:5.02,z:-7.08},face:Math.PI,watch:.35,hand:'R',estop:true},
-  frontLoad:{side:0,name:'FRONT LOAD',at:{x:8.76,z:gateLine-.2},y:1.14,out:-1,spot:{x:8.76,z:2.56},face:0,watch:2.6,hand:'L',estop:true},
-  backUnload:{side:1,name:'REAR UNLOAD',at:{x:-6.4,z:fence+.2},y:1.14,out:1,spot:{x:-6.4,z:-7.08},face:Math.PI,watch:.6,hand:'R',estop:true}
+  backLoad:{side:0,name:'REAR LOAD',at:{x:-8.44,z:2.66},y:1,turn:Math.PI/2,door:-1,spot:{x:-8.25,z:2.2},face:-.5,watch:1.75,estop:true,airGates:true}
+ },
+ // Where each of the crew stands when there is nothing to do at the train. The
+ // others have no box: they show their thumb, and stop a dispatch by crossing
+ // their arms. In the off-ride video the one at the exit stands free by the
+ // fence, nothing near their hands.
+ posts:{
+  frontUnload:{side:1,name:'FRONT UNLOAD',spot:{x:5.02,z:-7.08},watch:.35},
+  frontLoad:{side:0,name:'FRONT LOAD',spot:{x:8.76,z:2.56},watch:2.6},
+  backUnload:{side:1,name:'REAR UNLOAD',spot:{x:-6.4,z:-7.08},watch:.6}
  }
 }
+Object.assign(station.posts,station.panels)
 export const panelIds=Object.keys(station.panels)
 // The head of the queue, where guests leave it for a lane.
 export const entry=[station.laneX[0],station.lanes[0]]
@@ -86,7 +96,7 @@ export function installPlatform(s){
   lanes:Array.from({length:CARS},()=>[]),rowGates:Array(CARS).fill(0),gateCmd:Array(CARS).fill(false),
   panels:Object.fromEntries(panelIds.map(k=>[k,{estop:false,enable:false,made:false,...station.panels[k].airGates?{airGates:false}:{}}])),
   walkers:[],binItems:[],lostFound:[],
-  crews:station.crews[s.attendants].map(({panel,rows})=>{const {side,spot,watch}=station.panels[panel];return {panel,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,low:false,down:0,looked:0,t:0}}),
+  crews:station.crews[s.attendants].map(({post,rows})=>{const {side,spot,watch}=station.posts[post];return {post,panel:station.panels[post]?post:null,own:rows,rows:[...rows],side,x:spot.x,z:spot.z,heading:watch,path:[],action:null,task:null,holding:null,signal:null,checked:new Set(),player:false,low:false,down:0,looked:0,t:0}}),
   op:{x:station.console.x,z:station.console.z,y:P,heading:station.console.face,stride:0},
   playerCrew:-1,ai:{wait:0}
  })
@@ -391,13 +401,14 @@ export const platformMethods={
  seatSpot(k,side){return {x:rowX(rowOf(k))+beforeRow,z:seatZ(k%SEATS)+(side?-.31:.31)}},
  crewStep(dt){
   const st=this.stationTrain,clearing=this.clearing
-  // The train is out of the station: thumbs down, ENABLEs done.
+  // The train is out of the station: thumbs down, ENABLE done.
   if(this.wasClearing&&!clearing)this.signalsReset()
   this.wasClearing=clearing
   for(const c of this.crews){
    c.t+=dt
    if(c.holding&&(c.path.length||c.action||dist(c,station.panels[c.holding].spot)>1.1||!c.player&&(!this.enablePermit&&!clearing||!this.panels[c.holding].made))){this.releaseEnable(c);if(!c.player&&c.signal==='clear'&&!clearing)c.signal=null}
-   this.lowStep(c,dt)
+   if(!c.player&&!c.panel&&c.signal==='clear'&&!this.enablePermit&&!clearing)c.signal=null
+   this.heedArms(c);this.lowStep(c,dt)
    if(c.path.length&&!(c.down>.3)&&!this.letsBy(c,dt)){stepWalk(c,dt,1.5);if(!c.path.length&&c.face!=null)c.heading=c.face}
    if(c.path.length&&!c.player&&(c.y==null||c.y===P))this.makeRoom(c)
    if(c.action){
@@ -416,12 +427,12 @@ export const platformMethods={
  // arm up, to look along under it (the player, and the one at the exit in the
  // off-ride video, who is up again once the last car has passed). What they
  // look for is told by the operators' video of the sister ride: legs that hang
- // down, because the foot flaps shut without them. Then they let go of ENABLE
- // and cross their arms, and the seats come down again.
+ // down, because the foot flaps shut without them. Then they cross their arms,
+ // the one at the ENABLE lets go of it, and the seats come down again.
  get lookUnder(){const q=this.sequence;return !!q&&q.stage!=='floor'||this.clearing},
  get hangingLegs(){const t=this.trainIn('station');return t&&this.lookUnder?t.seats.flatMap((x,k)=>x.p?.feet&&t.up[rowOf(k)]>.6?[k]:[]):[]},
  lowStep(c,dt){
-  if(!c.player)c.low=!!c.holding&&this.lookUnder&&!c.path.length
+  if(!c.player)c.low=(!!c.holding||!c.panel&&c.signal==='clear')&&this.lookUnder&&!c.path.length
   else if(c.low&&(c.path.length||c.action&&c.action.kind!=='panel'))c.low=false
   c.down=Math.max(0,Math.min(1,(c.down??0)+(c.low?1:-1)*dt/lowTime))
   const t=this.trainIn('station'),looking=!!t&&this.lookUnder&&c.down>.85&&t.tilt>.6
@@ -430,7 +441,14 @@ export const platformMethods={
   const ks=this.hangingLegs;if(!ks.length||c.signal==='stop')return
   feed(this,seatName(ks[0])+' · legs hang down under the seat, out of the foot flaps. Stopped.',{who:c.side?'Exit':'Load'})
   this.releaseEnable(c);this.thumb(c,'stop');c.stopFor='legs';c.low=false
-  if(this.clearing)c.action={kind:'panel',id:c.panel,button:'estop',t:0,len:.35}
+  if(this.clearing&&c.panel)c.action={kind:'panel',id:c.panel,button:'estop',t:0,len:.35}
+ },
+ // Somebody crosses their arms: the one with a hand on ENABLE lets go of it,
+ // and pushes the E-stop beside it if the train is on its way already.
+ heedArms(c){
+  if(!c.holding||c.player||!this.crews.some(o=>o!==c&&o.signal==='stop'&&this.time-(o.signalAt??0)>.45))return
+  this.releaseEnable(c);c.signal=null;c.low=false
+  if(this.clearing&&!this.panels[c.panel].estop)c.action={kind:'panel',id:c.panel,button:'estop',t:0,len:.35}
  },
  // Seen from below: that seat has to be looked at once more, with the seats
  // down again and the feet put back behind the flaps.
@@ -474,13 +492,19 @@ export const platformMethods={
   if(row!=null&&this.comingOut(row)&&c.signal!=='open'){const q=this.aside(row,c.side);this.walk(c,q.x,q.z,null);return}
   this.findTask(c,st)
   if(c.task){this.taskStep(c,st);return}
-  const box=station.panels[c.panel],atBox=dist(c,box.spot)<.12,home=()=>{if(!atBox)this.walk(c,box.spot.x,box.spot.z,box.watch)}
-  // ENABLE down, an arm up: while a train leaves, and while one comes in until
-  // its seats are down and the floor is on its way (the video).
+  const box=station.posts[c.post],atBox=dist(c,box.spot)<.12,home=()=>{if(!atBox)this.walk(c,box.spot.x,box.spot.z,box.watch)}
+  // Their E-stop out again once everything stands.
+  if(c.panel&&this.panels[c.panel].estop&&!this.over&&!this.estopTest&&!this.evac&&this.time-(this.stoppedAt??0)>7&&this.trains.every(t=>!t.v)){this.reachPanel(c,c.panel,'estop');return}
+  // An arm up, and at the box the ENABLE down once all the others show their
+  // thumb: while a train leaves, and while one comes in until its seats are
+  // down and the floor is on its way (the video).
   // Not again with a row that would not come up.
   const out=this.dispatchPermit
-  if(this.enableWanted(c.panel)&&!this.gateCmd.some(Boolean)&&!(out&&st?.heavy!=null)){
-   if(!out||crewSeats(c).every(k=>c.checked.has(k))){if(!atBox){this.walk(c,box.spot.x,box.spot.z,box.face);return}this.reachPanel(c,c.panel,'enable');return}
+  if((c.panel?this.enableWanted(c.panel):this.enablePermit)&&!this.gateCmd.some(Boolean)&&!(out&&st?.heavy!=null)&&(!out||crewSeats(c).every(k=>c.checked.has(k)))){
+   if(!atBox){this.walk(c,box.spot.x,box.spot.z,box.watch);return}
+   if(!c.panel){if(c.signal!=='clear')this.thumb(c,'clear');return}
+   if(this.crews.every(o=>o===c||o.signal==='clear'))this.reachPanel(c,c.panel,'enable')
+   return
   }
   if(!st||st.v||this.arrival){home();return}
   const sw=this.panels.backLoad.airGates
@@ -633,6 +657,8 @@ export const platformMethods={
   ai.wait-=dt;if(ai.wait>0)return
   ai.wait=.5+this.random()*.4
   if(ai.lockGoal!=null)return
+  // Arms crossed on the platform and the ENABLE still down: the E-stop.
+  if(!this.estopIn&&(this.sequence||this.clearing)&&this.crews.some(c=>c.signal==='stop'&&this.time-(c.signalAt??0)>1.3)){this.press('estop');return}
   if((this.evac||this.op.out||this.op.path?.length||this.activeFaults.some(f=>f.major))&&this.evacOperator())return
   if(this.lockBusy('booth','op')||!this.lockout.booth.on&&!this.lockout.booth.locks.length){ai.lockGoal=false;return}
   if(!d.power){this.darkAI();return}
@@ -681,7 +707,7 @@ export const platformMethods={
   if(!this.locked){
    const settled=!riders&&!this.boardingNow()&&!this.walkers.some(w=>w.state==='leave'&&w.z>-clearZ)&&!this.gateCmd.some(Boolean)
    const seated=st.seats.every(x=>!x.p||x.p.sitT>x.p.ready+1.2)
-   if(!this.opened&&!this.opening.gates&&!this.crews.find(c=>c.panel==='backLoad')?.player)return
+   if(!this.opened&&!this.opening.gates&&!this.crews.find(c=>c.panel)?.player)return
    const toCome=!this.testing&&!this.noLoad(st)&&this.lanes.some((l,r)=>l.length&&!st.opened?.[r]&&this.seatsFree(st,r))
    if(settled&&seated&&!toCome&&(st.seats.some(x=>x.p)&&!this.weatherHold||send)){this.rowPress(null,'latchHarness');ai.wait=1}
    return
@@ -694,7 +720,7 @@ export const platformMethods={
   for(let r=0;r<CARS;r++)if(this.rowChecked(r)&&st.seats.slice(r*SEATS,r*SEATS+SEATS).some(x=>x.lock&&x.cmd!==2)){this.rowPress(r,'lockHarness');ai.wait=.7;return}
   if(!this.crews.every(c=>c.signal==='clear')||!st.seats.every(proven))return
   if(this.heldBack(st))return
-  if(this.dispatchReady){this.hold(['dispatch'],.5);ai.wait=.6}
+  if(this.dispatchReady){this.hold(['dispatchL','dispatchR'],.5);ai.wait=.6}
  },
  // Keep buttons down for a moment.
  hold(ids,t){for(const id of ids)this.press(id,true);this.ai.up={ids,at:this.time+t}},

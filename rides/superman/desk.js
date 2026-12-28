@@ -5,12 +5,13 @@
 // the whole panel, 55 s) and forum photographs of the same one: a green plate
 // with the harness buttons and the dispatch, a red one with keys, stops and
 // drives, an Allen-Bradley PanelView between them. No photograph of the one
-// at Great Adventure has turned up; its single station matches the single
-// dispatch button of the one shown (REALISM.md). x and y are millimeters from
-// the middle of the PanelView: the still was straightened by the four corners
-// of the terminal, whose size is the maker's, and every button measured. The
-// red box at the left of the bottom strip is a lockout cover over a second
-// dispatch button; it is in the video and in the photographs, shut.
+// at Great Adventure has turned up. x and y are millimeters from the middle of
+// the PanelView: the still was straightened by the four corners of the
+// terminal, whose size is the maker's, and every button measured. At Great
+// America a red lockout cover is shut over a second dispatch button at the
+// left of the bottom strip; here that button is free (the player), and as on
+// the builder's other panels in this game the two are pressed together, one
+// with each hand (an estimate, REALISM.md).
 //
 // Lamps, from the video: a row's button is lit while it is held and once the
 // row is locked, and flashes while a seat of it that was told to lock is
@@ -27,7 +28,8 @@ export const controls=[
  {id:'latchHarness',x:-306,y:-199,kind:'pb',long:1.4,plate:'green',label:'LATCH\nHARNESS',color:'amber',key:'K'},
  {id:'unlockHarness',x:-230,y:-199,kind:'pb',long:1.4,plate:'green',label:'UNLOCK\nHARNESS',color:'amber',key:'U'},
  {id:'pvEnable',x:-1,y:-193,kind:'flush',plate:'green',label:'PANELVIEW\nENABLE',hold:true,key:'H'},
- {id:'dispatch',x:160,y:-196,kind:'pb',long:1.4,plate:'green',label:'ADVANCE\nDISPATCH',color:'green',hold:true,key:'Space'},
+ {id:'dispatchL',x:-162,y:-196,kind:'pb',long:1.4,plate:'green',label:'ADVANCE\nDISPATCH',color:'green',hold:true,key:'Enter'},
+ {id:'dispatchR',x:160,y:-196,kind:'pb',long:1.4,plate:'green',label:'ADVANCE\nDISPATCH',color:'green',hold:true,key:'Space'},
  {id:'panelPower',x:228,y:74,kind:'key',plate:'red',label:'PANEL',pos:[false,true],ends:['OFF','ENABLE']},
  {id:'power',x:302,y:74,kind:'pilot',plate:'red',label:'CONTROL\nPOWER ON',color:'clear'},
  {id:'estopReset',x:376,y:74,kind:'pb',long:1.4,plate:'red',label:'E-STOP\nRESET',color:'green',key:'T'},
@@ -56,11 +58,10 @@ export const audio=[
  say('spiel4','SPIEL 4:\nDOWNTIME',0,3),say('spiel5','SPIEL 5:\nWEATHER',1,3)
 ]
 export const audioBox={x0:-706,y0:-84,x1:-510,y1:180},plugs=[[bx[0],by[0]],[bx[2],by[3]]]
-// Plates, the terminal and its picture, the lockout cover and the desk's sheet
-// steel: left, bottom, right, top.
+// Plates, the terminal and its picture and the desk's sheet steel: left,
+// bottom, right, top.
 export const plates=[['green',-492,-223,-191,139],['green',-191,-223,192,-139],['red',193,-223,487,134]]
 export const tablet={x0:-185,y0:-133.5,x1:185,y1:133.5},picture={x0:-107,y0:-75,x1:108,y1:79}
-export const cover={x:-162,y:-190,w:78,h:88}
 export const sheet={x0:-500,y0:-268,x1:496,y1:203}
 export const W=1202,H=471,midX=-105,midY=-32.5
 // The control nearest a point of the desk, within reach.
@@ -82,14 +83,14 @@ export function lamps(s,t){
   // Told to lock, or to open, and not there yet.
   return q.some(x=>x.cmd===2&&!x.sensed||x.cmd===0&&x.pin>0)?rapid:q.every(x=>x.sensed)
  })
- const all=f=>!!st&&st.seats.every(f),can=ok&&flash
+ const all=f=>!!st&&st.seats.every(f),can=ok&&flash,send=on&&(!!s.sequence||s.clearing||(d.mode==='auto'?s.dispatchReady:s.canAdvance)&&flash)
  return {
   ...Object.fromEntries(rows.map((v,r)=>['row'+(r+1),v])),allRows:on&&(d.allRows||rows.every(Boolean)),
   flapUnlock:on&&!!st&&(all(x=>x.flap<.05)||can&&!s.locked&&(s.evac?s.feetHeld:!st.flapsOut)),
   latchHarness:on&&!!st&&(all(x=>x.pin===1)||can&&st.seats.some(x=>x.cmd===0)),
   lockHarness:on&&!!st&&(all(x=>x.sensed)||can&&st.seats.some(x=>x.cmd===1)),
   unlockHarness:on&&!!st&&(all(x=>x.pin===0)||can&&s.locked&&!st.unlocked),
-  dispatch:on&&(!!s.sequence||s.clearing||(d.mode==='auto'?s.dispatchReady:s.canAdvance)&&flash),
+  dispatchL:send,dispatchR:send,
   power:on,
   estopReset:on&&(d.estop||s.latched&&flash),
   chassisUp:on&&!!st&&(st.tilt>.999||!s.raiseBlock&&flash),

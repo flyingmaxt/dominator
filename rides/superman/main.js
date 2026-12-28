@@ -134,7 +134,7 @@ const blocked=()=>paused||!!document.querySelector('dialog[open]')
 // nothing to press.
 function touch(x,y){
  const c=role==='operator'&&atDesk()?v.pick(x,y,ui.page,ui):null
- if(c){down(c);drag={control:c};return true}
+ if(c){grab(c);drag={control:c};return true}
  const q=pickWall(x,y)
  if(q){panelDown(q);drag={panel:q};return true}
  const b=pickCabinet(x,y)
@@ -170,7 +170,7 @@ canvas.addEventListener('pointermove',e=>{
  const tip=id('tip');tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
 })
-const endDrag=()=>{if(drag?.control)up(drag.control);if(drag?.panel)panelUp(drag.panel);if(drag?.enable&&holdKey==='pointer')holdKey=null;drag=null}
+const endDrag=()=>{if(drag?.control)drop(drag.control);if(drag?.panel)panelUp(drag.panel);if(drag?.enable&&holdKey==='pointer')holdKey=null;drag=null}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag)
 canvas.addEventListener('wheel',e=>{e.preventDefault();v.zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0045),...ndc(e,canvas))},{passive:false})
 const keyHint=c=>c.kind!=='key'?'':!sim.desk.keys[c.id]?' · no key in it: click to put it in':(c.id==='panelPower'?sim.desk.panelKey:c.id==='mode'?false:sim.desk[c.id])?' · click to turn it OFF, then the key comes out':' · click to turn it, hold to take the key out'
@@ -236,6 +236,10 @@ function up(c){
  if(keyPress?.id===c.id){keyHold();if(!keyPress.done)sim.turn(c.id);keyPress=null}
  if(c.hold)sim.press(c.id,false)
 }
+// The two ADVANCE DISPATCH take a hand each: a pointer on either one stands for
+// both hands, the keys (Enter and Space) are one each.
+const pair=c=>{const id={dispatchL:'dispatchR',dispatchR:'dispatchL'}[c.id];return id?[c,controls.find(q=>q.id===id)]:[c]}
+const grab=c=>pair(c).forEach(down),drop=c=>pair(c).forEach(up)
 let deskDrag=null
 deskEl.addEventListener('pointermove',e=>{
  const c=v.panel.pick(...ndc(e,deskEl),undefined,ui.page,false,ui)
@@ -243,9 +247,9 @@ deskEl.addEventListener('pointermove',e=>{
 })
 deskEl.addEventListener('pointerdown',e=>{
  const c=v.panel.pick(...ndc(e,deskEl),undefined,ui.page,false,ui);if(!c)return
- deskEl.setPointerCapture(e.pointerId);down(c);deskDrag=c
+ deskEl.setPointerCapture(e.pointerId);grab(c);deskDrag=c
 })
-const deskUp=()=>{if(deskDrag)up(deskDrag);deskDrag=null}
+const deskUp=()=>{if(deskDrag)drop(deskDrag);deskDrag=null}
 deskEl.addEventListener('pointerup',deskUp);deskEl.addEventListener('pointercancel',deskUp)
 
 // ---- Keyboard.
@@ -315,7 +319,7 @@ addEventListener('keyup',e=>{
 
 // ---- The load attendant: walk to a seat or their box, then act.
 const isEnable=hit=>hit.kind==='panel'&&hit.k.button==='enable'
-const panelName=id=>station.panels[id].name.toLowerCase()
+const panelName=id=>station.panels[id].name.toLowerCase(),postName=c=>station.posts[c.post].name.toLowerCase()
 function hitName(hit){
  if(hit.kind==='check')return seatName(hit.k)+' · pull on the harness, look at the foot flaps'
  if(hit.kind==='pull')return seatName(hit.k)+' · called out by the booth: pull up on the harness'
@@ -345,7 +349,7 @@ function act(hit){
  else if(isEnable(hit)&&!sim.enableWanted(hit.k.id))note('ENABLE is dark until every harness is locked and every flap shut, or a train is coming in. Let go, and press it when it flashes.')
 }
 const myPanel=()=>me().panel
-function goPost(){const c=me(),h=c&&station.panels[c.panel];if(c){pending=null;sim.walk(c,h.spot.x,h.spot.z,h.watch)}}
+function goPost(){const c=me(),h=c&&station.posts[c.post];if(c){pending=null;sim.walk(c,h.spot.x,h.spot.z,h.watch)}}
 // Across the track: ask the booth for its hands, or let it be.
 function askCross(){
  if(sim.askCross())return
@@ -461,7 +465,8 @@ const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,m
 let noteText='',noteUntil=0,lastNotice=null
 function note(t,ms=2600){if(!t)return;noteText=t;noteUntil=performance.now()+ms}
 const clockAt=(s,t)=>clock({hour:s.startHour+t/3600})
-const waitingOn=s=>s.enablePanels.filter(k=>!s.enables[k]).map(panelName).join(', ')
+// Whose thumb is not up yet, but for the one who asks.
+const waitingOn=(s,but)=>s.crews.filter(c=>c!==but&&c.signal!=='clear').map(postName).join(', ')
 const phaseText={depart:'leaving the station',entry:'on its way to the lift',lift:'on the lift',course:'on the course',
  sv:'on the service brake',svHold:'held on the service brake',turn:'in the turn to the safety brake',sf:'rolling onto the safety brake',sfHold:'waiting on the safety brake behind the station',advance:'moving into the station',
  tableHold:'on the transfer track',storage:'on a storage track',shunt:'moving on or off a storage track',stopped:'stopped',station:'in the station'}
@@ -523,11 +528,11 @@ function stationText(s,st,op){
  const d=s.desk,crews=s.crews,riders=st.seats.some(x=>x.p),lanes=s.lanes.some(l=>l.length)
  if(s.arrival){
   const held=s.allEnabled,k=s.arrival.stage
-  return ['Train in station',k==='link'||k==='unpin'?'The brace under each car takes hold of its chassis and the lock pins let go.':k==='wait'&&!held?'The seats come down once every attendant holds their ENABLE. Waiting on '+waitingOn(s)+'.':k==='floor'?'Seats down. The floor comes up under the riders.':'The seats swing down. The ENABLEs stay held until the floor is up.']
+  return ['Train in station',k==='link'||k==='unpin'?'The brace under each car takes hold of its chassis and the lock pins let go.':k==='wait'&&!held?'The seats come down once the rear load attendant holds ENABLE, with every thumb up.'+(waitingOn(s)?' Waiting on '+waitingOn(s)+'.':''):k==='floor'?'Seats down. The floor comes up under the riders.':'The seats swing down. ENABLE stays held until the floor is up.']
  }
  if(s.chassisStuck){
   const r=st.heavy
-  if(crews.some(c=>c.stopFor==='legs'))return ['Legs hanging under the seats','The attendant who looks under the train has let go of ENABLE and crossed their arms. '+(op?'Hold CHASSIS DOWN (C) until the seats are down and the floor is up. They put the feet back behind the flaps, then every ENABLE again.':'The booth takes the seats down again; the feet go back behind the flaps.')]
+  if(crews.some(c=>c.stopFor==='legs'))return ['Legs hanging under the seats','The attendant who looks under the train has crossed their arms, and ENABLE was let go. '+(op?'Hold CHASSIS DOWN (C) until the seats are down and the floor is up. They put the feet back behind the flaps, then thumbs up and ENABLE again.':'The booth takes the seats down again; the feet go back behind the flaps.')]
   return [r!=null&&r>=0?'Row '+(r+1)+' did not come up':'Seats part of the way',(r!=null&&r>=0?'Too much weight on that car. ':'')+(op?'Hold CHASSIS DOWN (C) until the seats are down and the floor is up again.':'The booth takes the seats down again by hand.')+(r!=null&&r>=0?' Then the attendants move somebody to another row.':'')]
  }
  if(st.heavy!=null&&st.heavy>=0&&riders)return ['Row '+(st.heavy+1)+' is too heavy','The attendant at that row picks somebody to move. '+(op?'When they open and close a hand at the row: hold ROW '+(st.heavy+1)+' and press UNLOCK HARNESS (U), then FLAP UNLOCK (F).':'')]
@@ -544,7 +549,7 @@ function stationText(s,st,op){
  }
  if(s.sequence){
   const k=s.sequence.stage
-  return ['Dispatch sequence',k==='floor'?'The floor drops away. The ENABLEs stay held.':k==='up'?'The seats swing up behind the riders.':k==='pins'?'The lock pins drive in and hold the chassis up.':'The brace lets go of the cars; then the train rolls out.']
+  return ['Dispatch sequence',k==='floor'?'The floor drops away. ENABLE stays held.':k==='up'?'The seats swing up behind the riders.':k==='pins'?'The lock pins drive in and hold the chassis up.':'The brace lets go of the cars; then the train rolls out.']
  }
  const ask=crews.find(c=>c.signal==='open'),fist=crews.find(c=>c.signal==='fist')
  if(ask){
@@ -552,7 +557,7 @@ function stationText(s,st,op){
   return ['Attendant asks: open row '+(r+1),op?'A hand opening and closing at row '+(r+1)+'. Hold ROW '+(r+1)+' ('+(r+1)+') and press '+(shut?'UNLOCK HARNESS (U), then FLAP UNLOCK (F).':'FLAP UNLOCK (F).'):'The booth opens that row.']
  }
  if(s.reopened)return [fist?'Closed fist: latch row '+(fist.row+1):'Harness open',fist?(op?'The guest is clear. Hold ROW '+(fist.row+1)+' ('+(fist.row+1)+') and press LATCH HARNESS (K); LOCK once it has been checked again.':'The booth latches it again; then the row is checked again.'):'Wait for the attendant\'s closed fist before closing it again.']
- if(crews.some(c=>c.signal==='stop'))return ['Attendant signalling STOP',crews.filter(c=>c.signal==='stop').map(c=>panelName(c.panel)).join(', ')+': hold the train until it is sorted out.']
+ if(crews.some(c=>c.signal==='stop'))return ['Attendant signalling STOP',crews.filter(c=>c.signal==='stop').map(postName).join(', ')+': hold the train until it is sorted out.']
  const open=s.openSeats
  if(open.length){
   const call=s.toCall
@@ -562,19 +567,18 @@ function stationText(s,st,op){
  if(ready.length)return ['Checked: lock '+rowsText(ready),op?'Hold ROW '+(ready[0]+1)+' ('+(ready[0]+1)+') and press LOCK HARNESS (L). '+(ready.length>1?'Then the next one. ':'')+(todo.length-ready.length?rowsText(todo.filter(r=>!ready.includes(r)))+' still being checked.':''):'The booth locks each row right after both attendants have been over it.']
  if(todo.length)return ['Harness checks','The attendants go down the train and check every harness and every pair of flaps. '+(op?'Lock each row as soon as both of them have been over it. ':'')+'Left: '+rowsText(todo)+'.']
  if(crews.some(c=>c.signal!=='clear')||!s.allEnabled){
-  const n=s.enablePanels.filter(k=>s.enables[k]).length
-  return ['All rows locked','Thumbs up '+crews.filter(c=>c.signal==='clear').length+' of '+crews.length+' · ENABLEs held '+n+' of '+crews.length+(n<crews.length?' · waiting on '+waitingOn(s):'')+'.'+(op?' Every one has to be held before you can dispatch.':'')]
+  return ['All rows locked','Thumbs up '+crews.filter(c=>c.signal==='clear').length+' of '+crews.length+' · ENABLE '+(s.allEnabled?'held':'not held')+(waitingOn(s)?' · waiting on '+waitingOn(s):'')+'.'+(op?' You need every thumb and the ENABLE before you can dispatch.':'')]
  }
  const inh=s.inhibits
  if(inh.length)return ['Not ready',inh[0][0]+inh[0].slice(1).toLowerCase()+'.']
- return ['Ready to dispatch',op?'ADVANCE DISPATCH is flashing: press it (Space). The floor drops, the seats swing up and lock, and the train leaves.':'Waiting for the booth.']
+ return ['Ready to dispatch',op?'Both ADVANCE DISPATCH buttons are flashing: press them together (Enter and Space). The floor drops, the seats swing up and lock, and the train leaves.':'Waiting for the booth.']
 }
 // The same train for the player on the load side.
 function loadText(s,st,title,hint){
  const c=me(),crews=s.crews,mine=crewSeats(c),halted=s.estopIn
  if(halted)return [title,hint]
- if(s.arrivalPermit&&!s.enables[c.panel])return [s.arrival?'Hold your ENABLE':'Train coming in','Look down the train: nobody near it, no feet or hands in the way. Then hold your green ENABLE (N) until the seats are down and the floor is up.']
- if(s.arrivalPermit)return ['Holding ENABLE',s.arrival?.stage==='floor'?'Seats down, the floor is coming up. Keep holding until it is up.':'Keep holding while the seats swing down.'+(s.allEnabled?'':' Still waiting on '+waitingOn(s)+'.')]
+ if(s.arrivalPermit&&!s.enables[c.panel])return [s.arrival?'Hold ENABLE':'Train coming in','Look down the train: nobody near it, no feet or hands in the way. '+(waitingOn(s,c)?'Wait for the thumb of '+waitingOn(s,c)+', then':'Every other thumb is up:')+' hold the green ENABLE (N) until the seats are down and the floor is up.']
+ if(s.arrivalPermit)return ['Holding ENABLE',s.arrival?.stage==='floor'?'Seats down, the floor is coming up. Keep holding until it is up.':'Keep holding while the seats swing down.']
  if(!st)return s.panels[c.panel].enable?['Station clear','Let go of ENABLE. The next train is on its way in.']:[title,hint]
  if(st.v)return s.clearing&&c.signal==='clear'?['Train leaving',s.enables[c.panel]?'Stay down, keep holding ENABLE with your thumb up until the last car is out. You stand up by yourself after that.':'You let go early: hold ENABLE until the train has cleared the station.']:[title,hint]
  if(s.chassisStuck)return [title,hint]
@@ -601,10 +605,10 @@ function loadText(s,st,title,hint){
   const left=mine.filter(k=>!c.checked.has(k)),held=s.enables[c.panel]
   if(left.length)return ['Check your seats',left.length+' left · '+seatName(left[0])+' next. Click a seat or press F beside it: pull on the harness, look that the flaps hold both feet back. The booth locks each row once both sides are done.']
   if(held)return ['Give the thumbs up','Thumb up to the booth (H) and keep holding.']
-  return s.enableWanted(c.panel)?['Thumb up, and hold your ENABLE','Every harness is locked and the green ENABLE is flashing. Hold it down (N) with your thumb up (H) until the train has cleared the station.']:['Back to your ENABLE','Your seats are checked. The ENABLE flashes once every row is locked and every flap is shut.']
+  return s.enableWanted(c.panel)?['Thumb up, and hold ENABLE','Every harness is locked and the green ENABLE is flashing. '+(waitingOn(s,c)?'Wait for the thumb of '+waitingOn(s,c)+'. Then hold':'Every other thumb is up: hold')+' it down (N) with your own thumb up (H) until the train has cleared the station.']:['Back to the ENABLE box','Your seats are checked. The ENABLE flashes once every row is locked and every flap is shut.']
  }
- if(c.signal==='clear'&&!s.enables[c.panel]&&s.enablePermit)return ['Hold your ENABLE',s.sequence?hint:'The booth cannot dispatch until you hold the green ENABLE (N). Keep it down until the train has cleared the station.']
- if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?c.down<.5?'The floor drops and the seats swing up. Crouch down (K) and look along under the seats: no legs may hang. Keep holding.':'Look along under the seats. If legs hang down, let go of ENABLE and cross your arms (X): that stops the dispatch. Otherwise keep holding, thumb up.':s.allEnabled?'Keep holding. The booth has its flashing ADVANCE DISPATCH.':'Keep holding. Every ENABLE has to be held; still waiting on '+waitingOn(s)+'.']
+ if(c.signal==='clear'&&!s.enables[c.panel]&&s.enablePermit)return ['Hold ENABLE',s.sequence?hint:(waitingOn(s,c)?'Wait for the thumb of '+waitingOn(s,c)+', then hold':'Hold')+' the green ENABLE (N). The booth cannot dispatch without it. Keep it down until the train has cleared the station.']
+ if(s.enables[c.panel]&&c.signal==='clear')return ['Holding ENABLE',s.sequence?c.down<.5?'The floor drops and the seats swing up. Crouch down (K) and look along under the seats: no legs may hang. Keep holding.':'Look along under the seats. If legs hang down, let go of ENABLE and cross your arms (X): that stops the dispatch. Otherwise keep holding, thumb up.':waitingOn(s,c)?'Keep holding. The booth still waits for the thumb of '+waitingOn(s,c)+'.':'Keep holding. The booth has its flashing ADVANCE DISPATCH.']
  return [title,hint]
 }
 const doing={check:'Pulling on the harness and looking at the flaps.',pull:'Pulling up on the harness.',clean:'Cleaning the seat.',talk:'Talking to the guest.',measure:'Height stick.',panel:{airGates:'Turning the QUEUE GATES switch.',enable:'Pressing ENABLE.',estop:'Hitting the E-stop.'}}
@@ -629,7 +633,7 @@ function status(s){
    :s.lockBusy(s.lockout.booth.on?'room':'booth',who())?'Next: '+(job.locking()?.label.toLowerCase()??'finish it at the switch')+' (F). '+(s.lockout[s.lockout.booth.on?'room':'booth'].hands[who()]?.back?'With every lock and the hasp off, the switch goes back ON.':'Nobody goes out before their own padlock is closed and its key is out.')
    :'The LOCKOUT switch is OFF. '+(op?'To go out: hasp on, your padlock closed, key out. To run again: locks and hasp off, switch ON (F or click them).':'The operator turns it back ON.')
  }
- else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.localEstop||s.transfer.estop?'Pull it out at that panel (click it) once it is safe':'The E-stop on an attendant\'s box is in. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels[myPanel()].estop?'Pull your E-stop out once it is safe (click it on the box).':'An E-stop out by the ride is in.'}
+ else if(s.estopIn){title='Emergency stop · '+s.estopWhere.toLowerCase();hint=op?(s.localEstop||s.transfer.estop?'Pull it out at that panel (click it) once it is safe':'The E-stop on the rear load box is in. Whoever pressed it pulls it out')+'; then E-STOP RESET (T), ACKNOWLEDGE (N) and RIDE START (I).':role==='attendant'&&s.panels[myPanel()]?.estop?'Pull your E-stop out once it is safe (click it on the box).':'An E-stop out by the ride is in.'}
  else if(s.latched){title='E-stop reset needed';hint=op?'Press E-STOP RESET (T), acknowledge the message (N), then RIDE START (I).':'The booth is re-arming the ride.'}
  else if(fault&&!fault.major){title=(fault.err==='train'?'Train error · ':'Ride error · ')+fault.text;const left=fault.needsTech?Math.max(1,Math.ceil((fault.fixAt??s.time+30)-s.time)):0,seen=!s.alarms.includes(fault.text)
   hint=(fault.needsTech?(fault.here?'Maintenance is working on it':'Maintenance is on the way')+', about '+left+' s to go. ':fault.cause()?'It clears by itself in a moment. ':'Repaired. ')+(op?(seen?'':'Press ACKNOWLEDGE (N). ')+(s.run&&!s.stopping?'':'RIDE START (I) once it is clear.'):'')}
@@ -642,10 +646,10 @@ function status(s){
  else if(!s.run){title='Ride stopped';hint=op?'Press RIDE START (I). In MANUAL, LIFT START (O) starts the chain'+(d.mode==='manual'?'; at the box at the lift, hold JOG LIFT (C) or JOG FEEDER (Z) to creep a train on.':'.'):'The operator restarts the ride.'}
  else if(!s.liftRun){title='Lift stopped';hint=op?'Press LIFT START (O).':'The operator starts the lift.'}
  else if(st&&!st.v)[title,hint]=stationText(s,st,op)
- else if(s.trains.some(t=>t.phase==='advance')){title='Train coming in';hint='It hangs under the track with its seats up. The attendants hold their ENABLEs so the seats can come down.'}
+ else if(s.trains.some(t=>t.phase==='advance')){title='Train coming in';hint='It hangs under the track with its seats up. The rear load attendant holds ENABLE so the seats can come down.'}
  else{
   const w=s.waiting,t=st??w??s.trains.find(t=>t.phase!=='storage')??s.trains[0]
-  title=st?'Train leaving':'Station empty';hint='Train '+(t.id+1)+' '+phaseText[t.phase]+'.'+(op&&!st&&w&&d.mode==='manual'?' In MANUAL, ADVANCE DISPATCH (Space) brings it in.':'')
+  title=st?'Train leaving':'Station empty';hint='Train '+(t.id+1)+' '+phaseText[t.phase]+'.'+(op&&!st&&w&&d.mode==='manual'?' In MANUAL, both ADVANCE DISPATCH (Enter and Space) bring it in.':'')
  }
  if(d.mode==='manual'&&d.power)title+=' · MANUAL'
  if(role==='attendant'){

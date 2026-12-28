@@ -190,7 +190,7 @@ export function view(canvas){
     const far=cam.position.distanceTo(focus.set(m.elements[12],m.elements[13],m.elements[14]))*detail
     c.seats.forEach((sc,i)=>{
      const x=tr.seats[k*SEATS+i],p=x.p,on=p&&far<=110&&p.state!=='leave'&&p.state!=='board',fit=p&&far<=110?cast.fit(p,t,!on):null
-     const turn=closedOn(x,fit);sc.turned=turn;sc.pose(turn,x)
+     const turn=closedOn(x,fit);sc.turned=turn;sc.pose(turn,x,fit?.vest)
      if(on)cast.rider(p,x,k*SEATS+i,sc.seat,turn,fit,tr,t,far,!(mode==='pov'&&ti===followTrain&&k===0&&i===seatPick),busy)
     })
    })

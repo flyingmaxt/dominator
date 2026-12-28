@@ -5,7 +5,7 @@
 // HANDOFF.md). The stairs to the service brake are an assumption: the laser
 // scan shows its walkway but nothing that leads up to it, and maintenance has
 // to get there. They stand on the outside of the brake where nothing passes.
-import {frame,L,ground,wrap,liftPortals,brakePortals,xferFrame,shed,walks,P,sAt} from './track.js'
+import {frame,L,ground,wrap,liftPortals,liftFrames,brakePortals,xferFrame,shed,walks,P,sAt} from './track.js'
 import {supports} from './supports.js'
 
 const {hypot}=Math
@@ -16,7 +16,11 @@ export function portalLegs(s,{half=2.75,over=1.2,r=.23,lean=.1,wall=false}={}){
  const {p,t}=frame(wrap(s)),[a,b]=right(t),y=p[1]+over
  return (wall?[1]:[-1,1]).map(k=>{const x=p[0]+a*k*half,z=p[2]+b*k*half,run=(y-ground(x,z))*lean;return leg(x,y,z,x+a*k*run,z+b*k*run,r)})
 }
-export const liftLegs=liftPortals.map(s=>({s,legs:portalLegs(s,s<90?{half:2.6,over:1.8,lean:.02}:{r:s>120?.27:.23})}))
+// The lift's: from the tube across them down, where somebody could walk by.
+export const liftLegs=liftPortals.map(s=>{
+ const F=liftFrames[s];if(!F)return {s,legs:portalLegs(s,{half:2.6,over:1.8,lean:.02})}
+ const {p,t}=frame(s),[a,b]=right(t);return {s,legs:[0,1].map(i=>leg(p[0]+a*F.knee[i],p[1]-F.tube,p[2]+b*F.knee[i],p[0]+a*F.foot[i],p[2]+b*F.foot[i],F.r))}
+})
 const {x0,x1,z0,z1,top}=xferFrame,middle=(x0+x1)/2
 export const columns=[
  ...supports.flatMap(q=>q.legs.map(([x,y,z,a,b])=>leg(x,y,z,a,b,q.d/2))),...liftLegs.flatMap(q=>q.legs),

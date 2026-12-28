@@ -22,7 +22,7 @@ import {prep,bx,cy,extrude,tube} from '../../engine/along.js'
 const pi=Math.PI
 // From a car's middle to its post; heights from the ground; z of the channel,
 // the moving post and the fixed one.
-export const post=.47,beamZ=1.66,sliderZ=1.66,fixedZ=1.45,half=.095,postH=1.02
+export const post=.47,beamZ=1.45,sliderZ=1.45,fixedZ=1.24,half=.095,postH=1.02
 const DECK=RAIL+spineUp(sAt(0))                       // the spine's own height is measured from here
 const shaftY=DECK+spine.hi+.24,crankR=.3,back=.27        // the shafts, their cranks, how far behind the posts
 // The channel's middle over the ground while a car's seats are u of the way up.
@@ -36,7 +36,7 @@ export function makeSam(root,S){
  const X=r=>rowX(r)+post,k2=[-1,1]
  const add=(g,m,p=still)=>{const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;p.add(o);return o}
  // ---- What stands still, a set to every car.
- const fy1=shaftY-.32,fy0=headAt(high)-.98,reds=[],darks=[],zincs=[],greys=[],hoses=[]
+ const fy1=shaftY-.32,fy0=headAt(high)-.95,reds=[],darks=[],zincs=[],greys=[],hoses=[]
  for(let r=0;r<CARS;r++){
   const x=X(r)
   for(const k of k2){
@@ -47,7 +47,7 @@ export function makeSam(root,S){
    // The guide: two rods down the post's outer face, blocks at their ends.
    for(const d of [-.045,.045])darks.push(cy(.014,fy1-fy0-.16,'y',x+d,(fy0+fy1)/2-.03,k*(fixedZ+.085),10));for(const y of [fy0+.06,fy1-.16])zincs.push(bx(.15,.06,.05,x,y,k*(fixedZ+.085)))
    // The shaft's bearing on the arm.
-   const bxX=x-back;reds.push(bx(.36,.05,.2,x-back/2,fy1+.13,k*1.33),bx(.14,shaftY-fy1-.1,.05,bxX,(shaftY+fy1+.1)/2,k*1.33));darks.push(cy(.09,.08,'z',bxX,shaftY,k*1.33,18))
+   const bxX=x-back;reds.push(bx(.36,.05,.2,x-back/2,fy1+.13,k*1.12),bx(.14,shaftY-fy1-.1,.05,bxX,(shaftY+fy1+.1)/2,k*1.12));darks.push(cy(.09,.08,'z',bxX,shaftY,k*1.12,18))
    // Gray box with its lamp, a proximity switch at either end of the way.
    greys.push(bx(.13,.18,.09,x-.02,fy1-.34,k*(fixedZ-.12)));for(const y of [headAt(high)-.05,headAt(deep)-.05])zincs.push(bx(.05,.035,.03,x-.1,y,k*(fixedZ+.05)));
    hoses.push(tube([[x-.02,fy1-.26,k*(fixedZ-.12)],[x-.04,fy1+.02,k*(fixedZ-.22)],[x-.06,fy1+.26,k*.8],[x-.08,shaftY-.06,k*(spine.w+.06)]],.013,{seg:6}),tube([[x+.07,fy1-.3,k*(fixedZ-.09)],[x+.12,fy1-.05,k*(fixedZ-.25)],[x+.12,DECK+.5,k*.6],[x+.1,DECK+.46,k*(spine.w+.03)]],.018,{seg:6}))

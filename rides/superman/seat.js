@@ -46,7 +46,7 @@ export function linkage(a){
 export const linkLength=linkL,armTop=top0
 // The roller on the arm that runs in the station's channel (sam.js), from the
 // big pin with the seats down; z: across, in the channel.
-export const roller={x:.11,y:.25,z:1.625,r:.063}
+export const roller={x:.11,y:.25,z:1.41,r:.075}
 
 // ---- Seat space.
 export const RAKE=.2
@@ -57,7 +57,7 @@ export const lean=([y,z])=>{const a=y-pan.pivot[0],b=z-pan.pivot[1];return [pan.
 export const raked=([x,y])=>{const a=y-pan.pivot[0],b=x-pan.pivot[1];return [pan.pivot[0]+a*cr-b*sr,pan.pivot[1]+b*cr+a*sr]}
 const floorY=P-RAIL
 export const seatMatrix=(z=0)=>new T.Matrix4().makeRotationY(pi/2).setPosition(pin.x,floorY,z).multiply(new T.Matrix4().makeTranslation(0,pan.pivot[0],pan.pivot[1])).multiply(new T.Matrix4().makeRotationX(-RAKE)).multiply(new T.Matrix4().makeTranslation(0,-pan.pivot[0],-pan.pivot[1]))
-const h0=raked([-.0,1.56])
+const h0=raked([.114,1.561])
 export const axle=V(0,h0[0],h0[1])                    // the harness turns about this, under the hood
 export const openTurn=.95
 export const turnOf=x=>(x.h-1)*openTurn-(x.pull||0)*.03
@@ -69,20 +69,28 @@ const chip=(w,h,d,r,x,y,z)=>new RoundedBoxGeometry(w,h,d,2,r).translate(x,y,z)
 const line=(keys,x)=>{let i=0;while(i<keys.length-2&&x>keys[i+1][0])i++;const [a,p]=keys[i],[b,q]=keys[i+1];return mix(p,q,clamp((x-a)/(b-a)))}
 
 // ---- The shell, from the pin: its front follows the seats' lean; at either
-// end a wing reaches out past the arm, yellow in front, red behind.
-const inner=1.17,outer=1.53
-const wing=z=>smooth((Math.abs(z)-inner)/(outer-inner))
-const front=(y,z)=>.06+.204*(-.47-y)+wing(z)*(.17-.18*clamp((-.2-y)/1.1))
-const bottom=z=>-1.27-.14*wing(z)
-// The lower edge of the hood: down between the seats, up over each headrest
-// and round the two holes the harness comes out of.
-const scallop=z=>{const a=Math.abs(z)-.985+(Math.abs(z)<.6575?SEAT:0),r=Math.abs(a);if(Math.abs(z)>1.17)return 0;return r<.112?.105:r<.128?mix(.105,0,(r-.112)/.016):r<.145?0:r<.205?.075*Math.sin(pi*(r-.145)/.06)**.5:0}
-const lip=z=>-.385+scallop(z)
-// Over the top, u 0 at the front edge to 1 behind. Its back is flat and leans
-// forward at the top: flying it lies close under the beam between the pins.
+// end a wing reaches out past the arm, yellow in front with a red visor on top.
+// The edges of hood and wing are measured where the same edge shows from two
+// sides, seated at 9.5 s and flying toward the camera at 193 s.
+const inner=1.17,outer=1.584
+const edge=y=>line([[-1.29,1.507],[-.96,1.517],[-.69,1.528],[-.47,1.561],[-.37,1.572],[-.2,outer]],y),warp=(z,y)=>z<inner?z:inner+(z-inner)*(edge(y)-inner)/(outer-inner)
+const wingIn=through([[-1.42,.245],[-1.087,.18],[-.959,.155],[-.703,.113],[-.5,.08],[-.41,.078],[-.3,.092],[-.2,.14]]),wingOut=through([[-1.42,.279],[-1.11,.279],[-.96,.267],[-.82,.244],[-.69,.216],[-.55,.198],[-.4,.204],[-.28,.232],[-.2,.25]])
+const front=(y,z)=>{const a=Math.abs(z);return a<=inner?.06+.204*(-.47-y):mix(wingIn(y)[0],wingOut(y)[0],clamp((a-inner)/(outer-inner))**1.25)}
+const foot=through([[1.17,-1.3],[1.24,-1.365],[1.32,-1.391],[1.372,-1.37],[1.464,-1.315],[1.507,-1.287]])
+const bottom=z=>{const a=Math.abs(z);return a<=inner?-1.27:foot(warp(a,-1.3))[0]}
+// Where the hood's yellow ends on top, [x, y] by z, swept forward to the ends;
+// from there the visor rises to its own edge and leans over the riders.
+const crestAt=through([[0,-.092,-.13],[.15,-.069,-.138],[.33,-.04,-.15],[.5,-.013,-.157],[.66,.004,-.164],[.78,.022,-.171],[.87,.05,-.177],[.95,.084,-.182],[1.05,.113,-.195],[1.17,.137,-.209],[1.3,.16,-.231],[1.46,.208,-.26],[outer,.236,-.28]])
+const visorAt=through([[.6,.0,-.158],[.7,.009,-.16],[.8,.03,-.148],[.87,.055,-.125],[.95,.077,-.1],[1.05,.122,-.076],[1.17,.169,-.056],[1.3,.195,-.047],[1.38,.209,-.061],[1.46,.208,-.112],[1.52,.209,-.15],[outer,.213,-.19]])
+// The lower edge of the hood: up over each headrest, down in a point either
+// side of it, then round the holes the harness comes out of.
+const lip=z=>{const d=Math.abs(z);if(d>1.168)return -.35;const r=Math.abs(d-.99+(d<.66?SEAT:0));return line([[.092,-.28],[.104,-.31],[.116,-.4],[.125,-.42],[.135,-.415],[.145,-.35],[.155,-.325],[.19,-.322],[.205,-.34],[.215,-.35]],r)}
+// Over the top, u 0 at the front edge, .6 on the crest, 1 behind. Its back is
+// flat and leans forward at the top: flying it lies close under the beam
+// between the pins.
 function hood(z,u){
- const a=Math.abs(z),mid=Math.cos(clamp(a/.95)*pi/2)**2,end=smooth((a-1)/.17),c=-.145+.01*Math.cos(2*pi*(a-.33)/SEAT)*(1-end),y0=lip(z),x0=.105-.03*end,xc=.0,xr=-.085-.01*mid+.06*end,yr=-.32
- if(u<.6){const t=u/.6*pi/2;return [mix(xc,x0,Math.cos(t)**.75),mix(y0,c,Math.sin(t)),z]}
+ const [xc,c]=crestAt(Math.abs(z)),y0=lip(z),x0=.105+.02*smooth((Math.abs(z)-.9)/.25),xr=Math.min(-.085,xc-.03),yr=-.32
+ if(u<.6){const t=u/.6,a=t*pi/2;return [mix(mix(xc,x0,Math.cos(a)**.75),mix(x0,xc,t),.4),mix(mix(y0,c,Math.sin(a)),mix(y0,c,t),.4),z]}
  const t=(u-.6)/.4*pi/2;return [mix(xc,xr,Math.sin(t)),mix(yr,c,Math.cos(t)),z]
 }
 // The back's line from the side; near the ends the shell thins to its skin.
@@ -99,33 +107,27 @@ function shell(k){
  const L=kit(),grid=(paint,z0,z1,nz,f,nv,out)=>L.add(paint,crisp(facing(patch((u,v)=>f(mix(z0,z1,u),v),nz,nv),out),50))
  // The inner wall behind the seats, the yellow hood with its lip.
  grid('redD',0,inner,6,(z,v)=>{const y=mix(-1.27,-.33,v);return [front(y,z),y,z]},4,[1,0,0])
- grid('yellow',0,1.0,120,(z,u)=>hood(z,u*.86),16,[.5,1,0])
+ grid('yellow',0,1.174,150,(z,u)=>hood(z,u*.6),14,[1,.5,0])
  const low=z=>.24*Math.cos(clamp(z/.62)*pi/2)**1.4
- grid('yellow',0,1.0,120,(z,v)=>{const p=hood(z,0);return [p[0]-.03*v,p[1]+.004*v,z]},1,[0,-1,0])
- grid('yellow',1.0,1.12,4,(z,u)=>hood(z,u*.86),12,[.5,1,0]);grid('red',1.0,inner,4,(z,u)=>hood(z,mix(z>1.12?0:.86,1,u)),6,[-1,.5,0])
- grid('red',.62,1.0,12,(z,u)=>hood(z,mix(.86,1,u)),3,[-1,.5,0]);grid('yellow',0,.62,16,(z,u)=>hood(z,mix(.86,1,u)),3,[-1,.5,0])
+ grid('yellow',0,1.174,150,(z,v)=>{const p=hood(z,0);return [p[0]-.03*v,p[1]+.004*v,z]},1,[0,-1,0])
+ grid('yellow',0,.62,16,(z,u)=>hood(z,mix(.6,1,u)),6,[-1,.5,0]);grid('red',.62,inner,16,(z,u)=>hood(z,mix(.6,1,u)),6,[-1,.5,0])
  // The holes over the shoulders.
- for(let i=0;i<SEATS;i++)for(const d of [-1,1]){const z=seatZ(i)+d*.175;if(z>0)L.add('hole',box(.09,.085,.05,z>1.1?.022:.05,-.335,z-(z>1.1?.004:0)))}
- // The wing: a skin of its own past the arm, its top a dome over the pin;
- // on its front the yellow face and the blue line round it.
- const top=through([[.96,-.2],[1.02,-.13],[1.12,-.055],[1.22,-.038],[1.32,-.07],[1.42,-.14],[1.5,-.215],[1.53,-.26]]),out=1.53
- const edge=y=>line([[-1.41,1.46],[-1.2,1.475],[-.7,1.505],[-.42,1.53],[0,1.53]],y),warp=(z,y)=>z<inner?z:inner+(z-inner)*(edge(y)-inner)/(out-inner)
- const skin=(y,z)=>{const t=top(z)[0],b=smooth((y+.34)/.16);return front(y,z)+b*(.068+.03*smooth((1.3-z)/.2))*(1-.9*wing(z))-.05*clamp((y-t+.07)/.07)**2}
- const ring=(z,y0,th)=>{const t=top(z)[0],n=20,f=[];for(let i=0;i<=n;i++){const y=mix(y0,t,1-(1-i/n)**1.35);f.push([skin(y,z),y])}
-  const r=f.slice(0,-1).map(([x,y])=>[x-th*(1-.6*clamp((y-t+.05)/.05)**2),y]).reverse();return [...f,...r].map(([x,y])=>[x,y,warp(z,y)])}
- L.add('red',crisp(loft([.96,1.0,1.04,1.08,1.12,1.172].map(z=>ring(z,-.235,.05))),40))
- L.add('red',crisp(loft([[inner,1],[1.22,1],[1.27,1],[1.32,1],[1.37,1],[1.42,.8],[1.46,.5],[1.495,.3],[1.515,.2],[out,.12]].map(([z,k])=>ring(z,bottom(z),.055*k))),40))
- const face=(y,u)=>{const z=mix(inner,out-.012,u);return [skin(y,z)+.003+.016*smooth((y+.42)/.1),y,warp(z,y)]}
- const inset=y=>line([[-1.41,0],[-1.33,.16],[-1.0,.5],[-.7,.66],[-.45,.76],[-.38,.72],[-.31,.42],[-.25,.02],[-.235,0]],y),blue=y=>line([[-1.41,0],[-1.0,.5],[-.9,.53],[-.7,.72],[-.45,.86],[-.36,.84],[-.28,.55],[-.225,.06],[-.215,0]],y)
- const band=(paint,a,b)=>L.add(paint,facing(patch((u,v)=>{const y=mix(-1.41,-.215,v);return face(y,mix(a(y),b(y),u))},6,40),[1,0,0]))
- band('yellow',()=>0,inset);band('blue',inset,blue)
+ for(let i=0;i<SEATS;i++)for(const d of [-1,1]){const z=seatZ(i)+d*.172;if(z>0)L.add('hole',box(.07,.07,.04,.07,-.35,z))}
+ // The wing: a skin of its own past the arm, the visor over it running in to
+ // the hood; on its front the yellow face, red in the lower outer corner.
+ const skin=(y,z)=>{const [xc,b]=crestAt(z),[xt,t]=visorAt(z);if(y<=b)return z<inner?xc:front(y,z);const s=clamp((y-b)/Math.max(.004,t-b)),x0=z<inner?xc:front(b,z);return mix(x0,xt,s)+.012*Math.sin(pi*s)*smooth((t-b)/.05)}
+ const ring=(z,y0,th)=>{const t=Math.max(crestAt(z)[1]+.004,visorAt(z)[1]),n=24,f=[];for(let i=0;i<=n;i++){const y=mix(y0,t,1-(1-i/n)**1.35);f.push([skin(y,z),y])}
+  const r=f.slice(0,-1).map(([x,y])=>[x-th*(1-.5*clamp((y-t+.03)/.03)**2),y]).reverse();return [...f,...r].map(([x,y])=>[x,y,warp(z,y)])}
+ L.add('red',crisp(loft([.6,.7,.78,.84,.9,.95,1.0,1.05,1.11,1.172].map(z=>ring(z,crestAt(z)[1]-.004,.045))),40))
+ L.add('red',crisp(loft([[inner,1],[1.22,1],[1.27,1],[1.32,1],[1.37,1],[1.42,.9],[1.47,.7],[1.51,.45],[1.545,.28],[1.568,.18],[outer,.1]].map(([z,k])=>ring(z,bottom(z),.055*k))),40))
+ L.add('yellow',crisp(facing(patch((u,v)=>{const z=mix(inner+.001,outer-.003,u),y=mix(line([[1.17,-1.31],[1.295,-1.2],[outer,-.8]],z),crestAt(z)[1],v);return [skin(y,z)+.003,y,warp(z,y)]},14,36),[1,0,0]),50))
  // Its side: from the wing's front edge a wall runs back outside arm and link,
  // flared out toward the front; its rear edge leaves the arm its room. On it,
  // at the front edge, the yellow field with the blue line. Outline from the
  // train flying past square to the camera (29 s).
  {
-  const zE=y=>y<-.26?edge(y):line([[-.26,1.53],[-.215,1.5],[-.14,1.42],[-.07,1.32]],y)-.004,low=-1.39,high=-.215
-  const xb=y=>line([[-1.39,.03],[-1.34,-.012],[-1.06,-.015],[-1.0,-.056],[-.82,-.092],[-.61,-.108],[-.45,-.025],[-.26,.068],[-.16,.112],[-.1,.14]],y),xf=y=>skin(y,zE(y))-(y<-1.33?.05*((-1.33-y)/.06)**2:0)
+  const zE=y=>y<-.2?edge(y):line([[-.19,1.58],[-.15,1.52],[-.112,1.46],[-.061,1.38]],y)-.004,low=-1.287,high=-.075
+  const xb=y=>line([[-1.29,.035],[-1.25,-.008],[-1.06,-.015],[-1.0,-.056],[-.82,-.092],[-.61,-.108],[-.45,-.025],[-.26,.068],[-.16,.112],[-.075,.15]],y),xf=y=>skin(y,Math.min(outer,zE(y)+.004))
   const wall=(x,y,d=0)=>{const e=zE(y),z0=Math.min(1.315,e-.02),t=clamp((x-xb(y))/(xf(y)-xb(y)));return [x,y,mix(z0,e+.004,.82*t+.18*t**3)-d]}
   const by=y=>{const f=xf(y);return y<-.7||y>-.2?f:Math.min(f,line([[-.7,.215],[-.63,.162],[-.469,.102],[-.345,.078],[-.259,.105],[-.2,.217]],y))},yy=y=>{const f=xf(y);return y<-.71||y>-.23?f:Math.min(f,line([[-.71,.21],[-.55,.14],[-.386,.112],[-.302,.118],[-.266,.158],[-.23,.225]],y))}
   const part=(paint,a,b,n,d=0,o=1)=>L.add(paint,crisp(facing(patch((u,v)=>{const y=mix(low,high,v);return wall(mix(a(y),b(y),u),y,d)},n,64),[0,0,o]),50))
@@ -176,71 +178,122 @@ function cushions(k,M){
  const lv=q(.8,.3);k.add('steel',chip(.03,.15,.006,.002,.0,lv[0]-.03,lv[1]+.02),M);k.add('hole',box(.008,.08,.008,0,lv[0]-.045,lv[1]+.02),M)
 }
 // The arms between the seats and outside them: a white box bent up along the
-// thighs, a blue pad on top, a bronze plate with gold bolts over its end.
-const armLine=[[.2,-1.125],[.5,-1.09],[.585,-1.055],[.77,-.905],[.8,-.88]]
+// thighs with its nose cut off at the corners, wide between two seats and slim
+// outside, bronze plates with gold bolts on the nose. The pad on the wide ones
+// rises to a ridge for either rider's elbow; the outer ones have a flat strip.
+const armSide=[[.2,-1.2],[.55,-1.142],[.592,-1.118],[.79,-.935],[.838,-.9],[.838,-.872],[.795,-.842],[.735,-.842],[.555,-.99],[.5,-1.008],[.2,-1.03]]
+export const armHalf={mid:.085,end:.042}
 function arms(k){
  const M=new T.Matrix4().makeTranslation(pin.x,pin.y,0)
  for(let i=0;i<=SEATS;i++){
-  const z=(i-SEATS/2)*SEAT*(i===0||i===SEATS?1.0:1),end=i===0||i===SEATS,zz=end?Math.sign(z)*1.262:z,w=end?.036:.044,A=place(0,0,zz)
-  A.premultiply(M)
-  const sec=(x,y,h)=>[[x,y-h,-w],[x,y-h,w],[x,y+h,w],[x,y+h,-w]]
-  k.add('silver',crisp(loft([[.2,-1.115,.085],[.5,-1.088,.08],[.56,-1.068,.08]].map(a=>sec(...a))),30),A)
-  // The bent part stands square to its own line.
-  const a=[.545,-1.075],b=[.8,-.865],l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l,at=(u,v)=>[a[0]+ux*u-uy*v,a[1]+uy*u+ux*v]
-  const cut=(u,h0,h1)=>[[u,h0],[u,h1]].map(p=>at(...p))
-  k.add('silver',crisp(loft([[0,-.075,.07],[.3,-.07,.062]].map(([u,lo,hi])=>{const [p,r]=cut(u,lo,hi);return [[...p,-w],[...p,w],[...r,w],[...r,-w]]})),30),A)
-  k.add('bronze',crisp(loft([[.3,-.072,.064],[.322,-.05,.045]].map(([u,lo,hi])=>{const [p,r]=cut(u,lo,hi);return [[...p,-w-.002],[...p,w+.002],[...r,w+.002],[...r,-w-.002]]})),30),A)
-  for(let j=0;j<5;j++)for(const s of [-1,1]){const p=at(.05+.055*j,-.055);if(!end||s*zz<0)k.add('gold',rod(.0085,.012,'z',p[0],p[1],s*(w+.001),8),A)}
-  // The pad: fat and round between two seats, slim on the outer arms.
-  const pw=end?.042:.075,ph=end?.045:.1
-  k.add('blue',loft([[-.02,.25,.6],[.02,.7,.9],[.09,1,1],[.18,1,1],[.25,.85,.92],[.285,.45,.6]].map(([u,h,s])=>chaikin([[-pw*s,.062],[-pw*s,.062+ph*h*.55],[-pw*s*.55,.062+ph*h],[pw*s*.55,.062+ph*h],[pw*s,.062+ph*h*.55],[pw*s,.062]],1).map(([c,v])=>{const p=at(u,v);return [p[0],p[1],c]}))),A)
+  const z=(i-SEATS/2)*SEAT,end=i===0||i===SEATS,zz=end?Math.sign(z)*1.262:z,w=end?armHalf.end:armHalf.mid,A=place(0,0,zz).premultiply(M)
+  k.add('silver',crisp(slab(armSide,2*w,.004),30),A)
+  // The plates over the nose's sides, the bolts along the lower edge.
+  const nose=[[.7,-1.012],[.785,-.932],[.832,-.898],[.832,-.876],[.792,-.848],[.752,-.848],[.7,-.9]]
+  for(const s of [-1,1]){if(!end)k.add('bronze',crisp(slab(nose,.005,.001),30),place(0,0,s*(w+.0015)).premultiply(A))
+   for(let j=0;j<6;j++){const u=j/5;if(!end||s*zz<0)k.add('gold',rod(.0075,.01,'z',mix(.61,.77,u),mix(-1.088,-.94,u),s*(w+.003),8),A)}
+   k.add('steel',rod(.011,.008,'z',.775,-.885,s*(w+.004),10),A)}
+  if(end)k.add('bronze',crisp(slab([[.79,-.935],[.838,-.9],[.838,-.872],[.795,-.842],[.768,-.842],[.768,-.955]],2*w+.008,.002),30),A)
+  if(end){
+   k.add('blue',crisp(slab([[.44,-1.011],[.55,-.99],[.73,-.842],[.72,-.815],[.7,-.812],[.545,-.945],[.45,-.975]],.074,.01),40),A)
+  }else{
+   // [ahead, base, height over it, half width]
+   const pad=[[.49,-1.006,.02,.07],[.51,-1.004,.07,.088],[.55,-.99,.115,.1],[.6,-.95,.148,.106],[.655,-.905,.15,.107],[.71,-.862,.118,.106],[.755,-.845,.1,.103],[.79,-.842,.075,.095],[.806,-.844,.03,.08]]
+   k.add('blue',loft(pad.map(([x,y,h,p])=>{
+    const top=u=>y+h*(1-.34*Math.exp(-((u/.42)**2))-.42*Math.abs(u)**7),q=[-1,-.94,-.82,-.66,-.5,-.34,-.17,0,.17,.34,.5,.66,.82,.94,1]
+    return [[x,y-.004,-p*.93],...q.map(u=>[x,top(u),u*p]),[x,y-.004,p*.93]]
+   })),A)
+  }
   // The steel flange it is bolted to the shell with.
   k.add('steel',box(.014,.2,w*2+.03,.205,-1.115,0),A)
  }
 }
+// Either side of each back, on the shell's wall: the block the vest hangs from.
+export const vestHook={x:.15,l:.1,y:1.4}
+function hooks(k){
+ for(let i=0;i<SEATS;i++)for(const d of [-1,1]){const M=place(pin.x,floorY,seatZ(i)+d*vestHook.x);k.add('rubber',chip(.05,.085,.07,.008,vestHook.l,vestHook.y,0),M);k.add('bolt',rod(.009,.006,'x',vestHook.l+.027,vestHook.y+.02,0,8),M)}
+}
 export function rowKit(){
- const k=kit();shell(k);arms(k)
+ const k=kit();shell(k);arms(k);hooks(k)
  for(let i=0;i<SEATS;i++)cushions(k,seatMatrix(seatZ(i)))
  return k
 }
 
-// ---- The harness, closed, in the seat's axes about its axle: two tubes from
-// under the hood, padded down past the bend over the chest, bare silver into
-// the yellow plate over the lap; dark pads over the shoulders down to it.
+// ---- The harness, closed, in the seat's axes about its axle. Measured in the
+// off-ride video: from the side at 9.5 s, with the camera worked out there, and
+// square from the front on the lift at 193 s. Two slim tubes come out of the
+// hood close beside the headrest, flare out round the shoulders, bend down over
+// the chest and draw in again to the yellow plate over the lap; padded from
+// the flare to below the hands, bare silver either side of that.
 const hl=([x,l,y])=>{const r=q(l,y);return [x,r[0]-axle.y,r[1]-axle.z]}      // across, ahead of the pin, over the floor
-const tube=[[.175,0,1.56],[.176,.09,1.548],[.176,.17,1.522],[.175,.3,1.468],[.172,.43,1.412],[.17,.515,1.366],[.168,.562,1.312],[.166,.588,1.245],[.165,.61,1.17],[.164,.63,1.1],[.163,.65,1.02]]
+const tube=[[.158,.114,1.561],[.172,.15,1.531],[.23,.205,1.496],[.252,.27,1.468],[.25,.33,1.446],[.237,.41,1.414],[.215,.492,1.384],[.197,.56,1.354],[.188,.6,1.326],[.182,.63,1.285],[.178,.651,1.238],[.175,.668,1.19],[.172,.686,1.142],[.17,.712,1.09],[.17,.738,1.045]]
 const tubeCurve=new T.CatmullRomCurve3(tube.map(p=>V(...hl(p))),false,'centripetal')
-export const grip={r:.034,centre:(d,u=.5)=>{const p=tubeCurve.getPointAt(mix(.58,.86,u));p.x*=d;return p},axis:(d,u=.5)=>{const p=tubeCurve.getTangentAt(mix(.58,.86,u));p.x*=d;return p.normalize()}}
-// The lap plate's outline from the side, level.
-export const lapLine=[[.635,1.05],[.68,1.075],[.735,1.05],[.79,.985],[.825,.91],[.822,.835],[.785,.785],[.73,.775],[.69,.8],[.655,.87],[.63,.96]]
-export const lapHalf=.225
-// The vest: middle line, half width, half thickness; one strip each side.
-const vest=[[.105,.1,1.5,.05,.014],[.108,.2,1.475,.056,.02],[.108,.29,1.41,.06,.023],[.104,.355,1.32,.062,.024],[.098,.4,1.21,.066,.025],[.09,.44,1.1,.074,.026],[.084,.5,1.0,.08,.026],[.082,.57,.93,.08,.022],[.08,.64,.9,.074,.016]]
-export const vestPieces=vest.slice(3,8).map(([x,l,y,w,t],i,a)=>{const n=a[Math.min(a.length-1,i+1)],p=a[Math.max(0,i-1)],r=q(l,y),r0=q(p[1],p[2]),r1=q(n[1],n[2]),dy=r1[0]-r0[0],dz=r1[1]-r0[1],m=Math.hypot(dy,dz);return {x,y:r[0],z:r[1],w,th:t,ty:dy/m,tz:dz/m,ny:-dz/m,nz:dy/m,half:m/2}})
+const padded=[.115,.835],held=[.64,.8]
+export const grip={r:.0265,centre:(d,u=.5)=>{const p=tubeCurve.getPointAt(mix(...held,u));p.x*=d;return p},axis:(d,u=.5)=>{const p=tubeCurve.getTangentAt(mix(...held,u));p.x*=d;return p.normalize()}}
+// The lap plate's outline from the side, level. Its top runs on back between the
+// tubes, narrower, to meet the vest.
+export const lapLine=[[.684,1.028],[.7,1.062],[.724,1.08],[.76,1.066],[.8,1.034],[.818,.995],[.832,.95],[.832,.922],[.81,.904],[.768,.902],[.728,.93],[.696,.975]]
+export const lapHalf=.228
+const lapTop=[[.64,1.012],[.655,1.034],[.7,1.066],[.735,1.078],[.735,1.05],[.69,1.03],[.655,1.008]]
+// The vest: one sheet of rubber, a strap over either shoulder and a bib below
+// the neck. Its straps hang on the hooks beside the back and stay there when
+// the harness goes up; its foot is on the lap plate. Down its middle line:
+// [ahead, over the floor], [inner, outer edge], how far the harness takes it.
+const sheet=[[[.13,1.405],[.112,.19],0],[[.2,1.385],[.108,.192],.06],[[.28,1.345],[.1,.193],.3],[[.35,1.29],[.092,.193],.6],[[.405,1.225],[.088,.192],.85],[[.445,1.16],[.086,.19],1],[[.475,1.105],[.074,.188],1],[[.492,1.075],[.05,.186],1],[[.507,1.052],[0,.185],1],[[.55,1.01],[0,.18],1],[[.61,.99],[0,.175],1],[[.67,1.0],[0,.172],1],[[.71,1.03],[0,.17],1]]
+const sheetAt=sheet.map(([p])=>q(...p))                                   // seat's [y,z]
+export const vestFrom=2,vestPieces=sheet.slice(vestFrom,11).map(([,[a,b],take],i)=>{const n=i+vestFrom,p=sheetAt[n-1],m=sheetAt[n],o=sheetAt[n+1],dy=o[0]-p[0],dz=o[1]-p[1],l=Math.hypot(dy,dz);return {take,x:(a+b)/2,w:(b-a)/2,y:m[0],z:m[1],ty:dy/l,tz:dz/l,ny:-dz/l,nz:dy/l,half:l/2}})
+// One side's cross section: across from the inner (0) to the outer edge (1),
+// how thick; its rims are fuller than the sheet between them.
+const ring=[[0,.005],[.0,.011],[.06,.013],[.14,.007],[.5,.006],[.86,.007],[.94,.013],[1,.011],[1,.005],[1,-.005],[.94,-.008],[.5,-.006],[.06,-.008],[0,-.005]]
+export function vests(){
+ const R=ring.length,U=26,side=(U+1)*R,one=2*side,n=SEATS*one,g=new T.BufferGeometry(),idx=[]
+ g.setAttribute('position',new T.BufferAttribute(new Float32Array(3*n),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(3*n),3))
+ for(let s=0;s<SEATS;s++)for(let e=0;e<2;e++){const o=s*one+e*side;for(let i=0;i<U;i++)for(let j=0;j<R;j++){const a=o+i*R+j,b=o+i*R+(j+1)%R;idx.push(...(e?[a,a+R,b,b,a+R,b+R]:[a,b,a+R,b,b+R,a+R]))}}
+ g.setIndex(idx);g.boundingSphere=new T.Sphere(V(pin.x+.4,pin.y-.7,0),1.9)
+ const at=(u,f)=>{const x=u*(sheet.length-1),i=Math.min(sheet.length-2,Math.floor(x)),t=x-i,a=f(Math.max(0,i-1)),b=f(i),c=f(i+1),d=f(Math.min(sheet.length-1,i+2));return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-3*c+d-a)*t**3)}
+ const line=Array.from({length:U+1},(_,i)=>{const u=i/U;return {y:at(u,k=>sheetAt[k][0])-axle.y,z:at(u,k=>sheetAt[k][1])-axle.z,a:Math.max(0,at(u,k=>sheet[k][1][0])),b:at(u,k=>sheet[k][1][1]),w:clamp(at(u,k=>sheet[k][2])),bulge:own=>at(u,k=>own[k]??0)}})
+ const P=g.attributes.position,Q=g.attributes.normal,v=V(),m=V(),frames=Array.from({length:SEATS},(_,i)=>seatMatrix(seatZ(i)))
+ // own: how far this rider's chest pushes each of its stations out (fit.js).
+ return {geometry:g,hang(s,turn,own=null){
+  const c=line.map(p=>{const t=turn*p.w,co=Math.cos(t),si=Math.sin(t);return [p.y*co-p.z*si,p.y*si+p.z*co]})
+  if(own){const on=clamp(1+turn/.5);line.forEach((p,i)=>{const b=p.bulge(own)*on,q0=c[Math.max(0,i-1)],q1=c[Math.min(U,i+1)],dy=q1[0]-q0[0],dz=q1[1]-q0[1],l=Math.hypot(dy,dz)||1;p.out=[dz/l*b,-dy/l*b]});line.forEach((p,i)=>{c[i][0]+=p.out[0];c[i][1]+=p.out[1]})}
+  for(let i=0;i<=U;i++){
+   const p=c[Math.max(0,i-1)],r=c[Math.min(U,i+1)],dy=r[0]-p[0],dz=r[1]-p[1],l=Math.hypot(dy,dz)||1,ny=-dz/l,nz=dy/l,{a,b}=line[i]
+   for(let j=0;j<R;j++){
+    const [e,h]=ring[j],[e0,h0]=ring[(j+R-1)%R],[e1,h1]=ring[(j+1)%R],W=b-a,sx=(e1-e0)*W,sh=h1-h0,sl=Math.hypot(sx,sh)||1,x=a+e*W,nx=-sh/sl,nn=sx/sl
+    // The outer side of the sheet faces away from the chest.
+    for(const d of [0,1]){const k=s*one+d*side+i*R+j,f=d?-1:1;v.set(f*x,c[i][0]-ny*h+axle.y,c[i][1]-nz*h+axle.z).applyMatrix4(frames[s]);m.set(f*nx,-ny*nn,-nz*nn).transformDirection(frames[s]);P.setXYZ(k,v.x,v.y,v.z);Q.setXYZ(k,m.x,m.y,m.z)}
+   }
+  }
+  P.needsUpdate=Q.needsUpdate=true
+ }}
+}
 export function harnessKit(){
  const k=kit()
  for(const d of [-1,1]){
-  const at=(a,b,n)=>Array.from({length:n+1},(_,i)=>{const p=tubeCurve.getPointAt(mix(a,b,i/n));return [d*p.x,p.y,p.z]})
-  k.add('chrome',pipe(at(0,.2,6),.019,8,10));k.add('rubber',pipe(at(.15,.845,24),t=>t<.02||t>.98?.028:.034,34,12));k.add('rubber',pipe(at(.832,.85,2),.037,2,14));k.add('steel',pipe(at(.84,1,6),.019,8,12))
+  const at=(a,b,n)=>Array.from({length:n+1},(_,i)=>{const p=tubeCurve.getPointAt(mix(a,b,i/n));return [d*p.x,p.y,p.z]}),[p0,p1]=padded
+  k.add('chrome',pipe(at(0,p0+.03,8),.0135,10,10));k.add('rubber',pipe(at(p0,p1,34),t=>t<.012||t>.988?.021:.0265,46,12));k.add('rubber',pipe(at(p1-.012,p1+.012,2),.028,2,14));k.add('steel',pipe(at(p1,1,6),.0125,8,12))
   // The pivot under the hood.
-  k.add('steel',rod(.03,.05,'x',d*.175,0,0,16))
-  const strip=vest.map(([x,l,y,w,t],i)=>{const n=vest[Math.min(vest.length-1,i+1)],p=vest[Math.max(0,i-1)],c=hl([x,l,y]),a=hl(p),b=hl(n),dy=b[1]-a[1],dz=b[2]-a[2],m=Math.hypot(dy,dz),ny=-dz/m,nz=dy/m;return chaikin([[-w,-t*.5],[-w*.8,-t],[w*.8,-t],[w,-t*.5],[w,t*.5],[w*.8,t],[-w*.8,t],[-w,t*.5]],1).map(([u,v])=>[d*(c[0]+u),c[1]+ny*v,c[2]+nz*v])})
-  k.add('vest',loft(strip))
+  k.add('steel',rod(.02,.04,'x',d*.158,0,0,14))
  }
- // Across the breastbone below the neck.
- k.add('vest',loft([-.05,0,.05].map(x=>[[.425,1.15],[.455,1.145],[.51,1.02],[.6,.92],[.575,.905],[.47,1.01]].map(([l,y])=>hl([x,l,y])))))
- // The plate: a saddle over the lap. Its ends lie lower and flatter, two
- // creases run from its upper corners down to the middle of its front edge.
- const across=[-1,-.985,-.95,-.88,-.78,-.66,-.54,-.42,-.3,-.18,-.08,0,.08,.18,.3,.42,.54,.66,.78,.88,.95,.985,1],plate=chaikin(lapLine,1)
- k.add('yellow',loft(across.map(u=>{const a=Math.abs(u),end=1-.3*clamp((a-.86)/.14)**2.4,c=[.728,.92]
+ // The plate: a saddle over the lap. Its middle stands out as a drum with a
+ // rim either side; the ends beyond are set in, cut out over the thighs. Two
+ // creases run from its upper corners down to the middle of its front edge;
+ // the mesh follows them, so they come out straight.
+ const cols=[0,.25,.5,.75,.92,1,1.08,1.3,1.6,1.85,2,2.03,2.1,2.35,2.6,2.8,3,3.2,3.45,3.7,3.87,3.95,4],across=[...cols.slice(1).reverse().map(a=>-a),...cols],plate=chaikin(lapLine,1),c=[.76,.99]
+ k.add('yellow',crisp(loft(across.map(v=>{
+  const b=Math.abs(v)
   return plate.map(([l,y])=>{
-   // How far down its front this point is (0 the top edge, 1 the bottom), how near a crease.
-   const f=clamp((1.07-y)/.29),face=smooth((l-.7)/.05),ridge=mix(.84,.1,f),fold=Math.exp(-(((a-ridge)/.13)**2))
-   return hl([u*lapHalf,c[0]+(l-c[0])*end+face*(.022*fold-.022*smooth((a-ridge)/.22)-.01*smooth((ridge-a)/.3)),c[1]+(y-c[1])*end-(y<.84?.03*(1-a*a):0)-(y>1.03?.02*a*a:0)])
-  })})))
- for(const d of [-1,1]){const g=hl([d*.105,.8,.925]);k.add('hole',new T.SphereGeometry(.012,8,6),place(...g))}
- {const g=hl([0,.8,.95]);k.add('hole',chip(.05,.03,.012,.004,0,0,0),place(g[0],g[1],g[2],-.75))}
- for(const d of [-1,1])k.add('steel',rod(.024,.03,'y',0,0,0,14),place(...hl([d*.163,.655,1.05]),.2))
+   // How far down its front this point is (0 the top edge, 1 the bottom), where the crease is.
+   const f=clamp((1.05-y)/.125),fr=smooth((l-.765)/.035),ridge=mix(.5,.05,f*fr),a=b<=1?b*ridge:b<=2?mix(ridge,.54,b-1):mix(.55,1,(b-2)/2)
+   const set=b>2?.87:1,end=set*(1-.22*clamp((a-.9)/.1)**2.4),arch=b>2?.03*Math.exp(-(((a-.76)/.16)**2))*smooth((.965-y)/.05):0
+   const deep=b<1?-.016*(1-b)*(1-.35*f):b<=2?.007*(1-Math.abs(b-1.12)/.88):0
+   return hl([Math.sign(v)*a*lapHalf,c[0]+(l-c[0])*end+fr*deep,c[1]+(y-c[1])*end+arch])
+  })})),30))
+ k.add('yellow',crisp(loft([-1,-.96,-.5,0,.5,.96,1].map(u=>lapTop.map(([l,y])=>hl([u*.155,l+(Math.abs(u)>.98?.01*(l<.7?1:0):0),y-.012*(1-u*u)])))),40))
+ for(const d of [-1,1]){const g=hl([d*lapHalf*.8,.816,.975]);k.add('hole',new T.SphereGeometry(.008,8,6),place(...g))}
+ {const g=hl([0,.806,.985]);k.add('hole',chip(.012,.034,.012,.004,0,0,0),place(g[0],g[1],g[2],-.35))}
+ for(const d of [-1,1])k.add('steel',rod(.019,.02,'y',0,0,0,14),place(...hl([d*.17,.735,1.06]),.5))
  return k
 }
 

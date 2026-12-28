@@ -85,7 +85,7 @@ export const zones={
 }
 // Out where trains run: only behind one's own lock.
 export const restricted=new Set(['foot','lift','top','svc','brakes','transfer','pit'])
-const mid=(xferFrame.x0+xferFrame.x1)/2,xt=xferFrame.top,panels=station.panels,box=panels.frontUnload
+const mid=(xferFrame.x0+xferFrame.x1)/2,xt=xferFrame.top,box=station.panels.backLoad
 const fixed=[
  point('motor','top','Lift motor and gearbox',[
   I('fan','Cooling fan and grille','fan','light','grille clear, fan turns freely','clear, turns freely',spun(chainEnd-.2,1.36,-1.56,.1)),
@@ -120,7 +120,7 @@ const fixed=[
   I('fdrive','Floor cylinder','fdrive','light','rod dry, pins clipped','no oil, every pin clipped',{at:V(3.7,P-.34,edge-.2)})]),
  point('gates','station','Queue gates',Array.from({length:CARS},(_,r)=>I('gate'+(r+1),'Queue gate '+(r+1),'gate','hands','swings free, shuts, switch makes','shuts by itself, switch makes',{part:'G'+(r+1),row:r,at:V(station.gate(r)+.32,P+.9,station.gateZ),t:.6}))),
  point('platform','station','Platform',[
-  I('reader','Reader for the train','reader','light','lens clean, in line','clean, dry, in line with the lamp on the train',{at:reader}),I('estopBox','E-stop, front unload box','estopBox','meter','both contacts open together','both contacts open together',{at:V(box.at.x,P+box.y+.05,box.at.z+.12)}),I('lampBox','ENABLE lamp, front unload box','lampBox','light','lights','lights',{at:V(box.at.x,P+box.y-.1,box.at.z+.12)}),
+  I('reader','Reader for the train','reader','light','lens clean, in line','clean, dry, in line with the lamp on the train',{at:reader}),I('estopBox','E-stop, rear load box','estopBox','meter','both contacts open together','both contacts open together',{at:V(box.at.x+.03,P+box.y+.06,box.at.z-.04)}),I('lampBox','ENABLE lamp, front unload box','lampBox','light','lights','lights',{at:V(box.at.x,P+box.y-.1,box.at.z+.12)}),
   I('planks','Deck and edges','planks','light','no loose screws','no edge to trip on',{at:V(-6,P,2.2)}),I('roof','Under the roof','roof','light','lamps on, nothing nesting','no nests, all lamps lit',{at:V(-7.6,P+3.4,2.7)})]),
  point('comp','room','Air compressor',[
   I('belt','Drive belt','belt','ruler','gives [9-13] mm','8 to 15 mm at a thumb\'s push',{at:pump(-.02,.78,-.18)}),I('drain','Tank drain','drain','hands','a spoon of water','no water left in the tank',{at:pump(.02,.12,-.06)}),I('intake','Intake filter','intake','light','clean','light shines through',{at:pump(.04,1.09,-.04)}),
