@@ -22,6 +22,7 @@ From the player: "Start Kingda Ka", with two photographs of its launch panel. Pl
 - **Pace:** `targetInterval` 56 s; twelve three-hour shifts gave 62 to 67 launches an hour with four trains, 48 to 50 with three.
 - **The booth reflects its own room** (`boothReflections`), not the sky; before that the panel washed out blue.
 - **`along.bar` had its faces inside out** until now; rails drawn with it (Superman, Kingda Ka) showed their far side.
+- **Real sounds, still open:** Wikimedia Commons has "Kingda Ka at Six Flags Great Adventure, New Jersey.webm", with sound, listed as CC BY 3.0 (credit the author from the file's page). Its server refused this machine twice (429); the player can download it. Nobody has listened to it yet. Cut recordings go to `rides/kingdaka/audio/`, as on Superman.
 - **Asked of the player:** a front-row video, one of station and launch with the crew working, who stood where and who signaled whom, on which platform the station panels stood.
 - **Tests:** `node kingdaka-tests.mjs [part]`, about a minute in all; part of `npm test`.
 
