@@ -1,22 +1,23 @@
 // Ka's track in three.js and everything on it that moves: the lattice of the
 // course, the flat ladder track of the station, the curved pieces of the two
 // switches, the piece of track that carries trains to the storage tracks, the
-// launch groove with its catch car, the brake fins that stand up behind a
-// launched train, the fixed fins of the brake run, drive tires and switches.
+// fixed fins of the brake run, drive tires and switches. The launch track with
+// its catch car and its brakes is launchtrack.js.
 //
 // In the scan both curved pieces of a switch are to be seen, one lined up with
 // the middle track, the free end of the other 1.6 m beside it: each is hinged
 // at its station end, and the two free ends slide sideways together. Under
 // them, and under the transfer piece at x 26.4, 32.2 and 38, lie cross beams.
 import * as T from 'three'
-import {steel,gauge,railR,chord} from './steel.js'
+import {steel,many,gauge,railR,chord} from './steel.js'
+import {launchTrack} from './launchtrack.js'
 import {bx,cy,prep} from '../../engine/along.js'
-import {frame,L,sAt,ground,joints,storage,launch,launchFins,brakeRun,turnFrom,tyreSets,sensors,LANE,RAIL} from './track.js'
+import {frame,L,sAt,bays,ground,joints,storage,brakeRun,turnFrom,tyreSets,sensors,LANE,RAIL} from './track.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 export const tyre={r:.2,w:.13,gap:.23,up:.085}
 export const lay=1.6                       // how far the free end of a piece not in use lies aside
-export const lattice={from:sAt(joints.transfer[1]+.05),to:turnFrom-6}
+export const lattice={from:bays.from+bays.n*bays.pitch,to:turnFrom-6}
 // Where a piece of a switch is hinged, and how far it is turned: side -1 the
 // left piece, 1 the right one; at: how the switch lies, -1 to 1.
 export const hinge=(end,side)=>{const x=end==='front'?joints.front[0]:joints.rear[1],p=frame(sAt(x)).p;return [x,p[1],p[2]*side]}
@@ -26,22 +27,7 @@ const one=V(1,1,1)
 export function trackwork(world,st){
  const S=steel(st),{B,beam,batch}=st,{frameAt,offs,bar,railing}=S,{greenM,greenS,tealM,tealS,tealD,navyM,navyS,chrome,zinc,dark,cable,concrete,railM,railT,grateM,yellow,rubber,alu}=S
  const root=new T.Group();world.add(root)
- // ---- Many alike, along the track: cylinders from a to b, in stretches of
- // 60 m so that what is behind the camera is left out.
- const rodG=new T.CylinderGeometry(1,1,1,6,1,true),up=V(0,1,0),q=new T.Quaternion(),d=V()
- function rods(p,mat,shadow=true){
-  const tiles=new Map()
-  return {add(a,b,r,key){d.subVectors(b,a);const l=d.length();q.setFromUnitVectors(up,d.divideScalar(l));if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),q.clone(),V(r,l,r)))},
-   done(){for(const list of tiles.values()){const o=new T.InstancedMesh(rodG,mat,list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.castShadow=shadow;o.receiveShadow=true;o.computeBoundingSphere();p.add(o)}}}
- }
- // Boxes that sit on the track: list of [s, along, up, across] and a size.
- function blocks(p,mat,size,list,{path=frameAt,shadow=true,geometry=null}={}){
-  const tiles=new Map(),m=new T.Matrix4()
-  for(const [s,dx,dn,dz] of list){const f=path(s),k=Math.floor(s/60);if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(new T.Matrix4().makeBasis(f.t,f.n,f.b).setPosition(f.p.clone().addScaledVector(f.t,dx).addScaledVector(f.n,dn).addScaledVector(f.b,dz)).multiply(m.makeScale(...(geometry?[1,1,1]:size))))}
-  const g=geometry||new T.BoxGeometry(1,1,1),out=[]
-  for(const l of tiles.values()){const o=new T.InstancedMesh(g,mat,l.length);l.forEach((x,i)=>o.setMatrixAt(i,x));o.castShadow=shadow;o.receiveShadow=true;o.computeBoundingSphere();p.add(o);out.push(o)}
-  return out
- }
+ const {rods,blocks}=many(frameAt)
  // ---- The course: two rails, two tubes under them, zigzags between.
  {
   const {from,to}=lattice
@@ -53,7 +39,8 @@ export function trackwork(world,st){
   for(let i=0;i<n;i++){
    const s=from+i*e,k=Math.floor(i/60),R=(s,z)=>offs(s,-railR-.02,z*(gauge-.03)),C=(s,z)=>offs(s,chord.y,z*chord.z)
    for(const z of [-1,1]){web.add(R(s,z),C(s+e/2,z),.034,k);web.add(C(s+e/2,z),R(s+e,z),.034,k)}
-   for(const h of [0,.5])web.add(offs(s+h*e,-.13,-gauge),offs(s+h*e,-.13,gauge),.036,k)
+   if(s>brakeRun.from-1&&s<brakeRun.to+1)for(const h of [0,1/3,2/3]){web.add(offs(s+h*e,-.235,-gauge),offs(s+h*e,-.235,gauge),.045,k);for(const z of [-1,1])web.add(offs(s+h*e,-.1,z*(gauge-.01)),offs(s+h*e,chord.y,z*chord.z),.026,k)}
+   else for(const h of [0,.5])web.add(offs(s+h*e,-.13,-gauge),offs(s+h*e,-.13,gauge),.036,k)
    web.add(C(s+e/2,-1),C(s+e/2,1),.034,k);if(i<n-1){const z=i%2?1:-1;web.add(C(s+e/2,z),C(s+e*1.5,-z),.026,k)}
   }
   web.done()
@@ -67,7 +54,7 @@ export function trackwork(world,st){
   blocks(p,green?greenS:tealS,[.12,.12,2*gauge],Array.from({length:Math.round(n/5)+1},(_,i,)=>[a+.1+(b-a-.2)*i/Math.round(n/5),0,-.24,0]),{path:path.frameAt})
  }
  for(const path of [S,S.left])ladder(root,sAt(joints.rear[1]),sAt(joints.front[0]),{path,green:true})
- ladder(root,lattice.to,L,{green:true});ladder(root,0,sAt(joints.rear[0]))
+ ladder(root,lattice.to,L,{green:true});ladder(root,sAt(joints.transfer[1]+.05),sAt(43.3));ladder(root,0,sAt(joints.rear[0]))
  // ---- The four curved pieces of the switches.
  const pieces=[]
  for(const end of ['rear','front'])for(const side of [-1,1]){
@@ -111,46 +98,15 @@ export function trackwork(world,st){
  function post(x,z,y,r,mat=navyM){const g=ground(x,z);if(y-g<.35)return;const h=Math.max(.05,y-g-.22),c=new T.Mesh(cy(r,h,'y',x,y-h/2,z,18),mat);c.castShadow=c.receiveShadow=true;yard.add(c);B(yard,concrete,x,g+.02,z,r*4+.35,.5,r*4+.35);B(yard,navyS,x,g+.28,z,r*3,.03,r*3)}
  for(const side of [-1,1])for(let x=joints.rear[1]+.9;x<joints.front[0];x+=4.7){B(yard,tealS,x,RAIL-.37,side*LANE,.22,.14,1.4);post(x,side*LANE,RAIL-.44,.15)}
  for(let s=lattice.to+2;s<L+sAt(joints.rear[0])-.5;s+=5){const f=frameAt(s),a=new T.Mesh(new T.BoxGeometry(.2,.16,1.5),greenS);a.position.copy(offs(s,-.38));S.facing(a,f);a.castShadow=true;yard.add(a);post(f.p.x,f.p.z,f.p.y-.46,.17)}
- for(let x=41;x<256;x+=7.4){
-  const f=frameAt(sAt(x)),y=f.p.y+chord.y-.09;B(yard,navyS,x,y-.08,0,.2,.16,1.5)
-  for(const z of [-.6,.6])post(x,z,y-.16,.1)
-  if(y-ground(x,0)>3){const g=ground(x,0);beam(yard,navyS,[x,g+.5,-.6],[x,y-.4,.6],.09,.09,{round:true});beam(yard,navyS,[x,g+.5,.6],[x,y-.4,-.6],.09,.09,{round:true})}
- }
- // ---- Walkways both sides of the launch track, 1.05 m under the rails.
+ const launchPart=launchTrack(root,yard,st,S)
+ // ---- The brake run's fins, fixed, over the hill and down to the station: gray
+ // plates end to end in a foot of two angles with a row of bolts, passing
+ // through the slots in the trains' noses.
  {
-  const a=sAt(41),b=sAt(252)
-  for(const z of [-1,1])for(let s=a;s<b-.1;s+=52){const e=Math.min(b,s+52);yard.add(S.ribbon(s,e,s=>offs(s,-1.03,z*.72),s=>offs(s,-1.03,z*1.36),grateM,{step:13,across:.64,along:.64}));for(const w of [.72,1.36])yard.add(S.sweep(s,e,S.rect(-1.13,-1.04,z*w-.02,z*w+.02),tealS,{step:13}));const l=e-s,n=Math.round(l/13);for(let i=0;i<n;i++){const p=offs(s+l*i/n,-1.03,z*1.36),r=offs(s+l*(i+1)/n,-1.03,z*1.36);railing(yard,[p.toArray(),r.toArray()],{mat:tealS,r:.042,post:2.2,mid:[.12,.55]})}}
-  for(let s=a;s<b;s+=3.7)for(const z of [-1,1]){const p=offs(s,chord.y-.05,z*.4),r=offs(s,-1.12,z*1.36);beam(yard,tealS,p,r,.07,.07)}
- }
- // ---- The launch groove: two edges, the rope, and under them its way back.
- {
-  const a=launch.home-3,b=launch.stop+3
-  for(const z of [-1,1]){root.add(S.sweep(a,b,S.rect(-.19,-.085,z*.1-.012,z*.1+.012),dark,{step:9}));root.add(S.sweep(a,b,S.rect(-.2,-.185,z*.1-.01,z*.1+.05),zinc,{step:9}));root.add(bar(a,b,.013,-.165,z*.035,cable,{step:9,seg:6}));root.add(bar(a,b,.013,-.78,z*.12,cable,{step:9,seg:6}))}
-  blocks(root,zinc,[.12,.03,.24],Array.from({length:Math.floor((b-a)/2)},(_,i)=>[a+i*2,0,-.205,0]),{shadow:false})
-  // Sheaves the returning rope runs over, and the big ones at both ends.
-  for(const s of [a+.3,b-.3]){const g=S.seat(s,yard),w=new T.Mesh(cy(.32,.14,'z',0,-.47,0,30),zinc);w.castShadow=true;g.add(w);g.add(new T.Mesh(cy(.12,.2,'z',0,-.47,0,18),dark));for(const z of [-.13,.13])g.add(new T.Mesh(bx(.2,.7,.03,0,-.5,z),greenS))}
- }
- const car=new T.Group();car.matrixAutoUpdate=false;root.add(car)
- {
-  const add=(g,m)=>{const o=new T.Mesh(g,m);o.castShadow=true;car.add(o)}
-  add(prep([bx(1.3,.07,.15,0,-.1,0),bx(.5,.05,.1,.28,-.05,0)]),alu);add(prep([bx(.16,.15,.07,.42,.02,0,.45),bx(.06,.1,.09,.52,0,0)]),dark)
-  add(prep([-.5,-.2,.2,.5].flatMap(x=>[-1,1].map(z=>cy(.045,.03,'z',x,-.14,z*.085,14)))),zinc);add(prep([-1,1].map(z=>bx(1.1,.012,.05,0,-.16,z*.12))),chrome)
- }
- // ---- Brake fins: pairs of plates that a magnet under each car runs between.
- // The launch track's stand on cylinders and go down for a launch.
- const every=(a,b,l)=>{const n=Math.floor((b-a)/l);return Array.from({length:n},(_,i)=>a+(i+.5)*(b-a)/n)}
- const finG=l=>prep([bx(l,.26,.011,0,.02,0),bx(l*.94,.05,.05,0,-.13,.026)])
- const rise=new T.Group();root.add(rise)
- {
-  const at=every(launchFins.from,launchFins.to,1.5),two=at.flatMap(s=>[[s,0,0,-.2],[s,0,0,.2]])
-  blocks(rise,zinc,null,two,{geometry:finG(1.18)})
-  blocks(root,greenS,[.09,.1,.34],at.flatMap(s=>[[s,-.42,-.33,-.2],[s,.42,-.33,-.2],[s,-.42,-.33,.2],[s,.42,-.33,.2]]),{shadow:false})
-  blocks(root,dark,null,at.flatMap(s=>[[s,-.42,-.24,-.29],[s,.42,-.24,-.29],[s,-.42,-.24,.29],[s,.42,-.24,.29]]),{geometry:cy(.03,.2,'y',0,0,0,8),shadow:false})
- }
- {
-  const at=every(brakeRun.from,brakeRun.to,1.3),two=at.flatMap(s=>[[s,0,.02,-.2],[s,0,.02,.2]])
-  blocks(root,S.rust,null,two,{geometry:finG(1.2)})
-  blocks(root,greenS,[.07,.09,.3],at.flatMap(s=>[-.45,0,.45].flatMap(o=>[[s,o,-.14,-.2],[s,o,-.14,.2]])),{shadow:false})
+  const n=Math.round((brakeRun.to-brakeRun.from)/1),l=(brakeRun.to-brakeRun.from)/n,at=Array.from({length:n},(_,i)=>[brakeRun.from+(i+.5)*l,0,0,0]),two=f=>prep([-1,1].flatMap(f))
+  blocks(root,S.M(0x868b8c,.5,.42,null),null,at,{geometry:two(k=>[bx(l-.006,.25,.011,0,.03,k*.265)])})
+  blocks(root,greenS,null,at,{geometry:two(k=>[bx(l,.07,.016,0,-.05,k*.245),bx(l,.07,.016,0,-.05,k*.285),bx(l,.012,.075,0,-.088,k*.21),bx(l,.09,.06,0,-.14,k*.265)]),shadow:false})
+  blocks(root,S.rust,null,at,{geometry:two(k=>[...Array.from({length:9},(_,i)=>bx(.024,.024,.06,(i-4)*l/9,-.028,k*.265)),...Array.from({length:5},(_,i)=>bx(.03,.012,.03,(i-2)*l/5,-.08,k*.2))]),shadow:false,tile:30})
  }
  // ---- Drive tires, two in a row, their gearmotor under them.
  const wheelG=(()=>{const g=new T.LatheGeometry([[.055,-.4],[.12,-.42],[.13,-.5],[.185,-.5],[.2,-.36],[.2,.36],[.185,.5],[.13,.5],[.12,.42],[.055,.4]].map(([r,y])=>new T.Vector2(r,y*tyre.w)),26).rotateX(pi/2);const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){const r=Math.hypot(g.attributes.position.getX(i),g.attributes.position.getY(i)),v=r<.128?[.32,.34,.35]:[.02,.02,.022];c.set(v,3*i)}g.setAttribute('color',new T.BufferAttribute(c,3));
@@ -172,19 +128,18 @@ export function trackwork(world,st){
  for(const x of sensors){const g=S.seat(x.s,root);if(x.side<0){const f=S.left.frameAt(x.s);g.position.copy(f.p);S.facing(g,f)}const z=x.car?.2:.43;g.add(new T.Mesh(bx(.12,.012,.12,0,-.2,z),zinc),new T.Mesh(bx(.012,.14,.1,.05,-.14,z),zinc));const o=new T.Mesh(prep([cy(.018,.09,'y',0,-.08,z,12),bx(.045,.05,.045,0,-.15,z)]),S.M(0xd8731b,.45,.1,null));g.add(o);g.add(new T.Mesh(cy(.016,.012,'y',0,-.033,z,12),S.M(0x2450a8,.4,.1,null)))}
  batch(yard);batch(store);batch(transfer);for(const p of pieces)batch(p.inner)
  // ---- What moves.
- let key='',carAt=null
+ let key=''
  const near=(t,s,side)=>{let d=s-t.s;if(d>L/2)d-=L;if(d<-L/2)d+=L;return d<5.9&&d>-6.6&&(!t.side||t.side===side)}
  driveSets.forEach((_,i)=>setTyre(i))
- function update(s,dt=0){
+ function update(s,dt=0,eye=null){
   const k=['rear','front'].map(e=>s.switches[e].at.toFixed(4)).join()
   if(k!==key){key=k
    for(const p of pieces){p.g.rotation.y=turned(p.end,p.side,s.switches[p.end].at);p.g.updateMatrix();p.inner.updateMatrix()}
    for(const r of rams)r.rod.position.z=-lay/2*s.switches[r.end].at
    driveSets.forEach((t,i)=>{if(t.piece)setTyre(i)})
   }
-  rise.position.y=(s.fins-1)*.27
-  if(s.catch.s!==carAt){carAt=s.catch.s;const f=frameAt(carAt);car.matrix.makeBasis(f.t,f.n,f.b).setPosition(f.p);car.matrixWorldNeedsUpdate=true}
+  launchPart.update(s,eye)
   if(dt)driveSets.forEach((t,i)=>{let v=0;for(const tr of s.trains)if(tr.phase!=='storage'&&Math.abs(tr.v)>.01&&near(t,tr.s,tr.side))v=tr.v;if(v&&Math.abs(v)<9){t.turn=(t.turn+v*dt/tyre.r)%(2*pi);setTyre(i)}})
  }
- return {root,pieces,transfer,yard,store,update,S}
+ return {root,pieces,transfer,yard,store,update,S,glow:launchPart.glow}
 }

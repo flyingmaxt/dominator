@@ -179,12 +179,16 @@ export function worldMapped(mat,metres=2){
 }
 
 // Composer with automatic fallback: AO drops first, then bloom, then resolution.
-export function pipeline(renderer,scene,camera,{quality}={}){
+// motion: a blur from motion.js, which the view feeds once a frame.
+export function pipeline(renderer,scene,camera,{quality,motion=null}={}){
  // The colour target keeps a resolved depth texture, so AO reconstructs normals from
  // the main pass instead of drawing every object a second time.
  const webgl2=renderer.capabilities.isWebGL2
  const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:webgl2?4:0,depthTexture:webgl2?new T.DepthTexture(4,4):undefined})
  const composer=new EffectComposer(renderer,target)
+ // The second target is a copy, and its depth would be the same memory: the
+ // first pass that writes into the other one would wipe the picture's depth.
+ target.depthTexture=null
  const base=new RenderPass(scene,camera)
  const ao=new GTAOPass(scene,camera,4,4)
  ao.output=GTAOPass.OUTPUT.Default
@@ -220,7 +224,7 @@ export function pipeline(renderer,scene,camera,{quality}={}){
   gl_FragColor.rgb*=1.-.3*smoothstep(.1,.9,dot(q,q)*1.4);
   gl_FragColor.rgb+=(fract(sin(dot(vUv*713.,vec2(12.9898,78.233))+grainTime*61.7)*43758.5453)-.5)*.016;
  }`)
- composer.addPass(base);composer.addPass(ao);composer.addPass(bloom);composer.addPass(output)
+ composer.addPass(base);composer.addPass(ao);if(motion)composer.addPass(motion.pass);composer.addPass(bloom);composer.addPass(output)
  // auto adapts to the machine; high, balanced and fast are fixed choices.
  const modes={high:0,balanced:1,fast:3}
  // Phones, tablets and low-core laptops start one step down in auto, so the
@@ -244,7 +248,11 @@ export function pipeline(renderer,scene,camera,{quality}={}){
     else slow=Math.max(0,slow-ms*.5)
    }
    output.uniforms.grainTime.value=time%10
+   // The scene always goes into the same one of the two targets, so its depth
+   // stays in one place however many passes swap them.
+   composer.readBuffer=composer.renderTarget2;composer.writeBuffer=composer.renderTarget1
    const depth=composer.readBuffer.depthTexture
+   motion?.ready(depth,level)
    if(ao.enabled&&depth&&gbuffer!==depth){
     ao.setGBuffer(depth);gbuffer=depth
     ao.gtaoMaterial.needsUpdate=ao.pdMaterial.needsUpdate=true

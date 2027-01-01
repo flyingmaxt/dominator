@@ -64,6 +64,10 @@ id('seatChoice').value=1;id('seatChoice').onchange=e=>v.setSeat(+e.target.value)
 let watched=0
 id('trainChoice').onchange=e=>{watched=+e.target.value;v.setTrain(watched)}
 id('steady').onchange=e=>{v.steady=e.target.checked}
+// Motion blur and camera shake: on, unless turned off here or the computer is
+// set to reduce motion.
+{let want=null;try{want=localStorage.getItem('dominator-motion')}catch{}v.moving=id('moving').checked=want?want==='on':!matchMedia('(prefers-reduced-motion: reduce)').matches}
+id('moving').onchange=e=>{v.moving=e.target.checked;try{localStorage.setItem('dominator-motion',e.target.checked?'on':'off')}catch{}}
 
 // ---- Views.
 for(const m of views){const b=document.createElement('button');b.textContent=viewNames[m];b.dataset.mode=m;b.onclick=()=>showView(m);id('views').append(b)}

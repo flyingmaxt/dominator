@@ -80,7 +80,7 @@ function noseKit(k){
  const e=t=>Array.from({length:33},(_,i)=>noseP(i/32,t))
  k.add('iron',facing(patch((u,v)=>{const [x,y,z]=noseP(u,.02);return [x,mix(y,nose.bottom+.02,v),z*mix(1,.98,v)]},32,1),[-1,0,0]))
  const x=2.35,y=.18;k.add('hole',rod(.1,.16,'x',x,y,0,30,.094));k.add('lamp',rod(.07,.03,'x',x+.083,y,0,30,.066));k.add('iron',rod(.082,.02,'x',x+.076,y,0,30));for(let i=0;i<19;i++){const a=i*2.4,r=.0135*Math.sqrt(i);k.add('lamp',rod(.0075,.008,'x',x+.1,y+Math.sin(a)*r,Math.cos(a)*r,8))}
- for(const s of [-1,1])k.add('hole',box(.3,.14,.04,2.3,.11,s*.2))
+ for(const s of [-1,1])k.add('hole',box(.3,.14,.045,2.3,.11,s*.265))
  k.add('dark',box(1.3,.02,1.1,1.58,nose.bottom-.0,0));k.add('dark',box(.18,.02,.7,2.25,nose.bottom,0))
 }
 // ---- The tail: a long lid behind the last seats, round at its end, open
@@ -109,12 +109,14 @@ function hull(k,pics,ci){
   k.add('navy',box(b-a,sill-floorY-.02,.014,(a+b)/2,(sill+floorY)/2,s*(inside+.004)))
  }
  k.add('floor',box(b-a,.024,2*inside+.02,(a+b)/2,floorY-.012,0));k.add('iron',box(b-a-.06,.05,1.42,(a+b)/2,low-.0,0))
+ // Behind another car it reaches on toward that one, under the front row's toes.
+ if(ci){k.add('floor',box(.13,.024,2*inside-.1,b+.06,floorY-.012,0));k.add('navy',chip(.035,.07,2*inside-.08,.012,b+.125,floorY-.008,0));for(const z of [-.5,0,.5])k.add('iron',box(.12,.05,.04,b+.05,floorY-.05,z))}
  for(let r=0;r<(last?1:2);r++)for(const z of [-.38,.38])for(const o of [-.09,.09])k.add('dark',box(.24,.006,.05,rowIn(r)+.42,floorY+.003,z+o))
  // Between the seats of a row: the console the two tubes come down beside.
  for(let r=0;r<(last?1:2);r++)k.add('teal',crisp(loft([[floorY,-.32,.06],[.56,-.3,.02],[.66,-.26,-.06]].map(([y,p,q])=>[[rowIn(r)+p,y,-.055],[rowIn(r)+q,y,-.055],[rowIn(r)+q,y,.055],[rowIn(r)+p,y,.055]])),40))
  // The frame under it: two long members, a cross tube over each bogie, the
  // plates that the brakes' fins pass between, the hook of the catch car.
- for(const s of [-1,1]){k.add('iron',box(1.9,.1,.07,0,.085,s*.3));for(const e of [-1,1])k.add('fin',box(1.8,.12,.012,0,.03,s*.2+e*.022))}
+ for(const s of [-1,1]){k.add('iron',box(1.9,.1,.05,0,.085,s*.365));for(const e of [-1,1])k.add('fin',box(1.8,.12,.014,0,.06,s*.265+e*.024))}
  const bogies=[axle.rear,...ci?[]:[axle.front]]
  for(const x of bogies){
   k.add('iron',rod(.05,1.2,'z',x,.12,0,18))
@@ -122,7 +124,7 @@ function hull(k,pics,ci){
    for(const e of [-1,1])k.add('bolt',rod(.03,.05,'y',x+e*.14,.025,s*(gauge+railR+.105),6))}
  }
  if(!last){k.add('iron',rod(.045,.3,'x',rear-.06,.1,0,14));k.add('steel',rod(.03,.1,'y',rear-.05,.1,0,12))}
- if(ci===2){k.add('iron',chip(.36,.12,.16,.02,.25,.01,0));k.add('steel',chip(.1,.16,.05,.012,.33,-.08,0))}
+ if(ci===2){k.add('iron',chip(.36,.12,.16,.02,.25,.01,0));k.add('steel',chip(.1,.13,.05,.012,.33,-.045,0))}
 }
 export function makeTrains({world,canvasTex}){
  const mat=paintwork(),far=[13,32],cells=[.022,.055],picM=new T.MeshStandardMaterial({map:drawn(canvasTex),roughness:.45,metalness:.15,envMapIntensity:.8})

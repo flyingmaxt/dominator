@@ -19,7 +19,7 @@
 // caught by the same brakes, which have come up behind it.
 import {record} from '../../engine/messages.js'
 import {noteConduct} from '../../engine/conduct.js'
-import {L,P,docks,dockAt,marks,launch,launchFins,brakeRun,blocks,blockOf,inBlock,speeds,slope,pressOn,drag,g,sAt,nose,tail,wrap,SEATCOUNT,top,turnFrom,storage,frame} from './track.js'
+import {L,P,docks,dockAt,marks,launch,launchFins,brakeRun,blocks,blockOf,inBlock,speeds,slope,pressOn,drag,magnets,eddy,carS,CARS,g,sAt,nose,tail,wrap,SEATCOUNT,top,turnFrom,storage,frame} from './track.js'
 import {station} from './layout.js'
 import {installPlatform,platformMethods} from './platform.js'
 import {guestMethods,emptyStop} from './guests.js'
@@ -226,8 +226,9 @@ export class KingdaKa{
     break
    case 'free':case 'fins':this.fly(t,dt);break
    case 'brakes':{
-    // Fixed magnetic fins take the speed off, then tires carry it on.
-    if(t.v>speeds.run)t.v=Math.max(speeds.run,t.v-Math.min(9.5,.3*t.v+2)*dt)
+    // Fixed magnetic fins take the speed off against the hill's slope; lower
+    // down there are only as many as keep it at the tires' speed.
+    if(t.v>speeds.run)t.v=Math.max(speeds.run,t.v+this.pullOn(t,c=>c>brakeRun.from?eddy(magnets.hill,t.v):0)*dt)
     else{
      const d=live&&this.homeFree(t)
      if(d){t.phase='home';t.to=d.i;break}
@@ -253,13 +254,17 @@ export class KingdaKa{
   }
   t.s+=t.v*dt;if(t.s>=L)t.s-=L
  }
+ // What moves a train that nothing drives, in m/s2: gravity on every car as
+ // steep as it stands, its wheels, the air, and the magnets a car is over.
+ pullOn(t,magnet){
+  const way=Math.sign(t.v)||(slope(t.s)>0?-1:1),wind=this.sharedWind??8
+  return -g*slope(t.s)-way*(drag.roll*pressOn(t.s,t.v)+drag.air*(1+Math.max(0,wind-8)*.004)*t.v*t.v+carS(t.s).reduce((a,c)=>a+magnet(c),0)/CARS)
+ }
  // On its own over the tower, or back down again.
  fly(t,dt){
-  const way=Math.sign(t.v)||(slope(t.s)>0?-1:1),was=t.v,wind=this.sharedWind??8
-  let a=-g*slope(t.s)-way*(drag.roll*pressOn(t.s,t.v)+drag.air*(1+Math.max(0,wind-8)*.004)*t.v*t.v)
-  // Back on the launch track: the fins that came up behind it.
-  if(t.s-tail<launchFins.to&&t.s+nose>launchFins.from&&t.v<0)a+=Math.min(15,2.1*-t.v)*this.fins
-  t.v+=a*dt;t.air=true
+  const was=t.v
+  // On the launch track, the fins that came up behind it.
+  t.v+=this.pullOn(t,c=>this.finAt(c)*eddy(magnets.launch,t.v))*dt;t.air=true
   // One that never got going stands on the tires of the launch position.
   if(t.v<=0&&t.s<marks.launch+.6){t.v=0;t.phase='settle';t.settled=t.rolledBack=false;return}
   if(was>0&&t.v<=0){t.rolledBack=true;this.rolledBack(t)}

@@ -55,6 +55,13 @@ export function press(s,v){
  const i=Math.round(wrap(s)/step)%M,k=bend[i],t=T[i],f=[k[0]*v*v,k[1]*v*v+9.81,k[2]*v*v],d=dot(f,t)
  return Math.hypot(f[0]-d*t[0],f[1]-d*t[1],f[2]-d*t[2])
 }
+// What a rider on that place feels, in g, along the track, up from it and to
+// the right: at speed v, gaining a m/s² from what drives or brakes the train
+// and from the slope.
+export function felt(s,v,a=0){
+ const i=Math.round(wrap(s)/step)%M,k=bend[i],{t,u}=frame(s),f=[0,1,2].map(j=>(k[j]*v*v+t[j]*a+(j===1?9.81:0))/9.81),b=[t[1]*u[2]-t[2]*u[1],t[2]*u[0]-t[0]*u[2],t[0]*u[1]-t[1]*u[0]]
+ return [dot(f,t),dot(f,u),dot(f,b)]
+}
 // ---- The ground.
 const bytes=(()=>{
  const code='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',s=land.data,out=new Uint8Array(land.nx*land.nz)

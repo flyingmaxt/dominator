@@ -28,3 +28,23 @@ export function steel(st){
  const grateM=new T.MeshStandardMaterial({map:canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);for(let i=0;i<16;i++){g.fillStyle='#74797c';g.fillRect(0,i*16,w,6);g.fillStyle='#a7adb0';g.fillRect(0,i*16,w,2)}for(let i=0;i<4;i++){g.fillStyle='#6b7073';g.fillRect(i*64,0,6,h)}},true),transparent:true,alphaTest:.35,side:T.DoubleSide,roughness:.5,metalness:.6})
  return {...along(st,frame),left:along(st,s=>frame(s,-1)),paint,greenM,greenS,greenD,tealM,tealS,tealD,navyM,navyS,chrome,zinc,grey,alu,rubber,dark,cable,concrete,white,yellow,rust,railM,railT,plateG,grateM,netM:link('#8f9698','#33373a',.8)}
 }
+// Many alike, along the track, in stretches so that what is behind the camera
+// is left out: cylinders from a to b, and boxes or shapes that sit on the rail.
+const rodG=new T.CylinderGeometry(1,1,1,6,1,true),up=new T.Vector3(0,1,0)
+export function many(frameAt){
+ const q=new T.Quaternion(),d=new T.Vector3()
+ const rows=(p,g,mat,tiles,shadow)=>[...tiles.values()].map(l=>{const o=new T.InstancedMesh(g,mat,l.length);l.forEach((m,i)=>o.setMatrixAt(i,m));o.castShadow=shadow;o.receiveShadow=true;o.computeBoundingSphere();p.add(o);return o})
+ const into=(tiles,k,m)=>{if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(m)}
+ return {
+  rods(p,mat,shadow=true){const tiles=new Map();return {
+   add(a,b,r,key){d.subVectors(b,a);const l=d.length();q.setFromUnitVectors(up,d.divideScalar(l));into(tiles,key,new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),q.clone(),new T.Vector3(r,l,r)))},
+   done:()=>rows(p,rodG,mat,tiles,shadow)
+  }},
+  // list of [s, along, up, across], and the boxes' size or one shape for all.
+  blocks(p,mat,size,list,{path=frameAt,shadow=true,geometry=null,tile=60}={}){
+   const tiles=new Map(),m=new T.Matrix4()
+   for(const [s,dx,dn,dz] of list){const f=path(s);into(tiles,Math.floor(s/tile),new T.Matrix4().makeBasis(f.t,f.n,f.b).setPosition(f.p.clone().addScaledVector(f.t,dx).addScaledVector(f.n,dn).addScaledVector(f.b,dz)).multiply(m.makeScale(...(geometry?[1,1,1]:size))))}
+   return rows(p,geometry||new T.BoxGeometry(1,1,1),mat,tiles,shadow)
+  }
+ }
+}

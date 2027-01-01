@@ -655,8 +655,20 @@ Synthesized: the seats' drive, the pins, the floor, gates, harnesses and flaps, 
 - **Track**: 950 m along the rails (3,117 ft), top 456 ft over the ground. Every section is one smooth curve fitted to the scan: 4 cm rms on the launch, 8 on the hill, 12 on the pull-up.
 - **Tower, columns, storage tracks, both switches, station roof and platforms, bridges and the winch hall's outline**: from the scan. Platforms 1.76 m over the ground outside, the front bridge 4.03 m, the rear one 4.1 m, the landing before the booth 4.6 m; seven roof frames 4.36 m apart.
 - **Station, booth and the crew's panels**: from two photographs, one of the hall's inside (2008) and one of its front (2005). Both cameras are solved against the scan, so that what they show can be measured: columns, ties, beams, fences, lamps and signs; the three flights from the middle platform round to the front bridge; the booth, in the middle right under the front gable, 0.6 m above the bridge, its doorway, sill and lattice; and the crew's panel at the platform's edge between rows 1 and 2 of the train in front.
+- **Launch track**: from a telephoto picture of the launch position, its camera solved from the front bridge, and from the scan. A pair of posts every meter; two box beams with the catch car's groove between them; rails held by brackets; green and turquoise sections and where they change; clamps, cover plates, air line, hoses, lamps, railings; the catch car in its rest position with red head, toothed strip and buffers. Cross-section, walkways and the air tank agree with the scan.
+- **Brakes**: on the launch, pairs of fins on air cylinders from the eighth pair of posts on. On the hill, fixed fins end to end from just behind the crest, from a head-on picture of them.
 - **Launch panel**: place, color and hardware of every control from the photographs.
 - **Trains**: outline and pitch off a photograph of a train going over the top, seats and restraints off four more. A car every 2.25 m, 13.1 m over all, headrests 1.5 m over the rails: from two photographs that agree, one of them the solved one of the hall.
+
+### Speed
+
+The winch sets the speed up to the point where the catch car lets go. From there nothing is prescribed: every step adds the slope under each of the five cars, rolling resistance, air drag and, where there are fins, the magnets. So height turns into speed and back, a weak launch runs out of it below the top and comes back, and wind, cold and an empty train matter. A test follows the train's energy around the lap.
+
+The magnets pull as eddy currents do: in proportion to speed when slow, most at some 20 m/s, less above that, nothing at a standstill. They cannot hold a train; on the hill it creeps down through them until the tires have it. Their strength is set so that a train comes off the hill at the speed the tires run, at most 1.3 g. In the launch a rider feels 1.7 g forward, at the foot of the tower 4.8 g, over the top and the hill −0.8 g.
+
+### Camera
+
+Motion blur as long as a shutter of 1/48 s stands open, whatever the frame rate. In a seat the head sits on a damped spring: the forces above press it back in the launch, down in the pull-up, forward in the brakes, and the rails shake it by millimeters. Beside the track the picture trembles while a train goes past. How stiff the neck is and how much the track shakes are chosen, not measured. Settings has a switch for both; they start off on a computer that is set to reduce motion.
 
 ### How it is operated
 
@@ -670,6 +682,7 @@ From operators' posts: a train loads and unloads in its own place, two of the cr
 - **Station.** That the other three crew panels stand to their trains as the one in the photograph does; which of the two operators has it; how the boxes lean; DISPATCH on both panels of a side; what ADVANCE does; where the fences open; the queue's switchbacks; the rear gable, bins, fans and speakers.
 - **Booth.** That the launch panel stands under the window right of the doorway: the player's photographs show the door's frame, the telephone and the panel side by side on one wall, and the front has its only doorway at the left of the window. In those photographs the corner at the right is nearer to the panel than here. The left and right windows.
 - **Crew.** Eight on the platforms and one at the launch. That the operator at the gates gives a thumb to the partner at the panel. The uniform.
+- **Launch track details.** How deep the groove is, the catch car's sled behind its strip, the ropes' way at both ends, the underside of the walkways, how far the fins go down and that each group comes up as soon as the train has passed it.
 - **Winch hall.** The number of motors, where drum, accumulators, tank and doors stand, and the nitrogen tank.
 - **Track details.** The turquoise ladder track in the turn behind the station and in it, the columns of the return line close to the station, a strut at the foot of the pull-up, the chassis behind the trains' side panels, the teal train's nose.
 - **Surroundings.** Looks and colors of the neighboring coasters and huts, entrance gate and signs, parked cars.

@@ -492,6 +492,7 @@ Two station tracks side by side, two places on each: LEFT and RIGHT STATION 1 an
 
 ### What is different here
 
+- **Motion blur and camera shake.** From a seat the world rushes past and the launch presses the head back; beside the track the train smears and the picture trembles. Settings has a switch for both.
 - **Rollbacks.** Now and then a train does not make it over the top and comes back down. The brakes in the launch track have come up behind it and hold it. Tell the riders, push LAUNCH BLOCK RESET: the brakes let it down to the launch position. Then launch it again, with boost.
 - **Four trains on two stations or three on one**: the key on the panel, chosen on the start card. The fourth train then stands on a storage track beside the launch.
 - **Opening**: start at 10:30. RIDE START, look at each block and push its blue button, AUTO MODE START.

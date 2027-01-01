@@ -6,11 +6,12 @@ import {KingdaKa} from './rides/kingdaka/sim.js'
 import {controls,held} from './rides/kingdaka/controls.js'
 import {faultKinds} from './rides/kingdaka/faults.js'
 import {proven,verify,guestIssues} from './rides/kingdaka/guests.js'
-import {L,marks,docks,blocks,inBlock,nose,tail,top,frame,storage,launch,mph,SEATCOUNT,ROWS} from './rides/kingdaka/track.js'
+import {L,marks,docks,blocks,inBlock,nose,tail,top,frame,felt,storage,launch,launchFins,bays,mph,SEATCOUNT,ROWS} from './rides/kingdaka/track.js'
 import {ground} from './rides/kingdaka/course.js'
 import {seatsOf,seatSpot,crewSpots,levelAt,station} from './rides/kingdaka/layout.js'
 import {statusOf,deskHold,deskTurn,boxKeys} from './rides/kingdaka/status.js'
 import {step} from './rides/kingdaka/walk.js'
+import {riderHead} from './engine/ridecam.js'
 const only=process.argv[2]||'',parts=[],part=(name,f)=>parts.push([name,f])
 const make=o=>newShift({role:'none',seed:5,crowd:0,hour:14,...o})
 const run=(s,sec,each)=>{for(let i=0;i<sec*20;i++){s.tick(.05);if(each?.(s)===true)return true}return false}
@@ -48,6 +49,39 @@ part('launch',()=>{
  assert(until(s,()=>t.phase==='dock',90));assert.equal(t.side,1)
 })
 // ---- A train that does not make it.
+// Once the winch has let go only gravity, rolling and the air act, until the
+// magnets: height turns into speed and back, and a little is lost all the way.
+part('gravity',()=>{
+ const s=make({crowd:1}),h=q=>{let y=0;for(let i=0;i<5;i++)y+=frame(q+nose-1-i*(nose+tail-2)/4).p[1]/5;return y};let t=null
+ assert(until(s,s=>(t=s.trains.find(t=>t.phase==='free')),400));const from=s.trains.indexOf(t);let e=t.v**2/2+9.81*h(t.s),first=e,slow=99,at=0,n=0,worst=0,low=9,high=-9
+ while(t.phase==='free'&&n++<2000){
+  const v=t.v;s.tick(.05);const now=t.v**2/2+9.81*h(t.s);worst=Math.max(worst,now-e);e=now;if(t.v<slow){slow=t.v;at=t.s}
+  const u=felt(t.s,t.v,(t.v-v)/.05);low=Math.min(low,u[1]);high=Math.max(high,u[1])
+ }
+ assert(from>=0&&worst<12,'energy out of nothing: '+worst);assert(Math.abs(at-top)<18,'slowest at '+at+', not at the top '+top);assert(slow>2&&slow<12,'over the top at '+slow)
+ assert(e<first&&e>first*.55,'lost '+(1-e/first));assert(high>4&&high<5.6,'pull-up '+high+' g');assert(low<0&&low>-1.5,'airtime '+low+' g')
+ // The magnets take the speed out hard, and never more than the slope wants
+ // them to: they cannot stop a train.
+ let g=0,still=9;for(let i=0;i<20*20&&t.phase==='brakes';i++){const v=t.v;s.tick(.05);g=Math.max(g,(v-t.v)/.05/9.81);still=Math.min(still,t.v)}
+ assert(g>.9&&g<1.7,'brakes '+g+' g');assert(still>1,'stopped by magnets alone')
+})
+// ---- The launch track: the fins' own bays, one group after the other.
+part('fins',()=>{
+ const s=make({crowd:1});assert(launchFins.from>bays.from&&launchFins.to<bays.from+bays.n*bays.pitch)
+ assert(until(s,s=>s.trains.some(t=>t.phase==='run'&&t.v>20),400));const t=s.trains.find(t=>t.phase==='run')
+ assert(s.finSets.every(k=>k<.05),'fins down for a launch')
+ assert(until(s,s=>t.phase==='free'&&t.s-tail>launchFins.from+70,30));assert(s.finSets[0]>s.finSets.at(-1),'fins come up behind the train')
+ assert(until(s,s=>s.finSets.every(k=>k>.95),40),'all fins back up')
+})
+// ---- What a rider feels, and a head on its neck.
+part('feel',()=>{
+ const f=felt(docks[0].s,0,0);assert(Math.hypot(f[0],f[1]-1,f[2])<.06,'at rest '+f)
+ const h=riderHead();let q;for(let i=0;i<300;i++)q=h.step(1/60,[1.7,1,0],0,i/60)
+ assert(q.p[0]<-.04&&q.p[0]>-.09&&q.nod>.02,'pressed back in the launch '+q.p);for(let i=0;i<300;i++)q=h.step(1/60,[0,1,0],0,i/60)
+ assert(q.p.every(x=>Math.abs(x)<.001)&&Math.abs(q.nod)<.001,'comes to rest');let most=0
+ for(let i=0;i<600;i++){q=h.step(i%7?1/60:.19,[1.7*Math.sin(i),4.8,Math.cos(i)*2],1,i/60);most=Math.max(most,...q.p.map(Math.abs),Math.abs(q.nod),Math.abs(q.turn),Math.abs(q.lean))}
+ assert(most<.16,'the head stays on: '+most)
+})
 part('rollback',()=>{
  const s=make({testCycles:9});assert(until(s,()=>s.trains.some(t=>t.phase==='seq'),160));const t=s.trains.find(t=>t.phase==='seq');s.boost=false;s.weakLaunch=4.5;s.weakUntil=99
  assert(until(s,()=>t.phase==='free',20));s.weakLaunch=0

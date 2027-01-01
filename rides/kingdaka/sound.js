@@ -37,8 +37,9 @@ export function soundscape(drum){
    // The sequence: the train rolls back onto the catch car, the brakes along
    // the launch drop pair by pair, the winch pulls.
    case 'launchSeq':for(let i=0;i<3;i++)tone({freq:820,dur:.32,vol:.12*near(launchHorn,24),type:'square',at:i*.5,where:launchHorn});break
-   case 'catchEngage':clank(point(marks.launch-1.4),1.5,0,16,110);break
-   case 'finsDown':case 'finsUp':for(let i=0;i<9;i++){const q=point(launchFins.from+(launchFins.to-launchFins.from)*(e==='finsDown'?i:8-i)/8);clank(q,1.1,i*.055,16,190);puff(q,.7,i*.055+.03,14)}break
+   case 'catchEngage':clank(point(launch.home),1.5,0,16,110);break
+   // All of them down at once; up again one group after the other behind the train.
+   case 'finsDown':case 'finsUp':{const wave=e==='finsUp'&&s.finWave;for(let i=0;i<11;i++){const q=point(launchFins.from+(launchFins.to-launchFins.from)*i/10),at=wave?[0,.5,.85,1.15,1.42,1.67,1.9,2.15,2.4,2.66,2.93][i]:i*.045;clank(q,1.1,at,16,190);puff(q,.7,at+.03,14)}break}
    case 'launch':{const q=point(marks.launch);burst({freq:240,to:900,q:.5,dur:1.1,attack:.05,vol:.7*near(q,26),where:q});clank(q,1.3,0,20,80);break}
    case 'launchEnd':{const q=point(launch.off);clank(q,1.6,0,26,120);burst({freq:2600,q:.6,dur:.8,vol:.4*near(q,26),where:q});break}
    case 'catchHome':clank(point(launch.home),1.2,0,13,130);break

@@ -52,7 +52,7 @@ export function along(st,frame){
   const n=Math.max(1,Math.ceil((b-a)/step)),pos=[],nor=[],uv=[],idx=[]
   for(let i=0;i<=n;i++){const s=a+(b-a)*i/n,f=frameAt(s),z=typeof dz==='function'?dz(s):dz,y=typeof dn==='function'?dn(s):dn
    for(let j=0;j<=seg;j++){const q=j/seg*pi*2+twist,c=Math.cos(q),e=Math.sin(q),nx=f.b.x*c+f.n.x*e,ny=f.b.y*c+f.n.y*e,nz=f.b.z*c+f.n.z*e;pos.push(f.p.x+f.n.x*y+f.b.x*z+nx*r,f.p.y+f.n.y*y+f.b.y*z+ny*r,f.p.z+f.n.z*y+f.b.z*z+nz*r);nor.push(nx,ny,nz);uv.push(j/seg,(s-a)/2)}}
-  for(let i=0;i<n;i++)for(let j=0;j<seg;j++){const o=i*(seg+1)+j,q=o+seg+1;idx.push(o,o+1,q,o+1,q+1,q)}
+  for(let i=0;i<n;i++)for(let j=0;j<seg;j++){const o=i*(seg+1)+j,q=o+seg+1;idx.push(o,q,o+1,o+1,q,q+1)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx)
   const m=new T.Mesh(g,mat);m.castShadow=m.receiveShadow=true;m.userData.keep=true;return m
  }

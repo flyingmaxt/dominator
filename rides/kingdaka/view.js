@@ -10,7 +10,9 @@ import {refresh,untangle} from '../../engine/still.js'
 import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
 import {makeEyes} from '../../engine/eyes.js'
-import {frame,ground,wrap,P,RAIL,CARS,SEATS,carS,storage,launch,top,hillTop,marks,sAt,docks} from './track.js'
+import {motionBlur} from '../../engine/motion.js'
+import {riderHead,tremble} from '../../engine/ridecam.js'
+import {frame,ground,wrap,felt,carOffset,P,RAIL,CARS,SEATS,carS,storage,launch,top,hillTop,marks,sAt,docks} from './track.js'
 import {station,seatsOf,rowX,HIGH} from './layout.js'
 import {trackwork} from './trackwork.js'
 import {tower} from './tower.js'
@@ -53,7 +55,7 @@ export function view(canvas){
  sun.shadow.mapSize.set(2048,2048)
  const fill=new T.HemisphereLight(0xdfe9f8,0x7d765e,.45);scene.add(fill)
  const sky=new T.Mesh(new T.SphereGeometry(1300,48,24),skyMaterial());sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky)
- const post=pipeline(renderer,scene,cam,{quality}),lod={get level(){return post.level},frame:0}
+ const blur=motionBlur(cam),post=pipeline(renderer,scene,cam,{quality,motion:blur}),lod={get level(){return post.level},frame:0}
  const world=new T.Group();scene.add(world)
 
  // ---- The ride and what it stands in.
@@ -72,7 +74,7 @@ export function view(canvas){
 
  // ---- Cameras.
  const debugCam={free:null},eyes=makeEyes(cam),{look,aim}=eyes
- let mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=1,steady=false,followTrain=0
+ let mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=1,steady=false,moving=true,followTrain=0
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(w===width&&h===height&&lastScale===post.scale())return
@@ -80,7 +82,7 @@ export function view(canvas){
   const ratio=post.scale()*Math.min(1.75,devicePixelRatio,Math.sqrt(1700000/(w*h)))
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h;cam.updateProjectionMatrix()
  }
- const tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
+ const tmpV=V(),tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
  // Each car stands on its two axles; a train in storage on its own track.
  function carMatrix(t,k){
   const s=carS(t.s)[k]
@@ -90,6 +92,19 @@ export function view(canvas){
   return tmpM.makeBasis(X,Y,Z).setPosition(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q,a[2]+(b[2]-a[2])*q)
  }
  const riderEye=V(0,1.66,.34)
+ // What the ride does to a camera: pushes a rider's head about, and shakes
+ // one beside the track while a train goes past.
+ const head=riderHead(),wasAt={time:0,v:0,train:-1,pull:0}
+ let sway=null,rumble=0
+ function feel(s){
+  const t=s.trains[followTrain],dt=s.time-wasAt.time,same=wasAt.train===followTrain&&dt>0&&dt<1.5
+  if(same)wasAt.pull+=((t.v-wasAt.v)/dt-wasAt.pull)*(1-Math.exp(-dt/.06));else if(wasAt.train!==followTrain){wasAt.pull=0;head.rest()}
+  Object.assign(wasAt,{time:s.time,v:t.v,train:followTrain})
+  const on=moving&&!steady,k=Math.min(1,Math.abs(t.v)/57)
+  sway=on?head.step(same?dt:0,felt(carS(t.s)[Math.floor(seatPick/perCar)],t.v,wasAt.pull),k**1.2*(t.phase==='run'?1.35:t.phase==='brakes'?1.2:1),s.time):null
+  rumble=0
+  if(on&&['launch','brakes','top','platform','station'].includes(mode))for(const o of s.trains)if(Math.abs(o.v)>9){const d=cam.position.distanceTo(tmpV.set(...frame(o.s,o.side).p));rumble=Math.max(rumble,Math.min(1,Math.abs(o.v)/50)*Math.max(0,1-d/26)**1.5)}
+ }
  const over=(x,z,h)=>V(x,ground(x,z)+h,z)
  function camera(s,role){
   look.fov=0;cam.fov=60;cam.up.set(0,1,0)
@@ -110,7 +125,8 @@ export function view(canvas){
    cam.fov=52;cam.position.set(238+Math.sin(a)*r,72+look.pitch*110,-8+Math.cos(a)*r);cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+2);cam.lookAt(238,58,-8)
   }else if(mode==='pov'){
    const t=s.trains[followTrain],m=carMatrix(t,Math.floor(seatPick/perCar)).clone(),eye=riderEye.clone().applyMatrix4(seatMatrix(seatPick%perCar)).applyMatrix4(m)
-   const dir=X.clone().applyAxisAngle(Y,look.yaw).applyAxisAngle(Z,look.pitch-.04)
+   const dir=X.clone().applyAxisAngle(Y,look.yaw).applyAxisAngle(Z,look.pitch-.04+(sway?.nod??0));if(sway)dir.applyAxisAngle(Y,sway.turn)
+   if(sway){eye.addScaledVector(X,sway.p[0]).addScaledVector(Y,sway.p[1]).addScaledVector(Z,sway.p[2]);Y.applyAxisAngle(X,sway.lean)}
    cam.position.copy(eye);cam.up.copy(Y);cam.lookAt(eye.add(dir));cam.fov=84*look.dist**.3;cam.updateProjectionMatrix();return
   }else{
    // Beside the train, a little behind it; dragging goes round it.
@@ -126,7 +142,8 @@ export function view(canvas){
  function draw(s,role,ui={}){
   resize()
   const now=performance.now(),ms=now-last,t=s.time;last=now;lod.frame++
-  camera(s,role)
+  feel(s);camera(s,role)
+  if(rumble){const k=.004*rumble;cam.rotateX(k*tremble(t,1));cam.rotateY(.7*k*tremble(t,2));cam.rotateZ(.8*k*tremble(t,3))}
   const c=cam.position,hall=inHall(c)
   // The eye opens up under the roof, as the cameras do.
   {
@@ -141,10 +158,10 @@ export function view(canvas){
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   stn.glow.emissiveIntensity=day<.6?2.6:1.1
   evening.forEach((l,i)=>{const at=hall?[lightsAt[i][0],floorY+lightsAt[i][1],lightsAt[i][2]]:l.userData.home;l.position.set(...at);l.intensity=hall?22:(1-day)*12})
-  land.lamps.emissiveIntensity=day<.6?3.2:0
+  land.lamps.emissiveIntensity=tw.glow.emissiveIntensity=day<.6?3.2:0
   // The ride's own machinery, the platforms, the station panels.
   const mix=1-Math.exp(-ms/45),dt=Math.min(.1,ms/1000)
-  tw.update(s,ui.still?0:dt);stn.update(s,ui.still?0:dt);land.hall.update(s)
+  tw.update(s,ui.still?0:dt,c);stn.update(s,ui.still?0:dt);land.hall.update(s)
   const beat=t*1.7%1<.5
   boxes.forEach((b,i)=>{const D=s.docks[i],q=D.touched&&t-D.touched.at<.35?D.touched.id:null;wasPressed[i]=q;b.set(s.dockLamps(D),D,q,mix,beat)})
   // Trains and riders.
@@ -178,7 +195,14 @@ export function view(canvas){
   // along or has just changed.
   shadowDue=mode!==shadowMode||mode==='follow'||mode==='pov'||steady||!shadowDue;shadowMode=mode
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=shadowDue
-  refresh(scene);post.render(ms,now/1000)
+  refresh(scene)
+  // The train somebody sits in or follows, else the nearest that moves.
+  {
+   const ride=mode==='pov'||mode==='follow',on=moving&&!steady&&!ui.still&&!['booth','platform','winch'].includes(mode)
+   let k=followTrain,near=90;if(!ride){k=-1;s.trains.forEach((o,i)=>{const d=c.distanceTo(focus.setFromMatrixPosition(trains[i][2].car.matrix));if(Math.abs(o.v)>2&&d<near){near=d;k=i}})}
+   blur.frame(ms,{on,key:mode+k+(mode==='pov'?seatPick:''),cars:k<0?[]:trains[k].map((q,i)=>({m:q.car.matrix,from:i===CARS-1?-2.1:-1.13,to:i?1.13:2.7}))})
+  }
+  post.render(ms,now/1000)
  }
 
  // ---- What the player on a platform points at: a button of their panel or a
@@ -207,6 +231,8 @@ export function view(canvas){
   warm:()=>everybody(),
   setSeat(i){seatPick=i},setTrain(i){followTrain=i},
   set steady(on){steady=on},
+  // Motion blur and camera shake.
+  set moving(on){moving=on},get moving(){return moving},
   drag:eyes.drag,zoom:eyes.zoom,
   setQuality(q){post.setMode(q)},
   get quality(){return post.mode},

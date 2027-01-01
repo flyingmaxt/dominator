@@ -18,6 +18,8 @@ const {x0,x1,z0,z1,eave,ridge}=winchHall,xm=(x0+x1)/2,zm=(z0+z1)/2
 // Where its lamps' light comes from (the view has the lights).
 export const lightsAt=[[xm,5.6,5.5],[xm,5.6,-6]],within=(p,m=0)=>p.x>x0-m&&p.x<x1+m&&p.z>z0-m&&p.z<z1+m&&p.y<ridge+1
 export const floorY=Math.max(...[x0,xm,x1].flatMap(x=>[z0,z0/2,0,z1/2,z1].map(z=>ground(x,z))))+.1
+// Where the ropes leave the hall toward the launch track.
+export const cableOut=[1,-1].map(e=>[x0-.1,floorY+1.2+e*.22,drum.z*.4])
 export function winch(world,st,S){
  const {M,B,beam,canvasTex,batch}=st,{concrete,dark,zinc,greenS,yellow}=S,F=floorY
  const hall=new T.Group();world.add(hall)
