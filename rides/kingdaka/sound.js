@@ -36,7 +36,7 @@ export function soundscape(drum){
   for(const e of Object.keys(count))switch(e){
    // The sequence: the train rolls back onto the catch car, the brakes along
    // the launch drop pair by pair, the winch pulls.
-   case 'launchSeq':for(let i=0;i<3;i++)tone({freq:820,dur:.32,vol:.12*near(launchHorn,24),type:'square',at:i*.5,where:launchHorn});break
+   case 'launchHorn':for(const [f,a] of [[311,.2],[370,.17],[466,.1]])tone({freq:f,to:f*.995,dur:2.2,vol:a*near(launchHorn,60),type:'sawtooth',where:launchHorn});break
    case 'catchEngage':clank(point(launch.home),1.5,0,16,110);break
    // All of them down at once; up again one group after the other behind the train.
    case 'finsDown':case 'finsUp':{const wave=e==='finsUp'&&s.finWave;for(let i=0;i<11;i++){const q=point(launchFins.from+(launchFins.to-launchFins.from)*i/10),at=wave?[0,.5,.85,1.15,1.42,1.67,1.9,2.15,2.4,2.66,2.93][i]:i*.045;clank(q,1.1,at,16,190);puff(q,.7,at+.03,14)}break}

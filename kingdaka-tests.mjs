@@ -73,6 +73,11 @@ part('fins',()=>{
  assert(until(s,s=>t.phase==='free'&&t.s-tail>launchFins.from+70,30));assert(s.finSets[0]>s.finSets.at(-1),'fins come up behind the train')
  assert(until(s,s=>s.finSets.every(k=>k>.95),40),'all fins back up')
 })
+// ---- The horn: only after the ride has stood for a while.
+part('horn',()=>{
+ const s=make({crowd:1});let horns=0,seqs=0;run(s,1500,s=>{const e=s.events.splice(0);horns+=e.filter(x=>x==='launchHorn').length;seqs+=e.filter(x=>x==='launchSeq').length})
+ assert(seqs>15&&horns===1,'horn '+horns+' times in '+seqs+' launches')
+})
 // ---- What a rider feels, and a head on its neck.
 part('feel',()=>{
  const f=felt(docks[0].s,0,0);assert(Math.hypot(f[0],f[1]-1,f[2])<.06,'at rest '+f)

@@ -20,7 +20,7 @@ export function installLaunch(s){
  Object.assign(s,{
   // finSets: how far each group of fins is up; fins: the highest of them.
   acc:1,fins:1,finsTo:1,finSets:Array(finSet.n).fill(1),finWave:false,catch:{s:launch.home,v:0,state:'home'},
-  launchLog:[],launches:0,sinceStart:3,spielAt:-1e9
+  launchLog:[],launches:0,lastLaunch:-1e9,sinceStart:3,spielAt:-1e9
  })
 }
 export const launchMethods={
@@ -52,7 +52,11 @@ export const launchMethods={
   const t=this.launchTrain
   if(!this.launchReady)return this.refuse('LAUNCH REFUSED · '+(t?.phase==='seq'?'ALREADY STARTED':this.launchBlocks[0]))
   if(this.weatherHold&&t.seats.some(x=>x.p))noteConduct(this,'weatherDispatch','','operator')
-  t.phase='seq';t.seq=0;t.v=0;this.record('LAUNCH');this.event('launchSeq');return true
+  t.phase='seq';t.seq=0;t.v=0;this.record('LAUNCH');this.event('launchSeq')
+  // The horn went quiet after complaints from the neighbors: it sounds only
+  // when the ride has stood for a while.
+  if(this.time-this.lastLaunch>600)this.event('launchHorn')
+  this.lastLaunch=this.time;return true
  },
  // How fast this one will be at the end of the pull.
  launchSpeed(t){

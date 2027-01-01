@@ -688,6 +688,7 @@ From operators' posts: a train loads and unloads in its own place, two of the cr
 - **Surroundings.** Looks and colors of the neighboring coasters and huts, entrance gate and signs, parked cars.
 - **Restraint limits**, body sizes and which guests cannot ride.
 - **Faults**: kinds, rates and repair times.
+- **The launch horn** first sounded before every launch, and after complaints from the neighbors only when the ride had stood for a while (enthusiasts' accounts). Here it sounds after ten minutes without a launch; otherwise the brakes' hiss and the spiel are the warning. Its pitch is a guess.
 - **All sounds** are synthesized.
 
 The simulated crew sends about 65 trains an hour with four trains and a full line (some 1,150 riders), about 50 with three.
