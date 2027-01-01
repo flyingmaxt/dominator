@@ -7,7 +7,7 @@ import * as T from 'three'
 
 const pars=`
 varying vec3 vRoom;
-uniform vec4 rlLamp[RL_LAMPS];uniform vec4 rlWalls;uniform vec4 rlAt;uniform vec4 rlOwn;uniform vec3 rlTurn;uniform vec3 rlTint;uniform vec2 rlRow;
+uniform vec4 rlLamp[RL_LAMPS];uniform vec4 rlWalls;uniform vec4 rlAt;uniform vec4 rlOwn;uniform vec3 rlTurn;uniform vec3 rlTint;uniform vec2 rlRow;uniform float rlUp;
 bool rlIn(vec3 p){return p.z<rlAt.z-.004&&p.y<rlAt.w+.06&&p.x>rlRow.x&&p.x<rlRow.y;}
 float rlSeen(vec3 p,vec3 q){
  // Out of an open cabinet, over its upper edge.
@@ -18,7 +18,7 @@ float rlCorner(float d,float along){return 1.-along*(.26*exp(-max(d,0.)/.09)+.2*
 `
 const main=`
 {
- vec3 rp=vec3(rlTurn.x-vRoom.x,vRoom.y,rlTurn.z-vRoom.z)*vec3(rlTurn.y>0.?1.:-1.,1.,rlTurn.y>0.?1.:-1.);
+ vec3 rp=vec3(rlTurn.x-vRoom.x,vRoom.y-rlUp,rlTurn.z-vRoom.z)*vec3(rlTurn.y>0.?1.:-1.,1.,rlTurn.y>0.?1.:-1.);
  vec3 rn=inverseTransformDirection(geometryNormal,viewMatrix),rv=normalize(cameraPosition-vRoom);
  if(rlTurn.y>0.){rn.xz=-rn.xz;rv.xz=-rv.xz;}
  bool inside=rlIn(rp);
@@ -48,11 +48,12 @@ const main=`
 // Everything in the room's own plan. lamps: [x, z, half length, half width] at
 // height y; walls [x0,x1,z0,z1], floor; front: the plane of the cabinets'
 // doors, they stand toward -z; top: the upper edge of their openings; row: where along x they stand. at
-// {x,z}: where the plan's zero is in the world; half: it stands turned half round.
+// {x,z,y}: where the plan's zero is in the world; half: it stands turned half
+// round.
 export function roomLight({lamps,y,walls,floor,front,top,row,at,half=false,tint=0xfbfdff}){
  const u={
   rlLamp:{value:lamps.map(l=>new T.Vector4(...l))},rlWalls:{value:new T.Vector4(...walls)},rlAt:{value:new T.Vector4(y,floor,front,top)},
-  rlOwn:{value:new T.Vector4()},rlTurn:{value:new T.Vector3(at?.x??0,half?1:0,at?.z??0)},rlTint:{value:new T.Color(tint)},rlRow:{value:new T.Vector2(...row)}
+  rlOwn:{value:new T.Vector4()},rlTurn:{value:new T.Vector3(at?.x??0,half?1:0,at?.z??0)},rlTint:{value:new T.Color(tint)},rlRow:{value:new T.Vector2(...row)},rlUp:{value:at?.y??0}
  },done=new Map()
  // The material lit that way: a copy, so that the same one elsewhere stays as it is.
  function lit(m){

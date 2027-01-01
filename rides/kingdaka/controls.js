@@ -52,7 +52,7 @@ export const panelMethods={
  // ---- What the lamps show: 'on', 'flash' or 'off'.
  get lamps(){
   const d=this.desk,q={},on=v=>v?'on':'off'
-  if(!d.power||this.gremlins.panelDark)return q
+  if(!this.powered||this.gremlins.panelDark)return q
   for(const b of blocks)if(b.id!=='tower')q['reset:'+b.id]=this.unconfirmed.has(b.id)||b.id==='launch'&&this.trains.some(t=>t.phase==='settle'&&!t.settled)?'flash':on(this.occupied(b.id))
   const man=d.mode==='man'&&this.live
   Object.assign(q,{
@@ -92,7 +92,7 @@ export const panelMethods={
    d.estop=true;this.halt('E-STOP PRESSED · LAUNCH PANEL',true);return true
   }
   this.event('button')
-  if(!d.power)return this.refuse('CONTROL POWER OFF')
+  if(!this.powered)return this.refuse('CONTROL POWER OFF')
   if(id.startsWith('reset:'))return this.blockReset(id.slice(6))
   switch(id){
    case 'rideStart':return this.rideStart()
@@ -169,7 +169,7 @@ export const panelMethods={
  },
  // Key over to E-STOP RESET; it springs back. Clears what is over as well.
  estopReset(){
-  if(!this.desk.power)return this.refuse('CONTROL POWER OFF')
+  if(!this.powered)return this.refuse('CONTROL POWER OFF')
   this.desk.resetting=this.time+.7;this.event('keyTurn')
   if(this.estopIn)return this.refuse('E-STOP STILL PRESSED · '+this.estopWhere)
   const f=this.clearFaults(),had=this.latched||this.alarms.length||f
@@ -178,7 +178,7 @@ export const panelMethods={
  },
  // ---- Starting.
  get fleetBlock(){const n=this.service.length;return this.desk.fleet==='four'?n<2?'FOUR TRAINS NEED BOTH STATIONS':null:n>1?'THREE TRAINS RUN ON ONE STATION':null},
- get startBlock(){return this.stopBlock||(this.standing[0]?.stop?this.standing[0].text:null)||(!this.desk.power?'CONTROL POWER OFF':null)},
+ get startBlock(){return this.stopBlock||(this.standing[0]?.stop?this.standing[0].text:null)||(!this.powered?'CONTROL POWER OFF':null)||(this.wrench&&this.gateOpen?this.gateOpen.short.toUpperCase()+' OPEN':null)||(this.supplyBlock==='LAUNCH BRAKE AIR LOW'?null:this.supplyBlock)},
  rideStart(){
   if(this.run&&!this.stopping)return false
   const why=this.startBlock;if(why)return this.refuse('RIDE START REFUSED · '+why)
@@ -226,6 +226,7 @@ export const panelMethods={
   const t=this.trainIn(b);if(!t)return 'NO TRAIN IN '+blockOf[b].name
   if(t.seats.some(x=>x.p)&&t.phase==='dock'&&!this.docks[t.dock].verified)return 'RESTRAINTS NOT VERIFIED'
   // What it would roll onto.
+  if(!this.tableHome)return 'TRANSFER TRACK NOT IN THE RIDE'
   if(way==='fwd'&&!b.startsWith('L')&&!b.startsWith('R')&&b!=='brake')return b==='transfer'&&this.occupied('launch')&&this.trainIn('launch')!==t?'LAUNCH OCCUPIED':null
   return null
  },

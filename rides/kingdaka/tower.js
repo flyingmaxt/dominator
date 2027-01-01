@@ -13,27 +13,20 @@ import * as T from 'three'
 import {cy,bx,prep} from '../../engine/along.js'
 import {frame,ground,L,sAt} from './track.js'
 import {chord,gauge} from './steel.js'
+import {deckTop,hoist} from './outside.js'
+import {legs as legT,spliceY,weldY} from './defects.js'
+import {levels,corner as plan,apex as top,mast,feet as legs,hill,back2} from './towerplan.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
-export const levels=[10.9,26.2,41.4,56.6,71.8,87,102.3,117.5]
-const at=(ys,vs)=>y=>{let i=0;while(i<ys.length-2&&y>ys[i+1])i++;const k=(y-ys[i])/(ys[i+1]-ys[i]);return vs[i]+(vs[i+1]-vs[i])*k}
-const inward=at([87,102.3,117.5],[0,.5,1.5]),back=at([56.6,71.8,87,102.3,117.5],[331.5,331,329.5,328,326])
+export {levels,hill,back2,mast}
 // The three columns at a height: A by the way up, B by the way down, C behind.
-export const corner={A:y=>V(316.6,y,-.25-(y>87?inward(y):0)),B:y=>V(316.6,y,-28+(y>87?inward(y):0)),C:y=>V(y<56.6?331.5:back(y),y,-14.1)}
-export const apex=V(316.6,133.4,-14.1),mast={x:318.4,z:-16.7,w:1.1,top:141.6}
-// Raking legs: from the fourth level to the ground, [column, foot, knot at 28.3].
-const feet={A:V(339.6,-1.7,12),B:V(338.9,-1.7,-37.2)}
-// The hill's columns: x, where its raking leg starts and where it stands (z),
-// height of the tie between the two.
-export const hill=[
- [-28],[-16.5],[-4],[8.5],[21],[33.5],[46.1],[58.7,15.6,-28.2],[72.3,18.5,-29.9],[88.5,30.3,-4.7,15.4],[104.5],[121.8,31,-6,15.4],[138.4],[155.4,30.5,-7,15.4],[171.8],[187.4,20,-13.1],[200.4],[211.5,12.7,-17.5],[224.5],[238],[251.5],[265.5],[280,13,-19.6],[288]
-]
-// s on the return line by its x.
-export const back2=x=>{let a=L-330,b=L-26;for(let k=0;k<44;k++){const m=(a+b)/2;if(frame(m).p[0]>x)a=m;else b=m}return a}
+export const corner=Object.fromEntries(['A','B','C'].map(k=>[k,y=>V(...plan[k](y))]))
+export const apex=V(...top)
+const feet={A:V(...legs.A),B:V(...legs.B)}
 const byHeight=(y,a,b)=>{for(let k=0;k<44;k++){const m=(a+b)/2;if((frame(m).p[1]<y)===(frame(a).p[1]<frame(b).p[1]))a=m;else b=m}return a}
 
 export function tower(world,st,S){
- const {B,beam,batch}=st,{tealM,tealS,navyM,navyS,concrete,zinc,grateM,grey,railing,frameAt,offs}=S,root=new T.Group();world.add(root)
+ const {B,beam,batch}=st,{tealM,tealS,navyM,navyS,concrete,zinc,white,grateM,grey,railing,frameAt,offs}=S,root=new T.Group();world.add(root)
  const up=V(0,1,0)
  // A tube with a flange every dozen meters.
  function tubeTo(a,b,r,mat,{flange=12.2,seg=22,r2=r,from=0}={}){
@@ -41,7 +34,9 @@ export function tower(world,st,S){
   if(flange)for(let k=flange-from;k<l-2;k+=flange){const f=new T.Mesh(cy(r*1.2,.13,'y',0,0,0,seg),mat);f.quaternion.copy(o.quaternion);f.position.copy(a).addScaledVector(n,k);root.add(f)}
   return o
  }
- const footing=(x,z,r,y=ground(x,z))=>{const o=new T.Mesh(cy(r*1.9,1,'y',x,y+.02,z,24),concrete);o.receiveShadow=o.castShadow=true;root.add(o);root.add(new T.Mesh(cy(r*1.5,.07,'y',x,y+.55,z,24),tealS));return y+.5}
+ // Nuts on their studs in a ring of radius R.
+ const bolts=(x,y,z,R,n,k=1)=>{const l=[];for(let i=0;i<n;i++){const a=(i+.5)*2*Math.PI/n,c=x+Math.cos(a)*R,d=z+Math.sin(a)*R;l.push(cy(.034*k,.045*k,'y',c,y,d,6),cy(.018*k,.12*k,'y',c,y+.02*k,d,8))}const o=new T.Mesh(prep(l),zinc);o.castShadow=true;root.add(o)}
+ const footing=(x,z,r,y=ground(x,z))=>{const o=new T.Mesh(cy(r*1.9,1,'y',x,y+.02,z,24),concrete);o.receiveShadow=o.castShadow=true;root.add(o);root.add(new T.Mesh(cy(r*1.5,.07,'y',x,y+.55,z,24),tealS));bolts(x,y+.61,z,r*1.34,16);return y+.5}
  // ---- The three columns.
  const radius={A:.46,B:.46,C:.62}
  for(const k of ['A','B','C']){
@@ -57,7 +52,11 @@ export function tower(world,st,S){
   tubeTo(apex,V(x,apex.y,apex.z),.52,tealM,{flange:0});const e=new T.Mesh(cy(.64,.09,'x',x-.56,apex.y,apex.z,26),tealM);root.add(e);tubeTo(V(x-.52,apex.y,apex.z),V(x,apex.y,apex.z),.52,tealM,{flange:0})
   tubeTo(V(x,apex.y,apex.z),V(x,136.3,apex.z),.4,tealM,{flange:0});B(root,tealM,x,136.22,apex.z,1.1,.16,2.6)
   // The last level's plates and rails, below the crown.
-  const y=126.2;B(root,grateM,317,y,-14.2,7.6,.04,13.6,{shadow:true});for(const z of [-20.9,-14.2,-7.5])B(root,tealS,317,y-.14,z,7.6,.22,.14);for(const q of [313.3,320.7])B(root,tealS,q,y-.14,-14.2,.14,.22,13.6)
+  const y=126.2,h=deckTop.hole;
+  // Plates round the hole the hoist goes through, its edge, a rail on three sides.
+  for(const [a,b,c,d] of [[313.2,h.x0,-21,-7.4],[h.x1,320.8,-21,-7.4],[h.x0,h.x1,-21,h.z0],[h.x0,h.x1,h.z1,-7.4]])B(root,grateM,(a+b)/2,y,(c+d)/2,b-a,.04,d-c,{shadow:true});for(const q of [h.x0,h.x1])B(root,tealS,q,y-.1,(h.z0+h.z1)/2,.07,.16,h.z1-h.z0);for(const q of [h.z0,h.z1])B(root,tealS,(h.x0+h.x1)/2,y-.1,q,h.x1-h.x0,.16,.07)
+  railing(root,[[h.x0,y,hoist.z+.36],[h.x0,y,h.z1],[h.x1,y,h.z1],[h.x1,y,h.z0],[h.x0,y,h.z0],[h.x0,y,hoist.z-.36]],{mat:tealS,post:1.2})
+  for(const z of [-20.9,-14.2,-7.5])B(root,tealS,317,y-.14,z,7.6,.22,.14);for(const q of [313.3,320.7])B(root,tealS,q,y-.14,-14.2,.14,.22,13.6)
   railing(root,[[313.3,y,-20.9],[320.7,y,-20.9],[320.7,y,-7.5],[313.3,y,-7.5],[313.3,y,-20.9]],{mat:tealS,post:2})
  }
  // ---- The levels: beams between the columns, plates with rails on them, and
@@ -115,9 +114,16 @@ export function tower(world,st,S){
   const f=frameAt(s),cap=new T.Mesh(new T.BoxGeometry(.7,.16,1.3),navyS);cap.position.copy(p);S.facing(cap,f);cap.castShadow=true;root.add(cap)
   const top=p.y-.05,flange=()=>{for(const y of [12.2,24.1])if(y<top-3){const o=new T.Mesh(cy(r*1.24,.16,'y',x,y,zt,24),navyM);root.add(o)}}
   tubeTo(V(x,g+.45,zt),V(x,top,zt),r,navyM,{flange:0});flange()
-  root.add(new T.Mesh(cy(r*1.45,.07,'y',x,g+.52,zt,22),navyS))
+  root.add(new T.Mesh(cy(r*1.45,.07,'y',x,g+.52,zt,22),navyS));bolts(x,g+.575,zt,r*1.27,r>.3?12:8,r>.3?1:.8)
   if(y1){const a=V(x,y1,zt),gz=ground(x,z1),b=V(x,gz+.4,z1),d=b.clone().sub(a);tubeTo(a,b,r*.8,navyM,{flange:12});{const o=new T.Mesh(cy(r*1.8,1,'y',x,gz,z1,22),concrete);root.add(o)}
    if(yt){const k=(y1-yt)/(y1-b.y);tubeTo(V(x,yt,zt),a.clone().addScaledVector(d,k),r*.5,navyM,{flange:0,seg:14})}}
+ }
+ // The lowest bolted joint of the two columns maintenance looks at from the
+ // ground, a stripe of paint over every nut; the weld under it.
+ for(const [q,mat] of [[legT.T,tealS],[legT.B,navyS]]){
+  const g=ground(q.x,q.z),y=g+spliceY,n=q.r>.4?20:10,R=q.r+.055;for(const e of [-1,1])root.add(new T.Mesh(cy(q.r+.1,.045,'y',q.x,y+e*.025,q.z,32),mat));bolts(q.x,y+.066,q.z,R,n,.7);bolts(q.x,y-.07,q.z,R,n,.7)
+  for(let i=0;i<n;i++){const a=(i+.5)*2*Math.PI/n,o=new T.Mesh(bx(.007,.03,.011,R+.026,y+.062,0).rotateY(-a).translate(q.x,0,q.z),white);root.add(o)}
+  root.add(new T.Mesh(new T.TorusGeometry(q.r+.002,.009,6,40).rotateX(Math.PI/2).translate(q.x,g+weldY,q.z),mat))
  }
  batch(root)
  return {root}

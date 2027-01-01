@@ -4,8 +4,9 @@ import {seatsOf} from './layout.js'
 import {blockOf,brakeRun,launch,top,hillTop} from './track.js'
 import {guestIssues,proven} from './guests.js'
 import {seatName,placeName} from './platform.js'
+import {dayGuide,rearm} from './dayguide.js'
 // Keyboard of the launch panel. LAUNCH is one key for both hands.
-export const deskKeys={Escape:'estop',X:'rideStop',R:'rideStart',I:'autoStart',N:'launchReset',F:'switchAuto',V:'spiel',L:'boost',Space:'launch',T:'reset',B:'block',M:'mode',K:'boostKey',O:'power'}
+export const deskKeys={Escape:'estop',X:'rideStop',R:'rideStart',I:'autoStart',N:'launchReset',F:'switchAuto',V:'spiel',L:'boost',Space:'launch',T:'reset',B:'block',M:'mode',K:'boostKey',O:'power',J:'manual',C:'finsDown',E:'warmUp'}
 export const keyOf={...Object.fromEntries(Object.entries(deskKeys).map(([k,id])=>[id,k])),dispatchL:'Space',dispatchR:'Space'}
 // And of a station panel.
 export const boxKeys={U:'park',G:'gates',V:'verify',E:'advance',Space:'dispatch',R:'reset',Escape:'estop'}
@@ -36,6 +37,7 @@ export const nextReset=s=>[...s.unconfirmed][0]??(s.trains.some(t=>t.phase==='se
 const secs=n=>Math.max(1,Math.ceil(n))
 
 function faultLine(s,f,op){
+ if(f.needsTech&&f.own)return (op?'Yours to repair: ':'The maintenance technician looks for the cause. ')+(op?'lock out, find the cause, mend it. ':'')+(op&&s.stranded.length&&s.time-s.paAt>30?'Riders are stopped on the track: talk to them first (P). ':'')
  const left=f.needsTech&&f.fixAt!=null?', about '+secs(f.fixAt-s.time)+' s to go':''
  return (f.needsTech?(f.here?'Maintenance is working on it':'Maintenance is on the way')+left+'. ':f.cause()?'It clears by itself in a moment. ':'Repaired. ')
   +(op&&s.stranded.length&&s.time-s.paAt>30?'Riders are stopped on the track: talk to them (P). ':'')
@@ -44,12 +46,15 @@ function faultLine(s,f,op){
 // The ride as a whole: what stands in its way, for everybody.
 function trouble(s,op){
  const d=s.desk,f=s.standing[0],b=nextReset(s)
+ if(s.dark)return ['Panel dark',s.supply.main&&s.supply.plc?'The controller starts: '+Math.round(s.supply.ready.plc*100)+' percent.':'The controller has no supply. Its cabinet is in the electrical room.']
  if(!d.power)return ['Control power off',op?'Turn the power key to ON (O).':'The booth has the power off.']
+ if(s.lockedOff)return ['Locked out · '+s.lockedOff.toLowerCase(),'The LOCKOUT switch is OFF: nothing on the ride can move until every lock is off it'+(op?'. '+rearm(s):'.')]
  if(s.estopIn)return ['Emergency stop',op?(d.estop?'Everything on tires stands still. Pull the button out again (Esc), turn the power key to E-STOP RESET (T), then RIDE START (R).':'Pressed at '+s.estopWhere.toLowerCase()+'. It has to be pulled out there first.'):'Pressed at the '+s.estopWhere.toLowerCase()+'.']
  if(f&&(f.needsTech||f.cause()))return ['Fault · '+say(f.text),faultLine(s,f,op)]
  if(s.latched)return ['E-stop reset needed',op?'Turn the power key to E-STOP RESET (T): it springs back by itself.':'The booth is getting the ride going again.']
  if(f)return ['Fault · '+say(f.text),faultLine(s,f,op)]
  if(s.weatherHold)return ['Weather hold','Park Ops has the ride on hold. Nobody new gets on; riders in the station get off.']
+ if(s.wantStop&&!op&&!s.run)return ['The ride stands for maintenance','The booth starts it again when they have called.']
  if(s.stopping)return ['Ride stopping','No more launches. The trains run home and stop at the station.']
  if(!s.run)return ['Ride stopped',op?(s.startBlock?say(s.startBlock)+' first.':'RIDE START (R).'):'The booth starts the ride.']
  if(d.warmUp)return ['Motor-drive warm up mode',op?'The winch motors turn without pulling. No launch until the key is back at OFF.':'The winch is warming up.']
@@ -93,10 +98,13 @@ function attendantLine(s){
  if(t.seats.some(x=>x.p?.state==='riding'||x.p?.off)||s.leavingAt(D))return ['Unloading','Riders get out to your side and go up the stairs. Keep the gates shut until they are clear.']
  const dirty=mine.find(k=>t.seats[k].dirty&&!t.seats[k].p);if(dirty!=null)return ['Clean the seat · '+seatName(dirty),'Click it, or stand beside it and press F.']
  const free=s.freeSeats(D,t),any=free.some((n,r)=>n&&s.lane(D.i,r).length)
+ const tried=s.opened||D.verified||!s.opening?.tried?'done':s.opening.tried[D.i]
+ if(tried!=='done'&&D.gates!=='open'&&D.gatesShut)return ['Opening · your gates','Nobody stands at them yet: ENTRANCE GATES to OPEN (G), see that every one swings back, then to CLOSE (G).']
+ if(tried!=='done'&&D.gates==='open')return ['Opening · your gates',tried==='open'?'All of them are open: ENTRANCE GATES to CLOSE (G).':'They swing open. Wait for the last one.']
  if(D.gates==='open')return s.boardingAt(D)||any?['Loading','Riders are getting in.']:['Shut the gates','Everybody is through: ENTRANCE GATES to CLOSE (G).']
  if(any&&!c.checked.size&&!D.verified&&!s.weatherHold&&!s.closed)return ['Open the gates',(t.seats.some(x=>x.p)?'There are free seats and guests at the gates':'The train is empty')+': ENTRANCE GATES to OPEN (G).']
  if(s.boardingAt(D)||!D.gatesShut)return ['Gates closing','Wait until they are shut.']
- if(!t.seats.some(x=>x.p)&&!D.verified&&!any&&!s.sendEmpty(D))return ['Nobody at the gates','The next guests are on their way.']
+ if(!t.seats.some(x=>x.p)&&!D.verified&&!any&&!s.sendEmpty(D))return s.closing&&!s.line?.people.length&&!s.lanes.some(l=>l.length)?['The last trains','The entrance is closed and nobody is left in line. The trains still out come home, then the booth shuts the ride down.']:['Nobody at the gates','The next guests are on their way.']
  if(!D.verified){
   const left=mine.filter(k=>!c.checked.has(k))
   if(left.length)return ['Check your seats',left.length+' of '+mine.length+' left, '+seatName(left[0]).toLowerCase()+' next. Click a seat, or stand beside it and press F: bar down, pull up on it, pull on the belt. Empty seats too.']
@@ -109,19 +117,35 @@ function attendantLine(s){
 }
 // A key of the keyboard at the launch panel: the button it holds down, or what
 // it does at once with a key switch or the block reset that flashes.
-const atOnce=['reset','power','block','boostKey','mode']
+const atOnce=['reset','power','block','boostKey','mode','warmUp','switchAuto']
 export const deskHold=k=>{const id=deskKeys[k];return id==='launch'?'dispatchL':atOnce.includes(id)?null:id}
 export function deskTurn(s,k){
  const id=deskKeys[k]
  if(id==='reset')s.turn('power','reset')
- else if(id==='power')s.turn('power')
+ // Two buttons of that name: the one that works as the mode key stands.
+ else if(id==='switchAuto')s.press(s.desk.mode==='man'?'switchMan':'switchAuto')
+ else if(id==='power'){if(!s.putKey('power'))s.turn('power')}
  else if(id==='block'){const b=nextReset(s);if(b)s.press('reset:'+b);else return 'No BLOCK RESET is flashing.'}
  else if(!s.putKey(id))s.turn(id)
  return ''
 }
+// What maintenance has to do next, or null. An operator who does both reads it
+// only while hands are needed; what can wait stands on the sheet. At the desk
+// the panel comes first while it says what to push before anybody may go out.
+export function upkeepLine(s,role,desk=false){
+ if(!s.wrench)return null
+ const mech=role==='maintenance',h=s.upkeepHint
+ if(!mech&&desk&&!s.isolated&&(s.alarms.length||(s.estopIn||s.latched)&&!s.needsLock&&!s.lockedOff))return null
+ if(!h)return !mech||!s.opened||s.shutdown||s.standing.length||s.closed?null:[s.run?'The ride is running':'The ride stands','Nothing is reported. Look at any line of the sheet you like (,), check a train on the storage tracks, or wait for the call.']
+ const urgent=s.wantStop||s.isolated||s.activeFaults.some(f=>f.own&&f.needsTech)||s.opening?.full&&!s.opened&&!s.opening.lock||s.openDefects.some(d=>d.kind.stop)||!s.run&&s.opened&&!s.stopping&&!s.changing
+ return urgent||mech?[h.title,h.text.replace('?.','?')+(h.go&&h.go!==(s.fixing?.p??s.checking?.id)?' There: Go to (.).':'')]:null
+}
 export function statusOf(s,role){
- const op=role==='operator'
- if(s.dayDone)return {title:'Shift complete',hint:'The last riders are off and the ride is closed. Open New shift for another.'}
+ const op=role==='operator'||role==='both'
+ if(s.shutdown?.done||s.dayDone&&!s.shutdown&&s.shut)return {title:'Shift complete',hint:'The last riders are off and the ride is closed. Open New shift for another.'}
+ // Opening, closing and changing trains come before how the ride stands.
+ const day=dayGuide(s,op)
+ if(day)return {title:day[0],hint:day[1]}
  const bad=trouble(s,op)
  // Trains at the platform are still unloaded when the ride stands.
  if(role==='attendant'){

@@ -105,7 +105,9 @@ part('interlocks',()=>{
  s.sharedWind=40;s.updateDay=null;assert(!both());assert(/HIGH WIND/.test(s.history[0].message));s.sharedWind=5
  s.acc=.5;assert(!both());assert.equal(s.lamps.lampAcc,'on');s.acc=1
  s.turn('mode','man');assert(!both());s.turn('mode','auto');s.press('autoStart');assert(s.autoRun)
- s.breakdown('catchCar');assert(!both());until(s,()=>!s.fault('catchCar')?.needsTech,90);assert(s.estopReset())
+ s.breakdown('catchCar');assert(!both());until(s,()=>!s.fault('catchCar')?.needsTech&&!s.lockedOff,120);assert(s.estopReset())
+ // Maintenance was on the track under its own lock, so the ride starts anew.
+assert(s.rideStart());for(const b of [...s.unconfirmed])assert(s.press('reset:'+b),b);assert(s.press('autoStart'))
  assert(both(),s.launchBlocks.join());assert.equal(s.lamps.dispatchL,'on')
  // Nothing moves a switch under a train, and nobody reaches the launch while it is used.
  assert(until(s,()=>t.phase==='free',20))
@@ -276,26 +278,40 @@ part('hints operator',()=>{
  }
  assert(s.rollbacks>=2,'rollbacks '+s.rollbacks);assert(s.launches>42,'launches '+s.launches);assert(s.riders>500,'riders '+s.riders)
 })
-part('hints attendant',()=>{
- const s=newShift({role:'attendant',seed:12,crowd:1.3,hour:13,faultRate:.6,issueRate:1}),c=s.crews[s.playerCrew],D=s.docks[c.dock]
+const follow=(o,min,done)=>{
+ const s=newShift({role:'attendant',seed:12,crowd:1.3,...o}),c=s.crews[s.playerCrew],D=s.docks[c.dock]
  let still=0,said='',sent=0,last=null;const to=p=>{c.x=p.x;c.z=p.z}
- for(let i=0;i<2700*20;i++){
-  s.tick(.05);safe(s)
+ for(let i=0;i<min*1200;i++){
+  s.tick(.05);safe(s);if(done?.(s))return s
   if(last&&!D.train)sent++;last=D.train
   if(i%8||c.action)continue
   const {title,hint}=statusOf(s,'attendant');assert(title&&hint&&!/undefined|null|NaN/.test(title+hint),title+' '+hint)
   if(title+hint!==said){said=title+hint;still=0}
-  still+=.4;assert(still<200||s.activeFaults.length,'nothing more happens after: '+title+' · '+hint+' · '+s.trains.map(t=>t.phase))
+  still+=.4;assert(still<(s.closing?900:200)||s.activeFaults.length,'nothing more happens after: '+title+' · '+hint+' · '+s.trains.map(t=>t.phase))
   if(still>.5&&still%6>.4)continue
   const seat=/seat (\d+)|row (\d+)/i.exec(title+' '+hint),k=keysIn(hint)[0]??(/ F[.:,]/.test(hint)?'F':null)
-  if(k&&boxKeys[k]&&k!=='Escape'){to(crewSpots[0]);s.attendantAction('panel',boxKeys[k])}
+  if(k&&boxKeys[k]&&(k!=='Escape'||/your E-stop/.test(title))){to(crewSpots[0]);s.attendantAction('panel',boxKeys[k])}
   else if(k==='H'){to(crewSpots[0]);s.signal('clear')}
   else if(k==='F'||k==='O'){
    const t=D.train,mine=seatsOf(D,c.post),n=t&&(/Clean/.test(title)?mine.find(k=>t.seats[k].dirty&&!t.seats[k].p):k==='O'?mine.find(k=>title.endsWith('Row '+(Math.floor(k/2)+1)+' seat '+(k%2+1))):mine.find(k=>!c.checked.has(k))??mine.find(k=>!proven(t.seats[k])))
    if(n==null)continue;to(seatSpot(D,n,c.post));if(k==='O')s.signal('open');else s.attendantAction(/Clean/.test(title)?'clean':'check',n)
   }
  }
- assert(sent>18,'trains sent '+sent)
+ return Object.assign(s,{sent})
+}
+// Through the day, and through the morning with their own E-stop, gates and
+// restraints to try.
+part('hints attendant',()=>{const s=follow({hour:13,faultRate:.6,issueRate:1},45);assert(s.sent>18,'trains sent '+s.sent)})
+part('opens, attendant',()=>{const s=follow({hour:9,faultRate:0,issueRate:0,day:{openHour:10,lightning:false}},45,s=>s.opened&&s.riders>20);assert(s.opened&&s.riders>20,'not open: '+s.openingList.filter(k=>!k.done).map(k=>k.id))})
+// The evening to the last call, for everybody who is not at the launch panel.
+part('closes',()=>{
+ const o={hour:21.95,faultRate:0,issueRate:0,day:{closeHour:22,lightning:false}};let s=follow(o,70,s=>s.shutdown?.done);assert(s.shutdown?.done,'attendant: '+s.closingList.filter(k=>!k.done).map(k=>k.id)+' '+s.trains.map(t=>t.phase))
+ for(const role of ['staff','maintenance']){
+  s=newShift({role,seed:4,crowd:1,...o});let n=0;while(!s.shutdown?.done&&n++<70*1200){s.tick(.05);safe(s)
+   // Whoever does maintenance locks out with their own lock.
+   if(role==='maintenance'&&n%40===0&&s.shutdown){if(!s.inCabinets(s.mech))s.mechGo('room');const q=s.lockOffer(s.me);if(q&&!s.supply.main)s.lockDo(q.at,q.step,s.me)}}
+  assert(s.shutdown?.done,role+': '+s.closingList.filter(k=>!k.done).map(k=>k.id)+' '+s.trains.map(t=>t.phase)+' '+s.field?.kind)
+ }
 })
 // ---- On foot from the panel to every post, both bridges and the ground.
 part('walk',()=>{

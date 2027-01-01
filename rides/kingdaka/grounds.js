@@ -10,6 +10,8 @@ import {land} from './survey.js'
 import * as at from './scene.js'
 import {path as queuePath,yard} from './queue.js'
 import {winch} from './winch.js'
+import {fences,pieces} from './fences.js'
+import {shop,house,room,stepladder} from './outside.js'
 import {V} from '../../engine/stage.js'
 import {prep,bx,cy} from '../../engine/along.js'
 import {grassTexture,pavingTexture} from '../../engine/look.js'
@@ -89,9 +91,16 @@ export function grounds(world,st,S){
  const lamps=new T.MeshStandardMaterial({color:0xe8dcb8,roughness:.5,emissive:0xffd9a0,emissiveIntensity:0})
  const metal=canvasTex(128,64,(g,w,h)=>{g.fillStyle='#38745a';g.fillRect(0,0,w,h);for(let i=0;i<4;i++){g.fillStyle='#234c3a';g.fillRect(i*32,0,4,h);g.fillStyle='#5b9a7d';g.fillRect(i*32+4,0,2,h)}},true),planks=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b9a27c';g.fillRect(0,0,w,h);for(let i=0;i<12;i++){const v=rnd();g.fillStyle=`rgba(${92+v*70|0},${72+v*58|0},${44+v*40|0},.3)`;g.fillRect(i*21.3,0,21,h);g.fillStyle='rgba(50,36,20,.55)';g.fillRect(i*21.3,0,1.6,h)}},true),thatch=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#8b7346';g.fillRect(0,0,w,h);for(let i=0;i<5200;i++){const v=90+rnd()*90|0;g.fillStyle=`rgba(${v+16},${v},${v*.6|0},.55)`;g.fillRect(rnd()*w,rnd()*h,1.4,8+rnd()*26)}},true)
  const wallM=new T.MeshStandardMaterial({map:planks,roughness:.9}),greenM=new T.MeshStandardMaterial({map:metal,roughness:.5,metalness:.2,side:T.DoubleSide}),thatchM=new T.MeshStandardMaterial({map:thatch,roughness:1,side:T.DoubleSide}),lookOf={tan:[wallM,greenM],hut:[wallM,thatchM],shop:[M(0xc2ab84,.9,.02),greenM],lantern:[M(0x39463f,.7,.1),M(0x2e8b4a,.5,.2)]}
+ // The shed and the building beside the launch are walls with a door to walk in
+ // by, the door in the end toward the station.
+ function shell({x0,x1,z0,z1,y,z,w,h},base,eave,mat){
+  const t=.1,lo=base-.6,hi=base+eave+.02,l=[[x0,x1,lo,hi,z0,z0+t],[x0,x1,lo,hi,z1-t,z1],[x1-t,x1,lo,hi,z0+t,z1-t],[x0,x0+t,lo,hi,z0+t,z-w/2],[x0,x0+t,lo,hi,z+w/2,z1-t],[x0,x0+t,y+h,hi,z-w/2,z+w/2],[x0,x0+t,lo,y-.02,z-w/2,z+w/2]]
+  const g=prep(l.map(([a,b,c,d,e,f])=>new T.BoxGeometry(b-a,d-c,f-e).translate((a+b)/2,(c+d)/2,(e+f)/2))),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i))/2.6,(p.getY(i)-base)/2.6)
+  const o=new T.Mesh(g,mat);o.castShadow=o.receiveShadow=true;world.add(o)
+ }
  for(const [x,z,w,d,turn,eave,ridge,look] of at.buildings){
   const g=new T.Group(),y0=ground(x,z),[wall,roof]=lookOf[look],over=look==='hut'?.7:.45,a=w/2,b=d/2;g.position.set(x,y0,z);g.rotation.y=-turn;world.add(g)
-  const body=new T.Mesh(new T.BoxGeometry(w-2*over,eave+.6,d-2*over),wall),uv=body.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(floor(i/4)<2?d:w)/2.6,uv.getY(i)*eave/2.6);body.position.y=eave/2-.3;body.castShadow=body.receiveShadow=true;g.add(body)
+  const body=new T.Mesh(new T.BoxGeometry(w-2*over,eave+.6,d-2*over),wall),uv=body.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(floor(i/4)<2?d:w)/2.6,uv.getY(i)*eave/2.6);body.position.y=eave/2-.3;body.castShadow=body.receiveShadow=true;if(look==='tan')shell(look==='tan'&&x<80?{...shop,y:shop.low,...shop.door}:{...house,y:room.floor,z:(room.door.z0+room.door.z1)/2,w:room.door.z1-room.door.z0+.02,h:1.95},y0,eave,wall);else g.add(body)
   // Two long slopes, two short ones: hipped a little, the huts all the way.
   const long=w>d,k=long?[Math.max(.1,a-b*(look==='hut'?.95:.25)),.02]:[.02,Math.max(.1,b-a*(look==='hut'?.95:.25))],p=[[-a,-b],[a,-b],[a,b],[-a,b]],q=p.map(([u,v])=>[Math.sign(u)*k[0],Math.sign(v)*k[1]]),pos=[],tx=[],rise=hypot(ridge-eave,Math.min(a,b))
   for(let i=0;i<4;i++){const j=(i+1)%4,l=hypot(p[j][0]-p[i][0],p[j][1]-p[i][1]),e=(l-hypot(q[j][0]-q[i][0],q[j][1]-q[i][1]))/2,Q=[[p[i][0],eave,p[i][1],0,0],[p[j][0],eave,p[j][1],l,0],[q[j][0],ridge,q[j][1],l-e,rise],[q[i][0],ridge,q[i][1],e,rise]];for(const n of [2,1,0,3,2,0]){pos.push(Q[n][0],Q[n][1],Q[n][2]);tx.push(Q[n][3]/2.4,Q[n][4]/2.4)}}
@@ -103,20 +112,20 @@ export function grounds(world,st,S){
  {
   const duct=M(0xb7bcbe,.34,.75),y=ground(51,-9);for(const [a,b,h] of [[44.4,58.6,1.3],[46,57,2.3]])B(works,duct,(a+b)/2,y+h,-9.45,b-a,.7,.75);for(let x=45;x<58.6;x+=1.4){B(works,zinc,x,y+1.3,-9.45,.05,.76,.81);if(x>46.3&&x<57)B(works,zinc,x,y+2.3,-9.45,.05,.76,.81)}for(const x of [44.7,57.6]){B(works,duct,x,y+2.7,-9.7,.8,1.7,.9);B(works,duct,x,y+.5,-9.45,.75,1.1,.75)}B(works,concrete,51,y+.06,-9.3,15,.2,1.6)
   for(const [x,z] of [[62.4,-12.8],[65.6,-12.6]]){const q=ground(x,z);B(works,wallM,x,q+1.1,z,2.4,2.4,2.4);const g=new T.Mesh(new T.CylinderGeometry(.05,2.05,.7,4,1).rotateY(pi/4),M(0x6a655c,.8,.1));g.position.set(x,q+2.62,z);g.castShadow=true;works.add(g);B(works,dark,x,q+1,z+1.21,.8,1.9,.03)}
-  for(const e of [-.25,.25])for(const k of [-.45,.45])beam(works,S.yellow,[42+k,ground(42,-10),-10.4+e*1.8],[42+k*.6,ground(42,-10)+1.9,-10.4+e*.3],.07,.03);for(let i=1;i<6;i++)B(works,S.yellow,42,ground(42,-10)+i*.32,-10.4+.45-.07*i,.85-.05*i,.03,.09)
+  const [LX,LZ]=stepladder,LY=ground(LX,LZ);for(const e of [-.25,.25])for(const k of [-.45,.45])beam(works,S.yellow,[LX+k,LY,LZ+e*1.8],[LX+k*.6,LY+1.9,LZ+e*.3],.07,.03);for(let i=1;i<6;i++)B(works,S.yellow,LX,LY+i*.32,LZ+.45-.07*i,.85-.05*i,.03,.09)
  }
  // ---- Fences. Split stakes along the walk; a log wall and bamboo mats by the
  // storage; steel rails in the queue.
  const stakes=[],mats=[],posts=[],wood=M(0x9a7a48,.92,.01),pale=M(0xc09a5a,.9,.01),log=M(0x6b4f30,.95,.01)
  const run=(pts,step,f)=>{for(let i=1;i<pts.length;i++){const [a,b]=[pts[i-1],pts[i]],l=hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/step));for(let k=0;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;f(x,z,-Math.atan2(b[1]-a[1],b[0]-a[0]),k)}}}
  for(const p of [[[30,10.8],[44,14.2],[62,15.4],[80,18.5]],[[-13.2,13.95],[14.7,13.95]],[[-64,17],[-50,8.4],[-40,9.6]]])run(p,.13,(x,z,t)=>stakes.push(placed(x,ground(x,z),z,t+rnd()*.3,V(1,.86+rnd()*.26,1))))
- for(const p of [[[84,-5.4],[84,-19]],[[42,-18],[78,-18]],[[-44,-19.5],[-18,-19.5]]])run(p,.09,(x,z,t)=>mats.push(placed(x,ground(x,z),z,t,V(1,.96+rnd()*.08,1))))
- run([[20,9.6],[84,9.4],[262,6.4]],2.6,(x,z)=>posts.push(placed(x,ground(x,z),z)));run([[84,-5.6],[262,-5.6]],2.6,(x,z)=>posts.push(placed(x,ground(x,z),z)))
+ const nets=[];for(const [id,f] of Object.entries(fences))if(f.kind==='mats'||f.kind==='net')for(const p of pieces(id))if(f.kind==='net')nets.push(p);else run(p,.09,(x,z,t)=>mats.push(placed(x,ground(x,z),z,t,V(1,.96+rnd()*.08,1))))
+ for(const p of nets)run(p,2.6,(x,z)=>posts.push(placed(x,ground(x,z),z)))
  many(works,prep([cy(.045,1.35,'y',0,.62,0,6,.05)]),pale,stakes,{tile:60});many(works,cy(.032,2.3,'y',0,1.1,0,6),M(0xb39c63,.8,.02),mats,{tile:60})
  // The green net fence either side of the launch track.
  {
   const net=new T.MeshStandardMaterial({map:canvasTex(64,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#2c4638';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(w,0);g.lineTo(0,h);g.stroke()},true),transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.6,metalness:.3}),pos=[],uv=[],idx=[]
-  for(const p of [[[20,9.6],[84,9.4],[262,6.4]],[[84,-5.6],[262,-5.6]]]){let q=null;run(p,2.6,(x,z)=>{const y=ground(x,z),n=pos.length/3;if(q&&hypot(x-q[0],z-q[2])>.01&&hypot(x-q[0],z-q[2])<4){const l=hypot(x-q[0],z-q[2]);pos.push(q[0],q[1],q[2],x,y,z,x,y+1.8,z,q[0],q[1]+1.8,q[2]);uv.push(0,0,l*8,0,l*8,14,0,14);idx.push(n,n+1,n+2,n,n+2,n+3)}q=[x,y,z]})}
+  for(const p of nets){let q=null;run(p,2.6,(x,z)=>{const y=ground(x,z),n=pos.length/3;if(q&&hypot(x-q[0],z-q[2])>.01&&hypot(x-q[0],z-q[2])<4){const l=hypot(x-q[0],z-q[2]);pos.push(q[0],q[1],q[2],x,y,z,x,y+1.8,z,q[0],q[1]+1.8,q[2]);uv.push(0,0,l*8,0,l*8,14,0,14);idx.push(n,n+1,n+2,n,n+2,n+3)}q=[x,y,z]})}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,net);o.receiveShadow=true;o.userData.keep=true;works.add(o)
   many(works,cy(.03,1.86,'y',0,.93,0,8),M(0x2c4638,.5,.4),posts,{tile:80})
  }

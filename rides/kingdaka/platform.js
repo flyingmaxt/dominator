@@ -50,22 +50,43 @@ export function installPlatform(s){
 }
 export const platformMethods={
  platformStep(dt){
-  this.line?.update(dt,null,SEATS)
-  this.fillLanes()
+  // Nobody lines up at a ride that has not opened.
+  if(this.opened)this.line?.update(dt,null,SEATS)
+  this.fillLanes();this.emptyLanes()
   for(const D of this.docks)this.gateStep(D,dt)
   this.guestStep(dt);this.seatStep(dt);this.crewStep(dt)
+  this.wishStep()
   if(this.role!=='operator')this.operatorAI(dt)
  },
  lane(d,r){return this.lanes[d*ROWS+r]},
  inService(D){return this.service.includes(D.side)},
  crewOf(D,post){return this.crews.find(c=>c.dock===D.i&&c.post===post)},
+ // A place trains come to: with one train on a side only the front one.
+ inUse(D){return this.inService(D)&&this.serviceTrains.filter(t=>t.side===D.side).length>=D.n},
+ // Rows with their line, the shortest first.
+ openRows(){
+  const open=[];for(const D of this.docks)if(this.inUse(D)&&!(D.train&&this.noLoad(D.train)))for(let r=0;r<ROWS;r++)open.push([this.lane(D.i,r).length+this.walkers.filter(w=>w.state==='toLane'&&w.dock===D.i&&w.lane===r).length+(D.train&&!D.go?0:.4),sway(this.line.served??0,D.i*9+r),D,r])
+  return open.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ },
+ // Whoever waits at a place no train comes to any more walks over to another.
+ emptyLanes(){
+  for(const D of this.docks){
+   if(this.inUse(D)||D.train||this.closed&&!this.serviceTrains.length){D.idleFrom=null;continue}
+   D.idleFrom??=this.time;if(this.time-D.idleFrom<20)continue
+   for(let r=0;r<ROWS;r++)while(this.lane(D.i,r).length){
+    const q=this.openRows()[0];if(!q||q[0]>=laneDepth)return
+    const w=this.lane(D.i,r).shift(),to=q[2],b=wayBack(D,r),a=wayIn(to,q[3],sway(w.id,3));Object.assign(w,{state:'toLane',dock:to.i,lane:q[3]})
+    go(w,to.side===D.side?[...b.slice(0,3),...a.slice(-3)]:[...b.slice(0,D.side>0?5:7),...a]);this.walkers.push(w)
+   }
+  }
+ },
  // ---- The grouper at the top of the stairs: to the side and row that has
  // the fewest waiting, parties to one row where they fit.
  fillLanes(){
-  if(!this.line||this.closed)return
-  const open=[];for(const D of this.docks)if(this.inService(D))for(let r=0;r<ROWS;r++)open.push([this.lane(D.i,r).length+this.walkers.filter(w=>w.state==='toLane'&&w.dock===D.i&&w.lane===r).length+(D.train&&!D.go?0:.4),sway(this.line.served??0,D.i*9+r),D,r])
+  if(!this.line||this.closed||this.testing)return
+  const open=this.openRows()
   if(!open.length)return
-  const q=open.sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0],space=Math.min(SEATS,laneDepth-Math.floor(q[0]));if(space<1)return
+  const q=open[0],space=Math.min(SEATS,laneDepth-Math.floor(q[0]));if(space<1)return
   const line=this.line,fastOnly=!line.people.length&&!line.overflow.length&&line.fast.length&&line.fast[0].d<=line.fastSlot(0)+.01
   const n=fastOnly?Math.min(space,line.fast.filter((p,i)=>p.d<=line.fastSlot(i)+.01).length):Math.min(space,Math.max(1,line.staged))
   if(!fastOnly&&!line.ready(n))return
@@ -82,7 +103,7 @@ export const platformMethods={
  // a parked train at them.
  gateBlock(D){return this.estopIn||this.latched?'E-STOP':!D.train?'NO TRAIN':!D.parked?'TRAIN NOT PARKED':D.verified?'RESTRAINTS VERIFIED':null},
  gateStep(D,dt){
-  const open=D.gates==='open'&&this.desk.power&&!this.gateBlock(D)
+  const open=D.gates==='open'&&this.powered&&!this.gateBlock(D)
   if(open!==!!D.wasOpen){D.wasOpen=open;this.event(open?'gatesOpen':'gatesShut')}
   for(let r=0;r<ROWS;r++){
    const through=this.walkers.some(w=>w.state==='board'&&w.dock===D.i&&w.lane===r&&Math.abs(w.z)>station.gate-.6)
@@ -98,7 +119,7 @@ export const platformMethods={
  },
  // ---- The panel of a place.
  dockLamps(D){
-  if(!this.desk.power)return {}
+  if(!this.powered)return {}
   const t=D.train,on=v=>v?'on':'off',ready=t&&D.parked&&!D.verified&&t.seats.every(proven)&&!this.boardingAt(D)
   return {
    park:D.parked?'on':t&&this.live?'flash':'off',reset:this.unconfirmed.has(D.id)?'flash':on(this.occupied(D.id)),
@@ -107,7 +128,7 @@ export const platformMethods={
    dispatch:D.go==='pair'?'on':D.verified&&!D.go?'flash':'off',gates:D.gates==='open'?'on':'off'
   }
  },
- canBringUp(D){return D.n===2&&!!D.train&&!D.parked&&!this.docks[dockAt(D.side,1).i].train&&!this.occupied(dockAt(D.side,1).id)&&this.auto},
+ canBringUp(D){return D.n===2&&!!D.train&&(!D.parked||D.train.duty==='off'&&D.gatesShut&&!D.train.seats.some(x=>x.p))&&!this.docks[dockAt(D.side,1).i].train&&!this.occupied(dockAt(D.side,1).id)&&this.auto},
  dockPress(i,id,by='crew'){
   const D=this.docks[i],t=D.train
   D.touched={id,at:this.time}
@@ -116,7 +137,7 @@ export const platformMethods={
    D.estop=true;this.halt('E-STOP PRESSED · '+D.name,true);return true
   }
   this.event('button')
-  if(!this.desk.power)return this.refuse('CONTROL POWER OFF')
+  if(!this.powered)return this.refuse('CONTROL POWER OFF')
   if(id==='reset')return this.blockReset(D.id)
   if(id==='gates'){
    const to=D.gates==='open'?'close':'open'
@@ -126,7 +147,8 @@ export const platformMethods={
   if(id==='park'){
    if(!t)return this.refuse(D.name+' · PARK REFUSED · NO TRAIN')
    if(this.stopBlock)return this.refuse(D.name+' · PARK REFUSED · '+this.stopBlock)
-   if(D.go)return this.refuse(D.name+' · PARK REFUSED · TRAIN DISPATCHED')
+   // With the ride stopped it takes the dispatch back.
+   if(D.go){if(this.run)return this.refuse(D.name+' · PARK REFUSED · TRAIN DISPATCHED');D.go=null}
    const again=D.parked
    if(again&&t.seats.some(x=>x.checked&&x.p)&&by==='player')this.tell('Every restraint of this train is up again: all of them have to be checked once more.')
    D.parked=true;D.letUp=releaseTime;D.verified=D.empty=false
@@ -181,7 +203,7 @@ export const platformMethods={
   for(const p of this.walkers)p.heading??=0
   // Boarding: an open gate lets its lane walk to the row, the far seat first.
   for(const D of this.docks){
-   const t=D.train;if(!t||!D.parked||D.gates!=='open'||D.letUp>0)continue
+   const t=D.train;if(!t||!D.parked||D.gates!=='open'||D.letUp>0||this.testing||this.noLoad(t))continue
    for(let r=0;r<ROWS;r++){
     const l=this.lane(D.i,r);if(D.gatePos[r]<.85)continue
     while(l.length&&!l[0].path?.length){
@@ -230,7 +252,7 @@ export const platformMethods={
    const off=p.off,at=seatPlace(D,k);x.p=null;x.checked=false;if(x.soiled){x.soiled=false;x.dirty=true}
    p.state='leave';p.from=D.i;p.x=at.x+.2;p.z=at.z;p.heading=D.side>0?Math.PI:0;if(p.rode&&(p.id*7919%100)<9)p.shaky=5
    if(off&&guestIssues[p.issue?.kind]?.seat){x.out=true;x.outUntil=this.time+(x.leak?1e9:360)}
-   if(off){this.riderStats.removed++;feed(this,placeName(D)+' · '+seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:placeName(D)})}
+   if(off&&!p.early){this.riderStats.removed++;feed(this,placeName(D)+' · '+seatName(k)+' · guest '+(guestIssues[p.issue?.kind]?.say||'gets off')+' and is walked to the exit.',{who:placeName(D)})}
    go(p,[[p.x,D.side*(station.middle-.3)],...wayOut(D,p.x,sway(p.id,5))]);this.walkers.push(p)
   })
  },
@@ -297,11 +319,24 @@ export const platformMethods={
   this.findTask(c,D,t)
   if(c.task){this.taskStep(c,D,t);return}
   const panel=c.post==='panel',idle=!this.inService(D)&&!t
+  // Trying the E-stops, or the ride put away: nothing else to do here.
+  if(this.estopTest&&panel)return
   if(idle||!t||this.evac||this.shutdown)return void this.home(c)
+  // A train that comes off, or one of a ride that stands for a change, stays
+  // as it is once it is empty; from the rear place it moves up, so the next one
+  // can come in.
+  if(D.parked&&!t.seats.some(x=>x.p)&&t.duty==='off'){if(panel&&D.gates==='open')this.pushPanel(c,D,'gates');else if(panel&&!(D.letUp>0)&&this.canBringUp(D)&&!this.leavingAt(D))this.pushPanel(c,D,'advance');else this.home(c);return}
+  // The ride stands for a while: whoever sits in the station gets off.
+  if(panel&&this.allOff&&D.parked&&!(D.letUp>0)&&!this.stopBlock&&!this.boardingAt(D)){
+   if(D.gates==='open'){this.pushPanel(c,D,'gates');return}
+   const in_=t.seats.filter(x=>x.p?.state==='seated'&&!x.p.off)
+   if(in_.length){for(const x of in_)x.p.off=x.p.early=true;feed(this,placeName(D)+' · the riders get off again while the ride stands.',{who:placeName(D)})}
+   if(t.seats.some(x=>x.p?.off&&x.lock&&x.h>.3)){this.pushPanel(c,D,'park');return}
+  }
   const partner=this.crewOf(D,panel?'gates':'panel')
   // The panel's operator parks the train and works the gates.
   if(panel){
-   if(this.unconfirmed.has(D.id)&&!this.stopBlock&&this.desk.power){this.pushPanel(c,D,'reset');return}
+   if(this.unconfirmed.has(D.id)&&!this.stopBlock&&this.powered){this.pushPanel(c,D,'reset');return}
    if(this.stopBlock)return void this.home(c)
    if(!D.parked){
     if(this.time-D.at<=.8)return
@@ -312,9 +347,14 @@ export const platformMethods={
    }
    if(D.letUp>0)return
    const riders=t.seats.some(x=>x.p?.state==='riding'||x.p?.off)||this.leavingAt(D),dirty=t.seats.some(x=>x.dirty)
+   // Before the ride opens the gates are tried once, with nobody at them.
+   if(!this.opened&&!D.verified&&!D.go&&this.opening?.tried&&this.opening.tried[D.i]!=='done'){
+    if(D.gates==='close'&&!this.opening.tried[D.i]){this.pushPanel(c,D,'gates');return}
+    if(D.gates==='open'){if(D.gatePos.every(g=>g>.9)&&this.time-c.triedAt>1.6)this.pushPanel(c,D,'gates');else if(!(this.time-c.triedAt<9))c.triedAt=this.time;return void this.home(c)}
+   }
    if(!D.verified&&!D.go){
     const free=this.freeSeats(D,t),any=free.some((n,r)=>n&&this.lane(D.i,r).length),coming=this.walkers.some(w=>w.state==='toLane'&&w.dock===D.i&&free[w.lane])
-    const board=!riders&&!dirty&&any&&!this.weatherHold&&!this.closed&&!D.empty
+    const board=!riders&&!dirty&&any&&!this.allOff&&!this.weatherHold&&!this.closed&&!D.empty&&!this.testing&&!this.noLoad(t)
     if(D.gates==='close'&&board&&!t.seats.some(x=>x.checked)){this.pushPanel(c,D,'gates');return}
     if(D.gates==='open'){
      if(!any&&!this.walkers.some(w=>w.state==='board'&&w.dock===D.i&&Math.abs(w.z)>station.gate-.8)&&(!coming||this.time-D.boardAt>7))this.pushPanel(c,D,'gates')
@@ -322,11 +362,13 @@ export const platformMethods={
     }
     const seated=t.seats.some(x=>x.p)
     if(riders||dirty)return void this.home(c)
-    if(!seated&&!D.empty){if(!any&&!coming&&this.sendEmpty(D))D.empty=true;else return void this.home(c)}
+    if(!seated&&!D.empty){if((this.noLoad(t)||!any&&!coming)&&this.sendEmpty(D))D.empty=true;else return void this.home(c)}
    }
   }
   if(!D.parked||D.gates==='open'||!D.gatesShut&&D.gatePos.some(g=>g>.5)||this.boardingAt(D)||D.letUp>0||D.verified&&!panel)return void(c.signal==='clear'||this.home(c))
   if(t.seats.some(x=>x.p?.state==='riding'||x.p?.off)||this.leavingAt(D))return void this.home(c)
+  // A player at the panel says so by starting on the empty seats.
+  if(!t.seats.some(x=>x.p)&&!D.empty&&partner.player&&partner.checked.size&&this.sendEmpty(D))D.empty=true
   if(!t.seats.some(x=>x.p)&&!D.empty)return void this.home(c)
   if(!D.verified){
    const next=seatsOf(D,c.post).filter(k=>!c.checked.has(k)||t.seats[k].h<verify).sort((a,b)=>Math.abs(seatSpot(D,a,c.post).x-c.x)-Math.abs(seatSpot(D,b,c.post).x-c.x))[0]
@@ -336,6 +378,8 @@ export const platformMethods={
    if(panel&&partner.signal==='clear'&&(partner.player||partner.checked.size>=ROWS)&&c.signal==='clear'&&this.time-c.signalAt>.7&&t.seats.every(proven))this.pushPanel(c,D,'verify')
    return
   }
+  // While a train is changed the next one waits.
+  if(panel&&!D.go&&this.holdTrains)return void this.home(c)
   if(panel&&!D.go){
    // Together with the other train of the side; alone with three trains on one
    // station, or when nobody sits in the other one.
@@ -345,7 +389,7 @@ export const platformMethods={
  },
  // An empty train goes only when another one needs its place, when the other of
  // its side waits for it, or as a test.
- sendEmpty(D){return this.testCycles>0||this.fleet.some(o=>o.phase==='held'&&o.side===D.side&&this.time-o.heldAt>4)||this.docks.some(q=>q.side===D.side&&q!==D&&q.go==='pair')},
+ sendEmpty(D){return this.testCycles>0||this.noLoad(D.train)||this.fleet.some(o=>o.phase==='held'&&o.side===D.side&&this.time-o.heldAt>4)||this.docks.some(q=>q.side===D.side&&q!==D&&q.go==='pair')},
  freeSeats(D,t){return Array.from({length:ROWS},(_,r)=>[0,1].filter(i=>{const x=t.seats[r*SEATS+i];return !x.p&&!x.out&&!x.dirty&&x.h<.3&&!this.walkers.some(w=>w.state==='board'&&w.dock===D.i&&w.lane===r&&w.seat===i)}).length)},
  reach(c,D,k){
   const q=seatSpot(D,k,c.post),face=(c.post==='panel')===(D.side>0)?0:Math.PI
@@ -405,14 +449,27 @@ export const platformMethods={
   ai.wait=.45+this.random()*.45
   if(this.crews.some(c=>c.signal==='stop')&&!this.estopIn&&this.trains.some(t=>['home','out','advance'].includes(t.phase))){this.press('estop');ai.estopAt=this.time;return}
   if(d.estop){ai.estopAt??=this.time;if(this.time-ai.estopAt>9&&!this.activeFaults.some(f=>f.needsTech||f.cause()))this.press('estop');return}
-  if(this.estopIn||!d.power)return
-  if(this.latched||this.alarms.length){
+  if(!this.powered){if(!d.estop)this.darkAI();return}
+  if(this.estopIn){if(this.estopTest)this.openingAI();return}
+  // Maintenance has asked for the ride to stand: the trains that are out are
+  // launched and come home first.
+  const hold=this.wantStop&&this.run
+  if(hold&&!this.stopping&&(this.courseClear||this.time-this.stopAt>150||this.standing.length)){this.press('rideStop');ai.wait=1;return}
+  if(this.latched||this.alarms.length||this.mended){
    // Reads what came up first; a fault that is over needs the key.
    if(!ai.reading){ai.reading=true;ai.wait=2+this.random()*1.6;return}
-   if(!this.activeFaults.some(f=>f.needsTech||f.cause())){if(this.latched||this.activeFaults.length)this.turn('power','reset');else this.press('launchReset');ai.reading=false;ai.wait=1.2}
+   // With riders in the station the panel is re-armed even so: their bars come
+   // up, and they get off before anybody locks the ride out.
+   // One that is only noted does not hold anything up.
+   if(!this.standing.some(f=>f.needsTech||f.cause())||this.latched&&this.allOff&&this.toLetOff){if(this.latched||this.standing.length||this.mended)this.turn('power','reset');else this.press('launchReset');ai.reading=false;ai.wait=1.2}
    return
   }
   ai.reading=false
+  // While anybody is out there, or a gate to the track stands open, nothing is
+  // started.
+  if(!this.run&&(this.wantStop||this.techOut||this.wrench&&this.gateOpen))return
+  if(!hold&&(this.openingAI()||this.closingAI()||this.changeAI()))return
+  if(d.manual&&d.mode==='man'||d.mode!=='auto'){if(!d.keys.mode)this.putKey('mode');else this.turn('mode','auto');ai.wait=1;return}
   if(!this.run){if(!this.startBlock&&!(this.closing&&this.closed))this.press('rideStart');ai.wait=1;return}
   if(this.stopping)return
   const b=[...this.unconfirmed].find(b=>!/^[LR]\d/.test(b)||this.time-(ai.estopAt??0)>16)??(this.trains.some(t=>t.phase==='settle'&&!t.settled)?'launch':null)

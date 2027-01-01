@@ -18,6 +18,8 @@ export function toolSound(e,v,{burst,tone,hit}){
   brush:()=>{for(let i=0;i<4;i++)b(3400,.7,.13,.17,i*.17,{attack:.05})},spray:()=>b(6200,.5,.75,.2,0,{attack:.02}),grease:()=>{for(const at of [0,.45]){b(700,1,.1,.2,at,{attack:.03});b(2100,4,.02,.24,at+.2)}},
   air:()=>{b(4200,.5,.8,.36,0,{attack:.03});b(1900,.6,.7,.14)},paint:()=>b(2600,.7,.3,.08,0,{attack:.1}),pump:()=>{for(const at of [0,.45]){b(520,.8,.24,.26,at,{attack:.08});b(1500,2,.03,.17,at+.27)}},dry:()=>{for(let i=0;i<3;i++)b(1500,.5,.16,.11,i*.24,{attack:.06})},
   grind:()=>{b(4700,1,.85,.32,0,{attack:.05});t(310,.8,.09,0,'sawtooth')},bar:()=>{for(let i=0;i<9;i++)hit('click'+Math.floor(r()*3),.5*v,null,1,i*.075);hit('barHome',.45*v,null,1,.72);b(620,1.6,.05,.24,.95)},
+  // An arc: the transformer's hum under a crackle that never repeats.
+  weld:()=>{t(120,.85,.1,0,'sawtooth');for(let i=0;i<26;i++)b(3000+3800*r(),1.1,.02+.03*r(),.2+.16*r(),i*.033+.02*r())},
   // A good wheel hums down for as long as it turns; a bad one grinds and stops.
   spin:()=>{if(more==='bad'){for(let i=0;i<16;i++)b(480+700*r(),1.6,.07,.34*(1-i/18),i*.1+.03*r());t(94,1.3,.12,0,'sawtooth')}else{b(1500,.7,2.6,.11,0,{attack:.1});for(let i=0;i<10;i++)b(2300,3,.02,.05,i*.16*(1+i*.06))}}
  }

@@ -15,6 +15,7 @@ import {prep,cy,bx,extrude} from '../../engine/along.js'
 import {indoors} from '../../engine/shade.js'
 import {worldMapped} from '../../engine/look.js'
 import {grain} from '../eltoro/wood.js'
+import {ends} from './outside.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI,{front,rear,middle,inner,deck,roof,bridge}=station
 // The underside of the roof at a distance from the middle line.
@@ -52,7 +53,8 @@ export function buildStation(world,st,S){
   B(root,concrete,0,-.2,k*LANE,front-rear,.12,1.9)
  }
  for(const x of [rear,front-.2])box(blockM,x,x+.2,-.4,P-.26,-middle+.2,middle-.2)
- railing(root,[[rear+.05,P,-middle+.1],[rear+.05,P,middle-.1]],{mat:tanM,post:1.8,pickets:.14});railing(root,[[front-.05,P,-middle+.1],[front-.05,P,middle-.1]],{mat:tanM,post:1.8,pickets:.14})
+ // Across its ends, with a gate for the crew at either side (gateworks.js).
+ for(const x of [rear+.05,front-.05]){const g=ends.front.gateZ,h=.36;for(const [a,b] of [[-middle+.1,-g-h],[-g+h,g-h],[g+h,middle-.1]])if(b-a>.1)railing(root,[[x,P,a],[x,P,b]],{mat:tanM,post:1.8,pickets:.14})}
  // ---- The silver fences along the middle platform, open where riders leave.
  for(const k of sides){const {z,gaps,w}=station.fence,e=[...gaps].sort((a,b)=>a-b);let x=rear+.05;for(const g of [...e,99]){const q=Math.min(g-w/2,front-.05);if(q-x>.2)railing(root,[[x,P,k*z],[q,P,k*z]],{mat:galv,post:1.45,pickets:.12,r:.05,pr:.02});x=g+w/2}}
  // ---- Gates: a lane to every row, two leaves that swing toward the train.

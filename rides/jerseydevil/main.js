@@ -577,11 +577,11 @@ function nearest(){
 let walkNote=0
 // With the hands at work the eyes stay on what they are at, and on the next one
 // on the way there.
-let lifted=0
+let lifted=0,gateAt=null
 function handLead(dt){
  // A lock done: the eyes come up again, to the way through.
- if(sim.unlocking)lifted=performance.now()+900
- else if(lifted&&!drag&&v.mode===own()&&sim.wrench){if(performance.now()<lifted)v.lead(v.heading,-.1,1-Math.exp(-dt*6));else lifted=0;return}
+ if(sim.unlocking){lifted=performance.now()+900;gateAt=sim.unlocking.id}
+ else if(lifted&&!drag&&v.mode===own()&&sim.wrench){if(performance.now()<lifted)v.lead(sim.wayThrough(gateAt,body())??v.heading,-.1,1-Math.exp(-dt*6));else lifted=0;return}
  if(!sim.wrench||!(sim.gripping||sim.turning)||v.mode!==own()||drag)return
  const g=sim.gauge,o=body(),p=g?.kind==='check'?g.p:g?.d&&pointById[g.d.p],i=g?.item??(g?.d?p?.items.find(i=>i.id===g.d.item):null);if(!i&&!sim.unlocking)return
  const q=i?placeOf(sim,p,i):g.g.lockAt,d=Math.hypot(q.x-o.x,q.z-o.z);if(d<.05)return

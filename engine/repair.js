@@ -26,7 +26,7 @@ const hash=t=>{let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))%100003;return h
 export const point=(id,zone,name,items,o={})=>({id,zone,name,items,...o})
 export const I=(id,label,type,tool,good,spec,o={})=>({id,label,type,tool,good,spec,t:1.3,...o})
 // Spare parts by their bin, nine to a shelf.
-export function storesOf(parts){const ids=Object.keys(parts);return {parts,partIds:ids,binOf:id=>{const i=ids.indexOf(id);return 'ABCDEFG'[Math.floor(i/9)]+(i%9+1)}}}
+export function storesOf(parts){const ids=Object.keys(parts);return {parts,partIds:ids,binOf:id=>{const i=ids.indexOf(id);return 'ABCDEFGHJK'[Math.floor(i/9)]+(i%9+1)}}}
 // ---- Steps. hold: the hands do it as long as the key is held. tune: turned
 // until the gauge is inside goal. torque: n fasteners, each let go of inside
 // goal. pick: measured one after another until the bad one is found. part: from

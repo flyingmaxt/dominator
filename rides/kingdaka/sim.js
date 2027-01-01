@@ -27,6 +27,14 @@ import {installLaunch,launchMethods} from './launch.js'
 import {panelMethods,installPanel} from './controls.js'
 import {faultMethods} from './faults.js'
 import {installDuty,dutyMethods} from './duty.js'
+import {installLockout,lockMethods} from './lockout.js'
+import {installPower,powerMethods,cabinetMethods} from './power.js'
+import {ioMethods} from './io.js'
+import {installTrains,trainMethods} from './trains.js'
+import {installDay,dayMethods} from './openclose.js'
+import {installUpkeep,upkeepMethods} from './upkeep.js'
+import {installGates,gateMethods} from './gates.js'
+import {newPlant} from './service.js'
 export {station}
 export const windLimit=33                // mph, launches held above (estimate)
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -50,9 +58,12 @@ export class KingdaKa{
   for(const t of this.trains)for(const x of t.seats)Object.assign(x,{h:emptyStop,past:true,sensed:true,buckled:true,belt:1})
   // The two track switches: at 1 the right station, at -1 the left; lock pins in.
   this.switches={rear:{at:1,to:1,lock:1},front:{at:1,to:1,lock:1}}
-  this.opened=true;this.closed=false;this.shutdown=false
-  installLaunch(this);installPlatform(this);installDuty(this)
+  this.closed=false;this.plant=newPlant()
+  installDay(this);installLockout(this);installPower(this);installTrains(this,trains)
+  installLaunch(this);installPlatform(this);installDuty(this);installUpkeep(this);installGates(this)
   if(trains<4)this.threeTrains()
+  // Fewer still: what does not run lies in storage.
+  for(const t of this.trains)if(t.duty==='off'&&t.phase!=='storage')this.toStorage(t)
   this.handover(role)
  }
  random(){let x=this.seedValue=(Math.imul(this.seedValue,1664525)+1013904223)>>>0;return x/4294967296}
@@ -62,7 +73,7 @@ export class KingdaKa{
  threeTrains(){
   const [a,b,c,d]=this.trains
   Object.assign(this.desk,{fleet:'three',left:false})
-  Object.assign(d,{phase:'storage',lane:0,slot:0,dock:null,s:sAt(storage.at[0]),side:1})
+  Object.assign(d,{phase:'storage',lane:0,slot:0,dock:null,s:sAt(storage.at[0]),off:storage.z[0],side:1,duty:'off'})
   Object.assign(c,{phase:'held',dock:null,s:marks.brake,side:1});a.side=b.side=1
   for(const D of this.docks)D.train=this.trains.find(t=>t.phase==='dock'&&t.dock===D.i)??null
  }
@@ -78,6 +89,8 @@ export class KingdaKa{
  trainIn(id){const b=blockOf[id];return this.fleet.find(t=>inBlock(t.s,t.side,b))||null}
  get activeFaults(){return this.faults.filter(f=>f.active)}
  get standing(){return this.activeFaults.filter(f=>!f.note)}
+ // Put right, waiting for the reset.
+ get mended(){return this.activeFaults.some(f=>!f.needsTech&&!f.cause())}
  get stationTrain(){return this.docks[this.crews[Math.max(0,this.playerCrew)].dock].train}
  // Sides whose IN SERVICE key is on.
  get service(){return [...this.desk.right?[1]:[],...this.desk.left?[-1]:[]]}
@@ -86,7 +99,9 @@ export class KingdaKa{
  get estopWhere(){return this.desk.estop?'LAUNCH PANEL':this.docks.find(d=>d.estop)?.name??'LOCKOUT'}
  get stopBlock(){return this.estopIn||this.latched?'E-STOP':null}
  // The drives move something: power, no E-stop, RIDE START given.
- get live(){return this.desk.power&&this.run&&!this.latched&&!this.estopIn}
+ get live(){return this.powered&&this.run&&!this.latched&&!this.estopIn}
+ // The key is ON and the control system behind it runs.
+ get powered(){return this.desk.power&&!this.dark}
  // Automatic mode runs the ride: trains leave, come home and are launched.
  get auto(){return this.live&&this.autoRun&&!this.stopping}
  get postFree(){return !this.estopIn&&!this.latched&&!this.docks.some(d=>d.go)&&!this.trains.some(t=>moving.has(t.phase))&&!this.shutdown}
@@ -106,7 +121,7 @@ export class KingdaKa{
  }
  switchStep(dt){
   for(const [id,q] of Object.entries(this.switches)){
-   if(!this.live||this.fault(id+'Switch'))continue
+   if(!this.live||this.supply.ready.switches<1||this.fault(id+'Switch'))continue
    const off=q.to-q.at
    if(Math.abs(off)>.001){
     if(q.lock>0){q.lock=Math.max(0,q.lock-dt/.9);continue}
@@ -114,6 +129,9 @@ export class KingdaKa{
     if(Math.abs(q.to-q.at)<=.001){q.at=q.to;this.event('switchStop')}
    }else if(q.lock<1){q.lock=Math.min(1,q.lock+dt/.9);if(q.lock===1){this.event('switchLock');this.record((id==='front'?'FRONT':'REAR')+' TRACK SWITCH · '+(q.to>0?'RIGHT':'LEFT')+' STATION, LOCKED')}}
   }
+  // One that waits in the brakes while its side is taken goes to the other one
+  // when nobody is there.
+  const w=this.auto&&this.service.length>1&&this.nextHome;if(w?.phase==='held'&&!this.placeFor(w)&&this.time-w.heldAt>6&&!this.docks.some(D=>D.side===-w.side&&D.train)&&!this.away.some(t=>t!==w&&t.side===-w.side&&t.phase!=='ready'&&t.phase!=='out'))w.side=-w.side
   // The rear one follows by itself: to the side of the next train to come home.
   if(this.auto){const t=this.nextHome;if(t&&this.switches.rear.to!==t.side)this.moveSwitch('rear',t.side)}
  }
@@ -132,6 +150,7 @@ export class KingdaKa{
   const t=D.train;if(!t)return 'NO TRAIN'
   if(!this.auto)return this.stopBlock||'NOT IN AUTOMATIC MODE'
   if(D.n===2&&(this.docks[dockAt(D.side,1).i].train||this.occupied(dockAt(D.side,1).id)))return 'TRAIN IN FRONT'
+  if(!this.tableHome||this.fault('transfer')||this.trains.some(o=>o.phase==='shunt'))return 'TRANSFER TRACK'
   if(this.switchAt('front')!==D.side)return 'FRONT TRACK SWITCH'
   if(this.occupied('transfer')||this.fleet.some(o=>o.phase==='out'))return 'TRANSFER OCCUPIED'
   if(!D.gatesShut)return 'ENTRANCE GATES'
@@ -172,9 +191,10 @@ export class KingdaKa{
   t.phase='advance';t.to=f.i;t.dock=null;D.train=null;D.go=null;D.verified=D.parked=false
   this.record(D.name+' · ADVANCE');this.event('advance');return null
  }
- refuse(text){this.denied++;this.record(text);this.event('deny');return false}
- record(text,alarm=false){record(this,text,alarm)}
- alarm(text){if(!this.alarms.includes(text))this.alarms.push(text);this.record(text,true);this.event('alarm')}
+ // Nothing answers, writes or beeps while the control system has no power.
+ refuse(text){this.denied++;if(this.dark){this.tell('Nothing happens: the panel is dark.');return false}this.record(text);this.event('deny');return false}
+ record(text,alarm=false){if(!this.dark)record(this,text,alarm)}
+ alarm(text){if(this.dark)return;if(!this.alarms.includes(text))this.alarms.push(text);this.record(text,true);this.event('alarm')}
  // Everything stops where it is: tires, winch and switches; nothing on the
  // tower can stop a train, it runs on into the brakes.
  halt(text,latch){
@@ -194,7 +214,7 @@ export class KingdaKa{
  tick(dt){
   this.time+=dt;this.stepDt=dt
   this.updateDay?.()
-  this.faultStep(dt);this.panelStep(dt)
+  this.supplyStep(dt);this.faultStep(dt);this.panelStep(dt);this.fieldStep(dt)
   this.switchStep(dt);this.launchStep(dt)
   if(this.auto)this.sendTrains()
   for(const t of this.trains)this.trainStep(t,dt)
@@ -204,7 +224,8 @@ export class KingdaKa{
    const st=this.stopping,go=this.trains.some(t=>Math.abs(t.v)>.01||t.phase==='seq')||['front','rear'].some(k=>this.switches[k].at!==this.switches[k].to)
    st.quiet=go?0:(st.quiet??0)+dt;if(st.quiet>6||!this.trains.some(t=>moving.has(t.phase)))this.stopped()
   }
-  this.platformStep(dt);this.logStep();this.operatorStep(dt)
+  this.platformStep(dt);this.lockStep(dt);this.trainWatch();this.hoistStep(dt);this.upkeepStep(dt);this.gatesStep(dt)
+  this.logStep();this.operatorStep(dt);this.estopTestStep(dt);this.openingStep();this.closingStep()
  }
  stopped(){this.run=this.autoRun=false;this.record('RIDE STOPPED · '+this.stopping.text);this.stopping=null}
  trainStep(t,dt){
@@ -250,6 +271,7 @@ export class KingdaKa{
    case 'settle':this.settle(t,dt);break
    case 'stopped':toward(0,3);break
    case 'seq':case 'run':return                      // launch.js moves it
+   case 'shunt':case 'storage':return                // trains.js
    default:t.v=0
   }
   t.s+=t.v*dt;if(t.s>=L)t.s-=L
@@ -258,7 +280,7 @@ export class KingdaKa{
  // steep as it stands, its wheels, the air, and the magnets a car is over.
  pullOn(t,magnet){
   const way=Math.sign(t.v)||(slope(t.s)>0?-1:1),wind=this.sharedWind??8
-  return -g*slope(t.s)-way*(drag.roll*pressOn(t.s,t.v)+drag.air*(1+Math.max(0,wind-8)*.004)*t.v*t.v+carS(t.s).reduce((a,c)=>a+magnet(c),0)/CARS)
+  return -g*slope(t.s)-way*(.04*this.wheelDrag(t)+drag.roll*pressOn(t.s,t.v)+drag.air*(1+Math.max(0,wind-8)*.004)*t.v*t.v+carS(t.s).reduce((a,c)=>a+magnet(c),0)/CARS)
  }
  // On its own over the tower, or back down again.
  fly(t,dt){
@@ -276,9 +298,9 @@ export class KingdaKa{
  arrived(t,D,moved=false){
   t.phase='dock';t.v=0;t.dock=D.i;t.side=D.side;t.to=null;D.train=t;D.parked=D.verified=false;D.go=null;D.at=this.time
   this.record(D.name+' · TRAIN IN POSITION');this.event('arrive')
-  if(t.launched){t.launched=false;this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n)}
+  if(t.launched){t.launched=false;this.cycles++;const n=t.seats.filter(x=>x.p).length;this.riders+=n;this.tally(n);this.upkeepLap(t)}
   if(moved&&t.keep)Object.assign(D,t.keep)
   t.keep=null;this.arrivedPlatform(t,D,moved)
  }
 }
-for(const m of [panelMethods,launchMethods,platformMethods,guestMethods,faultMethods,dutyMethods])Object.defineProperties(KingdaKa.prototype,Object.getOwnPropertyDescriptors(m))
+for(const m of [panelMethods,launchMethods,platformMethods,guestMethods,faultMethods,dutyMethods,lockMethods,cabinetMethods,powerMethods,trainMethods,dayMethods,gateMethods,upkeepMethods,ioMethods])Object.defineProperties(KingdaKa.prototype,Object.getOwnPropertyDescriptors(m))

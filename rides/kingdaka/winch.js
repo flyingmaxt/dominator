@@ -5,19 +5,20 @@
 // has, where drum, accumulators and door stand in the hall: estimates.
 import * as T from 'three'
 import {ground} from './course.js'
+import {floorY} from './towerplan.js'
 import {launch} from './track.js'
 import {winchHall} from './scene.js'
 import {V} from '../../engine/stage.js'
+import {hall as plan} from './outside.js'
 import {prep,bx,cy} from '../../engine/along.js'
 import {pipe} from '../../engine/shapes.js'
 
 const pi=Math.PI,{sin,cos}=Math
 export const drum={x:303,z:-1.2,r:1.05,half:1.35,up:2.35}
 const {x0,x1,z0,z1,eave,ridge}=winchHall,xm=(x0+x1)/2,zm=(z0+z1)/2
-// Its slab lies over the highest ground inside the outline.
 // Where its lamps' light comes from (the view has the lights).
 export const lightsAt=[[xm,5.6,5.5],[xm,5.6,-6]],within=(p,m=0)=>p.x>x0-m&&p.x<x1+m&&p.z>z0-m&&p.z<z1+m&&p.y<ridge+1
-export const floorY=Math.max(...[x0,xm,x1].flatMap(x=>[z0,z0/2,0,z1/2,z1].map(z=>ground(x,z))))+.1
+export {floorY}
 // Where the ropes leave the hall toward the launch track.
 export const cableOut=[1,-1].map(e=>[x0-.1,floorY+1.2+e*.22,drum.z*.4])
 export function winch(world,st,S){
@@ -28,19 +29,27 @@ export function winch(world,st,S){
  const ribs=(a,b)=>canvasTex(128,128,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);for(let i=0;i<4;i++){g.fillStyle=b;g.fillRect(i*32,0,4,h);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(i*32+4,0,3,h)}},true)
  const wrap=(t,a,b)=>{const q=t.clone();q.repeat.set(a,b);q.needsUpdate=true;return q}
  const wallT=ribs('#b8a57f','#8d7c5c'),roofT=ribs('#2f6b4c','#1f4a34'),softT=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#e6e6e0';g.fillRect(0,0,w,h);g.strokeStyle='#cfcfc6';g.lineWidth=1.5;for(let i=0;i<4;i++){g.beginPath();g.moveTo(0,i*32);g.lineTo(w,i*32+9);g.stroke()}},true)
- const wall=(w,h,x,y,z,turn,opening)=>{
-  const make=(map,color,off,flip)=>{const m=new T.MeshStandardMaterial({map:wrap(map,w/2.4,h/2.4),color,roughness:.7,metalness:.05}),g=new T.Group();g.position.set(x,y,z);g.rotation.y=turn;hall.add(g);const parts=opening?[[-w/2,opening[0]-opening[1]/2,0,h],[opening[0]+opening[1]/2,w/2,0,h],[opening[0]-opening[1]/2,opening[0]+opening[1]/2,opening[2],h]]:[[-w/2,w/2,0,h]]
+ // openings: [middle, width, height], from left to right.
+ const wall=(w,h,x,y,z,turn,...openings)=>{
+  const make=(map,color,off,flip)=>{const m=new T.MeshStandardMaterial({map:wrap(map,w/2.4,h/2.4),color,roughness:.7,metalness:.05}),g=new T.Group();g.position.set(x,y,z);g.rotation.y=turn;hall.add(g);const parts=[];let from=-w/2;for(const [m,l,top] of openings){parts.push([from,m-l/2,0,h],[m-l/2,m+l/2,top,h]);from=m+l/2}parts.push([from,w/2,0,h])
    for(const [a,b,c,d] of parts){const p=new T.PlaneGeometry(b-a,d-c),uv=p.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(a+w/2+uv.getX(i)*(b-a))/w,(c+uv.getY(i)*(d-c))/h);if(flip)p.rotateY(pi);const o=new T.Mesh(p,m);o.position.set((a+b)/2,(c+d)/2,off);o.castShadow=!flip;o.receiveShadow=true;g.add(o)}}
   make(wallT,0xffffff,.09,false);make(softT,0xffffff,-.09,true)
  }
  const H=eave-.12,W=x1-x0,D=z1-z0
- wall(D,H,x0,F,zm,-pi/2,[4.2,3.6,3.9]);wall(D,H,x1,F,zm,pi/2);wall(W,H,xm,F,z0,pi);wall(W,H,xm,F,z1,0,[2.6,3.6,3.9])
+ wall(D,H,x0,F,zm,-pi/2,[4.2,3.6,3.9],[plan.door.z-zm,plan.door.w,plan.door.h]);wall(D,H,x1,F,zm,pi/2);wall(W,H,xm,F,z0,pi);wall(W,H,xm,F,z1,0,[2.6,3.6,3.9])
  for(const e of [-1,1]){const l=Math.hypot(W/2+.3,ridge-eave),a=Math.atan2(ridge-eave,W/2+.3),o=new T.Mesh(new T.BoxGeometry(l,.08,D+.6),[M(0x2c6146,.5,.2),M(0x2c6146,.5,.2),new T.MeshStandardMaterial({map:wrap(roofT,D/2.4,1),roughness:.5,metalness:.2}),white,M(0x2c6146,.5,.2),M(0x2c6146,.5,.2)]);o.position.set(xm+e*(W/4+.15),F+H+(ridge-eave)/2+.02,zm);o.rotation.z=-e*a;o.castShadow=o.receiveShadow=true;hall.add(o)}
  for(const z of [z0,z1]){const s=new T.Shape([[-W/2,0],[W/2,0],[0,ridge-eave]].map(p=>new T.Vector2(...p))),o=new T.Mesh(new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false}),M(0xb8a57f,.7,.05));o.position.set(xm,F+H,z-.06);hall.add(o)}
  // Frames and purlins, lamps, the roll-up doors standing open.
  for(let i=0;i<=5;i++){const z=z0+.35+i*(D-.7)/5;for(const x of [x0+.3,x1-.3])B(hall,steelG,x,F+H/2,z,.3,H,.18);for(const e of [-1,1])beam(hall,steelG,[xm+e*(W/2-.3),F+H-.22,z],[xm,F+ridge-.45,z],.18,.34)}
  for(let i=1;i<6;i++)for(const e of [-1,1])beam(hall,steelG,[xm+e*i*W/12,F+H-.02+(ridge-eave)*(1-i/6),z0+.2],[xm+e*i*W/12,F+H-.02+(ridge-eave)*(1-i/6),z1-.2],.08,.12)
  for(const y of [2.4,4.6]){for(const x of [x0+.18,x1-.18])beam(hall,steelG,[x,F+y,z0+.2],[x,F+y,z1-.2],.08,.14)}
+ // Wire mesh on frames behind both open doors: the air gets in, nobody else.
+ // A step of concrete in front of the door for people.
+ {
+  const wire=st.link('#9aa0a2','#3a3e40'),top=3.9,w=3.6;for(const [x,z,t] of [[x0+.16,zm+4.2,pi/2],[xm+2.6,z1-.16,0]]){const g=new T.Group();g.position.set(x,F,z);g.rotation.y=t;hall.add(g);const p=new T.PlaneGeometry(w,top),uv=p.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/.3,uv.getY(i)*top/.3);const o=new T.Mesh(p,wire);o.position.set(0,top/2,0);o.userData.keep=true;g.add(o)
+   for(let i=0;i<=3;i++)B(g,steelG,(i/3-.5)*w,top/2,.03,.05,top,.05);for(const y of [.05,top/2,top-.03])B(g,steelG,0,y,.03,w,.05,.05)}
+  B(hall,M(0xb4b0a6,.9,0),x0-.27,F-.35,plan.door.z,.36,.4,1.3);B(hall,M(0xb4b0a6,.9,0),x0-.02,F-.2,plan.door.z,.3,.4,1.1)
+ }
  const glow=new T.MeshStandardMaterial({color:0xfff3d6,emissive:0xffe2ac,emissiveIntensity:1.6})
  for(const x of [xm-3,xm+3])for(const z of [-8.5,-1,6.5]){const o=new T.Mesh(new T.CylinderGeometry(.09,.24,.3,16,1,true),M(0xbfc4c6,.4,.6));o.position.set(x,F+6.35,z);hall.add(o);const b=new T.Mesh(new T.SphereGeometry(.12,14,10),glow);b.position.set(x,F+6.28,z);b.userData.keep=true;hall.add(b);beam(hall,dark,[x,F+6.5,z],[x,F+7.4,z],.02,.02)}
  for(const [x,z,t] of [[x0-.02,zm+4.2,0],[xm+2.6,z1+.02,pi/2]]){const g=new T.Group();g.position.set(x,F,z);g.rotation.y=t;hall.add(g);const o=new T.Mesh(cy(.26,3.7,'z',.3,4.15,0,20),M(0x9aa0a2,.45,.5));g.add(o);for(const e of [-1,1])B(g,yellow,-.45,.5,e*2.05,.12,1,.12)}

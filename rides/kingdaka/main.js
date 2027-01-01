@@ -1,7 +1,9 @@
 // Ka's app shell: shift selection, the launch panel upstairs (in the booth in
 // 3D and in the side panel), the station panel and the checks of the attendant
-// on right station 1, the camera views, the status line and the render loop.
-// What the hints say and which key does what: status.js.
+// on right station 1, maintenance on foot with its card and sheet, the camera
+// views, the status line and the render loop. What the hints say and which key
+// does what: status.js. Menus, lists and the report: job.js. The player's own
+// steps to cabinets, locks and jobs: onsite.js.
 import '../index.js'
 import {clock} from '../../engine/park.js'
 import {careerScreens} from '../../engine/careerui.js'
@@ -10,40 +12,52 @@ import {kingdaka} from './ride.js'
 import {newShift} from './shift.js'
 import {view,views,viewNames} from './view.js'
 import {controlOf,held as isHeld} from './controls.js'
-import {statusOf,deskKeys,deskHold,deskTurn,keyOf,boxKeys,boxNames,nextReset,place,trainText} from './status.js'
+import {statusOf,upkeepLine,deskKeys,deskHold,deskTurn,keyOf,boxKeys,boxNames,nextReset,place,trainText} from './status.js'
 import {seatName,panelButtons} from './platform.js'
 import {seatsOf,seatSpot,crewSpots,station} from './layout.js'
 import {guestIssues} from './guests.js'
 import {carS,SEATCOUNT,P,docks,frame as trackAt,mph} from './track.js'
 import {soundscape} from './sound.js'
 import {drum,floorY} from './winch.js'
-import {step as walkStep} from './walk.js'
+import {step as walkStep} from './roam.js'
+import {savePlant,savedPlant} from './service.js'
+import {workCard} from '../../engine/fixcard.js'
+import * as sheetData from './defects.js'
+import {gateById} from './fences.js'
+import {room,hoist} from './outside.js'
+import {points as lockPoints} from './lockout.js'
+import {jobPanel} from './job.js'
+import {onSite} from './onsite.js'
 
 const id=k=>document.getElementById(k),pi=Math.PI
 const canvas=id('scene'),v=view(canvas),roles=id('roles')
 let sim=newShift({role:'staff',hour:12,crowd:1}),role='staff',paused=false,speed=1,started=false
 const ui={pressed:new Set()}
-const sound=soundscape({x:drum.x,y:floorY+1.6,z:drum.z})
+const sound=soundscape({x:drum.x,y:floorY+1.6,z:drum.z},{room:{x:(room.x0+room.x1)/2,y:room.floor+1.3,z:(room.z0+room.z1)/2},hoist,locks:lockPoints})
 const debug=new URLSearchParams(location.search).has('debug')
-const jobName={operator:'Launch operator',attendant:'Station panel · right 1',staff:'Watching the crew'}
+const jobName={operator:'Launch operator',attendant:'Station panel · right 1',staff:'Watching the crew',maintenance:'Maintenance',both:'Operator and maintenance'}
 let pending=null   // the attendant's walk-then-act request
 let reported=false // the report of a finished day has been shown
+let torch=false    // maintenance's flashlight
 
 // ---- Shift selection.
 function startShift(job,over={}){
  releaseInputs()
- const pick=k=>id(k).value
+ const pick=k=>id(k).value,both=job==='both',keep=!!over.career||pick('keepPlant')==='yes';if(both)job='operator'
  if(careerMode?.active&&!over.career)careerMode.leave()
+ savePlant(sim,true)
  role=job;started=true;paused=false;id('overlay').hidden=true;id('pause').textContent='Pause'
- sim=newShift({role:job,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),trains:over.career?4:Number(pick('fleet')),
+ sim=newShift({role:both?'both':job,plant:keep?savedPlant():null,hour:over.startHour??Number(pick('startHour')),crowd:over.crowd??Number(pick('crowd')),trains:over.career?4:Number(pick('fleet')),
   weather:over.weather??pick('weather'),faultRate:Number(over.risk??pick('risk')),issueRate:Number(over.issues??pick('issues')),day:over.day||{},
   seed:pick('seed')===''?Math.random()*4294967296>>>0:Number(pick('seed'))>>>0})
+ sim.keepPlant=keep
  afterRole();roles.close();sound.start()
 }
 function afterRole(){
- pending=null;reported=false;expandDesk(false);closeMenu()
- v.setMode(role==='operator'?'booth':role==='staff'?'station':'platform');syncViews()
- id('job').textContent=jobName[role];configureRole()
+ pending=null;reported=false;expandDesk(false);job.close();site.stop()
+ torch=!!sim.wrench&&!!sim.opening?.full;card.reset();if(id('sheet').open)id('sheet').close()
+ v.setMode(role==='staff'?'station':site.own());if(role==='maintenance')v.turnTo(sim.fitter.heading??0,-.12);syncViews()
+ id('job').textContent=jobName[sim.hands?'both':role];configureRole()
 }
 for(const b of roles.querySelectorAll('[data-job]'))b.onclick=()=>startShift(b.dataset.job)
 roles.oncancel=e=>{if(!started)e.preventDefault()}
@@ -71,8 +85,16 @@ id('moving').onchange=e=>{v.moving=e.target.checked;try{localStorage.setItem('do
 
 // ---- Views.
 for(const m of views){const b=document.createElement('button');b.textContent=viewNames[m];b.dataset.mode=m;b.onclick=()=>showView(m);id('views').append(b)}
-function showView(m){if(role==='operator'&&m==='booth')return goDesk();v.setMode(m);syncViews()}
-function syncViews(){id('tip').hidden=true;for(const b of id('views').children)b.setAttribute('aria-pressed',b.dataset.mode===v.mode)}
+// The booth view is the operator's own eyes: choosing it puts them back at the
+// panel. Down at the cabinets maintenance is on foot, and the operator too once
+// the ride stands.
+function showView(m){
+ if(role==='operator'&&m==='booth')return goDesk()
+ if(m==='power'){if(sim.wrench&&!(site.below()&&v.mode===site.own()))return site.travel('room');site.toCabinets()}
+ v.setMode(m);syncViews()
+}
+const shownViews=()=>views.filter(m=>m!=='mech'||role==='maintenance')
+function syncViews(){id('tip').hidden=true;for(const b of id('views').children){b.setAttribute('aria-pressed',b.dataset.mode===v.mode);b.hidden=!shownViews().includes(b.dataset.mode)}}
 
 // ---- Pointer: the launch panel in the booth view, seats and the station
 // panel on the platform.
@@ -84,8 +106,9 @@ const atDesk=()=>role!=='operator'||sim.atPanel
 function touch(x,y){
  if(role==='operator'&&atDesk()){
   const c=v.pick(x,y);if(c){down(c);drag={control:c};return true}
-  const q=v.pickThing(x,y);if(q){openMenu(q.kind==='mic'?'pa':'phone');return true}
+  const q=v.pickThing(x,y);if(q){job.open(q.kind==='mic'?'pa':'phone');return true}
  }
+ if(site.touch(x,y))return true
  const hit=role==='attendant'?v.pickPlatform(sim,x,y):null
  if(hit){request(hit);return true}
  return false
@@ -95,7 +118,7 @@ function under(x,y){
   const c=v.pick(x,y);if(c)return controlName(c)
   const q=v.pickThing(x,y);if(q)return q.kind==='mic'?'Microphone (P)':'Phone (Y)'
  }
- const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;return hit?hitName(hit):''
+ const hit=role==='attendant'?v.pickPlatform(sim,x,y):null;return hit?hitName(hit):site.under(x,y)
 }
 canvas.addEventListener('pointerdown',e=>{
  canvas.setPointerCapture(e.pointerId)
@@ -103,7 +126,7 @@ canvas.addEventListener('pointerdown',e=>{
  drag={x:e.clientX,y:e.clientY}
 })
 canvas.addEventListener('pointermove',e=>{
- if(drag&&!drag.control){v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
+ if(drag&&!drag.control){site.looksAway();v.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
  const text=drag?'':under(...ndc(e,canvas)),tip=id('tip')
  canvas.classList.toggle('hot',!!text);tip.hidden=!text
  if(text){tip.textContent=text;const r=canvas.getBoundingClientRect();tip.style.left=e.clientX-r.left+'px';tip.style.top=e.clientY-r.top+'px'}
@@ -126,7 +149,7 @@ function expandDesk(on){panelWrap.classList.toggle('large',on);id('expand').text
 id('expand').onclick=()=>expandDesk(!panelWrap.classList.contains('large'))
 const logParts=[id('log').previousElementSibling,id('log')]
 const screen=screenTools({stage:id('stage'),side:document.querySelector('aside'),consoles:[panelWrap,id('att')],log:logParts,float:[id('status'),id('choices')],before(){releaseInputs();expandDesk(false)},blocked:()=>careerMode.blocked()})
-function goDesk(){Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:station.console.face,stride:0,to:null});v.setMode('booth');syncViews()}
+function goDesk(){site.stop();Object.assign(sim.op,{x:station.console.x,z:station.console.z,y:station.booth.floor,heading:station.console.face,stride:0,to:null});v.setMode('booth');syncViews()}
 id('toDesk').onclick=goDesk
 // A key held down on its switch comes out; let go before that, it turns.
 let keyPress=null
@@ -162,37 +185,19 @@ function deskKey(k){
  return null
 }
 
-// ---- The microphone and the phone.
-let menu=null,menuKey='',emptyAt=0
-const entries=()=>menu==='pa'?sim.speechList:menu==='phone'?sim.phoneList:[]
-function openMenu(kind){
- if(role!=='operator')return
- if(!atDesk())return note('The '+(kind==='pa'?'microphone':'phone')+' is in the booth.')
- if(menu===kind)return choose(0)
- menu=kind;menuKey='';emptyAt=0;paintMenu()
-}
-function closeMenu(){menu=null;menuKey='';emptyAt=0;id('choices').hidden=true}
-function choose(i){const q=entries()[i];if(q){if(menu==='pa'){sim.announce(q.id);speak(sim.pa.text)}else sim.phone(q.id)}closeMenu()}
-let voice=false
-function speak(text){
- if(!voice||!text||!('speechSynthesis' in window))return
- speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.98;u.pitch=.95;u.volume=+id('volume').value/100;speechSynthesis.speak(u)
-}
-id('speak').onchange=e=>{voice=e.target.checked;if(!voice&&'speechSynthesis' in window)speechSynthesis.cancel()}
-id('paOpen').onclick=()=>openMenu('pa');id('phoneOpen').onclick=()=>openMenu('phone')
-let callKey=''
-function paintMenu(){
- const s=sim,op=role==='operator';id('jobBar').hidden=!op
- id('paOpen').classList.toggle('lit',op&&s.stranded.length>0&&s.time-s.paAt>25);id('phoneOpen').classList.toggle('lit',op&&s.phoneList.some(q=>q.id==='down'||q.id==='up'))
- const said=[s.pa&&{at:s.pa.at,from:'Microphone',text:s.pa.text},...s.radio.slice(0,2).map(q=>({at:q.at,from:q.from==='Booth'?(op?'You, on the phone':'Booth, on the phone'):q.from+', on the phone',text:q.text})),...s.feed.slice(0,1).map(q=>({at:q.at,from:q.who||'Platform',text:q.text}))].filter(q=>q&&s.time-q.at<14).sort((a,b)=>b.at-a.at).slice(0,2)
- const ck=said.map(q=>q.at+q.text).join('|')
- if(ck!==callKey){callKey=ck;const box=id('call');box.hidden=!said.length;box.replaceChildren(...said.map(q=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=q.from+' ';d.append(b,q.text);return d}))}
- if(!menu)return
- const q=entries(),k=menu+q.map(e=>e.id).join()
- if(k!==menuKey){menuKey=k;const box=id('choices');box.hidden=false
-  const head=document.createElement('span');head.textContent=menu==='pa'?'Microphone':q.length?'Phone':'Nobody to call right now.'
-  box.replaceChildren(head,...q.map((e,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+e.label;b.onclick=()=>choose(i);return b}))}
- if(!q.length&&menu==='phone'){emptyAt||=performance.now()+2200;if(performance.now()>emptyAt)closeMenu()}
+// ---- The microphone, the phone, the trains and the places; the lists: job.js.
+// The steps to cabinets, locks and jobs: onsite.js. What maintenance's hands are
+// at: the work card, and the sheet with its lines.
+const site=onSite({v,getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),show(m){v.setMode(m);syncViews()},goDesk,release(){releaseInputs()}})
+const job=jobPanel({getSim:()=>sim,getRole:()=>role,atDesk,note:(t,ms)=>note(t,ms),clockAt:(s,t)=>clockAt(s,t),releaseInputs:()=>releaseInputs(),volume:()=>+id('volume').value/100,lockGo:site.lockGo,cabinetGo:site.cabinetGo,jobSwitch:site.jobSwitch,doorHere:site.doorHere,
+ places:()=>card.places(),goTo:k=>k==='next'?site.goNext():site.travel(k)})
+const card=workCard({ride:{go:['booth','station','room','front','rear','transfer','launch','fins','pulley','hall','tower','top','brakes','turn','ground','bay','stores'],title:'KINGDA KA',keyName:'The ride has to stand',storesName:'In the workshop',closed:'your own lock first'},data:sheetData,gateById,box:id('fixCard'),sheetBox:id('sheetBody'),sheetDialog:id('sheet'),sim:()=>sim,travel:z=>site.travel(z),visit:p=>site.visit(p)})
+function openSheet(){if(!sim.wrench)return;releaseInputs();job.close();card.sheet()}
+id('sheetOpen').onclick=openSheet;id('torch').onclick=()=>{torch=!torch};id('callOpen').onclick=()=>sim.doKey();id('closeSheet').onclick=()=>id('sheet').close()
+function paintWrench(){
+ const s=sim,q=s.keyOffer,b=id('callOpen');for(const k of ['goOpen','sheetOpen','torch'])id(k).hidden=!s.wrench
+ id('torch').classList.toggle('lit',torch)
+ b.hidden=!q;b.disabled=q?.do==='wait';b.classList.toggle('lit',!!q&&!q.soft&&q.do!=='wait');if(q&&b.textContent!==q.label)b.textContent=q.label
 }
 
 // ---- Keyboard.
@@ -202,6 +207,7 @@ const arrows={ArrowUp:'W',ArrowDown:'S',ArrowLeft:'A',ArrowRight:'D'}
 const keyName=e=>e.code==='Space'?'Space':e.key.length===1?e.key.toUpperCase():e.key==='Backspace'?'Escape':e.key
 function releaseInputs(){
  endDrag();deskUp();moves.clear();keyPress=null
+ if(sim.wrench){sim.work(false);sim.turnIt(0)}
  for(const c of held.values())up(c)
  held.clear();ui.pressed.clear()
 }
@@ -212,17 +218,24 @@ addEventListener('keydown',e=>{
  const k=keyName(e),go=arrows[k]||k
  if(k==='Shift'){moves.add(k);return}
  if(role!=='staff'&&['W','A','S','D'].includes(go)){
-  moves.add(go);pending=null;sim.op.to=null;e.preventDefault()
-  const own=role==='operator'?'booth':'platform';if(v.mode!==own){v.setMode(own);syncViews()}
+  e.preventDefault()
+  // With a nut, a screw or a turnbuckle in hand, left and right turn it.
+  if(sim.wrench&&tuning()&&(go==='A'||go==='D')){sim.turnIt(go==='D'?1:-1);return}
+  moves.add(go);pending=null;sim.op.to=null
+  if(v.mode!==site.own()){const h=site.body()?.heading??0;v.setMode(site.own());if(role==='maintenance')v.turnTo(h,-.12);syncViews()}
   return
  }
- if(k==='['||k===']'){showView(views[(views.indexOf(v.mode)+(k===']'?1:views.length-1))%views.length]);return}
+ if(k==='['||k===']'){const l=shownViews();showView(l[(l.indexOf(v.mode)+(k===']'?1:l.length-1))%l.length]);return}
+ if(sim.wrench&&wrenchKey(k,e))return
  if(role==='operator'){
-  if(k==='P'){openMenu('pa');return}
-  if(k==='Y'){openMenu('phone');return}
-  if(menu&&/^[1-7]$/.test(k)){if(entries()[+k-1])choose(+k-1);return}
-  if(menu&&e.key==='Escape'){closeMenu();return}
+  if(k==='P'){job.open('pa');return}
+  if(k==='Y'){job.open('phone');return}
+  if(k==='/'){e.preventDefault();job.open('trains');return}
+  if(job.digit(k))return
+  if(job.menu&&e.key==='Escape'){job.close();return}
   if(k==='G'){goDesk();return}
+  if(k==='C'&&site.below()){site.doorGo(site.nearDoor());return}
+  if(k==='F'&&(!atDesk()||job.locking())){job.use();return}
  }
  if(e.key==='Escape'&&screen.ownsEscape())return
  if(role==='attendant'){
@@ -236,8 +249,31 @@ addEventListener('keydown',e=>{
  }
  if(role==='operator'&&deskKeys[k]){e.preventDefault();const c=deskKey(k);if(c){held.set(k,c);down(c)}}
 })
+// Maintenance's own keys: they work at the desk too, where none of them is a
+// key of the panel. True: used.
+const tuning=()=>sim.fixing?.kind.steps[sim.fixing.step]?.k==='tune'&&!sim.stepWhy(sim.fixing)
+function wrenchKey(k,e){
+ const mech=role==='maintenance',desk=!mech&&atDesk()
+ if(k==='.'||mech&&k==='G'){job.open('go');return true}
+ if(k===','){openSheet();return true}
+ if(k==='\\'||!desk&&k==='V'){torch=!torch;return true}
+ if(job.digit(k))return true
+ if(job.menu&&e.key==='Escape'){job.close();return true}
+ if(k==='H'){const q=sim.keyOffer;if(q&&!q.soft)sim.doKey();else sim.work(true);return true}
+ if(desk)return false
+ if(k==='E'||k==='Q')return job.ride(k==='E'?1:-1)||mech
+ if(k==='Tab'&&sim.around.length>1){e.preventDefault();card.cycle();return true}
+ if(k==='Enter'){if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();e.preventDefault();card.confirm();return true}
+ if(/^[1-9]$/.test(k)&&card.digit(+k-1))return true
+ if(!mech)return false
+ if(k==='F'){job.use();return true}
+ if(k==='C'&&(site.below()||v.mode==='power')){site.doorGo(site.nearDoor());return true}
+ if(k==='/'){e.preventDefault();job.open('trains');return true}
+ return false
+}
 addEventListener('keyup',e=>{
  const k=keyName(e)
+ if(sim.wrench){if(k==='H')sim.work(false);if(['A','D'].includes(arrows[k]||k))sim.turnIt(0)}
  moves.delete(arrows[k]||k)
  const c=held.get(k);if(c){held.delete(k);up(c)}
 })
@@ -271,26 +307,31 @@ function nearest(){
  return best
 }
 // WASD or the arrows walk the player's own person: the attendant on the
-// platform, the operator out of the booth and around the station.
+// platform, the operator out of the booth and around the station, maintenance
+// wherever its keys open.
 let walkNote=0
 function move(dt){
- const op=role==='operator',c=op?sim.op:me();if(!c)return
- if(!op){
+ const on=site.free(),c=site.body();if(!c)return
+ // On the way along a line by themselves, hand over hand.
+ if(on&&c.path?.length)return
+ if(!on){
   if(c.action)return
   if(c.path.length&&!pending)return
   if(pending&&!c.path.length){const h=pending;pending=null;act(h);return}
  }
  const ax=(a,b)=>Number(moves.has(a))-Number(moves.has(b)),f=ax('W','S'),r=ax('D','A')
- if(!f&&!r){if(op)c.stride=c.to!=null?1:0;return}
- if(!op)c.path.length=0
+ if(!f&&!r){if(site.walk(dt))return letGo();if(on)c.stride=c.to!=null?1:0;return}
+ site.stop();if(!on)c.path.length=0
  const yaw=v.heading,sp=(moves.has('Shift')?2.9:1.6)*dt,sn=Math.sin(yaw),cs=Math.cos(yaw),dx=sn*f-cs*r,dz=cs*f+sn*r,n=Math.hypot(dx,dz)||1
  c.y??=P
- const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...sim.lanes.flat(),...op?[]:[sim.op]].filter(near)
+ const near=q=>q!==c&&Math.abs(q.x-c.x)<1.2&&Math.abs(q.z-c.z)<1.2,others=[...sim.crews,...sim.walkers,...sim.lanes.flat(),...role==='operator'?[]:[sim.op]].filter(near)
  const why=walkStep(sim,c,dx/n*sp,dz/n*sp,others)
  if(why&&performance.now()>walkNote){walkNote=performance.now()+4000;note(why)}
  c.heading=Math.atan2(dx,dz)
- if(op){c.stride=1;if(!atDesk()&&held.size)releaseHeld()}
+ if(on){c.stride=1;letGo()}
 }
+// Walking off lets go of everything on the panel.
+function letGo(){if(role==='operator'&&!atDesk()&&held.size)releaseHeld()}
 function releaseHeld(){for(const q of held.values())up(q);held.clear();ui.pressed.clear()}
 const seatButtons=[],boxButtons={}
 function configureRole(){
@@ -328,10 +369,11 @@ function status(s){
  id('speedo').textContent=Math.round(Math.abs(fast.v)/mph)
  id('height').textContent=away?Math.round((trackAt(carS(away.s)[0]).p[1]+.46)*3.281):0
  let {title,hint}=statusOf(s,role)
+ const lead=upkeepLine(s,role,atDesk());if(lead)[title,hint]=lead
  if(role!=='staff'&&s.notice&&s.notice!==lastNotice){lastNotice=s.notice;note(s.notice.text,5200)}
- if(role==='operator'&&!atDesk())hint='Away from the panel (G goes back). '+hint
+ if(role==='operator'&&!atDesk()&&!lead)hint='Away from the panel (G goes back). '+hint
  if(performance.now()<noteUntil)hint=noteText
- if(s.dayDone&&!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;report()}
+ if((s.shutdown?s.shutdown.done:s.dayDone)&&!reported&&role!=='staff'&&!careerMode.active&&!blocked()){reported=true;job.report()}
  id('title').textContent=title;id('hint').textContent=hint
  id('caption').hidden=!away
  if(away)id('caption').textContent='Train '+(away.id+1)+' · '+place(s,away)+' · '+Math.round(trackAt(carS(away.s)[0]).p[1]*3.281)+' ft up · '+Math.round(Math.abs(away.v)/mph)+' mph'
@@ -339,24 +381,6 @@ function status(s){
  if(top&&log.dataset.top!==top.at+top.message){log.dataset.top=top.at+top.message
   log.replaceChildren(...s.history.slice(0,40).map(e=>{const row=document.createElement('div');row.className=e.alarm?'alarm':'';row.textContent=clockAt(s,e.at)+' '+e.message;return row}))}
 }
-// ---- The shift report.
-const mmss=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
-function report(){
- releaseInputs()
- const s=sim,r=s.shiftReport,el=(t,c,x)=>{const d=document.createElement(t);if(c)d.className=c;if(x!=null)d.textContent=x;return d}
- const facts=[['Riders',r.riders],['Riders per hour',r.time>240?r.perHour:'—'],['Launches',r.launches],['Rollbacks',r.rollbacks],['Dispatch interval',r.interval?mmss(r.interval):'—'],['Up time',Math.round(r.up*100)+'%'],['Average wait',r.wait?Math.round(r.wait/60)+' min':'—'],['Phone calls',r.calls],['Announcements',r.pa]]
- const grid=el('div','facts');for(const [k,x] of facts){const d=el('div','',k);d.append(el('b','',x));grid.append(d)}
- const rows=(title,list,none)=>{const h=el('h3','',title),d=el('div','rows');for(const [a,b] of list.length?list:[[none,'']]){const q=el('div','',a);q.append(el('b','',b));d.append(q)}return [h,d]}
- const hour=h=>(h+11)%12+1+(h%24<12?' am':' pm')
- id('reportBody').replaceChildren(el('div','eyebrow','KINGDA KA · '+clockAt(s,s.time)),el('h2','','Shift report'),grid,
-  ...rows('Riders by the hour',r.hourly.map(q=>[hour(q.hour),q.riders+' riders · '+q.cycles+' trains']),'No riders yet'),
-  ...rows('Last launches',s.launchLog.map(q=>[clockAt(s,q.at)+' · '+q.riders+' riders',q.mph.toFixed(1)+' mph']),'None'),
-  ...rows('Downtime',r.down.map(d=>[clockAt(s,d.at)+' · '+d.why,mmss(d.to-d.at)]),'None'),
-  ...rows('Guests',[['Turned away or taken off',String(r.removed)],['Items handed in',String(r.found)]]),
-  ...rows('Notes on the shift',r.conduct.slice(0,8).map(c=>[c.text,clockAt(s,c.at)]),'Nothing to note'))
- id('report').showModal()
-}
-id('reportOpen').onclick=report;id('closeReport').onclick=()=>id('report').close()
 // Where every train is, for whoever wants to know at a glance.
 let trainsKey=''
 function paintTrains(){
@@ -371,22 +395,24 @@ function frame(now){
  const stop=blocked()
  if(!stop){
   keyHold()
-  if(role!=='staff')move(dt)
+  if(role!=='staff'){move(dt);site.lead(dt,!!drag)}
+  savePlant(sim)
   const steps=Math.max(1,Math.ceil(dt*speed*30))
   for(let i=0;i<steps;i++)sim.tick(dt*speed/steps)
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
- if(events.includes('spiel'))speak('Arms down, head back, hold on!')
+ if(events.includes('spiel'))job.speak('Arms down, head back, hold on!')
  sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100,riding:v.mode==='pov'?sim.trains[watched]:null})
  ui.still=stop
- v.draw(sim,role,ui)
+ ui.torch=torch&&!(role==='operator'&&atDesk());card.paint(role==='maintenance'||!atDesk());v.draw(sim,role,ui)
  if(deskEl.clientWidth)v.panel.render(deskEl)
  if(role==='attendant')paintAttendant()
- paintMenu();paintTrains();status(sim)
+ job.paint();paintWrench();paintTrains();status(sim)
  requestAnimationFrame(frame)
 }
+window.addEventListener('pagehide',()=>savePlant(sim,true))
 syncViews();configureRole()
-if(debug)window.__ka={get sim(){return sim},view:v,startShift,ui,sound}
+if(debug)window.__ka={site,job,places:sheetData,gateById,get sim(){return sim},view:v,startShift,ui,sound}
 roles.showModal()
 requestAnimationFrame(frame)

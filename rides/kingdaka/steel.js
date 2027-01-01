@@ -3,6 +3,7 @@
 // and lattice on the course, turquoise on the flat ladder track, the storage
 // tracks and the tower, dark blue columns under the return hill.
 import * as T from 'three'
+import {worldMapped} from '../../engine/look.js'
 import {along} from '../../engine/along.js'
 import {frame} from './track.js'
 
@@ -25,7 +26,7 @@ export function steel(st){
  },true),roughness:.34,metalness:.3})
  const railM=rail('#2fb540','104,72,54'),railT=rail('#239c97','92,86,80')
  const plateG=new T.MeshStandardMaterial({map:diamond('#7f8386','#565a5d','#b3b8ba'),roughness:.46,metalness:.5,envMapIntensity:.8})
- const grateM=new T.MeshStandardMaterial({map:canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);for(let i=0;i<16;i++){g.fillStyle='#74797c';g.fillRect(0,i*16,w,6);g.fillStyle='#a7adb0';g.fillRect(0,i*16,w,2)}for(let i=0;i<4;i++){g.fillStyle='#6b7073';g.fillRect(i*64,0,6,h)}},true),transparent:true,alphaTest:.35,side:T.DoubleSide,roughness:.5,metalness:.6})
+ const grateM=worldMapped(new T.MeshStandardMaterial({map:canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);for(let i=0;i<16;i++){g.fillStyle='#74797c';g.fillRect(0,i*16,w,6);g.fillStyle='#a7adb0';g.fillRect(0,i*16,w,2)}for(let i=0;i<4;i++){g.fillStyle='#6b7073';g.fillRect(i*64,0,6,h)}},true),transparent:true,alphaTest:.35,side:T.DoubleSide,roughness:.5,metalness:.6}),.5)
  return {...along(st,frame),left:along(st,s=>frame(s,-1)),paint,greenM,greenS,greenD,tealM,tealS,tealD,navyM,navyS,chrome,zinc,grey,alu,rubber,dark,cable,concrete,white,yellow,rust,railM,railT,plateG,grateM,netM:link('#8f9698','#33373a',.8)}
 }
 // Many alike, along the track, in stretches so that what is behind the camera

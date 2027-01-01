@@ -688,6 +688,11 @@ From operators' posts: a train loads and unloads in its own place, two of the cr
 - **Surroundings.** Looks and colors of the neighboring coasters and huts, entrance gate and signs, parked cars.
 - **Restraint limits**, body sizes and which guests cannot ride.
 - **Faults**: kinds, rates and repair times.
+- **Maintenance.** That a service elevator ran to the top is documented ([CoasterGallery](https://www.coastergallery.com/1999/GA80.html), [Wikipedia](https://en.wikipedia.org/wiki/Kingda_Ka)); where its shaft stands, its car, its landings and its speed are not: here it climbs 5 m/s, faster than a real one, so that nobody waits. The 39 places of the morning sheet, their limits, the 143 issues and how each is repaired follow what hydraulic launch systems, eddy current brakes and coaster trains need in general, not a manual of this ride.
+- **Locking out.** Two LOCKOUT points, in the booth and in the electrical room. A lock is asked for at the switches, the transfer table, the launch track, the brake run with the turn behind it, the top of the tower and the station track; not at the cabinets, in the winch hall, at the storage tracks, in the workshop, at the tower's foot or on the ground under the brake run. That the guard gates are tied into RIDE START, and where the seventeen gates stand.
+- **Rooms.** Which building held the electrical room and which the workshop; the cabinets, their number and what is in them (two controller racks, drives, the input and output cards with their addresses); the walkway along the brakes; the platform at the crest.
+- **Parts nobody photographs**: lock pins of the switches, cable tension cylinder, oil cooler and pump set, splice flanges of the columns.
+- **Opening and closing.** Their order, how long the oil warms up, how many empty launches, the tests of E-stops, gates and brakes, and where the trains spend the night: in the station, with a third one in the brake run when only one station runs; for the maintenance morning all of them lie on the storage tracks.
 - **The launch horn** first sounded before every launch, and after complaints from the neighbors only when the ride had stood for a while (enthusiasts' accounts). Here it sounds after ten minutes without a launch; otherwise the brakes' hiss and the spiel are the warning. Its pitch is a guess.
 - **All sounds** are synthesized.
 

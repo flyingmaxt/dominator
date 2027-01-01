@@ -29,10 +29,12 @@ export const launchMethods={
  // Everything the two buttons need, in the order an operator would look.
  get launchBlocks(){
   const out=[],d=this.desk
-  if(!d.power)out.push('CONTROL POWER OFF')
+  if(!this.powered)out.push('CONTROL POWER OFF')
   if(this.estopIn)out.push('E-STOP PRESSED · '+this.estopWhere);else if(this.latched)out.push('E-STOP RESET NEEDED')
   if(!this.run)out.push('RIDE NOT STARTED');else if(!this.autoRun)out.push('NOT IN AUTOMATIC MODE')
   if(this.stopping)out.push('RIDE STOPPING')
+  if(this.supplyBlock)out.push(this.supplyBlock)
+  if(!this.tableHome)out.push('TRANSFER TRACK NOT IN THE RIDE')
   const f=this.standing[0];if(f)out.push(f.text)
   const t=this.launchTrain
   if(!t)out.push('NO TRAIN IN LAUNCH POSITION')
@@ -67,7 +69,7 @@ export const launchMethods={
  launchStep(dt){
   const c=this.catch,t=this.trains.find(t=>t.phase==='seq'||t.phase==='run')
   // Pumps fill the accumulators while the ride is on.
-  if(this.run&&this.desk.power&&!this.latched&&!this.estopIn&&!this.fault('accumulator')&&!this.trains.some(t=>t.phase==='run')){
+  if(this.run&&this.powered&&this.supply.ready.lift===1&&!this.latched&&!this.estopIn&&!this.fault('accumulator')&&!this.trains.some(t=>t.phase==='run')){
    const was=this.acc;this.acc=Math.min(1,this.acc+dt/chargeTime);if(was<.985&&this.acc>=.985)this.event('charged')
   }
   if(this.fault('accumulator'))this.acc=Math.max(.4,this.acc-dt*.01)
@@ -80,7 +82,7 @@ export const launchMethods={
    if(was<2&&t.seq>=2){this.finsTo=0;this.finWave=false;this.event('finsDown')}
    if(t.seq>=seqTime){
     if(this.fins>.02){t.phase='ready';t.s=marks.launch;t.v=0;this.alarm('LAUNCH ABORTED · TRACK BRAKES NOT DOWN');return}
-    t.phase='run';t.pull=0;t.aim=this.launchSpeed(t);t.launched=true;this.launches++;this.event('launch')
+    t.phase='run';t.pull=0;t.aim=this.launchSpeed(t);t.launched=true;this.launches++;this.airBase=Math.max(0,this.airBase-2.2);this.event('launch')
     if(this.boost){this.boost=false;this.record('LAUNCH BOOST USED')}
    }
    return
@@ -115,7 +117,8 @@ export const launchMethods={
   this.finSets.forEach((up,k)=>{
    const past=!!gone&&gone.s-tail>launchFins.from+(k+1)*finSet.l+2
    if(past&&!this.finWave){this.finWave=true;this.event('finsUp')}
-   this.finSets[k]=up+clampTo((this.finsTo||past?1:0)-up,-dt/.8,dt/.5)
+   // It takes air to fold them down; without it they stand.
+   this.finSets[k]=up+clampTo((this.finsTo||past||this.airBase<50?1:0)-up,-dt/.8,dt/.5)
   })
   this.fins=Math.max(...this.finSets)
  },

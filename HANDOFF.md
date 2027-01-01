@@ -6,7 +6,17 @@ Read this before editing. README.md is the player guide. REALISM.md records the 
 
 From the player: "Start Kingda Ka", with two photographs of its launch panel. Playable as launch operator and as station attendant.
 
-**Not built yet:** maintenance and combined roles with gates and locks, evacuation, opening and closing as a procedure, a train on or off during the day. The player expects them on every ride (see Jersey Devil and Superman); use `engine/repair.js`, `gates.js` and what else is shared.
+**Not built yet:** evacuation. The player expects it on every ride (see Iron Menace, Jersey Devil and Superman).
+
+**Maintenance and combined roles** ("Build maintenance role"), opening and closing, trains on and off during the day:
+
+- **DOM-free:** `defects.js` (39 places, 143 kinds of damage with their repairs, parts), `upkeep.js` (the technician: sheet, hoist, places to go to, hint), `service.js` (wear, saved under `kingdaka-service-v1`), `power.js` (cabinets, supplies), `io.js` (racks and addresses), `lockout.js` (two lockout points), `openclose.js` with `dayguide.js` (lists of the morning and evening and what to do next), `trains.js` (a train on or off), `fences.js` (the seventeen gates, as data), `catwalks.js`, `roam.js` (where one can walk), `outside.js`, `towerplan.js` (places). The repair core is `engine/repair.js`, as for Jersey Devil and Superman.
+- **3D:** `gateworks`, `gates`, `hardware` (what can be worked on and how its damage looks), `powerroom`, `workshop`. New and shared: `engine/workroom.js`.
+- **Page:** `onsite.js` (walks to a cabinet or lock, pointer, eyes on the work) and `job.js` (lists, menus, hoist buttons). `engine/gates.js` `wayThrough` turns the eyes through a gate just opened; Jersey Devil and Superman use it too.
+- **Roles:** `newShift({role:'maintenance'})`, or `'both'`, which is the operator with `s.hands`. `s.wrench` is true for whoever may use tools, `s.mech` is that person, `s.me` their name for the locks. `trains` is 1 to 4; with three or fewer only the right station runs.
+- **The work key never takes the own lock off while work still needs it** (`lockOffer`).
+- **An attendant's hints** cover the opening too: their own E-stop, gates and restraints. Parts `opens, attendant` and `closes` follow them through morning and evening; the crew member on the other side starts on an empty train once the player has.
+- **Tests:** `kingdaka-maintenance-tests.mjs`, `kingdaka-gates-tests.mjs`, `kingdaka-day-tests.mjs`; all take a part's name.
 
 - **DOM-free** in `rides/kingdaka/`: `survey.js`, `course.js`, `track.js` (places, blocks), `layout.js`, `sim.js` (class `KingdaKa`), `launch.js`, `platform.js` (guests, crew, operator), `queue.js`, `guests.js`, `day.js`, `controls.js` (the launch panel), `faults.js`, `duty.js`, `shift.js`, `status.js` (hints and keys), `walk.js`. `newShift({role,hour,crowd,trains,...})` gives a shift with guests; a bare `new KingdaKa` has none.
 - **3D:** `view.js` puts it together; `steel`, `trackwork`, `tower`, `station`, `booth`, `panel` with `desk` (places in millimeters), `boxes`, `seat`, `train`, `winch`, `grounds` with `scene`, `cast`, `sound`, `main` with `page.html`.

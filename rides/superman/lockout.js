@@ -60,13 +60,14 @@ export const lockMethods={
  get techLocked(){return this.lockedOut('maintenance','room')||this.lockedOut('second','room')},
  // ---- What the work key offers the player where they stand: {at,step,label}
  // or null. It never turns the switch OFF under a running ride, and never
- // takes a lock off right after it was hung or while anybody is still out.
+ // takes a lock off right after it was hung, while anybody is still out or
+ // while the player's own work out there still needs it.
  lockOffer(who){
   const me=who==='maintenance'?this.fitter:who==='op'?this.op:this.crews[who];if(!me)return null
   const own=this.wrench&&who===this.me,at=this.inCabinets(me)?'room':this.inBooth(me)?'booth':null;if(!at)return null
   const q=this.lockout[at],mine=q.locks.find(l=>l.who===who),want=this.lockWanted(at,who)
   if(want===null){
-   if(mine&&!mine.key&&(this.shutdown||this.time-mine.at<5))return null
+   if(mine&&!mine.key&&(this.shutdown||own&&this.needsLock||this.time-mine.at<5))return null
    // Nothing of theirs on it: finish what was begun, or lock out by choice.
    if(!this.lockBusy(at,who)&&(q.locks.length||q.on&&(this.run||at==='room'&&!own||this.time-(q.hungAt??-9)<5)))return null
   }

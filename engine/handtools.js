@@ -21,7 +21,7 @@ const up=[-.42,.62,-.66]
 
 export function makeHandtools({M,canvasTex}){
  const mat={chrome:M(0xc3c8ca,.2,.95,null),steel:M(0x8f9698,.38,.85,null),black:M(0x141618,.62,.08,null),rubber:M(0x1c1e20,.92,.0,null),red:M(0xa81c17,.42,.06,null),blue:M(0x1d5aa5,.4,.1,null),yellow:M(0xdea30f,.5,.06,null),orange:M(0xd2560f,.5,.05,null),wood:M(0xb98549,.55,.0,null),brass:M(0xb8923f,.3,.8,null),white:M(0xeceae2,.55,.02,null),cloth:M(0xb7413a,.98,.0,null),green:M(0x2f7f3a,.5,.05,null)}
- mat.lens=new T.MeshBasicMaterial({color:0xfff6df});mat.dot=new T.MeshBasicMaterial({color:0xff2418})
+ mat.lens=new T.MeshBasicMaterial({color:0xfff6df});mat.dot=new T.MeshBasicMaterial({color:0xff2418});mat.spark=new T.MeshBasicMaterial({color:0xffc46a})
  // A picture on a small face: [x,y,z] its middle, looking along +z.
  const label=(w,h,paint,px=420)=>{const t=canvasTex(px,round(px*h/w),paint);return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.45}))}
  // A reading on the tool's own face, painted again when it changes.
@@ -72,6 +72,31 @@ export function makeHandtools({M,canvasTex}){
    k.add('black',soft(round4(.062,.1,.012),.034,.003).rotateX(pi/2).translate(0,-.128,z0+.128),soft(round4(.066,.104,.013),.008,.002).rotateX(pi/2).translate(0,-.118,z0+.128));k.add('blue',bx(.0665,.006,.06,0,-.15,z0+.128))
    k.add('steel',bx(.004,.03,.014,.037,-.115,z0+.14))
    const dn=unit([0,-1,.16]);return {g:k.done(),away:0,low:[.42,.2],rest:[.13,-.09,-.5],hands:()=>({R:{at:[0,-.063,z0+.139],axis:dn,palm:[-.55,0,-.85],r:.02,slant:.05},L:{at:[-.03,-.128,z0+.105],fdir:[.62,.3,-.7],palm:[.55,.55,.1],fingers:{f:.4,t:.5,d:.3,th:.1,tt:.2,td:.1,ad:.6}}}),move:(t,u)=>({r:[.004*sin(t*171)*u,.004*sin(t*147)*u,.012*sin(t*160)*u],p:[0,0,.0016*sin(t*190)*u]})}
+  },
+  // Angle grinder, laid on like for dressing a face: the lower rim of the disc
+  // at the origin, the guard over its top, the body to the right hand, the side
+  // handle to the left one.
+  grind(){
+   const k=kit(),n=unit([0,-.3,.95]),c=on([0,.0558,.0177],n,.0005),b=unit([.9,-.42,-.13]),s=unit([-.95,.24,.08]),h=on(c,n,.032)
+   const disc=along(turned([[-.0015,.001],[-.0015,.0585],[.0015,.0585],[.0015,.001]],44),c,n);k.add('rubber',disc);k.add('steel',along(turned([[-.006,.001],[-.006,.014],[.007,.016],[.007,.001]],24),c,n))
+   const shell=new T.CylinderGeometry(.064,.064,.026,34,1,true,pi/2-.35,pi+.7).rotateX(pi/2),inside=shell.clone().scale(-1,1,1),back=new T.RingGeometry(.018,.064,34,1,-.35,pi+.7);k.add('steel',along(inside,on(c,n,.003),n),along(shell,on(c,n,.003),n),along(back,on(c,n,.016),n))
+   k.add('black',along(turned([[.008,.001],[.008,.022],[.02,.0265],[.046,.025],[.056,.016],[.057,.001]],28),c,n))
+   k.add('steel',along(turned([[.0,.001],[.0,.022],[.05,.0245],[.052,.001]],28),h,b));k.add('yellow',along(turned([[.048,.0255],[.058,.0285],[.15,.0295],[.16,.028]],30),h,b));k.add('black',along(turned([[.158,.028],[.162,.0245],[.25,.0235],[.262,.028],[.28,.0265],[.284,.001]],30),h,b))
+   const g=on(h,s,.02);k.add('steel',along(turned([[0,.001],[0,.006],[.03,.006],[.03,.001]],14),g,s));k.add('rubber',along(turned([[.026,.012],[.03,.0165],[.05,.0145],[.11,.0155],[.128,.0175],[.13,.001]],22),g,s))
+   const a=on(h,b,.28);k.add('rubber',new T.TubeGeometry(new T.CatmullRomCurve3([V(...a),V(a[0]+.05,a[1]-.05,a[2]+.03),V(a[0]+.08,a[1]-.2,a[2]+.12),V(a[0]+.02,a[1]-.5,a[2]+.2)]),26,.0055,10))
+   // Off the lower rim, away to the left and down.
+   const spark=new T.Group();for(let i=0;i<26;i++){const d=unit([-1,-.28-.09*(i%7),.04+.05*(i%5)]),l=.02+.018*(i%4);spark.add(new T.Mesh(along(new T.BoxGeometry(.0009,.0009,l),on([0,.001,.002],d,.012+.0085*i),d),mat.spark))}k.put(spark)
+   return {g:k.done(),away:0,low:[.05,.06],rest:[.04,-.17,-.5],hands:()=>({R:{at:on(h,b,.205),axis:b,palm:[-.1,-.25,-1],r:.0215},L:{at:on(g,s,.08),axis:s,palm:[.1,-.25,-1],r:.0145}}),
+    move:(t,u)=>{spark.visible=u>.6;spark.scale.set(.75+.35*abs(sin(t*37)),.8+.5*abs(sin(t*29)),1);return {p:[.025*sin(t*1.9)*u,0,0],r:[.002*sin(t*171)*u,.002*sin(t*149)*u,0]}}}
+  },
+  // Stick welder: a rod in its holder, the cable over the forearm, and the arc.
+  weld(){
+   const d=unit([.46,-.3,.83]),k=kit(),z=.24
+   k.add('steel',along(cy(.0016,z,'z',0,0,z/2+.004,10),[0,0,0],d));k.add('brass',along(turned([[z-.012,.001],[z-.012,.008],[z+.02,.0105],[z+.022,.001]],20),[0,0,0],d))
+   k.add('red',along(turned([[z+.016,.011],[z+.02,.0155],[z+.05,.0165],[z+.055,.0135]],24),[0,0,0],d));k.add('black',along(turned([[z+.052,.0135],[z+.06,.0155],[z+.16,.0145],[z+.175,.0165],[z+.18,.009]],24),[0,0,0],d))
+   const a=on([0,0,0],d,z+.17);k.add('rubber',new T.TubeGeometry(new T.CatmullRomCurve3([V(...a),V(a[0]+.05,a[1]-.05,a[2]+.08),V(a[0]+.07,a[1]-.22,a[2]+.16),V(a[0]+.02,a[1]-.5,a[2]+.2)]),26,.0075,10))
+   const arc=new T.Group(),glow=(r,o)=>{const m=new T.Mesh(new T.CircleGeometry(r,26),new T.MeshBasicMaterial({color:0xdcebff,transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false}));m.position.z=.006+r*.1;arc.add(m)};for(const [r,o] of [[.006,1],[.016,.6],[.045,.26],[.11,.09]])glow(r,o);k.put(arc)
+   return {g:k.done(),away:0,low:[.05,.1],rest:[.12,-.13,-.48],hands:()=>({R:{at:on([0,0,0],d,z+.11),axis:d,r:.0155,...R}}),move:(t,u)=>{arc.visible=u>.8;arc.scale.setScalar(.75+.3*sin(t*61)*sin(t*23)+.12*sin(t*97));return {p:[.022*sin(t*.55)*u,.0015*sin(t*6)*u,0]}}}
   },
   // Ball-peen hammer: the face at the origin, struck down and away.
   hammer(){

@@ -92,9 +92,9 @@ export function makeOwnhands({world,cam,S,gateworks,gateById,placeOf,pointById})
   kit,get hands(){return {gloved,bare}},
   // Whether the tool in the hand is a light that shines.
   update(s,{ms,mode,torch,at:own}){
-   const wrench=s.wrench&&(mode==='mech'||mode==='booth'&&s.role==='operator'),dt=min(.1,ms/1000),t=s.time;let g=null,b=null,lit=false,lone=false;if(!wrench&&!gloved?.root.visible&&!bare?.root.visible&&!s.passage?.mine&&!s.handsOff.on){if(held){kit.get(held).g.visible=false;held=null}return false}
+   const wrench=s.wrench&&(mode==='mech'||mode==='booth'&&s.role==='operator'),dt=min(.1,ms/1000),t=s.time;let g=null,b=null,lit=false,lone=false;if(!wrench&&!gloved?.root.visible&&!bare?.root.visible&&!s.passage?.mine&&!s.handsOff?.on){if(held){kit.get(held).g.visible=false;held=null}return false}
    look()
-   const show=mode==='booth'&&s.role==='operator'&&s.handsOff.on,ask=s.passage?.mine&&s.passage.phase!=='go'&&own
+   const show=mode==='booth'&&s.role==='operator'&&s.handsOff?.on,ask=s.passage?.mine&&s.passage.phase!=='go'&&own
    if(wrench&&!show){
     const r=s.gauge?.kind==='gate'?lock(s):null;if(r&&held){kit.get(held).g.visible=false;held=null}
     const k=r??tool(s,ms);look();g=k?.hands??null;lit=!!k?.lit;lone=!!k?.light

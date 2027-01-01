@@ -64,6 +64,12 @@ export function makeGates({gates,gateById,ways,walk,room,trapped='The key'}){
    this.gates[g.id].open=w.open;if(g.lock==='prosafe')this.keyIn=w.open?g.id:null
    this.unlocking=null;this.gripping=false;this.nearAt=-1;this.picked=null;this.gateSeen[g.id]=true
   },
+  // The way through a gate somebody has just opened, as a heading; null where
+  // it was shut. The eyes go there once the hands are done.
+  wayThrough(id,o){
+   const g=gateById[id];if(!g||!this.gates[id].open)return null
+   const k=sideOf(g,o.x,o.z)>0?-1:1;return Math.atan2(k*g.in[0],k*g.in[1])
+  },
   // Straight to a place: every gate on the way opened, every other one shut and
   // locked behind.
   passGates(zone){

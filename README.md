@@ -488,17 +488,32 @@ Two station tracks side by side, two places on each: LEFT and RIGHT STATION 1 an
 
 - **Launch operator.** Upstairs at the front of the station, at the panel of the photographs. A train rolls from the station to the launch by itself. Look down the track, play the warning with LAUNCH SPIEL (**V**), then hold both LAUNCH buttons (**Space**). The train rolls back a little onto the catch car, the brakes in the launch track drop, and about five and a half seconds later the winch pulls. MOVE TRACK SWITCH (**F**) lets the other side out when it flashes. RIDE START (**R**), AUTO MODE START (**I**), RIDE STOP (**X**), LAUNCH RESET (**N**), the BLOCK RESET that flashes (**B**), E-STOP (**Esc**; again to pull it out) and its RESET (**T**), the power key (**O**), mode key (**M**), boost key (**K**) and LAUNCH BOOST (**L**). Microphone (**P**), phone (**Y**).
 - **Station attendant.** At the panel of RIGHT STATION 1. PARK TRAIN (**U**) holds the train and lets the restraints up; ENTRANCE GATES (**G**); walk with **WASD** and press **F** at a seat, or click it: push the bar down, pull up on it, pull on the belt. Thumb up across the train (**H**). When both thumbs are up and the gates are shut, RESTRAINTS CHECKED flashes (**V**), then DISPATCH (**Space**) or ADVANCE (**E**). An open hand (**O**) in front of a guest who cannot ride, then PARK TRAIN again: every bar comes up and the whole train is checked again.
+- **Maintenance** and **Operator and maintenance**: see [below](#maintenance-on-kingda-ka).
 - **Watch the crew.**
 
 ### What is different here
 
 - **Motion blur and camera shake.** From a seat the world rushes past and the launch presses the head back; beside the track the train smears and the picture trembles. Settings has a switch for both.
 - **Rollbacks.** Now and then a train does not make it over the top and comes back down. The brakes in the launch track have come up behind it and hold it. Tell the riders, push LAUNCH BLOCK RESET: the brakes let it down to the launch position. Then launch it again, with boost.
-- **Four trains on two stations or three on one**: the key on the panel, chosen on the start card. The fourth train then stands on a storage track beside the launch.
-- **Opening**: start at 10:30. RIDE START, look at each block and push its blue button, AUTO MODE START.
+- **One to four trains**, chosen on the start card and changed during the day with **Trains**: the crew stops loading a train, it goes empty to the transfer track and over to storage, or comes back the same way.
+- **Opening**: start at 9:00 with everything dark, or at 10:30 with the power already on. The list on the right leads through it: cabinets on, warm-up, RIDE START, each block looked at and its blue button pushed, every platform's E-stop, gates and restraints, the launch track brakes and the switches by hand, empty launches.
+- **Closing**: start at 21:45. The line is closed, the last guests ride, the trains go to their places for the night, the oil pressure comes down, the cabinets go off and the ride is locked out.
 - The restraints are hydraulic and make no ratchet noise. The panel only knows whether each bar is past its minimum position.
 
-There is no maintenance post yet, no evacuation and no headset mode. See [REALISM.md](REALISM.md#kingda-ka-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
+### Maintenance on Kingda Ka
+
+As **Maintenance** you look after the ride while a crew runs it. As **Operator and maintenance** you do both: run the launch panel, and when something breaks stop the ride, lock it out, find it, repair it and start again.
+
+- **Morning sheet**: 39 places with 280 things to look at or measure: the winch and its drum, the launch cable and the pulley at the far end, the oil and the accumulators, the catch car, the brake fins and their cylinders, both track switches, the transfer table, the tires, the brake run, the top of the tower, the cabinets, and on all four trains every wheel, lap bar, shoulder restraint and brake fin. Hold **H** to look and measure, compare with the limit, press **Needs work** on what is wrong, sign with **Enter**. What you sign for and did not notice comes back during the day.
+- **143 issues**, each with its own damage to see and its own repair, step by step on the work card: hold **H** for the work, turn with **A** and **D** until a setting is right, let go of the torque wrench at the click, measure and choose (**1** to **9**), fetch parts from the workshop, open cabinets with **C**.
+- **Lock out first** where a train, the cable or a cylinder can move. Phone the booth, which stops the ride; then LOCKOUT switch OFF, hasp and your own padlock in the electrical room, one step for each **F**. Afterwards the same in reverse, and tell the booth it can have the ride back. With both jobs you lock out in the booth or in the electrical room. The cabinets, the winch hall, the storage tracks and the ground under the brake run need no lock.
+- **On foot** you can go everywhere: along the launch track, through the winch hall, under and beside the brake run, and to the top of the tower at 126 m with the service hoist (**E** up, **Q** down, from its landing or from the car). Seventeen gates and doors close off what moves; some have a bolt that lets go only behind your own lock, others a padlock. Stand at a lock and hold **H**.
+- **A second technician** can take over a fault or the rest of the sheet.
+- **It stays**: wear, and what you put off, on this device. **Service record** on the start card turns that off.
+
+**.** opens the list of places to go to, **,** the sheet, **\\** or **V** is the flashlight, **Tab** takes the next thing in reach.
+
+There is no evacuation yet and no headset mode. See [REALISM.md](REALISM.md#kingda-ka-what-is-measured-and-what-is-assumed) for what is measured and what is an estimate.
 
 ## Sources and limits
 
@@ -545,6 +560,7 @@ The build creates dist/Dominator.html and an identical preview.html. Three.js is
 - superman-tests.mjs checks the track of Superman: Ultimate Flight, superman-ops-tests.mjs (parts 1 to 4) its desk, seats, blocks, transfer track, evacuations, opening and closing.
 - superman-maintenance-tests.mjs lets a robot that uses only what a player has repair all 130 issues of Superman in the morning and find the causes of its faults during the day; superman-gates-tests.mjs opens, locks and walks through its thirteen gates and crosses the track.
 - kingdaka-tests.mjs checks Kingda Ka's course, launches, rollbacks, switches, station panels, faults and a whole day; two of its players know nothing and only do what the hints on the screen say, and one walks to every post.
+- kingdaka-maintenance-tests.mjs lets a robot that uses only what a player has repair all 143 issues of Kingda Ka and find the causes of its faults during the day; kingdaka-gates-tests.mjs opens, locks and walks through its seventeen gates and rides the hoist; kingdaka-day-tests.mjs plays whole days from dark cabinets to the night lock with one to four trains, by hand, and with trains coming and going.
 - systems-tests.mjs exercises maintenance handbacks, opening, closing, passenger encounters, signal response and simulated controller inputs.
 - shift.js coordinates roles, staff actions, the magnet, gate movement and all-clear.
 - site.js builds the shared room, feeder rails, queue shelters, entrance and paths.

@@ -1,7 +1,8 @@
 // Ka in three.js: puts the ride together from trackwork.js (track, switches,
 // brakes, launch), tower.js, station.js, booth.js, panel.js, boxes.js,
-// train.js, grounds.js with winch.js, and cast.js, and has the cameras, the
-// light and what the pointer can touch. What each part is built from stands
+// train.js, grounds.js with winch.js, and cast.js; for maintenance from
+// gateworks.js, catwalks.js, hardware.js, workshop.js and powerroom.js; and has
+// the cameras, the light and what the pointer can touch. What each part is built from stands
 // in its own file.
 import * as T from 'three'
 import {skyMaterial,environment,pipeline,followShadow} from '../../engine/look.js'
@@ -9,7 +10,10 @@ import {stage} from '../../engine/stage.js'
 import {refresh,untangle} from '../../engine/still.js'
 import {everybody,setUniform} from '../../engine/appearance.js'
 import {preloadPeopleTextures} from '../../engine/people.js'
-import {makeEyes} from '../../engine/eyes.js'
+import {makeEyes,makeStoop} from '../../engine/eyes.js'
+import {makeOwnhands,keepSight} from '../../engine/ownhands.js'
+import {makeMarks} from '../../engine/marks.js'
+import {stepladder} from '../../engine/workroom.js'
 import {motionBlur} from '../../engine/motion.js'
 import {riderHead,tremble} from '../../engine/ridecam.js'
 import {frame,ground,wrap,felt,carOffset,P,RAIL,CARS,SEATS,carS,storage,launch,top,hillTop,marks,sAt,docks} from './track.js'
@@ -27,10 +31,20 @@ import {makeTrains,axle} from './train.js'
 import {seatMatrix} from './seat.js'
 import {closedOn} from './fit.js'
 import {makeCast} from './cast.js'
+import {makeGateworks} from './gateworks.js'
+import {makeCatwalks} from './catwalks.js'
+import {makeHardware} from './hardware.js'
+import {makeWorkshop} from './workshop.js'
+import {makePowerRoom} from './powerroom.js'
+import {makeLockGear} from '../iron-menace/lockgear.js'
+import {points as lockPoints,hung} from './lockout.js'
+import {gateById} from './fences.js'
+import {placeOf,pointById,eyesFor} from './defects.js'
+import {room,shop} from './outside.js'
 
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI,perCar=4
-export const views=['booth','platform','station','launch','winch','top','brakes','offride','pov','follow']
-export const viewNames={booth:'Booth',platform:'Platform',station:'Station',launch:'Launch',winch:'Winch',top:'Top of the tower',brakes:'Brakes',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
+export const views=['booth','mech','platform','station','launch','winch','power','top','brakes','offride','pov','follow']
+export const viewNames={booth:'Booth',mech:'Maintenance',platform:'Platform',station:'Station',launch:'Launch',winch:'Winch',power:'Cabinets',top:'Top of the tower',brakes:'Brakes',offride:'Off-ride',pov:'Seat POV',follow:'Follow'}
 const {roof}=station,wide=roof.half
 // The sun over the park (40.14 north; 20 degrees of declination: late July) in
 // the ride's axes: it launches toward 61.7 degrees on the compass.
@@ -67,13 +81,21 @@ export function view(canvas){
  const trains=makeTrains({world,canvasTex})
  // The crew: royal blue polos, khaki shorts, as at the park's other coasters.
  setUniform('crew',{shirt:[28,62,150],tag:[236,238,240]})
- const cast=makeCast({world,cam,post:lod,panel,micTop:booth.micTop})
+ const plant=makePowerRoom({world,S:st}),{cabs}=plant
+ const cast=makeCast({world,cam,post:lod,panel,micTop:booth.micTop,cabinet:id=>cabs.handle(id)})
+ // What maintenance walks on, unlocks and works at.
+ const gateworks=makeGateworks({world,st,S:tw.S}),catwalks=makeCatwalks({world,st,S:tw.S}),hardware=makeHardware({world,S:tw.S}),workshop=makeWorkshop({world,S:tw.S})
+ const marksL=makeMarks({world,cam,S:st,placeOf,pointById,inRoom:p=>cabs.inside(p)||workshop.store(p)||inHall(p),shown:()=>true,trains:4,wheels:CARS}),ladder=stepladder({world,S:tw.S})
+ const ownhands=makeOwnhands({world,cam,S:st,gateworks,gateById,placeOf,pointById})
+ const locks=makeLockGear({world,M:st.M,canvasTex,lock:{points:{booth:lockPoints.booth},hung,room}})
  // Light under the roof when it is dark outside; in the winch's hall always.
  const evening=[-6.5,6.5].map(x=>{const l=new T.PointLight(0xffe9c8,0,20,1.3);l.userData.home=[x,P+4.6,0];l.position.set(...l.userData.home);world.add(l);return l})
  untangle(scene)
 
  // ---- Cameras.
  const debugCam={free:null},eyes=makeEyes(cam),{look,aim}=eyes
+ // Whoever does maintenance: how high their eyes are, how far they lean.
+ const stoop=makeStoop({look,placeOf,pointById,eyesFor,keepSight});let frameMs=16
  let mode='booth',width=0,height=0,lastScale=0,last=performance.now(),seatPick=1,steady=false,moving=true,followTrain=0
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
@@ -83,10 +105,12 @@ export function view(canvas){
   renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);post.setSize(w,h,ratio);cam.aspect=w/h;cam.updateProjectionMatrix()
  }
  const tmpV=V(),tmpM=new T.Matrix4(),X=V(),Y=V(),Z=V(0,0,1)
- // Each car stands on its two axles; a train in storage on its own track.
+ // Each car stands on its two axles; a train on its way to or from storage, or
+ // in it, on that track.
+ const aside=t=>t.phase==='storage'||t.phase==='shunt'&&t.off
  function carMatrix(t,k){
   const s=carS(t.s)[k]
-  if(t.phase==='storage')return tmpM.makeTranslation(frame(s).p[0],1.43,storage.z[t.lane])
+  if(aside(t))return tmpM.makeTranslation(frame(s).p[0],1.43,t.phase==='storage'?storage.z[t.lane]:t.off)
   const a=frame(s+axle.rear,t.side).p,b=frame(s+axle.front,t.side).p,{u}=frame(s,t.side),q=-axle.rear/(axle.front-axle.rear)
   X.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();Y.set(...u);Z.crossVectors(X,Y).normalize();Y.crossVectors(Z,X)
   return tmpM.makeBasis(X,Y,Z).setPosition(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q,a[2]+(b[2]-a[2])*q)
@@ -111,7 +135,11 @@ export function view(canvas){
   if(debugCam.free){const f=debugCam.free;cam.position.set(f[0],f[1],f[2]);cam.lookAt(f[3],f[4],f[5]);cam.fov=f[6]||50;cam.updateProjectionMatrix();return}
   if(mode==='booth'){
    // The operator's own eyes, at the panel or out on foot.
-   const o=s.op,off=Math.min(1,Math.max(0,Math.hypot(o.x-station.console.x,o.z-station.console.z)-.15)/1.5);aim(V(o.x+.1*(1-off),o.y+1.66,o.z),station.console.face,-.56+.46*off,78)
+   const o=s.op,off=Math.min(1,Math.max(0,Math.hypot(o.x-station.console.x,o.z-station.console.z)-.15)/1.5),e=stoop.eyes(s,o,frameMs,steady);aim(V(e.x+.1*(1-off),e.y,e.z),station.console.face,-.56+.46*off,78)
+  }else if(mode==='mech')aim(stoop.eyes(s,s.fitter,frameMs,steady),0,-.12,78)
+  else if(mode==='power'){
+   const o=s.op,own=role==='operator'&&cabs.inside(o)
+   if(own)aim(V(o.x,o.y+1.62,o.z-.15),0,-.18,74);else aim(V(room.x0+.5,room.floor+1.66,room.z0+.55),.98,-.12,74)
   }else if(mode==='platform'){
    const me=s.crews[Math.max(0,s.playerCrew)],D=docks[me.dock];aim(V(me.x,(me.y??P)+1.62-.68*(me.down??0),me.z),(me.post==='panel')===(D.side>0)?0:pi,-.24,74)
   }else if(mode==='station')aim(V(-11.6,P+2.5,-3.2),pi/2-.32,-.16,76)
@@ -141,7 +169,7 @@ export function view(canvas){
  const focus=V(),wasPressed=boxes.map(()=>null)
  function draw(s,role,ui={}){
   resize()
-  const now=performance.now(),ms=now-last,t=s.time;last=now;lod.frame++
+  const now=performance.now(),ms=now-last,t=s.time;last=now;frameMs=ms;lod.frame++
   feel(s);camera(s,role)
   if(rumble){const k=.004*rumble;cam.rotateX(k*tremble(t,1));cam.rotateY(.7*k*tremble(t,2));cam.rotateZ(.8*k*tremble(t,3))}
   const c=cam.position,hall=inHall(c)
@@ -157,7 +185,8 @@ export function view(canvas){
   sun.color.setRGB(1,.6+.32*day,.36+.47*day);sun.intensity=day*(storm?.65:1.6+1.88*sunlight.y);fill.intensity=.3+.78*day+flash*1.9
   scene.fog.color.setRGB(.038+.51*day,.061+.612*day,.104+.7*day)
   stn.glow.emissiveIntensity=day<.6?2.6:1.1
-  evening.forEach((l,i)=>{const at=hall?[lightsAt[i][0],floorY+lightsAt[i][1],lightsAt[i][2]]:l.userData.home;l.position.set(...at);l.intensity=hall?22:(1-day)*12})
+  const store=workshop.store(c)
+  evening.forEach((l,i)=>{if(store){l.position.set(i?shop.x1-3.4:shop.x0+3.4,shop.low+2.3,(shop.z0+shop.z1)/2);l.intensity=3.4;return}const at=hall?[lightsAt[i][0],floorY+lightsAt[i][1],lightsAt[i][2]]:l.userData.home;l.position.set(...at);l.intensity=hall?22:(1-day)*12})
   land.lamps.emissiveIntensity=tw.glow.emissiveIntensity=day<.6?3.2:0
   // The ride's own machinery, the platforms, the station panels.
   const mix=1-Math.exp(-ms/45),dt=Math.min(.1,ms/1000)
@@ -179,10 +208,13 @@ export function view(canvas){
      if(on)cast.rider(p,x,n,sc.seat,turn,fit,tr,t,far,!(mode==='pov'&&ti===followTrain&&n===seatPick),busy)
     })
    })
-   cars.gear.update(cars,tr.s)
+   cars.gear.update(cars,tr.s,marksL.spin(ti))
   })
   cast.endRiders()
-  cast.draw(s,t,{mode,trains,ui})
+  cast.draw(s,t,{mode,trains,ui,eyes:mode==='booth'||mode==='power'&&role==='operator'&&cabs.inside(s.op)})
+  cabs.update(s,cam,ms);gateworks.update(s,cam);catwalks.update(s,ms);hardware.update(s,ms);ladder(stoop.climb)
+  marksL.update(s,{ms,mode,torch:ui.torch,lit:ownhands.update(s,{ms,mode,torch:ui.torch,at:mode===(role==='operator'?'booth':role==='maintenance'?'mech':'platform')})})
+  locks.update(s,cam,ms);plant.locks.update(s,cam,ms)
   // In the operator's hand while they speak.
   booth.mic.visible=!(s.pa&&t-s.pa.at<1)
   panel.update(s,ui)
@@ -226,6 +258,8 @@ export function view(canvas){
  return {
   draw,cam,renderer,panel,
   setMode(m){mode=m;eyes.reset()},
+  turnTo(yaw,pitch=0){stoop.reset();eyes.turnTo(yaw,pitch)},lead:eyes.lead,face:eyes.face,
+  get eye(){return mode==='mech'||mode==='booth'?stoop.eye:1.66},lean:stoop.lean,
   get mode(){return mode},
   get heading(){return look.heading??0},
   warm:()=>everybody(),
@@ -239,6 +273,10 @@ export function view(canvas){
   pick(nx,ny){return mode==='booth'?panel.pick(nx,ny,cam):null},
   pickThing(nx,ny){return mode==='booth'?booth.pick(nx,ny,cam):null},
   pickPlatform,
-  debug:{post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,cast,T}
+  readCabinet(nx,ny,s){return ['power','booth','mech'].includes(mode)?cabs.read(nx,ny,cam,s):null},
+  pickCabinet(nx,ny){return ['power','booth','mech'].includes(mode)?cabs.pick(nx,ny,cam):null},
+  pickLock(nx,ny){return ['booth','power','mech'].includes(mode)?locks.pick(nx,ny,cam)??plant.locks.pick(nx,ny,cam):null},
+  cabinetLatch:(id,open)=>cabs.latch(id,open),cabinetHandle:id=>cabs.handle(id),
+  debug:{post,trains,scene,world,cam:debugCam,look,renderer,land,tw,stn,booth,cast,cabs,gateworks,catwalks,hardware,workshop,marks:marksL,T}
  }
 }

@@ -123,9 +123,9 @@ export function trackwork(world,st){
   g.add(new T.Mesh(prep([-1,1].flatMap(e=>[bx(.05,.32,.03,e*tyre.gap,-.22,-.1),bx(.05,.32,.03,e*tyre.gap,-.22,.1)])),dark))
  })
  const M4=new T.Matrix4(),R4=new T.Matrix4(),P4=new T.Matrix4()
- function setTyre(i){const t=driveSets[i],z=aside(t);for(const e of [0,1]){M4.makeBasis(t.f.t,t.f.n,t.f.b).setPosition(t.f.p);M4.multiply(P4.makeTranslation((e?1:-1)*tyre.gap,tyre.up-tyre.r,z*(e?1:-1))).multiply(R4.makeRotationZ(-t.turn));if(t.piece)M4.premultiply(t.piece.inner.matrix).premultiply(t.piece.g.matrix);tyres.setMatrixAt(2*i+e,M4)}tyres.instanceMatrix.needsUpdate=true}
+ function setTyre(i){const t=driveSets[i],z=aside(t);for(const e of [0,1]){M4.makeBasis(t.f.t,t.f.n,t.f.b).setPosition(t.f.p.x,t.f.p.y,t.f.p.z+(t.group==='transfer'?transfer.position.z:0));M4.multiply(P4.makeTranslation((e?1:-1)*tyre.gap,tyre.up-tyre.r,z*(e?1:-1))).multiply(R4.makeRotationZ(-t.turn));if(t.piece)M4.premultiply(t.piece.inner.matrix).premultiply(t.piece.g.matrix);tyres.setMatrixAt(2*i+e,M4)}tyres.instanceMatrix.needsUpdate=true}
  // ---- Proximity switches on their brackets.
- for(const x of sensors){const g=S.seat(x.s,root);if(x.side<0){const f=S.left.frameAt(x.s);g.position.copy(f.p);S.facing(g,f)}const z=x.car?.2:.43;g.add(new T.Mesh(bx(.12,.012,.12,0,-.2,z),zinc),new T.Mesh(bx(.012,.14,.1,.05,-.14,z),zinc));const o=new T.Mesh(prep([cy(.018,.09,'y',0,-.08,z,12),bx(.045,.05,.045,0,-.15,z)]),S.M(0xd8731b,.45,.1,null));g.add(o);g.add(new T.Mesh(cy(.016,.012,'y',0,-.033,z,12),S.M(0x2450a8,.4,.1,null)))}
+ for(const x of sensors){const g=S.seat(x.s,x.x>joints.transfer[0]&&x.x<joints.transfer[1]?transfer:root);if(x.side<0){const f=S.left.frameAt(x.s);g.position.copy(f.p);S.facing(g,f)}const z=x.car?.2:.43;g.add(new T.Mesh(bx(.12,.012,.12,0,-.2,z),zinc),new T.Mesh(bx(.012,.14,.1,.05,-.14,z),zinc));const o=new T.Mesh(prep([cy(.018,.09,'y',0,-.08,z,12),bx(.045,.05,.045,0,-.15,z)]),S.M(0xd8731b,.45,.1,null));g.add(o);g.add(new T.Mesh(cy(.016,.012,'y',0,-.033,z,12),S.M(0x2450a8,.4,.1,null)))}
  batch(yard);batch(store);batch(transfer);for(const p of pieces)batch(p.inner)
  // ---- What moves.
  let key=''
@@ -138,6 +138,7 @@ export function trackwork(world,st){
    for(const r of rams)r.rod.position.z=-lay/2*s.switches[r.end].at
    driveSets.forEach((t,i)=>{if(t.piece)setTyre(i)})
   }
+  if(s.table&&s.table.z!==transfer.position.z){transfer.position.z=s.table.z;driveSets.forEach((t,i)=>{if(t.group==='transfer')setTyre(i)})}
   launchPart.update(s,eye)
   if(dt)driveSets.forEach((t,i)=>{let v=0;for(const tr of s.trains)if(tr.phase!=='storage'&&Math.abs(tr.v)>.01&&near(t,tr.s,tr.side))v=tr.v;if(v&&Math.abs(v)<9){t.turn=(t.turn+v*dt/tyre.r)%(2*pi);setTyre(i)}})
  }

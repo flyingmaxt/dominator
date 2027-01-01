@@ -177,10 +177,11 @@ export function makeTrains({world,canvasTex}){
  const c0=V(),turned=new T.Matrix4(),size=new T.Matrix4(),res=new T.Matrix4()
  function gear(){
   const o=levelled(new T.InstancedMesh(wheelG,mat,local.length),[16,34]);o.castShadow=o.receiveShadow=true;o.boundingSphere=new T.Sphere(V(),10);world.add(o);let was=null
-  return {o,update(cars,s){
-   const e=cars.map(c=>c.car.matrix.elements),key=e.reduce((a,m)=>a+m[12]*3+m[13]*7+m[14]*11,s);if(key===was)return;was=key
+  // spin: how far each car's wheels were turned by hand in storage.
+  return {o,update(cars,s,spin=null){
+   const e=cars.map(c=>c.car.matrix.elements),key=e.reduce((a,m)=>a+m[12]*3+m[13]*7+m[14]*11,s)+(spin?spin.reduce((a,b)=>a+b,0)*13:0);if(key===was)return;was=key
    c0.setFromMatrixPosition(cars[2].car.matrix)
-   local.forEach((l,i)=>{turned.makeRotationZ(l.dir*s/l.r);size.makeScale(l.scale.x,l.scale.y,l.scale.z);res.copy(cars[l.k].car.matrix).multiply(l.m).multiply(turned).multiply(size);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)})
+   local.forEach((l,i)=>{turned.makeRotationZ(l.dir*(s/l.r+(spin?.[l.k]??0)));size.makeScale(l.scale.x,l.scale.y,l.scale.z);res.copy(cars[l.k].car.matrix).multiply(l.m).multiply(turned).multiply(size);res.elements[12]-=c0.x;res.elements[13]-=c0.y;res.elements[14]-=c0.z;o.setMatrixAt(i,res)})
    o.instanceMatrix.needsUpdate=true;o.position.copy(c0)
   }}
  }

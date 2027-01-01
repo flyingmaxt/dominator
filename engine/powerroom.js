@@ -22,7 +22,7 @@ const zinc=0xb9bfc1,dark=0x2a2e30,black=0x17191b
 //  drawn here.
 export function makePowerRoom({world,S,plan,at,half,layout,steel:column,titles,feeds,drives,lowAir,full,io,name,steps,lockGear,doorAt,deck}){
  const {canvasTex}=S,{x0,x1,z0,z1,floor,ceil,front,wall,door}=plan,{cab,room,turned}=layout,base=floor+.1,row=Object.values(cab),row0=Math.min(...row.map(c=>c.left)),row1=Math.max(...row.map(c=>c.right))
- const root=new T.Group();root.userData.keep=true;root.position.set(at.x,0,at.z);root.rotation.y=half?pi:0;world.add(root)
+ const root=new T.Group();root.userData.keep=true;root.position.set(at.x,at.y??0,at.z);root.rotation.y=half?pi:0;world.add(root)
  const inner=new T.Group();inner.userData.keep=true;root.add(inner)
  const lampZ=4.95,lampY=2.42,lampsAt=[2.7,5.12]
  const light=roomLight({lamps:lampsAt.map(x=>[x,lampZ,.6,.055]),y:lampY-.05,walls:[x0,x1,z0,z1],floor,front:front-.015,top:base+high-.02,row:[row0-.02,row1+.02],at,half})
@@ -218,8 +218,8 @@ export function makePowerRoom({world,S,plan,at,half,layout,steel:column,titles,f
   const o=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.8}));o.castShadow=o.receiveShadow=true;world.add(o)
  }
  // ---- Drawing.
- const k=half?-1:1,own=p=>({x:k*(p.x-at.x),y:p.y,z:k*(p.z-at.z)}),inPlan=p=>p.x>x0-.1&&p.x<wall+.1&&p.z>z0-.1&&p.z<z1+.1&&p.y<ceil+.05,inside=p=>inPlan(own(p))
- const target=new T.Raycaster(),toPlan=new T.Matrix4().makeRotationY(half?pi:0).setPosition(at.x,0,at.z).invert(),planRay=new T.Ray()
+ const k=half?-1:1,own=p=>({x:k*(p.x-at.x),y:p.y-(at.y??0),z:k*(p.z-at.z)}),inPlan=p=>p.x>x0-.1&&p.x<wall+.1&&p.z>z0-.1&&p.z<z1+.1&&p.y<ceil+.05,inside=p=>inPlan(own(p))
+ const target=new T.Raycaster(),toPlan=new T.Matrix4().makeRotationY(half?pi:0).setPosition(at.x,at.y??0,at.z).invert(),planRay=new T.Ray()
  let spin=0,since=0
  const cabs={
   root,inside,
@@ -236,8 +236,8 @@ export function makePowerRoom({world,S,plan,at,half,layout,steel:column,titles,f
   // What is behind the PLC cabinet's open door there, in words.
   read(nx,ny,cam,s){if(!inside(cam.position))return null;target.setFromCamera(new T.Vector2(nx,ny),cam);return gear.label(target.ray,s)},
   // Where a hand goes for a switch, and for a door's handle.
-  handle(id){const q=turned({x:cab[id].switchX,z:front+.07});return V(q.x,eye,q.z)},
-  latch(id,open){const l=gear.latchAt(id,open),q=turned(l);return V(q.x,l.y,q.z)}
+  handle(id){const q=turned({x:cab[id].switchX,z:front+.07});return V(q.x,eye+(at.y??0),q.z)},
+  latch(id,open){const l=gear.latchAt(id,open),q=turned(l);return V(q.x,l.y+(at.y??0),q.z)}
  }
  return {cabs,locks,room,light}
 }

@@ -6,10 +6,14 @@
 import {soundKit} from '../../engine/soundkit.js'
 import {frame,carS,P,CARS,docks,launch,launchFins,marks,brakeRun,sAt} from './track.js'
 import {station,HIGH} from './layout.js'
+import {toolSound,doorSound} from '../../engine/toolsound.js'
+import {lockSound} from '../../engine/lockout.js'
 const point=(s,side)=>{const {p}=frame(s,side);return {x:p[0],y:p[1]+.8,z:p[2]}}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 
-export function soundscape(drum){
+// room: the middle of the electrical room; hoist: the tower's (outside.js);
+// locks: where the LOCKOUT switches hang (lockout.js).
+export function soundscape(drum,{room,hoist,locks}){
  const kit=soundKit(),{near,burst,tone}=kit
  let v=null,cam=null
  function start(){
@@ -20,12 +24,15 @@ export function soundscape(drum){
    trains:[0,1].map(()=>({roll:hiss({type:'lowpass',q:.6}),note:hum([[1,.6],[1.5,.25],[2.02,.3]],{type:'triangle',cut:5}),wind:hiss({q:.45})})),
    ear:hiss({type:'lowpass',q:.4}),
    winch:hum([[1,.5],[2.01,.35],[4.03,.3],[7.1,.12]],{cut:9}),oil:hiss({q:1.4}),pumps:hum([[1,.5],[2,.4],[3.98,.2]],{cut:7}),cable:hiss({q:2.4}),
-   tires:hum([[1,.5],[2.02,.3],[5.9,.14]],{cut:10}),tread:hiss({q:.9}),table:hum([[1,.5],[2,.35]],{cut:6})}
+   tires:hum([[1,.5],[2.02,.3],[5.9,.14]],{cut:10}),tread:hiss({q:.9}),table:hum([[1,.5],[2,.35]],{cut:6}),
+   // The electrical room's fans and its compressor, and the hoist's motor.
+   fans:hiss({q:.8}),comp:hum([[1,.5],[2,.4],[3.02,.25]],{cut:6}),hoist:hum([[1,.5],[2.01,.35],[5.97,.2]],{cut:8})}
  }
  const deck=D=>({x:D.x,y:P+1,z:D.side*5.6}),desk={x:station.desk.x,y:HIGH+1.1,z:station.desk.z},horn={x:6,y:P+4,z:0},launchHorn=point(marks.launch+4)
  // Where a train is heard from: its car nearest the camera.
  const follow=t=>{let best=null,d=1e9;for(let i=0;i<CARS;i+=2){const q=point(carS(t.s)[i],t.side),e=cam?dist(q,cam.position):0;if(e<d){d=e;best=q}}return best}
  const nearest=list=>list.map(s=>typeof s==='number'?point(s):s).sort((a,b)=>near(b)-near(a))[0]
+ const carAt=s=>({x:hoist.x,y:s.hoist.y+1,z:hoist.z})
  const puff=(q,vol,at=0,ref=11)=>{const k=vol*near(q,ref);burst({freq:3300,q:.5,dur:.4,attack:.008,vol:.45*k,at,where:q});burst({freq:280,q:1,dur:.09,vol:.35*k,at,where:q})}
  const clank=(q,vol,at=0,ref=12,low=150)=>{const k=vol*near(q,ref);tone({freq:low,to:low*.6,dur:.16,vol:.4*k,type:'triangle',at,where:q});burst({freq:1500,q:1.6,dur:.07,vol:.45*k,at,where:q});tone({freq:low*7.3,dur:.22,vol:.06*k,at,where:q})}
  function oneShots(s,events){
@@ -64,7 +71,19 @@ export function soundscape(drum){
    case 'deny':tone({freq:330,dur:.35,vol:.15*near(hand,4),type:'square',where:hand});break
    case 'alarm':for(let i=0;i<3;i++)tone({freq:880,dur:.14,vol:.12*near(desk,4),type:'square',at:i*.25,where:desk});break
    case 'spiel':case 'pa':{const q=e==='pa'?horn:launchHorn,k=Math.max(near(q,18),near(desk,5));burst({freq:1100,q:.8,dur:.09,vol:.25*k,where:q});tone({freq:610,dur:.12,vol:.07*k,at:.05,where:q});break}
+   // A disconnect going over; the hoist's brake letting go, its rack taking up.
+   case 'breaker':{const k=near(room,4);burst({freq:620,q:1.1,dur:.09,vol:.75*k,where:room});tone({freq:120,dur:.13,vol:.45*k,type:'triangle',where:room});burst({freq:2300,q:2.5,dur:.03,vol:.35*k,at:.012,where:room});burst({freq:380,q:1.2,dur:.12,vol:.35*k,at:.16,where:room});break}
+   case 'cabinetOpen':case 'cabinetShut':doorSound(e==='cabinetShut',near(room,4),{burst,tone});break
+   case 'hoist':case 'hoistStop':{const q=carAt(s);clank(q,e==='hoist'?.55:.9,0,8,120);break}
+   case 'phone':for(const at of [0,.11])tone({freq:at?1336:1209,dur:.07,vol:.05,at});break
    case 'radio':if(s.radio[0]?.from!=='Booth')for(const at of [0,.09,.18,.27])tone({freq:at%.18?1180:940,dur:.08,vol:.1*near(desk,3),type:'triangle',at,where:desk});break
+   default:if(e.startsWith('lockout:')){const [,what,where]=e.split(':');lockSound(what,near(locks[where].switch.at,3),{burst,tone})}
+    // Maintenance's hands and tools. A lap bar has no clicks: its cylinder takes
+    // it down with a breath of oil, and it thuds home on the rider's stop.
+    else if(/^(fix|check|gate):/.test(e))toolSound(e,.8,{burst,tone,hit:(n,v,q,rate,at)=>{
+     if(n==='barHome'){burst({freq:210,q:.8,dur:.12,vol:.8*v,at});tone({freq:96,dur:.12,vol:.4*v,type:'triangle',at})}
+     else burst({freq:700+Math.random()*500,q:.8,dur:.09,attack:.02,vol:.18*v,at})
+    }})
   }
  }
  return {
@@ -88,9 +107,13 @@ export function soundscape(drum){
    const cq=nearest([Math.max(launch.home,c.s),(launch.home+launch.stop)/2,launch.stop-3]);v.cable(Math.abs(c.v)>.05?(pull?.5:.22)*Math.min(1,.35+run)*near(cq,10):0,700+2600*run,cq)
    // Drive tires carrying a train, and the switches' drives.
    const slow=loud.find(a=>['out','home','advance','stopped','settle','held','brakes'].includes(a.t.phase)&&a.t.v<9);v.tires(slow?.16*near(slow.q,12):0,40+46*(slow?.t.v??0),slow?.q);v.tread(slow?.12*near(slow.q,9):0,420+160*(slow?.t.v??0),slow?.q)
-   const moves=['front','rear'].find(id=>s.switches[id].at!==s.switches[id].to),mq=point(sAt(moves==='rear'?-19.4:18.6));v.table(moves?.16*near(mq,13):0,62,mq)
+   const moves=['front','rear'].find(id=>s.switches[id].at!==s.switches[id].to)??(s.table.moving?'table':null),mq=point(sAt(moves==='rear'?-19.4:moves==='table'?30:18.6));v.table(moves?.16*near(mq,13):0,62,mq)
    // Last wheels in the brake run: the magnets drag, a low falling howl.
    const mag=loud.find(a=>a.t.v>9&&(a.t.phase==='fins'||a.t.s>brakeRun.from&&a.t.s<brakeRun.to));if(mag&&Math.random()<.3)burst({freq:240+14*mag.t.v,q:5,dur:.22,attack:.05,vol:.16*near(mag.q,22),where:mag.q})
+   // The hoist's motor on its rack; the electrical room hums as long as the
+   // cabinets in it are on.
+   {const q=carAt(s),h=Math.min(1,Math.abs(s.hoist.v)/5);v.hoist(h?.3*near(q,9)*(.4+.6*h):0,55+110*h,q)}
+   {const k=near(room,4),on=['plc','lift','tires','switches'].filter(c=>s.supply.main&&s.supply[c]).length;v.fans(.09*k*on/4,880,room);v.comp(s.pumping?.32*k:0,49,room)}
    oneShots(s,events)
   }
  }
