@@ -19,7 +19,7 @@ From the player: "Start Kingda Ka", with two photographs of its launch panel. Pl
 - **Shared, new in `engine/`:** `handrail.js` (hands on stair rails), `onfoot.js` (walking on rectangles with posts and walls), `eyes.js` (first-person look and zoom), `soundkit.js`, `instances.js`. El Toro walks with `onfoot.js`; the casts of El Toro, Hydra, Jersey Devil and Superman use `handrail.js`.
 - **Hints are playable.** `statusOf` names a key for every step, `deskHold` and `deskTurn` say what a key does; page and tests use the same two. The parts `hints operator` and `hints attendant` do only what the hints say and fail when nothing more happens. They found a RIDE STOP that never ended, with one train at the launch and another behind it.
 - **The simulated operator** needs a few seconds to read an alarm and judges a weak launch by the speed in the log, not by what only the simulation knows.
-- **Pace:** `targetInterval` 56 s; twelve three-hour shifts gave 62 to 67 launches an hour with four trains, 49 to 50 with three.
+- **Pace:** `targetInterval` 56 s; twelve three-hour shifts gave 62 to 67 launches an hour with four trains, 48 to 50 with three.
 - **The booth reflects its own room** (`boothReflections`), not the sky; before that the panel washed out blue.
 - **`along.bar` had its faces inside out** until now; rails drawn with it (Superman, Kingda Ka) showed their far side.
 - **Asked of the player:** a front-row video, one of station and launch with the crew working, who stood where and who signaled whom, on which platform the station panels stood.

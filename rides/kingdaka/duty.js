@@ -4,7 +4,7 @@
 import {radio} from '../../engine/messages.js'
 import {station,inBooth} from './layout.js'
 export const speeches={
- spiel:'Arms down, head back, and hold on.',
+ spiel:'Arms down, head back, hold on!',
  rollback:'Riders on the launch track, this is your ride operator. The train did not make it over the top. That is normal on this ride and you are safe. Stay seated with your arms down: you will be launched again in a moment.',
  stay:'Riders on the train, this is your ride operator. The ride has stopped for a moment and you are safe where you are. Stay seated with your arms down. I will keep you posted.',
  delay:'Guests in line for Kingda Ka: the ride is down for a while and we do not have a time yet. You are welcome to wait, or come back later today.',

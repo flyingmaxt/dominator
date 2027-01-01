@@ -377,7 +377,7 @@ function frame(now){
  }
  if(!paused&&!careerMode.blocked())careerMode.step()
  const events=sim.events.splice(0)
- if(events.includes('spiel'))speak('Arms down, head back, and hold on.')
+ if(events.includes('spiel'))speak('Arms down, head back, hold on!')
  sound.update(sim,{quiet:stop||document.hidden||speed!==1,camera:v.cam,events,volume:+id('volume').value/100,riding:v.mode==='pov'?sim.trains[watched]:null})
  ui.still=stop
  v.draw(sim,role,ui)
